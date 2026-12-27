@@ -67,6 +67,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
 from leaguebot.core.services.drivers.driver_names import read_nationality_collected
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -494,6 +495,7 @@ def start_change(
         async with get_connection(ctx.db_path) as db:
             track_map = await track_service.get_track_name_map(db)
         greeted = f"**{fake}**" if fake is not None else f"<@{user_id}>"
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         await post(
             found,
             f"Welcome to the signup wizard, {greeted}!\n"

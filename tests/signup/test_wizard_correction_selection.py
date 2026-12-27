@@ -53,7 +53,14 @@ from tests.signup.test_review_changes import (
     _wizard,
 )
 from tests.signup.test_wizard_availability import _slots
-from tests.support.change_queue import member_interaction, run_queue, updated_reply
+from tests.support.change_queue import (
+    http_error,
+    member_interaction,
+    retry_job,
+    run_queue,
+    stopped_job,
+    updated_reply,
+)
 from tests.support.season_league import LIAM, SIGNING_UP, SeasonLeague
 from tests.support.slot_picker import kevin_picks_slots
 from tests.support.teammate_picker import base_role_held, kevin_picks
@@ -602,3 +609,40 @@ async def test_a_driver_type_chosen_with_no_signup_on_record_is_still_asked_agai
 
     assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
     assert _last_labels(league) == ["Full-Time Driver", "Reserve Driver", "Cancel Signup"]
+
+
+async def test_a_long_prompt_to_re_submit_left_part_posted_is_removed_before_it_is_posted_again(
+    tmp_path,
+):
+    """The manager asked Kevin to correct his platform ID with a reason too long for one message.
+    Discord takes the prompt's first message, refuses the second and will not delete the first:
+    his lane stops at `post_recollect`. Once Discord answers again, Retry deletes the message left
+    standing before it posts the prompt, so the prompt stands once."""
+    from leaguebot.framework.models.change import ChangeOrigin
+    from leaguebot.signup.services.review_changes import RECOLLECT
+
+    league = await _awaiting(tmp_path, state="PENDING_DRIVER_CORRECTION")
+    held = league.channel(KEVIN_CHANNEL)
+    reason = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    held.fail_when = lambda content, _kwargs: "Item 039" in content
+    held.message_delete_fails = http_error(text="Discord is down")
+
+    await league.bot.change_queue.ask(
+        RECOLLECT,
+        {"user_id": str(SIGNING_UP), "channel_id": KEVIN_CHANNEL,
+         "parameter": "platform_id", "reason": reason},
+        what="asking Kevin for his platform ID again", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path, f"channel:{KEVIN_CHANNEL}")
+    assert job is not None and job["name"] == "post_recollect"
+    assert [m for m in held.messages.values() if "Item 000" in m.content]
+
+    held.fail_when = None
+    held.message_delete_fails = None
+    await retry_job(league.bot, lane=f"channel:{KEVIN_CHANNEL}")
+
+    assert await stopped_job(league.db_path, f"channel:{KEVIN_CHANNEL}") is None
+    assert len([m for m in held.messages.values() if "Item 000" in m.content]) == 1
+    assert len([m for m in held.messages.values() if "Item 039" in m.content]) == 1

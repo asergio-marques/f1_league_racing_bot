@@ -354,6 +354,8 @@ def closing_steps(
         mentions = discord.AllowedMentions(
             everyone=False, roles=False, users=[discord.Object(id=int(ctx.step_payload["user_id"]))]
         )
+        # The notice quotes a manager's reason, so it can run to several messages [ARC-PST-022].
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         await post(
             channel, str(ctx.step_payload["notice"]), mentions=mentions,
             refused=f"the closing notice could not be posted in channel {channel.id}",

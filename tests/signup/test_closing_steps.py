@@ -378,3 +378,35 @@ def test_a_season_end_s_close_deletes_the_button_where_it_was_posted(recorded, d
         DELETE_BUTTON, deleted_from, [BUTTON - 1, BUTTON]
     )
     assert (post.name, post.payload.get("channel_id")) == (POST_CLOSED, None)
+
+
+async def test_a_long_closing_notice_left_part_posted_is_removed_before_it_is_posted_again(tmp_path):
+    """Kevin's signup has ended with a notice too long for one message, as a long rejection reason
+    makes it. Discord takes its first message, refuses the second and will not delete the first:
+    the closing stops at `signup_notice`. Once Discord answers again, Retry deletes the message
+    left standing before it posts the notice, so the notice stands once."""
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    league = await _league(tmp_path)
+    held = league.channel(KEVIN_CHANNEL)
+    notice = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    held.fail_when = lambda content, _kwargs: "Item 039" in content
+    held.message_delete_fails = http_error(text="Discord is down")
+
+    await league.bot.change_queue.ask(
+        CLOSING_KIND,
+        {"user_id": str(SIGNING_UP), "channel_id": KEVIN_CHANNEL, "notice": notice},
+        what="closing Kevin's signup", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path, KEVIN_LANE))["name"] == "signup_notice"
+    assert [m.content for m in held.messages.values() if "Item 000" in m.content]
+
+    held.fail_when = None
+    held.message_delete_fails = None
+    await retry_job(league.bot, lane=KEVIN_LANE)
+
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
+    standing = [m.content for m in held.messages.values() if "Item" in m.content]
+    assert "\n".join(standing) == notice

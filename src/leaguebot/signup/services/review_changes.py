@@ -1059,6 +1059,7 @@ def recollect_change(
         reason_line = f"\n**Reason:** {pl['reason']}" if pl["reason"] else ""
         async with get_connection(ctx.db_path) as db:
             track_map = await track_service.get_track_name_map(db)
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         await post(
             channel,
             f"{mention} Please re-submit your **{str(pl['parameter']).replace('_', ' ')}**:"

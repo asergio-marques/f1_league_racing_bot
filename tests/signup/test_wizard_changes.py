@@ -2541,3 +2541,44 @@ async def test_a_withdrawal_asked_behind_an_expiry_that_proves_not_due_goes_thro
     assert len(_told(league)) == 1
     assert _expired(league) == []
     assert await _signup_audits(league) == ["SIGNUP_WITHDRAW"]
+
+
+async def test_a_long_welcome_left_part_posted_is_removed_before_it_is_posted_again(
+    tmp_path, monkeypatch,
+):
+    """Kevin presses Sign Up, and the welcome with its first question runs to more than one
+    message. Discord takes its first, refuses the second and will not delete the first: the queue
+    stops at `post_welcome`. Once Discord answers again, Retry deletes the message left standing
+    before it posts the welcome, so the welcome stands once."""
+    from leaguebot.signup.services.wizard_service import WizardService
+
+    question = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    monkeypatch.setattr(
+        WizardService, "_prompt_for_state", staticmethod(lambda *_a, **_k: question))
+    league = await _league(tmp_path)
+    create = league.guild.create_text_channel.side_effect
+    made: list[Any] = []
+
+    async def _create(*args: Any, **kwargs: Any) -> Any:
+        held = await create(*args, **kwargs)
+        held.fail_when = lambda content, _kwargs: "Item 039" in content
+        held.message_delete_fails = http_error(text="Discord is down")
+        made.append(held)
+        return held
+
+    league.guild.create_text_channel.side_effect = _create
+
+    await _press_sign_up(league)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_welcome"
+    [held] = made
+    assert [m for m in held.messages.values() if "Item 000" in m.content]
+
+    held.fail_when = None
+    held.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len([m for m in held.messages.values() if "Item 000" in m.content]) == 1
+    assert len([m for m in held.messages.values() if "Item 039" in m.content]) == 1

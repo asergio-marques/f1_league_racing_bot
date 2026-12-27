@@ -1535,3 +1535,35 @@ async def test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears(
     assert _panel_parts(league) == left
     assert [message for message in league.channel(KEVIN_CHANNEL).messages.values()
             if type(message.view).__name__ == "AdminReviewView"] == []
+
+
+async def test_a_long_next_question_left_part_posted_is_removed_before_it_is_posted_again(
+    tmp_path, monkeypatch,
+):
+    """Kevin types "British", and the next question runs to more than one message. Discord takes
+    its first, refuses the second and will not delete the first: his lane stops at `show_next`.
+    Once Discord answers again, Retry deletes the message left standing before it posts the
+    question, so the question stands once."""
+    from leaguebot.signup.services.wizard_service import WizardService
+
+    question = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    monkeypatch.setattr(
+        WizardService, "_prompt_for_state", staticmethod(lambda *_a, **_k: question))
+    league = await _league(tmp_path)
+    held = league.channel(KEVIN_CHANNEL)
+    held.fail_when = lambda content, _kwargs: "Item 039" in content
+    held.message_delete_fails = http_error(text="Discord is down")
+
+    await _type(league, "British")
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path, KEVIN_LANE))["name"] == "show_next"
+    assert [m for m in held.messages.values() if "Item 000" in m.content]
+
+    held.fail_when = None
+    held.message_delete_fails = None
+    await retry_job(league.bot, lane=KEVIN_LANE)
+
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
+    standing = [m.content for m in held.messages.values() if "Item" in m.content]
+    assert "\n".join(standing) == question

@@ -945,6 +945,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 queue, state, user_id, snapshot.team_names, signup=signup(),
                 config=config, drivers=drivers(), fake=fake, slots=snapshot.slots,
             )
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),
             refused=f"the next question could not be posted in channel {channel.id}",
