@@ -265,7 +265,10 @@ def _post_information(
             try:
                 await standing_posts.remove_kept(ctx.bot, kept)
             except Exception as stuck:  # noqa: BLE001 — whatever stopped it, name what stands
-                log.warning("the parts of the signup information could not be removed: %s", stuck)
+                log.warning(
+                    "the parts of the signup information could not be removed: %s", stuck,
+                    exc_info=True,
+                )
                 left = [int(each) for each in kept["new"]]
                 guild = await league_guild(ctx.bot)
                 names = ", ".join(
