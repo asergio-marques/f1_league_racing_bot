@@ -129,8 +129,8 @@ One function recomputes them, as `architecture.md`'s "The database" has a stored
 flags as the caller asks for (`recompute`: `"all"`, `"round"` or `"none"`, its docstring says what
 each leaves alone), distributes the points of the round and carries the total through every
 approved round after it, so that a stop leaves the copies of all the rounds as they were or all of
-them carried. A round approved after a later one counts toward the later round's total (the
-specification's "Updating attendance sheets"), which is why the report approval sets the round's
+them carried. A round approved after a later one counts toward the later round's total
+[ATT-PTS-024], which is why the report approval sets the round's
 status before it records the attendance. Its callers:
 
 | Caller | Mode | Pinned by |
@@ -260,8 +260,8 @@ wait for the catch-up after a restart, the success line the log channel is writt
 `AttendanceCog` keeps the bot and the gate (`_module_gate`). The subgroups are `config` (the eight
 settings and `show`), `channel` (`rsvp` and `attendance`) and `test` (`rsvp`, the maintainer's
 form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no change: it reads
-through `check_in_answer_history` on its own connection and replies as the specification's "Looking
-up a round's check-in answers" says. A command judges what it can refuse before anything is asked,
+through `check_in_answer_history` on its own connection and replies as the specification has it
+[ATT-ANS-035 to 042]. A command judges what it can refuse before anything is asked,
 in the words the specification gives, asks the change, and holds no rule of its own: each of the
 five other settings is one call, `_ask_setting`, carrying the value, the three penalties go through
 `_ask_penalty`, which may show the confirmation panel first ("Settings are `Setting` changes"), and
@@ -327,7 +327,7 @@ seat the driver holds then (`SeatKind`), and an answer to a row already open nev
 deadline's `distribute` records every row of the round's call again, in the save that places the
 reserves: `FULL_TIME` for a driver in a named team's committed seat, `RESERVE` for one in the
 Reserve team's, and `NOT_SEATED` for one holding no committed seat. Who a round then charges, and
-what a driver with no seat keeps, is the specification's "Attendance" and "RSVPing"; `scored_rows`
+what a driver with no seat keeps, is the specification's [ATT-PTS-010 to 016]; `scored_rows`
 reads the recorded kind alone, and `retake_seats_on` opens no row. From then on nothing writes the
 kind: a call posted again by an amendment has a deadline of its own, whose run retakes it, so the
 latest deadline's run stands. `seat_kind` is the record of the seat as settled at the deadline, not
@@ -340,7 +340,7 @@ Whoever asks the deadline (the timer, the restart, `/test-mode advance`, an amen
 through `seats_at_deadline_on`) reads the division's teams once, committed seats only, and carries
 them in the job's payload (`seats_at_deadline`). `reserve_distribution_on`, `teams_still_short_on`,
 `retake_seats_on` and the announcement's mentions read those, never the tables at the run, which is
-the specification's "Distribution of reserves" ("against the seats as they stood at the deadline").
+the specification's rule ("against the seats as they stood at the deadline" [ATT-RSV-002]).
 For the timer, the restart and `/test-mode advance`, the seats at the ask are those at the deadline
 however long the job then waits: the bot changes seats only through its own queue, and a restart
 asks a missed deadline before the queue starts. An amendment that finds the deadline already passed
@@ -350,8 +350,8 @@ name drivers by teams they had left. Pinned by
 `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` and
 `test_the_announcement_names_the_reserves_by_their_seats_at_the_deadline`.
 
-**The same reading says whether the league ran reserves** (`core.md`; the specification's
-"Distribution of reserves"). `seats_at_deadline_on` records it beside the seats, so a role set or
+**The same reading says whether the league ran reserves** (`core.md`; [ATT-RSV-007,
+ATT-RSV-008]). `seats_at_deadline_on` records it beside the seats, so a role set or
 cleared after the deadline fell changes nothing of a run made late. Without reserves `distribute`
 still retakes the seats and marks the call's deadline as run, and `lock_call` still takes the buttons
 off the call, but nobody is placed and no `announce` is planned. The description of `distribute` and
@@ -453,8 +453,8 @@ division's recalculation names its first approved round as the subject, so that 
 judged as the sync from that round would. The change declares the tables it writes like any setting.
 *Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
 
-**A penalty command asks first, on a panel the service decides** (the specification's "Attendance
-points"). Where a panel is owed, the command shows a private one with **⚖️ Change the penalty** and **Keep it**
+**A penalty command asks first, on a panel the service decides** [ATT-SET-037 to 043].
+Where a panel is owed, the command shows a private one with **⚖️ Change the penalty** and **Keep it**
 (`AskOnConfirmView`); where none is (a negative value, no live season, or nothing to recalculate) it asks
 the change at once. Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s
 (`penalty_recalculation`), so the cog holds no rule and only shows the text, in as many messages as
@@ -523,19 +523,19 @@ leaves the drawing to that one. Pinned by
 `test_an_answer_pressed_after_the_lock_is_refused` and `test_a_double_press_makes_one_redraw`.
 
 **The lock is judged in the save, not the check, so that a refused press is kept.** A press the lock
-bars, and one that repeats the answer held, is kept as refused (the specification's "Looking up a
-round's check-in answers"), in `check_in_answers`, with the moment it was pressed and the lock
+bars, and one that repeats the answer held, is kept as refused [ATT-ANS-028,
+ATT-ANS-029], in `check_in_answers`, with the moment it was pressed and the lock
 moment it was judged against (the deadline, or the round's start for a reserve who has not accepted,
 as `lock_moment` chooses it for `rsvp_lock` too). Only a save writes, so the change's work is to
 keep the press, and a late press is an outcome of the save, as an unchanged one is. Judged in the
 check, it would be refused before any save and kept nowhere. *Rejected:* a second small change
 queued after an instant refusal, only to keep the record: more code and a second job for every late
 press (`check_in_answer_changes`' docstring). The price is the acknowledgement a late press receives
-before its refusal (the specification's "RSVPing"): the refusal waits for the change's turn, and so
+before its refusal [ATT-ANS-014, ATT-ANS-015]: the refusal waits for the change's turn, and so
 for a stopped lane. Because the lock is judged against the press and not the save, a driver who
 pressed in time is never refused for the queue's lateness. A *refused* press by a driver holding no
-attendance row (placed after the call) has no row to hang from and is not kept; the specification's
-"Looking up a round's check-in answers" says so. The lock moment is written from `lock_moment`, the
+attendance row (placed after the call) has no row to hang from and is not kept
+[ATT-ANS-030]. The lock moment is written from `lock_moment`, the
 one choice of the moment that `rsvp_lock` also makes, never a second subtraction beside
 `derive_checkin_deadline`, so the record and the lock cannot differ. Do not judge the lock in the
 check.
@@ -751,7 +751,7 @@ sheets standing on a stop, the old one deleted after by the framework's `delete_
 registers for its calendar, so that attendance does not register it again. Neither puts an aspect
 gate on whether it runs, being the module's own posting step: its posting still asks
 `attendance_wanted()` for the picture. What each is due for, and when, is the specification's
-"Changes to a round". Each of the six stops the
+[ATT-SHT-026 to 047, ATT-CAN-029 to 041]. Each of the six stops the
 queue where Discord refuses the post or the division has no attendance channel, to be set and
 retried. The rows are the drivers core seats in the division (`seat_holders_on`: every driver
 holding a committed seat there, the Reserve team's included), and every driver with a total recorded
@@ -868,8 +868,8 @@ directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core'
 where `sanctions_judged_at`, the one place the last-round test is written, says the subject is the
 division's last round or is cancelled, otherwise the latest approved round that is not the last,
 from the subject on, the subject counting as approved because the change concerns it. Each placed
-driver is judged on their latest total up to J (`latest_totals_on`), as the specification's
-"Updating attendance sheets" has it. A reserve's total is stored only for the rounds they were
+driver is judged on their latest total up to J (`latest_totals_on`), as the specification has it
+[ATT-SAN-007, ATT-SAN-018]. A reserve's total is stored only for the rounds they were
 placed into a seat for, which is why the read goes to the latest stored row and not to J's. A total
 only grows from one round to the next, but for the figure a return set (`total_cap`), which holds it
 down once, at the return, and for the rounds raced before it; a correction judged at J still catches
@@ -883,11 +883,11 @@ kind whichever row carries it, so the choice of row decides nothing it draws. **
 notes** (`sanction` and `sanction_also`) because a driver moved to Reserve and sacked on the same
 total, with no round scored between, has both on the one row, and one column would let the second
 overwrite the first: `_record_kind_on` writes the first of the two that is free and never twice.
-`_standing_sanctions` reads both columns, and which mark shows is the specification's "Updating
-attendance sheets".
+`_standing_sanctions` reads both columns, and which mark shows is the specification's [ATT-SHT-013].
 
 Who is owed is written once, in `sanction_owed`, which holds no record of an earlier move and takes
-the driver's reserve flag; the rule it applies is the specification's "Updating attendance sheets".
+the driver's reserve flag; the rules it applies are the specification's [ATT-SAN-002, ATT-SAN-003,
+ATT-SAN-005, ATT-SAN-006].
 `_owed_from_totals_on` asks it for every placed driver with a total who holds a committed seat in
 the division (`placed_drivers_on` filtered by `seat_holders_on`), one function for the stored totals
 and for the projection below. A driver placed again but not yet committed stands outside the

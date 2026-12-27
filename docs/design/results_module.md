@@ -406,7 +406,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 
 | Kind | Lane | Jobs |
 |---|---|---|
-| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead (results specification, "Submitting round results") |
+| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead [RES-SUB-029] |
 | `results.resubmission.turn` | the round's | as above, with **`save_draft`** in place of the save; the last draft asks `results.resubmission.swap` |
 | `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again [RES-AMD-038]. A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
 | `results.review.lock` | the round's | the message deleted; the warning posted, its row saved with its mark; `arm_clear`. Repeatable |

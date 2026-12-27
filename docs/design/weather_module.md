@@ -522,8 +522,8 @@ the division's present channel.
 the first try alone, from the words weather hands it (`ForecastValues`, declared by image) and
 reading none of weather's tables. Where `attach_forecast` returns no file, the forecast goes as
 text. It hands back, with the file or without, the lines saying why a picture that was due was not
-drawn; which reasons those are, and when no picture is due, the specification's "Image generation"
-says. The two switches are asked first, so that nothing is read for a picture not due. The graphic
+drawn; which reasons those are, and when no picture is due, the specifications say [WTH-PST-021 to
+023, IMG-PST-014 to 018]. The two switches are asked first, so that nothing is read for a picture not due. The graphic
 has three catch-alls `architecture.md` allows it ("Errors and failures"). Two are of the place for a
 graphic that rides on a post: one around its drawing, and one around reading its switch
 (`ImageDrawing._weather_gate`, whose reason becomes the line's). The third, around reading the round
