@@ -1478,6 +1478,8 @@
 - [COR-SAV-002] Saving shall copy the league's database and the scheduler's together, replacing what was saved before: both or neither, a save that fails leaving the earlier pair.
   - [COR-SAV-003] Where there is no scheduler's database the state holds none, and none is left beside it.
 - [COR-SAV-004] The lock shall be set and unset by the same command, and record who set it and when. A state locked shall refuse to be saved over.
+  - [COR-SAV-005] With nothing saved there is nothing to lock.
+- [COR-SAV-006] "test-mode backup status" shall say whether a state is saved, when it was taken, its size, whether it can be read, and whether it is locked, by whom and since when. It records nothing.
 - [COR-SAV-007] The saved state shall be deleted when test mode is switched off by the toggle and when a season under test mode is completed, a locked one with it. A season cancelled or aborted leaves it as it stands.
 
 ### Restoring
@@ -1500,6 +1502,7 @@
 - [COR-SAV-022] It keeps the log lines the bot was still to deliver, and not those the saved state held.
 - [COR-SAV-023] It brings back no change waiting on the queue,
   - [COR-SAV-024] and no open panel, those open at the restore itself included, none being recorded.
+- [COR-SAV-025] It changes nothing on Discord. What was posted, created or granted since the state was saved stays as it is, and the bot no longer knows of it.
 
 ### Saving before placements are confirmed
 - [COR-SAV-026] Under test mode, the first confirmation of a season's placements shall ask whether the databases are to be saved, once every check has passed and before anything is written.
