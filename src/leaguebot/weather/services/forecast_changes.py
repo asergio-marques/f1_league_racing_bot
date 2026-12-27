@@ -1048,11 +1048,11 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
                 f"after the round, and a league admin discarded it; "
                 f"{'they are' if several else 'it is'} deleted when the bot next starts")
     if view.name == DELETE_FORECAST_PART:
-        link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-        # A replaced invalidation notice is deleted by this job too, and whole: it is never in parts.
+        where, them = standing_posts.left_behind(view)
+        # A replaced invalidation notice is deleted by this job too, and whole.
         of = "" if view.payload["what"] == _occasion(INVALIDATION_NOTICE) else "a part of "
         return ("forecast channel", f"{of}the {view.payload['what']} could not be "
-                f"deleted, and a league admin discarded it; delete it by hand ({link})")
+                f"deleted, and a league admin discarded it; delete {them} by hand ({where})")
     return None
 
 

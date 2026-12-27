@@ -199,10 +199,10 @@ def check_in_clean_up_steps() -> dict[str, Step]:
             if view.name == DELETE_MESSAGE and "discarded" in (view.result or {}):
                 # Nothing would take it down again from its record, so the record goes with it.
                 await _forget_message(db, view.payload)
-                # Named by the link its refused deletion kept, for an admin to open; by its
+                # Named by the links its refused deletion kept, for an admin to open; by its
                 # channel where it kept none.
-                link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-                left.append(f"{link} ({view.payload.get('what', 'message')})")
+                where, _them = standing_posts.left_behind(view)
+                left.append(f"{where} ({view.payload.get('what', 'message')})")
         await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (round_id,))
         lines: tuple[str, ...] = ()
         if left:

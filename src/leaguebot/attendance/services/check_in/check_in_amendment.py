@@ -84,6 +84,7 @@ from leaguebot.attendance.services.check_in.check_in_deadline import (
 )
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import ChangeOrigin, PlannedStep, StepKind, StepResult
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads, check_in_moments
@@ -593,13 +594,13 @@ def check_in_failure(
             "it; it is taken down when the bot next starts",
         )
     if view.name == DELETE_MESSAGE:
-        # Named by the link its refused deletion kept, for an admin to open; by its channel where
-        # it kept none.
-        link = result.get("link") or f"in <#{view.payload.get('channel_id')}>"
+        # Named by the links its refused deletion kept, for an admin to open; by its channel
+        # where it kept none.
+        where, them = standing_posts.left_behind(view)
         return (
             "check-in call",
             f"the {view.payload.get('what', 'message')} could not be deleted a day after the "
-            f"round, and a league admin discarded it; delete it by hand ({link})",
+            f"round, and a league admin discarded it; delete {them} by hand ({where})",
         )
     return None
 

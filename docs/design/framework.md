@@ -475,10 +475,14 @@ The job that deletes a replaced standing post [ARC-CHG-020] is built by `standin
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
 (`remove_kept`). Its docstring holds the shape.
 
-The jobs that may delete many messages of one channel (a review's and a table's parts, a signup's
-and a season review's messages) go through `bulk_delete.delete_several`. The factory reset batches
-its own (`core.md`), and a job with only a few to delete, such as the check-in's clean-up, deletes
-them one by one. `delete_several` is handed a handler's single delete and its bulk delete: the
+`replaced` takes one id or the list of a post's messages and plans one job either way. The job
+keeps only the messages Discord refused, with a link to each, and whatever names a deletion left
+undone names them all (`left_behind`;
+`test_a_replaced_post_of_several_messages_is_deleted_by_one_job_keeping_only_those_refused`).
+
+The jobs that may delete many messages of one channel (a replaced post of several messages, a
+review's and a table's parts, a signup's and a season review's messages) go through
+`bulk_delete.delete_several`. The factory reset batches its own (`core.md`). `delete_several` is handed a handler's single delete and its bulk delete: the
 notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes the
 one its messages need. They go in as few requests as Discord takes where they are young enough and
 the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the

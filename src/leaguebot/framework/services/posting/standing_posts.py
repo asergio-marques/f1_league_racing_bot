@@ -7,16 +7,22 @@ on every later one) and returns `{"new": <id>, "old": <id or None>, "old_channel
 "channel_id": <id>, ...}`. Its `record` saves the new id, with the channel it was posted in, in the
 save that marks the job done, and it plans, through `StepResult.then`, the `delete_replaced` job
 that `replaced` builds for the old message, in the channel the old one was posted in. A post
-discarded plans nothing, so nothing is deleted; a deletion discarded leaves both messages standing,
-and `not_deleted` names the earlier one for deletion by hand. No function under these flows commits
+discarded plans nothing, so nothing is deleted; a deletion discarded leaves both posts standing,
+and `not_deleted` names the earlier one for deletion by hand.
+
+A post too long for one message stands in several, and its post job hands back a list of ids in
+place of one. `replaced` still plans one job for them, which deletes them all, through
+`bulk_delete.delete_several`, keeps those Discord refused (`left`, with a link to each in
+`links`) and tries those alone again. Whatever names a deletion left undone names every link
+(`left_behind`). No function under these flows commits
 its own id.
 
 A try after a `record` that failed removes the copy it sent first: each post job begins with
 `remove_kept`, which deletes the ids in the job's kept result and raises `StepFailedOnDiscord`,
 keeping what is left, where Discord refuses.
 
-The delete itself is the standing-post handler's (`standing_post_handler.delete_standing`),
-which `_delete_replaced` and `remove_kept` both go through; this module keeps the jobs.
+The delete itself is the standing-post handler's (`standing_post_handler.delete_standing`, and
+`delete_standings` for several), which `_delete_replaced` and `remove_kept` both go through; this module keeps the jobs.
 
 There are three delete sites, and this is the generic one. `review_posting`'s `delete_message` is
 what a review uses for its tables, its sheet and its lineup, and weather's `delete_forecast` has a
@@ -25,6 +31,7 @@ what a review uses for its tables, its sheet and its lineup, and weather's `dele
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, overload
 
 import discord
@@ -38,7 +45,11 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.services.queue.change_types import Step, StepContext, StepView
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
+from leaguebot.framework.services.posting.bulk_delete import delete_several
+from leaguebot.framework.services.posting.standing_post_handler import (
+    delete_standing,
+    delete_standings,
+)
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
 
@@ -63,19 +74,34 @@ def posted_in(recorded: int | str | None, present: int | None) -> int | None:
     return present if recorded is None else int(recorded)
 
 
+def _ids(value: int | str | Sequence[int] | None) -> list[int]:
+    """The message ids *value* names: one, a list of them, or none."""
+    if value is None:
+        return []
+    if isinstance(value, (int, str)):
+        return [int(value)]
+    return [int(each) for each in value]
+
+
 def replaced(
-    channel_id: int | None, old: int | str | None, new: int | None, *, what: str,
+    channel_id: int | None, old: int | str | Sequence[int] | None,
+    new: int | Sequence[int] | None, *, what: str,
     division_name: str, name: str = DELETE_REPLACED, old_channel_id: int | str | None = None,
 ) -> tuple[PlannedStep, ...]:
-    """The job that deletes *old*, the message a post replaced, or none where there is nothing to
-    delete: no old message, the old one being the new one, or no channel to look in. *channel_id*
-    is the division's present channel and *old_channel_id* the one *old* was posted in (see
-    `posted_in`). A module whose deletion wears a name of its own (weather's
-    `delete_forecast_part`) plans it as *name*."""
-    if old is None or channel_id is None or (new is not None and int(old) == int(new)):
+    """The one job that deletes *old*, the message or messages a post replaced, or none where
+    there is nothing to delete: no old message, none of the old that is not also *new*, or no
+    channel to look in. *channel_id* is the division's present channel and *old_channel_id* the
+    one *old* was posted in (see `posted_in`). A module whose deletion wears a name of its own
+    (weather's `delete_forecast_part`) plans it as *name*."""
+    kept = set(_ids(new))
+    gone = [each for each in _ids(old) if each not in kept]
+    if not gone or channel_id is None:
         return ()
+    named: dict[str, Any] = (
+        {"message_id": gone[0]} if len(gone) == 1 else {"message_ids": gone}
+    )
     return (PlannedStep(name, {
-        "channel_id": posted_in(old_channel_id, channel_id), "message_id": int(old), "what": what,
+        "channel_id": posted_in(old_channel_id, channel_id), **named, "what": what,
         "division_name": division_name,
     }),)
 
@@ -88,9 +114,11 @@ async def _guild(bot: LeagueBot) -> discord.Guild:
 
 
 async def _delete_replaced(ctx: StepContext) -> StepResult:
-    """Delete the replaced message. A channel no longer on the server completes the job (the
-    message went with it); a `NotFound` propagates, which the queue completes; any other Discord
-    refusal stops the queue, keeping the message's link for a Discard to name."""
+    """Delete the replaced message or messages. A channel no longer on the server completes the
+    job (they went with it). One message already gone raises `NotFound`, which the queue
+    completes; one of several is passed over. Any other Discord refusal stops the queue, keeping
+    the link of each message left for a Discard to name, and, of several, their ids for the next
+    try."""
     payload = ctx.step_payload
     channel = as_text_channel(ctx.bot.get_channel(int(payload["channel_id"])))
     if channel is None:
@@ -100,6 +128,8 @@ async def _delete_replaced(ctx: StepContext) -> StepResult:
         channel = as_text_channel(guild.get_channel(int(payload["channel_id"])))
     if channel is None:
         return StepResult(result={"gone": True})
+    if "message_ids" in payload:
+        return await _delete_each(ctx, channel)
     message = channel.get_partial_message(int(payload["message_id"]))
     try:
         await delete_standing(message)
@@ -110,6 +140,25 @@ async def _delete_replaced(ctx: StepContext) -> StepResult:
             f"the earlier {payload.get('what', 'message')} could not be deleted",
             result={"link": message.jump_url},
         ) from exc
+    return StepResult(result={"deleted": True})
+
+
+async def _delete_each(ctx: StepContext, channel: discord.TextChannel) -> StepResult:
+    """Delete the several messages of one replaced post, those an earlier try left alone where
+    there was one, every one tried whatever Discord refuses of the others."""
+    payload = ctx.step_payload
+    ids = [int(each) for each in (ctx.kept or {}).get("left") or payload["message_ids"]]
+    left, failures = await delete_several(
+        channel, ids, now=ctx.now, one=delete_standing, together=delete_standings,
+    )
+    if left:
+        raise StepFailedOnDiscord(
+            f"the earlier {payload.get('what', 'message')} could not be deleted",
+            result={
+                "left": left,
+                "links": [channel.get_partial_message(each).jump_url for each in left],
+            },
+        ) from failures[0]
     return StepResult(result={"deleted": True})
 
 
@@ -173,6 +222,21 @@ async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
         ) from failure
 
 
+def left_behind(view: StepView) -> tuple[str, str]:
+    """Where the messages a discarded delete left standing are, and the word for them ("it" or
+    "them"): a link to each, else, for a job that kept none, its channel, with each message's
+    number where the job was to delete several."""
+    result = view.result or {}
+    links = [str(each) for each in result.get("links") or ()]
+    if not links and result.get("link"):
+        links = [str(result["link"])]
+    if not links:
+        channel = f"in <#{view.payload['channel_id']}>"
+        several = view.payload.get("message_ids") or ()
+        links = [f"message {each} {channel}" for each in several] or [channel]
+    return ", ".join(links), "them" if len(links) > 1 else "it"
+
+
 def not_deleted(view: StepView, name: str = DELETE_REPLACED) -> str | None:
     """The line naming a discarded `delete_replaced` (or the step of *name* a module built through
     `delete_replaced_step`) for deletion by hand, or None for any other step or one not
@@ -180,8 +244,8 @@ def not_deleted(view: StepView, name: str = DELETE_REPLACED) -> str | None:
     if view.name != name or not (view.result or {}).get("discarded"):
         return None
     payload = view.payload
-    link = (view.result or {}).get("link") or f"in <#{payload['channel_id']}>"
+    where, them = left_behind(view)
     return (
         f"**{payload.get('division_name', 'the division')}** — its earlier "
-        f"{payload.get('what', 'message')} could not be deleted ({link}): delete it by hand."
+        f"{payload.get('what', 'message')} could not be deleted ({where}): delete {them} by hand."
     )

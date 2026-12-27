@@ -414,8 +414,8 @@ def calendar_left_undone(view: StepView) -> str | None:
         return CALENDAR_NOT_POSTED
     if view.name != standing_posts.DELETE_REPLACED or view.payload.get("what") != "calendar":
         return None
-    link = (view.result or {}).get("link") or f"in <#{view.payload['channel_id']}>"
-    return f"the earlier calendar could not be deleted ({link}); delete it by hand"
+    where, them = standing_posts.left_behind(view)
+    return f"the earlier calendar could not be deleted ({where}); delete {them} by hand"
 
 
 def _fallen_back_to_text_line(

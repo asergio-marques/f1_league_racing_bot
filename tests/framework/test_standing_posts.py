@@ -145,8 +145,6 @@ async def test_a_replaced_message_discord_refuses_stops_the_queue_keeping_its_li
     assert OLD in calendar.messages
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a replaced post of several messages cannot be deleted by one job")
 async def test_a_replaced_post_of_several_messages_is_deleted_by_one_job_keeping_only_those_refused(
     env,
 ):
