@@ -12,8 +12,6 @@ import pytest
 #: The most characters Discord takes in a message, and the most a divided text's messages hold.
 WHOLE, DIVIDED = 2000, 1990
 
-NOT_YET = "#1117: messages_of, which divides a post's text, does not exist yet"
-
 ROUNDS = [f"**Round {n}** — Silverstone Circuit — <t:{1790000000 + n * 604800}:F>"
           for n in range(1, 61)]
 SHORT_CALENDAR = "\n".join(ROUNDS[:5])
@@ -27,7 +25,6 @@ def _squeezed(text: str) -> str:
     return "".join(text.split())
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("text, message", [
     pytest.param(SHORT_CALENDAR, SHORT_CALENDAR, id="a short calendar"),
     pytest.param(ROUNDS[:5], SHORT_CALENDAR, id="a short calendar in pieces"),
@@ -42,7 +39,6 @@ def test_a_text_that_fits_is_one_message_unchanged(text, message):
     assert messages_of(text) == [message]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("text, pieces, joint", [
     pytest.param("\n".join(ROUNDS), ROUNDS, "\n", id="lines"),
     pytest.param("x" * 1000 + "\n" + "y" * 1000, ["x" * 1000, "y" * 1000], "\n",
@@ -73,7 +69,6 @@ def test_each_message_takes_as_many_whole_pieces_as_fit_in_order(text, pieces, j
     assert left == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("heading, groups", [
     pytest.param([], [f"Round {n} — Monza\n  Sprint: <t:{1790000000 + n}:F>, five laps\n"
                       f"  Feature: <t:{1790007200 + n}:F>, full distance" for n in range(1, 41)],
@@ -102,7 +97,6 @@ def test_a_line_and_the_lines_beneath_it_stay_together_where_they_fit(heading, g
     assert "\n".join(messages) == text
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 def test_only_a_piece_too_long_for_one_message_is_divided():
     """Three pieces: a short one, a heading with sixty lines beneath it, some 3,000 characters,
     and another short one. The short ones arrive whole; the long one is divided between the lines
@@ -130,7 +124,6 @@ _SENTENCE = " ".join(f"contact{n} at the first corner" for n in range(1, 121))
 _WORD = "w" * 4500
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("line, whole", [
     pytest.param(_TEAM, _DRIVERS, id="a team of 120 drivers"),
     pytest.param(_SENTENCE, _SENTENCE.split(), id="a long sentence"),

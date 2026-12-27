@@ -1,6 +1,7 @@
 """Text the bot sends, fitted to what Discord accepts.
 
-A Discord message holds 2,000 characters. The log channel's router splits a record longer than
+A Discord message holds 2,000 characters. A post's text is divided between its pieces
+(`messages_of`), so that a line stays whole. The log channel's router splits a record longer than
 that, and a reply to a member is split the same way, so a long list — the bad lines of a paste,
 a season's refusals — reaches its reader whole and in order rather than cut off or refused. A
 fenced listing is split on whole lines, its header on every page, and a moment is written as
@@ -12,17 +13,50 @@ code span that shows a text as it was written (`as_written`).
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 #: A user mention, ``<@123>`` or ``<@!123>``, and a role mention, ``<@&123>``, as pattern text
 #: for code that finds them inside a longer text. The id is the one group each captures.
 USER_MENTION = r"<@!?(\d+)>"
 ROLE_MENTION = r"<@&(\d+)>"
+#: Where either of them begins, which a line too long for one message is divided before.
+_A_MENTION = re.compile(f"{USER_MENTION}|{ROLE_MENTION}")
+
+#: Discord refuses a message body over 2000 characters with a 400.
+DISCORD_MESSAGE_LIMIT = 2000
+#: What a message of a divided text holds at most.
+_DIVIDED_LIMIT = 1990
+
+#: How one line too long for a message is cut into parts of at most the limit.
+_Cut = Callable[[str, int], list[str]]
 
 #: A code span in one backtick or, round a text that holds one (`as_written`), in two, the fence
 #: its first group and what it holds its second; an escaped backtick opens none, and no span
 #: crosses a line.
 CODE_SPAN = re.compile(r"(?<![\\`])(`{1,2})(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+def messages_of(text: str | Sequence[str]) -> list[str]:
+    """The messages a post of *text* needs, in order.
+
+    *text* is a list of pieces, or one string, which counts as its lines, each with the lines
+    indented beneath it. Pieces are joined by a line break, an empty piece being a blank line.
+
+    A text of up to 2,000 characters is one message, as it is. A longer one is divided between
+    pieces, as many to a message as fit in 1,990 characters. Only a piece too long for one
+    message is itself divided: between the lines beneath it, and a single line before a mention,
+    so that a name written after a mention stays beside it, else at a space, else at the limit.
+    """
+    whole = text if isinstance(text, str) else "\n".join(text)
+    if len(whole) <= DISCORD_MESSAGE_LIMIT:
+        return [whole]
+    if isinstance(text, str):
+        pieces = _entries(text.split("\n"))
+    else:
+        pieces = [piece.split("\n") for piece in text]
+    parts = _pack(pieces, _DIVIDED_LIMIT, "", _cut_between_words)
+    return [part.strip("\n") for part in parts if part.strip()]
 
 
 def chunk_message(content: str, limit: int = 1990, *, records: bool = False) -> list[str]:
@@ -99,23 +133,45 @@ def _chunk_entries(block: str, limit: int) -> list[str]:
     reasons. Only a single line longer than *limit* is cut, at *limit*, since no message can
     hold it whole.
     """
-    return _divide(block.split("\n"), limit)
+    return _divide(block.split("\n"), limit, _cut_at_limit)
 
 
-def _divide(lines: list[str], limit: int) -> list[str]:
+def _cut_at_limit(line: str, limit: int) -> list[str]:
+    return [line[i : i + limit] for i in range(0, len(line), limit)]
+
+
+def _cut_between_words(line: str, limit: int) -> list[str]:
+    """Cut *line* into parts of at most *limit*: before the last mention that leaves one, else at
+    the last space, else at the limit."""
+    parts: list[str] = []
+    while len(line) > limit:
+        #: A cut falls after the line's indentation, so that no part is blank.
+        first = len(line) - len(line.lstrip(" ")) + 1
+        mentions = [m.start() for m in _A_MENTION.finditer(line) if first <= m.start() <= limit]
+        at = mentions[-1] if mentions else line.rfind(" ", first, limit + 1)
+        if at < 0:
+            at = limit
+        parts.append(line[:at].rstrip(" "))
+        line = line[at:].lstrip(" ")
+    if line:
+        parts.append(line)
+    return parts
+
+
+def _divide(lines: list[str], limit: int, cut: _Cut) -> list[str]:
     groups = _entries(lines)
     if len(groups) > 1:
-        return _pack(groups, limit, "")
+        return _pack(groups, limit, "", cut)
     if len(lines) == 1:
-        return [lines[0][i : i + limit] for i in range(0, len(lines[0]), limit)]
+        return cut(lines[0], limit)
     head = lines[0]
     if len(head) > limit:
-        pieces = _divide([head], limit)
-        return [*pieces[:-1], *_pack(_entries(lines[1:]), limit, pieces[-1])]
-    return _pack(_entries(lines[1:]), limit, head)
+        pieces = _divide([head], limit, cut)
+        return [*pieces[:-1], *_pack(_entries(lines[1:]), limit, pieces[-1], cut)]
+    return _pack(_entries(lines[1:]), limit, head, cut)
 
 
-def _pack(groups: list[list[str]], limit: int, current: str) -> list[str]:
+def _pack(groups: list[list[str]], limit: int, current: str, cut: _Cut) -> list[str]:
     """Pack *groups* after *current*, the text already open, into parts of at most *limit*."""
     parts: list[str] = []
     for group in groups:
@@ -128,7 +184,7 @@ def _pack(groups: list[list[str]], limit: int, current: str) -> list[str]:
         if len(text) <= limit:
             current = text
         else:
-            pieces = _divide(group, limit)
+            pieces = _divide(group, limit, cut)
             parts.extend(pieces[:-1])
             current = pieces[-1]
     if current:
@@ -168,12 +224,6 @@ def discord_ts(dt: datetime, fmt: str = "F") -> str:
     Common format codes: ``F`` full, ``f`` short, ``R`` relative, ``D`` date.
     """
     return f"<t:{int(dt.timestamp())}:{fmt}>"
-
-
-#: Discord refuses a message body over 2000 characters with a 400. Pages are built to a
-#: lower ceiling so that the code fence, the continuation header and the trailing newline
-#: a page carries all fit inside the real limit rather than pushing it over.
-DISCORD_MESSAGE_LIMIT = 2000
 
 
 def paginate_fenced(
