@@ -1011,25 +1011,38 @@ async def test_a_superseded_forecast_in_two_parts_is_deleted_whole(tmp_path):
     assert 2 not in await _forecasts(league)
 
 
-async def test_a_forecast_failing_after_its_first_part_removes_it_before_its_next_try(tmp_path):
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, marks=pytest.mark.xfail(
+        strict=True,
+        reason="#1117: the messages sent before a refused one stand until the next try",
+    ), id="taken down at once"),
+    pytest.param(True, id="Discord will not delete it"),
+])
+async def test_a_forecast_failing_after_its_first_part_removes_it_before_its_next_try(
+    tmp_path, undeletable,
+):
     """Round 3's Phase 2 forecast takes two messages; Discord accepts the first and refuses the
-    second, so the queue stops at the post with the first part standing in Pro's forecast channel.
-    Discord accepting again, Retry deletes that first part before posting the forecast afresh,
-    and the record holds only the messages of the new post."""
+    second, so the queue stops at the post. The first part is taken down from Pro's forecast
+    channel at once or, where Discord will not delete it, by the Retry before it posts. Discord
+    accepting again, Retry posts the forecast whole, and the record holds only the messages of the
+    new post."""
     league = await _league(tmp_path)
     await _two_part_phase_2(league)
     before = len(_events(league))
     league.channel(FORECAST).fail_when = (
         lambda content, _kwargs: not str(content).startswith(f"<@&{PRO_ROLE}>")
     )
+    if undeletable:
+        league.channel(FORECAST).message_delete_fails = http_error(text="Discord is down")
 
     await _ask(league, 2)
     await run_queue(league.bot)
 
     assert (await stopped_job(league.db_path))["name"] == "post_forecast"
     [stray] = [mid for kind, mid in _events(league)[before:] if kind == "send"]
-    assert stray in league.channel(FORECAST).messages
+    assert (stray in league.channel(FORECAST).messages) is undeletable
 
+    league.channel(FORECAST).message_delete_fails = None
     league.channel(FORECAST).fail_when = None
     await retry_job(league.bot)
 

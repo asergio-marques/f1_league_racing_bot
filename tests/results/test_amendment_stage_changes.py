@@ -462,19 +462,26 @@ def _refuses_the_buttons_once() -> Any:
     return _refuse
 
 
+@pytest.mark.parametrize("undeletable", [
+    pytest.param(False, marks=pytest.mark.xfail(
+        strict=True,
+        reason="#1117: the messages sent before a refused one stand until the next try",
+    ), id="taken down at once"),
+    pytest.param(True, id="Discord will not delete them"),
+])
 @pytest.mark.parametrize("stage, job", [
     pytest.param("reports", "post_reports_prompt", id="report-stage"),
     pytest.param("appeals", "post_appeals_prompt", id="appeals-stage"),
 ])
 async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
-    tmp_path, stage, job,
+    tmp_path, stage, job, undeletable,
 ):
     """An amendment stage's prompt runs to several messages (#722): the report stage's, as Marco
     carries sixty reports; the appeals stage's, as forty drivers are warned of. Discord takes the
     earlier parts and refuses the last, which carries the buttons, so the amendment's lane stops
-    at the post with those parts standing. Retried, the job takes down every part its first try
-    posted before posting the prompt again, so one whole prompt stands, its buttons on its last
-    part."""
+    at the post. The earlier parts are taken down at once or, where Discord will not delete them,
+    by the retry before it posts. Retried, the job posts the whole prompt again, so one whole
+    prompt stands, its buttons on its last part."""
     lane = f"channel:{AMEND_CHANNEL}"
     league = await _amend_league(tmp_path, attendance=stage == "appeals")
     amend = league.channel(AMEND_CHANNEL)
@@ -501,7 +508,16 @@ async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one
             ),
         ]
     standing = set(amend.messages)
-    amend.fail_when = _refuses_the_buttons_once()
+    sent_before = league.sent_to(AMEND_CHANNEL)
+    refuses = _refuses_the_buttons_once()
+
+    def _refuse(content: Any, kwargs: dict[str, Any]) -> bool:
+        refused = refuses(content, kwargs)
+        if refused and undeletable:
+            amend.message_delete_fails = http_error(text="Discord is down")
+        return refused
+
+    amend.fail_when = _refuse
 
     if stage == "reports":
         await league.bot.change_queue.ask(
@@ -520,9 +536,11 @@ async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one
 
     stopped = await stopped_job(league.db_path, lane)
     assert stopped is not None and stopped["name"] == job
-    first_try = sorted(set(amend.messages) - standing)
+    first_try = league.sent_to(AMEND_CHANNEL)[len(sent_before):]
     assert first_try, "the first try posted no part before its last was refused"
+    assert set(amend.messages) - standing == (set(first_try) if undeletable else set())
 
+    amend.message_delete_fails = None
     await retry_job(league.bot, lane=lane)
 
     assert await stopped_job(league.db_path, lane) is None

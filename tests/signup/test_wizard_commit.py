@@ -436,11 +436,14 @@ async def test_the_worst_case_panel_is_posted_in_parts(tmp_path):
     assert any("T" * 1900 in part.content for part in parts)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1117: the messages sent before a refused one stand until the next try",
+)
 async def test_a_divided_panel_retried_posts_its_earlier_parts_once(tmp_path):
     """Kevin has given the longest answers he can (as above), so his review panel runs to two or
     more messages. He types "See you there"; Discord takes the earlier parts but refuses the last,
     the one carrying the Approve / Request Changes / Reject buttons, so the queue stops at
-    `post_panel` on his channel's lane. Once Discord takes posts again a league admin presses
+    `post_panel` on his channel's lane, the earlier parts taken down at once. Once Discord takes posts again a league admin presses
     Retry: the queue is no longer stopped, and his channel holds the panel once, each part
     posted a single time, the buttons on the last part alone."""
     league = await _league(tmp_path, draft=LONGEST_DRAFT)
@@ -454,6 +457,10 @@ async def test_a_divided_panel_retried_posts_its_earlier_parts_once(tmp_path):
     await run_queue(league.bot)
     stopped = await stopped_job(league.db_path, lane)
     assert stopped is not None and stopped["name"] == "post_panel"
+    assert [mid for kind, cid, mid in league.events if kind == "delete" and cid == KEVIN_CHANNEL]
+    assert [message for message in kevin.messages.values()
+            if message.content.startswith("**📋 Signup Review**")
+            or "P" * 1900 in message.content or "T" * 1900 in message.content] == []
 
     kevin.fail_when = lambda content, _kwargs: len(content) > DISCORD_LIMIT
     await retry_job(league.bot, lane=lane)

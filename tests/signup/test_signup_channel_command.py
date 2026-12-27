@@ -1030,7 +1030,7 @@ async def _a_move_whose_last_part_is_refused(league, *, deletes_refused: bool = 
         if "view" in kwargs:
             raise _forbidden()
         sent.append(901 + len(sent))
-        return MagicMock(id=sent[-1])
+        return _partial(sent[-1])
 
     def _partial(message_id):
         async def _delete(*_args, **_kwargs):

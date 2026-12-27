@@ -86,7 +86,8 @@ def channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
 
     `send_fails`, an exception, refuses every send; `fail_when(content, kwargs)`, where it returns
     True, refuses that send alone; `delete_fails` refuses the channel's own deletion, recorded as
-    a `delete_channel` event. `messages` maps an id to the message standing, with its
+    a `delete_channel` event; `message_delete_fails`, an exception, refuses to delete any message
+    standing in it, one at a time or in bulk. `messages` maps an id to the message standing, with its
     `content` and `view`; `seed(id, content)` places one as though posted earlier and gives back
     its id, which with `at=` is a snowflake of that time, so its age is read from its id as
     Discord's is (an id seeded without one dates from 2015). A deleted channel drops every
@@ -106,6 +107,7 @@ def channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
     channel.send_fails = None
     channel.fail_when = None
     channel.delete_fails = None
+    channel.message_delete_fails = None
     channel.held_at_deletion = {}
     channel.bulk_calls = []
     channel.bulk_fails = None
@@ -131,6 +133,8 @@ def channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
         async def _delete(*_args: Any, **_kwargs: Any) -> None:
             if message_id not in channel.messages:
                 raise http_error(discord.NotFound, status=404, text="Unknown Message")
+            if channel.message_delete_fails is not None:
+                raise channel.message_delete_fails
             del channel.messages[message_id]
             events.append(("delete", channel_id, message_id))
 
@@ -148,8 +152,9 @@ def channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
     async def _delete_messages(messages: Any, *_args: Any, **_kwargs: Any) -> None:
         ids = [message.id for message in messages]
         channel.bulk_calls.append(ids)
-        if channel.bulk_fails is not None:
-            raise channel.bulk_fails
+        fault = channel.bulk_fails or channel.message_delete_fails
+        if fault is not None:
+            raise fault
         for message_id in ids:
             if channel.messages.pop(message_id, None) is not None:
                 events.append(("delete", channel_id, message_id))

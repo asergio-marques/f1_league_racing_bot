@@ -339,11 +339,14 @@ async def test_the_final_standings_record_no_message_id(db_path):
     assert await get_standings_message_id(db_path, division_id, round_id) is None
 
 
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a failed post does not note on its error what it left standing")
 async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try(db_path):
-    """Div A's final standings are posted in part: message 9201 went out and the rest was
-    refused. The job raises with 9201 to keep; the next try, handed it, removes 9201 from the
-    standings channel before it posts both again."""
-    from leaguebot.framework.models.change import StepFailedOnDiscord
+    """Div A's final standings are refused part-way, and message 9201, already sent, could not be
+    taken down: the error says that it still stands in the standings channel (900). The job raises
+    with 9201 to keep; the next try, handed it, removes 9201 from the standings channel before it
+    posts the whole again."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord, note_left_standing
     from leaguebot.results.services.standings import season_standings_posts as service
 
     _season_id, division_ids = await seed_season(db_path)
@@ -353,7 +356,7 @@ async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try
     guild = guild_double()
     guild.get_channel.side_effect = lambda channel_id: channel if channel_id == 900 else None
     refusal = RuntimeError("the constructors' table was refused")
-    setattr(refusal, "left_standing", [9201])
+    note_left_standing(refusal, 900, [9201])
     produce = AsyncMock(side_effect=[refusal, []])
     remove = AsyncMock(return_value=([], []))
 
