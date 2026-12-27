@@ -1301,6 +1301,9 @@
   - [COR-DRV-032] Every portrait the bot obtained for an account of theirs is discarded with them [IMG-POR-033].
 
 ### A member who leaves the server
+- [COR-DRV-033] An Unassigned or Assigned driver who leaves the server keeps their state, their seats and their place in the standings, one line of the log channel recording it. What becomes of one still signing up is the signup specification's [SGN-END-001].
+  - [COR-DRV-034] A past account leaving changes nothing and is not recorded.
+- [COR-DRV-035] One who comes back is as they were. The bot does not give back the roles Discord took from them as they left.
 
 <!-- Below: the former text, until every section above is in place. -->
 
