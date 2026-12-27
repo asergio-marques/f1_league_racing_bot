@@ -1033,7 +1033,7 @@ and from the gate on completing the season. It is refused while any round of the
 
 > **Both are required at approval**, whatever modules you run. A division missing its lineup or calendar channel, or whose channel has since been deleted from the server or taken a permission the bot needs from it, is named in `/season placements-review` with the command that sets it, the Approve button is withheld, and pressing a button already offered is refused on the same reading. See [`/season placements-review`](#season-placements-review--review-the-seasons-configuration).
 
-A division's other six channels are its modules', each set by that module's own command and described with it: [`/weather channel`](#weather-channel--set-the-weather-forecast-channel-for-a-division) for its forecasts; [`/results channel results`](#results-channel-results--set-the-results-posting-channel-for-a-division), [`/results channel standings`](#results-channel-standings--set-the-standings-posting-channel-for-a-division) and [`/results channel verdicts`](#results-channel-verdicts--set-the-verdicts-channel-for-a-division) for its results, standings and verdicts; and [`/attendance channel rsvp`](#attendance-channel-rsvp--set-the-rsvp-notice-channel-for-a-division) and [`/attendance channel attendance`](#attendance-channel-attendance--set-the-attendance-logging-channel-for-a-division) for its check-in calls and attendance sheet.
+A division's other six channels are its modules', each set by that module's own command and described with it: [`/weather channel`](docs/how-to/configuring-the-weather-module.md#commands) for its forecasts; [`/results channel results`](#results-channel-results--set-the-results-posting-channel-for-a-division), [`/results channel standings`](#results-channel-standings--set-the-standings-posting-channel-for-a-division) and [`/results channel verdicts`](#results-channel-verdicts--set-the-verdicts-channel-for-a-division) for its results, standings and verdicts; and [`/attendance channel rsvp`](#attendance-channel-rsvp--set-the-rsvp-notice-channel-for-a-division) and [`/attendance channel attendance`](#attendance-channel-attendance--set-the-attendance-logging-channel-for-a-division) for its check-in calls and attendance sheet.
 
 > A division's eight channels are one per kind of image output. The image module draws nothing where its source module posts nothing, so an output with no channel set produces no picture — see [Configuring the image module](docs/how-to/configuring-the-image-module.md).
 
@@ -1275,71 +1275,6 @@ Historical data is always retained. No module's disable clears its settings, the
 > **Disabling `results` while a season is ACTIVE destroys that season's championship.** You are warned and must confirm before anything is written — whether or not attendance is on — and the warning names what goes, above **🔌 Disable and delete the results** (**🔌 Disable both** where attendance is on) and **Keep it**. The warning closes where it stands, reading "✅ Confirmed. The outcome follows." or "↩️ Kept. Nothing was done from this confirmation.", whether or not attendance is on; left unanswered, it says to run `/module disable results` again if it is still needed. You are then told at once that the change is under way ("⏳ Turning Results & Standings off. This message will be updated when it is done; if it takes longer, the log channel will say so."), and that message is updated with what went. The flag, the season's rows and the closing of its waiting rounds are saved together, so a stop at any moment leaves the season completable: the rounds that were waiting on results are closed, so their divisions finish. The messages come down after, each from the channel it was posted in, even one a division's results or standings channel has since moved off, among them the opening classification posted in each division's standings channel, and the notes this module posted in a results and a standings channel that a round or a division was called off, and a stop in the middle of that is finished when the bot starts again. The purge is recorded in the log channel and audited as `RESULTS_SEASON_PURGED`, and each round closed is audited as a `round.status` change of its own. A message the bot cannot remove — most often because it has lost a permission in that channel — stops the queue like any failed job, and is tried again, and cleared by Retry or Discard, as set out under *A job that fails stops the queue* in the section on slash commands; where a league admin discards that removal, it is not counted as removed, and the reply and the log channel list each message with a link, for you to delete by hand. A league admin who discards the switch-off itself changes nothing, and the reply says Results & Standings is still on. A discard after the switch-off says the season can still be completed and that some of its results, standings and verdicts may still be posted, for you to delete by hand. The log channel carries a line when the switch-off is saved and a closing line, *Messages removed*, once the take-downs are done. Asking twice before the first has started is refused. Where attendance was switched on after you asked — so the warning you confirmed did not name it — the switch-off is refused when its turn comes: *"⛔ The attendance module was switched on since this was asked. Nothing was changed. Run `/module disable results` again."* With no season running and attendance off, disabling clears nothing and asks nothing — it is the cheap command it looks like.
 
 Enabling is guarded where disabling mostly is not: no module can be enabled once a season's placements are confirmed (signup not even once its configuration is), while every module but signup can still be disabled until the season is pending completion. Disabling mid-season is **not** safe, whichever you turn off, and it is one-way until the season ends. `attendance` stops every check-in still to come and takes down the calls standing; `weather` takes down the forecasts standing; `results` additionally deletes the season's results outright, as described above. Disabling `results` asks you to confirm first; disabling `attendance` on its own does not.
-
----
-
-### Weather Module Commands
-
-> **Setting the weather module up for the first time?** This section is the reference — every command, in its own right. For the order to do them in, follow [Configuring the weather module](docs/how-to/configuring-the-weather-module.md).
-
-The weather module's own configuration is its three deadline commands, and `/weather config view` reads them back. Where forecasts are posted is set per division by [`/weather channel`](#weather-channel--set-the-weather-forecast-channel-for-a-division), documented after them; the rain probability itself is packaged per circuit and cannot be changed — see [Track Distribution Parameters](#track-distribution-parameters).
-
-The three deadline commands share the same preconditions, checked in this order:
-
-1. The weather module must be enabled — otherwise `❌ The Weather module is not enabled.`
-2. **No season's placements may be confirmed** — otherwise `❌ The weather phase deadlines cannot be changed once a season's placements are confirmed.` Deadlines are therefore set with no season, or before placements are confirmed.
-3. The value must be at least 1.
-4. The ordering invariant below must hold.
-
-**Ordering.** Compared in hours, the three deadlines must be **strictly** decreasing: `phase_1_days × 24 > phase_2_days × 24 > phase_3_hours`. A rejection names both values in hours, so `phase-3-deadline: 48` against a 2-day Phase 2 is refused for landing at the same moment rather than before it.
-
-**When they take effect.** The values in force for a season are those stored when it is approved. Changing a deadline never moves a forecast for a season already running.
-
-**They also decide how late a season can be approved.** A season holding a round whose Phase 1, 2 or 3 deadline has already passed is named in `/season placements-review`, which then offers no Approve button — a first round three days away cannot honour a five-day Phase 1. See [Approving](#approving--the-button-in-season-placements-review).
-
-#### `/weather config phase-1-deadline` — Days before the round to publish Phase 1
-*Access: League manager · Weather module required · Setup only*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `days` | Integer | ✅ | Number of days before the round. Minimum 1. Default **5** |
-
-#### `/weather config phase-2-deadline` — Days before the round to publish Phase 2
-*Access: League manager · Weather module required · Setup only*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `days` | Integer | ✅ | Number of days before the round. Minimum 1. Default **2** |
-
-#### `/weather config phase-3-deadline` — Hours before the round to publish Phase 3
-*Access: League manager · Weather module required · Setup only*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `hours` | Integer | ✅ | Number of hours before the round. Minimum 1. Default **2** |
-
-Every successful reply echoes the other two deadlines, and the change is written to the log channel under the command's own name, with all three deadlines beneath it. Giving a deadline the value it already holds changes nothing: the reply says so (`ℹ️ Nothing changed: the Phase 1 deadline is already **5 day(s)**.`), nothing is written, and the log channel records that nothing changed. A refusal comes first, so a deadline refused for any other reason is refused whatever it was given.
-
-#### `/weather config view` — Show the three deadlines currently set
-*Access: League manager · Weather module required*
-
-No parameters. Replies to you alone with the Phase 1, Phase 2 and Phase 3 deadlines as they are stored, in the same words `/season config-review` and `/season placements-review` use. It works with no season, before a season is approved and while one is running. Once a season is approved the deadlines cannot change, so what it shows then is what that season runs on. Reading them changes nothing, so nothing is written to the log channel.
-
-> **The posted forecasts do not name a horizon.** Each is titled by what it is — "Initial chance of rain", "Initial session forecast", "Final session forecast" — and the first two say a further forecast follows later, the second adding that it will be an accurate one. None states when it was posted or when the next arrives, so the wording is right at whatever deadlines you set. The graphics have always described themselves this way and the text now matches them.
-
-> **A restart keeps the horizons you set.** When the bot starts again with forecasts still outstanding, it works out which ones it missed from your configured deadlines, the same ones confirming placements and `/round amend` use. It used to fall back to the packaged 5 / 2 / 2, as `/round amend` once did; neither does now. It catches up only on rounds still to be run: a cancelled round, every round of a cancelled division, and a round whose race time passed while the bot was down get no forecast. A mystery round whose notice fell due while the bot was down gets its notice when the bot starts, on the same terms.
-
-#### `/weather channel` — Set the weather forecast channel for a division
-*Access: League manager · Weather module required*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | String | ✅ | Division name |
-| `channel` | Channel | ✅ | Channel where weather forecast messages are posted. The bot needs View Channel and Send Messages there, and Attach Files where forecasts are drawn as pictures. A channel lacking any is refused |
-
-Required for every division while the weather module is enabled: approval is refused until each one has a forecast channel, and a division created by `/division duplicate` does not inherit the source division's. For the rest of the module's setup, see [Configuring the weather module](docs/how-to/configuring-the-weather-module.md).
-
-It acts on the season being built or raced, pending completion included, so a forecast channel deleted before the season completes can be repaired. It is refused while the weather module is off (`❌ The Weather module is not enabled.`), for a channel already doing another job, for the channel the division already has, and for a channel where the bot lacks a permission it needs. Like every division channel command it is a change on the queue that runs past a stopped job — see [`/division lineup-channel`](#division-lineup-channel--set-the-lineup-posting-channel-for-a-division).
 
 ---
 
@@ -3348,93 +3283,6 @@ Use these IDs — or the exact circuit name — in `/round add` and `/round amen
 | 28 | Circuit Paul Ricard | French |
 
 > A round stores the **circuit name**, not the ID. That name is also what the image module derives a circuit map's filename from — see [Configuring the image module](docs/how-to/configuring-the-image-module.md).
-
----
-
-## Track Distribution Parameters
-
-Phase 1 draws the rain probability coefficient (`Rpc`) from a **Beta distribution** parameterised by two values per track. Both ship with the bot and are **not configurable** — this section explains what they do, not how to change them.
-
-| Symbol | Name | Meaning |
-|--------|------|---------|
-| **μ** (`mu`) | Mean rain probability | Expected average Rpc for this circuit |
-| **σ** (`sigma`) | Dispersion | Controls how wide / unpredictable the distribution is |
-
-The Beta distribution is natively bounded to [0, 1], so no clamping is needed under normal parameters.
-
-### How σ affects the shape
-
-Raising σ **widens** the distribution and pushes probability mass towards both extremes:
-
-- **Small σ** (e.g. Bahrain: μ = 5%, σ = 2%): draws cluster tightly around the mean. Rare to see anything above ~10%; the track feels reliably dry.
-- **Larger σ** (e.g. Belgium: μ = 30%, σ = 8%): draws spread across a wider band. You might see 5% or 55% in the same season — genuine unpredictability.
-
-**Concrete tail probabilities (approximate)**:
-
-| Track | μ | σ | P(Rpc ≥ 10%) | P(Rpc ≥ 25%) |
-|-------|---|---|--------------|---------------|
-| Bahrain | 5% | 2% | ~2% | < 0.1% |
-| Bahrain | 5% | 5% | ~14% | ~3% |
-| Belgium | 30% | 8% | ~97% | ~50% |
-
-Raising Bahrain's σ from 2% to 5% increases the chance of a surprise wet event (≥ 10%) from ~2% to ~14%. Belgium at σ = 8% is almost always substantially wet, but occasionally surprises with a dry day.
-
-### The J-shape / humped-bell transition
-
-The Beta distribution changes shape depending on the derived parameters α = μν and β = (1 − μ)ν, where ν = μ(1 − μ)/σ² − 1.
-
-- **When α < 1** (typical for low-μ, wider-σ tracks): the distribution is **J-shaped** — mode at 0, with a long right tail. Most draws are near 0, but genuine spikes into moderate territory are possible. This is exactly the desired behaviour for arid circuits like Bahrain or Qatar.
-- **When α > 1 and β > 1** (typical for mid-μ tracks with moderate σ): the distribution is **bell-shaped (humped)** — centred around the mean with symmetric spread. United Kingdom (μ = 30%, σ = 5%) behaves like this.
-
-### Feasibility constraint
-
-σ must satisfy `σ < √(μ × (1 − μ))`. If this is violated, the Beta parameters become non-positive and sampling fails — Phase 1 blocks with an error to the log channel. Every packaged pairing satisfies it.
-
-### Packaged values
-
-All 28 circuits ship with pre-tuned values. They are the same for every league and cannot be overridden.
-
----
-
-## Weather Pipeline
-
-> **Setting the module up?** The three phases below are what it produces; [Configuring the weather module](docs/how-to/configuring-the-weather-module.md) is the order to configure it in, and [Weather Module Commands](#weather-module-commands) is the command reference.
-
-Three phases fire automatically per round (non-Mystery formats only). There is no command to generate a forecast on demand; `/test-mode advance` is the only manual trigger.
-
-| Phase | Horizon | Configured by | Output |
-|-------|---------|---------------|--------|
-| Phase 1 | T-5 days | `/weather config phase-1-deadline` | Rain probability coefficient (Rpc) |
-| Phase 2 | T-2 days | `/weather config phase-2-deadline` | Rain/mixed/sunny slot per session |
-| Phase 3 | T-2 hours | `/weather config phase-3-deadline` | Slot-by-slot weather labels per session |
-
-The horizons shown are the packaged defaults, **not** fixed values — each is configurable, subject to the ordering rule in [Weather Module Commands](#weather-module-commands). A season runs on the values stored when it was approved.
-
-Each phase's message **supersedes** the previous one: the earlier forecast is deleted only once the new one has posted, so a failed publish never leaves a division with no forecast at all. The old forecast's deletion is a job on the change queue: one Discord refuses stops the queue until it is retried, the earlier forecast standing meanwhile; a forecast Discord refuses stops the queue and is tried again as text. Whichever of a round's forecasts still stands is deleted 24 hours after the round starts, each deletion a job — or, if the bot was switched off at that moment, as soon as it starts again — and every message about that deletion names the phase it deletes. A mystery round's notice is taken down the same way, and every message about it calls it the mystery round notice, never a phase; once taken down it is not posted again if the round's date is later amended. An invalidation notice still standing is taken down then too, and every message about it calls it the invalidation notice. A round called off has the forecasts and notices it has posted deleted and its note posted at once; a round whose every session was entered as not held has them deleted like any round's. A division or a season cancelled has every forecast, mystery round notice and invalidation notice still standing in it deleted at once, after its note, whatever became of the round.
-
-**Each phase is drawn, then posted.** The draw is recorded and its calculation written to the log channel in one step, and the forecast posted in a step after it. A forecast whose division has no forecast channel set stops the queue, the notice naming `/weather channel`: set one and press Retry. A forecast a league admin discards is not posted, and its draw stands, recorded and logged. A phase whose turn on the queue comes after its race has started, held behind a stopped queue, is dropped: nothing is drawn or posted for it.
-
-All forecast messages go to each division forecast channel, on a message mentioning that division's role. The mention notifies the role whether the forecast is posted as text or as a picture. A forecast too long for one message is posted in parts, and every part is recorded with it and deleted with it, from the channel it was posted in, even after the division's forecast channel has been changed. Computation logs go to the server log channel.
-
-**Amending a round withdraws its forecasts, and says so.** Where an amendment withdraws a forecast already posted, the forecast channel gets a notice that the forecasts posted for the round no longer stand. It names the round and lists what changed of its track, date and format, each old and new:
-
-```
-@Division 1 ⚠️ **Weather Forecast Invalidated**
-Round 1 (Suzuka International Racing Course) has been amended, and the forecasts posted for it no longer stand.
-**Track:** Silverstone Circuit → Suzuka International Racing Course
-**Format:** Normal → Sprint
-An updated forecast will be posted automatically.
-```
-
-Only the lines of what changed appear, and an empty value reads "not set". A round made a mystery round is told instead that no updated forecast will be posted, and lists no track; once the race has passed, nothing is said of one either way. It begins by mentioning the division's role and notifies that role alone, as a forecast does, so the drivers the forecast reached learn it is withdrawn; a division with no role set gets the notice with no mention, notifying nobody. It is posted as text whatever the image toggle says. Where no forecast was withdrawn, no notice is posted, save where an earlier notice still stands, as below.
-
-The notice comes down once the updated forecast is up, or a mystery round's notice: after it, as a job of its own, so a forecast Discord refuses leaves the notice standing, and a deletion Discord refuses stops the queue until it is retried or discarded. Amend the round again while the notice stands with no forecast beside it, and a new notice names the latest change and pings the role again, the old one deleted once the new one is up; a mystery round whose mystery notice is up, and which stays a mystery round, gets none. It also comes down with the round's forecasts: a day after the round, at a cancellation, when weather is switched off and when test mode is switched off.
-
-**Mystery rounds.** No weather is generated for a Mystery round — nothing is drawn, nothing is
-computed, and no calculation is logged. At the Phase 1 horizon your drivers still get a message: a fixed
-notice telling them the weather is not pre-generated and will be set by the game at race time. It
-tags no division role, since the conditions are unknown to everyone alike. Nothing is posted at the
-Phase 2 and Phase 3 horizons. The notice is taken down a day after the round, as a forecast is. A round amended to a mystery round after forecasts were posted gets the invalidation notice first, and this notice takes it down. An amendment or a re-arming that finds that horizon passed and the notice not yet posted posts it at once, while the race is ahead and weather is on. If Discord refuses the notice and a league admin discards it, nothing posts it again.
 
 ---
 
