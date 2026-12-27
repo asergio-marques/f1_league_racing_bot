@@ -1,5 +1,29 @@
 # Core
 
+## Concepts
+- [COR-CON-001] This document specifies what the bot is before any module is switched on: the league it runs for, the seasons it holds, and the divisions, rounds, tracks, teams and drivers a season is built from. None of these can be switched off, and every module is built upon them.
+- [COR-CON-002] Each module's own document specifies that module: [signup](signup_module_specification.md), [results and standings](results_module_specification.md), [attendance](attendance_module_specification.md), [weather](weather_module_specification.md) and [image](image_module_specification.md). This document names a module only to place it, and cites what the module's document rules.
+- [COR-CON-003] League - One Discord server. One bot serves one league, and every record it keeps is that league's.
+- [COR-CON-004] Season - One championship a league runs, numbered, raced on a stated edition of the game.
+- [COR-CON-005] Division - One championship within a season, with its own drivers, calendar, role and channels.
+- [COR-CON-006] Tier - The standing of a division within its season. Tier 1 is the highest.
+- [COR-CON-007] Round - One race weekend in a division's calendar.
+- [COR-CON-008] Format - The shape of a round's weekend: normal, sprint, endurance or mystery.
+  - [COR-CON-009] A message a league reads shall name it as Normal, Sprint, Endurance or Mystery, save where it lists the values a manager is to type.
+- [COR-CON-010] Session - One part of a round that is qualified or raced. A round's sessions follow from its format and are configured by nothing else.
+- [COR-CON-011] Track - One circuit the bot ships knowledge of.
+- [COR-CON-012] Team - A constructor a driver races for. A team holds seats.
+- [COR-CON-013] Seat - One place in a team, held by at most one driver.
+- [COR-CON-014] Full-time seat - A seat in any team other than Reserve.
+- [COR-CON-015] Driver - A person who holds a driver profile upon the server.
+- [COR-CON-016] Committed - Of a placement, confirmed, as [COR-PLC-001] has it.
+- [COR-CON-017] Principal division - The highest-tier division in which a driver holds a full-time seat, as [COR-PLC-003] has it.
+- [COR-CON-018] Module - An optional part of the bot, switched on by a league admin.
+- [COR-CON-019] League manager - A member holding the manager role, who runs the league through the bot.
+- [COR-CON-020] League admin - A member holding the league admin role, who governs the bot upon the server and may undo a league entire.
+
+<!-- Below: the former text, until every section above is in place. -->
+
 This document specifies what the bot is before any module is switched on: the league it runs
 for, the seasons it holds, and the divisions, rounds, tracks, teams and drivers a season is
 built from. These concepts cannot be disabled and every module is built upon them.
