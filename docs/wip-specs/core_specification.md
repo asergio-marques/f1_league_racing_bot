@@ -210,6 +210,40 @@
   - [COR-HUB-022] The version shall be the one the bot read when it started: a release, as `v0.5.0`, or the latest release followed by the number of changes merged since it, as `v0.4.0-230`. Where it could not be told, the answer shall say that it is unknown.
   - [COR-HUB-023] The date and time shall be shown in each member's own time zone, and left out where they could not be told.
 
+## The record of what changed
+- [COR-LOG-001] Every change to a league's configuration shall be recorded twice:
+  - [COR-LOG-002] as an audit entry stating who made it, when, in which division where one applies, what changed, and from what to what; and
+  - [COR-LOG-003] as a line a person can read in the log channel.
+- [COR-LOG-004] Every command, button and form that changes something, or tries to, whoever uses it, shall record every outcome in the log channel: its success, its refusal and its failure and, where it asks for a confirmation, that confirmation cancelled, left to lapse, replaced by a newer one, or closed by a change to what it was drawn from.
+- [COR-LOG-005] A view, a list and a preview change nothing and shall record nothing, their refusals included.
+  - [COR-LOG-006] A preview's failure is recorded all the same, as any command's is, and what it was drawn without as the image specification says [IMG-LOG-003].
+
+### A line
+- [COR-LOG-007] A line shall name the member, the command and its outcome, and state beneath it the values that were set, each in words a league reads, never by a column's name, a stored code or a database id.
+  - [COR-LOG-008] A setting that changed shall state beside each value the one it replaced, as "(was …)", or "(was not set)".
+  - [COR-LOG-009] A setting found already holding the value asked for shall state that value alone. The member shall be answered that nothing changed, nothing shall be saved, and no entry audited.
+- [COR-LOG-010] The member shall be named by their display name on the server, in code, and their mention. One no longer on the server shall be named by their mention alone.
+- [COR-LOG-011] A refusal shall be one line naming the member, what was refused and why.
+- [COR-LOG-012] A cancel shall name the member who cancelled, and a lapse the member who started what lapsed, each with what became of it and what to do next beneath it.
+- [COR-LOG-013] A command that changes nothing because nothing was asked of it, such as a form submitted unchanged, shall record that nothing was changed.
+- [COR-LOG-014] A mention written into the log channel shall notify nobody, save the league admin role named in the notice of a stop [COR-QUE-073].
+- [COR-LOG-015] A record too long for one message shall be divided across as many as it requires.
+
+### What is recorded elsewhere, or not at all
+- [COR-LOG-016] A refusal to someone on another server, to a command used in a direct message, or made before the bot is established, shall be written to the host's log alone, the member being answered as ever.
+- [COR-LOG-017] A factory reset cancelled, left to lapse or replaced while the bot serves no server shall be recorded in the host's log alone.
+- [COR-LOG-018] What a results paste typed into a submission channel records is for the results specification to say [RES-LOG-002].
+- [COR-LOG-019] An answer typed into the signup wizard is a message and not a command: an accepted one records nothing, and one turned away records that refusal. An answer given by pressing a button is recorded.
+- [COR-LOG-020] The decisions made on a driver's signup shall be audited as well [SGN-LOG-020].
+
+### A line that cannot be posted
+- [COR-LOG-021] A line the log channel cannot take shall be kept and tried again until it is delivered, across a restart and a restore [COR-SAV-022].
+  - [COR-LOG-022] It shall be delivered to the log channel as it is set when it is delivered, so that a log channel set again takes the lines kept for the one before it.
+  - [COR-LOG-023] Its delivery shall be recorded in the log channel, and a line still undelivered after about an hour reported there. Neither of those shall itself be kept: one the log channel cannot take is recorded in the host's log alone.
+  - [COR-LOG-024] One line's delivery failing shall never stop the others being tried. A round of trying that fails, whole or for some of the lines, shall be reported by one line, not itself kept.
+- [COR-LOG-025] The member whose command, button or form the line records shall be told so, seen by them alone, once however many of their lines fail, and after their reply where they have not yet been answered.
+  - [COR-LOG-026] Where they can no longer be answered the host's log alone shall record it, and nothing shall be posted in the interaction channel.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
