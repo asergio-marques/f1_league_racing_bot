@@ -1052,6 +1052,59 @@
   - [COR-AMD-038] Taking it again posts nothing and leaves the submission channel as it is.
   - [COR-AMD-039] Where the round's start is left to "test-mode advance" [COR-TST-039], it is taken only when the bot next restarts.
 
+## Cancelling a round or a division
+- [COR-CAN-001] "round cancel" shall call off one round, and "division cancel" a division with every round of it still to be run. Each is a league admin's, and asks first [COR-PAN-015].
+- [COR-CAN-002] Each shall be allowed only in the three ongoing states.
+
+### When a round may be cancelled
+- [COR-CAN-003] A round may be cancelled before its moment and after it, until a session of it has been entered, with results or as not held.
+  - [COR-CAN-004] From the moment results are entered the drivers have reports and appeals to lodge against them.
+  - [COR-CAN-005] One with some sessions entered as not held has the rest entered, which ends it cancelled [COR-RND-017].
+  - [COR-CAN-006] The refusal shall name the round and its submission channel.
+- [COR-CAN-007] Where its submission stands open with nothing entered, the cancellation shall close it and delete its channel [RES-SUB-046], a job of its own, naming the channel for deletion by hand where it is discarded.
+- [COR-CAN-008] It shall be refused at once, naming the job, while a cancellation of the round or of its division, or an amendment of a round of its division, is waiting, being carried out or stopped.
+
+### When a division may be cancelled
+- [COR-CAN-009] A division shall not be cancelled while any round of it is awaiting results, awaiting report verdicts or awaiting appeal verdicts. The refusal shall name each such round and what it waits on, and the ways out are those of [COR-END-042].
+- [COR-CAN-011] Nor once it has finished, holding no round left to call off, nor once it is cancelled.
+- [COR-CAN-012] It shall be refused at once, naming the job, while a cancellation of the same division, or an amendment of a round of it, is waiting, being carried out or stopped.
+- [COR-CAN-013] Its final rounds keep their place and their results.
+- [COR-CAN-014] It shall thereafter count for nothing in the season's tiers, standings and end.
+
+### How it is carried out
+- [COR-CAN-015] All of this shall be judged when the command is given, and again as the cancellation is carried out and as its save is made.
+- [COR-CAN-016] It shall be carried out on the change queue: the timed work removed; then, in one save, what is cancelled recorded so, its division finished and its season moved on where it was the last; and then the announcement.
+  - [COR-CAN-017] The removal shall fail before it removes any, so that a refusal leaves every round as it stood. Where it is discarded nothing is cancelled, and the outcome shall say so and invite the command again.
+  - [COR-CAN-018] The save may not be discarded once the timed work is removed [COR-QUE-068].
+- [COR-CAN-019] Where a session is entered after the check and before the save, the cancellation of the round, the division or the season shall be refused at its save, nothing being cancelled, and the timed work armed again [COR-REA-012].
+  - [COR-CAN-020] A session whose save comes after that of the cancellation saves nothing [RES-SUB-045].
+- [COR-CAN-021] Each round and each division cancelled shall be audited.
+
+### Announcing it
+- [COR-CAN-022] Core shall post no notice of its own. Telling the drivers that a round, a division or a season is off is the league's to do. What the bot owes them is that no module goes on as though it were not, and that the calendar stops showing it as though it would be run.
+- [COR-CAN-023] Each module that is on shall say what the cancellation means for it, in its own channel and its own words, as its specification sets out: attendance [ATT-CAN-002], weather [WTH-CAN-001] and results [RES-OUT-042]. One that is off says nothing.
+- [COR-CAN-024] For a division or a season attendance carries the one notification, mentioning the division's role. Every other note is silent.
+- [COR-CAN-025] These divisions are told: of a round, its own; of a division's cancellation, that one; and of a season's, each not already cancelled.
+
+#### A round called off
+- [COR-CAN-026] A round's notices are given at the moments its own posts would have come: its check-in call; its first forecast, or a mystery round's notice; and its start. Those three events are kept as the rest of its timed work is removed, with the clean-up that takes its notices down.
+  - [COR-CAN-027] One whose post is already up, or whose moment has passed, is given at once, on the terms each module sets.
+  - [COR-CAN-028] The check-in and forecast notices are taken down 24 hours after the round's scheduled start [ATT-CAN-007, WTH-CAN-012].
+  - [COR-CAN-029] One whose moment comes with its module off, its season completed or its division cancelled is not posted. One whose moment passed while the bot was stopped is posted late, on the terms each module sets.
+  - [COR-CAN-030] One given later that finds no channel set, or that a league admin discards, is named in the log channel alone.
+
+#### A division or a season cancelled
+- [COR-CAN-031] The forecasts and the check-in calls standing in each division told shall be taken down with it, those of a round already raced included, without waiting for the day after [WTH-CAN-015, ATT-CAN-022].
+  - [COR-CAN-032] A call left standing because a league admin discarded its take-down when its own round was cancelled is not taken down again.
+- [COR-CAN-033] A season is announced before its roles are taken and before it is recorded cancelled, the division's role being mentioned.
+
+#### What is posted again
+- [COR-CAN-034] In each division told, after its notices, the standings [RES-STA-068], the attendance sheet [ATT-CAN-029] and then the calendar [COR-CAL-006] shall be posted again, each a job of its own.
+
+#### What is not reached
+- [COR-CAN-035] No announcement shall fail the cancellation. A notice, a deletion or a post Discord refuses, or whose channel is no longer on the server, stops the queue until it is retried or discarded.
+- [COR-CAN-036] What was not done shall be named in the reply and in the log channel, with what puts it right: a channel never set, with the command that sets it; each job discarded; and a deletion discarded, by what the post was, for deletion by hand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
