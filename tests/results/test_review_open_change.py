@@ -1221,8 +1221,9 @@ async def test_an_open_with_its_channel_gone_has_it_replaced(tmp_path, by_bot):
     """Round 3's submission channel is gone, no deletion having been heard, when its review is
     opened: by Alex's last paste, or by the bot putting back a review whose tables are posted.
     The opening is not refused and stops nothing. One fresh channel is created, the review's one
-    prompt standing in it; after the paste, the race table and the standings are each posted once,
-    and for the bot they are not posted again [RES-REV-024]."""
+    prompt standing in it, and the log channel is told once that the channel was deleted. After
+    the paste, the race table and the standings are each posted once, and for the bot they are not
+    posted again [RES-REV-011, RES-REV-024]."""
     if by_bot:
         league = await _league(tmp_path, name="open_bot_gone", in_review=True,
                                results_posted=True,
@@ -1242,6 +1243,7 @@ async def test_an_open_with_its_channel_gone_has_it_replaced(tmp_path, by_bot):
     posted = 0 if by_bot else 1
     assert len(league.sent_to(RESULTS_CHANNEL)) == posted
     assert len(league.sent_to(STANDINGS_CHANNEL)) == posted
+    assert league.log().count("⚠️ The submission channel of round 3 (Pro) was deleted.") == 1
 
 
 async def test_a_bot_s_open_with_its_channel_unusable_stops_the_queue_with_the_reason(tmp_path):
