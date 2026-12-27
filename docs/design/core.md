@@ -313,17 +313,18 @@ hub grants it Embed Links, which the hub asks for and the signup channel does no
 text); `bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the
 command channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as
 the division channels do, whether a lineup or calendar picture attaches a file. `/bot init` judges
-both its channels through `init_channel_refusals`, which words every refusal on a line of its own,
-the command channel first. It is called from two places: the cog, at the ask, against the server the
-command runs in, and `bot_init_change`'s check, against the server in its payload, which runs at the
-ask and again as the change claims the server, because the Discord read belongs in a check and never
-in a save. Both judge only where no server is claimed (core_specification.md [COR-SRV-010], says
-what a configured server and another server are answered); the cog refuses another server's claim at
-the ask, and the save reports it as the change starts, with no channel refusal beside it. The
-change's `on_refused` hook writes the refusal where core_specification.md [COR-SRV-016], says, the
-queue's own line having no league log to go to before the claim. The alternatives rejected: judging
-in the save, which reads the database alone [ARC-DAT-006]; and judging only at the ask, which leaves
-a channel broken while the change waits in the queue.
+both its roles and both its channels through `init_refusals`, which words every refusal on a line of
+its own, the roles first and then the command channel. It is called from two places: the cog, at the
+ask, against the server the command runs in, and `bot_init_change`'s check, against the server in
+its payload, which runs at the ask and again as the change claims the server, because the Discord
+read belongs in a check and never in a save. Both judge only where no server is claimed
+(core_specification.md [COR-SRV-010], says what a configured server and another server are
+answered); the cog refuses another server's claim at the ask, and the save reports it as the change
+starts, with no refusal of a role or a channel beside it. The change's `on_refused` hook writes the
+refusal where core_specification.md [COR-SRV-016], says, the queue's own line having no league log
+to go to before the claim. The alternatives rejected: judging in the save, which reads the database
+alone [ARC-DAT-006]; and judging only at the ask, which leaves a channel broken while the change
+waits in the queue.
 
 **Core's own two channels are named through the same hook as the modules'.** The lineup and the
 calendar need the image module's answer to build their needs, which is awaited, so
@@ -499,6 +500,18 @@ Core's settings, each of kind `core.setting.<name>`:
 | `/bot driver-role` | no | the role granted to every driver where the season's configuration is fixed, with the signup module off to drivers holding a confirmed placement |
 | `/bot hub-channel` | yes | the old hub stood down and the new one's permissions set, then the panel's refresh asked |
 | `/division lineup-channel`, `/division calendar-channel` | yes | none |
+
+**The league's roles are kept apart in one place** [COR-ROL-027], [COR-ROL-030].
+`league_role_held_on` (`config_service`) says which of the league admin, manager, base and driver
+roles a role already is, and `TeamRoleService.team_holding_role` which team has it. Each command that
+sets a role names the ones its own must not be, and judges them in its change's check, as a rule that
+compares one setting with another is [ARC-DAT-016]. A team's save judges them once more
+(`set_team_role_config_on`): `/bot admin-role` and `/bot manager-role` overtake a stop, so one may
+take the role while a team's save that has passed its check stands stopped, and a Retry would then
+give it to the team. A setting's save needs no such second look, since it ends on a fault and is never
+a stopped head. `/bot init` judges `@everyone` alone, there being no base role, driver role or team's
+role while no server is claimed. The alternative rejected: a constraint in the schema, which cannot
+compare a column with another table's rows, nor name in the refusal what holds the role.
 
 Which settings overtake a stop is `Setting.repairs_the_bot` [ARC-CHG-028], set in `bot_settings.py`
 and `division_settings.py`. A step that carries the save's line writes it only once it has succeeded
