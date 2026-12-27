@@ -99,7 +99,8 @@ Draft the plan. It must carry:
    says what counts.
 4. **The commit points.** Name each one, and err well on the side of more.
 5. **The documents that need updating** — the owning wip-spec, `README.md`, the module's how-to
-   guide — or a stated "none, this restores documented behaviour".
+   guide — or a stated "none, the README and the guides already describe it". A fix that brings the bot
+   to a rule it did not follow owes them wherever they describe the old behaviour.
 6. **The branch name you propose**, prefixed by what the change is: `fix/`, `hotfix/`,
    `feature/` or `docs/`, matching the convention already on the remote.
 7. **The spec rules it touches, by number, and what a league will see.** Mark each rule **followed**,
@@ -142,7 +143,8 @@ Where the user declines the light path at Gate 1, the plan has not been checked:
 below, and hold Gate 1 again on the plan it returns. Where the build shows that the change does not
 qualify after all, because a league would see something no decided rule covers, or because it needs a
 rule changed or one that is missing, stop and tell the user: the issue goes back to the full workflow
-from Phase 3. The claim is not repeated, and the commits already made stay.
+from Phase 3. The claim is not repeated, and the commits already made stay, as the hand-built part of
+a split plan.
 
 **Otherwise, check the draft through the `work-issue` workflow** (`.claude/workflows/work-issue.js`).
 Invoking this skill is the user's opt-in to running it. Its checkers are read-only and cannot
@@ -497,9 +499,9 @@ On acceptance, go on to Phase 6.
 Invoke the `close-out` skill before reporting the work complete. It is mandatory, and it covers
 the wip-specs, the README, the how-to guides and the test-suite run.
 
-A bug fix that restores documented behaviour needs no document change — but that is an outcome
-`close-out` reaches, not a reason to skip it. Any **decision the user made in conversation**
-while planning this fix is a project rule from that moment and belongs in the wip-spec,
+A bug fix that restores what the README and the guides describe needs no document change — but that
+is an outcome `close-out` reaches, not a reason to skip it. Any **decision the user made in
+conversation** while planning this fix is a project rule from that moment and belongs in the wip-spec,
 whatever the issue said. That includes every answer the user gave to a business question at a
 gate or mid-build, and every behaviour change they asked for at Gate 3: each goes into the
 wip-spec, and into the README and the module's guide where a league sees it. The build has written

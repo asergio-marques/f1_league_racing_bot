@@ -24,7 +24,7 @@ owning module's how-to guide when it alters a job a manager does or the order of
 Decisions made in chat are the ones that go missing. When the user answers a question, that
 answer is a project rule from that moment, and the chat log is not where it lives. One about work
 that is not being built yet goes into that work's issue, marked "decided" with the date, and into the
-wip-spec with the work.
+wip-spec with the work; where there is no such issue, draft one for the user's yes.
 
 **But only *functional* decisions reach a wip-spec** (decided 2026-08-27). An engineering
 decision — a journal mode, a timeout, how connections are handled, where a file lives — is
@@ -75,8 +75,9 @@ about the rule, by its number and then by its subject, and read what it asks for
 
 Where no open issue settles it, ask the owner. Never correct either side on your own.
 
-The owner is the bot's maintainer, called the user in the rest of this file and in the skills. Nobody
-else decides a rule.
+The `fix-issue` skill gives the two searches, and how to word them so that they find the issue. The
+owner is the bot's maintainer, called the user in the rest of this file and in the skills. Nobody else
+decides a rule.
 
 **Every rule has a permanent number,** such as `[COR-DIV-007]`, and is cited by it.
 

@@ -26,7 +26,7 @@ Update by **what changed**, not by the fact that something did.
 | What you changed | wip-spec | README | how-to |
 |---|---|---|---|
 | A new or altered rule the bot must follow | ✅ | only if a league can see it | if it changes a job a manager does |
-| A decision the user made in conversation | ✅ **always** | if league-visible | if it changes a step or its order |
+| A decision the user made in conversation | ✅ **always**, save for work not being built yet (below) | if league-visible | if it changes a step or its order |
 | A new command, parameter, or reply a user reads | ✅ | ✅ | ✅ in the owning module's guide |
 | An authoring convention (template ids, asset names, file layout) | ✅ | ✅ | ✅ |
 | Behaviour that was documented and is now different | ✅ | ✅ | ✅ |
@@ -45,6 +45,7 @@ clarification, a "no, do it this way" — that answer is now a project rule, and
 record of it is a chat log nobody will read again. Write it into the wip-spec in the same
 session, in the document's own voice. The one exception is a decision about work not being built yet:
 it goes into that work's issue, marked "decided" with the date, and into the wip-spec with the work.
+Where no issue holds that work yet, draft one for the user's yes.
 
 On 2026-08-12 the user introduced a generic `fallback.svg` per asset directory by answering
 a spec question. It was built, tested and shipped. The wip-spec still said the field is
