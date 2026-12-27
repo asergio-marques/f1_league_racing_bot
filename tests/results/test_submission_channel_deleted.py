@@ -821,6 +821,26 @@ async def test_a_resubmission_s_cancel_that_finds_its_channel_gone_has_it_replac
     assert "Alex" in cancel.split("\n", 1)[0]
 
 
+async def test_nothing_was_staged_where_the_prompt_after_a_cancel_finds_its_channel_gone(
+    tmp_path,
+):
+    """Alex cancels the resubmission of round 3, whose press discarded what was staged and left
+    the deleted prompt named on the row, and channel 702 is gone, the bot having heard no
+    deletion, before the review's new prompt is posted in it. The log channel is told of the
+    deletion, and not to stage anything again."""
+    league = await _cancelled_resubmission(tmp_path)
+    await _write(league, "UPDATE round_submission_channels SET prompt_message_id = ?", PROMPT)
+    holder = await block_queue(league, lane=LANE)
+    await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+    _gone(league)
+
+    await _release(league, holder, LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert league.log().count(f"{DELETED}.") == 1
+    assert STAGED_LOST not in league.log()
+
+
 # ---------------------------------------------------------------------------
 # Jobs left stopped in the deleted channel
 # ---------------------------------------------------------------------------

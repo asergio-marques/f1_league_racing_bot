@@ -179,7 +179,8 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         }
         # Read before the record clears the ids. Nothing was staged unless the review the round is
         # in had its own prompt standing: the reports' stays named after their approval, and a
-        # resubmission's swap or Cancel leaves it named until the review's next prompt is up.
+        # resubmission's swap or Cancel leaves it named until the review's next prompt is up, or
+        # is found to have no channel to stand in (`review_open_change`).
         own_prompt = (
             "appeals_prompt_message_id" if facts.status is RoundStatus.AWAITING_APPEAL_VERDICTS
             else "prompt_message_id"

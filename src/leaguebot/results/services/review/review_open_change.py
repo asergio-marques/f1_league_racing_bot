@@ -362,7 +362,11 @@ async def _record_prompt(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
     """Save the prompt's id, so the next restart can replace it, and `results_posted` where
-    the interim results went out and no job posting them was discarded."""
+    the interim results went out and no job posting them was discarded.
+
+    Where the channel was found gone no prompt stands, so the row is left naming none: a
+    resubmission deletes its review's prompt and leaves it named, and the replacement reads a
+    named prompt as a review that had opened (`channel_replacement`)."""
     if "results_posted" in ctx.payload:
         # Asked of the round's lane: the opening on the league lane said what it posted.
         posted = bool(ctx.payload["results_posted"])
@@ -376,8 +380,9 @@ async def _record_prompt(
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
         await db.execute(
-            "UPDATE round_submission_channels "
-            "SET results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
+            "UPDATE round_submission_channels SET prompt_message_id = NULL, "
+            "prompt_message_ids = NULL, "
+            "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
             (int(posted), int(ctx.payload["round_id"])),
         )
         return
