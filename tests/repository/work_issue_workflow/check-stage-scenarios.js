@@ -8,12 +8,14 @@ module.exports = {
   // would change and one that is missing both reach the owner, and one it follows does not (#1129).
   deadCheckerAndPassedOnQuestion: {
     args: { stage: 'check', issue: '#999', plan: 'PLAN TEXT', modules: ['steward'], commit: 'abc123' },
-    respond(label, prompt) {
+    respond(label, prompt, opts) {
       if (label === 'check:architecture') return { rulesTouched: [], breachesRemoved: [], breachesAdded: [{ what: 'w', rule: 'r', evidence: [] }], notYetBuilt: [], planChanges: ['do x'], questions: [q('engineering', 'eng?')], raised: [q('business', 'biz from arch?')], notes: [] }
       if (label === 'check:design') return undefined
       if (label === 'check:product') {
         if (!prompt.includes('passed on to you') || !prompt.includes('biz from arch?') || !prompt.includes('"ref": "c1"')) throw new Error('the product owner was not given the question passed on')
         if (!prompt.includes('Already put to the owner') || !prompt.includes('eng?')) throw new Error('the product owner is not told what was put to the owner')
+        // The runtime refuses an answer whose status the schema does not list, which the harness does not.
+        if (!opts.schema.properties.specRules.items.properties.status.enum.includes('missing')) throw new Error('the product owner cannot say that a rule is missing')
         return { specRules: [{ rule: 'R', source: 'S', status: 'would-change' }, { rule: 'none covers it', source: 'S', status: 'missing' }, { rule: 'F', source: 'S', status: 'follows' }], criteria: [{ criterion: 'c', source: 's' }], questions: [q('business', 'po?')], citations: [{ question: 'biz from arch?', answer: 'the spec says y', source: 'results § X', ref: 'c1' }], documentsOwed: [], raised: [], notes: [] }
       }
       throw new Error('unexpected agent ' + label)
