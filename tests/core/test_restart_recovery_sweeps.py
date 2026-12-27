@@ -248,7 +248,7 @@ async def test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse(
 ):
     """Alex started `/results rounds amend` of round 3 (Pro) and entered the corrections; the
     bot restarted before the amendment was approved, and the queue's lapse puts the round back.
-    The README promises this is recorded as a lapse: one line, naming Alex as its starter, with
+    The results guide promises this is recorded as a lapse: one line, naming Alex as its starter, with
     the session being amended, what became of it and what to do next beneath it. The line is
     written before the channel's deletion, the job after it, runs, so it says the channel is
     being deleted, never that it was.

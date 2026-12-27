@@ -1887,7 +1887,7 @@ async def test_a_committed_amendment_clears_a_driver_it_struck_out(tmp_path):
 
 
 async def test_a_committed_amendment_is_logged_as_result_amended(tmp_path):
-    """The README tells a league to look for `RESULT_AMENDED`; the amendment is not logged as an
+    """The results guide tells a league to look for `RESULT_AMENDED`; the amendment is not logged as an
     ordinary appeals approval."""
     league = await amend_league(tmp_path, reports_approved=True)
 

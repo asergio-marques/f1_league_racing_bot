@@ -509,7 +509,7 @@ def test_the_sweep_is_scheduled_as_a_standing_job():
     """**A timeout nothing invokes is a promise the documentation would be lying about.**
 
     The revert machinery was written and tested before anything called it, so the half-hour
-    deadline would never have fired and the README would have described behaviour the bot did
+    deadline would never have fired and the guide would have described behaviour the bot did
     not have. Pinned here rather than left to the startup tests, which do not look at what is
     armed. Results arms the sweep itself, in its amendment services, and its start-up step calls
     that arming.

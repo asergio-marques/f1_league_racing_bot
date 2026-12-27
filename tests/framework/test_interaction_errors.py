@@ -364,7 +364,7 @@ def test_a_job_failure_line_names_the_job_and_the_kind_of_fault():
     """A timed job or background task that fails has no member to name: its line names the job
     and the kind of fault, as the event line does, and says the detail is in the host's log.
     Never the exception's message. A job with a key names it after the kind, labelled as a key
-    and outside the code span, the form the README quotes."""
+    and outside the code span."""
     from leaguebot.framework.utils.interaction_errors import job_failure_line
 
     line = job_failure_line("log line retry", KeyError("secret detail"))

@@ -145,8 +145,8 @@ class XmlRoundModal(LeagueModal, title="Add rounds from XML"):
         style=discord.TextStyle.paragraph,
         # A placeholder is capped at 100 characters, which the full schema does not fit
         # in — Discord refuses the whole modal with a 400 rather than truncating it. So
-        # this names the elements rather than laying them out; the shape is in the
-        # README and in `docs/how-to/configuring-the-core-bot.md`.
+        # this names the elements rather than laying them out; the shape is in
+        # `docs/how-to/configuring-the-core-bot.md`.
         placeholder=(
             '<config><division name="Pro"><round>'
             "<datetime><timezone><format><track>"
