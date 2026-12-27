@@ -755,6 +755,10 @@
 - [COR-CNF-022] What can change while it waits on the queue shall be judged again as it is carried out, and each time its save is tried again: the state of the season, its dates, its channels, whether pictures can be drawn, and every refusal of a module. One refused then confirms nothing, is told as any refusal is, and the queue goes on.
 
 ### Faults of pictures
+- [COR-CNF-023] Until a season's placements have been first confirmed, these withhold both confirmations, each being judged at the review that can judge it: Inkscape absent; a template at fault that an output switched on draws; a folder of artwork that leads outside the bot's own; a missing tier colour; settings of driver portraits under which none would be fetched; a template too small for a division; and a calendar or a lineup of the season that will not draw.
+  - [COR-CNF-024] Nothing of an output that is off, nor anything a cancelled division lacks, withholds one. It is shown as a warning.
+  - [COR-CNF-025] What each fault is, and how it is worded, is the image specification's [IMG-REP-035].
+- [COR-CNF-026] A picture the review drew and Discord refused shall be shown as text, and withholds nothing.
 - [COR-CNF-027] From the first confirmation on, no fault of a picture, of a template or of the image module's settings shall hold up the season. Neither a later confirmation nor a driver being placed shall be refused for it. It shall be a warning, naming the fault, what will be posted as text and what puts it right.
 - [COR-CNF-028] The confirmation shall draw nothing before it is pressed. What it posts is drawn afresh as it is posted, from the season as it then stands.
 
@@ -772,7 +776,9 @@
 - [COR-CNF-039] A driver whose team has no role shall be granted their division's alone.
 - [COR-CNF-040] With the signup module off, and a driver role set, a driver not created by test mode shall be granted the driver role besides.
 - [COR-CNF-041] A driver no longer on the server shall be passed over.
+- [COR-CNF-042] While the posts are made, a notice shall stand where the review was read, "🎨 Posting lineups, calendars and opening classifications — one moment.", whether or not anything is posted as a picture. It shall be deleted once they are up.
 - [COR-CNF-043] A job that fails shall stop the queue and never undo the confirmation. One discarded shall be named in the reply and the log channel, with what puts it right. The arming may not be discarded [COR-QUE-068].
+- [COR-CNF-044] The confirmation shall be audited and recorded by one line, naming what was not done.
 
 ### What a confirmation mid-season does
 - [COR-CNF-045] It shall be refused, as it is pressed and as it is carried out, where every division of the season is finished or cancelled, there being nothing left to place drivers into. The member shall be told so, and that the season's completion winds it down.
