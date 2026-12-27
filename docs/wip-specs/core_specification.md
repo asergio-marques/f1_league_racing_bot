@@ -244,6 +244,47 @@
 - [COR-LOG-025] The member whose command, button or form the line records shall be told so, seen by them alone, once however many of their lines fail, and after their reply where they have not yet been answered.
   - [COR-LOG-026] Where they can no longer be answered the host's log alone shall record it, and nothing shall be posted in the interaction channel.
 
+## Private panels
+- [COR-PAN-001] A private panel is a message seen by one manager alone that asks for one decision, a confirmation or a choice. The panels are core's and the modules' alike.
+- [COR-PAN-002] Once it is answered, cancelled, refused for the state of what it acts on, replaced by a newer one on the same thing, closed by a change to what it was drawn from, or left to lapse, it shall be closed in place: its text replaced by what became of it, with no buttons left, and no message beside it.
+- [COR-PAN-003] Only the member who ran the command may press it, save on a review's two clearing panels, which any league manager may. Another's press shall be refused, reading "⛔ Not your action.", and shall leave the panel as it stands.
+- [COR-PAN-004] A second press arriving before the first has closed it shall be refused, saying that the confirmation has already been answered, and recorded.
+- [COR-PAN-005] The change confirmed shall be judged again as it comes up to run, as every request is.
+
+### How it reads
+- [COR-PAN-006] It shall offer a button naming its act, led by an emoji, beside "Keep it".
+  - [COR-PAN-007] The act's button shall be red, save one that destroys nothing.
+  - [COR-PAN-008] One with three answers, or a choice among several things, keeps buttons of its own.
+- [COR-PAN-009] It shall stand for two minutes, save where its own specification says otherwise.
+- [COR-PAN-010] The act's button shall close it reading "✅ Confirmed. The outcome follows."
+- [COR-PAN-011] "Keep it" shall close it reading "↩️ Kept. Nothing was done from this confirmation.", change nothing, and be recorded as a cancel.
+- [COR-PAN-012] A lapse shall change nothing and be recorded. It shall read "⏱️ This confirmation lapsed. Nothing was done from it.", followed by the command to run again, or the button to press again, if it is still needed.
+  - [COR-PAN-013] What to do again shall also name what the confirmation was about: the round and its division for a round's cancellation, the division for a division's, the points configuration being removed, and the module being switched off.
+- [COR-PAN-014] A lapse and a "Keep it" shall say that nothing was done from that panel, and claim nothing of how things stand, since the same change may have been made another way meanwhile.
+
+### What destroys what cannot be had back
+- [COR-PAN-015] Cancelling a round, a division or a season, aborting a season, a pack and a factory reset shall each ask first, in such a panel, naming what will be destroyed and ending "**This cannot be undone.**" No word shall be asked to be typed.
+  - [COR-PAN-016] One that would be refused shall be refused at once, with no panel.
+  - [COR-PAN-017] The buttons shall read "🗑️ Cancel round 3", "🗑️ Cancel the division", "🗑️ Cancel the season", "⛔ Abort the season", "📦 Pack" and "💥 Erase everything".
+- [COR-PAN-018] Core's other panels are the amendment of a round, "✏️ Amend round 3"; a restore, "♻️ Restore", which closes reading "♻️ Staging the restore…"; and the clearing of the bot's old posts, "🗑️ Delete the old messages". The modules' specifications name their own.
+
+### Two panels at once
+- [COR-PAN-020] One panel shall be open on one thing. A new one shall replace an older one on the same thing, whoever opened it.
+  - [COR-PAN-021] The older shall close reading "ℹ️ A newer confirmation has replaced this one. Nothing was done from this one." It shall record no cancel and no lapse, then or at the next start.
+  - [COR-PAN-022] One line shall record it, naming both members, "↪️ `/round cancel` started by … was replaced by a newer one from …", with "Nothing was done from the older one." beneath.
+  - [COR-PAN-023] A panel already answered keeps the text of its answer.
+- [COR-PAN-024] The same thing is the same act on the same target. Panels on different things, such as cancelling round 2 and cancelling round 3, or cancelling round 3 and amending it, stay open side by side.
+  - [COR-PAN-025] A setting holding one value is one thing whatever value is asked.
+  - [COR-PAN-026] Two amendments of one round asking for different changes both stay open, and two asking for the same change are cut to the newer.
+
+### A button nothing answers any longer
+- [COR-PAN-027] A press on a button or menu whose panel has closed, or that a restart has left behind, shall be answered and recorded, naming the member and the control, and never left to Discord's "This interaction failed".
+  - [COR-PAN-028] On a private message, its text shall become "⛔ This is no longer in use. Nothing was changed.", with no buttons.
+  - [COR-PAN-029] On a public message, and where Discord will not make that edit, the member shall be refused privately and the message left as it stands.
+  - [COR-PAN-030] A press from another server, or made while no server is claimed, shall get the refusal any button's does.
+- [COR-PAN-031] A press made while the bot is still starting shall not be called no longer in use. The member shall be told privately "⏳ The bot is starting. Try again in a moment. Nothing was changed.", the press recorded and the message left as it is. One the start-up ends in time for goes to the button itself.
+- [COR-PAN-032] One panel left open when the bot stopped is recorded as [COR-RST-011] has it.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
