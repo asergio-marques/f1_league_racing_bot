@@ -5,32 +5,66 @@ every module. The framework's design file (`framework.md`), core's (`core.md`) a
 (`results_module.md` and the rest) are to cover their own part only, and point back here rather than
 repeat it.
 
-It describes the shape the code is to have. Parts of the code do not have it yet: where a rule
-below is checked by a test, the check lists what does not match today (see "How the rules are
-checked"), and the rest of the work is tracked on GitHub. Once the code has been brought to it,
-where this file and the code disagree about what the code *does*, the code wins and this file is
-corrected.
+It describes the shape the code is to have. Parts of the code do not have it yet: where a test holds
+a rule, the test lists what does not match today (see "How the rules are checked"), and the rest of
+the work is tracked on GitHub. Once the code has been brought to it, where this file and the code
+disagree about what the code *does*, the code wins and this file is corrected.
 
 It holds no rule a league would notice, except where the shape of the code decides something a
 league sees, such as the names of commands or what waits and what is refused; each of those is
 written into its specification too, when the work that builds it lands. The rest live in the
 specifications under `docs/wip-specs/`, and this file points to them rather than repeat them.
 
+**Every binding rule is a numbered line,** stated once: `ARC`, the code of its section, and a
+number. The prose beneath a group of rules gives their reasons, the mechanism and the options
+rejected, and states no rule of its own. A number is permanent. A new rule takes the number after
+the last of its section, wherever in the section it stands, and a number is never given to another
+rule. The other design files, docstrings and tests cite a rule by its number.
+
+*Held by* names the test, or the contract in `.importlinter`, that fails where the code breaks the
+rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a reader
+holds it. A test is named by its file and its function, the file being the one of that name under
+`tests/`. `tests/repository/test_architecture_rule_numbers.py` holds the numbers, the tests named
+here and every citation.
+
 ---
 
 ## How the code is laid out
 
-Everything is in one package, `leaguebot`, installed into the virtualenv through a
-`pyproject.toml` and started with `python -m leaguebot`. The tests then import the bot exactly as
-it runs, from one place; when the tests and the bot see the code from two different roots, an
-import can work under test and fail in the bot. Folder names like `results` or `image` also cannot
-clash with an installed library of the same name.
+### The package and its three layers
 
-*Rejected:* keeping each folder as a top-level package of its own. *Rejected:* setting the path
-in the start command instead of installing.
+- [ARC-LAY-001] The bot shall be one package, `leaguebot`, imported as it is installed and from one
+  place, never through `src`.
+  *Held by:* `test_import_roots.py::test_no_module_in_src_imports_it_as_the_src_package`,
+  `test_import_roots.py::test_leaguebot_is_imported_from_this_checkout`.
 
-The code is in three layers, each depending only on the layers below it, but for the bot's type
-(below); within the top one, the modules depend on core as "How modules and core fit together" says:
+The package is installed into the virtualenv through a `pyproject.toml` and started with `python -m
+leaguebot`. The tests then import the bot exactly as it runs, from one place; when the tests and the
+bot see the code from two different roots, an import can work under test and fail in the bot. Folder
+names like `results` or `image` also cannot clash with an installed library of the same name.
+
+*Rejected:* keeping each folder as a top-level package of its own. *Rejected:* setting the path in
+the start command instead of installing.
+
+- [ARC-LAY-002] The code shall sit in three layers, each depending only on those below it: `utils`,
+  the framework, then core and the modules.
+  *Held by:* the contracts of [ARC-LAY-003] and [ARC-LAY-004].
+  - [ARC-LAY-003] `utils` shall import nothing of the bot.
+    *Held by:* `.importlinter`, `utils-imports-nothing-of-the-bot`.
+  - [ARC-LAY-004] The framework may use `utils`, and shall import nothing of core or of any module.
+    *Held by:* `.importlinter`, `the-framework-uses-no-league-rule`.
+- [ARC-LAY-005] The bot's type (`LeagueBot`) alone, under `TYPE_CHECKING`, may name what core and
+  the modules hold.
+  *Held by:*
+  `test_import_contracts.py::test_the_bot_s_type_names_the_services_for_the_type_checker_only`.
+- [ARC-LAY-006] The framework shall hold no league rule, and no command.
+  *Held by:* none.
+- [ARC-LAY-007] What the framework needs of the league it shall ask through a protocol of its own,
+  which core fulfils and the builder hands over. It shall read no service of core's on the bot.
+  *Held by:* `test_architecture_rules.py::test_the_framework_reads_no_service_of_core_s_on_the_bot`.
+  - [ARC-LAY-008] Where it must let core or a module act at a moment of its own, it shall call a
+    hook.
+    *Held by:* none.
 
 ```
 leaguebot/
@@ -47,39 +81,40 @@ leaguebot/
 ```
 
 - **`utils`** holds helpers that would serve any program: reading a time a person typed, the list of
-  time zones, the running version, fitting text to Discord's limits. It imports nothing of the bot,
-  though it may use a library.
+  time zones, the running version, fitting text to Discord's limits. It may use a library.
 - **`framework`** holds what makes the bot run, whatever the league's rules: the bot object
   (`LeagueBot`), the base classes for the command tree, buttons and forms, the database connection
   and the migrations, the change queue, the scheduler's timers and the start-up sweep, the hooks,
   the modules' switches, the failure paths (`report_failure`, the job runner, the bot's error
   handler for events, `bounded_autocomplete`, the helper that starts background work), and the
   handlers for each kind of post: the log writer, the notice handler, the standing-post handler and
-  the bot-owned channel handler. It has no commands of its own: its cogs are the machinery's, such
-  as the loop that retries a late log line. It may use `utils`, and imports nothing of core or of
-  any module.
-- **The framework asks, and core answers.** Where the machinery needs to know something the league
-  decides (which server is the league's, which channel is the log, who holds which role, who may act
-  on a change), the framework declares what it asks as a protocol of its own, core's settings
-  service fulfils it, and the builder hands it over, as the image module answers core's drawing
-  protocol ("How modules and core fit together"). Where it has to let core or a module act at a
-  moment of its own (the bot starting, a timed event falling due), it calls a hook. It never reads a
-  service of core's on the bot, which the import checks could not see.
+  the bot-owned channel handler. Its cogs are the machinery's, such as the loop that retries a late
+  log line.
+- **What the framework asks of the league** is which server is the league's, which channel is the
+  log, who holds which role and who may act on a change. Core's settings service answers, as the
+  image module answers core's drawing protocol [ARC-MOD-003]. The moments at which it calls a hook
+  are its own: the bot starting, a timed event falling due. A service of core's read on the bot
+  would be a dependency that the import checks could not see.
 - **Core and every module** hold league rules only: their commands, their services and their data.
   Each may use the framework and `utils`. Core is a part like a module, with no switch: what every
   module shares as machinery is the framework's, and what core holds besides is the league's own
-  rules (seasons, divisions, rounds, drivers, teams, the settings), which the modules use ("How
-  modules and core fit together").
+  rules (seasons, divisions, rounds, drivers, teams, the settings), which the modules use
+  [ARC-MOD-001].
 
 So a file's place says what it is: a helper anything could use, the bot's machinery, or a rule of
 the league. A layer's contract keeps it so: `utils` cannot come to depend on the bot, nor the
 framework on a league rule, without the checks failing.
 
-A module keeps a technical helper that only it uses in its own `utils/` folder, as the image module
-keeps its SVG, font and colour tooling: `utils` and the framework hold what more than one part
-needs, and no helper is made more general than its callers need. A file that holds both machinery
-and a league rule is split, the machinery to the framework and the rule to the part that owns it,
-rather than placed whole in either.
+- [ARC-LAY-009] A helper that only one module uses shall stay in that module's `utils/`.
+  *Held by:* none.
+  - [ARC-LAY-010] No helper shall be made more general than its callers need.
+    *Held by:* none.
+- [ARC-LAY-011] A file holding both machinery and a league rule shall be split between them.
+  *Held by:* none.
+
+The image module, for one, keeps its SVG, font and colour tooling in its own `utils/`: `utils` and
+the framework hold what more than one part needs. Where a file is split, the machinery goes to the
+framework and the rule to the part that owns it, rather than the whole to either.
 
 *Rejected:* core holding all three, its shared helpers, the bot's machinery and its own league
 rules, side by side, where nothing says which may depend on which and a helper can come to import a
@@ -90,82 +125,113 @@ serve one caller. *Rejected:* the framework reading core's settings on the bot a
 dependency on a league rule that no import check can see. *Rejected:* the settings moved into the
 framework, which would put league rules (the roles, test mode) in the layer meant to hold none.
 
-Core and each module are a **part**, with a folder of its own. Each part's folder holds that part's
-**cogs** (its commands, and the buttons and forms they post), its **services** (its rules and its
-database code) and its **models** (plain data). Which module owns a file is then plain from where it
-sits. The tests follow the same folders, one for core, one for each module and one for each layer
-under `tests/`, beside `tests/repository/` for the checks on the repository itself (these rules, its
-configuration and its tools) and `tests/support/` for the helpers the tests share.
+### The folders
+
+- [ARC-LAY-012] Core and each module shall have a folder of its own, holding one folder for each
+  kind of code: `cogs/`, `services/`, `models/`, `utils/`. The framework has the same, with `db/`;
+  `utils` holds its files directly.
+  *Held by:* `test_import_contracts.py::test_every_file_sits_in_a_folder_the_contracts_name`.
+- [ARC-LAY-013] The framework's and core's services shall sit in topic folders. A module's sit in
+  `services/` unless its design file groups them.
+  *Held by:*
+  `test_import_contracts.py::test_core_s_services_sit_in_topic_folders_plumbing_apart_from_league_rules`,
+  `test_import_contracts.py::test_the_framework_s_services_sit_in_its_topic_folders`.
+- [ARC-LAY-014] The tests shall follow the same folders, beside `tests/repository/` and
+  `tests/support/`.
+  *Held by:* none.
+
+Core and each module are a **part**. A part's **cogs** are its commands, and the buttons and forms
+they post; its **services** are its rules and its database code; and its **models** are plain data.
+Which module owns a file is then plain from where it sits. `tests/` has a folder for core, one for
+each module and one for each layer; `tests/repository/` holds the checks on the repository itself
+(these rules, its configuration and its tools), and `tests/support/` the helpers the tests share.
 
 *Rejected:* grouping by layer first (`services/results/`, `cogs/results/` and so on), which spreads
 one module over four folders. *Rejected:* grouping only the services by module. *Rejected:* staying
 flat with a list of which file belongs where, which is the arrangement that misfiled core's driver
 and team code under signup. *Rejected:* leaving the tests in one flat folder.
 
-Inside each part's folder, and the framework's, each kind of code has a folder of its own: `cogs/`,
-`services/`, `models/`, and `utils/` for the part's helpers, with `db/` in the framework for the
-database code. What kind of code a file holds is then plain from where it sits as well, so a rule
-about one kind (no service imports a cog) is written once for every part and the framework, and the
-checks tell a service from a cog by its folder. `utils` itself has no kind folders: every file in it
-is a helper, one file to a topic.
+What kind of code a file holds is plain from where it sits as well, so a rule about one kind (no
+service imports a cog) is written once for every part and the framework, and the checks tell a
+service from a cog by its folder. `utils` itself has no kind folders: every file in it is a helper,
+one file to a topic.
 
-*Rejected:* a module's files side by side in its folder, where a file's kind is known only from
-its name, and several files are named for neither.
+*Rejected:* a module's files side by side in its folder, where a file's kind is known only from its
+name, and several files are named for neither.
 
-**The framework's and core's services are grouped by topic into packages**
-(`framework/services/queue/`, `core/services/seasons/` and so on), because each holds too many for a
-flat folder to be read. The framework's are `queue/` (the change queue, its types and records, the
-stop view, the typed turns, the setting change, the audit writers, the standstill), `posting/` (the
-four handlers for each kind of post, the log writer among them, the retry queue, the standing posts,
-the channel notice, the delete of several messages of one channel), `switches/` (the module service,
-which holds the keyed hook the modules' switch readers sign up on) and `jobs/` (the scheduler's
-timers and the start-up sweep). Core's are `seasons/` (with the readers of a season's confirmation
-and review), `cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the
-calendar post, and the arming of a round's timed work through the framework's scheduler), `drivers/`
-(drivers, teams, placements, the lineup and the changes to them), `settings/` (which answers the
-framework's questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the
-in-memory state) and `modules/` (the hub and its About option, and what core asks of the modules,
-such as the drawing protocol and the check a switch-on runs on the channels its module kept, and the
-one an output's switch to a picture runs on the channels it posts to, and the redraw of the pictures
+The topic folders (`framework/services/queue/`, `core/services/seasons/` and so on) are there
+because the framework and core each hold too many services for a flat folder to be read. The
+framework's are `queue/` (the change queue, its types and records, the stop view, the typed turns,
+the setting change, the audit writers, the standstill), `posting/` (the four handlers for each kind
+of post, the log writer among them, the retry queue, the standing posts, the channel notice, the
+delete of several messages of one channel), `switches/` (the module service, which holds the keyed
+hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the start-up
+sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
+`cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
+the arming of a round's timed work through the framework's scheduler), `drivers/` (drivers, teams,
+placements, the lineup and the changes to them), `settings/` (which answers the framework's
+questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
+state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
+drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
+output's switch to a picture runs on the channels it posts to, and the redraw of the pictures
 already standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind:
 every check reads a file's kind from the first folder below its part or the framework, so
-`core/services/seasons/season_service.py` is a service of core. A module's own services stay in its
-`services/` folder unless its design file groups them. `tests/repository/test_import_contracts.py`
-holds it: no service of the framework's or of core's sits outside a topic folder.
+`core/services/seasons/season_service.py` is a service of core.
 
 *Rejected:* keeping the services flat, where unrelated topics lie side by side in one folder too
 long to read.
 
-Beside its kind folders, a module's folder holds one file: its **wiring** (`<module>/wiring.py`),
-the module's part of the builder (below). Core and the framework have none: core's part is the
-builder's own, and the framework is wired by the builder.
+### The entry point and each module's wiring
 
-**The entry point** (`__main__.py`) sits above core, the modules and the layers below them, and is
-the one place that imports every module at run time. It holds the builder, which makes every service
-and every hook, loads every module's cogs and persistent views, signs up the hooks that several
-modules join, each module's function in the order its subscribers are called, calls each module's
-wiring, and orders the steps of the start-up, core's own and then each module's, in the order it
-names the modules, and holds the change queue, all before the bot connects. It then starts the bot.
+- [ARC-LAY-015] The entry point alone shall import every module at run time, and nothing shall
+  import it.
+  *Held by:* for the second half, `.importlinter`, `nothing-imports-the-entry-point`.
+- [ARC-LAY-016] The builder shall make every service and hook, load every cog and persistent view,
+  and call every module's wiring, all before the bot connects.
+  *Held by:* in part: `test_entry_point.py::test_build_returns_every_service_complete`.
+  - [ARC-LAY-017] Every hook shall be made before any module signs up on it.
+    *Held by:* none.
+  - [ARC-LAY-018] A hook several modules join shall be signed up by one function of each module's
+    wiring, which the builder calls by name, so that it alone fixes the order the subscribers are
+    called in.
+    *Held by:* in part: `test_entry_point.py::test_the_builder_signs_every_module_up`, for the hooks
+    it covers.
+- [ARC-LAY-019] Each module shall have one wiring file, holding its sign-ups to every hook it joins,
+  its switch reader, its change types, its timed jobs and its start-up steps.
+  *Held by:*
+  `test_import_contracts.py::test_every_module_has_its_wiring_and_only_the_entry_point_imports_it`;
+  for the hooks one module joins,
+  `test_architecture_rules.py::test_the_entry_point_signs_up_no_hook_one_module_joins`.
+  - [ARC-LAY-020] Nothing but the entry point shall import a module's wiring.
+    *Held by:* `.importlinter`, `nothing-imports-a-module-s-wiring-but-the-entry-point`.
+  - [ARC-LAY-021] A wiring may look services and the queue up on the bot, as the builder does.
+    *Held by:* `test_architecture_rules.py::test_a_module_s_wiring_keeps_the_entry_point_s_rules`.
+- [ARC-LAY-022] The entry point and a module's wiring shall hold no rule and no database code.
+  *Held by:* for the database code,
+  `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+
+A module's wiring (`<module>/wiring.py`) sits beside its kind folders, and is the module's part of
+the builder. Core and the framework have none: core's part is the builder's own, and the framework
+is wired by the builder.
+
+The entry point (`__main__.py`) sits above core, the modules and the layers below them. It holds the
+builder, which also makes the change queue and orders the steps of the start-up: core's own and then
+each module's, in the order it names the modules. `main` then holds the queue and starts the bot.
 That is how core can offer hooks without importing a module.
 
-**A module's wiring** (`<module>/wiring.py`) is the module's part of the builder: its sign-ups to
-every hook it joins, its switch reader, its change types and settings, its timed jobs' handlers and
-their steps for `/test-mode advance`, its part of the in-memory state cleared, and its start-up
-steps (one function returning them by name, in the module's own order), each written in the module's
-own file. It is a kind of its own, under the entry point's rules: it may look services and the queue
-up on the bot, as the builder does and a service may not; it holds no rules and no database code of
-its own, the work it signs up being its services'; it imports its own module and core, and another
-module only where its module may, what it needs of another module being handed it by the builder
+A wiring also holds its timed jobs' steps for `/test-mode advance` and its part of the in-memory
+state cleared. It is a kind of its own, under the entry point's rules and not a service's, and the
+work it signs up is its services'. It imports its own module and core, and another module only where
+its module may [ARC-MOD-002], what it needs of another module being handed it by the builder
 (results' share of attendance, handed to its change types) or read on the bot as core's (image's
-drawing, as core's drawing protocol); and nothing imports it but the entry point. It offers the
-builder a function for each step of the build the module has a part in, and only those: one for its
-hooks no other module joins (`sign_up`), its switch, its change types, its timed jobs, its start-up
-steps (`start_up_steps`, one function returning them by name in the module's own order, signed up to
-the hook for the bot starting by the builder, which names the modules' order), and each hook several
-modules join that it joins. The builder makes each hook before any module signs up on it: a hook one
-module joins before any module's `sign_up` runs, a hook several modules join in the step that calls
-their functions. It keeps the order of each hook several modules join by naming each module's
-function itself, so no subscriber's order depends on which module wires first.
+drawing, as core's drawing protocol). It offers the builder a function for each step of the build
+the module has a part in, and only those: one for its hooks no other module joins (`sign_up`), its
+switch, its change types, its timed jobs, its start-up steps (`start_up_steps`, one function
+returning them by name in the module's own order, signed up to the hook for the bot starting by the
+builder, which names the modules' order), and each hook several modules join that it joins. The
+builder makes a hook one module joins before any module's `sign_up` runs, and a hook several modules
+join in the step that calls their functions, so that no subscriber's order depends on which module
+wires first.
 
 *Rejected:* a module's wiring as a service: looking services and the queue up on the bot, it would
 do what the services' rules refuse, and handed them instead, it would bind them as it is wired,
@@ -174,28 +240,63 @@ each subscriber declaring its own position on a hook, which changes the sign-up-
 spreads one hook's order over every module's folder. *Rejected:* the sign-ups written in the entry
 point, which would then hold every module's registrations and grow with each module.
 
-**What each part may do:**
+### What each kind of code may do
 
-- **A cog** turns a command, button or form into a call to one service, and replies, unless it hands
-  a button's press to a service's workflow, which answers through the interaction. It holds no
-  database code and no league rule, so every rule a league relies on can be tested by calling a
-  service with no Discord interaction involved. A cog holds one command group; when one grows too
-  large, its workflows move into services before it is split. The split keeps the group in one cog:
-  the cog class is composed from one file per subgroup. The subgroups are declared together, in the
-  group's own file, in the order a league sees them, and each subgroup's class takes its own as a
-  class attribute. A group's children are kept in the order they join it and Discord is sent them in
-  that order, so declaring them in one file fixes the order whichever subgroup's file a process
-  imports first. The cog holds the one group as a class attribute, and discord.py binds a cog's
-  group to the cog together with every child beneath it, wherever the child was declared. What
-  matters is that the cog holds the parent group, not which class declares the subgroup. A class
-  that has one subclass and shares no behaviour is the price, accepted for keeping each file to one
-  subgroup. A module's commands sit under its own top-level group, never under one
-  of core's: `/weather channel`, not `/division weather-channel`. So do its tools for test mode,
-  which sit under the module's group and work only while test mode is on, rather than under
-  `/test-mode`. A command's name then says which module owns it, and the module's code stays in its
-  folder. discord.py binds a subcommand only to the cog that declares its group (`steward_module.md`
-  §5), so a module's command under core's group would have to be written in core's cog, or bound to
-  the module by hand.
+- [ARC-LAY-023] A cog shall turn a command, button or form into a call to one service, and reply,
+  save where a service's workflow answers a press itself. It shall hold no database code and no
+  league rule.
+  *Held by:* for the database code,
+  `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+- [ARC-LAY-024] A cog shall hold one command group. Split into files, it stays one cog, its
+  subgroups declared together in the group's own file, in the order a league sees them.
+  *Held by:* in part:
+  `test_results_command_tree.py::test_every_results_command_is_bound_to_the_cog_that_is_loaded`, and
+  for the order
+  `test_results_command_tree.py::test_the_results_subgroups_are_sent_in_their_listed_order` and its
+  counterparts in attendance and image.
+- [ARC-LAY-025] A module's commands, its test mode tools among them, shall sit under its own
+  top-level group, `/test-mode roster sign-up-bulk` alone excepted.
+  *Held by:* in part: `test_module_command_names.py::test_no_old_name_is_left`, for the commands
+  that were moved.
+- [ARC-LAY-026] Every command shall wear the guard of its tier. A tier is a role the league
+  configures, never a permission of the server, but for `/bot init` and the four single settings
+  [COR-WHO-006, COR-WHO-007]. `/bot factory-reset`, the server owner's, stands outside both tiers
+  [COR-WHO-019].
+  *Held by:* `test_command_tiers.py::test_every_command_sits_at_the_tier_the_register_gives_it`.
+- [ARC-LAY-027] A service shall hold the league's rules, and shall import no cog.
+  *Held by:* `.importlinter`, `nothing-below-the-cogs-imports-a-cog`.
+  - [ARC-LAY-028] A gate that a service's workflow walks shall be callable with no interaction.
+    *Held by:* none.
+- [ARC-LAY-029] Buttons shall live beside the code that posts them: with the cog where a command
+  does, with the service where a service does.
+  *Held by:* none.
+- [ARC-LAY-030] A helper shall import no service.
+  *Held by:* `.importlinter`, `utilities-use-no-services`; for the `utils` layer, `.importlinter`,
+  `utils-imports-nothing-of-the-bot`.
+- [ARC-LAY-031] A job or a service shall reach the league's server through `league_guild` alone,
+  `/bot init` excepted, which runs before the bot has a server to find.
+  *Held by:* none.
+- [ARC-LAY-032] A model shall be plain data, using no Discord, no database, no service and no cog.
+  *Held by:* `.importlinter`, `models-use-no-discord-and-no-database`.
+- [ARC-LAY-033] The framework's database code shall import nothing else of the bot's.
+  *Held by:* in part: `.importlinter`, `the-database-code-imports-nothing-else-of-the-bots`, which
+  does not name the `utils` layer.
+
+- **Cogs.** With no league rule in a cog, every rule a league relies on can be tested by calling a
+  service with no Discord interaction involved. When a group grows too large for its cog, its
+  workflows move into services before the cog is split. The split composes the cog class from one
+  file per subgroup, each subgroup's class taking its own subgroup as a class attribute. A group's
+  children are kept in the order they join it and Discord is sent them in that order, so declaring
+  them in one file fixes the order whichever subgroup's file a process imports first. The cog holds
+  the one group as a class attribute, and discord.py binds a cog's group to the cog together with
+  every child beneath it, wherever the child was declared. What matters is that the cog holds the
+  parent group, not which class declares the subgroup. A class that has one subclass and shares no
+  behaviour is the price, accepted for keeping each file to one subgroup. Under its own group
+  (`/weather channel`, not `/division weather-channel`), a module's command says in its name which
+  module owns it, and the module's code stays in its folder. A module's tools for test mode sit
+  there too, and work only while test mode is on. discord.py binds a subcommand only to the cog that
+  declares its group (`steward_module.md` §5), so a module's command under core's group would have
+  to be written in core's cog, or bound to the module by hand.
 
   *Rejected:* core's cog holding a module's commands and handing the work to the module through a
   hook, which puts part of every module in core. *Rejected:* a module binding its own commands to
@@ -204,71 +305,80 @@ point, which would then hold every module's registrations and grow with each mod
   for no gain (`steward_module.md` §5). *Rejected:* each subgroup's class declaring its own, which
   holds the order only while nothing imports a subgroup's file before the cog.
 
-  *The one exception:* `/test-mode roster sign-up-bulk` sits in core's `roster` group and is written
-  in core's cog, the signup part handed to signup through two hooks (`fake_signups_ready_read`,
-  `fake_signups_approved`). A roster's tool belongs with the roster, which core owns, and the
-  command creates drivers, which only core does; what it asks of signup is a read and a signup's own
-  record, which a hook carries without part of signup moving into core. Its two hooks are therefore
-  named for what the roster asks of signing up, not for a moment of core's, and with nothing signed
-  up to the first core refuses; that is the price, accepted for this command alone, and core still
-  holds none of signup's rules. It is the one command under `/test-mode` whose work is chiefly a
-  module's, rather than a moment of core's the modules join as `/test-mode advance` and `toggle`
-  are; a further one needs the same reasons.
-- **A service** holds the league's rules and all the database code. It may use discord.py: it can
-  post to a channel and build the buttons it posts, and a workflow, to which a cog hands a button's
-  press, takes the pressed interaction and answers the member through it, while the gates it walks
-  stay callable with no interaction (`approval_checks`, and the stage and in-hand checks the change
-  judges again in its own check). Keeping Discord out of the services entirely would need a
-  separate posting layer, which a bot this size has no use for. A service never imports a cog.
-- **Buttons live beside the code that posts them:** with the cog when a command posts them, with
-  the service when a service does. A service never reaches into a cog for a view.
+  `/test-mode roster sign-up-bulk` is the one exception: it sits in core's `roster` group and is
+  written in core's cog, the signup part handed to signup through two hooks
+  (`fake_signups_ready_read`, `fake_signups_approved`). A roster's tool belongs with the roster,
+  which core owns, and the command creates drivers, which only core does; what it asks of signup is
+  a read and a signup's own record, which a hook carries without part of signup moving into core.
+  Its two hooks are therefore named for what the roster asks of signing up, not for a moment of
+  core's, and with nothing signed up to the first core refuses; that is the price, accepted for this
+  command alone, and core still holds none of signup's rules. It is the one command under
+  `/test-mode` whose work is chiefly a module's, rather than a moment of core's the modules join as
+  `/test-mode advance` and `toggle` are; a further one needs the same reasons.
+
+- **Services.** A service may use discord.py: it can post to a channel and build the buttons it
+  posts, and a workflow, to which a cog hands a button's press, takes the pressed interaction and
+  answers the member through it. The gates it walks (`approval_checks`, and the stage and in-hand
+  checks) are the ones the change judges again in its own check. Keeping Discord out of the services
+  entirely would need a separate posting layer, which a bot this size has no use for.
+
+- **Buttons.** A service that reached into a cog for a view would import the cog.
+
 - **Shared helpers** are of two kinds: the framework's (the base classes, the failure paths,
-  autocomplete), and `utils`, which uses no service at all. The framework learns what the league
-  decides through protocols of its own: its helpers read the league's settings on the bot, declared
-  there by the framework's own protocol type, never by core's service type, and a service that asks
-  another protocol of the league, as the change queue asks the authority tiers, is handed it by the
-  builder directly. Neither kind of helper imports a service, the framework imports nothing of core,
-  and core uses no module; the one exception to all three is the bot's type, which names every
-  service and every hook that core and the modules declare, for the type checker (below). Each
+  autocomplete), and `utils`. The framework learns what the league decides through protocols of its
+  own: its helpers read the league's settings on the bot, declared there by the framework's own
+  protocol type, never by core's service type, and a service that asks another protocol of the
+  league, as the change queue asks the authority tiers, is handed it by the builder directly. Each
   handler for a kind of post is a service in the framework, not a helper. Some helpers a service may
   call reach the bot, each for one thing. `league_guild(bot)` (`league_server.py`, among the
-  framework's helpers) is the one route from a job or a service to the league's server, which it
-  finds through the framework's settings protocol. `report_failure`, `refuse` (through
-  `record_refusal`) and `record_abandoned` write a failure, a refusal, or a cancellation or a lapse,
-  through the bot's log writer ("Errors and failures"). Handing the settings or the router instead
-  to every service that calls them would add a parameter to each, for no rule gained.
-- **A module's own helpers** sit in its `utils/` folder, beside its services, under the same rules.
-- **A model** is plain data. It uses no Discord and no database, and no service or cog.
-- **The database code in the framework** opens connections, lends them again, closes them and
-  applies migrations, and imports nothing else of the bot's.
-- **The entry point** builds the services, wires them together and starts the bot, and calls the
-  framework's database code to close the connections as the bot stops. It holds no rules and no
-  database code of its own, nor does a module's wiring, which is under the same rules.
+  framework's helpers) finds the league's server through the framework's settings protocol.
+  `report_failure`, `refuse` (through `record_refusal`) and `record_abandoned` write a failure, a
+  refusal, or a cancellation or a lapse, through the bot's log writer [ARC-ERR-003, ARC-ERR-008].
+  Handing the settings or the router instead to every service that calls them would add a parameter
+  to each, for no rule gained.
 
-**Services stay attached to the bot, and are built in one place.** The bot object keeps a typed
-attribute for each service object. Most services are plain functions and need none. The builder
-makes every service object, handing each the other services it needs, and a service is complete once
-it is built: nothing is wired into it after the bot starts. A test can call the builder to get the
-real set of services. A service that needs Discord itself, to post or to find a channel, is given
-the bot for that and nothing more. It does not use the bot to look up other services, the router or
-a hook, bar the helpers above, and a service that is a plain function is handed the services it
-needs by whoever calls it. Looking services up on the bot is what lets a hand-made fake bot in a
-test decide which code runs.
+- **A module's own helpers** are under the same rules as the shared ones.
 
-*Rejected:* a separate container object holding the services, since the services still need the
-bot itself for Discord, so it would add a second object without removing the first.
+- **The framework's database code** opens connections, lends them again, closes them and applies
+  migrations.
+
+- **The entry point** calls the framework's database code to close the connections as the bot stops.
+
+### Services on the bot
+
+- [ARC-LAY-034] Every service object shall be made by the builder, handed the services it needs, and
+  be complete once made.
+  *Held by:* `test_entry_point.py::test_build_returns_every_service_complete`.
+- [ARC-LAY-035] A service shall not look another service, the router or a hook up on the bot, save
+  through the helpers named for it.
+  *Held by:* `test_architecture_rules.py::test_no_service_looks_another_service_up_on_the_bot`.
+- [ARC-LAY-036] A service shall not reach the change queue through the bot.
+  *Held by:* `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
+- [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
+  *Held by:* `test_league_bot.py::test_every_attribute_bot_py_attaches_is_declared`.
+  - [ARC-LAY-038] Its one behaviour shall be `setup_hook`.
+    *Held by:* `test_league_bot.py::test_setup_hook_is_the_bot_types_one_behaviour`.
+
+The bot object keeps a typed attribute for each service object. Most services are plain functions
+and need none. Nothing is wired into a service after the bot starts. A test can call the builder to
+get the real set of services. A service that needs Discord itself, to post or to find a channel, is
+given the bot for that and nothing more, and a service that is a plain function is handed the
+services it needs by whoever calls it. Looking services up on the bot is what lets a hand-made fake
+bot in a test decide which code runs.
+
+*Rejected:* a separate container object holding the services, since the services still need the bot
+itself for Discord, so it would add a second object without removing the first.
 
 *Rejected:* leaving the services as they were, where a hand-made fake bot has decided which code
 path ran and a service wired in two steps has failed between the steps.
 
 Because the services stay on the bot, the bot's type (`LeagueBot`) names every service object, and
 every hook core and the modules declare. It does so for the type checker only, under
-`TYPE_CHECKING`, and nothing runs because of it. That is the one place below the modules that names
-what core and the modules hold, and the price of keeping them on the bot. `.importlinter` lists it
-as a stated exception rather than a breach. The one thing of core's that the bot carries for the framework is
-`league_settings`, typed as the framework's own settings protocol, which the builder sets to core's
-configuration service, so that the framework reads the league's settings through the protocol and
-never through `config_service`.
+`TYPE_CHECKING`, and nothing runs because of it. That is the price of keeping them on the bot
+[ARC-LAY-005]. `.importlinter` lists it as a stated exception rather than a breach. The one thing of
+core's that the bot carries for the framework is `league_settings`, typed as the framework's own
+settings protocol, which the builder sets to core's configuration service, so that the framework
+reads the league's settings through the protocol and never through `config_service`.
 
 ---
 
