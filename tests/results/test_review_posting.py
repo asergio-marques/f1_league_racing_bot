@@ -1810,9 +1810,6 @@ async def test_a_batch_notice_discord_refuses_stops_the_queue_like_any_job(tmp_p
     assert league.sent_to(STANDINGS_CHANNEL) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1023: the notice stops the queue where its channel was deleted"
-)
 async def test_a_batch_notice_whose_channel_is_gone_completes_posting_nothing(tmp_path):
     """Round 3's submission channel was deleted by hand before its results are posted again, the
     notice that they are being updated due in it. The queue does not stop: the notice is passed

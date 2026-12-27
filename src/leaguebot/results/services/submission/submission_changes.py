@@ -13,7 +13,7 @@ would never open for results and its season could never be completed; without th
 never have its results submitted. Discard on either is refused and only Retry clears it (core spec
 :137). A start dropped by Retry, because its round was cancelled meanwhile, leaves nothing owed
 (`still_due`). The channel's posts are planned by the creation itself, which knows the channel they
-go in.
+go in, and neither is due once that channel is gone from the server: its replacement makes its own.
 
 **A round whose start falls while the queue is stopped** is asked for all the same and waits its
 turn: it stays NOT_RUN, and so cancellable, until the queue reaches the opening (Q17). A round
@@ -195,6 +195,14 @@ def _make_slug(name: str) -> str:
     return slug[:24]  # keep channel name short
 
 
+async def _channel_not_gone(ctx: StepContext) -> bool:
+    """Whether the channel a post goes in still stands on the server: a submission channel
+    deleted by hand takes its posts with it, and its replacement makes its own. A server missing
+    from the cache says nothing, so the post stays due."""
+    guild = await league_guild(ctx.bot)
+    return guild is None or guild.get_channel(int(ctx.step_payload["channel_id"])) is not None
+
+
 def submission_channel_request(
     server: ServerConfig | None, facts: season_service.RoundFacts,
 ) -> dict[str, Any]:
@@ -255,6 +263,9 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
         async with get_connection(ctx.db_path) as db:
             row = await season_service.round_facts_on(db, int(ctx.payload["round_id"]))
         return row is not None and row.status is not RoundStatus.CANCELLED
+
+    async def opening_due(ctx: StepContext) -> bool:
+        return await not_cancelled(ctx) and await _channel_not_gone(ctx)
 
     async def start_round(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         round_id = int(ctx.payload["round_id"])
@@ -413,9 +424,9 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             ),
             POST_OPENING: dataclasses.replace(
                 post_step(POST_OPENING, describing="posting the results submission's opening"),
-                still_due=not_cancelled,
+                still_due=opening_due,
             ),
-            POST_PROMPT: dataclasses.replace(post_prompt_step(), still_due=not_cancelled),
+            POST_PROMPT: dataclasses.replace(post_prompt_step(), still_due=opening_due),
         },
         check=check,
         key=lambda payload: f"{KIND}:{payload['round_id']}",
@@ -1033,8 +1044,9 @@ def submission_close_change() -> ChangeType:
 
     The payload is ``round_id`` and ``channel_id``. It says "⏭️" in the channel and deletes it;
     the deletion's record closes the round's row, so a channel that could not be deleted keeps it
-    for the retry. The conversation stands while the row names the channel. A restart that finds a
-    round ended cancelled with its channel still open asks it with ``restart``: the line was
+    for the retry. The line is not due where the channel is gone from the server, and the deletion
+    then completes at once. The conversation stands while the row names the channel. A restart that
+    finds a round ended cancelled with its channel still open asks it with ``restart``: the line was
     said when the round ended, so it only deletes the channel, which a channel already gone
     completes.
     """
@@ -1081,7 +1093,10 @@ def submission_close_change() -> ChangeType:
         opening=(),
         plan=plan,
         steps={
-            POST: post_step(describing="posting the closing line in the submission channel"),
+            POST: dataclasses.replace(
+                post_step(describing="posting the closing line in the submission channel"),
+                still_due=_channel_not_gone,
+            ),
             DELETE_CHANNEL: dataclasses.replace(
                 posting_steps()[DELETE_CHANNEL], record=record_closed
             ),

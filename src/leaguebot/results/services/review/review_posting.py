@@ -1470,8 +1470,13 @@ async def _describe_notice_delete(ctx: StepContext) -> str:
 
 
 async def _post_batch_notice(ctx: StepContext) -> StepResult:
+    """Post the notice that results are being updated, completing with nothing posted where its
+    channel is gone from the server: nobody is there to read it, and a stop would hold back the
+    replacement of a submission channel deleted by hand."""
     guild = await _league_guild(ctx.bot)
     channel_id = int(ctx.step_payload["channel_id"])
+    if guild.get_channel(channel_id) is None:
+        return StepResult(result={"gone": True})
     channel = _channel(guild, channel_id, "submission")
     message = await send_notice(
         channel,

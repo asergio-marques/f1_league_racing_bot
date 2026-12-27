@@ -358,7 +358,6 @@ async def test_a_channel_deleted_in_the_first_submission_opens_it_again_in_a_fre
     assert "restarted" not in log
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_an_opening_stopped_in_a_channel_since_deleted_is_passed_over_for_the_fresh_one(
     tmp_path,
 ):
@@ -453,7 +452,6 @@ async def test_a_channel_deleted_before_its_review_opens_keeps_the_results_and_o
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_channel_deleted_once_every_session_is_cancelled_is_not_replaced(tmp_path):
     """Round 3's race was entered as CANCELLED and the admin types CANCELLED for its qualifying,
     the last session; the round's ending waits on the league's lane, stopped at another job, when
@@ -490,7 +488,6 @@ async def test_a_channel_deleted_once_every_session_is_cancelled_is_not_replaced
     assert DELETED not in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("swapped", [
     pytest.param(True, id="results-replaced-first"),
     pytest.param(False, id="replacement-first"),
@@ -533,7 +530,6 @@ async def test_a_resubmission_cancelling_every_session_leaves_no_channel_standin
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_reports_approval_waiting_ahead_finishes_and_its_appeals_stand_in_the_fresh_channel(
     tmp_path,
 ):
@@ -559,7 +555,6 @@ async def test_a_reports_approval_waiting_ahead_finishes_and_its_appeals_stand_i
     assert _prompts_in(league, made) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_an_appeals_approval_waiting_ahead_ends_the_round_and_no_channel_is_created(
     tmp_path,
 ):
