@@ -770,11 +770,13 @@ async def test_a_refused_review_picture_falls_back_to_text_in_the_same_try(posti
 async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_several_and_taken_down_whole(
     posting,
 ):
-    """Alex's review of season 1 has Pro's calendar of 32 rounds as a section of its report and
-    Pro's lineup, 60 reserves on one line, as a picture Discord refuses (no Attach Files); each
-    text runs past 2,000 characters. Once the queue runs, both stand as several messages, no
-    round's line divided and the reserves divided only between their names, and the review's
-    record keeps every one. The review is then taken down, and nothing of it is left."""
+    """Alex's review of season 1 has two long sections in its report, the image outputs, fourteen
+    of them each with two reasons beneath it, and Pro's calendar of 32 rounds, and has Pro's
+    lineup, 60 reserves on one line, as a picture Discord refuses (no Attach Files); each text
+    runs past 2,000 characters. Once the queue runs, each stands as several messages: every
+    output in the same message as its reasons and the section's heading on its first alone, no
+    round's line divided, the reserves divided only between their names. The review's record
+    keeps every message. The review is then taken down, and nothing of it is left."""
     from leaguebot.core.services.seasons.season_review_changes import (
         claim_take_down,
         season_review_take_down_change,
@@ -785,9 +787,13 @@ async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_se
               for number in range(1, 33)]
     reserves = [f"<@{900000000000000000 + number}> (Reserve Driver {number})"
                 for number in range(1, 61)]
+    outputs = [f"  ❌ Output {number:02}\n" + "\n".join(
+        f"      ↳ Reason {reason} for output {number:02}: " + "x" * 40 for reason in "ab")
+        for number in range(14)]
+    images = "\n".join(["**Image output**", *outputs])
     calendar = "\n".join(["\U0001f4c5 **Calendar**", *rounds])
     lineup = "\U0001f465 **Lineup**\n**Reserve**: " + ", ".join(reserves)
-    assert len(calendar) > 2000 and len(lineup) > 2000
+    assert all(len(text) > 2000 for text in (images, calendar, lineup))
     posting.channel.refuse_files = http_error(discord.Forbidden, status=403,
                                               text="Missing Permissions")
     _attach(posting)
@@ -796,7 +802,7 @@ async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_se
     interaction.channel_id = REVIEW_CHANNEL
     await posting.bot.change_queue.ask(
         POST, {**_payload(), "pictures": [{**PICTURES[1], "text": lineup}],
-               "report": [REPORT[0], calendar]},
+               "report": [REPORT[0], images, calendar]},
         interaction=interaction, what="posting the placements review",
     )
     await run_queue(posting.bot)
@@ -806,6 +812,10 @@ async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_se
     standing = [m for m in posting.channel.messages if m is not question]
     texts = [m.content for m in standing]
     assert all(len(text) <= 2000 for text in texts)
+    of_images = [text for text in texts if "Output " in text]
+    assert len(of_images) == 2
+    assert "\n".join(of_images) == images
+    assert all(any(output in text for text in of_images) for output in outputs)
     assert sum("Round " in text for text in texts) == 2
     assert [line for text in texts for line in text.split("\n") if "Round " in line] == rounds
     assert sum("<@" in text for text in texts) == 2

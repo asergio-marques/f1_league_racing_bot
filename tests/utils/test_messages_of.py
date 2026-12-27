@@ -74,20 +74,32 @@ def test_each_message_takes_as_many_whole_pieces_as_fit_in_order(text, pieces, j
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
-def test_a_line_and_the_lines_beneath_it_stay_together_where_they_fit():
-    """One string of forty rounds, each a line with two indented beneath it, some 4,000
-    characters: a message never opens with a line that belongs under the last one's."""
+@pytest.mark.parametrize("heading, groups", [
+    pytest.param([], [f"Round {n} — Monza\n  Sprint: <t:{1790000000 + n}:F>, five laps\n"
+                      f"  Feature: <t:{1790007200 + n}:F>, full distance" for n in range(1, 41)],
+                 id="rounds, each over its sessions"),
+    pytest.param(["**Image output**"],
+                 [f"  ❌ Output {n:02}\n      ↳ Switched off: " + "x" * 40
+                  + "\n      ↳ Its template is missing: " + "y" * 40 for n in range(1, 31)],
+                 id="a heading over outputs, each over its reasons"),
+])
+def test_a_line_and_the_lines_beneath_it_stay_together_where_they_fit(heading, groups):
+    """One string too long for a message. Forty rounds, each a line with two indented beneath it;
+    and a season review's image section, a heading over thirty outputs, each with two reasons
+    indented further beneath it. Every round arrives in one message with its sessions, and every
+    output in one message with its reasons, the heading on the first message alone, above the
+    first output."""
     from leaguebot.utils.messages import messages_of
 
-    rounds = [f"Round {n} — Monza\n  Sprint: <t:{1790000000 + n}:F>, five laps\n"
-              f"  Feature: <t:{1790007200 + n}:F>, full distance" for n in range(1, 41)]
+    text = "\n".join([*heading, *groups])
 
-    messages = messages_of("\n".join(rounds))
+    messages = messages_of(text)
 
     assert len(messages) > 1
     assert all(len(message) <= DIVIDED for message in messages)
-    assert not any(message.startswith(" ") for message in messages)
-    assert "\n".join(messages) == "\n".join(rounds)
+    assert all(any(group in message for message in messages) for group in groups)
+    assert messages[0].startswith("\n".join([*heading, groups[0]]))
+    assert "\n".join(messages) == text
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
