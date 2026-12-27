@@ -166,18 +166,13 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
 LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
 
 
-NOT_WHOLE = "#1117: a tell stopped part-way keeps what it sent and posts only the rest"
-
-
 @pytest.mark.parametrize("failure, undeletable", [
     pytest.param(None, False, id="whole"),
     pytest.param(lambda: http_error(discord.Forbidden, status=403, text="Missing Access"), False,
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_WHOLE), id="refused part-way"),
+                 id="refused part-way"),
     pytest.param(lambda: OSError("Connection reset by peer"), False,
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_WHOLE),
                  id="connection lost part-way"),
     pytest.param(lambda: http_error(discord.Forbidden, status=403, text="Missing Access"), True,
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_WHOLE),
                  id="refused part-way and the first message undeletable"),
 ])
 async def test_a_long_tell_is_posted_in_parts(env, failure, undeletable):

@@ -176,15 +176,21 @@ def channel_refused(actor_id: int | None, season_number: Any, reply: str) -> str
     )
 
 
-async def tell_channel(bot: Any, channel_id: int, text: str, actor_id: int | None) -> None:
+async def tell_channel(
+    bot: Any, channel_id: int, text: str, actor_id: int | None, kept: dict[str, Any] | None
+) -> None:
     """Post *text* in the review's channel, read from the league's server as the job runs.
 
     The line names the member *actor_id*, and may notify them alone: no role, no other member
     (a refusal reason can quote one), and not @everyone.
 
+    *kept* is the calling job's kept result: what its last try left standing is removed before the
+    line is posted again.
+
     Raises `StepFailedOnDiscord` where the channel is no longer there, and whatever Discord
     raises where the post is refused: the job that calls it stops the queue.
     """
+    await standing_posts.remove_kept(bot, kept)
     guild = await _guild(bot)
     channel = as_text_channel(guild.get_channel(channel_id))
     if channel is None:
@@ -632,7 +638,9 @@ def season_approval_change(
             text = channel_refused(ctx.actor_id, number, str(refused))
         else:
             text = channel_not_approved(ctx.actor_id, number)
-        await tell_channel(ctx.bot, int(ctx.payload["channel_id"]), text, ctx.actor_id)
+        await tell_channel(
+            ctx.bot, int(ctx.payload["channel_id"]), text, ctx.actor_id, ctx.kept
+        )
         return StepResult(result={"told": True})
 
     async def reply_lost(ctx: StepContext) -> bool:
@@ -808,7 +816,8 @@ def season_approval_tell_change() -> ChangeType:
 
     async def tell(ctx: StepContext) -> StepResult:
         await tell_channel(
-            ctx.bot, int(ctx.payload["channel_id"]), str(ctx.payload["text"]), ctx.actor_id
+            ctx.bot, int(ctx.payload["channel_id"]), str(ctx.payload["text"]), ctx.actor_id,
+            ctx.kept,
         )
         return StepResult(result={"told": True})
 

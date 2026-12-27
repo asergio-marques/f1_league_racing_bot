@@ -184,7 +184,8 @@ async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
 
     *kept* is the job's kept result: `new`, one id or a list, in `channel_id`. A message already
     gone, or its channel, is as good as removed. One Discord refuses to delete fails the job
-    again, keeping what is left in `new`.
+    again, keeping what is left in `new`. The channel is looked up in the league's server, or
+    among those the bot knows where the server is not cached.
 
     *kept*'s `new` is emptied as the messages come down, and the queue saves it where the try then
     fails, so that no Discard names a message already gone.
@@ -196,8 +197,13 @@ async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
     if raw is None or channel_id is None:
         return
     ids = [int(i) for i in (raw if isinstance(raw, (list, tuple)) else [raw])]
-    guild = await _guild(bot)
-    channel = as_text_channel(guild.get_channel(int(channel_id)))
+    guild = await league_guild(bot)
+    if guild is not None:
+        channel = as_text_channel(guild.get_channel(int(channel_id)))
+    else:
+        channel = as_text_channel(bot.get_channel(int(channel_id)))
+        if channel is None:
+            raise GuildUnavailable("the league's server is not in the cache")
     if channel is None:
         kept["new"] = []
         return
