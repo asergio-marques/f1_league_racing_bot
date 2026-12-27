@@ -64,9 +64,9 @@ Weather reads its own columns on core's tables only through functions of its own
 `READS_OF_OWN_COLUMNS` (`tests/repository/test_architecture_rules.py`), and a round, a division, a
 season, a track or a round's sessions through core's readers (`round_facts_on`, `division_on`,
 `get_track_by_name`, `sessions_of_round_on`). No weather service writes a core table's column that
-is not its own. The image module reads none of weather's tables: weather hands it the forecast's
-words, composed, to draw the graphic (see "How modules and core fit together"). Phase 3's slots are
-held in the phase 3 draw's `payload` alone, so no column carries them.
+is not its own. Weather hands the image module the forecast's words, composed, to draw the graphic
+[ARC-MOD-014] (see "How modules and core fit together"). Phase 3's slots are held in the phase 3
+draw's `payload` alone, so no column carries them.
 
 **One flag says a draw stands, and another says a notice was given.** A mystery round's notice is no
 forecast [WTH-CON-009, WTH-AMD-004], so it does not raise `phase1_done`: what weather says is drawn,
@@ -97,12 +97,11 @@ fires in between is dropped, which is why the removal can follow the flag
 
 A further `After` step, `WITHDRAW_FORECASTS`, asks the withdrawal of the forecasts and notices still
 standing as a follow-on (`forecasts_withdrawn`, "The withdrawal of the standing forecasts"). It is a
-change of its own, not a step of the setting, because a setting's steps never hold up the queue and
-a deletion Discord refuses must. Nothing else would ever take them down: the switch-off removes the
-clean-up with the rest of the timers. The save reads whether any forecast or notice of the live
-season stands (`standing_forecasts_on`, through core's readers) so that the reply says so only where
-one does. What a switch-off keeps beyond the forecasts and notices is the weather specification's
-[WTH-MOD-016].
+change of its own [ARC-CHG-032], since a deletion Discord refuses must hold up the queue. Nothing
+else would ever take them down: the switch-off removes the clean-up with the rest of the timers. The
+save reads whether any forecast or notice of the live season stands (`standing_forecasts_on`,
+through core's readers) so that the reply says so only where one does. What a switch-off keeps
+beyond the forecasts and notices is the weather specification's [WTH-MOD-016].
 
 The switch-on runs a step before its save, `kept_channels_check` (`core.md`, "Core's change types"),
 handed `forecast_channel.kept_channels`, a reader that asks `channel_needs` of the drawing as the
@@ -132,8 +131,8 @@ again, which the confirmation's faults and the check both use.
 | `server_configs.weather_module_enabled` | `module_switch_settings` | the flag, naming only it |
 | `divisions.forecast_channel_id` | `module_switch_settings` (through `set_division_forecast_channel`) | cleared at a switch-on, where another setting took the channel meanwhile |
 
-Every writer works on the connection it is handed and commits nothing: a draw is handed the queue's
-save, an amendment's withdrawal the amendment's, a setting's write the setting's.
+The connection a writer is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
+an amendment's withdrawal, and the setting's for a setting's write.
 
 ### The stored copies
 
@@ -167,8 +166,7 @@ for.
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job, which plans the deletion of every forecast or notice test mode posted, save those the same change has already planned to delete (see "The forecast change and its steps") |
 
 The forecast channel is a column of `divisions`, so it goes with its division. Each hook works on
-the delete's own connection and commits nothing (`architecture.md`, "Deletes are proven by a test,
-and each module deletes its own rows").
+the delete's own connection [ARC-DAT-019].
 
 ### What a restart loses
 
@@ -181,8 +179,8 @@ restart leaves to be done is found from them by the start-up steps ("Timed work 
 
 Answers to `architecture.md`, "How the code is laid out". Weather's code sits in `weather/cogs/`,
 `weather/services/`, `weather/models/` and `weather/utils/`, beside `weather/wiring.py`. Its
-services are one flat folder of twenty files, as `architecture.md` keeps a module's services
-unless its design file groups them.
+services are one flat folder, as `architecture.md` keeps a module's services unless its design file
+groups them.
 
 ### Services
 
@@ -433,9 +431,9 @@ round's `weather_p1` is its notice and its two others do nothing. Weather answer
 Weather signs the kinds up with core's round jobs at build, each with the phase `/test-mode advance`
 numbers it by (1, 2, 3 and 8), from the map its test-mode steps hold (`ADVANCE_KINDS`), and refuses
 at build a set of kinds that is not the `WEATHER_JOB_KINDS` its switch-off cancels by, so that none
-of the three can drift. **All four are armed with no lateness limit** (`misfire_grace_time=None`),
-so a timer missed while the bot was down fires once it is back, as the core specification's
-[COR-RST-014] requires, and the work's own check decides whether it is still due. Pinned by
+of the three can drift. **None of the four has a lateness limit** [ARC-TIM-006], so a timer missed
+while the bot was down fires once it is back, as the core specification's [COR-RST-014] requires,
+and the work's own check decides whether it is still due. Pinned by
 `test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` and
 `test_a_past_dated_forecast_clean_up_armed_again_takes_down_once`.
 
@@ -455,10 +453,9 @@ of `forecast_recovery` handed the database's path and the change queue, in the o
 2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
    notice or invalidation notice whose clean-up fell due is asked to come down.
 
-The phases come before the clean-ups. A recovery posts nothing: it asks the queue, which runs what
-is asked once it starts, and every moment it judges is read at the queue's clock
-(`ChangeQueue.now`). Neither step reads the switch (`architecture.md`, "The sweep is core's own
-steps, then each enabled module's turn").
+The phases come before the clean-ups. What a recovery asks of the queue [ARC-TIM-021] runs once the
+queue starts, and every moment it judges is read at the queue's clock [ARC-TIM-028]. Neither step
+reads the switch, as the sweep passes a disabled module over [ARC-TIM-020].
 
 The horizons are the league's own, placed by `forecast_moments` with the module's
 `WeatherWindows`, which places the same leads `forecast_leads` hands core, so recovery and the
@@ -468,20 +465,17 @@ set of timings on an enable and another on a restart (`recover_missed_phases`' d
 is read through core's reader of the active season's rounds, and the clean-ups from weather's own
 `forecast_messages` rows, each round asked of core through `round_facts_on`.
 
-**A round that fails stops none of the others.** Once every round has been gone through, the
-failures are raised as one `RecoveryFailed` naming each round and its error, which the start-up
-sweep reports to the log channel in one line, as the core specification's [COR-FLT-012]
-requires. Weather owns its `RecoveryFailed`, as each module does its own (`architecture.md`, "The
-sweep is core's own steps, then each enabled module's turn"). The error carries `rounds_called`,
-each failed round named as core names it ("round 3 in **Pro**", or "a round no longer there" where
-its rows are gone; `RoundsFailed`, `framework/models/recovery.py`); `architecture.md`, "The sweep is
-core's own steps, then each enabled module's turn", says what the sweep does with it, and the host's
-log reads the same names in the message with the faults. A start time that cannot be read is that
-round's failure, found by each step in its own way: the missed phases from the ids
-`rounds_of_the_active_season` hands back apart from the live rounds, and the clean-ups from
-`round_facts_on` raising for it. Each step records it, as it records any fault in a round's ask. A
-database that cannot be read for the reads made before the rounds are gone through is raised as it
-is. Pinned by `test_one_round_failing_its_recovery_stops_none_of_the_others`,
+**A round that fails** [ARC-TIM-022]. The failures are raised as one `RecoveryFailed`, which the
+start-up sweep reports to the log channel in one line, as the core specification's [COR-FLT-012]
+requires. Weather owns its `RecoveryFailed`, as each module does its own. The error carries
+`rounds_called`, each failed round named as core names it ("round 3 in **Pro**", or "a round no
+longer there" where its rows are gone; `RoundsFailed`, `framework/models/recovery.py`), for the
+sweep's line to name, and the host's log reads the same names in the message with the faults. A
+start time that cannot be read is that round's failure, found by each step in its own way: the
+missed phases from the ids `rounds_of_the_active_season` hands back apart from the live rounds, and
+the clean-ups from `round_facts_on` raising for it. Each step records it, as it records any fault in
+a round's ask. A database that cannot be read for the reads made before the rounds are gone through
+is raised as it is. Pinned by `test_one_round_failing_its_recovery_stops_none_of_the_others`,
 `test_a_round_whose_start_cannot_be_read_fails_its_missed_phases_alone` and
 `test_a_round_whose_start_cannot_be_read_fails_its_recovery_alone`.
 
@@ -576,8 +570,8 @@ what the parts keep for the save and the arming (`core.md`, "The hooks core decl
 reads its own horizons, on the save's connection in a save and through its own reader outside one,
 and answers an `AmendmentPart`: the two refusals for a forecast already drawn, its note,
 `withdrawn`, and `weather_windows`. It reads its horizons back from what core keeps
-(`windows_kept`), reading them afresh where it finds none, so an amendment stopped across an update
-raises nothing. What the note names is the weather specification's [WTH-AMD-018].
+(`windows_kept`), reading them afresh where it finds none [ARC-CHG-007]. What the note names is the
+weather specification's [WTH-AMD-018].
 
 When the round is armed again, weather answers `round_armed` with its steps and its forecast leads,
 leaving out the phases the amendment draws at once, whose timer, having no lateness limit, would
@@ -606,23 +600,21 @@ graphic (`ImageDrawing.attach_forecast`, on the drawing the wiring hands the pos
 discarding of a drawn attachment (`ImageDrawing.discard_attachment`, handed to `post_phase_message`
 beside the picture), and it builds the model image declares for the graphic
 (`image.models.forecast_values`). For the faults a confirmation names, it asks whether the forecast
-could attach a file (`ImageDrawing.aspect_attaches_files`). It uses no other module. The image
-module reads none of weather's tables: weather hands it the words, composed as the text composes
-them (`forecast_changes.forecast_values`), in a model image declares (`ForecastValues`: the phase's
-description, the likelihood of rain as text, and each session's label, weather type, slots and the
-summary of its slots, in the order they are run), so that image imports no other module and holds no
-second copy of weather's wording. For `/images test`, image composes sample words of its own.
+could attach a file (`ImageDrawing.aspect_attaches_files`). It uses no other module. Weather hands
+the image module the words, composed as the text composes them (`forecast_changes.forecast_values`),
+in a model image declares (`ForecastValues`: the phase's description, the likelihood of rain as
+text, and each session's label, weather type, slots and the summary of its slots, in the order they
+are run), so that image holds no second copy of weather's wording. For `/images test`, image
+composes sample words of its own.
 
 ### What the forecast channel needs of the bot
 
-`forecast_channel.channel_needs` states it, the one source of it within weather; the weather
-specification says what the channel needs [WTH-SET-010]. The
-one thing the statement asks of the image module is whether the weather pictures could attach a file.
-`division_channel_faults` asks it of the drawing the wiring hands it and judges the channel by it
-(`approval_checks.channel_fault`, `architecture.md`, "Errors and failures", and `core.md`, "Services,
-and what each owns"), and so does the check of the command setting the channel
-(`channel_registry_service.unusable_refusal`), so weather holds no permission list of the channel's
-beside it.
+`forecast_channel.channel_needs` states it [ARC-MOD-028]; the weather specification says what the
+channel needs [WTH-SET-010]. The one thing the statement asks of the image module is whether the
+weather pictures could attach a file. `division_channel_faults` asks it of the drawing the wiring
+hands it and judges the channel by it (`approval_checks.channel_fault`, `architecture.md`, "Errors
+and failures", and `core.md`, "Services, and what each owns"), and so does the check of the command
+setting the channel (`channel_registry_service.unusable_refusal`).
 
 ### The forecast provider
 
@@ -655,7 +647,7 @@ Answers to `architecture.md`, "Errors and failures".
 |---|---|
 | A command | the cog refuses through `refuse`, with weather's `NOT_ENABLED` and core's words for no season and a division not found; `config view` answers through its reply alone; a failure the cog does not catch reaches the base classes' `report_failure` |
 | A change | the check refuses a manager's request and drops the bot's where the work is no longer due; a job Discord refuses raises `StepFailedOnDiscord`, which stops the lane with the stop notice, Retry and Discard; a fault of the bot's own is raised as it is |
-| A timed job | the timer's handler asks the change; a handler whose ask raises reaches the host's log |
+| A timed job | the timer's handler asks the change; a handler whose ask raises goes to the job runner [ARC-ERR-004] |
 | A start-up step | `RecoveryFailed`, above |
 | A graphic | the fallback above: the forecast goes as text, and the reason reaches the log channel |
 
@@ -689,7 +681,7 @@ Each is stated where it lives and pinned by the test named.
 | A phase has one standing draw | the schema's partial unique index | `test_a_second_standing_draw_for_one_phase_is_refused` |
 | A draw and its calculation line are one save | `forecast_changes`' module docstring | `test_a_phase_s_draw_and_its_calculation_line_are_saved_together_before_its_forecast_is_posted` |
 | The horizons are the league's own, and no fixed moment is named | `phase1_service`'s docstring | `test_the_league_s_own_horizons_are_used_not_the_packaged_ones` |
-| The four timers have no lateness limit; the work's own check judges lateness | architecture.md's "Timed work and restarts", and `forecast_leads`' module docstring | `test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` |
+| The four timers have no lateness limit; the work's own check judges lateness | [ARC-TIM-006], and `forecast_leads`' module docstring | `test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_once` |
 | A recovery judges every moment at the queue's clock | `forecast_recovery`'s docstring | `test_the_missed_phases_catch_up_reads_the_queue_s_clock` |
 | A failed recovery stops none of the other rounds and is reported once | `forecast_recovery`'s docstring | `test_one_round_failing_its_recovery_stops_none_of_the_others` |
 | A clean-up takes a mystery round's notice down and keeps `mystery_notice_given` | `forget_forecast_on`'s docstring | `test_a_clean_up_deletes_a_mystery_round_s_notice_and_keeps_it_given` |

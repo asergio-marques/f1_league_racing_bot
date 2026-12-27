@@ -57,12 +57,11 @@ The module's switch is `image_config.module_enabled`, read through `images_enabl
 under the name `images` (`architecture.md`, "How modules and core fit together"). A league that has
 never switched it on reads as off, and holds no row unless the nationality switch was saved.
 
-The switch-off clears the flag and nothing else: no configuration row is deleted and no toggle
-reset. That is what every module does (`architecture.md`, "How modules and core fit together"): a
-disable keeps the whole of the
-configuration, the portrait settings and the tier colours included, and re-enabling finds it as it
-stood. The daily portrait job the configuration arms is not configuration and is not kept armed: the
-switch-off removes it and the switch-on arms it again ("How a change is carried out", below).
+The switch-off clears the flag and nothing else: no configuration row is deleted and no toggle reset
+[ARC-MOD-026]. A disable keeps the whole of the configuration, the portrait settings and the tier
+colours included, and re-enabling finds it as it stood. The daily portrait job the configuration
+arms is not configuration and is not kept armed: the switch-off removes it and the switch-on arms it
+again ("How a change is carried out", below).
 
 The toggle refuses `MODULE_OFF` only where it switches an output on (`image_settings`), the
 exception to the module-off rule that the image specification makes [IMG-MOD-024]; the
@@ -262,12 +261,11 @@ report `configuration_report`'s, each handed what it reads rather than looking i
 `image/wiring.py` is image's part of the builder (`architecture.md`): it signs image's switch reader
 up with `ModuleService`, its portrait discard to `drivers_deleted`, its fingerprint area to
 `fingerprint_areas_read` and its kept job to `bot_packed`, registers its change types and the
-handler of its one timed job, and names its one start-up step. It signs up two further
-subscribers, the season's record to `configuration_confirmed` (`sign_up_to_configuration_confirmed`)
-and its deletion to `season_deleted` (`sign_up_to_season_deleted`), the second called by the entry
-point where it signs every module up to the hook, so that the delete's test builds its hooks from
-the same place. It holds no rule of image's and no
-database code.
+handler of its one timed job, and names its one start-up step. It signs up two further subscribers,
+the season's record to `configuration_confirmed` (`sign_up_to_configuration_confirmed`) and its
+deletion to `season_deleted` (`sign_up_to_season_deleted`), the second called by the entry point
+where it signs every module up to the hook, so that the delete's test builds its hooks from the same
+place.
 
 ---
 
@@ -401,9 +399,8 @@ from `KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one
 fell back", for a fallback and the bot's own artwork alike, which would state a fallback where the
 bot's own artwork was drawn [IMG-ART-013].
 
-The new picture is posted before the old is deleted, so that a refused post leaves the league the old
-one. No picture is kept for a retry, which posts the text: a kept file would have to outlive its
-job and could be stale by the time it went out.
+As the new picture is posted before the old is deleted [ARC-CHG-020], a refused post leaves the
+league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014].
 
 Whether a graphic is static, drawn once and never again as the data changes, is declared by its
 author, and nothing can check the declaration. Adding a field to a static type means looking at the
@@ -552,17 +549,17 @@ to fill is this protocol (`architecture.md`, "How modules and core fit together"
 
 ### Core's readers
 
-Image reads core's tables only through core's readers, among them a division's seating as the lineup
+Core's readers that image asks [ARC-DAT-009] are, among others, a division's seating as the lineup
 of record shows it (`division_seating`), a round's and a division's context (`round_context`,
-`division_context`), and a driver's name and nationality
-(`core/services/drivers/driver_names.py`): the name it asks with core's `driver_names_read` hook, the
-one signup answers (`core.md`), the nationality from the driver's profile, whichever season a
-graphic is of. Whether a nationality is accepted at all is asked of core's
-`read_nationality_collected`, handed image's own drawing, so that the reader answers how a driver is
-named and what nationality they hold, and nothing of the switch. The channels an output posts to
-are read through core's `picture_channels_check`, which asks the `picture_channels_read` hook
-(`core.md`) that image does not answer, the outputs' channels being the modules' and core's. The portrait roster reads every driver
-assigned in the active season through `active_season_driver_ids`.
+`division_context`), and a driver's name and nationality (`core/services/drivers/driver_names.py`):
+the name it asks with core's `driver_names_read` hook, the one signup answers (`core.md`), the
+nationality from the driver's profile, whichever season a graphic is of. Whether a nationality is
+accepted at all is asked of core's `read_nationality_collected`, handed image's own drawing, so that
+the reader answers how a driver is named and what nationality they hold, and nothing of the switch.
+The channels an output posts to are read through core's `picture_channels_check`, which asks the
+`picture_channels_read` hook (`core.md`) that image does not answer, the outputs' channels being the
+modules' and core's. The portrait roster reads every driver assigned in the active season through
+`active_season_driver_ids`.
 
 ### The hooks image signs up to
 
@@ -664,9 +661,9 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 
 - **A drawing's links are checked by the bot and written absolute or embedded**: Inkscape says
   nothing of a link that leads nowhere, and resolves a relative one against the drawing's own
-  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring).
-- **A picture is judged as PNG, never as SVG in a browser**, which flows text and substitutes fonts
-  as the rasteriser does not.
+  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring). - **A picture is
+  judged as PNG, never as SVG in a browser** (CLAUDE.md, "Working conventions"), which flows text
+  and substitutes fonts as the rasteriser does not.
 - **What a league chose to leave out raises no notice**, a notice being for what somebody could put
   right (Principle XIV.4).
 - **`DeclaredNames` is never rewrapped in a plain set** on its way down the member loops: that

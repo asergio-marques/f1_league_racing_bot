@@ -286,13 +286,13 @@ is loaded.
 
 ### The wiring, the helpers and the models
 
-`results/wiring.py` is results' part of the builder (`architecture.md`, "How the code is laid
-out"): `register_switch`, `sign_up` (the hooks results alone joins), a `sign_up_to_*` function for
-each hook several modules join, which the entry point calls in their order, `register_change_types`
+`results/wiring.py` is results' part of the builder (`architecture.md`, "How the code is laid out"):
+`register_switch`, `sign_up` (the hooks results alone joins), a `sign_up_to_*` function for each
+hook several modules join, which the entry point calls in their order, `register_change_types`
 (handed attendance's share as `attendance` and its switch-off as `attendance_off_on`, which gives
 back, with whether attendance was on, the follow-on attendance asks of a switch-off),
-`register_scheduler_callbacks` and `start_up_steps`. It holds no rule and no database code: each
-start-up step stands for a function of results' services.
+`register_scheduler_callbacks` and `start_up_steps`. Each start-up step stands for a function of
+results' services [ARC-LAY-022].
 
 `results/utils/` holds `results_formatter` (one rendering for the text table and the picture, its
 docstring says), `fastest_lap` (who set the fastest lap, held once for scoring and for the
@@ -460,26 +460,26 @@ approval and completion, test mode turned on. The jobs results plans through a h
 and final classifications, the deletion of a called-off submission channel, the called-off note,
 the standings posted again on a cancellation) are core's change's jobs, each defined by results.
 
-**The carry of a moved channel is a change of its own, never a step of the setting**
-[RES-CHN-012]. The setting saves the channel and stays a plain
-setting that never stops the queue; its check carries the refusal, and `ask_carry`, an `After`
-step, asks `results.channel.carry` only where the channel the posts stand in still stands (the
-channel replaced, or the old channel of a carry still waiting to move the posts into it) and the
-sync's plan (`plan_division_posts`) has posts up. *Rejected:* carrying the posts as steps of the
-setting, which would let a refused post stop the lane at a setting, and a setting never stops the
-queue. The carry takes the league lane and so waits behind a stopped job as a sync does.
-`ask_carry` takes the old channel from `_where_posts_stand`, which reads the queue for a carry of
-the same division and kind, queued or started and not ended, whose new channel is the one being
-replaced, so that a second move asked before the first carry has ended carries from where the posts
-stand, and a move back to that channel asks no carry, the posts already standing in the channel
-set. **`note_old_channel` comes first** because the setting has already saved the new channel: a
-post that records no channel is taken to stand in the present one (under the tables above, "Each
-posting keeps the channel it was posted in"), so without the note the deletion of its old message
-would be aimed at the new channel, where it never stood, and the old message would be left up.
-**The carry's check splits its verdicts**: a carry no longer due is dropped (`Verdict.not_due`),
-not stopped, and carries its line so the log channel says why [RES-CHN-019]; a new channel that has
-gone or that the bot cannot post in is refused, stopping the lane for the league to repair and press
-Retry. Its docstring (`publishing/channel_move`) holds the conditions and the line.
+**The carry of a moved channel is a change of its own, never a step of the setting** [RES-CHN-012].
+The setting saves the channel and stays a plain setting that never stops the queue; its check
+carries the refusal, and `ask_carry`, an `After` step, asks `results.channel.carry` only where the
+channel the posts stand in still stands (the channel replaced, or the old channel of a carry still
+waiting to move the posts into it) and the sync's plan (`plan_division_posts`) has posts up.
+*Rejected:* carrying the posts as steps of the setting, which end on a fault where a refused post
+must stop the lane [ARC-CHG-032]. The carry takes the league lane and so waits behind a stopped job
+as a sync does. `ask_carry` takes the old channel from `_where_posts_stand`, which reads the queue
+for a carry of the same division and kind, queued or started and not ended, whose new channel is the
+one being replaced, so that a second move asked before the first carry has ended carries from where
+the posts stand, and a move back to that channel asks no carry, the posts already standing in the
+channel set. **`note_old_channel` comes first** because the setting has already saved the new
+channel: a post that records no channel is taken to stand in the present one (under the tables
+above, "Each posting keeps the channel it was posted in"), so without the note the deletion of its
+old message would be aimed at the new channel, where it never stood, and the old message would be
+left up. **The carry's check splits its verdicts**: a carry no longer due is dropped
+(`Verdict.not_due`), not stopped, and carries its line so the log channel says why [RES-CHN-019]; a
+new channel that has gone or that the bot cannot post in is refused, stopping the lane for the
+league to repair and press Retry. Its docstring (`publishing/channel_move`) holds the conditions and
+the line.
 
 **Switching the standings setting is a change of its own beside the setting, as the carry is**
 [RES-STA-060]. The setting saves the value and stays a plain setting that
@@ -549,12 +549,11 @@ round's lane and approved on the league lane:
   put-back never takes stage one's deleted message for the one to delete. A restart's put-back
   (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
 - **A replaced question is withdrawn by a step after the new one is up**, on both stages, in the
-  order `architecture.md` gives ("Posts are remembered") and with what a league sees as the results
-  specification says it [RES-REV-082]. Results'
-  own shape: the confirm job posts the new question and records it, and `withdraw_approval` is a
-  step of that change; staging and Make Changes withdraw at once, since nothing replaces the
-  question there; and the old question's Approve is refused by its id, which is no longer the
-  recorded one.
+  order [ARC-CHG-020] gives and with what a league sees as the results specification says it
+  [RES-REV-082]. Results' own shape: the confirm job posts the new question and records it, and
+  `withdraw_approval` is a step of that change; staging and Make Changes withdraw at once, since
+  nothing replaces the question there; and the old question's Approve is refused by its id, which is
+  no longer the recorded one.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
@@ -766,11 +765,9 @@ save one, neither final nor cancelled, whose channel is gone, whose replacement 
 else of it is in hand unless a replacement of that channel already is, and reads
 `queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring).
 
-**A failed recovery reports once.** A round that cannot be recovered stops none of the others; once
-every round is gone through, the step raises one `RecoveryFailed` naming each and carrying
-`rounds_called`, each as core names it (`RoundsFailed`, `framework/models/recovery.py`);
-`architecture.md`, "The sweep is core's own steps, then each enabled module's turn", says what the
-sweep does with it (`test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are`).
+**A failed recovery reports once** [ARC-TIM-022]. The step raises one `RecoveryFailed` carrying
+`rounds_called`, each as core names it (`RoundsFailed`, `framework/models/recovery.py`), for the
+sweep's line to name (`test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are`).
 
 ---
 
@@ -836,13 +833,11 @@ one for each session's table and one for each round's standings, each followed b
 job for the messages it replaces in each channel, bracketed by the batch notice's pair of jobs. Its module
 docstring holds the shape:
 
-- **Post the replacement, then delete what it replaces**, so the new message stands before the old
-  one goes. *Rejected:* deleting the old message before posting the new one, which leaves the
-  channel empty where Discord refuses the post (`review_posting`'s docstring;
-  `test_a_replacement_is_posted_before_the_old_message_is_deleted`).
-- **A post's ids are saved with its done mark**, in the job's `record`.
-- **The job reads its channel when it runs**, so a channel set while it stands stopped is posted to
-  on its next try.
+- **A replacement is posted before what it replaces is deleted** [ARC-CHG-020]. *Rejected:* deleting
+  the old message before posting the new one, which leaves the channel empty where Discord refuses
+  the post (`review_posting`'s docstring;
+  `test_a_replacement_is_posted_before_the_old_message_is_deleted`). - **A post's ids** are saved in
+  the job's `record` [ARC-CHG-018]. - **The job reads its channel when it runs** [ARC-PST-015].
 - **A division is rebuilt whole and in round order**, a repost landing at the bottom of a
   channel (`plan_division_posts`'s docstring); where the league keeps only the latest round's
   standings, whole means every round's results and the latest raced round's standings alone.
@@ -893,12 +888,12 @@ docstring holds the shape:
 
 **A table too long for one message is split** (`_split_content`, under Discord's limit, on line
 breaks) and sent through the standing-post handler one chunk after another, with nothing pacing the
-posts but the lane, one job at a time. **Every chunk's id is recorded**, the anchor first, and a
-deletion takes down exactly the messages recorded, through the shared bulk delete
+posts but the lane, one job at a time. **Every chunk's id is recorded** [ARC-PST-005], the anchor
+first, and a deletion takes down exactly the messages recorded, through the shared bulk delete
 (`framework.md`, "Posting to Discord") with the delete pair of the post's kind (`DELETES`) and no
-fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's later chunks by
-walking forward from its anchor, which cannot tell one posting's continuation from the next posting
-down (`_send_chunked`'s and `_delete_posting`'s docstrings;
+fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's
+later chunks by walking forward from its anchor, which cannot tell one posting's continuation from
+the next posting down (`_send_chunked`'s and `_delete_posting`'s docstrings;
 `test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent:** a send
 that fails part-way takes its first chunks down, and what it could not take down travels on the
 failure for the next try to remove first
@@ -912,15 +907,15 @@ from where it stands, as the results specification has it [RES-OUT-028].
 
 ### Pictures and their fallbacks
 
-The image module draws (below, "How modules and core fit together"). **A picture is tried on a
-job's first try alone**; a picture Discord refuses goes out as text in the same try
-[RES-OUT-029], and a job tried again after a stop posts text
-(`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
-drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
-line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The
-three catch-alls that do it, in `produce_session_results`, `produce_standings` and `_send_verdict`,
-are `architecture.md`'s fifth place ("Errors and failures"), each returning the fault on what it
-hands back (`PostedTable.fault`, `SentVerdict`)
+The image module draws (below, "How modules and core fit together"). **A picture is tried on a job's
+first try alone**; a picture Discord refuses goes out as text in the same try [RES-OUT-029], and a
+job tried again after a stop posts text [ARC-PST-013]
+(`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot
+be drawn, the table, the standings or the verdict goes out as text and the job returns the fault as
+a line of the log channel, worded by `picture_fallback_line`, as the image specification asks
+[IMG-PST-007, IMG-PST-014]. The three catch-alls that do it, in `produce_session_results`,
+`produce_standings` and `_send_verdict`, are `architecture.md`'s fifth place ("Errors and
+failures"), each returning the fault on what it hands back (`PostedTable.fault`, `SentVerdict`)
 (`test_a_results_picture_that_fails_posts_the_table_as_text_and_says_why_in_the_log`,
 `test_a_standings_picture_that_fails_posts_the_standings_as_text_and_says_why_in_the_log`,
 `test_a_sync_s_sanction_card_whose_picture_fails_is_posted_as_text_and_says_why`).
@@ -1012,8 +1007,8 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | the six delete and pack hooks | see "The database" | — |
 
 Results' switch is the keyed hook `ModuleService.register_switch` under `"results"`, read by
-`module_switch_settings.results_enabled_on` from `results_module_config`. Results' own work
-checks the switch where it starts, and a hook's subscriber that needs it reads it itself.
+`module_switch_settings.results_enabled_on` from `results_module_config`. A hook's subscriber that
+needs the switch reads it itself [ARC-MOD-013].
 
 ### Attendance, through `AttendanceAfterReview`
 
@@ -1082,21 +1077,20 @@ fallbacks").
 
 ### What results' channels need of the bot
 
-`division_channels.channel_needs` states it, the one source of it within results; the results
-specification says what each channel needs [RES-CHN-006]. The one thing
-the statement asks of the image module is whether a channel's pictures could attach a file, which
-the drawing answers by its switches (`results`, `standings`, and `verdicts` or `verdict_banner` for
-the verdicts channel, where attendance's sanction cards go too). The confirmation's faults
-(`division_channel_faults`) and the repost gate (`results_post_service.repost_channel_faults`) both
-read it, as does attendance's recalculation for the verdicts channel, and so does the check of the
-command setting the channel (`channel_registry_service.unusable_refusal`), so the gates judge a
-channel by one statement and cannot disagree about what it needs. They do not share a reader: the
-confirmation finds a channel in the cache or by a fetch (`approval_checks.channel_presence`), where
-the repost and recalculation gates read the cache alone and also refuse a channel that is not a text
-channel (`results_post_service.channel_fault`). `manage_messages` is not asked: the bot deletes only
-its own posts. Where it holds the permission, which it does in a round's submission and amendment
-channels, which it creates with it, several messages go in one request (`framework.md`, "Posting to
-Discord"), and one at a time otherwise.
+`division_channels.channel_needs` states it [ARC-MOD-028]; the results specification says what each
+channel needs [RES-CHN-006]. The one thing the statement asks of the image module is whether a
+channel's pictures could attach a file, which the drawing answers by its switches (`results`,
+`standings`, and `verdicts` or `verdict_banner` for the verdicts channel, where attendance's
+sanction cards go too). The confirmation's faults (`division_channel_faults`) and the repost gate
+(`results_post_service.repost_channel_faults`) both read it, as does attendance's recalculation for
+the verdicts channel, and so does the check of the command setting the channel
+(`channel_registry_service.unusable_refusal`). They do not share a reader: the confirmation finds a
+channel in the cache or by a fetch (`approval_checks.channel_presence`), where the repost and
+recalculation gates read the cache alone and also refuse a channel that is not a text channel
+(`results_post_service.channel_fault`). `manage_messages` is not asked: the bot deletes only its own
+posts. Where it holds the permission, which it does in a round's submission and amendment channels,
+which it creates with it, several messages go in one request (`framework.md`, "Posting to Discord"),
+and one at a time otherwise.
 
 ### The `/results` group
 

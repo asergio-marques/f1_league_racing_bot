@@ -204,12 +204,10 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
 | `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `set_window_open_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
 
-Most writers are `SignupModuleService`'s `*_on` methods, each committing nothing, called by the
-topic file whose change saves; a setting writes its own row in its `Setting`'s save. Every time a
-writer stores is handed in, from the queue's clock (`now=lambda: bot.change_queue.now()` in
-`wiring.py`): no writer reads a clock of its own and no column defaults to one, as
-`architecture.md`'s "The time is always passed in" asks (`test_no_service_reads_the_wall_clock`,
-`test_no_statement_reads_sqlites_clock`, `test_no_column_defaults_to_sqlites_clock`).
+Most writers are `SignupModuleService`'s `*_on` methods [ARC-DAT-005], called by the topic file
+whose change saves; a setting writes its own row in its `Setting`'s save. Every time a writer stores
+is handed in, from the queue's clock (`now=lambda: bot.change_queue.now()` in `wiring.py`)
+[ARC-TIM-028, ARC-TIM-029].
 
 ### The copies kept as history
 
@@ -279,13 +277,12 @@ gives a stop and a restart. The record is a step of its own, marked done before 
 a restore run again after a stop reads the first record and a take-back restores what stood before
 the first attempt, not what the stop left. The permissions are merged with what the league set by
 hand, which stands, and a take-back restores the exact recorded overwrite. The check is
-`kept_channels_check`'s own and `channel_needs` states what it holds the channel to, once, as the
-signup specification gives it [SGN-SET-014], and `/signup channel`'s check holds its new
+`kept_channels_check`'s own and `channel_needs` states what it holds the channel to [ARC-MOD-028],
+as the signup specification gives it [SGN-SET-014], and `/signup channel`'s check holds its new
 channel to all of it: `/signup open` reads the posting part and the ping (`POSTING_NEEDS`,
 `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel needs.
 *Rejected:* an `After` step, which would leave the module on while they are unset, where nothing may
-be half-set (`architecture.md`, "How modules and core fit
-together"; `Before.undo` in `setting_change`). Tests:
+be half-set ([ARC-MOD-024]; `Before.undo` in `setting_change`). Tests:
 `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
 `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`,
 `test_a_save_that_faults_after_the_restore_takes_the_permissions_back`,
@@ -523,11 +520,10 @@ too, which is accepted as momentary.
 
 ### Saves are all or nothing
 
-Each saving job writes what its step changes and its audit and lines in one save, on the
-connection the queue hands it, and a job that posts records its id in the save that marks it done.
-A person's decision on a signup writes its audit entry in the save that moves the driver, the prior
-state read in that save and the driver named in the entry's values, as the audit table has no
-subject column. Three of the shape's consequences:
+Each job saves as [ARC-CHG-016] and [ARC-CHG-018] have it. A person's decision on a signup writes
+its audit entry in the save that moves the driver, the prior state read in that save and the driver
+named in the entry's values, as the audit table has no subject column. Three of the shape's
+consequences:
 
 - **The window is open only once its message is up:** `post_info`'s record opens it, and
   `post_closed`'s record closes it and moves the season on (`window_changes`' module docstring), so
@@ -545,21 +541,20 @@ The four settings, the channel and the switch-on are each a `Setting`
 (`framework/services/queue/setting_change.py`); the close-time group's three are too, under kinds
 that do not carry `.setting.`, since a close time repairs nothing and is not among the settings that
 overtake a stopped lane (`close_time_settings`' docstring). The refusals are the check's, in the
-command's order and words, made at the ask and again as the change starts. `open_to_change` holds
-the two refusals the toggles and the channel share (the module on, the configuration not fixed by a
-confirmed season). The slot commands ask `slots_open_to_change` instead, which fixes the slots only
-once the season has a window on record, open or closed [SGN-SET-059]: a configuration may be
-confirmed with no slot and signups cannot open without one, so slots fixed at the confirmation
-would leave such a season no way on. The window's record is the fact read, not the season's stage,
-since a stage does not say whether signups ever opened. The slot settings and the opening run one
-after the other on the league's lane, so no slot moves under an opening
+command's order and words, made twice [ARC-CHG-004]. `open_to_change` holds the two refusals the
+toggles and the channel share (the module on, the configuration not fixed by a confirmed season).
+The slot commands ask `slots_open_to_change` instead, which fixes the slots only once the season has
+a window on record, open or closed [SGN-SET-059]: a configuration may be confirmed with no slot and
+signups cannot open without one, so slots fixed at the confirmation would leave such a season no way
+on. The window's record is the fact read, not the season's stage, since a stage does not say whether
+signups ever opened. The slot settings and the opening run one after the other on the league's lane,
+so no slot moves under an opening
 (`test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn`). The close-time group's check
 reads the switch itself and judges no fixed configuration, and the switch-on refuses where the
-module is already on. **The close-time group judges the stored
-time against the queue's clock** (`close_time_ahead`, the clock passed to
-`close_time_settings`, never the wall's); what a time already passed means for each command is
-the specification's [SGN-WIN-039, SGN-WIN-040]. **A slot is removed by its identity,
-not its rank**, the command resolving the rank to a day and time at the ask
+module is already on. **The close-time group judges the stored time against the queue's clock**
+(`close_time_ahead`, the clock passed to `close_time_settings`, never the wall's); what a time
+already passed means for each command is the specification's [SGN-WIN-039, SGN-WIN-040]. **A slot is
+removed by its identity, not its rank**, the command resolving the rank to a day and time at the ask
 (`test_removing_slot_n_twice_removes_one_slot`).
 
 **`/signup channel` is a setting whose check judges both channels before the save.** It refuses,
@@ -618,10 +613,9 @@ until the module has gone (`signup_off_change`'s docstring;
 
 ### Timers are disarmed in a job after the save
 
-A save that makes a timer's work no longer due never disarms it itself; the change plans a
-`disarm_timers` job after it (`closing_steps.disarming`), as `architecture.md`'s "Timed work and
-restarts" has it. Where the save asks a closing on the driver's lane, which arms the channel's
-deletion, the league lane's disarm keeps that one timer (`keep_deletion`, through
+A change whose save makes a timer's work no longer due plans a `disarm_timers` job after it
+[ARC-TIM-014] (`closing_steps.disarming`). Where the save asks a closing on the driver's lane, which
+arms the channel's deletion, the league lane's disarm keeps that one timer (`keep_deletion`, through
 `cancel_wizard_timers(bot, deletion=False)`), since it may run after the closing
 (`test_the_closing_s_deletion_survives_the_disarm_whichever_lane_runs_first`). Likewise a timer is
 armed by a job of its own after the save that made it due: the five minutes from the moment the
@@ -630,8 +624,8 @@ choices' record saved `correction_offered_at`, the 24 hours from the moment thei
 ### The steps that cannot be discarded
 
 A job whose dropping would leave a signup unsettled, which refuses the season's placements, is
-refused its Discard and moved only by a Retry (`Step.undiscardable`, each with a reader saying what
-the drop would leave):
+undiscardable [ARC-CHG-034] (`Step.undiscardable`, each with a reader saying what the drop would
+leave):
 
 | Job | Change | Dropped, it would leave | Pinned by |
 |---|---|---|---|
@@ -643,11 +637,10 @@ the drop would leave):
 | `choose`, `arm_inactivity` | `signup.correction.choose` | a choice nobody can make, or a correction that never times out | `test_the_choice_and_its_24_hours_cannot_be_discarded` |
 | `lapse`, `post_panel` | `signup.correction.lapse` | a correction nobody can choose, or no panel | `test_the_lapse_itself_cannot_be_discarded`, `test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse` |
 
-**What they post is bounded by construction,** as `architecture.md`'s "Posting to Discord" asks of
-a job that cannot be discarded. The review panel runs as long as the driver's answers do, so
-`post_review_panel` divides it through `chunk_message` into messages Discord takes, the buttons on
-the last; a try Discord refuses part-way keeps the ids of the parts sent, for the next try to remove
-before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
+**What they post is bounded by construction** [ARC-PST-016]. The review panel runs as long as the
+driver's answers do, so `post_review_panel` divides it through `chunk_message` into messages Discord
+takes, the buttons on the last; a try Discord refuses part-way keeps the ids of the parts sent, for
+the next try to remove before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
 `test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes those
 parts on a best effort and completes, so the undiscardable job never sticks
 (`test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears`). A refusal quotes at most
@@ -718,8 +711,8 @@ order:
 3. **held signup channels** (`closing_steps.recover_held_channels`), marked `runs_while_off`: each
    hold past its `held_until` has its deletion asked, signup on or off.
 
-Each asks the queue as the bot and posts nothing; the change's check drops what the driver has
-since moved on from. They arm nothing themselves (the close timer's arming is a change they ask): a
+Each asks the queue as the bot [ARC-TIM-021]; the change's check drops what the driver has since
+moved on from. They arm nothing themselves (the close timer's arming is a change they ask): a
 deadline still ahead is a timer the scheduler's store keeps through the restart (`recover_wizards`'
 docstring). Pinned by `test_a_close_time_missed_while_down_closes_on_start`,
 `test_a_close_time_still_ahead_is_armed_on_start`,
@@ -956,16 +949,17 @@ Answers to `architecture.md`, "Errors and failures".
 | A timed job | the scheduler's job runner: each callback asks its change |
 | A start-up step | the sweep's containment (`framework.md`, "Start-up"); inside `recover_gone_channels` and `recover_correction_timeouts`, one driver's ask failing stops none of the others, while `recover_held_channels`' loop over the holds and `recover_wizards`' over the expiries catch nothing |
 
-**Refusals are raised and caught by name.** A setting's save raises the framework's `Refused` where
-what its check judged has gone (`NOT_CONFIGURED`, a slot no longer there); a driver's transition the
-state machine refuses is `InvalidDriverTransition`, caught by name and read as the driver having
-moved on (`test_the_state_machine_s_refusal_is_read_as_the_driver_having_moved_on`); a Discord
-refusal is caught as `discord.HTTPException` (or `discord.NotFound` where a channel already gone is
-nothing to do) and turned into `StepFailedOnDiscord` for the queue to stop on, or named where the
-job's rule says so.
+**Refusals raised and caught by name** [ARC-ERR-029]. A setting's save raises the framework's
+`Refused` where what its check judged has gone (`NOT_CONFIGURED`, a slot no longer there); a
+driver's transition the state machine refuses is `InvalidDriverTransition`, caught by name and read
+as the driver having moved on
+(`test_the_state_machine_s_refusal_is_read_as_the_driver_having_moved_on`); a Discord refusal is
+caught as `discord.HTTPException` (or `discord.NotFound` where a channel already gone is nothing to
+do) and turned into `StepFailedOnDiscord` for the queue to stop on, or named where the job's rule
+says so.
 
-**`_may_review_signup` has no catch-all.** The review panel stands in the driver's own channel, so
-the tier check is all that keeps a driver from approving themselves; a fault reading the
+**`_may_review_signup` has no catch-all** [ARC-ERR-023]. The review panel stands in the driver's own
+channel, so the tier check is all that keeps a driver from approving themselves; a fault reading the
 configuration reaches the press's handler, `LeagueView.on_error`, which tells the member and records
 the failure, and grants nothing. Read as a refusal, the fault would hide behind "Insufficient
 permissions"; read as a grant, anyone could act on a review (its docstring;
