@@ -941,7 +941,7 @@
   - [COR-DIV-006] The "driver" commands and "team lineup" take its tier as well.
 
 ### Building them
-- [COR-DIV-007] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
+- [COR-DIV-007] A division may be created, copied, renamed, amended or deleted only while its season is in Placements, save as [COR-DIV-030] has it. Each is a league manager's but the deletion, which is a league admin's. None asks first.
 - [COR-DIV-008] "division add" shall create one, taking a name, a role and a tier.
 - [COR-DIV-009] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
   - [COR-DIV-027] It shall be at most 32 characters.
@@ -961,6 +961,8 @@
 ### Its role
 - [COR-DIV-020] Every division shall carry a role, held by its drivers.
   - [COR-DIV-026] It shall be one the bot can grant, on the terms of [COR-ROL-009], and no other division's of its season, naming that division. The roles it is kept apart from are at [COR-ROL-032].
+  - [COR-DIV-030] One no longer on the server may be replaced with "division amend" in any of the three ongoing states, for a division not cancelled. The replacement shall be granted to every driver holding a committed seat of the division and not created by test mode, each by a job of its own, one no longer on the server being passed over.
+  - [COR-DIV-031] The reply and the log channel shall then name every driver who could not be given it.
 - [COR-DIV-021] The bot shall mention it and notify its holders in these posts and in no other:
   - [COR-DIV-022] a forecast of Phases 1 to 3, save as [WTH-AMD-012] has it;
   - [COR-DIV-023] the check-in call;
@@ -1354,7 +1356,7 @@
   - [COR-PLC-010] The season shall be in Placements, or in Ongoing, placements for a driver who is not committed.
   - [COR-PLC-011] A driver shall hold at most one seat in a division, and may hold seats in several.
   - [COR-PLC-012] The team shall have a seat free. The Reserve team always has one, save as [COR-TEA-051] has it.
-  - [COR-PLC-039] No driver shall be placed or moved into a division that is cancelled or finished, and the refusal shall say which it is. One may be moved or released out of it.
+  - [COR-PLC-039] No driver shall be placed or moved into a division that is cancelled or finished, and the refusal shall say which it is, save by an attendance sanction, which moves them within their division [ATT-SAN-002]. One may be moved or released out of it.
 - [COR-PLC-013] A committed driver may be given a further seat, in a division where they hold none, in any of the three ongoing states. It is committed at once: the roles of the division and the team are granted and the division's lineup posted, nothing being taken.
 - [COR-PLC-014] One that would carry a division past what its lineup, its attendance sheet or its standings can draw shall be refused, while that output is on and its template can be used. Once placements have been first confirmed it goes through with a warning [COR-CNF-027].
   - [COR-PLC-015] Every seat is measured against the rows of the attendance sheet, those of the Reserve team counted. One in the Reserve team is measured against the lineup's places for reserves as well, and one in any other team against the rows of the drivers' standings, where reserves do not count.
