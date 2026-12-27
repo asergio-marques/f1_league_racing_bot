@@ -1223,6 +1223,20 @@
   - [COR-TEA-053] Neither season review shall warn that it has no role, the list still showing so.
   - [COR-TEA-054] What the check-in, auto-reserve, the previews and the signup wizard then do is in the specifications of attendance, image and signup.
 
+## The lineup
+- [COR-LIN-001] A division's lineup shows its teams and the drivers in their seats, posted in its lineup channel as text or, where that output is on, as a picture [IMG-LIN-001].
+- [COR-LIN-002] As text it shall be headed by the division's name and give one team to a line, in the order of [COR-TEA-006], by its full name and the mentions of its drivers. The Reserve team follows beneath a dividing line, with every driver seated in it.
+- [COR-LIN-006] It shows the drivers whose placement is committed, the placements review apart.
+- [COR-LIN-007] It shall be posted:
+  - [COR-LIN-008] when the season's placements are first confirmed, for every division;
+  - [COR-LIN-009] when placements are confirmed mid-season, for each division that gained a driver;
+  - [COR-LIN-010] when a driver is moved, released, sacked or given a further seat, for each division that touches; and
+  - [COR-LIN-011] when an attendance sanction moves or removes a driver.
+- [COR-LIN-013] Each change posts the lineup of each division it touches once, asked of the queue once the change is saved.
+- [COR-LIN-014] A lineup channel shall hold one lineup of the division, each replacing the one before [COR-QUE-078].
+
+### "team lineup"
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
