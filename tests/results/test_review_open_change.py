@@ -1469,8 +1469,12 @@ async def test_a_put_back_deletes_the_old_approval_message_and_clears_the_row(tm
 async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
     """The paste asked for the review, its `open` save failed and was discarded, and the review
     `close` asked for again was dropped at its check (the league's server was out of the bot's
-    cache then): nothing is in hand, and the round awaits its review. A restart asks for it, as the bot, and it opens with
-    its results posted; the results are not taken for a first paste cut short and deleted."""
+    cache then): nothing is in hand, and the round awaits its review. A restart asks for it, as
+    the bot, and it opens with its results posted; the results are not taken for a first paste cut
+    short and deleted.
+
+    The server is what is missing, not the channel: a deleted channel is replaced, and one Discord
+    refuses messages in stops the opening only at its prompt, the round already in its review."""
     league = await _league(tmp_path, name="recover_discarded_open")
     await _fail_the_open_save(league.db_path, True)
     await _open(league)
