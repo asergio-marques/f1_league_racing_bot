@@ -57,9 +57,8 @@ from leaguebot.results.services.review import (
     appeals_review_views, penalty_review_views, review_posting, review_state,
 )
 from leaguebot.results.services.review.penalty_review_views import approval_unreachable
-from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.results.services.review.review_message_parts import (
-    delete_parts, ids_as_text, parts_left_by, parts_of, standing_parts,
+    ids_as_text, parts_of, standing_parts,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState, held_review
 from leaguebot.results.services.review.review_stage_change import (
@@ -160,21 +159,14 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     """Post the approval message, and plan the deletion of the one it replaces after it. Both
     stand until that step has run: the question standing is read before the post (the state's and
     the submission row's, an amendment's being the state's alone), and the post takes down
-    nothing, so that a post Discord refuses leaves the review its old question. A try that posted
-    some parts of the question and was refused at a later one left them standing: they are taken
-    down before it is posted whole again."""
+    nothing, so that a post Discord refuses leaves the review its old question. A try's messages
+    are still standing where it posted them and could not save the ids, or where the handler could
+    not take down those sent before a later one was refused: both are removed, from the job's
+    ``new``, before the question is posted whole again."""
     state = _held(ctx.payload)
     if state is None:
         return StepResult(result={"dropped": True})
-    # What a post refused part-way could not take down, then what a try posted whole and could
-    # not record.
     await standing_posts.remove_kept(ctx.bot, ctx.kept)
-    kept = parts_left_by(ctx.kept)
-    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if kept and channel is not None:
-        await delete_parts(
-            channel, kept, now=ctx.now, what="part of the approval question a refused try left"
-        )
     replaced = standing_parts(state.approval_message_ids, state.approval_message_id)
     if not ctx.payload.get("amendment"):
         replaced += await approval_parts_on_the_row(ctx.db_path, state.round_id)
@@ -191,7 +183,10 @@ async def _post_approval(ctx: StepContext) -> StepResult:
             f"\n  {detail}" for detail in log["detail"]
         ),)
     return StepResult(
-        result={"message_id": parts[-1], "message_ids": parts},
+        result={
+            "message_id": parts[-1], "message_ids": parts,
+            "new": parts, "channel_id": state.submission_channel_id,
+        },
         then=review_posting._deletes(
             state.submission_channel_id, [part for part in replaced if part not in parts],
             "approval message", kind="owned", name=WITHDRAW_APPROVAL, round_id=state.round_id,

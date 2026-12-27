@@ -179,16 +179,16 @@ def create_channel_step(record: Record) -> Step:
 async def _send(
     channel: discord.TextChannel, text: str, *, mentions: discord.AllowedMentions, refused: str,
     view: discord.ui.View | None = None,
-) -> int:
+) -> list[int]:
     """The one place a dialogue's line is sent: *text* to *channel*, notifying only what
-    *mentions* allows, and the id of the message posted, the last where *text* needs several
-    (the one carrying *view*).
+    *mentions* allows, and the ids of the messages posted, in order: several where *text* needs
+    them, the last carrying *view*.
 
     Both posting steps below send through it, so the module has one posting step to list and
     every post states who it may notify. *view*, where given, is the buttons the line carries.
     Raises `StepFailedOnDiscord` with *refused* where Discord refuses it."""
     try:
-        return (await post_in_owned_channel(channel, text, mentions=mentions, view=view))[-1]
+        return await post_in_owned_channel(channel, text, mentions=mentions, view=view)
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 
@@ -203,9 +203,11 @@ def post_step(
 
     The payload is ``channel_id``, ``text`` and, optionally, ``mention_role_ids`` and
     ``mention_user_ids``: the only roles and members the line may notify (none where absent). It
-    returns ``{"message_id": <id>}``, the last message's where the text needs several. It first
-    removes what an earlier try sent and could not take down. *describing* is what a stop or a Discard says the job was
-    doing; *record*, where given, is written in the save that marks the job done.
+    returns ``{"message_id": <id>, "new": [<id>, ...], "channel_id": <id>}``: ``message_id`` is
+    the last message's where the text needs several, and ``new`` names every one. It first
+    removes what an earlier try left standing: what it posted and could not record, or could not
+    take down. *describing* is what a stop or a Discard says the job was doing; *record*, where
+    given, is written in the save that marks the job done.
     """
 
     async def post(ctx: StepContext) -> StepResult:
@@ -220,10 +222,10 @@ def post_step(
         mentions = discord.AllowedMentions(
             everyone=False, users=members or False, roles=roles or False
         )
-        message_id = await _send(
+        ids = await _send(
             channel, str(payload["text"]), mentions=mentions, refused="the line could not be posted"
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1], "new": ids, "channel_id": channel.id})
 
     async def describe(_ctx: StepContext) -> str:
         return describing
@@ -248,11 +250,11 @@ def post_choice_step(
         channel = guild.get_channel(int(payload["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             raise StepFailedOnDiscord("the dialogue's channel is not in the server")
-        message_id = await _send(
+        ids = await _send(
             channel, str(payload["text"]), mentions=discord.AllowedMentions.none(),
             refused="the choice could not be posted", view=await view_for(ctx),
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1]})
 
     async def describe(_ctx: StepContext) -> str:
         return describing

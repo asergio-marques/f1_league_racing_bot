@@ -1010,3 +1010,50 @@ async def test_the_approval_message_s_id_is_saved_on_the_submission_row_and_read
 
     assert posted not in league.channel(SUBMISSION_CHANNEL).messages
     assert await _approval_row(league.db_path) is None
+
+
+async def test_a_discarded_approval_question_that_was_not_recorded_has_each_message_named(
+    tmp_path,
+):
+    """Alex presses No Penalties / Confirm and attendance warns of forty drivers, so the approval
+    question is posted in several messages. Saving its id fails, as a fault of the database would,
+    and round 3's lane stops at the post. A league admin discards it: the log channel's line links
+    every message of the question, for deletion by hand."""
+    import dataclasses
+
+    from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
+    from tests.support.change_queue import discard_job, queued_log_lines
+
+    league = await review_league(tmp_path)
+    state = _state(league)
+    state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    before = set(submission.messages)
+    queue = league.bot.change_queue
+    change_type = queue._type(CONFIRM_KIND)
+
+    async def _record_fails(db: Any, ctx: Any, result: Any) -> None:
+        raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "post_approval": dataclasses.replace(
+            change_type.steps["post_approval"], record=_record_fails,
+        ),
+    }))
+
+    await _press(PenaltyReviewView(state), "No Penalties / Confirm",
+                 _alex(league, message=PROMPT))
+    await run_queue(league.bot)
+
+    parts = sorted(set(submission.messages) - before)
+    assert len(parts) > 1
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_approval"
+
+    await discard_job(league.bot, lane=LANE)
+
+    logged = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
+    [said] = [line for line in logged if f"| Discard job #{stopped['id']} |" in line]
+    for part in parts:
+        assert f"/{SUBMISSION_CHANNEL}/{part}" in said

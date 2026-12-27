@@ -114,7 +114,7 @@ from leaguebot.results.services.review.review_state import (
     latest_round_reached,
     session_label,
 )
-from leaguebot.results.services.review.review_message_parts import parts_of, standing_parts
+from leaguebot.results.services.review.review_message_parts import standing_parts
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
@@ -586,15 +586,9 @@ def amendment_stage_changes(
         payload = ctx.step_payload
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
-        # What a post refused part-way could not take down, then the prompt a try posted and
-        # failed to save the job's mark of.
+        # The prompt a try posted and failed to save the job's mark of, or what a post refused
+        # part-way could not take down.
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        kept = parts_of(ctx.kept)
-        if kept:
-            await _delete_posting(
-                channel, kept[-1], kept, label="amendment appeals prompt",
-                kind="owned", now=ctx.now, failures=[],
-            )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
         reports, _cleared, _stored = await load_staged_from_records(
             ctx.db_path, int(payload["round_id"]), attendance=attendance,
@@ -624,9 +618,9 @@ def amendment_stage_changes(
             is_sprint=is_sprint,
         )
         parts = await send_appeals_prompt(ctx.bot, channel, state)
-        return StepResult(
-            result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
-        )
+        return StepResult(result={
+            "message_id": parts[-1], "message_ids": parts, "new": parts, "channel_id": channel.id,
+        })
 
     async def describe_reports_prompt(ctx: StepContext) -> str:
         return f"posting the amendment's report stage in <#{ctx.step_payload['channel_id']}>"
@@ -639,15 +633,9 @@ def amendment_stage_changes(
         payload = ctx.step_payload
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
-        # What a post refused part-way could not take down, then the prompt a try posted and
-        # failed to save the job's mark of.
+        # The prompt a try posted and failed to save the job's mark of, or what a post refused
+        # part-way could not take down.
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        kept = parts_of(ctx.kept)
-        if kept:
-            await _delete_posting(
-                channel, kept[-1], kept, label="amendment report prompt",
-                kind="owned", now=ctx.now, failures=[],
-            )
         async with get_connection(ctx.db_path) as db:
             _number, _division, _season, is_sprint = await _round_names(db, int(payload["round_id"]))
         state = await run_amendment_review_stages(
@@ -660,7 +648,7 @@ def amendment_stage_changes(
         return StepResult(
             result={
                 "message_id": state.prompt_message_id, "message_ids": state.prompt_message_ids,
-                "channel_id": channel.id,
+                "new": state.prompt_message_ids, "channel_id": channel.id,
             }
         )
 

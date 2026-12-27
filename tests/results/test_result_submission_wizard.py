@@ -1138,3 +1138,42 @@ async def test_a_paste_into_a_submission_closed_by_a_cancellation_is_refused_and
     assert await _entered(league) == []
     assert league.texts(RESULTS_606) == []
     assert await _review_asks(league) == []
+
+
+async def test_a_long_refusal_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The admin pastes the qualifying with twenty-five drivers from outside the division. The
+    refusal is posted in several messages, saving that it was posted fails once, as a fault of the
+    database would, and the turns of the submission channel stop. Retried, the whole refusal stands
+    once: the messages of the first try are taken down before it is posted again."""
+    import dataclasses
+
+    league = await _paste_league(tmp_path, monkeypatch)
+    before = _refusals_standing(league)
+    queue = league.bot.change_queue
+    change_type = queue._type("results.submission.turn")
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed and str(ctx.step_payload["text"]).startswith("❌"):
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "post": dataclasses.replace(change_type.steps["post"], record=_record_fails_once),
+    }))
+
+    await _paste(league, MANY_OUTSIDERS)
+
+    assert await stopped_job(league.db_path) is not None
+    assert len(_refusals_standing(league)) - len(before) > 1
+
+    await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
+
+    assert await stopped_job(league.db_path) is None
+    whole = _refusals_standing(league)[len(before):]
+    assert [line for post in whole for line in post.splitlines()] == [
+        "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
+    ]

@@ -54,15 +54,6 @@ def standing_parts(ids: list[int], last: int | None) -> list[int]:
     return list(ids) if ids else ([] if last is None else [last])
 
 
-def parts_left_by(kept: dict[str, Any] | None) -> list[int]:
-    """The messages a failed try of a step posted and could not record, for the next try to take
-    down: those a deletion of them could not take down (``leftover``), else those the step's
-    result names (`parts_of`). What a post sent before it failed is not among them
-    (`standing_posts.remove_kept` removes that)."""
-    leftover = (kept or {}).get("leftover")
-    return [int(part) for part in leftover] if leftover else parts_of(kept)
-
-
 def ids_as_text(ids: Iterable[int]) -> str:
     """The parts *ids* as the row keeps them: a JSON list, in the order posted."""
     return json.dumps([int(part) for part in ids])

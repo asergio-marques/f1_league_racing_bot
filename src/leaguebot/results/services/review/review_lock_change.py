@@ -135,7 +135,7 @@ def lock_change(*, now: Callable[[], datetime], arm_once: Callable[[str, int, da
         due_at = now() + WARNING_LIFE
         message_id = int(posted.result["message_id"])
         return StepResult(
-            result={"message_id": message_id, "due_at": due_at.isoformat()},
+            result={**posted.result, "due_at": due_at.isoformat()},
             then=(PlannedStep(ARM_CLEAR, {"message_id": message_id, "due_at": due_at.isoformat()}),),
         )
 

@@ -631,20 +631,16 @@ async def _post_appeals_prompt(
     if channel_gone(guild, channel_id):
         return StepResult(result={"channel_deleted": True, "channel_id": channel_id})
     channel = _channel(guild, channel_id, "submission")
-    # What a post refused part-way could not take down, then the prompt a try posted and failed
-    # to save the ids of.
+    # The prompt a try posted and failed to save the ids of, or what a post refused part-way
+    # could not take down.
     await standing_posts.remove_kept(ctx.bot, ctx.kept)
-    kept = parts_of(ctx.kept)
-    if kept:
-        await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
-                              kind="owned", now=ctx.now, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, division_id, channel.id
     )
     parts = await send_appeals_prompt(ctx.bot, channel, state)
-    return StepResult(
-        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
-    )
+    return StepResult(result={
+        "message_id": parts[-1], "message_ids": parts, "new": parts, "channel_id": channel.id,
+    })
 
 
 # ---------------------------------------------------------------------------
