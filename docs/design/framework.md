@@ -136,8 +136,7 @@ picture's notices marked as such, so the job that drew it can open them), `Drawn
 `drawn_kept` (what a post job's earlier tries kept on their stops), `StepFailedOnDiscord`,
 `GuildUnavailable`, `note_left_standing` and `left_standing` (which note on a failure the messages
 its post left standing, and read them back), the lane names and the keys a job that drew puts on its
-result
-(`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
+result (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
 `DRAWN_LINKED`, `DRAWN_PICTURES`). The engineering decisions that govern the queue are in its module
 docstring, and those that govern a step's kinds, its record and a fault's ending in `change_types`',
 each pinned by a test in

@@ -2321,10 +2321,9 @@ alone is cut at the limit. *Rejected:* dividing an over-long block by line, whic
 from the lines indented beneath it, such as an output from its reasons. A reply that lists records
 or sections, such as `/signup unassigned list` or `/images config view`, divides through it. A
 post's text is divided by its handler, between its pieces (`messages_of`), on the same building
-blocks [ARC-PST-020]. A line that a
-job's work has to report is returned as a line of the job so that the log channel records it once,
-among the job's own lines and with its subject, and a notice or a fault carries the name of what was
-being drawn or done.
+blocks [ARC-PST-020]. A line that a job's work has to report is returned as a line of the job so
+that the log channel records it once, among the job's own lines and with its subject, and a notice
+or a fault carries the name of what was being drawn or done.
 
 ### A command's own errors
 
@@ -2665,39 +2664,38 @@ own.
   (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are answered to a member
   privately, and a handler given each part of a loop as its text, and passes over the two files that
   divide a text by design (`DIVIDING_ALLOWED`): the log writer's and `long_posts`. The router is
-  exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names the two
-  calls that are not posts. The lookup check covers every service and hook `LeagueBot` declares but
-  the change queue and what the bot itself holds; a helper the cogs use may, as a cog does,
-  and so may the bot's handler of an event's error (`on_event_error`), which the builder
-  attaches to the bot as its `on_error`, and the helpers a service calls that are in
-  `LOOKUPS_ALLOWED`. The scan of reads covers core's tables too, and sees tables, not columns, so a
-  module's read of its own columns on a core table is named for good, `READS_OF_OWN_COLUMNS`; a
-  table whose name is spliced into an f-string after `FROM` or `JOIN` cannot be told, so each counts
-  unless its function was read by hand and found to name only its own module's tables,
-  `SPLICED_READS_READ_BY_HAND`, which holds the count exactly, the tuples of table names those
-  functions iterate checked to name their own module's tables alone. The column check reads the
-  entry point and every other module's wiring too, and counts the column's name in any string
-  outside a docstring, in SQL or as a row's key, and each attribute named for it, read or set. The
-  change queue's own default clock is the one reading of the wall clock allowed
-  (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls `report_failure` as a
-  statement directly in its body, or sits directly in the body of a `for` loop, is in a place by its
-  shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place 1, the stated exceptions,
-  place 2's task of its own for each item, place 3's guards around reporting and writing a log line,
-  the fourth place's hand-off across a thread, and the fifth and sixth places' handlers. The check
-  of timer kinds in core counts a weather phase or a check-in timer anywhere in its code, and
-  weather's clean-up or results' submission where it stands as a timer's kind; a docstring is not
-  counted. The job check, the dividing check and the check of cogs handling their own errors are
-  absolute, with no list of breaches left to grow, and the log channel's check holds its nine places
-  for good; every other check lists today's breaches, each under the work that removes it. The
-  check of a save outside a queued change counts each function's `.commit()` and
-  `.executescript()` calls, and a function
-  writing on a handed connection commits nothing and is not counted. It allows for good the
-  migrations run at start-up (`run_migrations` and `_enable_wal`, the journal mode set on the
-  database file itself), the queue's own records, the retry queue for log lines, `/bot pack`, the
-  image module's portrait register, and `backup_service._write_empty_database`, which writes the
-  scheduler's empty file and not the league's. The connection-state check refuses, outside the
-  database code, a SQL function added with `create_function`, an authoriser, an assignment to
-  `row_factory` or `isolation_level`, and a PRAGMA, ATTACH or temporary table
+  exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names the two calls that are not
+  posts. The lookup check covers every service and hook `LeagueBot` declares but the change queue
+  and what the bot itself holds; a helper the cogs use may, as a cog does, and so may the bot's
+  handler of an event's error (`on_event_error`), which the builder attaches to the bot as its
+  `on_error`, and the helpers a service calls that are in `LOOKUPS_ALLOWED`. The scan of reads
+  covers core's tables too, and sees tables, not columns, so a module's read of its own columns on a
+  core table is named for good, `READS_OF_OWN_COLUMNS`; a table whose name is spliced into an
+  f-string after `FROM` or `JOIN` cannot be told, so each counts unless its function was read by
+  hand and found to name only its own module's tables, `SPLICED_READS_READ_BY_HAND`, which holds the
+  count exactly, the tuples of table names those functions iterate checked to name their own
+  module's tables alone. The column check reads the entry point and every other module's wiring too,
+  and counts the column's name in any string outside a docstring, in SQL or as a row's key, and each
+  attribute named for it, read or set. The change queue's own default clock is the one reading of
+  the wall clock allowed (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls
+  `report_failure` as a statement directly in its body, or sits directly in the body of a `for`
+  loop, is in a place by its shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place
+  1, the stated exceptions, place 2's task of its own for each item, place 3's guards around
+  reporting and writing a log line, the fourth place's hand-off across a thread, and the fifth and
+  sixth places' handlers. The check of timer kinds in core counts a weather phase or a check-in
+  timer anywhere in its code, and weather's clean-up or results' submission where it stands as a
+  timer's kind; a docstring is not counted. The job check, the dividing check and the check of cogs
+  handling their own errors are absolute, with no list of breaches left to grow, and the log
+  channel's check holds its nine places for good; every other check lists today's breaches, each
+  under the work that removes it. The check of a save outside a queued change counts each function's
+  `.commit()` and `.executescript()` calls, and a function writing on a handed connection commits
+  nothing and is not counted. It allows for good the migrations run at start-up (`run_migrations`
+  and `_enable_wal`, the journal mode set on the database file itself), the queue's own records, the
+  retry queue for log lines, `/bot pack`, the image module's portrait register, and
+  `backup_service._write_empty_database`, which writes the scheduler's empty file and not the
+  league's. The connection-state check refuses, outside the database code, a SQL function added with
+  `create_function`, an authoriser, an assignment to `row_factory` or `isolation_level`, and a
+  PRAGMA, ATTACH or temporary table
   (`test_a_lent_connection_carries_only_what_the_database_code_sets`); the few functions that set up
   a connection of their own, opened with `sqlite3.connect` and never lent, are named for good.
 

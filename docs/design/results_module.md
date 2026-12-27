@@ -888,15 +888,14 @@ docstring holds the shape:
 
 **A table too long for one message is divided by the standing-post handler** [ARC-PST-020], which
 sends its messages one after another, with nothing pacing the posts but the lane, one job at a time.
-**Every message's id is recorded** [ARC-PST-005], the anchor
-first, and a deletion takes down exactly the messages recorded, through the shared bulk delete
-(`framework.md`, "Posting to Discord") with the delete pair of the post's kind (`DELETES`) and no
-fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's
-later chunks by walking forward from its anchor, which cannot tell one posting's continuation from
-the next posting down (`_delete_posting`'s docstring;
-`test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent**
-[ARC-PST-022]: the handler takes down the messages of a table refused part-way, and what it could
-not take down is noted on the failure for the next try to remove first
+**Every message's id is recorded** [ARC-PST-005], the anchor first, and a deletion takes down
+exactly the messages recorded, through the shared bulk delete (`framework.md`, "Posting to Discord")
+with the delete pair of the post's kind (`DELETES`) and no fetch of each message first: only a
+refused delete leaves a message. *Rejected:* finding a posting's later chunks by walking forward
+from its anchor, which cannot tell one posting's continuation from the next posting down
+(`_delete_posting`'s docstring; `test_nothing_that_merely_follows_the_posting_is_deleted`). **A
+posting is whole or absent** [ARC-PST-022]: the handler takes down the messages of a table refused
+part-way, and what it could not take down is noted on the failure for the next try to remove first
 (`test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
 `test_a_message_that_cannot_be_taken_down_is_noted_on_the_failure`). Where a picture gave way to
 text, a table of the other championship already sent is noted with it
@@ -906,9 +905,9 @@ text, a table of the other championship already sent is noted with it
 a fresh repost and the standings channel is still the one they were posted in; a shorter table
 hands back the messages it no longer fills for deletion (`produce_standings`). A longer text is
 posted afresh, as is one whose message is gone, and either takes down what still stands of the old
-posting [RES-OUT-053]. Where the channel has
-moved they are posted afresh in the present one and the old message is handed back for deletion
-from where it stands, as the results specification has it [RES-OUT-028].
+posting [RES-OUT-053]. Where the channel has moved they are posted afresh in the present one and the
+old message is handed back for deletion from where it stands, as the results specification has it
+[RES-OUT-028].
 
 ### Pictures and their fallbacks
 

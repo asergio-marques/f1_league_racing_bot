@@ -582,14 +582,14 @@ is gone from the server, and the message with it; a fault in it leaves the chann
 reply says what was not posted. The handler has by then taken down the parts already up
 [ARC-PST-022], and the step tries once more, through `standing_posts.remove_kept`, any it could not,
 so that a half-posted message is not left to answer for the window; where that fails too, the reply
-names the parts still standing (`_post_information`'s docstring, `channel_setting`).
-Where signups are closed and a closed notice stands in another channel, two more steps follow:
-`CARRY_CLOSED` posts it in the new channel, keeping the new message and channel as the notice's
-record, and `DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a
-message or channel already gone counting as done. A failure of either step, refused or not, is named
-once in the reply and recorded as a failure line, the channel staying saved and the lane going on: a
-refused post leaves the old notice standing for the next opening (none, where its channel is gone),
-and a refused delete names the old message with its link (`channel_setting`'s module docstring;
+names the parts still standing (`_post_information`'s docstring, `channel_setting`). Where signups
+are closed and a closed notice stands in another channel, two more steps follow: `CARRY_CLOSED`
+posts it in the new channel, keeping the new message and channel as the notice's record, and
+`DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a message or
+channel already gone counting as done. A failure of either step, refused or not, is named once in
+the reply and recorded as a failure line, the channel staying saved and the lane going on: a refused
+post leaves the old notice standing for the next opening (none, where its channel is gone), and a
+refused delete names the old message with its link (`channel_setting`'s module docstring;
 [SGN-SET-021, SGN-SET-024, SGN-SET-034]). Pinned by
 `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`,
 `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old`,
