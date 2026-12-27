@@ -95,7 +95,7 @@ driver. A database the bot did not write under that refusal may still carry a si
 account no driver holds, though, and a new fake driver given that account would show it. Signup
 therefore says, on request, which accounts hold any signup record (`signed_up_on`), which core asks
 so as to give no such account to a new fake driver and to keep a fake driver who holds one (core
-specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). *Rejected:*
+specification [COR-TST-044, COR-TST-066]; "The hooks signup signs up to", below). *Rejected:*
 deleting the signups with the driver, since the core specification keeps a deleted driver's signups
 with the season.
 
@@ -414,7 +414,7 @@ the same rejection for `/driver` puts it (`core.md`); and `start` as a `/test-mo
 in the module's group, as `architecture.md` puts a module's test-mode tools.
 
 **One function judges who may answer a wizard**, `may_answer` (`signup_views.py`), by the core
-specification's rule ("Fake drivers and rosters") and the signup specification's [SGN-WIZ-059, SGN-TST-006].
+specification's rule [COR-TST-043] and the signup specification's [SGN-WIZ-059, SGN-TST-006].
 Every button and menu of the wizard and every typed answer calls it, so that the rule is written
 once and they cannot differ. It is handed what it reads rather than looking a service up: the
 listener passes the bot's config and driver services, and `WizardStepView` is handed them with the

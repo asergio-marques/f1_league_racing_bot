@@ -509,7 +509,7 @@ The command's refusals (the specification's "Resynchronising attendance") are th
 ### The answer is judged when it is pressed
 
 A press asks `attendance.check_in.answer`, and **the lock is judged at the moment the press was
-made, never at the moment its turn comes** [ATT-ANS-014]. A driver who pressed in time has
+made, never at the moment its turn comes** [ATT-ANS-013]. A driver who pressed in time has
 answered in time, though the queue reaches the press after the deadline. The check refuses only what
 is not the lock (the round gone, the call taken down, a driver who is not a member), as it is asked
 and again as it starts; the lock is judged once, in the save (`answer_rsvp_on`), against the press,

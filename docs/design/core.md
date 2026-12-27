@@ -204,10 +204,8 @@ division holds a moment, and every path that schedules a round asks it: the runn
 amendment (`judge_amendment`, handed the division's rounds), the amendment of a round being set up,
 `/round add`, `/round import` and approval's duplicate check. Each path reads the division's rounds
 and hands them in, so the judge is pure; which rounds hold a moment, a cancelled round holding
-none, is core_specification.md's [COR-RND-005] and is written once, in it. *Rejected:* each path
-keeping
-its own inline check, which lets a rule written once per path drift, and a path left to its own
-check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
+none, is core_specification.md's [COR-RND-006] and is written once, in it. *Rejected:* each path keeping its own inline check, which lets a rule written once per path drift, and a path left to its own
+check come to judge none. `renumber_rounds_on` breaks a tie of moments as that rule asks, then
 by id, so the order is the same however the rows are read.
 
 **One order of teams.** Core's readers hand teams back in the order `team_order_key`
@@ -239,7 +237,7 @@ with nothing saved and the review standing, and it replaces `_record_replaced` s
 names the backup question rather than the review.
 
 **The six destructive commands ask in a panel whose button names the act** (the core
-specification's "The record of what changed"). `/round cancel`, `/division cancel`, `/season cancel`
+specification's [COR-PAN-006, COR-PAN-015]). `/round cancel`, `/division cancel`, `/season cancel`
 and `/season abort` each send an `AskOnConfirmView` (`framework.md`, "Posting to Discord"), which
 asks the queue the same change as the command would have asked at once, through the press;
 `/bot pack` (`_ConfirmPackView`) and `/bot factory-reset` (`_ConfirmFactoryResetView`) are
@@ -313,7 +311,7 @@ channel's needs in core, which would hold each module's rule (architecture.md, "
 do"); and each gate keeping its own list, which lets two gates judge one channel differently.
 
 **The server's channels hand their needs from the service that owns the setting.** `hub_service`
-owns `HUB_NEEDS`, the five core_specification.md [COR-HUB-003], lists: the bot's own overwrite in the
+owns `HUB_NEEDS`, the five core_specification.md lists [COR-CHN-012]: the bot's own overwrite in the
 hub grants it Embed Links, which the hub asks for and the signup channel does not (its post is plain
 text); `bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the
 command channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as
@@ -372,15 +370,6 @@ timer. `placement.py` holds the plain data of `seats_committed`, declared as `Te
 `SeatsCommittedPart`, what each module answers with (its audit entries and the lines its log line
 carries).
 
-**A tier is a role the league configures, never a permission of the server** [COR-WHO-006]. A
-permission belongs to the server and is given for reasons that have nothing to do with a league, while
-a tier belongs to the league: a member may run a championship without being trusted to restructure the
-server, and the reverse. *Rejected:* reading Discord's Administrator permission as a tier, which
-confuses the two and refuses the league's own admins the commands meant for them. The five commands
-that repair the settings accept it beside the role, being the only way back in. A factory reset stands
-outside both tiers, since it erases the roles that would grant it, and the server's owner is the one
-member no role makes or unmakes.
-
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices and the nationalities a command's autocomplete offers
 (`team_autocomplete.py`, `nationality_autocomplete.py`, the latter reading `nationality_data.py`
@@ -414,6 +403,16 @@ own. `test_build_returns_every_service_complete` and
 declares every attribute the builder attaches (`framework.md`, "How the code is laid out").
 
 ### Command groups
+
+**A tier is a role the league configures, never a permission of the server** [COR-WHO-006]. A
+permission belongs to the server and is given for reasons that have nothing to do with a league, while
+a tier belongs to the league: a member may run a championship without being trusted to restructure the
+server, and the reverse. *Rejected:* reading Discord's Administrator permission as a tier, which
+confuses the two and refuses the league's own admins the commands meant for them. The five commands
+that repair the settings accept it beside the role, being the only way back in [COR-WHO-007]. A
+factory reset stands outside both tiers [COR-WHO-019], since it erases the roles that would grant it, and the server's owner is the one
+member no role makes or unmakes. `tests/core/test_command_tiers.py` holds every command to
+its tier.
 
 | Group | Cog | Commands |
 |---|---|---|
@@ -644,7 +643,8 @@ scheduler").
 `RoundJobs` (`core/services/rounds/round_jobs.py`, on the bot as `round_jobs`) is core's side: it
 arms and cancels a round's jobs, removes any stale season-end job, and reads test mode's pending
 jobs and queued events, through the scheduler's generic calls. A round's job is named from the
-round's id and its kind (`_round_job_suffix`). The services that arm or cancel a round's jobs are
+round's id and its kind (`_round_job_suffix`), never from its number, since a renumbering would let one
+round's jobs overwrite another's. The services that arm or cancel a round's jobs are
 handed it by the builder, a module's wiring or a cog; the cogs, the wirings and the builder alone
 read `bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds
 it cancels for (`cancel_live_rounds`, which weather's switch-off asks for its own kinds). It holds
@@ -1076,7 +1076,7 @@ driver pass and final mark (and, but for a season not yet raced, the history) ar
 the command it came from: the payload's `command` picks the stages it judges and the words it uses.
 
 **The status is core's layout over each module's progress.** What a league reads is the core
-specification's ("The ongoing states"). A module hands back, for each round, a `RoundProgress`
+specification's [COR-ONG-004]. A module hands back, for each round, a `RoundProgress`
 through `round_progress_read`: its own heading, its own word for where the round stands and its
 steps, each keyed by the kind of job it is armed under. Core writes every step's and session's
 mark, each module's heading and word carrying its own emoji, and names no kind of timer. Core
@@ -1137,7 +1137,7 @@ draw them.
 
 **The driver's one nationality is stored on the profile: the approved signup's answer, or, while the
 signup module is off, the one a league manager set.** What a league sees of it is the core
-specification's "The driver profile". `driver_profiles.nationality` holds the one the graphics draw,
+specification's [COR-DRV-006]. `driver_profiles.nationality` holds the one the graphics draw,
 and every reader reaches it through `read_driver_records`, so no graphic names a season to find it.
 Where an approval wrote it, it copies the signup's answer and cannot be recomputed (a later signup
 that asked none leaves it), so architecture.md's "A stored copy that cannot be recomputed is written
@@ -1197,7 +1197,7 @@ once where the stage places no drivers or the season is archived; the change jud
 the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
 member group's checks that the account is in the server and swaps a past account for the current
 one, as a single `/driver assign` does; the test-mode group's goes through `driver_of_account`. The core
-specification's "Placement into a division and team" and "Fake drivers and rosters" give the rule.
+specification gives the rule [COR-PLC-017, COR-ACC-005].
 
 A line is judged by `judge_assign_on`, which reads the database, and the database does not yet hold
 what the lines above it take. `PlacementService.judge_assign_paste_on` therefore walks the list with

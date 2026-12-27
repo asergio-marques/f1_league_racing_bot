@@ -224,7 +224,7 @@ A prompt or approval message standing over a restart has no view: the review's f
 are built only for a live message, so every button of an old one, fixed or Remove, matches none after
 a restart and the framework's shared fallback answers it, until the reopened review deletes the
 prompt and, with it, the approval message or the appeals approval question (`framework.md`, "Posting to Discord"; the core
-specification's "The record of what changed"). A view that answered the fixed buttons for a state it
+specification's [COR-PAN-027]). A view that answered the fixed buttons for a state it
 no longer held would be a second place that refuses a press, which the fallback is for.
 `test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart` pins that none is left
 out.
@@ -861,8 +861,9 @@ from where it stands, as the results specification has it [RES-OUT-028].
 ### Pictures and their fallbacks
 
 The image module draws (below, "How modules and core fit together"). **A picture is tried on a
-job's first try alone**; a retry posts text ([RES-OUT-029];
-`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
+job's first try alone**; a picture Discord refuses goes out as text in the same try
+[RES-OUT-029], and a job tried again after a stop posts text
+(`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
 drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
 line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The
 three catch-alls that do it, in `produce_session_results`, `produce_standings` and `_send_verdict`,

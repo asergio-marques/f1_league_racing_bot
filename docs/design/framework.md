@@ -527,8 +527,7 @@ not as "<name>'s confirmation". An edit Discord refuses leaves the outcome stand
 line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a reply is not
 a job, so the refusal stops no lane. *Rejected:* deleting the panel, which
 leaves its member no word of what became of it, and a message beside it, which leaves the buttons
-standing: a button that outlives its decision offers what the bot can only refuse, and one a restart
-leaves behind answers nothing.
+standing: a button that outlives its decision offers what the bot can only refuse.
 
 **One panel is open on one thing** (core specification [COR-PAN-020]). Each panel
 names what it decides, `about`: the act and its target, never the member, so that a newer panel
@@ -630,7 +629,7 @@ overrides discord.py's `dispatch_view`, a private seam of the library: it calls 
 dispatch, then repeats its two lookups, by message id and then by none, counting an item whose view
 has stopped as no match, and starts `answer_leftover_press` in the background where nothing
 matched. The answer admits the press as `LeagueView` does, then answers it as the core
-specification's "The record of what changed" says: a private panel's text becomes the refusal, and
+specification says [COR-PAN-027, COR-PAN-028, COR-PAN-029, COR-PAN-031]: a private panel's text becomes the refusal, and
 Discord's refusal of that edit, or a public message, whose buttons others may hold live, is
 answered privately. While the change queue is held the answer waits for the start-up, which
 registers the live views as it goes, and a press still unanswered when the wait ends is told privately

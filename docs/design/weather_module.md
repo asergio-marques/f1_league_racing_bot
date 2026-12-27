@@ -449,8 +449,8 @@ Weather's turn of the start-up sweep is two steps, named in `wiring.start_up_ste
 of `forecast_recovery` handed the database's path and the change queue, in the order they run:
 
 1. **missed phases** (`recover_missed_phases`): each phase whose horizon passed while the bot was
-   down, for a round whose race is still ahead, is asked; a mystery round's notice included (weather
-   specification, "Recovery"; core specification [COR-RST-012]);
+   down, for a round whose race is still ahead, is asked; a mystery round's notice included ([WTH-RST-001]; core
+   specification [COR-RST-012]);
 2. **missed forecast clean-ups** (`recover_missed_forecast_clean_ups`): each forecast, mystery round
    notice or invalidation notice whose clean-up fell due is asked to come down.
 
@@ -615,7 +615,7 @@ second copy of weather's wording. For `/images test`, image composes sample word
 ### What the forecast channel needs of the bot
 
 `forecast_channel.channel_needs` states it, the one source of it within weather; the weather
-specification, under "Configuring the weather module", "Channels", says what the channel needs. The
+specification says what the channel needs [WTH-SET-010]. The
 one thing the statement asks of the image module is whether the weather pictures could attach a file.
 `division_channel_faults` asks it of the drawing the wiring hands it and judges the channel by it
 (`approval_checks.channel_fault`, `architecture.md`, "Errors and failures", and `core.md`, "Services,

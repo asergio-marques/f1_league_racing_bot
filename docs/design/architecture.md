@@ -432,13 +432,17 @@ a module turned on or off is set by the core specification [COR-MOD-007, COR-MOD
 and by each module's, not here.
 
 **Turning a module on is all or nothing, and turning it off keeps its settings.** A module saved as on
-with a channel or a permission it could not set would look ready and fail later, in the middle of a
-season, so what it has to put back is done first and undone where the save does not follow. The one
+with a channel it cannot use, or a permission it could not put back, would look ready and fail later,
+in the middle of a season, so its kept channels are checked and what it has to put back is done before
+the save, and undone where the save does not follow [COR-MOD-020]. The one
 part that may fail after the save is a timed job its own specification arms again later, the league
-being told. A module turned off keeps every setting, so that turning it off to look into a fault costs
-a league nothing. Its timed jobs are removed, or left armed where their handler reads the switch as it
-fires and so does nothing. *Rejected:* modules on by default, which would have a new league answer for
-features it never chose.
+being told. A module turned off keeps every setting, so that turning it off to look into
+a fault does not cost a league its setup [COR-MOD-012]. What it produced is another matter, for its own
+specification: results turned off once placements are confirmed takes the season's results with it
+[RES-MOD-020]. Its timed jobs are removed, or left armed where their handler reads the switch as it
+fires and so does nothing. Two act whatever the switch says: the deletion of a held signup channel, and
+a round's start, which is the round's own. A module starts off [COR-MOD-004]. *Rejected:* modules on by
+default, which would have a new league answer for features it never chose.
 
 A module's switch-on and switch-off are changes of its own, of the kinds `module.on:<name>` and
 `module.off:<name>`, which core's `/module` command asks for by kind. One that only saves the
@@ -475,8 +479,8 @@ every channel strictly (`channel_presence`) and once however many outputs post t
 channel gone or lacking a permission refuses, and a channel it cannot read ends the setting on a
 fault with nothing saved. The image module's switch-on makes the same check of the outputs already
 on, since the configuration is kept while the module is off. An output left as text has no channel
-judged [IMG-MOD-035, IMG-SET-018], nor has a module that is off, a cancelled
-division or a finished season (core_specification.md [COR-CHN-018]). The check names no module, and
+judged [IMG-MOD-035], nor has a module that is off, a cancelled division or a finished season
+[IMG-SET-018]. The check names no module, and
 the image module calls it, never the hook.
 
 Where a module also put something on the server that its switch-off took off, its switch-on puts it
@@ -563,8 +567,8 @@ would make the file's write wait on a record of it.
   starts, save a member's settings change or `/bot init`: a change type that gives
   `ChangeType.on_check_fault` has such a change ended in one save as a failure and the lane goes
   on (see "A job that fails stops its lane"), while a bot's change of the same type still stops
-  its lane. Meanwhile the log channel records what failed, as the core specification's [COR-SRV-017]
-  has it do. This `steward_module.md` §4 designs for a cycle's close, made bot-wide.
+  its lane. Meanwhile the log channel records what failed, as the core specification has it do
+  [COR-QUE-042, COR-QUE-073]. This `steward_module.md` §4 designs for a cycle's close, made bot-wide.
 
   A check that must refuse a press while the same approval is already in hand reads the queue
   (`unfinished`, or `in_hand` where the refusal names the job it waits on), which give the changes
@@ -864,8 +868,7 @@ stop nobody yet holds the role to clear.
   (a catch-all reporting through `post_log`), and leave the swap unrecorded on the change's job.
 
   Nothing else overtakes the stopped job, so whatever runs outside the queue leaves alone what a
-  change is in hand on, stopped included, as the queue tells it (`unfinished` or `in_hand`; core
-  specification, "How a change is carried out"). Discord answering that a message is already
+  change is in hand on, stopped included, as the queue tells it (`unfinished` or `in_hand`). Discord answering that a message is already
   gone is no failure: a job that deletes it is done, and one that edits it is done too, with a
   line in the log channel saying the message was gone.
 
@@ -1179,8 +1182,7 @@ late job, or the change it asks for, finds nothing due. Every job is to be armed
 how late it may run (`misfire_grace_time=None`), so that the scheduler never drops one on its own
 and its default grace never decides; the jobs armed otherwise are those the lateness check in
 `tests/repository/test_architecture_rules.py` lists. What each kind does when missed is a rule a
-league notices, so it belongs to the specifications (the core specification's [COR-RST-014], and the
-stewarding specification's [STW-RST-001] to [STW-RST-003]).
+league notices, so it belongs to the specifications (the core specification's [COR-RST-014, COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
 
 *Rejected:* one pass across every module that puts the missed events of all of them in the order they
 fell due, which would need core to read each module's due moments and to interleave modules that no
@@ -1217,7 +1219,7 @@ judging a lead armed while ahead against the `now` it is handed ("The time is al
 core drops where test mode leaves them to `/test-mode advance`, are marks on a lead, never a check
 of its kind, and core's rule of when test mode leaves one (`results_left_to_advance`) is core's own.
 Results answers its submission as a lead for every round, whatever its switch (the core
-specification's "What confirming placements does"), since it is the round's one way off Not run.
+specification's [COR-CNF-036]), since it is the round's one way off Not run.
 Only three changes arm leads: a season's approval, the amendment of a round (`round_amend_change`),
 and the re-arming of a round, a change of its own (`round_rearm_change`, `season.round.rearm`)
 built from the amendment's steps. The bot asks a re-arming after a refused cancellation, and a
@@ -1569,8 +1571,9 @@ league's own long configuration posted as one message, is a fault waiting for th
 writes it.
 
 Which channels exist, and what may go in each, is for the specifications [COR-CHN-001, COR-CHN-002,
-COR-CHN-004] and the channel registry (`channel_registry_service`). A module that posts names its
-channels there, so that nothing is posted where nobody chose to receive it. A picture goes on the
+COR-CHN-004] [COR-WHO-026]. The registry (`channel_registry_service`)
+asks each module, through `channel_uses_read`, which channels it uses, so that no channel serves two
+purposes [COR-CHN-005]. A picture goes on the
 message of the part that posts it, and image names no channel.
 
 ---
