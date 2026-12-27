@@ -98,6 +98,7 @@ def _state(*, appeals=(), prompt_id: int | None = PROMPT_ID, channel=...):
         message = MagicMock()
         message.edit = AsyncMock(return_value=None)
         resolved.fetch_message = AsyncMock(return_value=message)
+        resolved.get_partial_message = MagicMock(return_value=message)
         resolved._message = message
     bot.get_channel = MagicMock(return_value=resolved)
     bot.add_view = MagicMock()
@@ -296,6 +297,7 @@ async def test_a_prompt_that_cannot_be_edited_does_not_stop_the_review(error, ca
     review the manager is part-way through, losing everything staged."""
     state = _state(appeals=[_correction()])
     state._channel.fetch_message = AsyncMock(side_effect=error)
+    state._channel._message.edit = AsyncMock(side_effect=error)
 
     with caplog.at_level("WARNING"):
         with in_a_job():
