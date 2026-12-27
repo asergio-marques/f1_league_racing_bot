@@ -111,7 +111,6 @@ from leaguebot.results.services.submission.submission_steps import (
 )
 from leaguebot.results.utils import mistake_list, results_formatter
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
-from leaguebot.utils.messages import chunk_message
 
 KIND = "results.submission.turn"
 CONFIG_KIND = "results.submission.config"
@@ -489,11 +488,9 @@ def turn_steps(
             said = f"❌ Validation failed:\n{error_list}\nPlease correct and resubmit."
             return StepResult(
                 result={"refused": "validation"}, lines=(refused(),),
-                # A job per message (#975): a retry never repeats one already posted.
-                then=(
-                    *(_say(channel_id, part) for part in chunk_message(said)),
-                    again, *clear,
-                ),
+                # One job, however many messages it takes [RES-SUB-027]: the handler leaves none
+                # of a refusal refused part-way standing, so a retry lists every mistake once.
+                then=(_say(channel_id, said), again, *clear),
             )
         if fl_mistake is not None:
             return StepResult(

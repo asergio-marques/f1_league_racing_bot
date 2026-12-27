@@ -804,8 +804,6 @@ def _refusals_standing(league: SeasonLeague) -> list[str]:
             if not message.content.startswith("📋 Submit **")]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a refusal stopped part-way keeps what it sent and posts the rest")
 @pytest.mark.parametrize("undeletable", [
     pytest.param(False, id="the first message taken down at once"),
     pytest.param(True, id="the first message undeletable until the retry"),

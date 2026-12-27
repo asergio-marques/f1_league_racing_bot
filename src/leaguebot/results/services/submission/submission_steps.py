@@ -47,6 +47,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons import season_service
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.owned_channel_handler import (
     edit_in_owned_channel,
     post_in_owned_channel,
@@ -180,7 +181,8 @@ async def _send(
     view: discord.ui.View | None = None,
 ) -> int:
     """The one place a dialogue's line is sent: *text* to *channel*, notifying only what
-    *mentions* allows, and the id of the message posted.
+    *mentions* allows, and the id of the message posted, the last where *text* needs several
+    (the one carrying *view*).
 
     Both posting steps below send through it, so the module has one posting step to list and
     every post states who it may notify. *view*, where given, is the buttons the line carries.
@@ -201,11 +203,13 @@ def post_step(
 
     The payload is ``channel_id``, ``text`` and, optionally, ``mention_role_ids`` and
     ``mention_user_ids``: the only roles and members the line may notify (none where absent). It
-    returns ``{"message_id": <id>}``. *describing* is what a stop or a Discard says the job was
+    returns ``{"message_id": <id>}``, the last message's where the text needs several. It first
+    removes what an earlier try sent and could not take down. *describing* is what a stop or a Discard says the job was
     doing; *record*, where given, is written in the save that marks the job done.
     """
 
     async def post(ctx: StepContext) -> StepResult:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         payload = ctx.step_payload
         guild = await _guild(ctx)
         channel = guild.get_channel(int(payload["channel_id"]))
