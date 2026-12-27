@@ -28,6 +28,7 @@ from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.team import TeamRoleConfig
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME
+from leaguebot.core.services.settings.config_service import league_role_held_on
 
 log = logging.getLogger(__name__)
 
@@ -256,6 +257,28 @@ class TeamRoleService:
         row = await cursor.fetchone()
         return row["shown"] if row else None
 
+    async def held_refusal(self, role_id: int, *, other_than: str | None = None) -> str | None:
+        """`_held_refusal_on`, on a connection of its own: for a check."""
+        async with get_connection(self._db_path) as db:
+            return await self._held_refusal_on(db, role_id, other_than)
+
+    async def _held_refusal_on(
+        self, db: aiosqlite.Connection, role_id: int, other_than: str | None
+    ) -> str | None:
+        """Why *role_id* cannot be a team's role for what holds it already, read on *db*, or None:
+        a team other than *other_than*, or the league itself, as its league admin, manager, base
+        or driver role. The one judgement, asked by the check and again by the save."""
+        holder = await self._team_holding_role(db, role_id, other_than)
+        if holder is not None:
+            return (
+                f'<@&{role_id}> is already the role of "{holder}". A role belongs to '
+                "one team only."
+            )
+        held = await league_role_held_on(db, role_id)
+        if held is not None:
+            return f"<@&{role_id}> is already {held}, so it cannot be a team's role."
+        return None
+
     async def set_team_role_config_on(
         self, db: aiosqlite.Connection, team_name: str, role_id: int, *, now: datetime,
     ) -> int | None:
@@ -267,13 +290,15 @@ class TeamRoleService:
         records the team the role resolves to, so a role two teams held would name either. Raises
         ``Refused`` naming the team that holds it, and writes nothing; re-setting a team's own role
         is allowed. The schema's unique index on ``role_id`` is the backstop.
+
+        **Nor may it be one of the league's own four roles,** refused in the same way. It is judged
+        here, and not in the check alone, because `/bot admin-role` and `/bot manager-role`
+        overtake a stop on the league lane: one may take the role while a team's save that has
+        passed its check stands stopped, to be retried.
         """
-        holder = await self._team_holding_role(db, role_id, team_name)
-        if holder is not None:
-            raise Refused(
-                f'<@&{role_id}> is already the role of "{holder}". A role belongs to '
-                "one team only."
-            )
+        refusal = await self._held_refusal_on(db, role_id, team_name)
+        if refusal is not None:
+            raise Refused(refusal)
         cursor = await db.execute(
             "SELECT role_id FROM team_role_configs WHERE team_name = ?", (team_name,),
         )

@@ -89,9 +89,9 @@ def _faulty_teams() -> MagicMock:
 
 
 def _team_roles() -> MagicMock:
-    """A team-role service for which no team holds a role, and every role write goes through."""
+    """A team-role service for which nothing holds a role, and every role write goes through."""
     roles = MagicMock()
-    roles.team_holding_role = AsyncMock(return_value=None)
+    roles.held_refusal = AsyncMock(return_value=None)
     roles.set_team_role_config_on = AsyncMock(return_value=None)
     roles.delete_team_role_config_on = AsyncMock(return_value=None)
     roles.seated_user_ids_on = AsyncMock(return_value=[])

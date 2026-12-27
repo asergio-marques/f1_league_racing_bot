@@ -34,12 +34,12 @@ since this one was asked. Only the *name* of the role replaced is the ask's (the
 
 **Every refusal is the check's,** at the ask and again as the change starts, in the log channel
 either time: the list fixed once a season's configuration is confirmed, a role the bot cannot grant,
-a role another team holds (a role belongs to one team only), and what `TeamService` refuses (the
-protected Reserve name, a name taken, a name the rules refuse, a team no longer on the list). A
-refusal found inside the save, a role taken or a name added between the check and the write, ends
-the change in its words, writing nothing, and does not stop the lane: the save judges each again
-before it writes the first. A fault in the save stops the lane, as a failed job does, and nothing of
-the change is kept.
+a role another team holds (a role belongs to one team only) or the league has as its league admin,
+manager, base or driver role, and what `TeamService` refuses (the protected Reserve name, a name
+taken, a name the rules refuse, a team no longer on the list). A refusal found inside the save, a
+role taken or a name added between the check and the write, ends the change in its words, writing
+nothing, and does not stop the lane: the save judges each again before it writes the first. A fault
+in the save stops the lane, as a failed job does, and nothing of the change is kept.
 """
 
 from __future__ import annotations
@@ -198,11 +198,11 @@ async def _role_refusal(
     other_than: str | None = None, suffix: str = "",
 ) -> Verdict | None:
     """The refusal of the role *role_id* for a team, or None: a role no longer on the server, one
-    the bot cannot grant, or one a team other than *other_than* holds, each in its words, *suffix*
-    following it.
+    the bot cannot grant, or one a team other than *other_than* holds or the league has as one of
+    its own four roles (`TeamRoleService.held_refusal`), each in its words, *suffix* following it.
 
     Where the league's server is not in the cache the role cannot be looked up and is not refused
-    for it: only the holder is checked, and a role job that finds no server ends with the problem
+    for it: only what holds it is checked, and a role job that finds no server ends with the problem
     named, as the queue's role step does."""
     guild = await league_guild(ctx.bot)
     if guild is not None:
@@ -215,13 +215,8 @@ async def _role_refusal(
         refusal = role_grant_refusal(role)
         if refusal is not None:
             return Verdict.refuse(f"⛔ {refusal}{suffix}")
-    holder = await roles.team_holding_role(role_id, other_than=other_than)
-    if holder is not None:
-        return Verdict.refuse(
-            f'⛔ <@&{role_id}> is already the role of "{holder}". A role belongs to one team '
-            f"only.{suffix}"
-        )
-    return None
+    held = await roles.held_refusal(role_id, other_than=other_than)
+    return None if held is None else Verdict.refuse(f"⛔ {held}{suffix}")
 
 
 def _saved(ctx: OutcomeContext) -> dict[str, Any] | None:
