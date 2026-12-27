@@ -1157,6 +1157,67 @@
 - [COR-TRK-005] "track list" shall list the circuits with their number, their name and their grand prix. It is a league manager's, private, and needs no season.
 - [COR-TRK-006] A round shall record the name of its circuit.
 
+## Teams
+- [COR-TEA-001] The server shall hold a list of teams. It ships holding the Reserve team alone, and a league builds its own.
+- [COR-TEA-002] It shall hold at most 20 teams, the Reserve team not counted. Adding another shall be refused, saying so. A list already longer is left as it is.
+- [COR-TEA-003] The teams of a division shall be made from the list when the division is, with the names they hold then, so that a season keeps the names it ran under.
+- [COR-TEA-005] Every team but Reserve shall hold two seats.
+- [COR-TEA-006] Wherever a division's teams or the server's list are shown, they shall stand in alphabetical order of their full names, whatever the capitals, the Reserve team last. The standings and the attendance sheets keep orders of their own.
+
+### The three names
+- [COR-TEA-007] A team shall carry a **full name**, a **shorthand** and a **role**, and no name does another's work.
+- [COR-TEA-008] The full name is what is shown wherever a team is named to a league: every post, picture, review and list, and the reply and the log line of every command that acts on a team.
+- [COR-TEA-009] The shorthand is the only way a team is typed, in a command and in a results submission.
+  - [COR-TEA-010] A command that takes a team shall offer the shorthands as they are typed, each with its full name beside it and matching either, in the order of [COR-TEA-006], and send the shorthand.
+  - [COR-TEA-012] It names the team's artwork too [IMG-ART-004].
+- [COR-TEA-013] The role is what the team's drivers are granted and what the team is mentioned by. It never names a team where one is typed.
+- [COR-TEA-014] Where a team is typed, anything that is not a shorthand shall be refused, saying what it is: a role mention, "@everyone", "@here", a mention of a member, or a Discord ID typed out.
+
+### The rules of the names
+- [COR-TEA-015] Both names shall hold only letters, accented ones included, digits, spaces, `_` and `-`, and at least one letter or digit. One refusal covers all of it, quoting the name as typed.
+  - [COR-TEA-016] A modifier letter, such as `ʼ`, `ˆ` or `ー`, is no letter here.
+  - [COR-TEA-017] A name wrapped in underscores, such as `__GP__` or `_Echo_`, shall be refused as Discord markup.
+- [COR-TEA-018] A full name shall be at most 32 characters, and unique across the list whatever its capitals. A letter typed with a combining accent is the same as the accented letter.
+  - [COR-TEA-019] It shall not be "Unseated", in any capitals, which is what the standings and the attendance sheet show for a driver with no seat. One that merely holds the word is allowed.
+- [COR-TEA-020] A shorthand shall be at most 16 characters.
+  - [COR-TEA-021] It shall reduce to a usable filename [IMG-ART-005], whether or not the image module is on: not to nothing, not to `reserve`, and not to the same as another team's.
+- [COR-TEA-022] A shorthand shall not be another team's full name, nor a full name another team's shorthand. A team's own two may be the same word. The refusal shall quote the name and say whose it already is.
+- [COR-TEA-023] These rules hold across the server for the list, and within a division for the teams of a season.
+- [COR-TEA-024] Only the new names shall be judged when a team is changed, so that one named before a rule was made may still be put right.
+
+### Its role
+- [COR-TEA-025] A role shall belong to one team only, the Reserve team included. One another team holds shall be refused, naming that team.
+- [COR-TEA-026] It shall be one the bot can grant. The refusals are those of [COR-ROL-009], made as the role is chosen.
+
+### Changing the list
+- [COR-TEA-027] A team may be added, removed or renamed only with no active season, or in Configuration.
+- [COR-TEA-028] "team add", a league manager's, shall open a form taking a shorthand, a full name and a role.
+- [COR-TEA-029] "team remove", a league admin's, shall remove one. The Reserve team shall not be. Nobody loses its role on Discord.
+- [COR-TEA-030] "team modify", a league manager's, shall open a form holding what the team holds now: its shorthand, its full name and its role while the list may be changed, and its role alone otherwise.
+  - [COR-TEA-031] Submitted as it opened, it shall change nothing.
+  - [COR-TEA-032] The role may be changed in any stage but Pending completion, so that one deleted from the server may be put right.
+  - [COR-TEA-033] A submission naming what may not be changed then shall be refused as a whole, saying which, nothing being written.
+- [COR-TEA-034] Every driver holding a committed seat of the season being raced in a team whose role changes shall lose the former role and be granted the new one, each by a job of its own. One created by test mode holds none and is left alone.
+- [COR-TEA-035] The team's results and standings stay with it: every round recorded before a change of name remains the team's.
+- [COR-TEA-036] The reply and the log line of a change shall state what it replaced and what it set, "old → new".
+  - [COR-TEA-037] The line gives both names, one unchanged as it stands with no arrow, and the role where the change set one. The reply gives only what changed.
+  - [COR-TEA-038] A role is written as its name and its mention, as its mention alone where the server no longer has it, as `no role` where the team held none, and alone, with no arrow, where it is the one already held.
+  - [COR-TEA-039] What was replaced is what the team held when the change was saved.
+  - [COR-TEA-040] Where the shorthand reduces to another filename, the reply shall name the old and the new, so that the league may rename its artwork.
+
+### The Reserve team
+- [COR-TEA-043] The Reserve team shall always exist, in the list and in every division. It shall not be added, renamed or removed, and has no limit of seats.
+- [COR-TEA-044] Its role decides whether the league runs with reserves. It is set and cleared with "team modify", whose form for it holds the role alone, an empty field clearing it.
+  - [COR-TEA-045] Once placements have been first confirmed a role it holds may only be replaced. A league whose Reserve team has none may still set one.
+  - [COR-TEA-046] Clearing it shall be refused while any driver sits in a Reserve team of the season, a placement not yet committed and a driver created by test mode included, naming each.
+  - [COR-TEA-048] These shall be judged again as the change comes up to run.
+  - [COR-TEA-049] The reply and the log line give the role it held, an arrow, and the role it holds or `cleared`.
+- [COR-TEA-050] A Reserve team with no role means that the league runs **without reserves**. A role since deleted from the server still counts as held, being something to repair.
+  - [COR-TEA-051] No driver shall then be placed in Reserve, whether one by one, by a list or by a move. Each shall be refused, naming the command that sets the role, and the commands that place a driver shall not suggest it.
+  - [COR-TEA-052] No lineup shall show the Reserve team.
+  - [COR-TEA-053] Neither season review shall warn that it has no role, the list still showing so.
+  - [COR-TEA-054] What the check-in, auto-reserve, the previews and the signup wizard then do is in the specifications of attendance, image and signup.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
