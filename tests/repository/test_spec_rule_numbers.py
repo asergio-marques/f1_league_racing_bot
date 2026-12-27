@@ -33,17 +33,18 @@ RULE = re.compile(r"\s*- \[([A-Z]{3}-[A-Z]{3}-\d{3}[a-z]?)\] (\S.*)")
 WITHDRAWN = re.compile(r"Withdrawn\.?\s*")
 
 #: The square brackets a citation opens. Any other number of three figures in them leans on the
-#: citation before it, however the two are joined: "[RES-REV-096 to 132]" cites two rules.
+#: citation before it, however the two are joined: "[RES-REV-096 to 132]" cites two rules. An issue's
+#: number, as in "#482", does not.
 BRACKETS = re.compile(r"\[(?=[A-Z]{3}-[A-Z]{3}-\d)[^\[\]]*\]")
-IN_BRACKETS = re.compile(r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b|\b(\d{3}[a-z]?)\b")
+IN_BRACKETS = re.compile(r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b|(?<!#)\b(\d{3}[a-z]?)\b")
 
 #: A citation outside brackets, with any that lean on it, a line break between them or not. Here a
 #: number leans only where it opens with a nought, which tells it from a quantity: "RES-SUB-003 to
 #: 005" cites two rules, and "RES-SUB-003 and 100 drivers" one.
 IN_TEXT = re.compile(
     r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b"
-    r"((?:(?:[\s#]*(?:,|;|/|–|\.\.)[\s#]*(?:(?:and|or)[\s#]+)?|[\s#]+(?:and|or|to|through)[\s#]+)"
-    r"0\d{2}[a-z]?\b)*)"
+    r"((?:(?:[\s#:]*(?:,|;|/|–|\.\.)[\s#:]*(?:(?:and|or)[\s#:]+)?|[\s#:]+(?:and|or|to|through)[\s#:]+)"
+    r"(?<!#)0\d{2}[a-z]?\b)*)"
 )
 
 
@@ -152,8 +153,9 @@ def test_a_line_without_a_number_is_seen():
         (f"[{_SECTION}-003, 004 and 007]", ["003", "004", "007"]),
         (f"[{_SECTION}-003 to\n    #: 005]", ["003", "005"]),
         (f"[{_SECTION}-096..132]", ["096", "132"]),
+        (f"[{_SECTION}-003, #482]", ["003"]),
         (f"{_SECTION}-003..005, and 007b", ["003", "005", "007b"]),
-        (f"{_SECTION}-003 to\n# 005", ["003", "005"]),
+        (f"{_SECTION}-003 to\n#: 005", ["003", "005"]),
         (f"{_SECTION}-07 is too short to be a number", ["07"]),
         (f"[{_SECTION}-003], 200 characters", ["003"]),
         (f"by {_SECTION}-003, 200 characters and 100 drivers", ["003"]),
@@ -165,6 +167,7 @@ def test_a_line_without_a_number_is_seen():
         "a list",
         "a range wrapped in a comment",
         "a range past 100",
+        "an issue beside a rule",
         "a range and a list outside brackets",
         "a wrapped range outside brackets",
         "malformed",

@@ -865,8 +865,8 @@ async def _writes_of_the_change_queued(db_path: str) -> tuple[str, ...] | None:
 # ---------------------------------------------------------------------------
 #
 # No season has a stage called a "pending setup", and rounds are added and deleted only while the
-# season is in Placements (the core specification's Building a season), so the descriptions
-# Discord shows a manager name the season, and say "placements only" rather than "setup only".
+# season is in Placements [COR-RND-025], so the descriptions Discord shows a manager name the season,
+# and say "placements only" rather than "setup only".
 
 
 def test_round_delete_describes_itself_by_the_season():
