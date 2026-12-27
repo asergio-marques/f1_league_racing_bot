@@ -181,6 +181,33 @@
 - [COR-CHN-029] A refusal shall name what is wrong and, where there is one, what puts it right.
 - [COR-CHN-030] Suggestions that cannot be made in time shall come back empty, and the command shall still take what is typed.
 
+## The hub
+- [COR-HUB-001] The hub is the one channel every member of the league may use. A league need not set one.
+- [COR-HUB-002] "bot hub-channel" shall set it, a league manager's and a change on the queue. It shall set who may see the channel, and post the hub's panel there.
+- [COR-HUB-003] It shall refuse a channel lacking a permission of [COR-CHN-012].
+- [COR-HUB-004] The hub channel shall be visible to holders of the base role, or to every member where the league has set none, and to holders of the manager role and the league admin role. Nobody but the bot shall post in it.
+  - [COR-HUB-005] Where the base role is set but no longer on the server the hub shall stay closed to members, and the command setting it shall say so.
+- [COR-HUB-007] Changing the base role, the manager role or the league admin role shall set the hub's permissions again.
+  - [COR-HUB-008] One of them set to the role it already holds shall not.
+- [COR-HUB-009] A permission Discord refuses once the channel is set shall be reported in the reply and the log channel, and shall not undo the setting.
+- [COR-HUB-010] Moving the hub to another channel shall post the panel in the new one and then delete it from the old, each a job of the change queue.
+  - [COR-HUB-011] Every permission set on the old channel shall be cleared, those set by hand included.
+
+### The panel
+- [COR-HUB-012] The bot shall keep one panel in the hub channel, notifying nobody.
+  - [COR-HUB-013] It shall be brought up to date whenever a module is switched on or off, and when the bot starts, as a job of the change queue.
+  - [COR-HUB-014] One that has been deleted shall be posted again when it is next brought up to date.
+  - [COR-HUB-015] Its buttons shall work across a restart.
+  - [COR-HUB-016] One Discord refuses shall stop the change queue as any post does, and the setting stands.
+- [COR-HUB-018] Its options shall be the modules', each offered as its module's specification says, and About. A module that is off offers none.
+- [COR-HUB-019] A press on an option no longer offered shall be refused, seen by the presser alone, and the panel brought up to date.
+
+### About
+- [COR-HUB-020] About shall be offered always, after every module's option.
+- [COR-HUB-021] A press shall answer the presser alone with the bot's name, the version it is running, the date and time that version was made, and a link to the project's repository. It changes nothing and shall record nothing.
+  - [COR-HUB-022] The version shall be the one the bot read when it started: a release, as `v0.5.0`, or the latest release followed by the number of changes merged since it, as `v0.4.0-230`. Where it could not be told, the answer shall say that it is unknown.
+  - [COR-HUB-023] The date and time shall be shown in each member's own time zone, and left out where they could not be told.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
