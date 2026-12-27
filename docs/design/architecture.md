@@ -354,8 +354,8 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-035] A service shall not look another service, the router or a hook up on the bot, save
   through the helpers named for it.
   *Held by:* `test_architecture_rules.py::test_no_service_looks_another_service_up_on_the_bot`.
-- [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot. *Held by:*
-  `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
+- [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot.
+  *Held by:* `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
 - [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
   *Held by:* `test_league_bot.py::test_every_attribute_bot_py_attaches_is_declared`.
   - [ARC-LAY-038] Its one behaviour shall be `setup_hook`.
@@ -489,8 +489,9 @@ registering a module object for each module, more machinery than a handful of mo
   - [ARC-MOD-012] Asking for a switch nobody signed up for shall raise `SwitchNotSignedUp`.
     *Held by:* `test_module_service.py::test_a_switch_no_module_signed_up_for_is_an_error_not_off`.
 - [ARC-MOD-013] A module shall check its own switch where its own work starts, the image module's
-  nationality switch excepted, and work that [ARC-TIM-023] has a step finish. *Held by:* for
-  attendance, `test_attendance_module_gate.py`; for the rest, none.
+  nationality switch excepted, and work that finishes what the module announced while on
+  [ARC-TIM-015, ARC-TIM-023].
+  *Held by:* for attendance, `test_attendance_module_gate.py`; for the rest, none.
 
 A kind of timed job takes its one handler [ARC-TIM-002], and a kind of a round's job its one
 `/test-mode advance` step. Each keyed hook is an object the builder makes and each module's wiring
@@ -1157,9 +1158,11 @@ plain rule, one change at a time in the order asked.
 - [ARC-CHG-032] Work that must stop the lane where Discord refuses it shall not be a step of a
   setting, save as [ARC-CHG-024] has it: the setting asks for it as a change of the bot's own.
   *Held by:* none.
-- [ARC-CHG-033] A step shall not catch its own fault in order to go on: it shall carry
-  `Step.on_fault`. Discord's refusal to change a permission, give a role or take a button down is
-  excepted: a step may catch it by name and return it as a line. *Held by:* none.
+- [ARC-CHG-033] A step shall not catch its own fault in order to go on, save where [ARC-ERR-016],
+  [ARC-ERR-019] or [ARC-ERR-020] allows it: it shall carry `Step.on_fault`. A permission, a role, a
+  button or a picture that Discord refuses is excepted: a step may catch the refusal by name, and
+  shall say so in its result or in a line.
+  *Held by:* none.
 - [ARC-CHG-034] A step shall be marked undiscardable only where a Retry can always clear it, and
   shall then carry no `on_fault`.
   *Held by:* for the second half,
@@ -1411,7 +1414,8 @@ Save first, then post, then record what was posted in a save of its own.
     `test_architecture_rules.py::test_a_module_s_own_column_is_read_and_set_by_that_module_alone`.
   - [ARC-DAT-011] A module's design file shall list its tables, its columns on core tables, its
     stored copies with what recomputes or writes each, its links that are there to stop a delete,
-    and any column kept unread. *Held by:* none.
+    and any column kept unread.
+    *Held by:* none.
 
 A module asks core through core's services, which it may import, and core asks a module through a
 hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
@@ -1490,7 +1494,8 @@ must stay shorter than another, or two thresholds that must not overlap, are exa
 ### Stored copies
 
 - [ARC-DAT-017] A stored copy of a derived figure shall have one function that recomputes it, in one
-  transaction on the connection it is handed, with a named test for each caller. *Held by:* none.
+  transaction on the connection it is handed, with a named test for each caller.
+  *Held by:* none.
   - [ARC-DAT-018] A stored copy that cannot be recomputed shall be written with what it copies, in
     one save, with a named test for each writer.
     *Held by:* none.
@@ -1780,8 +1785,8 @@ A lapse that changes a record a league relies on is a one-off timer that asks a 
 ### Start-up
 
 - [ARC-TIM-017] Start-up shall run once in a process, in the seven steps listed beneath.
-  *Held by:* for running once, `test_start_up.py::test_start_up_runs_once_on_a_second_ready`; for the
-  order of some steps, `test_entry_point.py::test_migrations_run_before_the_bot_connects`,
+  *Held by:* for running once, `test_start_up.py::test_start_up_runs_once_on_a_second_ready`; for
+  the order of some steps, `test_entry_point.py::test_migrations_run_before_the_bot_connects`,
   `test_start_up.py::test_the_sweep_releases_held_requests_before_the_queue_starts` and
   `test_start_up.py::test_no_job_runs_until_start_up_has_ended`.
   - [ARC-TIM-018] Settings shall be read once, in the entry point, never on import. A module's own
@@ -1865,9 +1870,10 @@ again, an interrupted submission reopened, the hub's panel posted again, as the 
 each switch read, each module's list of steps and the queue's start: one that fails is logged with
 its traceback and reported to the log channel in one line, naming the rounds it failed for where the
 error carries them (`RoundsFailed`, `framework/models/recovery.py`), so that the framework names no
-module's error type; the rest carry on. The step for putting a round's review back, which results'
-wiring offers, calls the results service that decides it, and that decision is asked of the queue as
-a change like any other.
+module's error type; the rest carry on. What attendance and weather take down as they are switched
+off is work of the kind [ARC-TIM-023] allows, carried out by the steps of a change rather than of
+the sweep. The step for putting a round's review back, which results' wiring offers, calls the
+results service that decides it, and that decision is asked of the queue as a change like any other.
 
 The framework holds the order of the turns and nothing of what happens in one: it does not read a
 module's due moments, interleave one module's events with another's or decide what becomes of a
@@ -2308,9 +2314,9 @@ it would switch off the one failure path for every command.
 ### Where a catch-all may stand
 
 - [ARC-ERR-014] A catch-all handler shall stand only in one of these places, or as an exception
-  stated beneath, whose docstring says why: *Held by:*
-  `test_architecture_rules.py::test_a_catch_all_handler_sits_in_one_of_the_six_places`, which passes
-  any catch-all standing directly in a loop.
+  stated beneath, whose docstring says why:
+  *Held by:* `test_architecture_rules.py::test_a_catch_all_handler_sits_in_one_of_the_six_places`,
+  which passes any catch-all standing directly in a loop.
   - [ARC-ERR-015] on one of the failure paths above;
     *Held by:* the test of [ARC-ERR-014].
   - [ARC-ERR-016] around one item of a list, where one failing must not stop the rest, never where
