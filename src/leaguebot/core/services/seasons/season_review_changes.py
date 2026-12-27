@@ -654,7 +654,9 @@ def season_review_post_change(
         posted = next(
             (view.result for view in _view(ctx, POST_DRAWING_NOTICE) if view.result), None
         )
-        if not posted or "new" not in posted:
+        # A notice discarded, or one a retry removed, leaves nothing to take down: `new` is then
+        # absent, empty, or names only what a failed try left, which the Discard's line names.
+        if not posted or "discarded" in posted or not posted.get("new"):
             return StepResult(result={"dropped": True})
         # The notice's id is known only once it is posted, after which the pictures come before
         # its take-down, so it cannot be planned by `then` from its post: the job runs the shared
@@ -727,7 +729,7 @@ def season_review_post_change(
         question = next(
             (view.result for view in _view(ctx, POST_QUESTION) if view.result), None
         )
-        if not question or "new" not in question:
+        if not question or "discarded" in question or not question.get("new"):
             return StepResult(result={"dropped": True})
         async with get_connection(ctx.db_path) as db:
             done_at = await step_done_at_on(db, ctx.change_id, POST_QUESTION)

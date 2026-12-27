@@ -65,6 +65,7 @@ from tests.support.change_queue import (
     league_double,
     member_interaction,
     post_in,
+    refuse_the_job,
     register,
     retry_job,
     run_queue,
@@ -1998,3 +1999,39 @@ async def test_the_review_s_five_minutes_are_armed_by_a_job_after_the_question_a
     await callback(channel.q.id)
 
     assert len(await _changes(standing, TAKE_DOWN)) == 1
+
+
+@pytest.mark.parametrize(("job", "refused"), [
+    pytest.param("post_drawing_notice", "\U0001f3a8", id="drawing-notice"),
+    pytest.param("post_question", QUESTION, id="question"),
+])
+async def test_a_discard_after_the_retry_removed_the_earlier_copy_runs_the_review_on(
+    posting, job, refused,
+):
+    """Alex's review posts the drawing notice, or its question, and the database refuses to save
+    the job done. The retry deletes that copy, and Discord then refuses the post. A league admin
+    discards the job: the job that follows it, taking the notice down or arming the question's
+    five minutes, has nothing to act on and drops out, and the review runs to its end."""
+    _attach(posting)
+    await refuse_the_job(posting.db_path, POST, job, True)
+    await _review(posting)
+    await run_queue(posting.bot)
+    assert (await stopped_job(posting.db_path))["name"] == job
+    await refuse_the_job(posting.db_path, POST, job, False)
+    send = posting.channel.send.side_effect
+
+    async def _refusing(content: str = "", **kwargs: Any) -> Any:
+        if content.startswith(refused):
+            raise http_error(status=500, text="Discord failed")
+        return await send(content, **kwargs)
+
+    posting.channel.send = AsyncMock(side_effect=_refusing)
+    await retry_job(posting.bot)
+    assert (await stopped_job(posting.db_path))["name"] == job
+    assert not [m for m in posting.channel.messages if m.content.startswith(refused)]
+
+    await discard_job(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    [change] = await _changes(posting, POST)
+    assert change["state"] == "DONE"
