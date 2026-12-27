@@ -18,14 +18,15 @@ specifications under `docs/wip-specs/`, and this file points to them rather than
 **Every binding rule is a numbered line,** stated once: `ARC`, the code of its section, and a
 number. The prose beneath a group of rules gives their reasons, the mechanism and the options
 rejected, and states no rule of its own. A number is permanent. A new rule takes the number after
-the last of its section, wherever in the section it stands, and a number is never given to another
-rule. The other design files, docstrings and tests cite a rule by its number.
+the highest of its section, wherever in the section it stands. A number is never given to another
+rule, and one withdrawn is dealt with as CLAUDE.md, "Specification rules", has it. The other design
+files, docstrings and tests cite a rule by its number.
 
 *Held by* names the test, or the contract in `.importlinter`, that fails where the code breaks the
 rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a reader
 holds it. A test is named by its file and its function, the file being the one of that name under
-`tests/`. `tests/repository/test_architecture_rule_numbers.py` holds the numbers, the tests named
-here and every citation.
+`tests/`. `tests/repository/test_architecture_rule_numbers.py` holds what each rule says of its
+holder, and `test_spec_rule_numbers.py` beside it the numbers and every citation of them.
 
 ---
 
@@ -2661,9 +2662,10 @@ own.
 - **`tests/core/test_schema_rules.py`** checks the schema the migrations build, and that every
   column a module keeps on a core table is in it.
 
-- **`tests/repository/test_architecture_rule_numbers.py`** checks this file: that no number is given
-  twice, that every rule says what holds it, that each test and contract named here exists, and that
-  every number cited elsewhere is a rule.
+- **`tests/repository/test_architecture_rule_numbers.py`** checks this file: that every rule says
+  what holds it, that each test and contract named here exists, and that a section cited elsewhere
+  by its title is here. **`test_spec_rule_numbers.py`**, beside it, checks that no number is given
+  twice and that every number cited anywhere is a rule.
 
 How the checks run, and how to work with the lists of today's breaches they hold, is CLAUDE.md's,
 under "Testing".
