@@ -190,7 +190,7 @@ const ANSWER = {
   properties: {
     question: { type: 'string' },
     answer: { type: 'string', description: 'what the rule says, quoted, and what it means for this work' },
-    source: { type: 'string', description: 'the document and section, or [REQ-ID]' },
+    source: { type: 'string', description: 'the spec rule\'s number, or the document and section' },
     ref: { type: 'string', description: 'where this settles a question of the builder\'s, that question\'s ref' },
   },
 }
@@ -292,9 +292,9 @@ const PRODUCT_PLAN_SCHEMA = {
         type: 'object',
         required: ['rule', 'source', 'status'],
         properties: {
-          rule: { type: 'string', description: 'the rule, quoted' },
-          source: { type: 'string', description: '[REQ-ID], or the document and section' },
-          status: { type: 'string', enum: ['follows', 'would-change', 'at-odds-with-code', 'unclear'], description: 'every status but follows carries a question for the owner' },
+          rule: { type: 'string', description: 'the rule, quoted; for a missing one, what no rule covers' },
+          source: { type: 'string', description: 'the rule\'s number, or the document and section; for a missing one, the specification it belongs in' },
+          status: { type: 'string', enum: ['follows', 'would-change', 'missing', 'at-odds-with-code', 'unclear'], description: 'missing: no rule covers what the plan does. at-odds-with-code: the bot does otherwise and no open issue settles it; a rule an open issue is to bring the bot to is one the plan follows, the issue named in note. Every status but follows carries a question for the owner, save where note quotes what the owner decided in the issue' },
           note: { type: 'string' },
         },
       },
@@ -307,7 +307,7 @@ const PRODUCT_PLAN_SCHEMA = {
         properties: { criterion: { type: 'string', description: 'one thing a league will see once the work lands' }, source: { type: 'string' } },
       },
     },
-    questions: { ...QUESTIONS, description: 'for the owner: every rule the plan would change, every spec silent, ambiguous or at odds with the code, where the plan cannot be built without the answer; and each question passed on to you that no written rule settles, with its ref' },
+    questions: { ...QUESTIONS, description: 'for the owner: every rule the plan would change or that is missing, unless the owner has decided it in the issue, and every spec that is ambiguous, or at odds with the code with no open issue to settle it, where the plan cannot be built without the answer; and each question passed on to you that no written rule settles, with its ref' },
     citations: { type: 'array', items: ANSWER, description: 'questions the plan raises, or passed on to you with a ref, that a written rule settles' },
     documentsOwed: {
       type: 'array',
@@ -693,7 +693,7 @@ const BUILDER_RULES = `The rules of the work:
 - Commit at the plan's commit points, one change per commit. Stage every path by name, from git -C ${worktree} status --porcelain; never git add -A, git add . or git commit -a. Give each commit a one-line subject in lower case and the past tense, as the branch's history does, with no trailer of any kind.
 - Move or rename a file with git mv, in a commit apart from any change to its content.
 - Every change to production code carries its tests (CLAUDE.md, "Testing"). Before each commit, run the tests that cover what you changed, as below; before each commit that touches src/, run ${BIN}/mypy from ${worktree}. Do not run the whole suite: the round's tester does.
-- Where the owner's decisions call for a change to a wip-spec, the README or a guide, that change is owed by this work: in the build, make it in a commit of its own, in the document's own voice.
+- Where the owner's decisions call for a change to a wip-spec, the README or a guide, that change is owed by this work: in the build, make it in a commit of its own, in the document's own voice. A new spec rule takes the number after the highest in its section, a section being every rule under one prefix, and no number is given to another rule (CLAUDE.md, "Specification rules").
 - Never push, never touch GitHub, never file anything, and never pip install into the shared virtualenv.
 - Where the plan, the owner's decisions and the rules cited to you do not settle something, return it as a question rather than guess: kind "business" for anything about what the bot does, what a league sees or what a spec says, and "engineering" for the rest. Carry on with whatever it does not block, and set blocked only where nothing is left that you can do.
 - Finish with everything committed, new files included: git -C ${worktree} status --porcelain --untracked-files=all prints nothing.

@@ -769,8 +769,8 @@ async def test_the_daily_refresh_stands_aside_when_not_asked_for(
 async def test_a_daily_refresh_that_fires_hours_after_its_time_is_skipped(
     tmp_path, monkeypatch
 ):
-    """A run missed while the bot was down is skipped, not made late (core specification,
-    When the bot stops: "Anything else that came due while the bot was stopped is missed").
+    """A run missed while the bot was down is skipped, not made late [IMG-POR-026,
+    COR-RST-015].
     The lateness is judged from the *now* the handler is given against the time of day it is
     due at, the job carrying no lateness limit of its own."""
     from leaguebot.image.services.portraits import driver_portrait_service as m

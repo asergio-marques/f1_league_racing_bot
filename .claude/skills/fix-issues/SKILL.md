@@ -71,14 +71,29 @@ written into its prompt:
   filing needs the user's explicit yes, which the agent cannot obtain.
 
 **For a `feature-request`, Phase 2's question changes.** "Does it still reproduce" does not apply to
-something that was never built. Ask instead: is it already built, is it still wanted, and what does
-the owning wip-spec say about it — bearing in mind that where a wip-spec and the implementation
-disagree, the implementation wins.
+something that was never built. Ask instead: is it already built, is it still wanted, and what do
+the owning wip-spec's rules say about it?
+
+**Where a specification and the bot disagree, neither wins by default.** Look for an open issue
+about the rule, by its number and then by its subject, and read what it asks for:
+
+- **that the bot follow the rule:** the rule stands, and the bot is still to be brought to it;
+- **that the rule change:** the rule stands as written until that issue is worked, and changes with
+  it;
+- **that a gap be filled:** no rule covers it yet. What the owner decided in the issue is written
+  into the specification with that work.
+
+Where no open issue settles it, ask the owner. Never correct either side on your own.
+
+`fix-issue` gives the two searches. An analysing agent cannot ask the owner, so it returns the
+disagreement as a question for you to put to them.
 
 The report must carry `fix-issue` Phase 3's first six items in full: the root cause in terms of
 what a league sees, the change file by file, the named test that fails before and passes after,
-the commit points, the documents owed, and the proposed branch name. Anything less goes back to the
-agent before it reaches the user. Items 7 and 8 come from the check in Stage 2, not from the agent.
+the commit points, the documents owed, and the proposed branch name. It also lists the spec rules the
+plan touches, by number, each followed, changed or missing, as item 7 has it: the check in Stage 2
+completes that list, and a plan on the light path has no check. Anything less goes back to the agent
+before it reaches the user. The rest of item 7, and item 8, come from the check, not from the agent.
 
 An agent that finds the defect does not reproduce returns that finding and its evidence instead of a
 plan. That is a success, not a failure.

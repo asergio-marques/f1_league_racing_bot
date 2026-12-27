@@ -5,11 +5,10 @@ the suite noticed because a command's permission was only ever asserted one comm
 time, in the test file for its own cog, when somebody remembered. This asserts all of them
 at once.
 
-**Why the league admin commands are named and the league managers are not.** The core
-specification says "Where this specification does not state a tier, the command is a league
-manager's", and this table is shaped the same way. A new command therefore passes by being a
-league manager's, which is the right default, and fails the moment it claims the higher tier
-without that being written down here.
+**Why the league admin commands are named and the league managers are not.** Where no
+specification states a tier, the command is a league manager's [COR-WHO-018], and this table is
+shaped the same way. A new command therefore passes by being a league manager's, which is the right
+default, and fails the moment it claims the higher tier without that being written down here.
 
 A command carrying no tier guard at all fails too — `TIER_ATTRIBUTE` is absent — so nothing
 can ship unguarded either.

@@ -466,8 +466,7 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     read the same words, the image module's label for the kind [IMG-SHW-003],
     and the picture's row reads the reserve team
     for the driver in it and Unseated for a driver holding no seat, a placement not yet confirmed
-    being no seat (core spec, "a driver whose placement is not yet committed shall stand outside
-    it")."""
+    being no seat [ATT-SHT-014]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
@@ -649,8 +648,8 @@ async def test_drivers_level_on_points_are_ordered_by_the_standings_final_tiebre
     """Division 1's sheet after round 3, and its final sheet, the images module on. Mike (222,
     Apex Racing) is on 5. Level on 3: two drivers both named Zoe (333 and 666, Apex Racing), Aaron
     (111, Vortex GP), Rex (444, in the reserve team, named Reserve) and Sam (555, sacked earlier,
-    holding no seat). Ties are ordered as the standings' final tiebreak orders them (attendance
-    spec, Updating attendance sheets): by team, a named team before the reserve team and the
+    holding no seat). Ties are ordered as the standings' final tiebreak orders them
+    [ATT-SHT-006, ATT-SHT-007]: by team, a named team before the reserve team and the
     reserve team before no seat, then by name, then by identifier. Vortex GP sorts after Reserve
     by name, so Aaron before Rex shows the reserve team ranked after every named team. The text
     lists 222, 333, 666, 111, 444, 555, and the picture draws its rows in the same order."""

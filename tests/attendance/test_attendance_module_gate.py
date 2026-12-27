@@ -1,9 +1,7 @@
 """The attendance module produces nothing while it is switched off — issue #114.
 
-`core_specification.md` — "A disabled module shall produce nothing. While a module is disabled
-the bot shall neither compute, record nor post any of that module's output, whatever the path
-arrives at it — a scheduled job, a restart, or a command that amends work arranged while the
-module was still enabled."
+A module that is off shall produce nothing, whatever path arrives at it: a timed job, a restart, or a
+command that amends work arranged while it was on [COR-MOD-021].
 
 `rsvp_service` carried no module check at all. The three RSVP jobs are booked once, by
 the confirmation of placements, and switching attendance off never touched them, so a league that turned

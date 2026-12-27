@@ -21,13 +21,34 @@ worked an issue, tell the user and suggest a fresh session before starting; and 
 pull request is open, say that the next one belongs in a fresh session too.
 
 `CLAUDE.md` governs how the work itself is done — testing, British English, the documentation
-layout. Follow it; this skill does not restate it. Two of its rules bear directly on this job:
+layout. Follow it; this skill does not restate it. Two of its rules bear directly on this job.
 
-- GitHub issues are **the register of defects** — what is wrong, never what shall be done. Do
-  not read an issue as a rule.
-- **Where a wip-spec and the implementation disagree, the implementation wins** by default.
-  Verify against `src/` before quoting a spec. The product owner in the `work-issue` workflow
-  does not apply the default itself: it brings each disagreement to the user.
+GitHub issues are **the register of defects** — what is wrong, never what shall be done. Do not read
+an issue as a rule, save for what it marks as decided by the owner.
+
+**Where a specification and the bot disagree, neither wins by default.** Look for an open issue
+about the rule, by its number and then by its subject, and read what it asks for:
+
+- **that the bot follow the rule:** the rule stands, and the bot is still to be brought to it;
+- **that the rule change:** the rule stands as written until that issue is worked, and changes with
+  it;
+- **that a gap be filled:** no rule covers it yet. What the owner decided in the issue is written
+  into the specification with that work.
+
+Where no open issue settles it, ask the owner. Never correct either side on your own.
+
+Search both ways, and open what each search finds. Many older issues cite no number, a title may not
+say that the issue is about the rule, and a search can return one that is not. GitHub returns only
+the issues that hold every word given, so search the subject more than once, in two or three words
+each time: the command's name, what it acts on, the fault.
+
+```bash
+gh issue list --state open --search '"COR-DIV-007" in:body,comments' --json number,title
+gh issue list --state open --search '<two or three words of the subject>' --json number,title
+```
+
+The issue being worked counts as one of them. Read `src/` before saying what the bot does. The
+product owner in the `work-issue` workflow holds to the same rule.
 
 ## Phase 1 — Read the issue
 
@@ -53,13 +74,15 @@ read it, and establish for yourself:
 - **Does it still reproduce?** The code may have moved on. If it has, report that with the
   evidence that settles it and ask whether to close the issue, rather than inventing a fix.
 - **Is the issue's diagnosis right?** The reported line is often a symptom. Trace to the cause.
-- **What does the owning wip-spec say, and is the spec itself wrong?** If building shows the
-  spec wrong, correcting it is part of the fix, not a separate errand.
+- **Which spec rules cover it, by number, and does the bot follow each?** Where one and the bot
+  disagree, settle it as above. Where that ends with the rule changed or a gap filled, the
+  specification's correction is part of the fix, not a separate errand.
 - **What tests cover this today, and why did they not catch it?** A defect that passed the
   suite means the suite has a hole; closing that hole is part of the fix.
 
 Raise a **new** issue for any *separate* defect you turn up along the way — draft it in the
-message and wait for an explicit yes before filing. Do not widen this fix to cover it.
+message and wait for an explicit yes before filing. It cites the number of any spec rule it is about,
+as `CONTRIBUTING.md` asks. Do not widen this fix to cover it.
 
 ## Phase 3 — Plan the fix, check it, and have it approved (Gate 1)
 
@@ -76,10 +99,14 @@ Draft the plan. It must carry:
    says what counts.
 4. **The commit points.** Name each one, and err well on the side of more.
 5. **The documents that need updating** — the owning wip-spec, `README.md`, the module's how-to
-   guide — or a stated "none, this restores documented behaviour".
+   guide — or a stated "none, the README and the guides already describe it". A fix that brings the bot
+   to a rule it did not follow owes them wherever they describe the old behaviour.
 6. **The branch name you propose**, prefixed by what the change is: `fix/`, `hotfix/`,
    `feature/` or `docs/`, matching the convention already on the remote.
-7. **The spec rules it follows, and what a league will see**, from the check below.
+7. **The spec rules it touches, by number, and what a league will see.** Mark each rule **followed**,
+   **changed** or **missing**, where no rule covers what the plan does, and name the issue that
+   settles any disagreement with the bot. A plan that touches no rule says so. The check below
+   completes the list; on the light path, where it does not run, the list is yours to get right.
 8. **Architecture and design**, from the check below: the rules the fix touches, the listed
    breaches it removes, with their ratchet lines deleted in the same commit, that it adds none, and
    the changes each touched module's design file needs, or that the module has none yet.
@@ -94,27 +121,30 @@ the log channel applies the core specification's rule. A new or reworded rule, a
 schema change still does not qualify. Say so in the plan, and the user chooses the path at Gate 1.
 On the light path:
 
-- no check runs: items 7 and 8 say "none: the change is mechanical", or for a decided rule, item 7
-  names the rule applied and where it is written; the architecture's rules are held by the tests
-  that run with the suite;
+- no check runs. Item 7 names by number every rule the changed code carries out, each of them
+  followed, or says that it touches none; a rule changed or missing takes the plan off the light
+  path. Item 8 says "none", the architecture's rules being held by the tests that run with the suite;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
   beside other sessions" gives it, and mypy;
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
-  plan, and what it finds is fixed, each in a commit of its own;
+  plan, and what it finds is fixed, each in a commit of its own. Tell it that this is the light path,
+  and give it item 7: with no product owner here, it checks the finished work against each rule listed;
 - then Phase 6 and Phase 7, as for any issue.
 
 **A plan may split between the two paths.** Where only some commit points apply a decided rule, the
 plan marks them, and the user may choose at Gate 1 to build those by hand, with one independent
-review, and the rest through the workflow. Name them in `handBuilt` on every stage: the build
-treats them as done rather than missing, and its reviewers leave their commits to that review.
-Where they depend on nothing the workflow builds, build them first, and record `base` after them;
-otherwise build them after Gate 3, before close-out.
+review as on the light path, and the rest through the workflow. Name them in `handBuilt` on every
+stage: the build treats them as done rather than missing, and its reviewers leave their commits to
+that review. Where they depend on nothing the workflow builds, build them first, and record `base`
+after them; otherwise build them after Gate 3, before close-out.
 
 Where the user declines the light path at Gate 1, the plan has not been checked: run the check
-below, and hold Gate 1 again on the plan it returns. Where the build shows the change is not
-mechanical after all, because a league would see it, stop and tell the user: the issue goes back to
-the full workflow from Phase 3.
+below, and hold Gate 1 again on the plan it returns. Where the build shows that the change does not
+qualify after all, because a league would see something no decided rule covers, or because it needs a
+rule changed or one that is missing, stop and tell the user: the issue goes back to the full workflow
+from Phase 3. The claim is not repeated, and the commits already made stay, as the hand-built part of
+a split plan.
 
 **Otherwise, check the draft through the `work-issue` workflow** (`.claude/workflows/work-issue.js`).
 Invoking this skill is the user's opt-in to running it. Its checkers are read-only and cannot
@@ -155,9 +185,11 @@ Settle what it returns before the user sees the plan:
   full. **A plan is re-checked once at most.** Where a second amendment would need a third check,
   the plan is still moving: ask the user instead whether to narrow the scope to the issue as filed,
   and check once more only on their word.
-- **`specRulesToSettle`** lists every spec rule the plan would change, or that is unclear or at odds
-  with the code. Each must reach the user as a question: where the product owner framed none for
-  one, frame it yourself from the entry.
+- **`specRulesToSettle`** lists every spec rule the plan would change, or that is missing, unclear, or
+  at odds with the code with no open issue to settle it. Each must reach the user as a question: where
+  the product owner framed none for one, frame it yourself from the entry. The one exception is a rule
+  whose note quotes what the owner already decided in the issue: it goes into item 7 with the quote,
+  for the user to see at Gate 1.
 - **`citations`**, the rules the product owner cited rather than ask, go into item 7, so that the
   user sees each one and can overrule it.
 - **`assumed`** are reversible calls (wording, a log line's form, naming) the checkers took on
@@ -467,9 +499,9 @@ On acceptance, go on to Phase 6.
 Invoke the `close-out` skill before reporting the work complete. It is mandatory, and it covers
 the wip-specs, the README, the how-to guides and the test-suite run.
 
-A bug fix that restores documented behaviour needs no document change — but that is an outcome
-`close-out` reaches, not a reason to skip it. Any **decision the user made in conversation**
-while planning this fix is a project rule from that moment and belongs in the wip-spec,
+A bug fix that restores what the README and the guides describe needs no document change — but that
+is an outcome `close-out` reaches, not a reason to skip it. Any **decision the user made in
+conversation** while planning this fix is a project rule from that moment and belongs in the wip-spec,
 whatever the issue said. That includes every answer the user gave to a business question at a
 gate or mid-build, and every behaviour change they asked for at Gate 3: each goes into the
 wip-spec, and into the README and the module's guide where a league sees it. The build has written

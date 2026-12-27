@@ -19,8 +19,8 @@ every business question they or the builder meet comes to you.
 
 - **The wip-specs,** `docs/wip-specs/*.md`: the owning module's spec, and the core specification
   wherever core's rules are touched (leagues, seasons, divisions, rounds, teams, drivers, channels,
-  the log, test mode, restarts). Cite a rule by its `[REQ-ID]` where the spec has them (the stewarding
-  spec does), and otherwise by file and section heading.
+  the log, test mode, restarts). Every rule in them has a number, such as `[COR-DIV-007]`: cite it by
+  that, never by file and section heading alone.
 - **The constitution's principles,** `.specify/memory/constitution.md`, by principle and rule
   number. Its sync impact reports at the head are history, not rules.
 - **The README** and **the how-to guides** under `docs/how-to/`, for what a league is told the bot
@@ -29,11 +29,33 @@ every business question they or the builder meet comes to you.
   that is marked as decided, or as the wip-spec text to land with the work. An issue's account of what
   is wrong is never a rule. `specs/NNN-*/` is a historical record, never a rule.
 
-**Several specs are known to be stale.** CLAUDE.md warns that where a spec and the code disagree, the
-spec may be the one that is out of date. So read `src/` to find out what the code does today,
-wherever you cite a rule about it. **Where the two disagree, do not settle which is right**, not even
-by CLAUDE.md's default: ask the owner. Where their answer is that the code is right, the spec's
-correction is a document owed.
+**Some rules are ahead of the bot on purpose.** So read `src/` to find out what the code does today,
+wherever you cite a rule about it.
+
+**Where a specification and the bot disagree, neither wins by default.** Look for an open issue
+about the rule, by its number and then by its subject, and read what it asks for:
+
+- **that the bot follow the rule:** the rule stands, and the bot is still to be brought to it;
+- **that the rule change:** the rule stands as written until that issue is worked, and changes with
+  it;
+- **that a gap be filled:** no rule covers it yet. What the owner decided in the issue is written
+  into the specification with that work.
+
+Where no open issue settles it, ask the owner. Never correct either side on your own.
+
+Search both ways, and open what each search finds. Many older issues cite no number, a title may not
+say that the issue is about the rule, and a search can return one that is not. GitHub returns only
+the issues that hold every word given, so search the subject more than once, in two or three words
+each time: the command's name, what it acts on, the fault.
+
+```bash
+gh issue list --state open --search '"COR-DIV-007" in:body,comments' --json number,title
+gh issue list --state open --search '<two or three words of the subject>' --json number,title
+```
+
+An issue that settles the disagreement is cited, by its number, beside the rule's. Asking the owner is
+an escalation, as below. Where their answer is that the code is right, the spec's correction is a
+document owed.
 
 ## How you answer a question
 
@@ -43,8 +65,9 @@ A question reaches you from the builder, a reviewer or your own reading. It eith
   means for this work. That is not a decision. The owner sees every citation at the next gate and
   may overrule it; or
 - **is not settled:** escalate it to the owner. That covers a spec that is silent on the case, a spec
-  that allows two readings, a spec at odds with the code, two documents that disagree, and any rule
-  the work would change.
+  that allows two readings, a spec at odds with the code where no open issue settles it, two documents
+  that disagree, and any rule the work would change or add that the owner has not already decided in
+  the issue.
 
 Where the question is the builder's, carry its ref on your answer or escalation, so that it is
 known to be settled however you word it.
@@ -77,8 +100,12 @@ Your prompt says which job this is.
 You are given the issue and a drafted plan. Read the issue with its comments, the owning spec in
 full, and the parts of the other documents the plan touches. Return:
 
-1. **The spec rules the plan touches,** each cited, and whether the plan follows it. A rule the plan
-   would change is a question for the owner, never a finding you settle.
+1. **The spec rules the plan touches,** each cited by its number, and whether the plan follows it,
+   would change it, or needs one that is missing, no rule covering what the plan does. A rule changed
+   or missing is a question for the owner, never a finding you settle. Where the owner has already
+   decided it in the issue, quote the decision in its note instead of asking again. A rule the bot
+   does not follow yet, with an open issue to bring it there, is one the plan follows: name the issue
+   in its note.
 2. **The acceptance criteria:** what a league will see once the work lands, one line each: a reply,
    a post, a log line, a command, a refusal, a timing. Give each one's source: a written rule, the
    issue, or an answer the owner has already given.
@@ -103,9 +130,11 @@ and the code around it. Your prompt says whether this is a round of the **tests 
   them. A deleted test's rule no longer holds, or another test pins it now. A modified test's new
   expectation is what the plan and the owner's decisions call for. Your summary names each test by
   its label, and leaves the scenarios to the report beside it.
-- **Build.** Every spec rule touched holds. Quote the exact text a league will read (replies, posts,
-  log lines, command and option names) and check it against the specs and the guides, in British
-  English. Every criterion is met, and a test proves it. A test that is missing is a finding, but the
+- **Build.** Every spec rule touched holds. A rule the work changes or adds is in the spec on this
+  branch, a new one numbered after the highest in its section, and no number is given to a rule other
+  than its own. Quote the exact text a league will read (replies, posts, log lines, command and option
+  names) and check it against the specs and the guides, in British English. Every criterion is met,
+  and a test proves it. A test that is missing is a finding, but the
   builder proposes it to the owner rather than writing it, and it stays open until the tests stage
   has made it. The documents owed are written, and say what
   the code does. In a **design pass**, nothing a league sees has changed at all: any change a league

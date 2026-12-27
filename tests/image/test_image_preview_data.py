@@ -464,7 +464,7 @@ class TestStandingsPreviousPositions:
             )
 
     def test_a_newcomer_has_no_previous_position_to_have_moved_from(self):
-        """The spec's "a driver whom the standings of the preceding round do not hold"."""
+        """A driver whom the standings before did not hold [IMG-STA-018, IMG-STA-085]."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_previous_positions
         from leaguebot.results.services.standings.standings_service import derive_movement
 
@@ -716,7 +716,7 @@ class TestStandingsSubstitution:
         } == {self.TEAM_KEYS["Bluewave"]}
 
     def test_the_team_short_of_a_car_scores_nothing_in_that_round(self):
-        """The spec's "a team conferred no points in one of the rounds run", placed.
+        """A team with no points in one of the rounds [IMG-STA-089], placed.
 
         Judged by the drawing's own rule, `highlight_for`, since what a manager sees of a
         round's points on the constructors grid is the highlight and nothing else. Left to

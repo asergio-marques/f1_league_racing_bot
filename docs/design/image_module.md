@@ -482,8 +482,8 @@ before composing, and hands the drawing only the championships wanted. The `/ima
 ask the module's switch alone. A cancellation's repost of the standings and of the sheet puts no
 aspect gate on whether its jobs run, being the owning module's posting step: each posting asks
 `aspect_wanted` for the picture as an ordinary post does, and when the jobs are due and in what
-form they post is the specifications' (results, "Submitting round results"; attendance,
-"Changes to a round").
+form they post is the specifications' (results [RES-STA-068 to 076]; attendance
+[ATT-CAN-029 to 041]).
 
 `aspect_attaches_files` answers the attachment a channel's permissions are judged by: results'
 reposting, attendance's recalculation and each module's channels at a confirmation, each stating

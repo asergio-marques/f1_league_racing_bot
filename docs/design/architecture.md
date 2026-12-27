@@ -589,8 +589,8 @@ would make the file's write wait on a record of it.
   read why, the check gives the verdict a line (`Verdict.not_due`'s `line`), and the queue writes it
   to the log channel in the save that ends the change, as results' carry of a moved channel's posts
   does.
-- **All or nothing in one step.** Where a change must be all or nothing (as the results
-  specification's "Changing points system mid-season" requires of an approval), everything it
+- **All or nothing in one step.** Where a change must be all or nothing (as an approval of a
+  season's changed points must [RES-CHG-052]), everything it
   saves is saved in one step behind the gate, and only its posts come after, as
   `steward_module.md` §4 does for the cycle close. A round's approval is one such step: the
   penalties or corrections, the recalculated points, the round's attendance, the standings

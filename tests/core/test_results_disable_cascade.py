@@ -11,9 +11,8 @@ there is nothing to warn about and the command behaves exactly as it always did.
 disable is carried out on the change queue (#439): the manager is told at once that it is under
 way, and that reply is updated with what went once it is done.
 
-`core_specification.md` — "Where a module's specification states that another module depends
-upon it, disabling it shall disable the dependent module too, and that cascade shall be
-reported."
+Where another module depends upon the one switched off, that one is switched off too, and that is
+reported [COR-MOD-025].
 
 Every test here is `async def`: they construct a `discord.ui.View`, and apt's discord.py 2.5.0
 calls `asyncio.get_running_loop()` in `View.__init__` where the pinned 2.7.1 defers it.

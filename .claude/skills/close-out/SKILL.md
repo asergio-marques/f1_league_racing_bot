@@ -26,12 +26,13 @@ Update by **what changed**, not by the fact that something did.
 | What you changed | wip-spec | README | how-to |
 |---|---|---|---|
 | A new or altered rule the bot must follow | ✅ | only if a league can see it | if it changes a job a manager does |
-| A decision the user made in conversation | ✅ **always** | if league-visible | if it changes a step or its order |
+| A decision the user made in conversation | ✅ **always**, save for work not being built yet (below) | if league-visible | if it changes a step or its order |
 | A new command, parameter, or reply a user reads | ✅ | ✅ | ✅ in the owning module's guide |
 | An authoring convention (template ids, asset names, file layout) | ✅ | ✅ | ✅ |
 | Behaviour that was documented and is now different | ✅ | ✅ | ✅ |
 | A changed prerequisite, permission, or order of steps | ✅ | ✅ | ✅ |
 | Bug fix restoring documented behaviour | ❌ | ❌ | ❌ |
+| The bot brought to a rule it did not follow yet | ❌ | where it describes the old behaviour | where it describes the old behaviour |
 | Refactor, rename, test-only change, tidy-up | ❌ | ❌ | ❌ |
 
 "Nothing to add" is a valid outcome for a refactor. It is **not** a valid outcome for a
@@ -42,7 +43,9 @@ change that altered a rule.
 This is the highest-value part of the rule. When the user answers a question — a poll, a
 clarification, a "no, do it this way" — that answer is now a project rule, and the only
 record of it is a chat log nobody will read again. Write it into the wip-spec in the same
-session, in the document's own voice.
+session, in the document's own voice. The one exception is a decision about work not being built yet:
+it goes into that work's issue, marked "decided" with the date, and into the wip-spec with the work.
+Where no issue holds that work yet, draft one for the user's yes.
 
 On 2026-08-12 the user introduced a generic `fallback.svg` per asset directory by answering
 a spec question. It was built, tested and shipped. The wip-spec still said the field is
@@ -66,14 +69,17 @@ The image module spec runs from the general to the particular: the outputs and t
 reviews report, then `## Templates`, `## Text`, `## Artwork`, `## What a picture shows`,
 `## Posting a picture` and `## Previews`, then one `## X image generation` per kind of picture, with
 its field table, what is drawn, when it is posted, when it cannot be drawn and its preview. A rule
-that holds for every picture goes in a general section, once, and is cited by its ID from the rest.
-Every rule carries a permanent ID, `[IMG-<section>-NNN]`: a new rule takes the next free number of its
-section, and no number is reused or moved.
+that holds for every picture goes in a general section, once, and is cited by its number from the rest.
 
-**Edit it when it is wrong.** Building against a wip-spec is licence to correct it, not
-only to report the gap. If implementation showed a rule to be wrong, incomplete, or missing
-a field, fix the document as part of the same task. Keep *open questions* — the ones needing
-a decision rather than a correction — as questions to the user, not as silent edits.
+**Number every rule.** In every spec each rule carries a permanent number, `[COR-<section>-NNN]` in
+core's. A new rule takes the number after the highest in its section, wherever it stands in it, and no
+number is moved or given to another rule. `CLAUDE.md`, "Specification rules", says what becomes of a
+rule withdrawn.
+
+**Never correct it to match the bot on your own.** Some rules are ahead of the bot on purpose. Where
+building showed a rule to be wrong, incomplete or missing, `CLAUDE.md`, "Specification rules", says how
+that is settled: by an open issue, the one being worked included, or else by the user. Once it is
+settled, write it into the document as part of the same task.
 
 **Do not duplicate into `specs/`.** Write the rule once, in the wip-spec.
 
@@ -194,6 +200,7 @@ answer. Silence is not.
 - The how-to guides are becoming the source of truth on behaviour; a guide restating a
   README rule is intended, not duplication to prune.
 - Specs state decisions, not rationale.
-- Edit the wip-spec when building against it shows it is wrong.
+- A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never
+  by a silent edit.
 - Verify generated images as PNG, never as SVG in a browser — the rasteriser exposes
   bugs the browser hides.

@@ -184,9 +184,11 @@ When the maintainer says a step is done:
 - Look at every downloaded image as a PNG and check it against what the step describes. Send it
   to the maintainer only where it fails or needs their eye.
 - Where something does not match, read `src/` to decide which is wrong. Under `CLAUDE.md`, `src/`
-  wins over a spec: a spec quoting out-of-date wording needs correcting, and a bot breaking a rule
-  is a defect. A fault on Discord's side (permissions, rate limits, an outage) is not a bot
-  failure. A known defect met again is reported as "already #N", not investigated afresh.
+  wins over an end-to-end spec: one quoting out-of-date wording needs correcting. Where the bot is at
+  odds with a rule of the specifications in `docs/wip-specs/`, neither wins by default: `CLAUDE.md`,
+  "Specification rules", says how that is settled. A fault on Discord's side (permissions, rate
+  limits, an outage) is not a bot failure. A known defect met again is reported as "already #N", not
+  investigated afresh.
 - Update the report.
 
 **A step that makes the maintainer reload Discord.** Where a step's reply tells the maintainer to

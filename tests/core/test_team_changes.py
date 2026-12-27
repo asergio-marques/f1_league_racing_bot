@@ -1126,7 +1126,7 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
 async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone(
     tmp_path, team, full_name, held,
 ):
-    """The core specification's "Submitting it unchanged shall change nothing", the Reserve team
+    """The form submitted as it opened changes nothing [COR-TEA-031], the Reserve team
     included. The season is in Configuration. Admin runs `/team modify` of Golf and submits
     the form as it opened, every field as it was; or of the Reserve team, mapped to 815, and
     submits its form with that role as it was offered; or of the Reserve team, mapped to no role,

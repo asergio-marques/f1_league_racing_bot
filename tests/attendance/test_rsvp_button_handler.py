@@ -9,26 +9,20 @@ of these three buttons every round, and the rules underneath decide whether a dr
 change their mind.
 
 **The locking rules are the substance of this file**, and they are not one rule with different
-subjects. `attendance_module_specification.md`:
+subjects. What the bot does today has three different instants: a full-time driver locks at the
+deadline; a reserve who has accepted locks at the deadline too, having been counted on for a seat;
+and a reserve who has not accepted locks only at the round start, stepping in late.
 
-    Full-time drivers will be allowed to change their chosen option until the RSVP deadline is
-    met. After that point, the choices are locked.
+**The specification says otherwise of that last one.** The deadline is the same for every driver, one
+of the Reserve team included, whatever they have answered [ATT-ANS-010, ATT-ANS-011], and #1058 is to
+bring the bot to it. Until then the tests here pin what the bot does, and are no evidence of the rule.
 
-    Reserve drivers will be allowed to change their chosen option until the time of the round,
-    provided they have NOT accepted the check-in. After that point, the choices are locked.
-
-So three different instants: a full-time driver locks at the deadline; a reserve who has
-accepted locks at the deadline too, having been counted on for a seat; and a reserve who has
-not accepted locks only at the round start, because stepping in late is the entire point of a
-reserve. The configured deadline of zero is a fourth case, and the spec is explicit that it is
-not "no lock" —
-
-    A value of 0 means that the deadline lasts up until the scheduled time of the round, which
-    no alterations permitted beyond that point.
+The configured deadline of zero is a fourth case, and is not "no lock": every driver may then answer
+until the round's scheduled start, and not after [ATT-ANS-012].
 
 The handler's own comments cite `FR-014`–`FR-017` for these. Those numbers belong to the
 increment spec that built them, which `CLAUDE.md` says is a historical record and not to be
-read as current behaviour, so the wip-spec's words are quoted above instead.
+read as current behaviour, so the specification's rules are cited above instead.
 
 Each is pinned by a pair of tests sitting either side of its moment, because the three differ
 only in *which* instant they compare against and a later reader collapsing them into one check
@@ -490,9 +484,9 @@ async def test_a_driver_may_change_their_answer_before_the_deadline(tmp_path):
 
 
 async def test_pressing_the_button_already_pressed_is_a_no_op(tmp_path):
-    """Says so rather than rewriting the row. `attendance_module_specification.md`: "Every
-    time a reserve changes RSVP status to accepted, the time will be updated. So flip-flopping
-    on attendance is bad." Rewriting on a no-op would move `accepted_at` without the driver
+    """Says so rather than rewriting the row. A press for the answer already held changes nothing and
+    leaves the time a reserve accepted as it was [ATT-ANS-021]; only accepting again after another
+    answer moves it [ATT-RSV-030]. Rewriting on a no-op would move `accepted_at` without the driver
     having changed anything, and with it their place in the distribution order.
 
     The press is kept all the same, as refused for repeating the answer held, with the moment it
