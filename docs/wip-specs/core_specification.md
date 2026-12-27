@@ -132,6 +132,49 @@
   - [COR-ROL-025] A replaced base role shall remind the league that its other members need it too, save where it is `@everyone`.
   - [COR-ROL-026] Where the grant itself cannot be carried out the role shall still be saved, its failure recorded in the log channel, and the reply shall say that the role is saved and to give it to the drivers by hand.
 
+## Channels
+- [COR-CHN-001] Four channels may be configured for the server: the interaction channel, the log channel, the hub channel and the signup channel.
+- [COR-CHN-002] Eight may be configured for each division: those of its weather forecasts, lineup, calendar, results, standings, verdicts, check-in calls and attendance.
+
+### One purpose to a channel
+- [COR-CHN-005] A channel shall serve one purpose upon a server. Every command setting a channel shall refuse one already set as any other, naming what holds it.
+  - [COR-CHN-006] The rule holds across the server and not within a division alone: two divisions shall not share a channel for the same purpose.
+  - [COR-CHN-007] A channel set to the use it already has shall be refused in its own words, nothing being changed.
+  - [COR-CHN-008] A channel recorded against a completed or cancelled season shall not be held to it.
+  - [COR-CHN-010] A channel kept by a module that is switched off shall not be held to it. Another setting may take it, and the module shall give it up as [COR-MOD-015] has it.
+
+### What the bot needs of a channel
+- [COR-CHN-011] A command setting a channel shall refuse one where the bot lacks a permission that channel's use needs, naming each in Discord's own words and saying that nothing was changed.
+- [COR-CHN-012] These are the needs of the channels core uses. Each module's specification states those of its own.
+
+| Channel | Permissions |
+|---|---|
+| Interaction | View Channel, Send Messages; Attach Files while a lineup or calendar is posted as a picture |
+| Log | View Channel, Send Messages |
+| Hub | View Channel, Send Messages, Embed Links, Manage Channel, Manage Permissions |
+| Lineup | View Channel, Send Messages, Embed Links; Attach Files while it is posted as a picture |
+| Calendar | View Channel, Send Messages; Attach Files while it is posted as a picture |
+
+- [COR-CHN-013] Attach Files is needed only where the league's picture choices, as they stand at the time, could post a picture there.
+- [COR-CHN-014] A channel shall be refused, in this order: where another setting holds it, where it has that use already, where it is gone from the server, and where a permission is lacking.
+- [COR-CHN-015] It shall be judged when the command is given and again as the change starts, and before anything is written, so that a refusal leaves everything as it stood.
+- [COR-CHN-016] Where the bot cannot tell, because the server is not to be had or Discord answers with an error, the channel shall not be refused and shall be set.
+  - [COR-CHN-017] The signup channel alone is excepted where the server is not to be had: the command shall fail with nothing changed, the member being told to run it again.
+  - [COR-CHN-018] An output switched to a picture, and the image module switched on, are judged otherwise [IMG-SET-016].
+
+### Setting a division's channels
+- [COR-CHN-019] "division lineup-channel" and "division calendar-channel" shall set the two channels of a division that are core's, each a league manager's, taking the division and the channel. The others are set by their module's commands.
+- [COR-CHN-020] The channels of a division may be set from the season's Placements stage until the season ends, Pending completion included, so that one lost may be repaired. A command setting one with no season active shall be refused.
+  - [COR-CHN-021] A results or standings channel that still stands may not always be moved [RES-CHN-013].
+- [COR-CHN-022] A division's channels belong to its season. Once the season has ended they are no longer set, repaired or read as holding a channel.
+- [COR-CHN-023] Setting one shall say whether it was set for the first time or moved from another channel.
+
+### How a message is written
+- [COR-CHN-025] A list whose items carry a bullet, in any message the bot sends, shall be written as a Discord Markdown list, each item opening with a dash. No bullet character shall be typed.
+- [COR-CHN-026] A member's name, whether their display name or their username, shall be written in code wherever the league's members at large cannot read the text: the log channel, a reply seen by one member alone, a channel the bot opens for a review, and a driver's signup channel.
+  - [COR-CHN-027] A post or an answer members at large can read shall give it as plain text, as shall a picture, a file, and the choices of a menu or of a command's option.
+  - [COR-CHN-028] A text naming only drivers created by test mode may leave their names as plain text.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
