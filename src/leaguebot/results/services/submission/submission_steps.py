@@ -362,11 +362,11 @@ def post_prompt_step() -> Step:
             SessionType(payload["session_type"]),
             is_sprint=row.format is RoundFormat.SPRINT,
         )
-        message_id = await _send(
+        ids = await _send(
             channel, text, mentions=discord.AllowedMentions.none(),
             refused="the prompt could not be posted",
         )
-        return StepResult(result={"message_id": message_id})
+        return StepResult(result={"message_id": ids[-1]})
 
     async def describe(_ctx: StepContext) -> str:
         return "posting the prompt for the next session"

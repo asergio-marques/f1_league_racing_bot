@@ -217,3 +217,22 @@ async def test_a_prompt_refused_stops_the_queue(tmp_path):
     assert await stopped_job(league.db_path) is None
     [posted] = [mid for mid in target.messages if mid not in before]
     assert "Feature Race" in target.messages[posted].content
+
+
+async def test_the_session_prompt_s_job_keeps_the_id_of_the_message_it_posted(tmp_path):
+    """The prompt asking for round 3's Feature Race is posted in the submission channel. The job
+    keeps that message's id as `message_id`, one id as a picker's job keeps it, and not a list."""
+    from leaguebot.results.services.submission.submission_steps import post_prompt_step
+
+    league = await review_league(tmp_path)
+    submission = await _submission_channel(league.db_path)
+    target = league.channel(submission)
+    before = set(target.messages)
+
+    await _run(league, (post_prompt_step(), {
+        "channel_id": submission, "round_id": ROUND_ID, "session_type": "FEATURE_RACE",
+    }))
+
+    [posted] = sorted(set(target.messages) - before)
+    [job] = await step_rows(league.db_path)
+    assert job["result"]["message_id"] == posted
