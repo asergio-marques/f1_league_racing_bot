@@ -61,24 +61,27 @@ report every failure with its line in the file:
    constitution, CLAUDE.md, other design files, docstrings), and never an issue number or a
    commit (CLAUDE.md, the `docs/design/` row). A cited issue or commit is a failure.
 4. **Nothing is copied that lives elsewhere.** In a module file, nothing is restated from
-   `architecture.md`, which it references instead. In any file, nothing is restated from
-   CLAUDE.md: no coverage threshold, no schema policy, no test-host rule.
+   `architecture.md`, whose rules it cites by number, such as `[ARC-DAT-006]`. A rule that binds
+   more than one part belongs in `architecture.md`, and one that constrains one function in its
+   docstring. In any file, nothing is restated from CLAUDE.md: no coverage threshold, no schema
+   policy, no test-host rule.
 5. **No register of shortfalls.** The file keeps no list of where the code falls short and
    names no issue. It may say that where a rule is checked the check lists today's breaches,
    and that the rest is tracked on GitHub.
 6. **It covers what its issue asks for.** For a module file, each against the section of
-   `architecture.md` it answers to: its tables and what each row means, its own columns on
-   core's tables, and any link of its own that stops a delete; its services and what each
-   owns; its changes as the change queue carries them, with their steps and which must be all
-   or nothing; its timed events, what each declares when missed, and the start-up work it
-   owes; what it posts, of which kind, where, and how it finds a message again; how it meets
-   core and the other modules (the hooks it signs up to or declares, its entry in the
-   dependency table, its command group); how it fails; and the constraints a later reader
-   might tune away. Also the topics the issue names for that module. For `framework.md`, the
-   same items for the machinery's own code: its tables, services, the change queue, the
-   scheduler and the start-up sweep, posting, the hook types, its failure paths and its
-   constraints. For `architecture.md`: every item under #282's "What the document should settle".
-   Where one is absent, the file must say why.
+   `architecture.md` it answers to: its tables and what each row means, its own columns on core's
+   tables, and any link of its own that stops a delete; its services and what each owns; its changes
+   as the change queue carries them, with their steps and which must be all or nothing; its timed
+   events, what each declares when missed, and the start-up work it owes; what it posts, of which
+   kind, where, and how it finds a message again; how it meets core and the other modules (the hooks
+   it signs up to or declares, its entry in the dependency table, its command group); how it fails;
+   and the constraints a later reader might tune away. Also the topics the issue names for that
+   module. For `framework.md`, the same items for the machinery's own code: its tables, services,
+   the change queue, the scheduler and the start-up sweep, posting, the hook types, its failure
+   paths and its constraints. For `architecture.md`: every item under #282's "What the document
+   should settle", each binding rule a numbered line that names what holds it, or says that nothing
+   does, and the prose beneath it stating no rule of its own. Where one is absent, the file must say
+   why.
 7. **House style.** British English, in plain words. Declarative, a shape followed by its
    trade-offs, with each decision and its "*Rejected:*" lines written in the section it
    governs, never gathered in a list of decisions at the head. It records no provenance: not

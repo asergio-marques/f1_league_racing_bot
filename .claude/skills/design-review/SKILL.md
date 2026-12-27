@@ -237,10 +237,10 @@ branch's final commit, not at the survey's.
   opening says what the file holds, that it cites rules instead of restating them, and that it
   is corrected at close-out.
 - **Cover the contents Phase 5 lists and the issue's own topics**, or say why one is absent.
-- **Reference `architecture.md` and `framework.md`, and `core.md` for modules; never restate
-  any of them.** For core,
-  describe its implementation of the cross-cutting mechanisms as core's own code, and leave
-  the rules those mechanisms serve to `architecture.md`.
+- **Cite `architecture.md` by the number of its rule, and `framework.md`, and `core.md` for modules,
+  by section; never restate any of them.** For core, describe its implementation of the
+  cross-cutting mechanisms as core's own code, and leave the rules those mechanisms serve to
+  `architecture.md`.
 - **Record a rejected alternative only where something preserves it**: a docstring, an issue,
   a commit or a test. Check it against that record, but cite only documentation (a docstring
   by name, a spec section, another design file), never an issue number or a commit. Where the

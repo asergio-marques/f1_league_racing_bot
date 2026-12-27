@@ -31,12 +31,12 @@ const SETTLE = [
 ]
 
 const CANDIDATES = [
-  '1. Settled: the services stay typed attributes on LeagueBot, built by one builder; a separate container was rejected (architecture.md, "How the code is laid out")',
-  '2. Settled: no LeagueCog base; the League* bases for the tree, views and forms stay (architecture.md, "Errors and failures")',
+  '1. Settled: the services stay typed attributes on LeagueBot, built by one builder; a separate container was rejected [ARC-LAY-034]',
+  '2. Settled: no LeagueCog base; the League* bases for the tree, views and forms stay [ARC-ERR-013, ARC-PST-017]',
   '3. Settled: the layering rules are enforced by import-linter contracts (.importlinter, run by tests/repository/test_import_contracts.py) and ast checks (tests/repository/test_architecture_rules.py), each listing today\'s breaches against the issue that removes them (architecture.md, "How the rules are checked")',
-  '4. Settled: one installed package, leaguebot, with a folder per module and a folder per kind of code inside each; ownership is the folder a file sits in (architecture.md, "How the code is laid out")',
-  '5. Settled: a cog holds one command group, so season_cog.py is split along its groups (architecture.md, "How the code is laid out")',
-  '6. Settled: report_failure, the League* bases and the one-league claim kept; one handler per kind of post, the log line\'s handler being framework/services/posting/output_router.py (architecture.md, "Posting to Discord")',
+  '4. Settled: one installed package, leaguebot, with a folder per module and a folder per kind of code inside each; ownership is the folder a file sits in [ARC-LAY-001, ARC-LAY-012]',
+  '5. Settled: a cog holds one command group, so season_cog.py is split along its groups [ARC-LAY-024]',
+  '6. Settled: report_failure, the League* bases and the one-league claim kept; one handler per kind of post, the log line\'s handler being framework/services/posting/output_router.py [ARC-ERR-003, ARC-PST-001]',
 ]
 
 const CONCERNS = [
@@ -57,7 +57,7 @@ const CONCERNS = [
   },
   {
     key: 'runtime',
-    brief: 'Time-driven work and the event loop: how jobs are registered (scheduler_service and every add_job), how job ids are built, what the database versus the APScheduler job store is authority for, what a restart re-registers, and the one start-up sweep, which only asks each kind which of its events came due and hands each, in order and one at a time, to the handler its module provides, the handler deciding what becomes of it (architecture.md, "Timed work and restarts"; #426, #429); blocking calls inside async def (subprocess, the Inkscape rasteriser), tasks created and not kept, locks held across awaits, timeouts on outbound calls, and the injected clock.',
+    brief: 'Time-driven work and the event loop: how jobs are registered (scheduler_service and every add_job), how job ids are built, what the database versus the APScheduler job store is authority for, what a restart re-registers, and the one start-up sweep, in whose turn each module catches up its own missed events, the handler of each kind deciding what becomes of one [ARC-TIM-002, ARC-TIM-020] (#426, #429); blocking calls inside async def (subprocess, the Inkscape rasteriser), tasks created and not kept, locks held across awaits, timeouts on outbound calls, and the injected clock.',
     candidates: 'none directly — say whether a new candidate is owed',
   },
   {
