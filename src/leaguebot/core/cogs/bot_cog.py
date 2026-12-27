@@ -49,7 +49,7 @@ from leaguebot.core.services.seasons.season_end_changes import (
 from leaguebot.core.services.settings.bot_init_change import ANOTHER_SERVER as _ANOTHER_SERVER
 from leaguebot.core.services.settings.bot_init_change import DRIVER_RESTART as _DRIVER_RESTART
 from leaguebot.core.services.settings.bot_init_change import KIND as BOT_INIT
-from leaguebot.core.services.settings.bot_settings import init_channel_refusals
+from leaguebot.core.services.settings.bot_settings import init_refusals
 from leaguebot.framework.utils.background import start_background
 from leaguebot.framework.utils.catch_up_gate import after_the_catch_up
 from leaguebot.core.utils.season_gate import stage_label
@@ -257,11 +257,12 @@ class BotCog(commands.Cog):
         nobody who may cancel its season, and the refusal every league admin command would
         then give is a worse introduction than one more parameter.
 
-        The two channels are judged here as well, where no server holds the league yet
-        (`init_channel_refusals`, on the interaction's server): a channel the bot cannot use is
-        refused, naming each permission and claiming nothing, to the host's log alone, there
-        being no league log to write to. Where this server already holds the league the
-        question is answered by "runs once" through the change queue and no channel is judged.
+        The roles and the two channels are judged here as well, where no server holds the league
+        yet (`init_refusals`, on the interaction's server): `@everyone` as either role, which would
+        hand every member that power, and a channel the bot cannot use, naming each permission,
+        are refused and nothing is claimed, to the host's log alone, there being no league log
+        to write to. Where this server already holds the league the question is answered
+        by "runs once" through the change queue and neither is judged.
         The change type's check judges them again, on the payload's server, as the claim is
         taken (`bot_init_change`).
         """
@@ -288,14 +289,17 @@ class BotCog(commands.Cog):
             return
 
         if league is None:
-            channel_refusal = await init_channel_refusals(
+            refusal = await init_refusals(
                 guild_of(interaction),
+                server_id=server_id,
+                league_admin_role_id=league_admin_role.id,
+                manager_role_id=manager_role.id,
                 interaction_channel_id=interaction_channel.id,
                 log_channel_id=log_channel.id,
                 drawing=self.bot.image_drawing,
             )
-            if channel_refusal is not None:
-                await _refuse_on_host(interaction, channel_refusal)
+            if refusal is not None:
+                await _refuse_on_host(interaction, refusal)
                 return
 
         payload = {

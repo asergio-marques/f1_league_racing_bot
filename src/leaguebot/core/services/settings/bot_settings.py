@@ -190,23 +190,35 @@ def _everyone_refusal(column: str) -> str:
     )
 
 
-async def init_channel_refusals(
+async def init_refusals(
     guild: discord.Guild | None,
     *,
+    server_id: int,
+    league_admin_role_id: int,
+    manager_role_id: int,
     interaction_channel_id: int,
     log_channel_id: int,
     drawing: "ImageDrawing",
 ) -> str | None:
-    """Why `/bot init` cannot take the two channels it was given, or None where it can: each
-    refusal `unusable_refusal` gives, the command channel's first, one to a line, so a manager
-    told of both repairs both before running it again.
+    """Why `/bot init` cannot take the roles and channels it was given, or None where it can: the
+    league admin role's refusal, the manager role's, then each refusal `unusable_refusal` gives,
+    the command channel's first, one to a line, so a manager told of them all repairs them all
+    before running it again.
+
+    A role is refused where it is `@everyone`, whose id is *server_id*, and for nothing else: the
+    league has no base role, driver role or team's role while no server is claimed, a pack having
+    cleared each, so there is none for it to be.
 
     *guild* is the server the channels are on: the interaction's at the ask, the payload's as the
     server is claimed. Each channel is judged as the use `/bot init` will make of it
     (`interaction_channel_needs`, `LOG_CHANNEL_NEEDS`), standing aside where *guild* is None or
     Discord cannot say, as every channel check does.
     """
+    chosen = {"league_admin_role_id": league_admin_role_id, "manager_role_id": manager_role_id}
     refusals = [
+        _everyone_refusal(column) for column, role_id in chosen.items() if role_id == server_id
+    ]
+    refusals += [
         line
         for line in (
             await unusable_refusal(
@@ -924,7 +936,7 @@ __all__ = [
     "base_role_setting",
     "driver_role_setting",
     "hub_channel_setting",
-    "init_channel_refusals",
+    "init_refusals",
     "interaction_channel_needs",
     "interaction_channel_setting",
     "manager_role_setting",

@@ -28,18 +28,18 @@ before a first `/bot init` or after a pack, for anyone to clear a stop with.
   above, or this server's own claim, taken first by another save — the narrower "already
   configured" that `check` has not already caught.
 
-**A fourth refusal, the channels, is `check`'s**: the interaction channel and the log channel
-`/bot init` was given must be ones the bot can use (`init_channel_refusals`, the same judgement
-`BotCog.handle_bot_init` makes at the ask, on the interaction's server), judged again as the
-change starts, on the payload's server, where a channel broken or deleted since the ask refuses
-the change and claims nothing. It is `check`'s, never the save's, because it reads Discord, and
-what the save reads is the database alone [ARC-DAT-006]. It is judged only where no server
-holds the league: where this server holds it the answer is "already configured", and where
-another does, the save reports it as it always has, neither of them for a channel's sake. The
-refusal ends the change REFUSED, the member's acknowledgement becoming it, and `on_refused`
-writes it to the host's log alone, as the ones above are, there being no log channel of the
-league's to write to yet; the queue's own line for a refusal has nowhere to go for the same
-reason, and no league channel is judged, for none is claimed.
+**A fourth refusal, the roles and the channels, is `check`'s**: neither role may be `@everyone`, and
+the interaction channel and the log channel must be ones the bot can use (`init_refusals`, the same
+judgement `BotCog.handle_bot_init` makes at the ask, on the interaction's server), judged again as
+the change starts, on the payload's server, where a channel broken or deleted since the ask refuses
+the change and claims nothing. It is `check`'s, never the save's, because it reads Discord, and what
+the save reads is the database alone [ARC-DAT-006]. It is judged only where no server holds the
+league: where this server holds it the answer is "already configured", and where another does, the
+save reports it as it always has, neither of them for a role's or a channel's sake. The refusal ends
+the change REFUSED, the member's acknowledgement becoming it, and `on_refused` writes it to the
+host's log alone, as the ones above are, there being no log channel of the league's to write to yet;
+the queue's own line for a refusal has nowhere to go for the same reason, and no league channel is
+judged, for none is claimed.
 
 None of the three can be a `Verdict.refuse` from `check`: that path always writes a line to the
 league's log channel (`ChangeQueue._refuse`), which the first two must not reach, there being no
@@ -79,7 +79,7 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.server_config import ServerConfig
-from leaguebot.core.services.settings.bot_settings import init_channel_refusals
+from leaguebot.core.services.settings.bot_settings import init_refusals
 from leaguebot.core.services.test_mode.driver_commands import COMMANDS_NAMED
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -163,12 +163,12 @@ def _check(
     config: "ConfigService", drawing: "ImageDrawing"
 ) -> Callable[[CheckContext], Awaitable[Verdict]]:
     async def check(ctx: CheckContext) -> Verdict:
-        """"Already configured" where this server holds the league, and the two channels where no
-        server does. Both are refused at the ask and again as the change starts: the first word
-        for word in the league's log channel either time, the second to the host's log alone
-        (`on_refused`).
+        """"Already configured" where this server holds the league, and the roles and channels
+        where no server does. Both are refused at the ask and again as the change starts: the
+        first word for word in the league's log channel either time, the second to the host's log
+        alone (`on_refused`).
 
-        The channels are judged on the payload's server, by `init_channel_refusals`, only where no
+        They are judged on the payload's server, by `init_refusals`, only where no
         server is claimed: another server holding the league, and a factory reset cleaning up,
         are the save's to judge — see the module: a config claimed by a server other than this
         payload's is not this refusal, and goes on to the save, which reports it as ever."""
@@ -178,8 +178,11 @@ def _check(
             if league_server_id == server_id:
                 return Verdict.refuse(ALREADY_CONFIGURED)
             return Verdict.go()
-        refusal = await init_channel_refusals(
+        refusal = await init_refusals(
             ctx.bot.get_guild(server_id),
+            server_id=server_id,
+            league_admin_role_id=int(ctx.payload["league_admin_role_id"]),
+            manager_role_id=int(ctx.payload["manager_role_id"]),
             interaction_channel_id=int(ctx.payload["interaction_channel_id"]),
             log_channel_id=int(ctx.payload["log_channel_id"]),
             drawing=drawing,
@@ -190,9 +193,9 @@ def _check(
 
 
 def _on_refused(ctx: RefusedContext) -> tuple[()]:
-    """A refusal of the channels, as the change starts: the host's log alone records it, and no
-    follow-on is owed. "Already configured" is the league's log channel's, the queue's own line,
-    and is not written here as well."""
+    """A refusal of the roles or the channels, as the change starts: the host's log alone records
+    it, and no follow-on is owed. "Already configured" is the league's log channel's, the
+    queue's own line, and is not written here as well."""
     if ctx.reply != ALREADY_CONFIGURED:
         log.info("%s refused for %s: %s", ctx.what, ctx.actor_id, reply_reasons(ctx.reply))
     return ()

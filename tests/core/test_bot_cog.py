@@ -1428,6 +1428,65 @@ async def test_one_role_may_be_both_the_league_admin_and_the_manager_role(
     assert (await _row(db_path))[column] == other
 
 
+@pytest.mark.parametrize("when", ["ask", "claim"])
+@pytest.mark.parametrize("log_unusable", [False, True], ids=["roles-alone", "and-a-channel"])
+@pytest.mark.parametrize(
+    "everyone",
+    [("League admin role",), ("Manager role",), ("League admin role", "Manager role")],
+    ids=["league-admin", "manager", "both"],
+)
+async def test_bot_init_refuses_everyone_for_either_role_and_claims_nothing(
+    tmp_path, caplog, everyone, log_unusable, when
+):
+    """[COR-ROL-027], [COR-ROL-031]: no server is claimed; an administrator gives `/bot init`
+    `@everyone` as the league admin role, the manager role or both, with a log channel the bot can
+    use or one it may not send in. It is refused when asked, each fault on a line of its own, the
+    roles' first; and refused in the same words by the change's own check as it claims (*claim*,
+    the command's judgement passed over). No server is claimed, nothing is audited, no channel is
+    written to, and the bot host's log records the refusal."""
+    from tests.support.change_queue import run_queue
+
+    caplog.set_level(logging.INFO, logger="leaguebot")
+    db_path = await _make_db(tmp_path)
+    bot = await _queued_bot(db_path)
+    answer_attachments(bot.image_drawing)
+    denied = {CONFIGURED_LOG: ("send_messages",)} if log_unusable else {}
+    interaction = _asking(bot, "bot init")
+    interaction.guild = server_holding(unusable=denied)
+    league_server(bot, unusable=denied)
+    roles = {
+        label: _role(SERVER_ID if label in everyone else held)
+        for label, held in (("League admin role", CONFIGURED_ADMIN_ROLE),
+                            ("Manager role", CONFIGURED_ROLE))
+    }
+    refused = [_everyone(label) for label in everyone]
+    if log_unusable:
+        refused.append(_cannot_use(CONFIGURED_LOG, "bot log channel", "Send Messages"))
+
+    if when == "ask":
+        await _unwrap(BotCog.handle_bot_init)(
+            BotCog(bot), interaction, roles["Manager role"], roles["League admin role"],
+            _channel(CONFIGURED_CHANNEL), _channel(CONFIGURED_LOG),
+        )
+        await run_queue(bot)
+        assert _said(interaction) == ["\n".join(refused)]
+        reasons = "; ".join(_reason(line) for line in refused)
+        assert any(r.getMessage().endswith(f": {reasons}") for r in caplog.records)
+    else:
+        verdict = await bot.change_queue.check("core.bot_init", {
+            "server_id": SERVER_ID,
+            "manager_role_id": roles["Manager role"].id,
+            "league_admin_role_id": roles["League admin role"].id,
+            "interaction_channel_id": CONFIGURED_CHANNEL,
+            "log_channel_id": CONFIGURED_LOG,
+        })
+        assert verdict.reply == "\n".join(refused)
+
+    assert await bot.config_service.get_league_server_id() is None
+    assert await _audit_rows(db_path) == []
+    assert all(not channel.sent for channel in bot.test_channels.values())
+
+
 @pytest.mark.parametrize(
     "attribute,column,factory,new_id",
     [pytest.param(*s, id=s[1])
