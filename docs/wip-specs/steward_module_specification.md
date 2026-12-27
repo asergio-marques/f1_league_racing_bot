@@ -53,7 +53,7 @@
 - [STW-CON-025] Stewarding team - The collective composed of all stewards.
 - [STW-CON-026] Effective stewarding team - The members of the stewarding team who take part in a given ticket. Depending on the drivers involved in the ticket, configurations, temporary head steward status, or exclusion requests, it is possible that not all permanent members of the stewarding team are part of the effective stewarding team. This list is mutable while the stewarding cycle is underway. By default, the effective stewarding team is composed of:
   - [STW-CON-027] Effective head steward.
-  - All stewarding team members EXCEPT:
+  - [STW-CON-077] All stewarding team members EXCEPT:
     - [STW-CON-028] Those driving in the division to which a report or an appeal pertains, where conflicts of interest are not allowed. For a CoC investigation, which pertains to no division, those driving in any division in which an involved user races, where conflicts of interest are not allowed.
     - [STW-CON-029] Any involved driver, or involved user, who belongs to the stewarding team.
 - [STW-CON-030] Stewarding cycle - The full process for stewarding a round of a division. It begins when report submission opens, at the round's scheduled start, and ends at its cycle close: once its appeal verdicts are posted; once appeal submission ends where no appeal was lodged; once its report verdicts are posted where appeals are disabled; or once report submission ends where no report was lodged. It is composed of the following stages:
@@ -514,10 +514,10 @@
 - [STW-DEL-005] Once this phase is entered, a single button titled "Vote" is posted by the bot. This button will serve for members of the effective stewarding team to cast, modify, or remove their ballot on the outcome of the ticket. A ballot is one steward's whole view of the incident, or of the case. The button opens the steward's ballot, seen by them alone, which is as follows, save where a cycle sets out otherwise:
   - [STW-DEL-006] Steward's display name - Shown, and not to be changed. Display name of the steward whose ballot it is.
   - [STW-DEL-007] Ticket ID - Shown, and not to be changed. Unique ID of the report, appeal or investigation which is being voted on.
-  - For each involved driver:
+  - [STW-DEL-038] For each involved driver:
     - [STW-DEL-008] Outcome - Dropdown - Mandatory - Dropdown containing the outcomes the cycle offers, and NFA, displaying their IDs, allowing the steward to select 1 of them. NFA by default.
     - [STW-DEL-009] Infringement - String - Optional - String standing for the ID/number which was allegedly violated by that driver. Useful for final verdict write-up.
-  - For each team that may be sanctioned upon the ticket:
+  - [STW-DEL-039] For each team that may be sanctioned upon the ticket:
     - [STW-DEL-010] Team outcome - Dropdown - Dropdown containing the outcomes the cycle offers that carry a team penalty, and "None", allowing the steward to select 1 of them. "None" by default.
   - [STW-DEL-011] Justification - String - Mandatory - A free form text with a 1000 character limit for the steward to give their reasonings for the whole ballot.
   - [STW-DEL-012] The ballot as it stands - every involved party's outcome, kept in view in whole while any one of them is being changed, so that the steward confirms their whole view and not a single choice.
@@ -770,7 +770,7 @@
     - [STW-ART-005] If the trigger was a CoC investigation, the "COC_INV<x>_AR<y>" format will be followed, where <x> is the number of the CoC investigation which triggered the auto-rule, as its own ID writes it, and <y> is the number of the auto-rule triggered by it, starting at 1 and rising with each, written in three digits, as in "COC_INV001_AR001".
   - [STW-ART-006] It is possible that an auto-rule triggers another auto-rule. The auto-rules shall be checked again after any is triggered, until none is triggered that has not already been. Each auto-rule shall be triggered at most once for a driver in one cycle close, so that no rule punishes the same driver twice in one close, and the checking always comes to an end.
 - [STW-ART-007] As a way to prevent drivers from being penalised twice for going over a threshold (e.g. an auto rule being triggered when a driver licence reaches 4 penalty points when a driver goes from 2 penalty points to 5, meaning they could be handed out two instances of the automated penalty), thresholds shall function in a flip-flop manner. This means that, in the example given, once a driver goes over the 4 penalty point threshold of the automated penalty, they can only infringe it after their licence's active penalty points tally goes under 4 penalty points.
-  - How a threshold re-arms depends upon the type of the auto-rule:
+  - [STW-ART-012] How a threshold re-arms depends upon the type of the auto-rule:
     - [STW-ART-008] Single round - It does not flip-flop. It is judged afresh for each round, and triggered for each round in which its criteria are met.
     - [STW-ART-009] Multi round - It flip-flops upon the count within its window of rounds: once triggered, it can be triggered again only once that count has gone under the threshold.
     - [STW-ART-010] Active accumulation - It flip-flops upon the tally of active penalties, as above.
