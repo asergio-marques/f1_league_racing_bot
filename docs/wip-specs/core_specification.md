@@ -940,6 +940,57 @@
   - [COR-DIV-025] attendance's notice of a division or a season cancelled [ATT-CAN-004]; and
   - [COR-DIV-026] weather's notice that an amended round's forecasts no longer stand.
 
+## Rounds
+- [COR-RND-001] A round shall belong to one division, and state a moment, a format and a track.
+- [COR-RND-002] Its moment shall be kept in UTC. One given with a time zone shall be converted, and one given without read as UTC. Every command that takes one shall read it alike: a date and a time as "2026-06-14T18:00" writes them, a date alone being midnight.
+- [COR-RND-003] A round's number shall never be entered. The rounds of a division are numbered from 1 in the order of their moments, and adding, deleting or re-timing one shall renumber the division.
+- [COR-RND-005] Two rounds of one division shall not be at the same moment. Every command that would make them so shall refuse.
+  - [COR-RND-006] A cancelled round holds no moment. Another may be set at the moment it was, and the cancelled one is then numbered first.
+
+### Its states
+- [COR-RND-007] A round shall stand in one of six states:
+  - [COR-RND-008] **not run**, before its moment has arrived;
+  - [COR-RND-009] **awaiting results**, once its moment has passed and its results have not been entered, or are entered and wait for an earlier round of its division;
+  - [COR-RND-010] **awaiting report verdicts**, once its results are posted and the reports against them are being judged;
+  - [COR-RND-011] **awaiting appeal verdicts**, once those verdicts are posted and the appeals against them are being judged;
+  - [COR-RND-012] **final**, once the appeal verdicts are posted and the results stand; and
+  - [COR-RND-013] **cancelled**, where it was called off, or every session of it was entered as not held.
+- [COR-RND-014] A round is **finished** when it is final or cancelled, the two ends of its life.
+- [COR-RND-015] In a league that does not run the results module a round shall become final when its moment passes.
+- [COR-RND-016] A round awaiting results or verdicts shall become final where the results module is switched off while its season is being raced. What else that destroys is that module's to say [RES-MOD-028].
+- [COR-RND-017] A round whose every session is entered as not held shall end cancelled once the last is in, whether on a first submission or a resubmission.
+  - [COR-RND-018] Ending it is a job that shall not be discarded [RES-SUB-055]. It shall be audited as cancelled, its division finished and its season moved on where it was the last.
+  - [COR-RND-019] It shall be announced as a round called off is, in the same words, by jobs of the change queue, its calendar struck through. Nobody is mentioned.
+  - [COR-RND-020] Its call and its forecasts stay until 24 hours after its scheduled start, unless its division or season is cancelled first [ATT-CAN-017, WTH-CAN-014].
+  - [COR-RND-021] There being no command to reply to, each job discarded shall be named in the log channel alone, with what puts it right.
+- [COR-RND-022] Where the results module is on, a round shall keep the lineup it started with, by which its results are judged [RES-CON-008]: each driver who then held a confirmed seat of its division, the Reserve team's included, with the team they held.
+  - [COR-RND-023] It is taken as the round starts, or as the seats stand when the queue reaches it. No later change of seat shall alter it, save as [COR-AMD-033] has it.
+
+### Adding and deleting one
+- [COR-RND-024] A round may be added, imported or deleted only while its season is in Placements. Adding is a league manager's and deleting a league admin's. Neither asks first.
+- [COR-RND-025] "round add" shall add one, taking the division, the format, the moment and the track.
+- [COR-RND-028] A round of any format but mystery shall name a track the bot knows, and one it does not know shall be refused, naming what was typed.
+  - [COR-RND-029] A mystery round shall name none, and one given a track shall be refused.
+- [COR-RND-030] One that would give its division more rounds than its calendar can draw shall be refused, while that output is on and its template can be used, naming the ways out: a larger template, or the output switched off.
+  - [COR-RND-031] An import is measured as a whole and not round by round.
+
+### Importing many
+- [COR-RND-034] "round add-bulk" shall add many rounds to one division, from a list written one round to a line as "datetime, format, track", the moment read as [COR-RND-002] has it.
+- [COR-RND-035] "round add-xml" shall add rounds to several divisions, from a calendar written as XML.
+  - [COR-RND-036] It holds one or more divisions, each carrying its name as an attribute and holding one or more rounds, each stating a datetime, a timezone, a format and a track. The rounds need not be in order.
+  - [COR-RND-037] The datetime shall be stated in the local time of the timezone beside it, named in the IANA form, and converted to UTC upon it.
+- [COR-RND-038] Both shall add to the rounds a division holds and never replace them.
+- [COR-RND-039] Both shall apply every rule that adding one round applies, and refuse the whole import where any round fails one, adding nothing.
+  - [COR-RND-040] The faults of what was pasted are named first, all at once, and once there are none, those against the season, all at once. Each names its line.
+
+### Formats and sessions
+- [COR-RND-042] The sessions of a round follow from its format and from nothing else:
+  - [COR-RND-043] Normal: a short qualifying and a long race;
+  - [COR-RND-044] Sprint: a sprint qualifying, a sprint race, a feature qualifying and a feature race;
+  - [COR-RND-045] Endurance: a full qualifying and a full race; and
+  - [COR-RND-046] Mystery: a qualifying and a race, for which results are given as for a normal round.
+- [COR-RND-047] A mystery round has no sessions as far as the weather goes. What it receives in place of a forecast is the weather specification's [WTH-MYS-001].
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
