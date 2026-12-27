@@ -21,13 +21,32 @@ worked an issue, tell the user and suggest a fresh session before starting; and 
 pull request is open, say that the next one belongs in a fresh session too.
 
 `CLAUDE.md` governs how the work itself is done — testing, British English, the documentation
-layout. Follow it; this skill does not restate it. Two of its rules bear directly on this job:
+layout. Follow it; this skill does not restate it. Two of its rules bear directly on this job.
 
-- GitHub issues are **the register of defects** — what is wrong, never what shall be done. Do
-  not read an issue as a rule.
-- **Where a wip-spec and the implementation disagree, the implementation wins** by default.
-  Verify against `src/` before quoting a spec. The product owner in the `work-issue` workflow
-  does not apply the default itself: it brings each disagreement to the user.
+GitHub issues are **the register of defects** — what is wrong, never what shall be done. Do not read
+an issue as a rule, save for what it marks as decided by the owner.
+
+**Where a specification and the bot disagree, neither wins by default.** Look for an open issue
+about the rule, by its number and then by its subject, and read what it asks for:
+
+- **that the bot follow the rule:** the rule stands, and the bot is still to be brought to it;
+- **that the rule change:** the rule stands as written until that issue is worked, and changes with
+  it;
+- **that a gap be filled:** no rule covers it yet. What the owner decided in the issue is written
+  into the specification with that work.
+
+Where no open issue settles it, ask the owner. Never correct either side on your own.
+
+Search both ways, and read what each search finds, since one can return an issue that does not cite
+the rule, and many older issues cite no number:
+
+```bash
+gh issue list --state open --search '"COR-DIV-007" in:body,comments' --json number,title
+gh issue list --state open --search '<a few words of what the rule is about>' --json number,title
+```
+
+The issue being worked counts as one of them. Read `src/` before saying what the bot does. The
+product owner in the `work-issue` workflow holds to the same rule.
 
 ## Phase 1 — Read the issue
 
@@ -53,13 +72,15 @@ read it, and establish for yourself:
 - **Does it still reproduce?** The code may have moved on. If it has, report that with the
   evidence that settles it and ask whether to close the issue, rather than inventing a fix.
 - **Is the issue's diagnosis right?** The reported line is often a symptom. Trace to the cause.
-- **What does the owning wip-spec say, and is the spec itself wrong?** If building shows the
-  spec wrong, correcting it is part of the fix, not a separate errand.
+- **Which spec rules cover it, by number, and does the bot follow each?** Where one and the bot
+  disagree, settle it as above. Where that ends with the rule changed or a gap filled, the
+  specification's correction is part of the fix, not a separate errand.
 - **What tests cover this today, and why did they not catch it?** A defect that passed the
   suite means the suite has a hole; closing that hole is part of the fix.
 
 Raise a **new** issue for any *separate* defect you turn up along the way — draft it in the
-message and wait for an explicit yes before filing. Do not widen this fix to cover it.
+message and wait for an explicit yes before filing. It cites the number of any spec rule it is about,
+as `CONTRIBUTING.md` asks. Do not widen this fix to cover it.
 
 ## Phase 3 — Plan the fix, check it, and have it approved (Gate 1)
 
