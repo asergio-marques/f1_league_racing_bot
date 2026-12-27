@@ -65,7 +65,7 @@ from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import ever_asked, unfinished
-from leaguebot.framework.utils.channels import as_text_channel, channel_gone
+from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
@@ -272,13 +272,11 @@ async def _put_back(
         )
         log.info("Recovery: asked the queue to close the channel of round %s, ended cancelled", round_id)
         return
-    # A resubmission cut short is asked for whatever the channel: the opening's check stops the
-    # queue where it cannot be posted in, so that the resubmission is ended once it is set right.
-    if as_text_channel(guild.get_channel(channel_id)) is None and not (
-        resubmitting and stage == "report"
-    ):
+    # Only a final round reaches here with its channel gone, any other having had it replaced, and
+    # a final round is given no new one [RES-RST-011].
+    if channel_gone(guild, channel_id):
         log.warning(
-            "Recovery: channel %s cannot be posted in, cannot restore the review of round %s",
+            "Recovery: channel %s of round %s is gone, and a final round is given no new one",
             channel_id, round_id,
         )
         return

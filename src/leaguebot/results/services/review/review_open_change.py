@@ -57,8 +57,8 @@ for a member, and the member's conversation is still waiting on its prompt.
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
 being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
-and is dropped. Only a channel that stands and cannot be posted in stops the queue, with the
-check's reason, since the manager can set it right and press Retry.
+and is dropped. The check does not judge whether the channel can be posted in: one that stands and
+cannot be stops the queue at the prompt's post, until it is set right and someone presses Retry.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
 heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
@@ -252,15 +252,6 @@ async def _guild_or_none(ctx: CheckContext) -> discord.Guild | None:
 
 
 _NO_SERVER = "The league's server is not in the cache."
-
-
-def _unusable(guild: discord.Guild, channel_id: int) -> str | None:
-    """Why the submission channel *channel_id* cannot be posted in, where it stands on the server;
-    None where it can be, or where it is gone, which is no bar to an opening."""
-    channel = guild.get_channel(channel_id)
-    if channel is None or as_text_channel(channel) is not None:
-        return None
-    return f"The submission channel <#{channel_id}> cannot be posted in. Set it right, then retry."
 
 
 def _discarded(result: dict[str, Any] | None) -> bool:
@@ -756,9 +747,6 @@ def review_open_change(
         guild = await _guild_or_none(ctx)
         if guild is None:
             return no(_NO_SERVER)
-        unusable = _unusable(guild, int(row["channel_id"]))
-        if unusable is not None:
-            return Verdict.refuse(f"⚠️ {unusable}", unusable)
         return Verdict.go()
 
     async def open_review(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -1248,9 +1236,6 @@ def appeals_open_change(
         guild = await _guild_or_none(ctx)
         if guild is None:
             return _refusal(ctx, _NO_SERVER)
-        unusable = _unusable(guild, int(row["channel_id"]))
-        if unusable is not None:
-            return Verdict.refuse(f"⚠️ {unusable}", unusable)
         return Verdict.go()
 
     async def plan(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
