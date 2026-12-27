@@ -286,6 +286,20 @@
 - [COR-PAN-031] A press made while the bot is still starting shall not be called no longer in use. The member shall be told privately "⏳ The bot is starting. Try again in a moment. Nothing was changed.", the press recorded and the message left as it is. One the start-up ends in time for goes to the button itself.
 - [COR-PAN-032] One panel left open when the bot stopped is recorded as [COR-RST-011] has it.
 
+## When a command fails
+- [COR-FLT-001] A command, button or form that fails before it finishes shall tell the member who used it, seen by them alone, naming what failed, that the fault lies in the bot and not in anything they entered, that it did not finish, and that it may have been partly done.
+  - [COR-FLT-002] One that undoes itself on failure shall say, in place of "may have been partly done", what became of the change and what to do next.
+  - [COR-FLT-003] The reply shall not name the exception.
+- [COR-FLT-004] The failure shall be recorded in the log channel, naming the member, the command, button or form, and the kind of fault. The full detail shall go to the host's log alone.
+- [COR-FLT-005] The reply and the record shall each be made though the other cannot be.
+- [COR-FLT-006] A fault met while a results amendment is carried out is a stopped job, not a reply of its own [RES-AMD-073].
+- [COR-FLT-007] Where the bot's handling of something that happens on Discord fails, such as a message typed, a member leaving or the bot connecting, one line shall name the event and the kind of fault, and say that the detail is in the host's log.
+- [COR-FLT-008] So shall it where a timed job or the bot's own background work fails, naming the job.
+  - [COR-FLT-009] A job that repeats shall run again at its next time.
+  - [COR-FLT-010] A portrait that cannot be fetched is no fault of the daily update as a whole, and is handled as the image specification says.
+- [COR-FLT-011] Such a line shall be kept and delivered later as any other [COR-LOG-021], save that for a failed round of trying kept lines.
+- [COR-FLT-012] Where a step of the catch-up after a restart fails for some rounds and not as a whole, the line shall name each of those rounds as a league reads it, "round 2 in **Pro**", and one no longer there as "a round no longer there". One that fails as a whole names no round.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
