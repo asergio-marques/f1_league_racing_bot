@@ -1338,64 +1338,90 @@ column of a server already claimed (`core/services/settings/bot_init_change.py`)
 
 ## The database
 
-**All database code is in services**, or in the framework's database code for connections and
-migrations.
-A cog never opens a connection, and neither does the entry point.
+### Connections and saves
 
-**Connections are lent again, not opened for every operation.** Opening one starts a thread and
-makes SQLite read the whole schema before its first statement, and a change opens a great many.
+- [ARC-DAT-001] All database code shall be in services, or in the framework's database code.
+  *Held by:* `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+- [ARC-DAT-002] Connections shall be lent, by `get_connection` alone.
+  *Held by:* `test_database.py::test_a_connection_returned_cleanly_is_lent_again`, for the lending.
+  - [ARC-DAT-003] Nothing outside the database code shall leave anything set on a connection.
+    *Held by:*
+    `test_architecture_rules.py::test_a_lent_connection_carries_only_what_the_database_code_sets`.
+  - [ARC-DAT-004] No connection shall be handed back up to a caller.
+    *Held by:* none.
+  - [ARC-DAT-005] A function handed a connection shall commit nothing on it.
+    *Held by:* in part:
+    `test_architecture_rules.py::test_nothing_writes_to_the_database_outside_a_queued_change`.
+
+Connections are lent again, not opened for every operation: opening one starts a thread and makes
+SQLite read the whole schema before its first statement, and a change opens a great many.
 `get_connection` therefore keeps a few connections idle and lends them to the next caller for the
-same database, and each block still has one connection to itself. The framework's database code does
-this and nothing else does. Checking a connection out never waits: it takes an idle one or opens
-one, because some code opens a second connection while its first is still open (a service reading
-through another service inside its own block), so two callers at once always have two. A connection
-is lent again only when it was given back clean and nothing on it differs from a new one; any other
-is closed, which rolls back what it held. A connection that a save confined to its tables is closed
-on return, never lent, and nothing outside the database code leaves anything on a connection (a SQL
-function, an authoriser, a `row_factory`, a PRAGMA, an ATTACH or a temporary table), because the
-next caller would inherit it. The migrations and a restore keep out of this: the migrations use a
-connection of their own, so nothing holds the database open when they finish and a factory reset can
-delete the fresh copy it migrated, and a restore runs before any connection has been lent. The entry
-point closes the idle connections as the bot stops, since each holds a thread that would keep the
-process alive. The cap, the closing of cursors on return and the reliance on the connection
+same database, and each block still has one connection to itself. Checking a connection out never
+waits: it takes an idle one or opens one, because some code opens a second connection while its
+first is still open (a service reading through another service inside its own block), so two callers
+at once always have two. A connection is lent again only when it was given back clean and nothing on
+it differs from a new one; any other is closed, which rolls back what it held. A connection that a
+save confined to its tables is closed on return, never lent. What outside code could leave on a
+connection (a SQL function, an authoriser, a `row_factory`, a PRAGMA, an ATTACH or a temporary
+table), the next caller would inherit. The migrations and a restore keep out of this: the migrations
+use a connection of their own, so nothing holds the database open when they finish and a factory
+reset can delete the fresh copy it migrated, and a restore runs before any connection has been lent.
+The entry point closes the idle connections as the bot stops, since each holds a thread that would
+keep the process alive. The cap, the closing of cursors on return and the reliance on the connection
 library's internals are in `get_connection`'s docstring, each pinned by a test.
 
-*Rejected:* one connection held for the bot's life, since a service reading through another
-service inside its own block needs a second connection while its first is open, and one connection
-cannot be two. *Rejected:* a capped pool whose checkout waits for a free connection, since that
-second read would wait on the block that asked for it, and neither would finish.
+*Rejected:* one connection held for the bot's life, since a service reading through another service
+inside its own block needs a second connection while its first is open, and one connection cannot be
+two. *Rejected:* a capped pool whose checkout waits for a free connection, since that second read
+would wait on the block that asked for it, and neither would finish.
 
-**A step saves in one go.** The queue opens a saving step's connection and hands it down; the step
-makes its changes on it, and they commit, with the step's mark and any audit record, all together
-or not at all. Nothing hands a connection back up to its caller. When one module has to change
-another module's table in the same step, it calls that module's service with the connection it was
-handed, so the step still happens all at once.
+A saving step's connection is the queue's, opened and handed down [ARC-CHG-016], so what it is
+handed on to commits nothing. When one module has to change another module's table in the same step,
+it calls that module's service with the connection it was handed, so the step still happens all at
+once.
 
-**While a save is open, the bot waits on nothing but that save's own connection.** Not on Discord,
-and not on a second connection. SQLite lets one writer in at a time, so a post made in the middle of
-a save holds up every other save in the bot for as long as Discord takes to answer, and a second
-connection that tried to write would be kept waiting by the first until it gave up and failed. The
-rule holds as much for a save run on a connection it was handed as for one a function opens itself.
-A function given a save's connection, or run as a change type's save step or as a step's record,
-awaits only that connection, a cursor from it, or a call it hands the connection on to; one that
-takes a connection optionally may open its own where it is handed none. A read it needs is given a
-form that takes the connection. Save first, then post, then record what was posted in a save of its
-own.
+- [ARC-DAT-006] While a save is open, only that save's own connection shall be awaited: neither
+  Discord nor a second connection.
+  *Held by:* in part:
+  `test_architecture_rules.py::test_nothing_else_is_awaited_while_a_write_is_open`, which does not
+  see a write made through a helper in a function that opens its own connection.
 
-**Each table is read and written by its owner alone.** Every statement that reads or changes a table
-lives in the module that owns it, core included, and every other module asks the owner: a module
-asks core through core's services, which it may import, and core asks a module through a hook, or
-the image module through its protocol (above), since core imports no module. A query that would join
-another owner's table is split at that line, each half asked of its owner on the connection the
-asker was handed, where it has one, so that both halves read inside the same save. Each module's
-design file lists its tables, and the checks of this rule hold the owner of every table (see "How
-the rules are checked"), failing on a table added without one, on a statement that changes a table
-outside its owner, and on one that reads it there. Results records a round's attendance through
-`AttendanceAfterReview` (above), so the attendance tables are written by attendance's code, on the
-connection results' step was handed. Where a module keeps its own columns on a core table (weather
-on rounds, sessions and a division's forecast channel, attendance on rounds, and the weather and
-signup on/off flags on the settings row), that module's design file names those columns as an
-exception. Those columns are that module's alone, to read and to set, and core does not set them
+SQLite lets one writer in at a time, so a post made in the middle of a save holds up every other
+save in the bot for as long as Discord takes to answer, and a second connection that tried to write
+would be kept waiting by the first until it gave up and failed. The rule holds as much for a save
+run on a connection it was handed as for one a function opens itself. A function given a save's
+connection, or run as a change type's save step or as a step's record, awaits only that connection,
+a cursor from it, or a call it hands the connection on to; one that takes a connection optionally
+may open its own where it is handed none. A read it needs is given a form that takes the connection.
+Save first, then post, then record what was posted in a save of its own.
+
+### Whose table it is
+
+- [ARC-DAT-007] Every table shall have one owner, core or a module.
+  *Held by:* `test_schema_rules.py::test_every_table_has_an_owner`.
+  - [ARC-DAT-008] Its owner alone shall write it.
+    *Held by:* `test_architecture_rules.py::test_each_table_is_written_by_the_module_that_owns_it`.
+  - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
+    was itself handed, where it has one.
+    *Held by:* `test_architecture_rules.py::test_each_table_is_read_by_the_module_that_owns_it`.
+  - [ARC-DAT-010] A module's own columns on a core table shall be read and set by that module alone.
+    *Held by:*
+    `test_architecture_rules.py::test_a_module_s_own_column_is_read_and_set_by_that_module_alone`.
+  - [ARC-DAT-011] A module's design file shall list its tables, its columns on core tables, its
+    stored copies with what recomputes each, its links that are there to stop a delete, and any
+    column kept unread.
+    *Held by:* none.
+
+A module asks core through core's services, which it may import, and core asks a module through a
+hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
+owner's table is split at that line, each half asked of its owner on one connection, so that both
+halves read inside the same save. The checks hold the owner of every table, failing on a table added
+without one, on a statement that changes a table outside its owner, and on one that reads it there.
+Results records a round's attendance through `AttendanceAfterReview` [ARC-MOD-019], so the
+attendance tables are written by attendance's code, on the connection results' step was handed.
+Where a module keeps its own columns on a core table (weather on rounds, sessions and a division's
+forecast channel, attendance on rounds, and the weather and signup on/off flags on the settings
+row), that module's design file names those columns as an exception. Core does not set those columns
 either; the rest of the row is core's. The other modules keep their on/off flag in their own
 settings table. A round's status is core's, though results moves it through the stages of a round's
 results: results asks core's service to set it, so a round can still be cancelled while results is
@@ -1409,100 +1435,146 @@ core table reaching readers in every module. *Rejected:* moving each module's co
 tables now, which touches every reader of those columns before go-live for a cleaner line of
 ownership.
 
-**A conversation's lane writes only its own conversation's tables, and that is held at run time.** A
-change type of a conversation's lane declares the tables its kind writes (`ChangeType.writes`): its
-conversation's own rows, never the league's. A change type that declares `writes`, on whichever lane
-it runs, has the connection of every save made for it, a saving step's or a record's, given an
-SQLite authoriser (`_confine` in `framework/services/queue/change_queue.py`) that refuses an insert,
-update or delete on any table but those. The queue's own tables are always allowed (`QUEUE_TABLES`:
-the job's mark, its audit records, its log lines and the changes it asks for), so the mark, the
-lines and a follow-on pass, and an empty `writes` allows those alone. A write the authoriser refuses
-raises in the step, rolls its save back whole and stops the lane at that job, so it never lands; in
-a league's setting, `/bot init`'s save, a role move or the `/driver` and `/signup` swap, whose steps end on a
-fault (see "A job that fails stops its lane"), it ends the job instead and the lane goes on. A change
-type whose `writes` is `None`, the default, is not restricted; most league change types leave it so,
-and a league change type may declare the tables it writes and be confined to them likewise, as
-replacing a round's results with its resubmission drafts does. What a conversation hands the league,
-it asks of the league lane (see "How a change is carried out").
+- [ARC-DAT-012] A conversation's change type shall declare the tables it writes, and be held to them
+  as it runs.
+  *Held by:* for the holding,
+  `test_change_queue_lanes.py::test_a_conversation_lane_s_save_may_not_write_another_table`; for the
+  declaring, none.
+
+The tables a conversation's change type declares (`ChangeType.writes`) are its conversation's own
+rows, never the league's. A change type that declares `writes`, on whichever lane it runs, has the
+connection of every save made for it, a saving step's or a record's, given an SQLite authoriser
+(`_confine` in `framework/services/queue/change_queue.py`) that refuses an insert, update or delete
+on any table but those. The queue's own tables are always allowed (`QUEUE_TABLES`: the job's mark,
+its audit records, its log lines and the changes it asks for), so the mark, the lines and a
+follow-on pass, and an empty `writes` allows those alone. A write the authoriser refuses raises in
+the step, rolls its save back whole and stops the lane at that job, so it never lands; in a league's
+setting, `/bot init`'s save, a role move or the `/driver` and `/signup` swap, whose steps end on a
+fault [ARC-CHG-024], it ends the job instead and the lane goes on. A change type whose `writes` is
+`None`, the default, is not restricted; most league change types leave it so, and a league change
+type may declare the tables it writes and be confined to them likewise, as replacing a round's
+results with its resubmission drafts does.
 
 *Rejected:* trusting each step to keep to its tables, which a lane's own tests would never catch
 once the flows are many; and a separate connection for each lane, which SQLite would not make a
 second writer.
 
-**Where a rule goes: the schema or a service.**
+### Where a rule goes: the schema or a service
 
-- A rule about identity or reference (a round belongs to one division; the bot holds at most one
-  live season) goes in the schema, as a key or a unique index.
-- A fixed list of values lives in its Python enum. It is repeated as a CHECK in the schema only
-  where the list is not expected to grow, and a test ties the two together, in
-  `tests/core/test_schema_rules.py`, which already ties the image defaults to their Python
-  constants.
-- A trigger only keeps tables of one module in step, fills in a value a new row left out, or
-  refuses a row that contradicts itself (as the season's stage triggers do).
+- [ARC-DAT-013] A rule of identity or reference shall go in the schema.
+  *Held by:* none.
+  - [ARC-DAT-014] A fixed list shall live in its enum. A CHECK may repeat it only where the list is
+    not expected to grow, tied to it by a test.
+    *Held by:* `test_schema_rules.py::test_a_change_s_states_match_the_enum` and the tests beside
+    it, one for each CHECK.
+  - [ARC-DAT-015] A trigger shall only keep one module's tables in step, fill in a value left out,
+    or refuse a row that contradicts itself.
+    *Held by:* none.
+- [ARC-DAT-016] A rule that compares one setting with another shall be judged by the service that
+  writes the setting.
+  *Held by:* none.
+
+- A rule about identity or reference is a key or a unique index: a round belongs to one division;
+  the bot holds at most one live season.
+- The tests that tie a CHECK to its enum are in `tests/core/test_schema_rules.py`, which also ties
+  the image defaults to their Python constants.
+- The season's stage triggers are of the kind that refuses a row contradicting itself.
 - Everything else is service code.
 
-**A rule that compares one setting with another is judged by the service that writes the
-setting,** never only in the command. A command may judge it too, to refuse before anything is
-asked, but a change ahead on the queue may have moved the other setting since, so the service
-judges it again as the change starts, in its check (see "Checked before it is queued, and again
-before it runs"; the `Setting` docstring). A timing that must stay shorter than another, or two
-thresholds that must not overlap, are examples.
+A command may judge a rule that compares one setting with another too, to refuse before anything is
+asked, but a change ahead on the queue may have moved the other setting since, so the service judges
+it again as the change starts, in its check ([ARC-CHG-004]; the `Setting` docstring). A timing that
+must stay shorter than another, or two thresholds that must not overlap, are examples.
 
-**A stored copy of a derived figure has one function that recomputes it,** which runs on the
-connection its caller was handed, in one transaction, and a named test pins each caller's use of
-it. A running total kept beside the rows it sums is such a copy. A module's design file names each
-copy it keeps and the function that recomputes it.
+### Stored copies
+
+- [ARC-DAT-017] A stored copy of a derived figure shall have one function that recomputes it, on the
+  connection it is handed, with a named test for each caller.
+  *Held by:* none.
+  - [ARC-DAT-018] A stored copy that cannot be recomputed shall be written with what it copies, in
+    one save, with a named test for each writer.
+    *Held by:* none.
+
+A running total kept beside the rows it sums is a copy of a derived figure. Its recompute runs in
+one transaction.
 
 *Rejected:* a recompute whose steps each open and commit a connection of their own, which a stop
 leaves right up to one round and stale from the next, with nothing a league can run to repeat it
 (attendance's `_recalculate_forward` docstring).
 
-**A stored copy that cannot be recomputed is written together with what it copies.** A random
-draw's outputs, held once as the draw's record and again where another reader wants them, are no
-function of any other row, so there is no recompute to run. Each writer of the copy writes it with
-what it copies, in one save, on the connection it was handed, a named test pins each writer, and the
-module's design file names the copy and its writers (weather's draws, in `weather_module.md`).
+A random draw's outputs, held once as the draw's record and again where another reader wants them,
+are no function of any other row, so there is no recompute to run. Weather's draws are such copies
+(`weather_module.md`).
 
-Once the bot is live, a CHECK, or a key declared inside a table, can only be changed by rebuilding
-the table, so which rules go in the schema is settled before more tables are added.
+### Deletes
 
-**Deletes are proven by a test, and each module deletes its own rows.** Deleting a season, division,
-round or driver removes what hangs off it, and a list of other modules' tables kept by hand in core,
-not updated when a module added a table, has made a delete fail or leave rows behind. So core
-deletes only its own rows. For each kind of delete (a season, division, round or driver deleted, and
-a driver merged into another) it declares a hook, and each module signed up deletes or re-points its
+- [ARC-DAT-019] Each part shall delete its own rows, through the hook of the delete, in the same
+  save and before core's.
+  *Held by:* `test_deletes.py::test_every_delete_leaves_no_orphan`,
+  `test_deletes.py::test_a_merge_leaves_nothing_naming_the_driver_absorbed`.
+  - [ARC-DAT-020] A module's link to a core table shall take no action of its own.
+    *Held by:* `test_schema_rules.py::test_no_module_table_cascades_from_a_core_table`.
+  - [ARC-DAT-021] A link within one owner's tables shall delete by itself only where the linked rows
+    plainly belong to what is deleted, and never where it is there to stop a delete.
+    *Held by:* none.
+
+Deleting a season, division, round or driver removes what hangs off it, and a list of other modules'
+tables kept by hand in core, not updated when a module added a table, has made a delete fail or
+leave rows behind. For each kind of delete (a season, division, round or driver deleted, and a
+driver merged into another) core declares a hook, and each module signed up deletes or re-points its
 own rows on the connection core's delete is handed, in the same save, before core deletes its own,
-so no link is left pointing at a row that is gone. A link from a module's table to a core table
-takes no action on its own, so nothing a module keeps is removed by the database on core's behalf. A
-test fills a database with one row in every table, fails when a new table is not filled, and runs
-every kind of delete against it. Within one owner's tables, a link may be changed to delete
-automatically, one at a time, only where the linked rows plainly belong to what is being deleted.
-Never where the link is there to stop a delete, as a placed driver stops their division being
-deleted (the core specification's [COR-DIV-018]). A module's design file names any link of its own
-that is there for that reason.
+so no link is left pointing at a row that is gone. As a link from a module's table to a core table
+takes no action, nothing a module keeps is removed by the database on core's behalf. A test fills a
+database with one row in every table, fails when a new table is not filled, and runs every kind of
+delete against it. Within one owner's tables, links are changed to delete automatically one at a
+time. A placed driver's link is there to stop their division being deleted (the core specification's
+[COR-DIV-018]).
 
 *Rejected:* letting the schema delete a module's rows from core's, by a cascade on the module's
 link, which removes them without the module's code taking part. *Rejected:* letting the database
 delete linked data almost everywhere, which can quietly remove history. *Rejected:* only writing
 down how each link should behave, which would never run a delete.
 
-**A database update is applied whole, or not at all.** Each migration runs in one transaction with
-foreign keys switched off, and the keys are checked before it commits. This is SQLite's own
+### The schema
+
+- [ARC-DAT-022] Each migration shall run in one transaction with foreign keys off, and be checked
+  before it commits.
+  *Held by:* `test_database.py::test_a_migration_failing_part_way_leaves_nothing_and_no_record`,
+  `test_database.py::test_a_migration_leaving_a_dangling_key_is_refused`.
+  - [ARC-DAT-023] A check about the schema shall read the schema the migrations build, never a
+    migration's text.
+    *Held by:* none.
+  - [ARC-DAT-024] What going live changes for the schema shall be listed in one place, the
+    `run_migrations` docstring.
+    *Held by:* none.
+- [ARC-DAT-025] A column nothing reads shall be removed, save one a specification keeps as history.
+  *Held by:* for whole tables,
+  `test_schema_rules.py::test_every_table_the_baseline_creates_is_named_in_src`.
+- [ARC-DAT-026] A stored record shall keep the account it was written under, and shall be matched to
+  its driver through core's account helpers (`driver_service`), never by comparing the stored
+  account.
+  *Held by:* none.
+
+Switching the foreign keys off for a migration, and checking them before it commits, is SQLite's own
 procedure for changing a table ("Making Other Kinds Of Table Schema Changes", in its ALTER TABLE
 documentation). With the keys switched on, rebuilding a table would silently delete the rows linked
 to it by a cascade, empty the links set to be emptied, and fail on the rest. The rules for the
 schema baseline itself are CLAUDE.md's.
 
-**What going live changes for the schema is listed in one place,** the `run_migrations` docstring,
-so nothing is missed on the day. A check about the schema reads the schema the migrations build,
-never one migration file's text, so that the day itself changes nothing about it.
+What going live changes is listed in one place so that nothing is missed on the day, and a check
+reads the schema as built so that the day itself changes nothing about it.
 
-**A column nothing reads is removed, not kept.** A stored value nobody reads still has to be
-written, and goes stale without anyone noticing.
+Once the bot is live, a CHECK, or a key declared inside a table, can only be changed by rebuilding
+the table, so which rules go in the schema is settled before more tables are added.
 
-*Stated exception:* a table or column a specification requires kept as a league's history stays
-without a reader (the copies of a season's signup configuration and slots, for one), named as such
-in the module's design file.
+A stored value nobody reads still has to be written, and goes stale without anyone noticing.
+
+The copies of a season's signup configuration and slots are kept as a league's history without a
+reader.
+
+A driver owns every account they have raced under, so an account read from a stored record is not
+always the one the driver uses now. The comment above the account helpers in `driver_service` gives
+the three rules they apply.
 
 ---
 
