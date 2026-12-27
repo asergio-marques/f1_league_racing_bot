@@ -1392,15 +1392,24 @@ async def _lapsed(tmp_path: Any) -> SeasonLeague:
 
 async def _submitted_at_length(tmp_path: Any) -> SeasonLeague:
     """As `_submitted`, but Kevin gave a platform ID and a preferred teammate of 1,900 characters
-    each, so his review panel runs to two or more messages: Discord takes the earlier parts and
-    refuses the last, the one carrying the buttons."""
+    each, so his review panel runs to two or more messages: Discord takes the earlier parts,
+    refuses the last, the one carrying the buttons, and will not delete those it took, so they
+    stand in his channel (`message_delete_fails`, for a test to clear)."""
     league = await _league(
         tmp_path, state="COLLECTING_NOTES",
         draft=dict(ANSWERED_TO_NOTES, platform_id="P" * 1900, preferred_teammate="T" * 1900),
     )
     _refuse_the_panel(league)
+    league.channel(KEVIN_CHANNEL).message_delete_fails = http_error(text="Discord is down")
     await _type(league, "Happy to race anywhere")
     return league
+
+
+def _panel_parts(league: SeasonLeague) -> list[str]:
+    """The messages of Kevin's divided review panel standing in his channel, in order."""
+    return [message.content for message in league.channel(KEVIN_CHANNEL).messages.values()
+            if message.content.startswith("**📋 Signup Review**")
+            or "P" * 1900 in message.content or "T" * 1900 in message.content]
 
 
 def _refuse_the_panel(league: SeasonLeague) -> None:
@@ -1462,10 +1471,10 @@ async def test_a_withdrawn_driver_s_panel_is_no_longer_owed(tmp_path, waiting, g
     """Kevin is owed a review panel in his channel (*waiting*: his signup just submitted, or his
     correction lapsed and he is back awaiting approval), and Discord refuses it. When the queue
     runs, the job posting it stops his channel's lane alone: the league lane is not stopped.
-    Where his panel runs to several messages, its earlier parts are posted before the refusal.
-    Kevin then goes (*going*: he presses Cancel Signup, or leaves the server), and the league
-    runs it: he is Not Signed Up. Discord takes the panel again, and a Retry on his lane clears
-    it without posting the panel, which is no longer owed to anyone: no part of it stays in his
+    Where his panel runs to several messages, its earlier parts are posted before the refusal,
+    and Discord will not delete them, so they stand in his channel. Kevin then goes (*going*: he presses Cancel Signup, or leaves the server), and the league
+    runs it: he is Not Signed Up. Discord takes the panel again and deletes again, and a Retry on his
+    lane clears it without posting the panel, which is no longer owed to anyone: no part of it stays in his
     channel. Where his correction had
     lapsed, the log channel still records the lapse, naming manager 77 and Kevin: it happened,
     whether or not the panel it owed him is ever posted. The record says Kevin was no longer
@@ -1477,6 +1486,7 @@ async def test_a_withdrawn_driver_s_panel_is_no_longer_owed(tmp_path, waiting, g
     stopped = await stopped_job(league.db_path, KEVIN_LANE)
     assert stopped is not None and stopped["name"] == "post_panel"
     assert await stopped_job(league.db_path, "league") is None
+    assert bool(_panel_parts(league)) is (waiting is _submitted_at_length)
 
     await going(league)
     await run_queue(league.bot)
@@ -1484,14 +1494,13 @@ async def test_a_withdrawn_driver_s_panel_is_no_longer_owed(tmp_path, waiting, g
     assert await _driver_state(league) == "NOT_SIGNED_UP"
 
     league.channel(KEVIN_CHANNEL).fail_when = None
+    league.channel(KEVIN_CHANNEL).message_delete_fails = None
     await retry_job(league.bot, lane=KEVIN_LANE)
 
     assert await stopped_job(league.db_path) is None
     assert [message for message in league.channel(KEVIN_CHANNEL).messages.values()
             if type(message.view).__name__ == "AdminReviewView"] == []
-    assert [message.content for message in league.channel(KEVIN_CHANNEL).messages.values()
-            if message.content.startswith("**📋 Signup Review**")
-            or "P" * 1900 in message.content or "T" * 1900 in message.content] == []
+    assert _panel_parts(league) == []
     if waiting is _lapsed:
         assert LAPSE_RECORDED in league.log()
         detail = _lapse_detail(league)
@@ -1499,17 +1508,13 @@ async def test_a_withdrawn_driver_s_panel_is_no_longer_owed(tmp_path, waiting, g
         assert "back in the approval queue" not in detail, detail
 
 
-async def test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears(
-    tmp_path, monkeypatch,
-):
-    """Kevin's divided review panel stopped his lane after its earlier parts were posted, and he
-    has since withdrawn. When the job is retried, Discord refuses to remove those earlier parts.
+async def test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears(tmp_path):
+    """Kevin's divided review panel stopped his lane after its earlier parts were posted, Discord
+    refusing to delete them, and he has since withdrawn. When the job is retried, Discord takes
+    posts again but still refuses to remove those earlier parts, which stand in his channel.
     The job cannot be discarded, so it must still clear: it completes without the panel, his lane
     is no longer stopped, and the log names the parts left for a manager to remove by hand
     (an undiscardable step completes once its work is no longer owed [ARC-CHG-034])."""
-    from leaguebot.framework.models.change import StepFailedOnDiscord
-    from leaguebot.framework.services.posting import standing_posts
-
     league = await _submitted_at_length(tmp_path)
     await run_queue(league.bot)
     stopped = await stopped_job(league.db_path, KEVIN_LANE)
@@ -1519,15 +1524,14 @@ async def test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears(
     await run_queue(league.bot)
     assert await _driver_state(league) == "NOT_SIGNED_UP"
 
-    async def _refused(_bot, _kept):
-        raise StepFailedOnDiscord("1 message(s) of the earlier try could not be removed")
-
-    monkeypatch.setattr(standing_posts, "remove_kept", _refused)
+    left = _panel_parts(league)
+    assert left
     league.channel(KEVIN_CHANNEL).fail_when = None
     await retry_job(league.bot, lane=KEVIN_LANE)
 
     assert await stopped_job(league.db_path) is None
     assert await stopped_job(league.db_path, KEVIN_LANE) is None
     assert "need removing by hand" in league.log()
+    assert _panel_parts(league) == left
     assert [message for message in league.channel(KEVIN_CHANNEL).messages.values()
             if type(message.view).__name__ == "AdminReviewView"] == []
