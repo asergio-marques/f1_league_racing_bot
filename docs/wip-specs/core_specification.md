@@ -135,6 +135,13 @@
   - [COR-ROL-025] A replaced base role shall remind the league that its other members need it too, save where it is `@everyone`.
   - [COR-ROL-026] Where the grant itself cannot be carried out the role shall still be saved, its failure recorded in the log channel, and the reply shall say that the role is saved and to give it to the drivers by hand.
 
+### Roles kept apart
+- [COR-ROL-027] Neither the league admin role nor the manager role shall be `@everyone`, the base role or the driver role.
+  - [COR-ROL-028] Neither the base role nor the driver role shall be set to the league admin role or the manager role.
+  - [COR-ROL-029] One role may serve as both the league admin role and the manager role.
+  - [COR-ROL-030] A team's role, the Reserve team's included, shall be none of the four, and none of the four a team's role.
+  - [COR-ROL-031] "bot init", the command of each role, "team add" and "team modify" shall refuse it, naming what holds the role and changing nothing, as the command is given and again as it is carried out.
+
 ## Channels
 - [COR-CHN-001] Four channels may be configured for the server: the interaction channel, the log channel, the hub channel and the signup channel.
 - [COR-CHN-002] Eight may be configured for each division: those of its weather forecasts, lineup, calendar, results, standings, verdicts, check-in calls and attendance.
@@ -1198,7 +1205,7 @@
 - [COR-TEA-024] Only the new names shall be judged when a team is changed, so that one named before a rule was made may still be put right.
 
 ### Its role
-- [COR-TEA-025] A role shall belong to one team only, the Reserve team included. One another team holds shall be refused, naming that team.
+- [COR-TEA-025] A role shall belong to one team only, the Reserve team included. One another team holds shall be refused, naming that team. So shall the league admin role, the manager role, the base role and the driver role [COR-ROL-030].
 - [COR-TEA-026] It shall be one the bot can grant. The refusals are those of [COR-ROL-009], made as the role is chosen, that of a role above the bot's saying to move the bot's above it.
 
 ### Changing the list
