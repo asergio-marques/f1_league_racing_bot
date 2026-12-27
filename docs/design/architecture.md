@@ -1583,249 +1583,342 @@ the three rules they apply.
 The bot is mostly driven by the clock: weather phases, check-in calls and deadlines, results
 channels opening, clean-ups. It also has to carry on correctly after it has been stopped. The whole
 bot does this in the shape `steward_module.md` §3 designs for stewarding: the database holds the
-moment work is due, a job only wakes the bot, the scheduler drops no job for being late, and a
-sweep at start-up, which runs core's own steps and then gives each enabled module its turn to catch up
-what it missed, in its own order, runs before the scheduler does. §3's heartbeat
-and downtime extension stay stewarding's own.
+moment work is due, a job only wakes the bot, the scheduler drops no job for being late, and a sweep
+at start-up runs before the scheduler does. §3's heartbeat and downtime extension stay stewarding's
+own.
 
-*Rejected:* using this shape for stewarding only, which leaves the bot with three different ways
-of recovering: the entry point's own steps, the results module's "results posted" flag, and
-stewarding's own design. *Rejected:* reporting half-done work for a league manager to repair by
-hand instead of finishing it.
+*Rejected:* using this shape for stewarding only, which leaves the bot with three different ways of
+recovering: the entry point's own steps, the results module's "results posted" flag, and
+stewarding's own design. *Rejected:* reporting half-done work for a league manager to repair by hand
+instead of finishing it.
 
-**The database says when something is due.** A timed event is a row with the moment it is due. The
-scheduled job (APScheduler) only wakes the bot at that moment, and calls its kind's handler, the
-same one the start-up sweep calls for a missed event (below), so a job run on time and one caught up
-take one path. The handler reads the row again and acts only if the row still says the work is due.
-A job that fires after its work was changed or cancelled then does nothing. The job store becomes a
-convenience: if it were lost, the bot could rebuild every job from the database.
+### What is due, and what was missed
 
-**Each kind of job's handler decides what happens if it is missed.** When the bot was down at the
-moment a job was due, the handler its module provides for that kind of job (below) decides what
-becomes of it: whether it runs late or is skipped, or whatever else its module's specification asks.
-Where a skip needs a record, the handler writes it on its own module's record of the event (its
-own table, or its own columns on a core table), as a change on the queue like any other, so the
-late job, or the change it asks for, finds nothing due. Every job is to be armed with no limit on
-how late it may run (`misfire_grace_time=None`), so that the scheduler never drops one on its own
-and its default grace never decides; the jobs armed otherwise are those the lateness check in
-`tests/repository/test_architecture_rules.py` lists. What each kind does when missed is a rule a
-league notices, so it belongs to the specifications (the core specification's [COR-RST-014,
-COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
+- [ARC-TIM-001] The database shall hold the moment work is due. A job only wakes the bot, and its
+  handler reads the row again.
+  *Held by:* none.
+  - [ARC-TIM-002] A missed event shall be caught up by the handler that would have run it on time,
+    which decides what becomes of it against its due moment and the `now` it is handed.
+    *Held by:* none.
+  - [ARC-TIM-003] Where a skipped event needs a record, the handler shall write it on its own
+    module's record of the event, by a change on the queue.
+    *Held by:* none.
 
-*Rejected:* one pass across every module that puts the missed events of all of them in the order they
-fell due, which would need core to read each module's due moments and to interleave modules that no
-rule orders against one another (the core specification's [COR-RST-007] orders no module's
-recovery against another's), and would put a module's rule in core. Each module catches up its own in
-its turn, and the order a rule gives holds within the module, as [STW-RST-001]'s does for stewarding.
-*Rejected:* declaring for each kind of job whether a missed one runs late or is skipped, for the
-sweep to apply, which puts a module's rule in core.
+A timed event is a row with the moment it is due. The scheduled job (APScheduler) calls its kind's
+handler, the same one the start-up sweep calls for a missed event, so a job run on time and one
+caught up take one path. The handler acts only if the row still says the work is due, so a job that
+fires after its work was changed or cancelled does nothing. The job store is a convenience: if it
+were lost, the bot could rebuild every job from the database.
 
-**A handler of a job armed with no lateness limit judges lateness itself,** against its own due
-moment and the `now` it is handed ("The time is always passed in"), since the scheduler does not,
-and a job caught up by the sweep and the same job fired late take that one judgement. A skip that
-needs no record is the change, or its step, found no longer due and dropped, as any change the bot
-asks is when its work is not due (the host's log says so, and the log channel too where the check
-gave the verdict a line).
+What becomes of a job missed while the bot was down may be that it runs late, that it is skipped, or
+whatever else its module's specification asks. A skip is recorded on the module's own table, or its
+own columns on a core table, so that the late job, or the change it asks for, finds nothing due. A
+job armed with no limit on how late it may run (`misfire_grace_time=None`) is never dropped by the
+scheduler on its own, and the scheduler's default grace never decides. What each kind does when
+missed is a rule a league notices, so it belongs to the specifications (the core specification's
+[COR-RST-014, COR-RST-015], and the stewarding specification's [STW-RST-001] to [STW-RST-003]).
 
-**Jobs are made only through the framework's scheduler.** Nothing else arms, finds or removes a job.
-A round's job is named from the round and the event, so arming it again replaces the old one instead
-of adding a second (the `_round_job_suffix` docstring in core's round jobs). The scheduler holds the
-timers, the job store and the one callable every job names, and arms a job at the id, kind and moment
-it is handed (`arm_at`, `run_now`, `arm_daily`, `arm_every`), lists the jobs it holds (`jobs`) and
-removes one (`remove`); it names no round, module or kind of job. It alone imports APScheduler, so
-that the library's conventions hold for every job. A round's timed work is armed by core's round
-jobs (`RoundJobs`), through those calls, and `RoundJobs` is handed to the services that arm or
-cancel a round's jobs by the builder, a module's wiring or a cog. **Each module lists what it wants
-set and core arms it:** a module answers with `RoundLead` records, each the kind its timer is stored
-under, its offset from the round's moment, its label and a few marks, which name no module, and
-`RoundJobs.arm_leads` arms each under the id, moment, name and key every round's timer has, the
-clean-up's moment being the one figure `clean_up_moment` gives. A module builds its leads, and its
-own reads of the same moments (its recovery, its amendment's rules, its test-mode steps), from one
-function of its own, so its catch-up and core's arming cannot drift apart. `arm_leads` only arms,
-judging a lead armed while ahead against the `now` it is handed ("The time is always passed in");
-`run_lead_now` runs at once a lead whose moment has passed. Which leads are run at once, and which
-core drops where test mode leaves them to `/test-mode advance`, are marks on a lead, never a check
-of its kind, and core's rule of when test mode leaves one (`results_left_to_advance`) is core's own.
-Results answers its submission as a lead for every round, whatever its switch (the core
-specification's [COR-CNF-036]), since it is the round's one way off Not run.
-Only three changes arm leads: a season's approval, the amendment of a round (`round_amend_change`),
-and the re-arming of a round, a change of its own (`round_rearm_change`, `season.round.rearm`)
-built from the amendment's steps. The bot asks a re-arming after a refused cancellation, and a
+*Rejected:* one pass across every module that puts the missed events of all of them in the order
+they fell due, which would need core to read each module's due moments and to interleave modules
+that no rule orders against one another (the core specification's [COR-RST-007] orders no module's
+recovery against another's), and would put a module's rule in core. Each module catches up its own
+in its turn, and the order a rule gives holds within the module, as [STW-RST-001]'s does for
+stewarding. *Rejected:* declaring for each kind of job whether a missed one runs late or is skipped,
+for the sweep to apply, which puts a module's rule in core.
+
+The handler judges lateness since the scheduler does not, and a job caught up by the sweep and the
+same job fired late take that one judgement. A skip that needs no record is the change, or its step,
+found no longer due and dropped, as any change the bot asks is when its work is not due (the host's
+log says so, and the log channel too where the check gave the verdict a line).
+
+### The scheduler
+
+- [ARC-TIM-004] Jobs shall be armed, found and removed only through the framework's scheduler.
+  *Held by:* `test_architecture_rules.py::test_nothing_reaches_past_the_scheduler_service`.
+  - [ARC-TIM-005] The scheduler alone shall import APScheduler, and shall name no round, module or
+    kind of job.
+    *Held by:* `test_architecture_rules.py::test_nothing_but_the_scheduler_imports_apscheduler`;
+    `test_scheduler_generic_calls.py::test_the_scheduler_names_no_round_module_or_kind_of_job`.
+  - [ARC-TIM-006] Every job shall be armed with no lateness limit.
+    *Held by:* `test_architecture_rules.py::test_no_job_is_armed_with_a_lateness_limit`.
+  - [ARC-TIM-007] A job shall be named from its kind and its subject, so that arming it again
+    replaces it.
+    *Held by:* for one-off timers,
+    `test_scheduler_one_off.py::test_a_one_off_timer_armed_again_for_the_same_key_replaces_the_earlier`;
+    for the rest,
+    `test_scheduler_generic_calls.py::test_a_generic_call_arms_one_job_under_the_id_kind_and_key_handed`.
+- [ARC-TIM-008] A module shall answer what it wants of a round's timed work as `RoundLead` records,
+  and core's `RoundJobs` shall arm them.
+  *Held by:* none.
+  - [ARC-TIM-009] A module shall build its leads and its own reads of the same moments from one
+    function.
+    *Held by:* none.
+  - [ARC-TIM-010] Core shall name no kind of a round's timer, and none of a module's windows.
+    *Held by:* for the kinds,
+    `test_architecture_rules.py::test_core_names_no_kind_of_a_round_s_timer`.
+  - [ARC-TIM-011] Only a season's approval, a round's amendment and a round's re-arming shall arm
+    leads.
+    *Held by:* none.
+- [ARC-TIM-012] A standing job shall be armed and removed by its own module: a sweep as an interval
+  job, a daily one as a cron job that follows the module's switch.
+  *Held by:* none.
+
+A round's job is named from the round and the event (the `_round_job_suffix` docstring in core's
+round jobs), so arming it again does not add a second. The scheduler holds the timers, the job store
+and the one callable every job names, and arms a job at the id, kind and moment it is handed
+(`arm_at`, `run_now`, `arm_daily`, `arm_every`), lists the jobs it holds (`jobs`) and removes one
+(`remove`). With APScheduler imported there alone, the library's conventions hold for every job. A
+round's timed work is armed by core's round jobs (`RoundJobs`), through those calls, and `RoundJobs`
+is handed to the services that arm or cancel a round's jobs by the builder, a module's wiring or a
+cog. A `RoundLead` is the kind its timer is stored under, its offset from the round's moment, its
+label and a few marks, which name no module, and `RoundJobs.arm_leads` arms each under the id,
+moment, name and key every round's timer has, the clean-up's moment being the one figure
+`clean_up_moment` gives. A module's own reads of the same moments are its recovery, its amendment's
+rules and its test-mode steps: built from one function with its leads, its catch-up and core's
+arming cannot drift apart. `arm_leads` only arms, judging a lead armed while ahead against the `now`
+it is handed; `run_lead_now` runs at once a lead whose moment has passed. Which leads are run at
+once, and which core drops where test mode leaves them to `/test-mode advance`, are marks on a lead,
+never a check of its kind, and core's rule of when test mode leaves one (`results_left_to_advance`)
+is core's own. Results answers its submission as a lead for every round, whatever its switch (the
+core specification's [COR-CNF-036]), since it is the round's one way off Not run. The re-arming of a
+round is a change of its own (`round_rearm_change`, `season.round.rearm`), built from the steps of
+the amendment (`round_amend_change`). The bot asks a re-arming after a refused cancellation, and a
 league manager's `/round rearm` asks one for a round; for a division, or for a league admin's
-`/season rearm`, `season.rounds.rearm` asks one for each round owing work, arming no lead itself.
-A re-arming asked by command judges its scope from the round when it runs, and takes the round's
+`/season rearm`, `season.rounds.rearm` asks one for each round owing work, arming no lead itself. A
+re-arming asked by command judges its scope from the round when it runs, and takes the round's
 standing jobs down before it arms. The arming step the amendment and the re-arming share runs at
 once the lead marked so of a round still to be run whose moment has passed, save under test mode.
-Every path arms through these calls. **Core names no kind of a round's timer:**
-each module signs its kinds up with `RoundJobs` at build, each with the phase `/test-mode advance`
-numbers it by, and `RoundJobs` knows a job is a round's, and which phase it is, by that register
-alone. Results signs its kind up with no advance phase, since the advance reads its phase from the
-round's state. A restart arms nothing, the job store keeping the jobs and the start-up sweep
-catching up those missed (above), and neither does test mode, whose advance brings forward work
-already armed or found due in the database. A round's next-day clean-ups, which its weather and its
-attendance arming both owe, are leads of their modules, armed with the rest. **In the amendment and
-the re-arming of a round still to be run, whether a module's work is armed, and with what, is that
-module's answer through `round_armed`**: each module hands back its steps and the leads it owes,
-less any phase it draws at once, and the arming step arms what each hands back, so that core holds
-no module's rule about which jobs a moved round still to be run owes. What a module keeps from its
-part of the amendment's judgement, its own windows included, core stores as it is given and hands
-the merged record back to every module, each reading only its own, reading it for none itself: core
-names no module's windows. The re-arming of a round raced, or ended cancelled because every session
-was entered as not held, arms the clean-up leads alone: core asks the modules for their leads and
-arms those marked as clean-ups, and a module that is off answers no clean-up, so core reads no
-module's switch and no module's window.
+Every path arms through these calls. Each module signs its kinds up with `RoundJobs` at build, each
+with the phase `/test-mode advance` numbers it by, and `RoundJobs` knows a job is a round's, and
+which phase it is, by that register alone. Results signs its kind up with no advance phase, since
+the advance reads its phase from the round's state. A restart arms nothing, the job store keeping
+the jobs and the start-up sweep catching up those missed, and neither does test mode, whose advance
+brings forward work already armed or found due in the database. A round's next-day clean-ups, which
+its weather and its attendance arming both owe, are leads of their modules, armed with the rest. In
+the amendment and the re-arming of a round still to be run, whether a module's work is armed, and
+with what, is that module's answer through `round_armed`: each module hands back its steps and the
+leads it owes, less any phase it draws at once, and the arming step arms what each hands back, so
+that core holds no module's rule about which jobs a moved round still to be run owes. What a module
+keeps from its part of the amendment's judgement, its own windows included, core stores as it is
+given and hands the merged record back to every module, each reading only its own, reading it for
+none itself. The re-arming of a round raced, or ended cancelled because every session was entered as
+not held, arms the clean-up leads alone: core asks the modules for their leads and arms those marked
+as clean-ups, and a module that is off answers no clean-up, so core reads no module's switch and no
+module's window.
 
-**A standing sweep is an interval job that re-reads its rows each time it runs.** It is the shape
-where work is not yet due while other work is in hand and must be looked at again later, as
-results' sweep that undoes an abandoned amendment is. Its module arms it at start-up, replacing
-itself, through the scheduler's `arm_every`, with a function of its own, and it is armed with no
-lateness limit.
+A standing sweep is an interval job that re-reads its rows each time it runs. It is the shape where
+work is not yet due while other work is in hand and must be looked at again later, as results' sweep
+that undoes an abandoned amendment is. Its module arms it at start-up, replacing itself, through the
+scheduler's `arm_every`, with a function of its own, and it is armed with no lateness limit.
 
-**A standing job at a time of day is a cron job its module arms and disarms with its switch.** It
-is the shape of a refresh that is not tied to any round, as the image module's daily portrait
-refresh is: armed at start-up where its module is on and at the moment the module is switched
-on, and removed when the module is switched off, by functions of its module's through the
-scheduler's `arm_daily` and `remove`. When the bot is packed, the job survives because the module's
-subscriber of `bot_packed` hands back its id, and the pack keeps the ids every part hands back, so
-that core names no module's job. It is armed with no lateness limit, so the
-scheduler never skips or runs it on its own account, and its handler judges a run missed for
-itself, against the moment the job was due and the `now` it is handed, and skips it, as the core
-specification's "When the bot stops" has it.
+A standing job at a time of day is the shape of a refresh that is not tied to any round, as the
+image module's daily portrait refresh is: armed at start-up where its module is on and at the moment
+the module is switched on, and removed when the module is switched off, by functions of its module's
+through the scheduler's `arm_daily` and `remove`. When the bot is packed, the job survives because
+the module's subscriber of `bot_packed` hands back its id, and the pack keeps the ids every part
+hands back, so that core names no module's job. It is armed with no lateness limit, so the scheduler
+never skips or runs it on its own account, and its handler judges a run missed for itself, against
+the moment the job was due and the `now` it is handed, and skips it, as the core specification's
+"When the bot stops" has it.
 
-**A delay is a one-off timer that asks a change.** The queue holds no delay of its own. Where
-something must happen a set time after a job (a season review's, a correction's or an
-amendment's five minutes running out, a signup left unanswered for a day, a held signup channel's
-24 hours, the review channel's lock warning taken down after eight seconds), a job of its own,
-after the one whose record saved the row the timer is keyed to, arms a one-off timer through the
-scheduler (`SchedulerService.arm_once`, named from its kind and its row, so that arming it
-again replaces it). It is armed with no lateness limit, so one missed while the bot was down fires
-when it starts. The builder, or the module's wiring it calls, registers each kind's callback before
-the scheduler starts (`register_timer`). When the timer fires, its callback reads the row again and
-asks its change of the queue, as the bot's, or asks nothing where the work is no longer due; a
-callback that raises goes to the failure path of scheduled jobs, the job runner (see "Errors and
-failures").
+### A delay
 
-Which lane a timer's change runs on is the core specification's ([COR-QUE-020],
-where a conversation's own timers run on its lane); the callback asks its change as any request is
-asked, and the change type gives the lane from the payload (`ChangeType.lane`).
+- [ARC-TIM-013] A delay shall be a one-off timer that asks a change, its callback registered before
+  the scheduler starts.
+  *Held by:* `test_entry_point.py::test_every_kind_is_registered_before_the_scheduler_starts`.
+  - [ARC-TIM-014] A timer shall be disarmed by a job after the save that ended its work, never
+    inside that save.
+    *Held by:* none.
+  - [ARC-TIM-015] The change it asks shall judge its module's switch in its own check, the deletion
+    of a held signup channel alone excepted.
+    *Held by:* for signup, `test_wizard_changes.py::test_expiry_is_not_due_while_signup_is_off`,
+    `test_wizard_changes.py::test_a_held_channel_is_deleted_while_signup_is_off`; for the rest,
+    none.
+- [ARC-TIM-016] A lapse shall be held in memory only where it changes nothing but the record of its
+  own abandonment.
+  *Held by:* none.
 
-**A timer is disarmed by a job after the save that made its work no longer due, never inside that
-save.** Disarming reaches the scheduler, which is not the database, so a save that disarmed inside
-itself and then rolled back would leave the work owed with no timer to wake it. The change's own job
-after the save disarms (`disarm_timers`), and a timer that still fires after a failed disarm asks a
-change whose check finds the work no longer due ("The database says when something is due"). Where a
-timer must outlive the change that disarms the others (a held channel's deletion, armed by the job
-that closes the conversation), the disarm names the timers it takes and leaves that one. *Rejected:*
-disarming in the save, which lets a rolled-back save lose a timer.
+The queue holds no delay of its own. Where something must happen a set time after a job (a season
+review's, a correction's or an amendment's five minutes running out, a signup left unanswered for a
+day, a held signup channel's 24 hours, the review channel's lock warning taken down after eight
+seconds), a job of its own, after the one whose record saved the row the timer is keyed to, arms a
+one-off timer through the scheduler (`SchedulerService.arm_once`, named from its kind and its row,
+so that arming it again replaces it). It is armed with no lateness limit, so one missed while the
+bot was down fires when it starts. The builder, or the module's wiring it calls, registers each
+kind's callback (`register_timer`). When the timer fires, its callback reads the row again and asks
+its change of the queue, as the bot's, or asks nothing where the work is no longer due; a callback
+that raises goes to the failure path of scheduled jobs, the job runner [ARC-ERR-004].
 
-**The change a timer asks is not due while its module is off, judged in the change's check.** The
-switch is read where the work is judged, so that a timer left standing from before the switch-off,
-or one a start-up step asks, does nothing and the host's log says so. A stated exception is work the
-module announced while on and which nothing could arm again later: a held signup channel's 24 hours,
-whose deletion runs while the module is off, as the signup specification says
-[SGN-MOD-028] (the docstring of the deletion's change names it, and a test pins it). The
-start-up sweep honours the same exception: a module marks such a step with `runs_while_off`
+Which lane a timer's change runs on is the core specification's ([COR-QUE-020], where a
+conversation's own timers run on its lane); the callback asks its change as any request is asked,
+and the change type gives the lane from the payload (`ChangeType.lane`).
+
+Disarming reaches the scheduler, which is not the database, so a save that disarmed inside itself
+and then rolled back would leave the work owed with no timer to wake it. The change's own job after
+the save disarms (`disarm_timers`), and a timer that still fires after a failed disarm asks a change
+whose check finds the work no longer due [ARC-TIM-001]. Where a timer must outlive the change that
+disarms the others (a held channel's deletion, armed by the job that closes the conversation), the
+disarm names the timers it takes and leaves that one. *Rejected:* disarming in the save, which lets
+a rolled-back save lose a timer.
+
+The switch is read where the work is judged, so that a timer left standing from before the
+switch-off, or one a start-up step asks, does nothing and the host's log says so. The exception is
+work the module announced while on and which nothing could arm again later: a held signup channel's
+24 hours, whose deletion runs while the module is off, as the signup specification says
+[SGN-MOD-028] (the docstring of the deletion's change names it, and a test pins it). The start-up
+sweep honours the same exception: a module marks such a step with `runs_while_off`
 (`framework/utils/hooks.py`), and the sweep runs it whatever the module's switch says, posting
-nothing. A module's step runs while the module is off only where it finishes work the module
-announced while on, as signup's catch-up of the holds past `held_until` does; a step that ends,
-expires or releases a conversation is never so marked, and the module's other steps are passed over.
+nothing. Signup's catch-up of the holds past `held_until` is such a step; one that ends, expires or
+releases a conversation is never so marked, and the module's other steps are passed over.
 
-**A confirmation's lapse that changes nothing but the record of its own abandonment may be held in
-memory, and a restart drops it unrecorded, save for a private confirmation on `OneShotView`.**
-Where a lapse writes nothing a restart would need (signup's pending reason awaiting a typed
-answer), a timer in memory is enough: the lapse is not a change on
-the queue, and what the restart drops is the abandoned request, which the member asks again. A
-`OneShotView` notes itself open on the queue, so that the next start records its lapse
-(`framework.md`, "Posting to Discord"). A lapse that changes a record a league relies on is a
-one-off timer that asks a change, as above.
+A lapse held in memory is dropped unrecorded by a restart, save for a private confirmation on
+`OneShotView`. Where a lapse writes nothing a restart would need (signup's pending reason awaiting a
+typed answer), a timer in memory is enough: the lapse is not a change on the queue, and what the
+restart drops is the abandoned request, which the member asks again. A `OneShotView` notes itself
+open on the queue, so that the next start records its lapse (`framework.md`, "Posting to Discord").
+A lapse that changes a record a league relies on is a one-off timer that asks a change
+[ARC-TIM-013].
 
-**Start-up runs once, in one function.** discord.py can report the bot as "ready" more than once in
-a single run, after a network drop, so start-up work does not belong in the handler for that event.
-Steps 1 to 4 run in the entry point, before the bot connects; steps 5 to 7 are one function,
-`start_up`, which the handler awaits and which runs once per process. Start-up:
+### Start-up
+
+- [ARC-TIM-017] Start-up shall run once in a process, in the seven steps listed beneath.
+  *Held by:* `test_start_up.py::test_start_up_runs_once_on_a_second_ready`;
+  `test_entry_point.py::test_the_builder_orders_the_start_up_steps`.
+  - [ARC-TIM-018] Settings shall be read once, in the entry point, never on import. A module's own
+    host setting is read when it is used.
+    *Held by:* for the import,
+    `test_suite_needs_no_dotenv.py::test_the_entry_point_imports_with_no_dotenv_and_no_token`.
+  - [ARC-TIM-019] No command that changes something, or that must read what the catch-up leaves,
+    shall act before the catch-up has ended: the queue holds it, or it wears `after_the_catch_up`
+    [COR-RST-021].
+    *Held by:* for the wait,
+    `test_start_up.py::test_the_sweep_s_off_queue_commands_wait_for_the_catch_up`; for the rest,
+    none.
+
+discord.py can report the bot as "ready" more than once in a single run, after a network drop, so
+start-up work does not belong in the handler for that event. Steps 1 to 4 run in the entry point,
+before the bot connects; steps 5 to 7 are one function, `start_up`, which the handler awaits and
+which runs once per process. Start-up:
 
 1. reads the settings (the token, the database's path and the job store's, an unset job store
-   resolved beside the database) once, in the entry point, from the environment and the `.env` file,
-   rather than on import. A module's own host setting (`INKSCAPE`, for the rasteriser) stays the
-   module's, read when it is used and never on import; the entry point's `.env` load is what
-   supplies it;
+   resolved beside the database) from the environment and the `.env` file. A module's own host
+   setting (`INKSCAPE`, for the rasteriser) stays the module's; the entry point's `.env` load is
+   what supplies it;
 2. swaps in a saved state waiting to be restored, before anything opens the database or the job
-   store (the core specification's [COR-SAV-010, COR-SAV-013]). Where the swap abandons a
-   restore, whose two files were not both there and readable, the entry point hands the start-up a
-   line saying so, which `start_up` posts to the log channel once, before its first step, the
-   wording being core's and the framework importing nothing of it;
+   store (the core specification's [COR-SAV-010, COR-SAV-013]). Where the swap abandons a restore,
+   whose two files were not both there and readable, the entry point hands the start-up a line
+   saying so, which `start_up` posts to the log channel once, before its first step, the wording
+   being core's and the framework importing nothing of it;
 3. applies the migrations, before connecting to Discord;
 4. runs the builder: the services, the cogs, the hooks and the kinds of timed job;
-5. runs the start-up sweep once, when Discord first connects. The queue has been held since before the
-   connection (`ChangeQueue.hold`), so every other change, whether a member or a Discord event asks for
-   it, waits, a member's interaction deferred meanwhile, until the sweep has asked its own
-   (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if already lifted), so
-   none overtakes a recovery asked for a missed event;
+5. runs the start-up sweep once, when Discord first connects. The queue has been held since before
+   the connection (`ChangeQueue.hold`), so every other change, whether a member or a Discord event
+   asks for it, waits, a member's interaction deferred meanwhile, until the sweep has asked its own
+   (`ChangeQueue.sweeping`, whose exit, or `release`, lifts the hold, harmlessly if already lifted),
+   so none overtakes a recovery asked for a missed event;
 6. starts the queue, which carries on with any change a stop cut off, leaves a job that was stopped
    on a failure stopped, to be cleared by Retry, or by Discard where the job may be discarded, and
    posts again any stop notice that never landed;
 7. only then lets scheduled jobs run.
 
 The retry loop for undelivered log lines is not one of these steps: it starts from
-`LeagueBot.setup_hook`, once per run at login (under "Errors and failures", the item on Discord
-events). Its `before_loop` waits for the bot to be ready, so it may run beside the sweep, which is
-safe because it delivers only log lines already owed, with its own lines about them, and asks for
-no change.
+`LeagueBot.setup_hook`, once per run at login [ARC-LAY-038]. Its `before_loop` waits for the bot to
+be ready, so it may run beside the sweep, which is safe because it delivers only log lines already
+owed, with its own lines about them, and asks for no change.
 
 Tests can then run the whole start-up in order, instead of checking its order by searching the
 source code.
 
-**The sweep, the framework's, is core's own steps, then each enabled module's turn.** It runs the
-steps core signed up for the bot starting, one at a time, then turns to each module in the order the
-builder named them and reads its switch (`ModuleService.is_enabled`). A disabled module is passed
-over, with a line in the host's log, save for a step it marks `runs_while_off`, which runs all the
-same; an enabled module's turn runs its own start-up steps, one at a time, in the order its wiring
-gives. A timed event that was missed is caught up in its module's turn, by the handler its module
-provides for the kind of job, so a job run on time and one caught up take one path; a module's
-start-up work that is no missed event (a review posted again, an interrupted submission reopened,
-the hub's panel posted again, as the core specification's [COR-RST-008, COR-RST-012] lists) is a
-step of
-the same turn. A change a step makes is asked of the queue, like any other. Each step is kept
-separate, as are each switch read, each module's list of steps and the queue's start: one that fails
-is logged with its traceback and reported to the log channel in one line, naming the rounds it
-failed for where the error carries them (`RoundsFailed`, `framework/models/recovery.py`), so that
-the framework names no module's error type; the rest carry on. A step holds no module's rule: the
-step for putting a round's review back, which results' wiring offers, calls the results service that
-decides it, and that decision is asked of the queue as a change like any other.
+### The sweep
 
-**The sweep only delegates.** The framework holds the order of the turns and nothing of what happens
-in one: it does not read a module's due moments, interleave one module's events with another's or
-decide what becomes of a missed one. Each module writes the handler for every kind of timed job it
-has, signed up by the builder, or the module's wiring it calls, with the kind as it registers the
-kind with the scheduler, and its start-up steps, offered by its wiring. The handler holds
-its module's logic, what becomes of a missed event included; neither the entry point nor a module's
-wiring holds the module's rules in it. What an earlier step changed is seen by a later one's change
-when the queue runs it, not by the later step.
+- [ARC-TIM-020] The sweep shall run core's steps, then each enabled module's in turn, one failure
+  stopping none of the rest.
+  *Held by:*
+  `test_start_up.py::test_the_sweep_runs_core_s_steps_then_each_enabled_module_s_in_turn`,
+  `test_start_up.py::test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_carry_on`.
+  - [ARC-TIM-021] It shall hold no module's rule, and a step shall make a change only by asking it
+    of the queue.
+    *Held by:* none.
+  - [ARC-TIM-022] A step that recovers several rounds shall go through every one, and raise once at
+    the end, naming each that failed.
+    *Held by:*
+    `test_bot_phase_recovery.py::test_one_round_failing_its_recovery_stops_none_of_the_others`,
+    `test_bot_check_in_call_recovery.py::test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is`,
+    `test_recover_submission_channels.py::test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are`,
+    for the steps there are.
+  - [ARC-TIM-023] A step shall run while its module is off only where it finishes work the module
+    announced while on.
+    *Held by:* none.
+  - [ARC-TIM-024] A change cut off by a stop shall be finished by the queue, not by the sweep.
+    *Held by:*
+    `test_change_queue.py::test_a_change_cut_off_by_a_stop_carries_on_from_the_first_step_not_done`.
 
-**A change cut off by a stop is the queue's to finish,** not the sweep's (see "How a change is
-carried out"). Approving a season, for example, is one change: its lineups, calendars and sheets
-are its later steps, and a restart carries on with them.
+The sweep, the framework's, runs the steps core signed up for the bot starting, one at a time, then
+turns to each module in the order the builder named them and reads its switch
+(`ModuleService.is_enabled`). A disabled module is passed over, with a line in the host's log, save
+for a step it marks `runs_while_off`, which runs all the same; an enabled module's turn runs its own
+start-up steps, one at a time, in the order its wiring gives. A timed event that was missed is
+caught up in its module's turn; a module's start-up work that is no missed event (a review posted
+again, an interrupted submission reopened, the hub's panel posted again, as the core specification's
+[COR-RST-008, COR-RST-012] lists) is a step of the same turn. Each step is kept separate, as are
+each switch read, each module's list of steps and the queue's start: one that fails is logged with
+its traceback and reported to the log channel in one line, naming the rounds it failed for where the
+error carries them (`RoundsFailed`, `framework/models/recovery.py`), so that the framework names no
+module's error type; the rest carry on. The step for putting a round's review back, which results'
+wiring offers, calls the results service that decides it, and that decision is asked of the queue as
+a change like any other.
+
+The framework holds the order of the turns and nothing of what happens in one: it does not read a
+module's due moments, interleave one module's events with another's or decide what becomes of a
+missed one. Each module writes the handler for every kind of timed job it has, signed up by the
+builder, or the module's wiring it calls, with the kind as it registers the kind with the scheduler,
+and its start-up steps, offered by its wiring. The handler holds its module's logic, what becomes of
+a missed event included; neither the entry point nor a module's wiring holds the module's rules in
+it. What an earlier step changed is seen by a later one's change when the queue runs it, not by the
+later step.
+
+Approving a season, for example, is one change: its lineups, calendars and sheets are its later
+steps, and a restart carries on with them.
 
 *Rejected:* a separate record of work still owed after a save, beside the queue, as two mechanisms
 that would have to agree.
 
-**Background work is started through one helper** that keeps hold of it. Python only keeps a weak
-hold on a task nobody stores (asyncio's documentation says so), so such a task can vanish part-way,
-and its failure goes unseen.
+### Background and slow work
 
-**Nothing blocks the bot.** Slow work (drawing a graphic, checking the templates, reading a large
-file) runs off the bot's main loop, so commands and buttons keep being answered while it runs.
+- [ARC-TIM-025] Work started in the background and not waited for shall be started through the one
+  helper, which keeps hold of it and reports its failure. The change queue holds its own workers.
+  *Held by:* in part: `test_architecture_rules.py::test_no_background_task_is_started_and_dropped`,
+  for a task nobody keeps; `test_background.py::test_a_task_that_raises_is_logged_and_reported`.
+- [ARC-TIM-026] Slow work shall run off the bot's loop.
+  *Held by:* for image, `test_image_sweeps_off_the_loop.py`; for the rest, none.
 
-**The time is always passed in.** A service that needs the current time takes a `now` argument, and
-every time inside the bot is in UTC. The change queue's clock (`ChangeQueue.now`) is the bot's
-clock: whatever hands a service its `now`, a cog, a change type, the start-up sweep or the queue as
-it hands each job the time it starts (`framework.md`, "The clock"), reads it there, so that a test
-moving it moves every reading. A stored time is written from the `now` handed in, never by SQLite's
-`datetime('now')`, and in one form, ISO 8601 with its UTC offset, a round's moment included, so
-that no reader handles a naive time and no equality test of a naive time with an aware one, which
-Python answers as unequal without an error, can arise. *Rejected:* keeping a round's moment without
-an offset and making it aware where it is read, which leaves every reader to remember the
-conversion. How tests treat `now` is CLAUDE.md's.
+Python only keeps a weak hold on a task nobody stores (asyncio's documentation says so), so such a
+task can vanish part-way, and its failure goes unseen.
+
+Slow work is drawing a graphic, checking the templates or reading a large file. Off the bot's main
+loop, it lets commands and buttons keep being answered while it runs.
+
+### The clock
+
+- [ARC-TIM-027] A service shall take the time as `now`, and shall not read the clock.
+  *Held by:* `test_architecture_rules.py::test_no_service_reads_the_wall_clock`.
+  - [ARC-TIM-028] Whatever hands a service its `now` shall read the change queue's clock, which is
+    the bot's.
+    *Held by:* none.
+  - [ARC-TIM-029] Every time inside the bot shall be in UTC, and be stored from that `now` in ISO
+    8601 with its offset, never by SQLite's clock.
+    *Held by:* for SQLite's clock,
+    `test_architecture_rules.py::test_no_statement_reads_sqlites_clock`,
+    `test_schema_rules.py::test_no_column_defaults_to_sqlites_clock`; for UTC, in part,
+    `test_no_naive_utc_timestamps.py::test_src_never_calls_utcnow`.
+
+What hands a service its `now` is a cog, a change type, the start-up sweep, or the queue as it hands
+each job the time it starts (`framework.md`, "The clock"). As each reads the change queue's clock
+(`ChangeQueue.now`), a test moving it moves every reading. A stored time has one form, a round's
+moment included, so that no reader handles a naive time and no equality test of a naive time with an
+aware one, which Python answers as unequal without an error, can arise. *Rejected:* keeping a
+round's moment without an offset and making it aware where it is read, which leaves every reader to
+remember the conversion. How tests treat `now` is CLAUDE.md's.
 
 ---
 
