@@ -91,7 +91,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import SIGNUP_ANSWER, parse_nationality
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, refusal_line
-from leaguebot.utils.messages import as_written, chunk_message
+from leaguebot.utils.messages import as_written
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import (
@@ -1192,11 +1192,11 @@ async def post_review_panel(
 ) -> int | None:
     """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
     message, the one carrying the buttons, or None where there was no signup to post. The panel runs
-    as long as the driver's answers do, so it is divided through `chunk_message` into messages
-    Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
-    the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
-    the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
-    next try removes them before it posts the panel again (`standing_posts.remove_kept`).
+    as long as the driver's answers do, so it is posted as several messages where it is too long for
+    one, the Approve / Request Changes / Reject buttons *view* gives on the last (#459,
+    [ARC-PST-020]). Raises `StepFailedOnDiscord` where Discord refuses one, those already sent
+    being taken down, and any Discord would not delete noted on the failure for the job to keep, so
+    that its next try removes them before it posts the panel again [ARC-PST-022].
 
     The panel notifies the driver whose signup it is and nobody else, a fake driver's panel
     nobody at all. It quotes the driver's free-text answers and a picked teammate's name, any of
@@ -1213,29 +1213,16 @@ async def post_review_panel(
     async with get_connection(db_path) as db:
         track_map = await track_service.get_track_name_map(db)
     fake = await drivers.fake_driver_name(user_id) is not None
-    parts = chunk_message(
-        WizardService._format_review_panel(
-            record, slot_labels, track_name_map=track_map, fake=fake,
-        )
+    text = WizardService._format_review_panel(
+        record, slot_labels, track_name_map=track_map, fake=fake,
     )
     mentions = discord.AllowedMentions(
         everyone=False, roles=False, users=[] if fake else [discord.Object(id=int(user_id))],
     )
-    sent: list[int] = []
-    for number, part in enumerate(parts, start=1):
-        try:
-            sent.append(await post(
-                channel, part, view=view() if number == len(parts) else None,
-                mentions=mentions,
-                refused=f"the review panel could not be posted in channel {channel.id}",
-            ))
-        except StepFailedOnDiscord as refusal:
-            if sent:
-                raise StepFailedOnDiscord(
-                    refusal.reason, result={"new": sent, "channel_id": channel.id},
-                ) from refusal.__cause__
-            raise
-    return sent[-1]
+    return await post(
+        channel, text, view=view(), mentions=mentions,
+        refused=f"the review panel could not be posted in channel {channel.id}",
+    )
 
 
 def correction_lapse_line(

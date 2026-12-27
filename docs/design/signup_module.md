@@ -636,11 +636,12 @@ leave):
 | `lapse`, `post_panel` | `signup.correction.lapse` | a correction nobody can choose, or no panel | `test_the_lapse_itself_cannot_be_discarded`, `test_a_lapse_s_panel_cannot_be_discarded_and_a_retry_records_the_lapse` |
 
 **What they post is bounded by construction** [ARC-PST-016]. The review panel runs as long as the
-driver's answers do, so `post_review_panel` divides it through `chunk_message` into messages Discord
-takes, the buttons on the last; a try Discord refuses part-way keeps the ids of the parts sent, for
-the next try to remove before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
-`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes those
-parts on a best effort and completes, so the undiscardable job never sticks
+driver's answers do, so the bot-owned channel handler divides it into messages Discord takes
+[ARC-PST-020], the buttons on the last; where Discord refuses one, those already sent come down at
+once [ARC-PST-022], and the job keeps only what could not be deleted, for the next try to remove
+before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
+`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes any still
+standing on a best effort and completes, so the undiscardable job never sticks
 (`test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears`). A refusal quotes at most
 `_QUOTED_AT_MOST` characters of what the driver typed
 (`test_a_long_wrong_answer_is_refused_in_one_message`).
@@ -740,7 +741,7 @@ job.
 |---|---|---|---|---|
 | the information message with its Sign Up button | standing post | the signup channel | `post_standing_message`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
-| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
+| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a message of a failed panel that could not be taken down is kept by the job for a retry, the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id`, and the latest correction choices by `correction_choices_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
 **A signup's buttons and menus are taken down by edits, in four jobs, and none of them stops its
