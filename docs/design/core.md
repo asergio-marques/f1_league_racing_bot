@@ -765,7 +765,7 @@ files; this section says what core posts through them.
 | A division's lineup | standing post | `divisions.lineup_channel_id` | `lineup_posting.lineup_step` → `LineupPoster.refresh_lineup` | `divisions.lineup_message_id` with `lineup_message_channel_id`, saved in the job's `record` |
 | A division's calendar | standing post | `divisions.calendar_channel_id` | `calendar_post_service.calendar_steps` | `divisions.calendar_message_ids`, every message in order, with `calendar_message_channel_id`, saved in the job's `record` |
 | The hub's panel | standing post | `server_configs.hub_channel_id` | `hub_service.refresh_panel`, which edits in place or posts again where gone | `server_configs.hub_message_id`, saved in the job's `record` |
-| A season review's report, pictures and drawing notice | notice | the channel the review was run in | `season.review.post`'s jobs | the question's row (`season_review_prompts.report_message_ids`) |
+| A season review's report, pictures and drawing notice | notice | the channel the review was run in | `season.review.post`'s jobs | the question's row (`season_review_prompts.report_message_ids`), every message of each |
 | A season review's question | notice | as above | `post_question` | `season_review_prompts.message_id` |
 | A review's expiry or closing notice | notice | as above | `season.review.take_down`'s `post_expiry` | not kept |
 | The approval's batch notice | notice | the review's channel | `season.approve`'s `post_batch_notice` | its job's result, read by the job that deletes it |
@@ -786,6 +786,11 @@ the same words, where the save read the division's calendar as posted. A season 
 words its own for a discarded post alone, no command posting its calendar again. A textual calendar
 too long for one message stands in several: the deletion takes down every one, and a discard of it
 links each one left.
+
+**The season review hands each section and each picture's text to the handler whole.** One too long
+for one message is posted as several, and each job hands back every id in `new`. The question's row
+is keyed by the message that carries the button, the last of the question's; its earlier messages
+join `report_message_ids`, so that the take-down deletes them all.
 
 **Where a picture falls back to text** [COR-CAL-018, COR-LIN-016]: the lineup's in
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,

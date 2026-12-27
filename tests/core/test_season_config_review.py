@@ -861,7 +861,6 @@ async def test_a_disabled_modules_configuration_is_not_reported(monkeypatch):
     cog.bot.image_drawing.review_section.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason="#1117: the command divides its image section itself")
 async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch):
     """With the image module on, the review asked of the queue carries its outputs.
 

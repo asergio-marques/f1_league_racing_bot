@@ -506,12 +506,19 @@ def _remedies(faults: list[tuple[str, str, FaultSource]], review: str) -> str:
     return " ".join(sentences)
 
 
+def _ids(new: int | list[int]) -> list[int]:
+    """The message ids a job's `new` names, one or a list."""
+    return [int(each) for each in (new if isinstance(new, list) else [new])]
+
+
 def _posted_ids(ctx: OutcomeContext) -> list[int]:
-    """The ids of the pictures and report sections posted so far, in the order posted."""
+    """The ids of every message of the pictures and report sections posted so far, in the
+    order posted."""
     return [
-        int(view.result["new"])
+        message_id
         for view in ctx.steps
         if view.name in (DRAW_AND_POST, POST_REPORT) and view.result and "new" in view.result
+        for message_id in _ids(view.result["new"])
     ]
 
 
@@ -602,11 +609,11 @@ def season_review_post_change(
                 # Anything else raised is a fault in the bot, named by its kind: the exception's
                 # own words are in the host's log, above.
                 fault = describe_fault(exc)
-        message: discord.Message | None = None
+        messages: list[discord.Message] = []
         if drawn is not None:
             attachment = discord.File(str(drawn), filename=drawn.name)
             try:
-                [message] = await send_notice(
+                messages = await send_notice(
                     channel, PICTURE_HEADINGS.get(str(picture["kind"]), str(picture["name"])),
                     mentions=_NO_MENTIONS, file=attachment,
                 )
@@ -616,12 +623,10 @@ def season_review_post_change(
             finally:
                 attachment.close()
                 discard_drawn(drawn)
-        if message is None:
-            message = (await send_notice(
-                channel, str(picture["text"]), mentions=_NO_MENTIONS
-            ))[-1]
+        if not messages:
+            messages = await send_notice(channel, str(picture["text"]), mentions=_NO_MENTIONS)
         result: dict[str, Any] = {
-            "new": message.id, "channel_id": channel.id,
+            "new": [message.id for message in messages], "channel_id": channel.id,
             RESULT_NOTICES: list(notices), RESULT_DRAWN: str(picture["name"]),
         }
         # What the picture said when it was drawn is a line of this job, once, naming the picture:
@@ -663,10 +668,12 @@ def season_review_post_change(
     async def post_report(ctx: StepContext) -> StepResult:
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel = await _channel_of(ctx)
-        message = (await send_notice(
+        messages = await send_notice(
             channel, str(ctx.step_payload["text"]), mentions=_NO_MENTIONS
-        ))[-1]
-        return StepResult(result={"new": message.id, "channel_id": channel.id})
+        )
+        return StepResult(
+            result={"new": [message.id for message in messages], "channel_id": channel.id}
+        )
 
     @posts_in_a_job
     async def post_question(ctx: StepContext) -> StepResult:
@@ -677,14 +684,14 @@ def season_review_post_change(
             return StepResult(result={"dropped": True})
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel = await _channel_of(ctx)
-        message = (await send_notice(
+        messages = await send_notice(
             channel, str(ctx.payload["question"]), mentions=_NO_MENTIONS,
             view=approve_view(dict(ctx.payload)),
-        ))[-1]
+        )
         line = f"{ctx.named} | {ctx.payload['review']} | Review posted"
         return StepResult(
             result={
-                "new": message.id, "channel_id": channel.id,
+                "new": [message.id for message in messages], "channel_id": channel.id,
                 "posted_at": now().isoformat(),
             },
             lines=(line,),
@@ -694,17 +701,21 @@ def season_review_post_change(
         db: aiosqlite.Connection, ctx: StepContext, result: StepResult
     ) -> None:
         """The review's row, saved with the question's mark: every report id, and the evidence
-        the report was computed from. A question withheld has no row."""
+        the report was computed from. A question withheld has no row.
+
+        The row is keyed by the message that carries the button, the last of the question's;
+        any earlier message of the question is recorded with the report's."""
         if "new" not in (result.result or {}):
             return
+        *earlier, question_id = _ids(result.result["new"])
         await db.execute(
             "INSERT INTO season_review_prompts "
             "(message_id, season_id, channel_id, reviewer_id, review, report_message_ids, "
             "posted_at, evidence, verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                int(result.result["new"]), int(ctx.payload["season_id"]),
+                question_id, int(ctx.payload["season_id"]),
                 int(ctx.payload["channel_id"]), int(ctx.payload["reviewer_id"]),
-                str(ctx.payload["review"]), json.dumps(_posted_ids(ctx)),
+                str(ctx.payload["review"]), json.dumps([*_posted_ids(ctx), *earlier]),
                 result.result["posted_at"], json.dumps(ctx.payload.get("evidence")),
                 VERBS.get(str(ctx.payload.get("view", "approve")), "confirmed"),
             ),
@@ -722,7 +733,7 @@ def season_review_post_change(
             done_at = await step_done_at_on(db, ctx.change_id, POST_QUESTION)
         posted = done_at if done_at is not None else now()
         run_at = posted + REVIEW_WINDOW
-        scheduler.arm_once(TIMER, int(question["new"]), run_at)
+        scheduler.arm_once(TIMER, _ids(question["new"])[-1], run_at)
         return StepResult(result={"armed": run_at.isoformat()})
 
     async def describe_notice(ctx: StepContext) -> str:
