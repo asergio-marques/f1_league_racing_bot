@@ -815,6 +815,84 @@
   - [COR-ONG-017] A start left to "test-mode advance" [COR-TST-039] is marked as run by it, and not as having no timer.
 - [COR-ONG-018] A long report shall be sent in parts, none parting a round from its steps.
 
+## Ending a season
+
+### Pending completion
+- [COR-END-001] A season in any of the three ongoing states shall move to Pending completion as soon as every one of its divisions is finished or cancelled.
+  - [COR-END-002] One with a signup window open, or still placing drivers, shall first be wound down:
+    - [COR-END-003] its signup window is closed;
+    - [COR-END-004] every placement not yet committed is discarded; and
+    - [COR-END-005] every driver whose signup is unsettled, or whose placements were all uncommitted, returns to Not Signed Up, losing the driver role where they had it, their signup channel closed.
+  - [COR-END-006] The window closes first, then the placements are discarded and the season moved on in one save, and then each driver's channel is closed or role taken, each a job of its own.
+- [COR-END-008] It is the last moment a season's record may change. These may be done with the season and nothing else:
+  - [COR-END-009] the results of a round already final may be amended, with everything that follows from it [RES-AMD-001];
+  - [COR-END-010] the channels of a division may be set [COR-CHN-020];
+  - [COR-END-011] the timed work a finished round still owes may be armed again [COR-REA-004]; and
+  - [COR-END-012] the season may be completed.
+- [COR-END-013] Every other command that would act upon the season shall be refused, saying why. No module shall be switched off then [COR-MOD-007].
+- [COR-END-014] The final classification and the final attendance sheet shall be posted by completing the season and at no earlier moment, so that every correction made in Pending completion reaches them.
+
+### While a season's end is in hand
+- [COR-END-015] While a season's completion, cancellation or abort is waiting, being carried out or stopped, every request to end the season, to cancel or amend one of its rounds or divisions, to amend a round's results, or to arm timed work again shall be refused at once, naming the job and saying to press Retry or Discard on its notice if it has stopped.
+  - [COR-END-016] A module's specification says which of its own commands are refused with them [SGN-WIN-056].
+  - [COR-END-017] A cancellation or an amendment of a round, or a review, already in hand does not refuse the season's end: the queue carries it out first, and the end is judged when its turn comes.
+
+### Completing a season
+- [COR-END-018] "season complete" shall be a league admin's, and ask nothing first.
+- [COR-END-019] It shall be refused:
+  - [COR-END-020] in any stage but Pending completion, save that one whose every division is finished or cancelled is first moved there;
+  - [COR-END-021] while a round of the season has its results being amended, naming the round and its channel; and
+- [COR-END-023] It shall be carried out on the change queue, in this order:
+  - [COR-END-024] each division's final standings and final attendance sheet posted, as the modules' specifications have them, a cancelled division having none;
+  - [COR-END-025] each driver's division roles, team roles and driver role taken;
+  - [COR-END-026] the signup window closed, where one is open;
+  - [COR-END-027] under test mode, what the test season has standing taken down [COR-TST-012];
+  - [COR-END-028] in one save, a history entry recorded for every division each driver took part in, the driver pass run, test mode switched off, and the season marked completed;
+  - [COR-END-029] the "driver" and "signup" commands swapped back, where test mode was on [COR-TST-017];
+  - [COR-END-030] the channel closed of each signup the pass ended; and
+  - [COR-END-031] the saved state of test mode deleted [COR-SAV-007].
+- [COR-END-032] A job that fails shall stop the queue, a final posting among them. Nothing completes a season past a job that has not been cleared.
+  - [COR-END-033] One discarded shall be named in the outcome, with what puts it right, and the log line shall say that the completion was incomplete.
+  - [COR-END-034] Where the save was discarded nothing of the season's record is written. The outcome shall say so and invite the command again, which posts the final standings and sheets again.
+
+### The driver pass
+- [COR-END-036] The driver pass shall move every driver who is not at Not Signed Up there, ending any signup under way.
+- [COR-END-037] It shall then delete every driver at Not Signed Up whose former-driver flag is false, with their placements and history entries. Their signups stay with the season [SGN-DAT-001].
+- [COR-END-038] A driver whose flag is true shall be kept, and so shall every driver created by test mode, whatever its flag.
+
+### Cancelling a season
+- [COR-END-039] "season cancel" shall be a league admin's, and ask first [COR-PAN-015]. It is for a season that should not go on once its signup window has opened.
+- [COR-END-040] It shall be refused in Configuration and Waiting, which "season abort" ends, and in Pending completion, which "season complete" ends.
+- [COR-END-041] It shall be refused while any round of the season, in any division, is awaiting results, awaiting report verdicts or awaiting appeal verdicts, naming each such round and what it waits on.
+  - [COR-END-042] A round awaiting results with no session entered is cancelled by itself, or has every session entered as not held. One with some entered has the rest entered. One whose results are in is taken through its reports and appeals.
+- [COR-END-044] It shall be refused while a round of the season has its results being amended, naming the round and its channel.
+- [COR-END-045] These shall be judged when the command is given, and again as the cancellation is carried out.
+
+#### Before it is raced
+- [COR-END-046] One cancelled in Signups or Placements shall be deleted, exactly as an abort deletes one [COR-END-060]. The reply and the log channel shall say that it was cancelled, and each signup under way ends, its channel deleted 24 hours on.
+
+#### Once it is raced
+- [COR-END-047] It shall be carried out on the change queue, in this order:
+  - [COR-END-048] all its timed work removed;
+  - [COR-END-049] in one save, every placement not yet committed discarded, and every division not yet cancelled cancelled with each of its rounds that is not run;
+  - [COR-END-050] the cancellation told to each of those divisions [COR-CAN-025];
+  - [COR-END-051] the drivers' roles taken, the signup window closed, and what a test season has standing taken down, as a completion does; and
+  - [COR-END-052] in one save, a history entry recorded for every division each driver took part in, marked cancelled, the driver pass run, test mode switched off, and the season marked cancelled, what follows a completion's save following this one, save the last.
+- [COR-END-053] No result shall be lost by it: a final round keeps its place and its results.
+- [COR-END-054] The first save may not be discarded once the timed work is removed [COR-QUE-068]. One refused there cancels nothing, and has the timed work armed again [COR-REA-012].
+  - [COR-END-055] The removal shall fail before it removes any, so that a refusal leaves every round as it stood.
+  - [COR-END-056] Where the removal or the last save is discarded, the outcome shall say what was and was not cancelled, and invite the command again.
+- [COR-END-057] The saved state of test mode shall be kept.
+
+### Aborting a season
+- [COR-END-058] "season abort" shall be a league admin's, ask first [COR-PAN-015], and be refused in any stage but Configuration and Waiting. From the moment signups first open a season is cancelled instead.
+  - [COR-END-059] With no season active it shall say that there is none to abort.
+- [COR-END-060] It shall delete the season and every record belonging to it, its signups included. The season takes no number and leaves nothing in the archive, and nothing is posted to its divisions' channels.
+- [COR-END-061] It shall be carried out on the change queue: the signup window closed and what a test season has standing taken down; then, in one save, the driver pass run with no history recorded, test mode switched off and the season deleted; and then the commands swapped back, and each signup's channel closed or driver role taken.
+  - [COR-END-062] A driver created by test mode is kept, at Not Signed Up, with the history it earned in earlier seasons.
+  - [COR-END-063] The saved state of test mode shall be kept.
+  - [COR-END-064] Where the save is discarded nothing is aborted. The outcome shall say so and invite the command again.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
