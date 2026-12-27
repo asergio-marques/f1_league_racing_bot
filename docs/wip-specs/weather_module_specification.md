@@ -63,7 +63,7 @@
 - [WTH-CON-010] Invalidation notice - The post that tells a division that a round's forecasts were withdrawn because the round was amended. It is no forecast.
 - [WTH-CON-011] Cancellation note - The post that tells a division that no forecast, or no further forecast, is coming because a round, a division or a season was cancelled.
 - [WTH-CON-012] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
-- [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060].
+- [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061].
 
 ## Configuring the module
 

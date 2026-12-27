@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 #: The format that names no track. Every other format must name one and this one must not,
-#: which is the rule `/round add` applies (core specification [COR-RND-029]): its circuit
+#: which is the rule `/round add` applies (core specification [COR-RND-030]): its circuit
 #: is decided when the round is run.
 _TRACKLESS_FORMAT = RoundFormat.MYSTERY
 

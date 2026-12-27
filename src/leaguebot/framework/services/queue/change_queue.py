@@ -105,7 +105,7 @@ a line, where the presser may not use it or the notice's job no longer stops the
 
 **A job whose loss could stop a season from being started or completed, or would leave the league
 no way to put it right, cannot be discarded** (`Step.undiscardable`; the core specification's
-[COR-QUE-066]): the arming of a round's timed work, the opening of a round's
+[COR-QUE-067]): the arming of a round's timed work, the opening of a round's
 results submission, a cancellation's save once its timed work is removed, the closing jobs of a
 review, the signup jobs that settle a driver, and the like. Dropping one would leave a round that
 never runs or never ends, a driver nobody can settle, or records the bot would go on holding

@@ -7,7 +7,7 @@ submission channel in the interaction channel's category and record it (`create_
 the opening that pings the league managers' role (`post_opening`) and the first session's prompt
 (`post_prompt`). The channel's creation cannot be discarded: without it the round would never have
 its results submitted, so Discard on it is refused and only Retry clears it (core specification
-[COR-QUE-066],
+[COR-QUE-067],
 decision 12 of the slice). A round whose start falls while the queue is stopped stays not run, and
 so cancellable, until the stop clears and the queue reaches it (Q17).
 
@@ -611,7 +611,7 @@ async def test_a_round_whose_amendment_stopped_across_the_restart_moves_its_star
     amendment. Once the stopped change is retried the amendment runs first and moves round 3's
     start a day ahead, and the opening is dropped at its check, the start no longer passed: round 3
     stays not run, no channel is made and the queue does not stop (core specification
-    [COR-AMD-023])."""
+    [COR-AMD-024])."""
     from datetime import timedelta
 
     league = await _league(tmp_path)

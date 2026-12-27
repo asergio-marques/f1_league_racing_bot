@@ -117,7 +117,7 @@ def as_saved(rnd: Round, changes: dict[str, Any]) -> dict[str, Any]:
     """*changes* as the round will be saved with them: a round standing as a mystery round names
     no track, so one that holds a track and is asked none has it cleared.
 
-    A mystery round names no track (core specification [COR-RND-029]), so a round made one
+    A mystery round names no track (core specification [COR-RND-030]), so a round made one
     loses its circuit, and one still holding a track from old data loses it when it is moved.
     The clearing is derived here, once, from the round and the changes asked, and every judgement
     and the save take the changes through it (`judged_with_the_modules`, `round_amend_change`'s
@@ -152,7 +152,7 @@ def amendment_changes_nothing(standing: Mapping[str, Any], changes: Mapping[str,
     """Whether *changes* asks for nothing but the values *standing* already holds.
 
     `/round amend` given what stands changes nothing, and records that nothing was changed rather
-    than amending the round (the core specification's [COR-AMD-004]). The command
+    than amending the round (the core specification's [COR-AMD-005]). The command
     asks this before it opens a connection, from the round it has already read.
 
     Args:

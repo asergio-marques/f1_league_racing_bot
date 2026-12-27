@@ -669,7 +669,7 @@ async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_
 
 
 async def test_a_lineup_discord_refuses_stops_a_paste_and_once_discarded_is_named(tmp_path):
-    """#724 and the core specification's [COR-QUE-080, COR-QUE-083]: a post Discord refuses
+    """#724 and the core specification's [COR-QUE-081, COR-QUE-084]: a post Discord refuses
     stops the queue, and one a league admin discards is left unposted. The season is ongoing:
     Liam confirmed at Echo in Pro, and Golf in Am has a seat free; Discord refuses every
     post in Am's lineup channel (403 Missing Access). The league admin pastes Liam into Golf in

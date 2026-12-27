@@ -668,7 +668,7 @@ would make the file's write wait on a record of it.
   that message is still closed. *Rejected:* a save step after each post to write its id, which
   doubles the jobs a review numbers and stops on, for no gain. Where the post replaces an earlier message, deleting that message is a step of its own,
   after it, reading the old message's id, which the posting step saved beside the new one, so the
-  new post stands before the old one goes [COR-QUE-078]. Three windows remain. If the bot
+  new post stands before the old one goes [COR-QUE-079]. Three windows remain. If the bot
   stops after a post is sent but before its id is saved, the step runs again after the restart and
   sends a second copy, and the first copy is left behind. The old and new messages stand
   together between a post and the deletion after it: until the change finishes on restart, if the
@@ -751,7 +751,7 @@ done with what `on_fault` returns, in a save of its own with its lines, and the 
 its next step or finishes. A change type may likewise give `ChangeType.on_check_fault` for a check
 that raises as a **member's** change starts: the change is ended as REFUSED in one save, with the
 failure line in place of a refusal's, and the reply it returns. What the member is told and what the
-log channel records of either is the core specification's [COR-QUE-041, COR-QUE-042]; the full
+log channel records of either is the core specification's [COR-QUE-042, COR-QUE-043]; the full
 detail goes to the host's log. A step that is `undiscardable` may not carry `on_fault`, since it is
 a step a stop must hold. `framework/services/queue/setting_change.py` builds both callbacks for
 every settings command once. *Rejected:* a step that catches its own fault, which would leave its
@@ -766,7 +766,7 @@ are the sync's own jobs and stop the lane where Discord refuses them, for a leag
 or a league admin to Discard, since a sanction card lost is worse than a lane held; its check, its
 reads before the save, its save and the roles' job, which the sync's also ends on a fault, end on a
 fault as above. Such a change still declares the tables it writes, as every setting does. What a
-league sees of the exception is the core specification's [COR-QUE-041] and the
+league sees of the exception is the core specification's [COR-QUE-042] and the
 README's account of a job that fails stopping its lane, not this file's.
 
 `/bot init` (a change type of its own; see "The record is the queue's") ends on a fault rather than
@@ -805,7 +805,7 @@ stop nobody yet holds the role to clear.
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
   league lane.** They are of two kinds. The first is the four that let a league back into the bot:
   the log channel, the interaction channel, the manager role and the league admin role, which
-  the core specification's [COR-QUE-054] and [COR-SRV-007] name as a
+  the core specification's [COR-QUE-055] and [COR-SRV-007] name as a
   league's way back in when one of them is wrong or gone. The second is every setting that points
   the bot at a channel, the hub, the signup channel, a division's lineup, calendar, results,
   standings, verdicts, RSVP and attendance channels and the weather forecast channel among them: a
@@ -854,7 +854,7 @@ stop nobody yet holds the role to clear.
   stopped lane would hold every change for a lost command definition. The remedy it names is a
   restart, never the change run again, which would flip test mode or, after a season's end, be
   refused. What the member and the log channel are told of it is the core specification's
-  [COR-QUE-051], as are the moments of the swap and the restart named after a factory
+  [COR-QUE-052], as are the moments of the swap and the restart named after a factory
   reset or `/bot init` ([COR-TST-021, COR-TST-024]). Off the queue, start-up and `!sync` run the
   same swap and
   catch a refusal or a missing server as `discord.HTTPException` or `GuildUnavailable` by name,
@@ -869,8 +869,8 @@ stop nobody yet holds the role to clear.
   gone is no failure: a job that deletes it is done, and one that edits it is done too, with a
   line in the log channel saying the message was gone.
 
-  A job is cleared in one of three ways, which the core specification's [COR-QUE-058, COR-QUE-059,
-  COR-QUE-060] holds, with the schedule, who may press each button and the lines written; what
+  A job is cleared in one of three ways, which the core specification's [COR-QUE-059, COR-QUE-060,
+  COR-QUE-061] holds, with the schedule, who may press each button and the lines written; what
   follows is
   the mechanism. *The bot's own tries:* it runs the job again, by running the owning module's post
   again, as text where it would have been a picture, 1, 5, 10, 15, 30 and
@@ -882,11 +882,11 @@ stop nobody yet holds the role to clear.
   jobs run on, each checking again whether it is still due. A change that had not yet begun, because
   its check failed, is dropped whole, unless its first job cannot be discarded. Where a discarded
   job leaves a review without what it stands on, the change's closing job asks, as a bot's request
-  in a save of its own, for the review to open again (core specification [COR-QUE-063]; the results
+  in a save of its own, for the review to open again (core specification [COR-QUE-064]; the results
   specification says which jobs [RES-REV-019, RES-REV-093, RES-REV-123, RES-REV-130]).
 
   Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
-  pressed on one, the core specification's [COR-QUE-066, COR-QUE-067] holds; what follows is the
+  pressed on one, the core specification's [COR-QUE-067, COR-QUE-068] holds; what follows is the
   mechanism. Such a step is marked `Step.undiscardable`, a reader rather than a flag: it gives what
   would follow from dropping the job, in the job's own terms, so that the refusal can name the round
   or the season. Discard on the job is refused as any refused press is, and saves nothing else: no
@@ -1120,7 +1120,7 @@ test fills a database with one row in every table, fails when a new table is not
 every kind of delete against it. Within one owner's tables, a link may be changed to delete
 automatically, one at a time, only where the linked rows plainly belong to what is being deleted.
 Never where the link is there to stop a delete, as a placed driver stops their division being
-deleted (the core specification's [COR-DIV-019]). A module's design file names any link of its own
+deleted (the core specification's [COR-DIV-018]). A module's design file names any link of its own
 that is there for that reason.
 
 *Rejected:* letting the schema delete a module's rows from core's, by a cascade on the module's

@@ -1529,7 +1529,7 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
     its deadline and both clean-ups. Advanced on 3 June, advance offers the forecast clean-up (8);
     once the forecast is down, the check-in clean-up (9); once the call is down, nothing. Never
     the deadline (7) nor the round's results submission (4): the round has ended (core specification
-    [COR-RND-020],
+    [COR-RND-021],
     )."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read

@@ -378,7 +378,7 @@ def test_one_refused_field_refuses_the_whole_change_set():
 # An amendment that changes nothing (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's [COR-AMD-004]: a command that changes nothing because
+# The core specification's [COR-AMD-005]: a command that changes nothing because
 # nothing was asked of it records that nothing was changed. `/round amend` given the values that
 # already stand writes no audit entry, replies that nothing changed and records it. Whether it does
 # is judged here, before the command opens a connection, from the values it has already read. The

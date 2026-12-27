@@ -16,7 +16,7 @@ holds the league managers' role and types CANCELLED for the Feature Race, the la
 **The round ends cancelled** (#439, slice 8, Part E; owner 2026-10-23, "Fold in: round
 cancelled"). The change's first job, `end_round`, marks round 3 CANCELLED and not held in one
 save, with its `round.status` audit, finishing Pro where it was the last round outstanding and
-winding the season down where that was the last division (core specification [COR-RND-017]). It
+winding the season down where that was the last division (core specification [COR-RND-018]). It
 cannot be discarded:
 without it the round would never finish and the season could never be completed. Its calendar is
 reposted struck through where one was posted, and the log channel gets one `ROUND_CANCELLED` line,
@@ -255,7 +255,7 @@ async def test_a_round_whose_every_session_is_cancelled_ends_cancelled_with_its_
     """Round 3 awaits its results, its qualifying entered as cancelled; the admin types CANCELLED
     for the race. When the queue runs, round 3 is CANCELLED and marked as not held, and one
     `round.status` audit records the admin moving it from AWAITING_RESULTS to CANCELLED
-    (core specification [COR-RND-018]; constitution V). Rounds 1, 2 and 4 keep their statuses."""
+    (core specification [COR-RND-019]; constitution V). Rounds 1, 2 and 4 keep their statuses."""
     league = await _league(tmp_path)
     before = await league.rows(
         "SELECT id, status FROM rounds WHERE division_id = ? AND id != ? ORDER BY id", PRO, ROUND_3
@@ -284,7 +284,7 @@ async def test_a_resubmission_entering_every_session_cancelled_ends_the_round_ca
     `end_round` (the round holding standings to withdraw), round 3 is
     CANCELLED and marked as not held, and one `round.status` audit records it moving from
     AWAITING_REPORT_VERDICTS to CANCELLED; the resubmission closes channel 702 rather than
-    asking the review again (core specification [COR-RND-017])."""
+    asking the review again (core specification [COR-RND-018])."""
     from leaguebot.framework.db.database import get_connection
     from tests.results.test_resubmission_changes import (
         REVIEW_OPEN,
@@ -360,7 +360,7 @@ async def test_the_last_round_ending_cancelled_finishes_the_division_and_winds_t
 async def test_the_round_ending_cancelled_is_struck_through_on_its_calendar_reposted(tmp_path):
     """Pro's calendar was posted. Round 3 ends cancelled when the admin types CANCELLED for its
     race: Pro's calendar is posted again, once, with round 3 shown as cancelled (core specification
-    [COR-RND-019])."""
+    [COR-RND-020])."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -410,7 +410,7 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
     saying round 3 would never finish and season 3 could not be completed; the queue stays
     stopped at `end_round`, round 3 still awaits its results, and nothing is recorded as
     discarded. Once the fault is lifted, Retry ends the round cancelled (core specification
-    [COR-RND-018])."""
+    [COR-RND-019])."""
     league = await _league(tmp_path)
 
     with patch("leaguebot.core.services.seasons.season_service.refresh_division_status_on",
@@ -436,7 +436,7 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
 async def test_the_round_s_ending_is_written_once_to_the_log_channel(tmp_path):
     """Round 3 ends cancelled when the admin types CANCELLED for its race. The log channel gets
     one line, naming the admin, `ROUND_CANCELLED | Success`, the division, the round and the
-    reason, "every session was entered as not held" (core specification [COR-RND-018])."""
+    reason, "every session was entered as not held" (core specification [COR-RND-019])."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)

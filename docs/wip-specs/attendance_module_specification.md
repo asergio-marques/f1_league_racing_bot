@@ -86,7 +86,7 @@
 - [ATT-CON-013] Subject round - The round a change concerns, as [ATT-SAN-010] has it.
 - [ATT-CON-014] A division's last round - Its highest-numbered round that is not cancelled, as [ATT-SAN-016] has it.
 - [ATT-CON-015] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
-- [ATT-CON-016] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060].
+- [ATT-CON-016] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061].
 
 ## Configuring the module
 - [ATT-SET-001] Every command of this section is a league manager's.

@@ -183,7 +183,7 @@ class LineupPoster:
         its lineup at all, the text embed is the lineup.
 
         Either way the lineup is posted before the message it replaces is deleted, by a job after
-        it (Constitution XIV rule 8; [COR-QUE-078]):
+        it (Constitution XIV rule 8; [COR-QUE-079]):
         this method deletes nothing and saves nothing, and a refusal raises
         `StepFailedOnDiscord` for the queue to stop on. A picture Discord refuses stands aside, so
         the text is posted in the same try, carrying Discord's reason as its problem for the job's

@@ -81,7 +81,7 @@ the division is seeded and keep them, so a season keeps the names it ran under (
 comment on `team_instances`).
 
 **A round's lineup is a record of a moment**, never worked out again from the seats or kept in step
-with them: it is what the round's results are judged by (core specification [COR-RND-022]). Its one
+with them: it is what the round's results are judged by (core specification [COR-RND-023]). Its one
 writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
 and in the save that takes a postponed round's lineup at its new start; besides it, only
 `keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives the drivers of a session entered
@@ -136,7 +136,7 @@ delete removes its review prompts by hand; the audit keeps its record of a divis
 seat with no delete action, so removing the seats fails while a placement points at one, and the
 delete's save rolls back whole. That is the backstop; the change's check refuses first
 (`division_delete_change`, through `SeasonService.division_holds_a_placed_driver`). The rule is the
-core specification's [COR-DIV-019]; `delete_division_on`'s docstring states the shape, and
+core specification's [COR-DIV-018]; `delete_division_on`'s docstring states the shape, and
 `test_a_division_with_a_driver_placed_in_it_is_not_deleted` pins it. Adding a cascade to that key,
 or deleting the placements first, would undo it.
 
@@ -819,7 +819,7 @@ review's reply ends with one sentence for each source among its pictures, in the
 host, since one review may hold pictures of each.
 
 **Who a post may mention is stated where it is sent** (`architecture.md`, "Posting to Discord"); who
-that is, is the core specification's ([COR-LOG-014], [COR-QUE-073]).
+that is, is the core specification's ([COR-LOG-014], [COR-QUE-074]).
 `post_cancellation_notice` and `post_cancellation_message` post with the mentions their caller, a
 module's notice job, hands them.
 
@@ -1039,8 +1039,8 @@ The stages, and which event moves a season from which to which, are the core spe
 (`core/models/season.py`) are the two states; `STAGES_OF_STATUS` maps one to the other, and the
 triggers hold every row to it (see "The database"). `ONGOING_STAGES` names the three ongoing
 stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; the end of a season not yet
-raced is not among them, since that season is deleted (the core specification's [COR-END-060] and
-[COR-END-046]).
+raced is not among them, since that season is deleted (the core specification's [COR-END-061] and
+[COR-END-047]).
 
 **Each move is written by one function, on the caller's connection, committing nothing**, so that
 the move is saved with whatever caused it:
@@ -1238,7 +1238,7 @@ the steps `steps_after_save` defines, as `_change` registers a move's.
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
 one delete of profiles but a merge: it calls `profiles_deleted`, vacates seats, deletes placements,
 deletes the history unless asked to keep it, and deletes the profiles. `keep_history` says which;
-the core specification's [COR-END-037] says when the history goes, and
+the core specification's [COR-END-038] says when the history goes, and
 `delete_test_drivers_on`'s docstring that the roster's removal keeps it.
 
 ---

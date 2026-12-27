@@ -59,7 +59,7 @@
 - [SGN-CON-011] Unsettled signup - As the core specification defines it [COR-SEA-013]: one whose driver is Unassigned, Pending Admin Approval, Awaiting Correction Parameter or Pending Driver Correction.
 - [SGN-CON-012] Review panel - The message in a driver's signup channel that shows their answers, with the Approve, Request Changes and Reject buttons.
 - [SGN-CON-013] Hold - The 24 hours for which a driver's signup channel is kept after the signup ends, readable by the driver but closed to their typing, before it is deleted.
-- [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060]. A driver's lane is the lane of their signup channel.
+- [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061]. A driver's lane is the lane of their signup channel.
 
 ## Configuring the signup module
 - [SGN-SET-001] Every command under "signup" is a league manager's, save "signup start", which exists in test mode alone and is a league admin's.
@@ -191,7 +191,7 @@
 - [SGN-WIN-045] Closing the window shall return to Not Signed Up only the drivers in Pending Signup Completion.
   - [SGN-WIN-046] Drivers in Pending Admin Approval, Awaiting Correction Parameter and Pending Driver Correction shall keep their place, and may still be approved, rejected or corrected after the window has closed. A league manager may ask for changes after it has closed.
   - [SGN-WIN-047] A driver's last answer still waiting its turn when the close runs is overtaken by it, and the driver is returned as the others are.
-  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too [COR-END-036, COR-END-005].
+  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too [COR-END-037, COR-END-005].
 - [SGN-WIN-049] Each driver returned shall be told once, in their signup channel, that signups have closed, and the channel shall then be held, as set out under The notice and the hold, even where the bot was stopped part-way. A driver who has begun a new signup since shall be left alone.
 - [SGN-WIN-050] The Sign Up button shall be taken down, from the channel it was posted in even where the signup channel has since been replaced, and a "signups are closed" message shall be posted in the signup channel as it stands when the post is made.
   - [SGN-WIN-051] That message shall notify nobody.
@@ -459,7 +459,7 @@
 | The season ends | Nothing, before the driver pass | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
 | The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
 
-- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already [COR-END-037].
+- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already [COR-END-038].
 
 ## Unsettled signups
 

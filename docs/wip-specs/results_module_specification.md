@@ -35,7 +35,7 @@
 - [RES-MOD-028] Every round of that season awaiting results, report verdicts or appeal verdicts shall be closed as having run without results, so that no round holds its division open and its season uncompletable.
   - [RES-MOD-029] A round whose moment has not yet come shall be left alone, and is closed by the passing of that moment.
   - [RES-MOD-030] The rounds shall be closed and the results erased in the same save as the module is switched off, so that a stop at any point leaves the season completable.
-- [RES-MOD-031] A message or a channel Discord refuses to delete shall stop the queue and be tried again [COR-QUE-058].
+- [RES-MOD-031] A message or a channel Discord refuses to delete shall stop the queue and be tried again [COR-QUE-059].
   - [RES-MOD-032] Where a league admin discards it, the messages it would have removed, and the submission and amendment channels it would have deleted, shall be named with a link to each, for removal by hand, and not counted as removed.
   - [RES-MOD-033] Where a job is discarded after the switch-off itself, the league shall be told that the season can still be completed, and that some of its messages may remain for removal by hand.
   - [RES-MOD-034] Where the switch-off itself is discarded, nothing shall have been changed, and the league shall be told that the module is still on.
@@ -72,7 +72,7 @@
 - [RES-CON-005] Season's store - The season's own copy of each configuration attached to it, taken when its placements are first confirmed. It is what the season scores by.
 - [RES-CON-006] Staged points - A copy of the season's store, made when amending mode is switched on, in which changes are prepared until they are approved.
 - [RES-CON-007] One configuration is chosen for each session of a round, so that a league may give partial points, as for a race that did not reach half its distance.
-- [RES-CON-008] Lineup - The drivers who held a confirmed seat in the division when the round started, each with the team they held it in [COR-RND-022].
+- [RES-CON-008] Lineup - The drivers who held a confirmed seat in the division when the round started, each with the team they held it in [COR-RND-023].
 - [RES-CON-009] Paste - The message in which a league manager gives the results of one session.
 - [RES-CON-010] Outcome - What became of a driver in a session: classified, did not finish (DNF), did not start (DNS) or disqualified (DSQ).
 - [RES-CON-011] Submission channel - The private channel the bot opens for a round as it starts, in which its results are given and its two reviews worked.
@@ -92,7 +92,7 @@
   - [RES-CON-025] **Final Results** - the appeals review is approved, and the round is settled.
 - [RES-CON-026] The states the round itself moves through are set out in the core specification [COR-RND-007].
 - [RES-CON-027] Raced round - A round that has results.
-- [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060]. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
+- [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061]. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
 - [RES-CON-029] Results shall be kept indefinitely, save where the module is switched off mid-season, as set out under Switching off.
 
 ## Channels
@@ -298,7 +298,7 @@
 
 ### The submission channel
 - [RES-SUB-001] At the start of every round, the bot shall create a submission channel for the round, in which its results are given.
-  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as its moment passes [COR-RND-015].
+  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as its moment passes [COR-RND-016].
 - [RES-SUB-003] It shall stand in the category of the interaction channel.
   - [RES-SUB-004] It is named for the season, the division and the round, as "S1-pro-R3-results". The division's name is written in lower case, with hyphens for its spaces, without any character but a to z, 0 to 9 and the hyphen, and in no more than 24 characters.
 - [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
@@ -363,7 +363,7 @@
 - [RES-SUB-054] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
 
 #### Every session entered as not held
-- [RES-SUB-055] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded [COR-RND-017], and be announced as a round called off is.
+- [RES-SUB-055] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded [COR-RND-018], and be announced as a round called off is.
   - [RES-SUB-056] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
   - [RES-SUB-057] The channel shall first be told that no penalty review is needed.
 - [RES-SUB-058] Where it is a resubmission that enters every session as not held:
@@ -383,7 +383,7 @@
 - [RES-PAS-007] The driver, by a mention. A line that mentions nobody shall be refused.
   - [RES-PAS-008] The driver shall be of the round's lineup. The lineup alone decides, in a first submission, a resubmission and an amendment alike, and never the seats held when the paste is read.
   - [RES-PAS-009] A driver sacked, released or moved since the round started shall therefore be accepted, and a driver seated only afterwards refused.
-  - [RES-PAS-010] A round moved ahead after it started is judged by the lineup taken at its new start [COR-AMD-033].
+  - [RES-PAS-010] A round moved ahead after it started is judged by the lineup taken at its new start [COR-AMD-034].
   - [RES-PAS-011] The driver may be mentioned by any account they have held, and is recorded under the one they use now.
   - [RES-PAS-012] A driver shall be on one line only, whichever accounts name them.
 - [RES-PAS-013] The team, by its shorthand, in any case.

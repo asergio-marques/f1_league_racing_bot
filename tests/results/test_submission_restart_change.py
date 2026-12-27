@@ -8,7 +8,7 @@ round, on the league lane (a start-up step's work runs whole there, R2(a)): `cle
 round's sessions and its submission row away, which ends the old conversation (R4), then
 `delete_channel` deletes the old channel, the change's line tells the league to re-submit, and a
 follow-on `results.submission.open` opens the round's submission afresh. That opening's channel
-creation cannot be discarded, as at the round's start (core specification [COR-QUE-066], decision
+creation cannot be discarded, as at the round's start (core specification [COR-QUE-067], decision
 12). A refused
 deletion of the old channel stops the league lane, the lane that asked (R5). A submission whose
 turn is still in hand on the queue is left alone.

@@ -51,12 +51,13 @@
 ### One league
 - [COR-SRV-020] One bot shall serve one league. Initialising claims its server while the bot serves none, and initialising upon any other server shall be refused, saying that the bot already serves a league elsewhere.
 - [COR-SRV-021] Initialising upon a server after a pack shall claim that server and set the four settings afresh, keeping what the pack kept.
-- [COR-SRV-022] Upon any server but its league's, the bot shall refuse every command and act on nothing that happens there. It shall stay in that server rather than leave it.
-- [COR-SRV-023] While the bot serves no server, after a pack or before it is first established, it shall take no command but "bot init" and "bot factory-reset", and shall refuse every button and form it has posted, wherever it is pressed, save the panel of that factory reset.
+- [COR-SRV-022] Upon any server but its league's, the bot shall refuse every command but `!sync` and act on nothing that happens there. It shall stay in that server rather than leave it.
+  - [COR-SRV-023] The host's log shall say, at each start and as it joins one, that it sits in more than one server.
+- [COR-SRV-024] While the bot serves no server, after a pack or before it is first established, it shall take no command but "bot init" and "bot factory-reset", and shall refuse every button and form it has posted, wherever it is pressed, save the panel of that factory reset.
 
 ### What the bot needs of the server
-- [COR-SRV-024] Beside what each channel asks, the bot needs these permissions of the server itself: Manage Channels, to create and delete the private channels it opens; Manage Roles, to give and take the roles of drivers; and Read Message History and Manage Messages, to find and delete its own posts.
-- [COR-SRV-025] Only Manage Roles is checked beforehand, where a role the bot is to grant is set. For want of any other, the work that needs it stops when it is reached, as [COR-QUE-030] has it.
+- [COR-SRV-025] Beside what each channel asks, the bot needs these permissions of the server itself: Manage Channels, to create and delete the private channels it opens; Manage Roles, to give and take the roles of drivers; Read Message History, to find its own posts; and Manage Messages, to delete several of them at once and the messages of members it turns away.
+- [COR-SRV-026] Manage Roles is checked as a role the bot is to grant is set, and the last two before "test-mode purge". Manage Channels is not checked beforehand: work that needs it stops when it is reached, as [COR-QUE-030] has it.
 
 ## Who may do what
 - [COR-WHO-001] A driver shall need no role, save the league's base role to sign up, and no command. A driver reaches the bot through the buttons it posts and through the channels it opens for them.
@@ -80,7 +81,7 @@
   - [COR-WHO-017] So are moving a driver, and releasing one from a division though no command puts that back.
 - [COR-WHO-018] Where no specification states a tier, the command is a league manager's.
 - [COR-WHO-019] "bot factory-reset" alone shall stand outside both tiers. It shall be the server owner's and nobody else's, whatever roles or permissions they hold.
-- [COR-WHO-020] The owner of the Discord application, whatever their roles, may type `!sync` to send the bot's commands to Discord again. It shall be ignored from anybody else.
+- [COR-WHO-020] The owner of the Discord application, whatever their roles, may type `!sync` to send the bot's commands to Discord again. It is taken on any server and in a direct message, answered where it was typed, and ignored from anybody else.
 
 ### Where a command is given
 - [COR-WHO-021] A command shall be given in the interaction channel, save the five of [COR-SRV-007] and "bot factory-reset", which run from any channel.
@@ -92,7 +93,7 @@
   - [COR-WHO-027] a season's review, with its pictures and its question, and the notice put in its place;
   - [COR-WHO-028] the notice that pictures are being drawn, or that a season's posts are being made;
   - [COR-WHO-029] the outcome of a change whose own reply can no longer tell it, as [COR-QUE-010] and [COR-QUE-011] have it; and
-  - [COR-WHO-030] what a member asked to be shown there, as "team lineup" may be.
+  - [COR-WHO-030] what a member asked to be shown there, as "team lineup" may be, and the answer to `!sync`.
 
 ### Buttons
 - [COR-WHO-031] A tier shall govern the action and not the command alone. A button that offers an action shall ask the tier that action belongs to, which may be higher than that of the command that posted it.
@@ -111,7 +112,7 @@
 
 ### Setting them
 - [COR-ROL-008] "bot base-role" and "bot driver-role" shall set them, each a league manager's and a change on the queue.
-- [COR-ROL-009] The driver role shall be one the bot can grant. The command shall refuse, saying why:
+- [COR-ROL-009] The driver role shall be one the bot can grant. The command shall refuse, judging it as it is given and not again, and saying why:
   - [COR-ROL-010] `@everyone`;
   - [COR-ROL-011] a role managed by Discord or a bot;
   - [COR-ROL-012] any role, while the bot lacks the permission to manage roles; and
@@ -168,7 +169,7 @@
 ### Setting a division's channels
 - [COR-CHN-019] "division lineup-channel" and "division calendar-channel" shall set the two channels of a division that are core's, each a league manager's, taking the division and the channel. The others are set by their module's commands.
 - [COR-CHN-020] The channels of a division may be set from the season's Placements stage until the season ends, Pending completion included, so that one lost may be repaired. A command setting one with no season active shall be refused.
-  - [COR-CHN-021] A results or standings channel that still stands may not always be moved [RES-CHN-013].
+  - [COR-CHN-021] A results or standings channel that still stands may not always be moved [RES-CHN-015].
 - [COR-CHN-022] A division's channels belong to its season. Once the season has ended they are no longer set, repaired or read as holding a channel.
 - [COR-CHN-023] Setting one shall say whether it was set for the first time or moved from another channel.
 - [COR-CHN-024] A lineup or a calendar standing in the old channel shall stay there until the next one is posted, which goes to the new channel and takes the old one down.
@@ -226,7 +227,7 @@
 - [COR-LOG-011] A refusal shall be one line naming the member, what was refused and why.
 - [COR-LOG-012] A cancel shall name the member who cancelled, and a lapse the member who started what lapsed, each with what became of it and what to do next beneath it.
 - [COR-LOG-013] A command that changes nothing because nothing was asked of it, such as a form submitted unchanged, shall record that nothing was changed.
-- [COR-LOG-014] A mention written into the log channel shall notify nobody, save the league admin role named in the notice of a stop [COR-QUE-073].
+- [COR-LOG-014] A mention written into the log channel shall notify nobody, save the league admin role named in the notice of a stop [COR-QUE-074].
 - [COR-LOG-015] A record too long for one message shall be divided across as many as it requires.
 
 ### What is recorded elsewhere, or not at all
@@ -246,7 +247,7 @@
 
 ## Private panels
 - [COR-PAN-001] A private panel is a message seen by one manager alone that asks for one decision, a confirmation or a choice. The panels are core's and the modules' alike.
-- [COR-PAN-002] Once it is answered, cancelled, refused for the state of what it acts on, replaced by a newer one on the same thing, closed by a change to what it was drawn from, or left to lapse, it shall be closed in place: its text replaced by what became of it, with no buttons left, and no message beside it.
+- [COR-PAN-002] Once it is answered, cancelled, refused for the state of what it acts on, replaced by a newer one on the same thing, closed by a change to what it was drawn from, or left to lapse, it shall be closed in place: its text replaced by what became of it, with no buttons left. A cancel, a lapse and a replacement send no message beside it. What a confirmed act came to is told in one of its own [COR-PAN-010].
 - [COR-PAN-003] Only the member who ran the command may press it, save on a review's two clearing panels, which any league manager may. Another's press shall be refused, reading "⛔ Not your action.", and shall leave the panel as it stands.
 - [COR-PAN-004] A second press arriving before the first has closed it shall be refused, saying that the confirmation has already been answered, and recorded.
 - [COR-PAN-005] The change confirmed shall be judged again as it comes up to run, as every request is.
@@ -266,7 +267,7 @@
 - [COR-PAN-015] Cancelling a round, a division or a season, aborting a season, a pack and a factory reset shall each ask first, in such a panel, naming what will be destroyed and ending "**This cannot be undone.**" No word shall be asked to be typed.
   - [COR-PAN-016] One that would be refused shall be refused at once, with no panel.
   - [COR-PAN-017] The buttons shall read "🗑️ Cancel round 3", "🗑️ Cancel the division", "🗑️ Cancel the season", "⛔ Abort the season", "📦 Pack" and "💥 Erase everything".
-- [COR-PAN-018] Core's other panels are the amendment of a round, "✏️ Amend round 3"; a restore, "♻️ Restore", which closes reading "♻️ Staging the restore…"; and the clearing of the bot's old posts, "🗑️ Delete the old messages". The modules' specifications name their own.
+- [COR-PAN-018] Core's other panels are the amendment of a round, "✏️ Amend round 3"; a restore, "♻️ Restore", which closes reading "♻️ Staging the restore…"; and the clearing of the bot's old posts, "🗑️ Delete the old messages". The question of [COR-SAV-026] has three answers. The modules' specifications name their own.
 - [COR-PAN-019] These ask nothing first: deleting a division or a round, removing a team, sacking a driver, and completing a season.
 
 ### Two panels at once
@@ -312,7 +313,7 @@
   - [COR-QUE-007] So shall every button press, a conversation's included, privately.
 - [COR-QUE-008] An acknowledgement can be updated for fourteen minutes, and not once the bot has restarted.
 - [COR-QUE-009] An outcome that comes later shall be recorded in the log channel alone,
-  - [COR-QUE-010] save that of a confirmation of placements, which shall then be told in the channel the review was read in [COR-CNF-053].
+  - [COR-QUE-010] save that of a confirmation of placements, which shall then be told in the channel the review was read in [COR-CNF-053], and that of [COR-QUE-011].
 - [COR-QUE-011] A change that deletes the channel its acknowledgement stood in shall not try to update it. Its outcome, as well as being recorded, shall be told in the interaction channel as one line naming what was done to what and who pressed, nobody being pinged.
 - [COR-QUE-012] A request the bot cannot carry out shall be refused at once, saying why.
   - [COR-QUE-013] A check-in answer the lock bars is the exception, acknowledged and then refused [ATT-ANS-014, ATT-ANS-028].
@@ -324,8 +325,8 @@
 ### The league's lane and the conversations'
 - [COR-QUE-018] There shall be a lane for the league and one for each conversation the bot keeps with members in a channel of its own: a driver's signup channel, a round's submission channel and an amendment. In every specification "the change queue" is the league's lane unless a conversation's is named.
 - [COR-QUE-019] Every job a command or a timer starts, and every change of a driver's status, of a season or of anything else the league holds, runs on the league's lane. So does every job of a button that is not an answer in a conversation, the creation of a conversation's channel, and its deletion where a league change ends it.
-- [COR-QUE-020] A conversation's lane carries the answers typed or pressed in its channel, what is posted there for them, and its own timers [SGN-WIZ-063, RES-CON-028].
-  - [COR-QUE-021] What it hands the league, such as a signup sent for review or an approval, is asked of the league's lane, the member seeing only the mark on their message until that work arrives.
+- [COR-QUE-020] A conversation's lane carries the answers typed or pressed in its channel, what is posted there for them, and its own timers [SGN-WIZ-053, SGN-WIZ-062, RES-CON-028].
+  - [COR-QUE-021] What it hands the league, such as a signup sent for review or an approval, is asked of the league's lane, the member seeing only the mark on their message until that work arrives [SGN-WIZ-063].
   - [COR-QUE-022] One that ends itself deletes its channel on its own lane.
 - [COR-QUE-023] A lane stops alone. A stop of the league's leaves every conversation to carry on, and a conversation's holds only that conversation.
 - [COR-QUE-024] A change that ends a conversation, such as a season's end returning a driver mid-signup, shall mark it ended. Its waiting turns are then dropped as no longer due, and one already stopped stays stopped until Retry or Discard finds it so.
@@ -344,45 +345,46 @@
 - [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, and one that fails shall stop its lane, save:
   - [COR-QUE-036] a line of the log channel [COR-LOG-021];
   - [COR-QUE-037] a reply to a member's command, button or form;
-  - [COR-QUE-038] the notice of a stop [COR-QUE-074];
+  - [COR-QUE-038] the notice of a stop [COR-QUE-075];
   - [COR-QUE-039] a factory reset's clean-up and its messages; and
   - [COR-QUE-040] the note of [COR-QUE-028] with its deletion, and the mark on a typed message.
+- [COR-QUE-041] A line of the log channel and the notice of a stop are kept and posted again. The others, once Discord refuses them, are not tried again.
 
 #### What does not stop it
-- [COR-QUE-041] A change to one of a league's settings shall not stop its lane when it fails. It shall be recorded as a failure naming the kind of fault, and the lane goes on:
-  - [COR-QUE-042] a fault in its save, in its check as it comes up to run, or in work the save waits on saves nothing, the member being told so and to ask again;
-  - [COR-QUE-043] what such work had changed on Discord is taken back, and what cannot be taken back is told in the reply and the record; and
-  - [COR-QUE-044] a fault in work that follows the save leaves the setting saved, and says what was not done.
-  - [COR-QUE-045] Posts made again after a setting are a change of the bot's own, and stop the lane as any other, an attendance penalty's recalculation among them [ATT-SET-032].
-  - [COR-QUE-046] Switching the results or the signup module off, and switching test mode, are not settings for this purpose.
-- [COR-QUE-047] The roles that follow a driver or team command's change shall not stop it where Discord refuses to give or take them. The change stands, and its reply and its line in the log channel name each role not given or taken, to be put right by hand.
-  - [COR-QUE-048] So it is with the driver role an approved signup gives [SGN-REV-018].
-  - [COR-QUE-049] The roles given as placements are confirmed, and those taken as a season ends, do stop it.
-  - [COR-QUE-050] The roles an attendance sanction moves are the attendance specification's.
-- [COR-QUE-051] The swap of the "driver" and "signup" commands [COR-TST-017] shall not. The reply and the line shall say that they could not be changed and will be put right when the bot next restarts, never that the change is to be run again.
-- [COR-QUE-052] Taking down the buttons of a signup shall not [SGN-END-045]. The answer, the fresh panel or the closing stands, and one line names the driver's channel and says that the buttons could not all be removed and that a press of one is refused.
-- [COR-QUE-053] Taking the buttons off a private panel shall not. One line names the member and the command, and says the same.
+- [COR-QUE-042] A change to one of a league's settings shall not stop its lane when it fails. It shall be recorded as a failure naming the kind of fault, and the lane goes on:
+  - [COR-QUE-043] a fault in its save, in its check as it comes up to run, or in work the save waits on saves nothing, the member being told so and to ask again;
+  - [COR-QUE-044] what such work had changed on Discord is taken back, and what cannot be taken back is told in the reply and the record; and
+  - [COR-QUE-045] a fault in work that follows the save leaves the setting saved, and says what was not done.
+  - [COR-QUE-046] Posts made again after a setting are a change of the bot's own, and stop the lane as any other, an attendance penalty's recalculation among them [ATT-SET-032].
+  - [COR-QUE-047] Switching the results or the signup module off, and switching test mode, are not settings for this purpose.
+- [COR-QUE-048] The roles that follow a driver or team command's change shall not stop it where Discord refuses to give or take them. The change stands, and its reply and its line in the log channel name each role not given or taken, to be put right by hand.
+  - [COR-QUE-049] So it is with the driver role an approved signup gives [SGN-REV-018].
+  - [COR-QUE-050] The roles given as placements are confirmed, and those taken as a season ends, do stop it.
+  - [COR-QUE-051] The roles an attendance sanction moves are the attendance specification's.
+- [COR-QUE-052] The swap of the "driver" and "signup" commands [COR-TST-017] shall not. The reply and the line shall say that they could not be changed and will be put right when the bot next restarts, never that the change is to be run again.
+- [COR-QUE-053] Taking down the buttons of a signup shall not [SGN-WIZ-061]. The answer, the fresh panel or the closing stands, and one line names the driver's channel and says that the buttons could not all be removed and that a press of one is refused.
+- [COR-QUE-054] Taking the buttons off a private panel shall not. One line names the member and the command, and says the same.
 
 #### Repairs overtake a stop
-- [COR-QUE-054] A setting that repairs the bot shall run past a stopped job at the head of the league's lane: the four settings of the bot, the hub channel, the signup channel, and each of a division's channels.
-  - [COR-QUE-055] The stopped job stays stopped, and every other change still waits behind it. The lane still carries out one change at a time.
-  - [COR-QUE-056] Asked while the lane is not stopped, such a setting waits its turn like any other.
-  - [COR-QUE-057] What follows it as a change of its own, such as the hub's panel posted again, waits behind the stop.
+- [COR-QUE-055] A setting that repairs the bot shall run past a stopped job at the head of the league's lane: the four settings of the bot, the hub channel, the signup channel, and each of a division's channels.
+  - [COR-QUE-056] The stopped job stays stopped, and every other change still waits behind it. The lane still carries out one change at a time.
+  - [COR-QUE-057] Asked while the lane is not stopped, such a setting waits its turn like any other.
+  - [COR-QUE-058] What follows it as a change of its own, such as the hub's panel posted again, waits behind the stop.
 
 ### Clearing a stop
-- [COR-QUE-058] The bot shall try a stopped job again 1, 5, 10, 15, 30 and 60 minutes after it first failed. After the last it shall not try on its own, and a line shall say so.
-- [COR-QUE-059] A league manager or a league admin may press **Retry** on its notice at any time, the hour having passed or not.
-- [COR-QUE-060] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done.
-  - [COR-QUE-061] Where a change's check failed before it started, Discard shall drop the whole change, unless its first job is one that may not be discarded.
-  - [COR-QUE-062] Where that change is a confirmation of placements whose member can no longer be told, the channel the review was read in shall be told that nothing was confirmed.
-  - [COR-QUE-063] A discarded job that a results review stands on has the review asked for again at once [RES-REV-019, RES-REV-093, RES-REV-123, RES-REV-130].
-- [COR-QUE-064] A stop shall clear by itself where its job is found no longer due, or its request is refused at its check.
-- [COR-QUE-065] A press by a member who may not make it, on a notice whose job no longer stops the lane, or while the job is being tried, shall be refused and recorded, the last saying to press again once the try has ended.
+- [COR-QUE-059] The bot shall try a stopped job again 1, 5, 10, 15, 30 and 60 minutes after it first failed. After the last it shall not try on its own, and a line shall say so.
+- [COR-QUE-060] A league manager or a league admin may press **Retry** on its notice at any time, the hour having passed or not.
+- [COR-QUE-061] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done.
+  - [COR-QUE-062] Where a change's check failed before it started, Discard shall drop the whole change, unless its first job is one that may not be discarded.
+  - [COR-QUE-063] Where that change is a confirmation of placements whose member can no longer be told, the channel the review was read in shall be told that nothing was confirmed.
+  - [COR-QUE-064] A discarded job that a results review stands on has the review asked for again at once [RES-REV-019, RES-REV-093, RES-REV-123, RES-REV-130].
+- [COR-QUE-065] A stop shall clear by itself where its job is found no longer due, or its request is refused at its check.
+- [COR-QUE-066] A press by a member who may not make it, on a notice whose job no longer stops the lane, or while the job is being tried, shall be refused and recorded, the last saying to press again once the try has ended.
 
 #### What may not be discarded
-- [COR-QUE-066] A job whose loss could stop a season from being started or completed, or would leave the league no way to put it right, shall not be discarded.
-  - [COR-QUE-067] Discard on one shall be refused and recorded, saying what would follow without it, and to put right what stopped it and press Retry. The job stays stopped.
-- [COR-QUE-068] Core's own are these. Each module's specification names its own.
+- [COR-QUE-067] A job whose loss could stop a season from being started or completed, or would leave the league no way to put it right, shall not be discarded.
+  - [COR-QUE-068] Discard on one shall be refused and recorded, saying what would follow without it, and to put right what stopped it and press Retry. The job stays stopped.
+- [COR-QUE-069] Core's own are these. Each module's specification names its own.
 
 | Job | Without it |
 |---|---|
@@ -390,28 +392,29 @@
 | Arming an amended round's timed work | the round would never run |
 | Saving the cancellation of a round, a division or a season, its timed work being already removed | the round would neither be cancelled nor ever run |
 | Forgetting a review that was taken down | the next restart would tell its reviewer that it had expired |
+| Saving the new lineup of a round moved ahead after it started [COR-AMD-034], or keeping in it the drivers of a session saved after | the round's results would be judged by the wrong seats |
 
-- [COR-QUE-069] The modules' are named at [RES-SUB-010], [RES-SUB-055] and [RES-REV-022], [ATT-CAL-051], [ATT-RSV-004] and [ATT-RSV-009], and [SGN-WIZ-064] and [SGN-END-034].
-- [COR-QUE-070] Arming a round's timed work again [COR-REA-011] may be discarded, since the command puts right what that leaves.
+- [COR-QUE-070] The modules' are named at [RES-SUB-010], [RES-SUB-055] and [RES-REV-022], [ATT-CAL-051], [ATT-RSV-004] and [ATT-RSV-009], and [SGN-WIZ-064] and [SGN-END-034].
+- [COR-QUE-071] Arming a round's timed work again [COR-REA-011] may be discarded, since the command puts right what that leaves.
 
 #### The notice of a stop
-- [COR-QUE-071] A stop shall be recorded in one message in the log channel, with the Retry and Discard buttons, naming the job by its number, what it was, the request, who asked, the kind of fault, and the channel where the lane is a conversation's.
-  - [COR-QUE-072] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that the bot hit an internal fault, or the reason the job gave.
-- [COR-QUE-073] The notice of a stop of the league's lane shall mention the league admin role. So shall a conversation's, where no other conversation's stands. The lines that follow it mention nobody.
-- [COR-QUE-074] A notice the log channel cannot take shall be kept and posted again, mentioning the role once, and the member warned as for any line.
-- [COR-QUE-075] A later try of the bot's own that fails shall write no line, save the last. A Retry that fails shall be recorded, naming who pressed it.
-- [COR-QUE-076] A stopped job that goes through shall say so in the log channel, as shall a stop that clears of itself, and the buttons shall come off.
-- [COR-QUE-077] A Discard shall be recorded, naming the admin, the job and what was not done, and shall be audited.
+- [COR-QUE-072] A stop shall be recorded in one message in the log channel, with the Retry and Discard buttons, naming the job by its number, what it was, the request, who asked, the kind of fault, and the channel where the lane is a conversation's.
+  - [COR-QUE-073] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that the bot hit an internal fault, or the reason the job gave.
+- [COR-QUE-074] The notice of a stop of the league's lane shall mention the league admin role. So shall a conversation's, where no other conversation's stands. The lines that follow it mention nobody.
+- [COR-QUE-075] A notice the log channel cannot take shall be kept and posted again, mentioning the role once, and the member warned as for any line.
+- [COR-QUE-076] A later try of the bot's own that fails shall write no line, save the last. A Retry that fails shall be recorded, naming who pressed it.
+- [COR-QUE-077] A stopped job that goes through shall say so in the log channel, as shall a stop that clears of itself, and the buttons shall come off.
+- [COR-QUE-078] A Discard shall be recorded, naming the admin, the job and what was not done, and shall be audited.
 
 ### Posts that stand
-- [COR-QUE-078] A post that takes the place of an earlier one, such as a calendar, a lineup, a results table or a forecast, shall be posted first, and the message it replaces deleted after, as a job of its own.
-  - [COR-QUE-079] The earlier message shall be deleted from the channel it was posted in, even after the division's channel for it has changed.
-- [COR-QUE-080] One Discord refuses, or whose channel is set and no longer on the server, shall stop the lane. A picture refused gives way to its text as its owner's specification says.
-- [COR-QUE-081] One asked for by a timer, a review, an approval, an amendment or a season's end, whose channel is not set, shall stop the lane, naming the command that sets it.
-- [COR-QUE-082] Where a command makes a change of its own and then asks for such a post, its reply shall say what the command did, and the post shall follow on the queue.
-- [COR-QUE-083] A post a league admin discards shall leave the message it would have replaced standing, and a deletion discarded shall leave both, each earlier message named for deletion by hand.
-- [COR-QUE-084] A message the bot would delete that was already deleted by hand shall be left gone. One it would edit and finds gone is recorded in the log channel, or posted again where the bot keeps it up to date.
-- [COR-QUE-085] Where one command or button has several pictures drawn in turn, a notice that they are being drawn shall be posted before the first and deleted after the last. It stands where the person waiting is, and never where the pictures go: in the interaction channel for a command, and in the round's submission channel for a button of the results flow.
+- [COR-QUE-079] A post that takes the place of an earlier one, such as a calendar, a lineup, a results table or a forecast, shall be posted first, and the message it replaces deleted after, as a job of its own.
+  - [COR-QUE-080] The earlier message shall be deleted from the channel it was posted in, even after the division's channel for it has changed.
+- [COR-QUE-081] One Discord refuses, or whose channel is set and no longer on the server, shall stop the lane. A picture refused gives way to its text as its owner's specification says.
+- [COR-QUE-082] A lineup, an attendance sheet, a forecast or a check-in call that is due and whose channel is not set, whatever asked for it, shall stop the lane, naming the command that sets it. What a results, a standings or a verdicts channel not set does is the results specification's [RES-OUT-035, RES-VER-015].
+- [COR-QUE-083] Where a command makes a change of its own and then asks for such a post, its reply shall say what the command did, and the post shall follow on the queue.
+- [COR-QUE-084] A post a league admin discards shall leave the message it would have replaced standing, and a deletion discarded shall leave both, each earlier message named for deletion by hand.
+- [COR-QUE-085] A message the bot would delete that was already deleted by hand shall be left gone. One it would edit and finds gone is recorded in the log channel, or posted again where the bot keeps it up to date.
+- [COR-QUE-086] While the posts of a season's review, of the first confirmation of its placements, or of an approval in the results flow are being made, a notice saying so shall stand where the person waiting is, and be deleted after the last: in the interaction channel for the first two, and in the round's submission channel for the third. It never stands where the posts go.
 
 ## Modules
 - [COR-MOD-001] Five modules shall be available: signup, results and standings, attendance, weather, and image generation.
@@ -430,7 +433,7 @@
 | Any other | until the season's placements are first confirmed | at any time but Pending completion |
 
 - [COR-MOD-008] A switch shall be refused, in this order: where the season's stage does not allow it; where a module it needs is off, naming it; and where the module is already so.
-- [COR-MOD-009] The configuration review and the review made before placements are first confirmed shall each show which modules are on and, for each, until when it may be switched on and until when off, in the same words.
+- [COR-MOD-009] The configuration review and the review made before placements are first confirmed shall each show which modules are on and, for each, whether its switch can still change, in the same words.
   - [COR-MOD-010] The review made mid-season confirms no module choice, and shall not list them.
 - [COR-MOD-011] A command of a module that is off shall be refused, saying so, save where the module's own specification has it run.
 
@@ -470,11 +473,11 @@
   - [COR-RST-013] A signup channel held for deletion whose 24 hours have passed is deleted even where the signup module is off [SGN-RST-009].
 - [COR-RST-014] Every other timer that fell due while the bot was stopped shall run at once, late, and its work judge whether it is still due.
 - [COR-RST-015] What is missed is what no timer brings back: a message typed and a button pressed while the bot was stopped, a member who left the server meanwhile, and a daily update of portraits [IMG-POR-026].
-- [COR-RST-016] Under test mode, what "test-mode advance" is there to run is left to it [COR-TST-040].
+- [COR-RST-016] Under test mode it leaves to "test-mode advance" what [COR-TST-040] names, and nothing else.
 
 ### While it catches up
 - [COR-RST-017] Nothing a member does and nothing that happens on Discord shall change the league until everything that came due has been taken up.
-  - [COR-RST-018] A member's request shall be shown by Discord as in progress, and answered, as under way or as refused, once the catch-up ends and after every change it made.
+  - [COR-RST-018] A member's request shall be shown by Discord as in progress, and answered, as under way or as refused, once the catch-up has asked for all it takes up. Their change is carried out after every one of those.
   - [COR-RST-019] A change a Discord event asks for shall be queued after them.
   - [COR-RST-020] A command that changes nothing shall still be answered at once, as shall a refusal a command makes before it asks anything of the queue.
   - [COR-RST-021] A command that acts off the queue, and those that must read what the catch-up leaves, among them "attendance sync" and the settings of attendance and signup, shall wait for it to end before they do anything but check who asked.
@@ -579,7 +582,7 @@
 | Signups, Placements | deleted | the season is cancelled |
 
 - [COR-SEA-017] A season run in test mode moves as any other does.
-- [COR-SEA-018] The configuration being confirmed is what leaves Configuration; the window opening, Waiting; and its closing, by command or at its close time, Signups. What the close does to the drivers still signing up is the signup specification's [SGN-WIN-048].
+- [COR-SEA-018] The configuration being confirmed is what leaves Configuration; the window opening, Waiting; and its closing, by command or at its close time, Signups. What the close does to the drivers still signing up is the signup specification's [SGN-WIN-045].
 - [COR-SEA-019] Ongoing follows upon the placements being confirmed, whether from Placements or from Ongoing, placements, and a signup window opens from Ongoing alone among the ongoing states.
 - [COR-SEA-020] A season reaches Completed and Cancelled only from a stage it was raced in. One aborted, or cancelled before it is raced, is deleted and reaches neither.
 - [COR-SEA-021] No season shall be completed of its own accord. A league admin shall complete it.
@@ -606,7 +609,7 @@
 | Cancel a round or a division | no | no | no | no | no | yes | no |
 | Set a division's channels | no | no | no | no | yes | yes | yes |
 | Place, remove, turn down or re-key a driver | no | no | no | no | yes | in Ongoing, placements alone | no |
-| Give a committed driver a further seat | no | no | no | no | yes | yes | no |
+| Give a committed driver a further seat | no | no | no | no | no | yes | no |
 | Move, release or sack a driver | no | no | no | no | no | yes | no |
 | Arm timed work again | no | no | no | no | no | yes | yes |
 | Abort the season | no | yes | yes | no | no | no | no |
@@ -676,8 +679,8 @@
   - [COR-REV-026] They shall be reduced to two at most: the last round whose moment has passed, and the last round holding a moment of a module that has passed, where that is a later round.
   - [COR-REV-027] A round whose moment has passed shall not also be named for the module's moments it missed, nor any earlier round for either.
 - [COR-REV-028] The review shall name every fault for which its confirmation would be refused [COR-CNF-002].
-  - [COR-REV-029] Each is told privately to the reviewer, the unsettled signups being shown in public as well.
-  - [COR-REV-030] A picture that would not draw is told with what puts it right [IMG-PST-014], and that the review is then to be run again.
+  - [COR-REV-029] Each is told privately to the reviewer. The teams' names, the configurations of points, the image outputs, the dates of a calendar and the unsettled signups stand at fault in the report as well.
+  - [COR-REV-030] A picture that would not draw is shown as text, the review going on, and is told with what puts it right [IMG-PST-014], and that the review is then to be run again.
 
 ### The placements review, mid-season
 - [COR-REV-031] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
@@ -704,7 +707,7 @@
   - [COR-REV-048] who is pressing;
   - [COR-REV-049] whether the review still stands: one whose five minutes have passed, or that is being taken down, is refused, saying to run it again;
   - [COR-REV-050] whether another press is being worked;
-  - [COR-REV-051] whether a confirmation of the same season is in hand, waiting, being carried out or stopped, from this review or another;
+  - [COR-REV-051] whether a confirmation of the same season is in hand, waiting, being carried out or stopped, from this review or another, the job not being named;
   - [COR-REV-052] whether the season has changed [COR-REV-070]; and
   - [COR-REV-053] what the confirmation requires.
 - [COR-REV-054] A press refused shall confirm nothing and be recorded, even while the queue is stopped.
@@ -721,7 +724,7 @@
 - [COR-REV-063] One standing when the bot stops shall be taken down as expired when it next starts.
 - [COR-REV-064] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
 - [COR-REV-065] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
-- [COR-REV-066] The job that forgets a review taken down may not be discarded [COR-QUE-068].
+- [COR-REV-066] The job that forgets a review taken down may not be discarded [COR-QUE-069].
 
 ### The evidence it is confirmed upon
 - [COR-REV-067] The review shall record the state of the season as its report is computed, when the command is given and not when the queue reaches it.
@@ -758,7 +761,7 @@
 
 ### Faults of pictures
 - [COR-CNF-023] Until a season's placements have been first confirmed, these withhold both confirmations, each being judged at the review that can judge it: Inkscape absent; a template at fault that an output switched on draws; a folder of artwork that leads outside the bot's own; a missing tier colour; settings of driver portraits under which none would be fetched; a template too small for a division; and a calendar or a lineup of the season that will not draw.
-  - [COR-CNF-024] Nothing of an output that is off, nor anything a cancelled division lacks, withholds one. It is shown as a warning.
+  - [COR-CNF-024] Nothing of an output that is off, nor anything a cancelled division lacks, withholds one. The fault of an output that is off is shown as a warning.
   - [COR-CNF-025] What each fault is, and how it is worded, is the image specification's [IMG-REP-035].
 - [COR-CNF-026] A picture the review drew and Discord refused shall be shown as text, and withholds nothing.
 - [COR-CNF-027] From the first confirmation on, no fault of a picture, of a template or of the image module's settings shall hold up the season. Neither a later confirmation nor a driver being placed shall be refused for it. It shall be a warning, naming the fault, what will be posted as text and what puts it right.
@@ -773,23 +776,23 @@
 - [COR-CNF-034] Every command shall treat it as ongoing from then on, while the grants and posts below are still under way.
 - [COR-CNF-035] These shall follow, each a job of its own, in this order:
   - [COR-CNF-036] the season's timed work armed, the start of every round among it whatever the modules, save as [COR-TST-039] has it;
-  - [COR-CNF-037] every placed driver granted their division's role and their team's; and
+  - [COR-CNF-037] every placed driver not created by test mode granted their division's role and their team's; and
   - [COR-CNF-038] for each division, by tier, its lineup, its calendar, and its opening standings and attendance sheet as those modules' specifications have them.
 - [COR-CNF-039] A driver whose team has no role shall be granted their division's alone.
-- [COR-CNF-040] With the signup module off, and a driver role set, a driver not created by test mode shall be granted the driver role besides.
+- [COR-CNF-040] With the signup module off, and a driver role set, they shall be granted the driver role besides.
 - [COR-CNF-041] A driver no longer on the server shall be passed over.
 - [COR-CNF-042] While the posts are made, a notice shall stand where the review was read, "🎨 Posting lineups, calendars and opening classifications — one moment.", whether or not anything is posted as a picture. It shall be deleted once they are up.
-- [COR-CNF-043] A job that fails shall stop the queue and never undo the confirmation. One discarded shall be named in the reply and the log channel, with what puts it right. The arming may not be discarded [COR-QUE-068].
+- [COR-CNF-043] A job that fails shall stop the queue and never undo the confirmation. One discarded shall be named in the reply and the log channel, with what puts it right. The arming may not be discarded [COR-QUE-069].
 - [COR-CNF-044] The confirmation shall be audited and recorded by one line, naming what was not done.
 
 ### What a confirmation mid-season does
 - [COR-CNF-045] It shall be refused, as it is pressed and as it is carried out, where every division of the season is finished or cancelled, there being nothing left to place drivers into. The member shall be told so, and that the season's completion winds it down.
 - [COR-CNF-046] In one save it shall commit every placement not yet committed and return the season to Ongoing. One refused or discarded at that job commits nothing, the member being told to run the review again.
-- [COR-CNF-047] Each driver whose placement it commits shall then be granted their roles, as at the first confirmation, one a job,
+- [COR-CNF-047] Each driver whose placement it commits, save one created by test mode, shall then be granted their roles, as at the first confirmation, one a job,
   - [COR-CNF-048] one who cannot be fetched for any reason but having left stopping the queue.
 - [COR-CNF-049] The lineup of each division holding such a driver shall be posted once, and no other.
 - [COR-CNF-050] A job that fails stops the queue and never undoes the confirmation. Any of them may be discarded, and is then named with what puts it right.
-- [COR-CNF-051] The reply shall give the number of placements confirmed and, where every lineup owed was posted, say in which divisions. Neither it nor the notice of [COR-CNF-053] shall suggest that the season had stopped.
+- [COR-CNF-051] The reply shall give the number of placements confirmed and, where every lineup owed was posted, say that they were. Neither it nor the notice of [COR-CNF-053] shall suggest that the season had stopped.
 - [COR-CNF-052] It shall be audited, and recorded by one line naming the season, the placements confirmed and each job discarded.
 
 ### Telling the outcome
@@ -803,17 +806,17 @@
 ### "season status"
 - [COR-ONG-004] "season status" shall report the season being raced, from the first confirmation of its placements until it ends. It is a league manager's, private, changes nothing and records nothing. With no season being raced it shall say so.
 - [COR-ONG-005] It shall be headed by the season's number, its stage and its start date.
-- [COR-ONG-006] It shall name each division's next round: the first by date that is not called off, whose moment is still ahead and whose results have not begun. A division with none shall say so, and a cancelled one shall be marked.
+- [COR-ONG-006] It shall name each division's next round: the first by date that is not called off, whose moment is still ahead and whose results have not begun. A division with none shall say so, and a cancelled one shall be marked. The divisions stand in the order they were made.
   - [COR-ONG-007] Under test mode it moves on as "test-mode advance" races the rounds.
 - [COR-ONG-008] It shall list every round of each division by its moment, with its number, its track, or "Mystery", and its moment. One called off is listed as called off and carries nothing else.
 - [COR-ONG-009] Under every other round, raced or not, it shall carry one line for each module that is on and has work for the round, giving where the round stands in it and each step in order: run, still to run and when, or passed over.
   - [COR-ONG-010] A step of a module that is off, or one the league has switched off, is not reported.
-  - [COR-ONG-011] Which step was passed over is each module's to say [WTH-LOG-018, ATT-LOG-004].
+  - [COR-ONG-011] A forecast or a mystery round's notice never posted for a round whose race has been run is passed over, and so is a last notice never posted before its deadline ran.
   - [COR-ONG-012] The results line gives the round's stage (not yet open, results to enter, in reports, in appeals or final) and, once its submission has opened, each of its sessions as in, pending or not held.
-  - [COR-ONG-013] With the results module off, the one line of a round is its start.
+  - [COR-ONG-013] With the results module off, a line for the round's start stands in place of the results line.
 - [COR-ONG-014] A step still to run shall be given the time its timer is held for. One with no timer, that the change queue does not hold either, shall be marked as having none, since it will not happen by itself.
   - [COR-ONG-015] The report shall then end with what puts it right: "round rearm" for the round, or a league admin's "season rearm" for every round, and under test mode "test-mode advance".
-  - [COR-ONG-016] In a cancelled division, a round raced before the cancellation keeps its lines, and none is marked so.
+  - [COR-ONG-016] In a cancelled division, a round raced before the cancellation keeps its lines. The clean-ups the cancellation carried out read as run and those it removed as passed over, and none is marked as having no timer.
   - [COR-ONG-017] A start left to "test-mode advance" [COR-TST-039] is marked as run by it, and not as having no timer.
 - [COR-ONG-018] A long report shall be sent in parts, none parting a round from its steps.
 
@@ -836,68 +839,69 @@
 - [COR-END-014] The final classification and the final attendance sheet shall be posted by completing the season and at no earlier moment, so that every correction made in Pending completion reaches them.
 
 ### While a season's end is in hand
-- [COR-END-015] While a season's completion, cancellation or abort is waiting, being carried out or stopped, every request to end the season, to cancel or amend one of its rounds or divisions, to amend a round's results, or to arm timed work again shall be refused at once, naming the job and saying to press Retry or Discard on its notice if it has stopped.
-  - [COR-END-016] A module's specification says which of its own commands are refused with them [SGN-WIN-056].
-  - [COR-END-017] A cancellation or an amendment of a round, or a review, already in hand does not refuse the season's end: the queue carries it out first, and the end is judged when its turn comes.
+- [COR-END-015] While a season's completion, cancellation or abort is waiting, being carried out or stopped, every request to end the season, to cancel one of its rounds or divisions, to amend one of its rounds once the season is raced, to amend a round's results, or to arm timed work again shall be refused at once, naming the job and saying to press Retry or Discard on its notice if it has stopped.
+  - [COR-END-016] This is judged before the stage of the season.
+  - [COR-END-017] A module's specification says which of its own commands are refused with them [SGN-WIN-056].
+  - [COR-END-018] A cancellation or an amendment of a round, or a review, already in hand does not refuse the season's end: the queue carries it out first, and the end is judged when its turn comes.
 
 ### Completing a season
-- [COR-END-018] "season complete" shall be a league admin's, and ask nothing first.
-- [COR-END-019] It shall be refused:
-  - [COR-END-020] in any stage but Pending completion, save that one whose every division is finished or cancelled is first moved there;
-  - [COR-END-021] while a round of the season has its results being amended, naming the round and its channel; and
-  - [COR-END-022] while a round is neither final nor cancelled, naming each, up to twenty, by its division and track.
-- [COR-END-023] It shall be carried out on the change queue, in this order:
-  - [COR-END-024] each division's final standings and final attendance sheet posted, as the modules' specifications have them, a cancelled division having none;
-  - [COR-END-025] each driver's division roles, team roles and driver role taken;
-  - [COR-END-026] the signup window closed, where one is open;
-  - [COR-END-027] under test mode, what the test season has standing taken down [COR-TST-012];
-  - [COR-END-028] in one save, a history entry recorded for every division each driver took part in, the driver pass run, test mode switched off, and the season marked completed;
-  - [COR-END-029] the "driver" and "signup" commands swapped back, where test mode was on [COR-TST-017];
-  - [COR-END-030] the channel closed of each signup the pass ended; and
-  - [COR-END-031] the saved state of test mode deleted [COR-SAV-007].
-- [COR-END-032] A job that fails shall stop the queue, a final posting among them. Nothing completes a season past a job that has not been cleared.
-  - [COR-END-033] One discarded shall be named in the outcome, with what puts it right, and the log line shall say that the completion was incomplete.
-  - [COR-END-034] Where the save was discarded nothing of the season's record is written. The outcome shall say so and invite the command again, which posts the final standings and sheets again.
-- [COR-END-035] The portrait of each driver the pass deletes is discarded with them [IMG-POR-033].
+- [COR-END-019] "season complete" shall be a league admin's, and ask nothing first.
+- [COR-END-020] It shall be refused:
+  - [COR-END-021] in any stage but Pending completion, save that one whose every division is finished or cancelled is first moved there;
+  - [COR-END-022] while a round of the season has its results being amended, naming the round and its channel; and
+  - [COR-END-023] while a round is neither final nor cancelled, naming each, up to twenty, by its division and track.
+- [COR-END-024] It shall be carried out on the change queue, in this order:
+  - [COR-END-025] each division's final standings and final attendance sheet posted, as the modules' specifications have them, a cancelled division having none;
+  - [COR-END-026] each driver's division roles, team roles and driver role taken;
+  - [COR-END-027] the signup window closed, where one is open;
+  - [COR-END-028] under test mode, what the test season has standing taken down [COR-TST-012];
+  - [COR-END-029] in one save, a history entry recorded for every division each driver took part in, the driver pass run, test mode switched off, and the season marked completed;
+  - [COR-END-030] the "driver" and "signup" commands swapped back, where test mode was on [COR-TST-017];
+  - [COR-END-031] the channel closed of each signup the pass ended; and
+  - [COR-END-032] the saved state of test mode deleted [COR-SAV-007].
+- [COR-END-033] A job that fails shall stop the queue, a final posting among them. Nothing completes a season past a job that has not been cleared.
+  - [COR-END-034] One discarded shall be named in the outcome, with what puts it right, and the log line shall say that the completion was incomplete.
+  - [COR-END-035] Where the save was discarded nothing of the season's record is written. The outcome shall say so and invite the command again, which posts the final standings and sheets again.
+- [COR-END-036] The portrait of each driver the pass deletes is discarded with them [IMG-POR-033].
 
 ### The driver pass
-- [COR-END-036] The driver pass shall move every driver who is not at Not Signed Up there, ending any signup under way.
-- [COR-END-037] It shall then delete every driver at Not Signed Up whose former-driver flag is false, with their placements and history entries. Their signups stay with the season [SGN-DAT-001].
-- [COR-END-038] A driver whose flag is true shall be kept, and so shall every driver created by test mode, whatever its flag.
+- [COR-END-037] The driver pass shall move every driver who is not at Not Signed Up there, ending any signup under way.
+- [COR-END-038] It shall then delete every driver at Not Signed Up whose former-driver flag is false, with their placements and history entries. Their signups stay with the season [SGN-DAT-004].
+- [COR-END-039] A driver whose flag is true shall be kept, and so shall every driver created by test mode, whatever its flag.
 
 ### Cancelling a season
-- [COR-END-039] "season cancel" shall be a league admin's, and ask first [COR-PAN-015]. It is for a season that should not go on once its signup window has opened.
-- [COR-END-040] It shall be refused in Configuration and Waiting, which "season abort" ends, and in Pending completion, which "season complete" ends.
-- [COR-END-041] It shall be refused while any round of the season, in any division, is awaiting results, awaiting report verdicts or awaiting appeal verdicts, naming each such round and what it waits on.
-  - [COR-END-042] A round awaiting results with no session entered is cancelled by itself, or has every session entered as not held. One with some entered has the rest entered. One whose results are in is taken through its reports and appeals.
-- [COR-END-043] It shall be refused once a division of the season has finished, naming each. The rest are then cancelled one by one with "division cancel", and the season is completed.
-- [COR-END-044] It shall be refused while a round of the season has its results being amended, naming the round and its channel.
-- [COR-END-045] These shall be judged when the command is given, and again as the cancellation is carried out.
+- [COR-END-040] "season cancel" shall be a league admin's, and ask first [COR-PAN-015]. It is for a season that should not go on once its signup window has opened.
+- [COR-END-041] It shall be refused in Configuration and Waiting, which "season abort" ends, and in Pending completion, which "season complete" ends.
+- [COR-END-042] It shall be refused while any round of the season, in any division, is awaiting results, awaiting report verdicts or awaiting appeal verdicts, naming each such round and what it waits on.
+  - [COR-END-043] A round awaiting results with no session entered is cancelled by itself, or has every session entered as not held. One with some entered has the rest entered. One whose results are in is taken through its reports and appeals.
+- [COR-END-044] It shall be refused once a division of the season has finished, naming each. The rest are then cancelled one by one with "division cancel", and the season is completed.
+- [COR-END-045] It shall be refused while a round of the season has its results being amended, naming the round and its channel.
+- [COR-END-046] These shall be judged when the command is given, and again as the cancellation is carried out.
 
 #### Before it is raced
-- [COR-END-046] One cancelled in Signups or Placements shall be deleted, exactly as an abort deletes one [COR-END-060]. The reply and the log channel shall say that it was cancelled, and each signup under way ends, its channel deleted 24 hours on.
+- [COR-END-047] One cancelled in Signups or Placements shall be deleted, exactly as an abort deletes one [COR-END-061]. The reply and the log channel shall say that it was cancelled, and each signup under way ends, its channel deleted 24 hours on.
 
 #### Once it is raced
-- [COR-END-047] It shall be carried out on the change queue, in this order:
-  - [COR-END-048] all its timed work removed;
-  - [COR-END-049] in one save, every placement not yet committed discarded, and every division not yet cancelled cancelled with each of its rounds that is not run;
-  - [COR-END-050] the cancellation told to each of those divisions [COR-CAN-025];
-  - [COR-END-051] the drivers' roles taken, the signup window closed, and what a test season has standing taken down, as a completion does; and
-  - [COR-END-052] in one save, a history entry recorded for every division each driver took part in, marked cancelled, the driver pass run, test mode switched off, and the season marked cancelled, what follows a completion's save following this one, save the last.
-- [COR-END-053] No result shall be lost by it: a final round keeps its place and its results.
-- [COR-END-054] The first save may not be discarded once the timed work is removed [COR-QUE-068]. One refused there cancels nothing, and has the timed work armed again [COR-REA-012].
-  - [COR-END-055] The removal shall fail before it removes any, so that a refusal leaves every round as it stood.
-  - [COR-END-056] Where the removal or the last save is discarded, the outcome shall say what was and was not cancelled, and invite the command again.
-- [COR-END-057] The saved state of test mode shall be kept.
+- [COR-END-048] It shall be carried out on the change queue, in this order:
+  - [COR-END-049] all its timed work removed;
+  - [COR-END-050] in one save, every placement not yet committed discarded, and every division not yet cancelled cancelled with each of its rounds that is not run;
+  - [COR-END-051] the cancellation told to each of those divisions [COR-CAN-025];
+  - [COR-END-052] the drivers' roles taken, the signup window closed, and what a test season has standing taken down, as a completion does; and
+  - [COR-END-053] in one save, a history entry recorded for every division each driver took part in, marked cancelled, the driver pass run, test mode switched off, and the season marked cancelled, what follows a completion's save following this one, save the last.
+- [COR-END-054] No result shall be lost by it: a final round keeps its place and its results.
+- [COR-END-055] The first save may not be discarded once the timed work is removed [COR-QUE-069]. One refused there cancels nothing, and has the timed work armed again [COR-REA-012].
+  - [COR-END-056] The removal shall fail before it removes any, so that a refusal leaves every round as it stood.
+  - [COR-END-057] Where the removal or the last save is discarded, the outcome shall say what was and was not cancelled, and invite the command again.
+- [COR-END-058] The saved state of test mode shall be kept.
 
 ### Aborting a season
-- [COR-END-058] "season abort" shall be a league admin's, ask first [COR-PAN-015], and be refused in any stage but Configuration and Waiting. From the moment signups first open a season is cancelled instead.
-  - [COR-END-059] With no season active it shall say that there is none to abort.
-- [COR-END-060] It shall delete the season and every record belonging to it, its signups included. The season takes no number and leaves nothing in the archive, and nothing is posted to its divisions' channels.
-- [COR-END-061] It shall be carried out on the change queue: the signup window closed and what a test season has standing taken down; then, in one save, the driver pass run with no history recorded, test mode switched off and the season deleted; and then the commands swapped back, and each signup's channel closed or driver role taken.
-  - [COR-END-062] A driver created by test mode is kept, at Not Signed Up, with the history it earned in earlier seasons.
-  - [COR-END-063] The saved state of test mode shall be kept.
-  - [COR-END-064] Where the save is discarded nothing is aborted. The outcome shall say so and invite the command again.
+- [COR-END-059] "season abort" shall be a league admin's, ask first [COR-PAN-015], and be refused in any stage but Configuration and Waiting. From the moment signups first open a season is cancelled instead.
+  - [COR-END-060] With no season active it shall say that there is none to abort.
+- [COR-END-061] It shall delete the season and every record belonging to it, its signups included. The season takes no number and leaves nothing in the archive, and nothing is posted to its divisions' channels.
+- [COR-END-062] It shall be carried out on the change queue: the signup window closed and what a test season has standing taken down; then, in one save, the driver pass run with no history recorded, test mode switched off and the season deleted; and then the commands swapped back, and each signup's channel closed or driver role taken.
+  - [COR-END-063] A driver created by test mode is kept, at Not Signed Up, with the history it earned in earlier seasons.
+  - [COR-END-064] The saved state of test mode shall be kept.
+  - [COR-END-065] Where the save is discarded nothing is aborted. The outcome shall say so and invite the command again.
 
 ## The archive
 - [COR-ARC-001] A completed season, and one cancelled once it was raced, shall be kept for good with everything belonging to it, never changed and never deleted: its divisions, rounds and their amendments, weather, results, standings, placements, points configurations, signups, signup windows and the configuration they were made under, and its record of changes.
@@ -913,34 +917,33 @@
 ## Divisions
 - [COR-DIV-001] A division shall stand in one of four states: setup until its season's placements are first confirmed; active once they are; finished once every one of its rounds is finished; and cancelled where it was called off.
   - [COR-DIV-002] It finishes by itself as its last round becomes final or cancelled, whichever act settled that round.
-- [COR-DIV-003] A change to one division shall never read, change or affect another of the season.
-- [COR-DIV-004] Divisions shall be shown by ascending tier, tier 1 being the highest.
+- [COR-DIV-003] The rounds, results, standings and attendance of one division shall never be read or changed for another's. What reaches across is the season's or the driver's own: names and tiers, a driver moved or sacked, and the season's end.
+- [COR-DIV-004] Divisions shall be shown by ascending tier, tier 1 being the highest, save in "season status".
 - [COR-DIV-005] A division shall be named by its name in what the bot shows. A command matches it whatever its capitals.
-  - [COR-DIV-006] The "driver" commands and "team lineup" take its tier as well,
-  - [COR-DIV-007] and match its name in its exact capitals.
+  - [COR-DIV-006] The "driver" commands and "team lineup" take its tier as well.
 
 ### Building them
-- [COR-DIV-008] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
-- [COR-DIV-009] "division add" shall create one, taking a name, a role and a tier.
-- [COR-DIV-010] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
-- [COR-DIV-011] Its tier shall be 1 or more, and unique within its season. The tiers may stand with gaps while the season is built, and shall have none when its placements are first confirmed [COR-CNF-008].
-- [COR-DIV-012] It shall start with every team of the league's list, the Reserve team included, each with its seats empty.
-- [COR-DIV-013] "division duplicate" shall create one from another, taking a new name, role and tier, and an offset in days and hours, either of which may be negative. Every round of the source shall be copied with its moment shifted by the offset, and the copies numbered afresh.
-  - [COR-DIV-014] A copy with a round in the past shall warn of it and not be refused.
-  - [COR-DIV-015] It shall inherit none of the source's channels,
-  - [COR-DIV-016] nor any of its drivers.
-- [COR-DIV-017] "division rename" shall change its name, and "division amend" any of its name, tier and role, one at least.
-  - [COR-DIV-018] Changing a tier moves no other division, so two that are to swap pass through a tier that is free.
-- [COR-DIV-019] "division delete" shall remove one with its rounds, sessions, teams and seats. It shall be refused while a driver is placed in it, until every one has been unassigned.
-- [COR-DIV-020] The reply to each of these shall list the season's divisions as they then stand, with their tiers and roles.
+- [COR-DIV-007] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
+- [COR-DIV-008] "division add" shall create one, taking a name, a role and a tier.
+- [COR-DIV-009] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
+- [COR-DIV-010] Its tier shall be 1 or more, and unique within its season. The tiers may stand with gaps while the season is built, and shall have none when its placements are first confirmed [COR-CNF-008].
+- [COR-DIV-011] It shall start with every team of the league's list, the Reserve team included, each with its seats empty.
+- [COR-DIV-012] "division duplicate" shall create one from another, taking a new name, role and tier, and an offset in days and hours, either of which may be negative. Every round of the source shall be copied with its moment shifted by the offset, and the copies numbered afresh.
+  - [COR-DIV-013] A copy with a round in the past shall warn of it and not be refused.
+  - [COR-DIV-014] It shall inherit none of the source's channels,
+  - [COR-DIV-015] nor any of its drivers.
+- [COR-DIV-016] "division rename" shall change its name, and "division amend" any of its name, tier and role, one at least.
+  - [COR-DIV-017] Changing a tier moves no other division, so two that are to swap pass through a tier that is free.
+- [COR-DIV-018] "division delete" shall remove one with its rounds, sessions, teams and seats. It shall be refused while a driver is placed in it, until every one has been unassigned.
+- [COR-DIV-019] The reply to each of these shall list the season's divisions as they then stand, with their tiers and roles.
 
 ### Its role
-- [COR-DIV-021] Every division shall carry a role, held by its drivers.
-- [COR-DIV-022] The bot shall mention it and notify its holders in these posts and in no other:
-  - [COR-DIV-023] a forecast of Phases 1 to 3, save as [WTH-AMD-012] has it;
-  - [COR-DIV-024] the check-in call;
-  - [COR-DIV-025] attendance's notice of a division or a season cancelled [ATT-CAN-004]; and
-  - [COR-DIV-026] weather's notice that an amended round's forecasts no longer stand.
+- [COR-DIV-020] Every division shall carry a role, held by its drivers.
+- [COR-DIV-021] The bot shall mention it and notify its holders in these posts and in no other:
+  - [COR-DIV-022] a forecast of Phases 1 to 3, save as [WTH-AMD-012] has it;
+  - [COR-DIV-023] the check-in call;
+  - [COR-DIV-024] attendance's notice of a division or a season cancelled [ATT-CAN-004]; and
+  - [COR-DIV-025] weather's notice that an amended round's forecasts no longer stand.
 
 ## Rounds
 - [COR-RND-001] A round shall belong to one division, and state a moment, a format and a track.
@@ -954,77 +957,79 @@
 - [COR-RND-007] A round shall stand in one of six states:
   - [COR-RND-008] **not run**, before its moment has arrived;
   - [COR-RND-009] **awaiting results**, once its moment has passed and its results have not been entered, or are entered and wait for an earlier round of its division;
-  - [COR-RND-010] **awaiting report verdicts**, once its results are posted and the reports against them are being judged;
-  - [COR-RND-011] **awaiting appeal verdicts**, once those verdicts are posted and the appeals against them are being judged;
-  - [COR-RND-012] **final**, once the appeal verdicts are posted and the results stand; and
-  - [COR-RND-013] **cancelled**, where it was called off, or every session of it was entered as not held.
-- [COR-RND-014] A round is **finished** when it is final or cancelled, the two ends of its life.
-- [COR-RND-015] In a league that does not run the results module a round shall become final when its moment passes.
-- [COR-RND-016] A round awaiting results or verdicts shall become final where the results module is switched off while its season is being raced. What else that destroys is that module's to say [RES-MOD-028].
-- [COR-RND-017] A round whose every session is entered as not held shall end cancelled once the last is in, whether on a first submission or a resubmission.
-  - [COR-RND-018] Ending it is a job that shall not be discarded [RES-SUB-055]. It shall be audited as cancelled, its division finished and its season moved on where it was the last.
-  - [COR-RND-019] It shall be announced as a round called off is, in the same words, by jobs of the change queue, its calendar struck through. Nobody is mentioned.
-  - [COR-RND-020] Its call and its forecasts stay until 24 hours after its scheduled start, unless its division or season is cancelled first [ATT-CAN-017, WTH-CAN-014].
-  - [COR-RND-021] There being no command to reply to, each job discarded shall be named in the log channel alone, with what puts it right.
-- [COR-RND-022] Where the results module is on, a round shall keep the lineup it started with, by which its results are judged [RES-CON-008]: each driver who then held a confirmed seat of its division, the Reserve team's included, with the team they held.
-  - [COR-RND-023] It is taken as the round starts, or as the seats stand when the queue reaches it. No later change of seat shall alter it, save as [COR-AMD-033] has it.
+    - [COR-RND-010] One moved ahead after it started is still awaiting results [COR-AMD-034].
+  - [COR-RND-011] **awaiting report verdicts**, once its results are posted and the reports against them are being judged;
+  - [COR-RND-012] **awaiting appeal verdicts**, once those verdicts are posted and the appeals against them are being judged;
+  - [COR-RND-013] **final**, once the appeal verdicts are posted and the results stand; and
+  - [COR-RND-014] **cancelled**, where it was called off, or every session of it was entered as not held.
+- [COR-RND-015] A round is **finished** when it is final or cancelled, the two ends of its life.
+- [COR-RND-016] In a league that does not run the results module a round shall become final when its moment passes.
+- [COR-RND-017] A round awaiting results or verdicts shall become final where the results module is switched off while its season is being raced. What else that destroys is that module's to say [RES-MOD-020].
+- [COR-RND-018] A round whose every session is entered as not held shall end cancelled once the last is in, whether on a first submission or a resubmission.
+  - [COR-RND-019] Ending it is a job that shall not be discarded [RES-SUB-055]. It shall be audited as cancelled, its division finished and its season moved on where it was the last.
+  - [COR-RND-020] It shall be announced as a round called off is, in the same words, by jobs of the change queue, its calendar struck through. Nobody is mentioned.
+  - [COR-RND-021] Its call and its forecasts stay until 24 hours after its scheduled start, unless its division or season is cancelled first [ATT-CAN-017, WTH-CAN-014].
+  - [COR-RND-022] There being no command to reply to, each job discarded shall be named in the log channel alone, with what puts it right.
+- [COR-RND-023] Where the results module is on, a round shall keep the lineup it started with, by which its results are judged [RES-CON-008]: each driver who then held a confirmed seat of its division, the Reserve team's included, with the team they held.
+  - [COR-RND-024] It is taken as the round starts, or as the seats stand when the queue reaches it. No later change of seat shall alter it, save as [COR-AMD-034] has it.
 
 ### Adding and deleting one
-- [COR-RND-024] A round may be added, imported or deleted only while its season is in Placements. Adding is a league manager's and deleting a league admin's. Neither asks first.
-- [COR-RND-025] "round add" shall add one, taking the division, the format, the moment and the track.
-  - [COR-RND-026] The format is typed as its name, whatever its capitals.
-  - [COR-RND-027] One in the past is taken. The placements review names it, and the placements cannot be confirmed with it [COR-CNF-011].
-- [COR-RND-028] A round of any format but mystery shall name a track the bot knows, and one it does not know shall be refused, naming what was typed.
-  - [COR-RND-029] A mystery round shall name none, and one given a track shall be refused.
-- [COR-RND-030] One that would give its division more rounds than its calendar can draw shall be refused, while that output is on and its template can be used, naming the ways out: a larger template, or the output switched off.
-  - [COR-RND-031] An import is measured as a whole and not round by round.
-- [COR-RND-032] "round delete" shall remove one from its division and renumber the rest.
-- [COR-RND-033] The reply to each shall list the division's rounds as they then stand: number, format, track and moment.
+- [COR-RND-025] A round may be added, imported or deleted only while its season is in Placements. Adding is a league manager's and deleting a league admin's. Neither asks first.
+- [COR-RND-026] "round add" shall add one, taking the division, the format, the moment and the track.
+  - [COR-RND-027] The format is typed as its name, whatever its capitals.
+  - [COR-RND-028] One in the past is taken. The placements review names it, and the placements cannot be confirmed with it [COR-CNF-011].
+- [COR-RND-029] A round of any format but mystery shall name a track the bot knows, and one it does not know shall be refused, naming what was typed.
+  - [COR-RND-030] A mystery round shall name none, and one given a track shall be refused.
+- [COR-RND-031] One that would give its division more rounds than its calendar can draw shall be refused, while that output is on and its template can be used, naming the ways out: a larger template, or the output switched off.
+  - [COR-RND-032] An import is measured as a whole and not round by round.
+- [COR-RND-033] "round delete" shall remove one from its division and renumber the rest.
+- [COR-RND-034] The reply to each shall list the division's rounds as they then stand: number, format, track and moment.
 
 ### Importing many
-- [COR-RND-034] "round add-bulk" shall add many rounds to one division, from a list written one round to a line as "datetime, format, track", the moment read as [COR-RND-002] has it.
-- [COR-RND-035] "round add-xml" shall add rounds to several divisions, from a calendar written as XML.
-  - [COR-RND-036] It holds one or more divisions, each carrying its name as an attribute and holding one or more rounds, each stating a datetime, a timezone, a format and a track. The rounds need not be in order.
-  - [COR-RND-037] The datetime shall be stated in the local time of the timezone beside it, named in the IANA form, and converted to UTC upon it.
-- [COR-RND-038] Both shall add to the rounds a division holds and never replace them.
-- [COR-RND-039] Both shall apply every rule that adding one round applies, and refuse the whole import where any round fails one, adding nothing.
-  - [COR-RND-040] The faults of what was pasted are named first, all at once, and once there are none, those against the season, all at once. Each names its line.
-  - [COR-RND-041] A division named twice, one with no name and one with no round shall be refused as well.
+- [COR-RND-035] "round add-bulk" shall add many rounds to one division, from a list written one round to a line as "datetime, format, track", the moment read as [COR-RND-002] has it.
+- [COR-RND-036] "round add-xml" shall add rounds to several divisions, from a calendar written as XML.
+  - [COR-RND-037] It holds one or more divisions, each carrying its name as an attribute and holding one or more rounds, each stating a datetime, a timezone, a format and a track. The rounds need not be in order.
+  - [COR-RND-038] The datetime shall be stated in the local time of the timezone beside it, named in the IANA form, and converted to UTC upon it.
+- [COR-RND-039] Both shall add to the rounds a division holds and never replace them.
+- [COR-RND-040] Both shall apply every rule that adding one round applies, and refuse the whole import where any round fails one, adding nothing.
+  - [COR-RND-041] The faults of what was pasted are named first, all at once, and once there are none, those against the season, all at once. Each names its line or its division.
+  - [COR-RND-042] A division named twice, one with no name and one with no round shall be refused as well.
 
 ### Formats and sessions
-- [COR-RND-042] The sessions of a round follow from its format and from nothing else:
-  - [COR-RND-043] Normal: a short qualifying and a long race;
-  - [COR-RND-044] Sprint: a sprint qualifying, a sprint race, a feature qualifying and a feature race;
-  - [COR-RND-045] Endurance: a full qualifying and a full race; and
-  - [COR-RND-046] Mystery: a qualifying and a race, for which results are given as for a normal round.
-- [COR-RND-047] A mystery round has no sessions as far as the weather goes. What it receives in place of a forecast is the weather specification's [WTH-MYS-001].
+- [COR-RND-043] The sessions of a round follow from its format and from nothing else:
+  - [COR-RND-044] Normal: a short qualifying and a long race;
+  - [COR-RND-045] Sprint: a sprint qualifying, a sprint race, a feature qualifying and a feature race;
+  - [COR-RND-046] Endurance: a full qualifying and a full race; and
+  - [COR-RND-047] Mystery: a qualifying and a race, for which results are given as for a normal round.
+- [COR-RND-048] A mystery round has no sessions as far as the weather goes. What it receives in place of a forecast is the weather specification's [WTH-MYS-002].
 
 ## Amending a round
 - [COR-AMD-001] "round amend" shall change a round's track, its moment, its format, or several of them at once. It is a league manager's.
-- [COR-AMD-002] An amendment shall be judged and carried out as one change. Where any rule refuses any part of it none of it shall happen, the round stands exactly as it did, and the member shall be told so, with every rule it broke.
-- [COR-AMD-003] Every rule shall read the round as it will stand once amended: its new moment where one is given, its present one otherwise.
-- [COR-AMD-004] One asking only for the values the round already holds shall change nothing, offer no confirmation, and be recorded as changing nothing. A round that may not be amended is refused as such, whatever was asked.
-- [COR-AMD-005] One moving a round onto a moment another round of its division holds shall be refused, naming that round.
-- [COR-AMD-006] A mystery round's track shall not be amended unless its format is in the same change.
-  - [COR-AMD-007] A round made a mystery round loses its track, and is refused one given with it.
-  - [COR-AMD-008] One made anything else from a mystery round shall be given a track in the same change.
+- [COR-AMD-002] An amendment shall be judged and carried out as one change. Where any rule refuses any part of it none of it shall happen, the round stands exactly as it did, and the member shall be told so.
+  - [COR-AMD-003] Once placements have been confirmed they are told every rule it broke, a track, a moment or a format that cannot be read being told first and alone.
+- [COR-AMD-004] Every rule shall read the round as it will stand once amended: its new moment where one is given, its present one otherwise.
+- [COR-AMD-005] One asking only for the values the round already holds shall change nothing, offer no confirmation, and be recorded as changing nothing. A round that may not be amended is refused as such, whatever was asked.
+- [COR-AMD-006] One moving a round onto a moment another round of its division holds shall be refused, naming that round.
+- [COR-AMD-007] A mystery round's track shall not be amended unless its format is in the same change.
+  - [COR-AMD-008] A round made a mystery round loses its track, and is refused one given with it.
+  - [COR-AMD-009] One made anything else from a mystery round shall be given a track in the same change.
 
 ### While the season is in Placements
-- [COR-AMD-009] It shall be carried out at once, asking nothing. A moment already past is taken, as when a round is added [COR-RND-027].
+- [COR-AMD-010] It shall be carried out at once, asking nothing. A moment already past is taken, as when a round is added [COR-RND-028].
 
 ### Once placements have been confirmed
-- [COR-AMD-010] It shall ask first, in a private panel [COR-PAN-018] naming each change and what it costs: which forecasts will be withdrawn or will stand [WTH-AMD-018], and what becomes of the check-in call [ATT-CHG-014].
-- [COR-AMD-011] A round shall not be amended:
-  - [COR-AMD-012] once its results have been entered, since the drivers have reports and appeals to lodge against them;
-  - [COR-AMD-013] once it has been cancelled;
-  - [COR-AMD-014] while a cancellation of its division or of any round of it is waiting, being carried out or stopped, naming the job; nor
-  - [COR-AMD-015] while its season's end is in hand [COR-END-015].
-- [COR-AMD-016] A round may be moved to any moment still to come, and never to one already passed, whatever the modules.
-  - [COR-AMD-017] Moving a round further out is the league's remedy for a circuit or a format that must be corrected late.
-- [COR-AMD-018] Its track and its format shall not be amended once its moment has passed.
-- [COR-AMD-019] Nor while a forecast drawn upon them still stands [WTH-AMD-001].
-- [COR-AMD-020] One shall be refused too where its check-in would be left with no time to answer it [ATT-CHG-006].
-  - [COR-AMD-021] The check-in then stays as it is: settled, no answer changed, the reserves where they were placed.
+- [COR-AMD-011] It shall ask first, in a private panel [COR-PAN-018] naming each change and what it costs: which forecasts will be withdrawn or will stand [WTH-AMD-018], and what becomes of the check-in call [ATT-CHG-014].
+- [COR-AMD-012] A round shall not be amended:
+  - [COR-AMD-013] once its results have been entered, since the drivers have reports and appeals to lodge against them;
+  - [COR-AMD-014] once it has been cancelled;
+  - [COR-AMD-015] while a cancellation of its division or of any round of it is waiting, being carried out or stopped, naming the job; nor
+  - [COR-AMD-016] while its season's end is in hand [COR-END-015].
+- [COR-AMD-017] A round may be moved to any moment still to come, and never to one already passed, whatever the modules.
+  - [COR-AMD-018] Moving a round further out is the league's remedy for a circuit or a format that must be corrected late.
+- [COR-AMD-019] Its track and its format shall not be amended once its moment has passed.
+- [COR-AMD-020] Nor while a forecast drawn upon them still stands [WTH-AMD-001].
+- [COR-AMD-021] One shall be refused too where the attendance specification refuses it for its check-in [ATT-CHG-006].
+  - [COR-AMD-022] The check-in then stays as it is.
 
 | The round | Its moment | Its track and its format |
 |---|---|---|
@@ -1033,26 +1038,26 @@
 | results entered, final or cancelled | no | no |
 
 ### How it is carried out
-- [COR-AMD-022] Its rules shall be judged again as it is confirmed and as it comes up to run. Where the answer has changed it shall be abandoned, the member invited to start again.
-- [COR-AMD-023] It shall be carried out on the change queue: the round's timed work removed; the round, its record and the renumbering of its division saved together; its timed work armed again against the round as it then stands; and then each post, a job of its own.
-  - [COR-AMD-024] It shall be audited, whatever the modules.
-  - [COR-AMD-025] Where the removal or the save is discarded nothing is amended, and the outcome shall say so. Where it was the save, the timed work is armed again as it stood.
-  - [COR-AMD-026] The arming may not be discarded [COR-QUE-068]. A round cancelled meanwhile, or whose results were entered, has nothing armed.
-- [COR-AMD-027] What a module's share of the timed work becomes is for its specification to say, and a module that is off has none. The round's start shall be armed whatever the modules, save as [COR-TST-039] has it.
-- [COR-AMD-028] One that goes through late shall catch up what fell due meanwhile, as a restart does: each module says what of its own is then given, posted late or given up [WTH-AMD-021, ATT-CHG-027]. A round still to be run whose moment has passed has its results submission opened at once, save under test mode.
-  - [COR-AMD-029] So it is where its save was discarded or refused and the round is armed again as it stood. A job of that catching up a league admin discards shall be named in the outcome.
-  - [COR-AMD-030] Each such job judges again, when it runs, whether it is still due.
-  - [COR-AMD-031] Unlike a restart, it posts a late check-in call under test mode too.
-- [COR-AMD-032] The division's calendar shall be posted again as the last of its posts [COR-CAL-006].
+- [COR-AMD-023] Its rules shall be judged again as it is confirmed and as it comes up to run. Where the answer has changed it shall be abandoned, the member invited to start again.
+- [COR-AMD-024] It shall be carried out on the change queue: the round's timed work removed; the round, its record and the renumbering of its division saved together; its timed work armed again against the round as it then stands; and then each post, a job of its own.
+  - [COR-AMD-025] It shall be audited, whatever the modules.
+  - [COR-AMD-026] Where the removal or the save is discarded nothing is amended, and the outcome shall say so. Where it was the save, the timed work is armed again as it stood.
+  - [COR-AMD-027] The arming may not be discarded [COR-QUE-069]. A round cancelled meanwhile, or whose results were entered, has nothing armed.
+- [COR-AMD-028] What a module's share of the timed work becomes is for its specification to say, and a module that is off has none. The round's start shall be armed whatever the modules, save as [COR-TST-039] has it.
+- [COR-AMD-029] One that goes through late shall catch up what fell due meanwhile, as a restart does: each module says what of its own is then given, posted late or given up [WTH-AMD-021, ATT-CHG-027]. A round still to be run whose moment has passed has its results submission opened at once, save under test mode.
+  - [COR-AMD-030] So it is where its save was discarded or refused and the round is armed again as it stood. A job of that catching up a league admin discards shall be named in the outcome.
+  - [COR-AMD-031] Each such job judges again, when it runs, whether it is still due.
+  - [COR-AMD-032] Unlike a restart, it posts a late check-in call under test mode too.
+- [COR-AMD-033] The division's calendar shall be posted again as the last of its posts [COR-CAL-006].
 
 ### A round moved ahead after it started
-- [COR-AMD-033] Where a round is moved ahead after it started and before its results are in, its lineup shall be taken again as its new start comes, replacing the first. A driver seated in between may then be entered in its results, and one who lost their seat may not.
-  - [COR-AMD-034] Until then the first stands.
-  - [COR-AMD-035] A driver entered in a session already accepted keeps their place, under the team they held then, whatever has become of them since, and so does one of a session a restart has cleared.
-  - [COR-AMD-036] A session accepted before the new start and saved after it, its points configuration chosen late, keeps its drivers with the teams it was accepted with.
-  - [COR-AMD-037] A round whose results are in before its new start keeps the lineup it had.
-  - [COR-AMD-038] Taking it again posts nothing and leaves the submission channel as it is.
-  - [COR-AMD-039] Where the round's start is left to "test-mode advance" [COR-TST-039], it is taken only when the bot next restarts.
+- [COR-AMD-034] Where a round is moved ahead after it started and before its results are in, its lineup shall be taken again as its new start comes, replacing the first. A driver seated in between may then be entered in its results, and one who lost their seat may not.
+  - [COR-AMD-035] Until then the first stands.
+  - [COR-AMD-036] A driver entered in a session already accepted keeps their place, under the team they held then, whatever has become of them since, and so does one of a session a restart has cleared.
+  - [COR-AMD-037] A session accepted before the new start and saved after it, its points configuration chosen late, keeps its drivers with the teams it was accepted with.
+  - [COR-AMD-038] A round whose results are in before its new start keeps the lineup it had.
+  - [COR-AMD-039] Taking it again posts nothing and leaves the submission channel as it is.
+  - [COR-AMD-040] Where the round's start is left to "test-mode advance" [COR-TST-039], it is taken only when the bot next restarts.
 
 ## Cancelling a round or a division
 - [COR-CAN-001] "round cancel" shall call off one round, and "division cancel" a division with every round of it still to be run. Each is a league admin's, and asks first [COR-PAN-015].
@@ -1061,13 +1066,13 @@
 ### When a round may be cancelled
 - [COR-CAN-003] A round may be cancelled before its moment and after it, until a session of it has been entered, with results or as not held.
   - [COR-CAN-004] From the moment results are entered the drivers have reports and appeals to lodge against them.
-  - [COR-CAN-005] One with some sessions entered as not held has the rest entered, which ends it cancelled [COR-RND-017].
-  - [COR-CAN-006] The refusal shall name the round and its submission channel.
+  - [COR-CAN-005] One with some sessions entered as not held has the rest entered, which ends it cancelled [COR-RND-018].
+  - [COR-CAN-006] The refusal shall name the round and, while its submission stands open, the channel.
 - [COR-CAN-007] Where its submission stands open with nothing entered, the cancellation shall close it and delete its channel [RES-SUB-046], a job of its own, naming the channel for deletion by hand where it is discarded.
 - [COR-CAN-008] It shall be refused at once, naming the job, while a cancellation of the round or of its division, or an amendment of a round of its division, is waiting, being carried out or stopped.
 
 ### When a division may be cancelled
-- [COR-CAN-009] A division shall not be cancelled while any round of it is awaiting results, awaiting report verdicts or awaiting appeal verdicts. The refusal shall name each such round and what it waits on, and the ways out are those of [COR-END-042].
+- [COR-CAN-009] A division shall not be cancelled while any round of it is awaiting results, awaiting report verdicts or awaiting appeal verdicts. The refusal shall name each such round and what it waits on, and the ways out are those of [COR-END-043].
 - [COR-CAN-010] Nor while a round of that division has its results being amended, naming the round and its channel. An amendment in another division does not hold it up.
 - [COR-CAN-011] Nor once it has finished, holding no round left to call off, nor once it is cancelled.
 - [COR-CAN-012] It shall be refused at once, naming the job, while a cancellation of the same division, or an amendment of a round of it, is waiting, being carried out or stopped.
@@ -1078,7 +1083,7 @@
 - [COR-CAN-015] All of this shall be judged when the command is given, and again as the cancellation is carried out and as its save is made.
 - [COR-CAN-016] It shall be carried out on the change queue: the timed work removed; then, in one save, what is cancelled recorded so, its division finished and its season moved on where it was the last; and then the announcement.
   - [COR-CAN-017] The removal shall fail before it removes any, so that a refusal leaves every round as it stood. Where it is discarded nothing is cancelled, and the outcome shall say so and invite the command again.
-  - [COR-CAN-018] The save may not be discarded once the timed work is removed [COR-QUE-068].
+  - [COR-CAN-018] The save may not be discarded once the timed work is removed [COR-QUE-069].
 - [COR-CAN-019] Where a session is entered after the check and before the save, the cancellation of the round, the division or the season shall be refused at its save, nothing being cancelled, and the timed work armed again [COR-REA-012].
   - [COR-CAN-020] A session whose save comes after that of the cancellation saves nothing [RES-SUB-045].
 - [COR-CAN-021] Each round and each division cancelled shall be audited.
@@ -1102,23 +1107,23 @@
 - [COR-CAN-033] A season is announced before its roles are taken and before it is recorded cancelled, the division's role being mentioned.
 
 #### What is posted again
-- [COR-CAN-034] In each division told, after its notices, the standings [RES-STA-068], the attendance sheet [ATT-CAN-029] and then the calendar [COR-CAL-006] shall be posted again, each a job of its own.
+- [COR-CAN-034] In each division told, the attendance sheet [ATT-CAN-029] and the standings [RES-STA-068] shall be posted again and then, last, the calendar [COR-CAL-006], each a job of its own.
 
 #### What is not reached
-- [COR-CAN-035] No announcement shall fail the cancellation. A notice, a deletion or a post Discord refuses, or whose channel is no longer on the server, stops the queue until it is retried or discarded.
-- [COR-CAN-036] What was not done shall be named in the reply and in the log channel, with what puts it right: a channel never set, with the command that sets it; each job discarded; and a deletion discarded, by what the post was, for deletion by hand.
+- [COR-CAN-035] No announcement shall fail the cancellation. A notice, a deletion or a post Discord refuses, or whose channel is no longer on the server, stops the queue until it is retried or discarded. So does an attendance sheet whose channel is not set [ATT-CAN-035].
+- [COR-CAN-036] What was not done shall be named in the reply and in the log channel, with what puts it right: a notice's channel never set, with the command that sets it; each job discarded; and a deletion discarded, by what the post was, for deletion by hand.
 
 ## Arming a round's timed work again
 - [COR-REA-001] A round's timed work, lost to a restore, a fault or a discarded job, may be armed again: by "round rearm", a league manager's, naming a division and a round, or a division alone for every round of it; and by "season rearm", a league admin's, for every round of the season.
-- [COR-REA-002] Both shall be allowed while the season is being raced or in Pending completion, under test mode too.
+- [COR-REA-002] Both shall be allowed in any of the three ongoing states and in Pending completion, under test mode too.
 - [COR-REA-003] They shall be refused while the season's end is in hand [COR-END-015], for a season in any other stage, and for a division or a round not found. They shall be judged again as they come to run.
 - [COR-REA-004] What each round owes shall be judged as it runs:
   - [COR-REA-005] one still to be run or awaiting its results owes all its timed work;
   - [COR-REA-006] one raced, or that ended cancelled because every session was entered as not held, owes its clean-ups of the day after alone; and
   - [COR-REA-007] one called off owes nothing.
-- [COR-REA-008] It shall be carried out on the change queue, each round by a job of its own, its standing timers taken down first, so that none is left and none runs twice. It catches up what fell due meanwhile as an amended round's arming does [COR-AMD-028], and repeats nothing already done.
+- [COR-REA-008] It shall be carried out on the change queue, each round by a job of its own, its standing timers taken down first, so that none is left and none runs twice. It catches up what fell due meanwhile as an amended round's arming does [COR-AMD-029], and repeats nothing already done.
 - [COR-REA-009] It shall be answered once, naming the rounds being armed and those with nothing left. The log channel is told the same, and then once as each round is armed, naming the member, the round and what was armed. Nothing is audited, no configuration being changed.
-- [COR-REA-010] A round that owes nothing by the time it runs, or whose season has ended, shall be dropped, the log channel being told.
+- [COR-REA-010] A round that owes nothing by the time it runs shall be dropped. So shall one whose season has ended, the log channel being told.
 - [COR-REA-011] An arming a league admin discards leaves the timed work as it stands, perhaps with none. The notice of the stop shall say so and name the command to run once the fault is cleared, and the outcome shall say that the round was not armed again.
 
 ### After a cancellation refused at its save
@@ -1131,7 +1136,7 @@
 - [COR-CAL-002] As text it shall be one message: a heading naming the division, and a line for each round in the order of their moments, giving its number, its circuit, or "Mystery", and its moment in each reader's own time zone.
   - [COR-CAL-003] A cancelled round keeps its line, struck through and marked "Cancelled".
   - [COR-CAL-004] It notifies nobody.
-- [COR-CAL-005] A calendar channel shall hold one calendar of the division, each replacing the one before [COR-QUE-078].
+- [COR-CAL-005] A calendar channel shall hold one calendar of the division, each replacing the one before [COR-QUE-079].
 - [COR-CAL-006] It shall be posted:
   - [COR-CAL-007] when the season's placements are first confirmed;
   - [COR-CAL-008] by "division calendar-sync";
@@ -1149,7 +1154,7 @@
   - [COR-CAL-020] where the fault is the bot's, or Inkscape is absent, what [IMG-PST-014] says; and
   - [COR-CAL-021] where a season's cancellation posted it, that nothing does and the text stands.
 - [COR-CAL-022] A picture Discord refuses stops the queue, and is tried again as text.
-- [COR-CAL-023] One that a league admin discards leaves the calendar before it standing. It shall be named in the reply, or in the log channel where there is no command to reply to, with "division calendar-sync" as what puts it right.
+- [COR-CAL-023] One that a league admin discards leaves the calendar before it standing. It shall be named in the reply, or in the log channel where there is no command to reply to, with "division calendar-sync" as what puts it right or, where a season's cancellation posted it, that nothing does.
 
 ## Tracks
 - [COR-TRK-001] The bot shall ship a fixed list of 28 circuits. A league shall neither add, edit nor remove one.
@@ -1173,7 +1178,7 @@
 - [COR-TEA-009] The shorthand is the only way a team is typed, in a command and in a results submission.
   - [COR-TEA-010] A command that takes a team shall offer the shorthands as they are typed, each with its full name beside it and matching either, in the order of [COR-TEA-006], and send the shorthand.
   - [COR-TEA-011] It is matched whatever its capitals.
-  - [COR-TEA-012] It names the team's artwork too [IMG-ART-004].
+  - [COR-TEA-012] It names the team's artwork too [IMG-ART-005].
 - [COR-TEA-013] The role is what the team's drivers are granted and what the team is mentioned by. It never names a team where one is typed.
 - [COR-TEA-014] Where a team is typed, anything that is not a shorthand shall be refused, saying what it is: a role mention, "@everyone", "@here", a mention of a member, or a Discord ID typed out.
 
@@ -1183,15 +1188,15 @@
   - [COR-TEA-017] A name wrapped in underscores, such as `__GP__` or `_Echo_`, shall be refused as Discord markup.
 - [COR-TEA-018] A full name shall be at most 32 characters, and unique across the list whatever its capitals. A letter typed with a combining accent is the same as the accented letter.
   - [COR-TEA-019] It shall not be "Unseated", in any capitals, which is what the standings and the attendance sheet show for a driver with no seat. One that merely holds the word is allowed.
-- [COR-TEA-020] A shorthand shall be at most 16 characters.
-  - [COR-TEA-021] It shall reduce to a usable filename [IMG-ART-005], whether or not the image module is on: not to nothing, not to `reserve`, and not to the same as another team's.
-- [COR-TEA-022] A shorthand shall not be another team's full name, nor a full name another team's shorthand. A team's own two may be the same word. The refusal shall quote the name and say whose it already is.
+- [COR-TEA-020] A shorthand shall be at most 16 characters, and may begin with a digit.
+  - [COR-TEA-021] It shall reduce to a usable filename [IMG-ART-004], whether or not the image module is on: not to nothing, not to `reserve`, and not to the same as another team's.
+- [COR-TEA-022] A shorthand shall not be another team's full name, nor a full name another team's shorthand. A team's own two may be the same word. The names are compared trimmed and whatever their capitals, so that `Golf-GP` beside `Golf GP` is allowed. The refusal shall quote the name and say whose it already is.
 - [COR-TEA-023] These rules hold across the server for the list, and within a division for the teams of a season.
 - [COR-TEA-024] Only the new names shall be judged when a team is changed, so that one named before a rule was made may still be put right.
 
 ### Its role
 - [COR-TEA-025] A role shall belong to one team only, the Reserve team included. One another team holds shall be refused, naming that team.
-- [COR-TEA-026] It shall be one the bot can grant. The refusals are those of [COR-ROL-009], made as the role is chosen.
+- [COR-TEA-026] It shall be one the bot can grant. The refusals are those of [COR-ROL-009], made as the role is chosen, that of a role above the bot's saying to move the bot's above it.
 
 ### Changing the list
 - [COR-TEA-027] A team may be added, removed or renamed only with no active season, or in Configuration.
@@ -1209,7 +1214,7 @@
   - [COR-TEA-039] What was replaced is what the team held when the change was saved.
   - [COR-TEA-040] Where the shorthand reduces to another filename, the reply shall name the old and the new, so that the league may rename its artwork.
 - [COR-TEA-041] Adding, removing and renaming a team, and changing its role, shall each be audited.
-- [COR-TEA-042] "team list", a league manager's and private, shall show each team by its full name, its shorthand and its role, or that it has none.
+- [COR-TEA-042] "team list", a league manager's and private, shall show each team by its full name, its shorthand and its role, or that it has none. A list holding the Reserve team alone reads that no teams are configured.
 
 ### The Reserve team
 - [COR-TEA-043] The Reserve team shall always exist, in the list and in every division. It shall not be added, renamed or removed, and has no limit of seats.
@@ -1220,9 +1225,9 @@
   - [COR-TEA-048] These shall be judged again as the change comes up to run.
   - [COR-TEA-049] The reply and the log line give the role it held, an arrow, and the role it holds or `cleared`.
 - [COR-TEA-050] A Reserve team with no role means that the league runs **without reserves**. A role since deleted from the server still counts as held, being something to repair.
-  - [COR-TEA-051] No driver shall then be placed in Reserve, whether one by one, by a list or by a move. Each shall be refused, naming the command that sets the role, and the commands that place a driver shall not suggest it.
+  - [COR-TEA-051] No driver shall then be placed in Reserve, whether one by one, by a list or by a move. Each shall be refused, naming the command that sets the role, and the commands that place a driver shall not suggest it. "team modify" still does.
   - [COR-TEA-052] No lineup shall show the Reserve team.
-  - [COR-TEA-053] Neither season review shall warn that it has no role, the list still showing so.
+  - [COR-TEA-053] Neither season review shall warn of that alone, the list still showing so [ATT-MOD-045].
   - [COR-TEA-054] What the check-in, auto-reserve, the previews and the signup wizard then do is in the specifications of attendance, image and signup.
 
 ## The lineup
@@ -1239,7 +1244,7 @@
   - [COR-LIN-011] when an attendance sanction moves or removes a driver.
   - [COR-LIN-012] Nothing else posts one, and no command posts one on demand.
 - [COR-LIN-013] Each change posts the lineup of each division it touches once, asked of the queue once the change is saved.
-- [COR-LIN-014] A lineup channel shall hold one lineup of the division, each replacing the one before [COR-QUE-078].
+- [COR-LIN-014] A lineup channel shall hold one lineup of the division, each replacing the one before [COR-QUE-079].
   - [COR-LIN-015] The last of a season stays where it stands, once its division is finished or cancelled and once the season has ended.
 - [COR-LIN-016] A picture that cannot be drawn, or that Discord refuses, gives way to the text in the same try, the log channel recording it, naming the division, the problem and what puts it right: to correct the lineup template, the picture then being posted with the next change to the division's drivers; where Discord refused it, that next change alone; or, where the fault is the bot's or Inkscape is absent, what [IMG-PST-014] says.
 - [COR-LIN-017] One that a league admin discards shall be named with what puts it right: that it is posted with the next change to the division's drivers.
@@ -1248,7 +1253,7 @@
 - [COR-LIN-018] "team lineup" shall show the lineup of one division, or of every division by tier where none is named. It is a league manager's, changes nothing and records nothing, and replaces nothing in a lineup channel.
 - [COR-LIN-019] It shall be refused while no season is being raced, Pending completion apart.
 - [COR-LIN-020] It shows them to the member alone, or to the channel where its "public" option says so. A refusal, and what a picture was drawn without, are told to the member alone whatever it says.
-- [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division. Where one cannot be drawn none shall be shown, and that division named.
+- [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division, ten at most to a message. Where one cannot be drawn none shall be shown, and that division named.
 - [COR-LIN-022] Where the reply was to be public, its acknowledgement in the channel is deleted before the refusal. Where Discord refuses that, the channel is shown "The lineup could not be shown" and nothing of the problem.
 - [COR-LIN-023] Where Discord refuses a later message of several, those sent stay and the member alone is told.
 - [COR-LIN-024] As text it gives each division's teams, and under each its seats by number with the driver's display name, or "(empty)". Of the Reserve team it gives the seats taken alone.
@@ -1301,7 +1306,7 @@
   - [COR-DRV-028] An amendment of a final round that leaves a driver no longer having raced it shall clear the flag, unless another final round marks them.
 - [COR-DRV-029] A driver whose flag is true shall never be deleted. Reaching Not Signed Up clears nothing of their profile or their signups, so that the results they raced for remain theirs.
 - [COR-DRV-030] One whose flag is false, and who reaches Not Signed Up by any route, is **pending deletion**.
-  - [COR-DRV-031] They are not deleted at once but by the driver pass [COR-END-037], and may sign up again until then.
+  - [COR-DRV-031] They are not deleted at once but by the driver pass [COR-END-038], and may sign up again until then.
   - [COR-DRV-032] Every portrait the bot obtained for an account of theirs is discarded with them [IMG-POR-033].
 
 ### A member who leaves the server
@@ -1328,7 +1333,7 @@
   - [COR-PLC-012] The team shall have a seat free. The Reserve team always has one, save as [COR-TEA-051] has it.
 - [COR-PLC-013] A committed driver may be given a further seat, in a division where they hold none, in any of the three ongoing states. It is committed at once: the roles of the division and the team are granted and the division's lineup posted, nothing being taken.
 - [COR-PLC-014] One that would carry a division past what its lineup, its attendance sheet or its standings can draw shall be refused, while that output is on and its template can be used. Once placements have been first confirmed it goes through with a warning [COR-CNF-027].
-  - [COR-PLC-015] A seat in the Reserve team is measured against the lineup's places for reserves, and one in any other team against the rows of the attendance sheet and of the drivers' standings.
+  - [COR-PLC-015] Every seat is measured against the rows of the attendance sheet, those of the Reserve team counted. One in the Reserve team is measured against the lineup's places for reserves as well, and one in any other team against the rows of the drivers' standings, where reserves do not count.
 
 ### Placing many
 - [COR-PLC-016] "driver assign-bulk", a league manager's, shall place drivers from a pasted list, one to a line, as the driver's mention, the division and the team. Every line is judged as a single placement is, and where any is refused none is placed.
@@ -1344,15 +1349,15 @@
   - [COR-PLC-024] One with no other placement returns to Unassigned or, with the signup module off, to Not Signed Up.
 - [COR-PLC-025] "driver reject", a league manager's, shall turn down a driver who is Unassigned, in Placements or in Ongoing, placements. They return to Not Signed Up and lose the driver role.
   - [COR-PLC-026] With the signup module off it turns down one who holds only uncommitted placements, removing them. No role is taken, none having been granted.
-- [COR-PLC-027] "driver move", a league manager's, shall move a committed driver from their seat in one division to a team of the same division or another, while the season is being raced.
+- [COR-PLC-027] "driver move", a league manager's, shall move a committed driver from their seat in one division to a team of the same division or another, in any of the three ongoing states.
   - [COR-PLC-028] It shall be refused where they already hold a seat in the division moved into, and for the team they already sit in.
   - [COR-PLC-029] The team shall have a seat free, as [COR-PLC-012] has it.
   - [COR-PLC-030] It is one change. The roles of the seat left are taken where no other seat of theirs maps to them, those of the seat taken granted, and the lineup of each division it touches posted once.
   - [COR-PLC-031] Points scored in a division stay there when a driver leaves it.
-- [COR-PLC-032] "driver release", a league manager's, shall release a committed driver from one division, while they keep every other seat, while the season is being raced.
+- [COR-PLC-032] "driver release", a league manager's, shall release a committed driver from one division, while they keep every other seat, in any of the three ongoing states.
   - [COR-PLC-033] It shall be refused for their only committed seat. Sacking or moving applies there.
   - [COR-PLC-034] The division's role is taken, and the team's where no other seat of theirs maps to it. The division's lineup is posted again.
-- [COR-PLC-035] "driver sack", a league admin's, shall sack a committed driver while the season is being raced: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
+- [COR-PLC-035] "driver sack", a league admin's, shall sack a committed driver in any of the three ongoing states: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
   - [COR-PLC-036] One who is not committed shall not be sacked: they are unassigned or turned down.
 - [COR-PLC-037] None of these commands tells the driver anything.
 - [COR-PLC-038] A driver no longer on the server is passed over as roles are given or taken.
@@ -1362,7 +1367,7 @@
 - [COR-ACC-002] An account shall belong to one driver.
 - [COR-ACC-003] Any account of theirs shall name them wherever a driver is named: a result, a penalty, a pardon, an appeal, an amendment, a command, a check-in. It is read at the moment of use, so that a submission or a review already open when the account changes accepts both.
 - [COR-ACC-004] A driver shall be named to every command and form by a mention, and never by a bare identifier.
-  - [COR-ACC-005] One created by test mode, and an account no longer on the server, are named by a mention typed as `<@id>`.
+  - [COR-ACC-005] One created by test mode and, in a form and in "driver reassign", an account no longer on the server are named by a mention typed as `<@id>`.
   - [COR-ACC-006] Where a form's driver field is typed, the list of drivers being too long to offer, it shall take an account name, a test name or a mention, of any account the driver has held.
 - [COR-ACC-007] Nothing the league holds of a driver shall be rewritten when their account changes. A signup, a result, a standing and a history entry each keep the account they were written under.
 - [COR-ACC-008] Their results, standings, points and history shall count them once, whichever account each stands under, and whatever is drawn or posted from then on names them by their current one. A message already posted is not rewritten.
@@ -1421,7 +1426,7 @@
   - [COR-TST-019] "signup start" exists in the test form alone, and is a league admin's. Every other command keeps its tier.
   - [COR-TST-020] A test form given while test mode is off shall be refused.
 - [COR-TST-021] They shall be swapped as test mode is switched on or off, by the toggle or at a season's end, and put right by a restart and by `!sync`, by the state held.
-  - [COR-TST-022] One Discord refuses is reported as [COR-QUE-051] has it.
+  - [COR-TST-022] One Discord refuses is reported as [COR-QUE-052] has it.
 - [COR-TST-023] The reply to whatever swaps them shall tell the member to reload Discord before using them, and that a reload clears the replies only they can see. One Discord refused changes nothing and carries no such notice.
   - [COR-TST-024] A restore, a factory reset under test mode, and "bot init" where test mode was kept swap nothing. Their replies say that a restart is required, and to reload Discord after it.
 - [COR-TST-025] A restart, or `!sync`, while no server is claimed shall take both off every server the bot is on.
@@ -1429,7 +1434,7 @@
 ### Advancing
 - [COR-TST-026] "test-mode advance" shall run the next event due, at once, in the order the events would have come, without altering the moment any of them is set for.
   - [COR-TST-027] The events are weather's phases and notices, the check-in's call, last notice and deadline, a round's start, and the clean-ups of the day after a round.
-  - [COR-TST-028] Only a season being raced has any.
+  - [COR-TST-028] Only a season in one of the three ongoing states or in Pending completion has any, the last its clean-ups alone.
 - [COR-TST-029] The step is asked of the change queue, and the reply says that it is on the queue, or that it was not due where the queue drops it.
   - [COR-TST-030] With the results module off the reply names a round's start and not its submission.
   - [COR-TST-031] It is recorded in the log channel, naming the member, the step, the division and the round.
@@ -1441,7 +1446,7 @@
 - [COR-TST-037] With nothing left it shall say so.
 - [COR-TST-038] Test mode does not stop the clock. Every timer still runs at its own moment, save as the next two rules have it.
 - [COR-TST-039] With the results module on and the weather module off, no round's start is armed under test mode: "test-mode advance" opens each submission in its turn.
-- [COR-TST-040] A restart under test mode posts no late call, no late last notice and no late notice of a cancelled round, and opens no submission. "test-mode advance" does [ATT-TST-028, RES-TST-004, RES-OUT-048].
+- [COR-TST-040] A restart under test mode posts no late call, no late last notice and no late check-in or results notice of a cancelled round, and opens no submission. "test-mode advance" does [ATT-TST-028, RES-TST-004, RES-OUT-048]. The forecasts, a cancelled round's forecast note [WTH-CAN-009], the check-in deadlines and the clean-ups are caught up as at any restart.
 
 ### The former-driver flag
 - [COR-TST-041] "test-mode set-former-driver" shall set any driver's former-driver flag, to true or to false. It can be set by hand in no other way.
@@ -1450,7 +1455,7 @@
 - [COR-TST-042] Test mode shall provide drivers with no Discord account, so that a division may be filled and raced.
 - [COR-TST-043] One is created from a name alone, at Not Signed Up, with no seat, no signup and no nationality. It then signs up, by the wizard answered for it by a league admin or with others by [COR-TST-062], and is placed as any driver is. With the signup module off it is placed straight from Not Signed Up.
 - [COR-TST-044] Its identifier shall be drawn from a range above any a real account can hold. One added singly takes the next above the highest held that no signup was ever made under.
-- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-010].
+- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009].
 - [COR-TST-046] It shall never be granted or lose a Discord role.
 - [COR-TST-047] Every "driver" command shall act on it as on a real driver, in any stage they allow. A command that names it shall refuse text naming no driver, quoting it.
   - [COR-TST-048] "driver reassign" shall refuse it on either side, and a list of placements names it by mention alone.
