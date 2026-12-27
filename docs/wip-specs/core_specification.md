@@ -905,6 +905,7 @@
   - [COR-ARC-005] One who took part in two divisions of a season has an entry for each.
   - [COR-ARC-006] The entry shall record whether the division was cancelled.
   - [COR-ARC-007] A driver created by test mode has them as any other, and keeps them once test mode is off.
+  - [COR-ARC-008] No command shows them yet.
 - [COR-ARC-009] A driver the pass deletes leaves no placement and no history entry.
 
 <!-- Below: the former text, until every section above is in place. -->
