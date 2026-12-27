@@ -1369,6 +1369,7 @@
 - [COR-ACC-012] It shall be refused, changing nothing:
   - [COR-ACC-013] where the new account is not a member of the server;
   - [COR-ACC-014] where it would give a driver created by test mode a real account, or a real driver a test one;
+  - [COR-ACC-015] where the new account is the driver's current one already;
   - [COR-ACC-016] where it is a past account of another driver;
   - [COR-ACC-017] while either has a signup in progress, saying to finish or withdraw it first; and
   - [COR-ACC-018] where the two cannot be merged [COR-ACC-030].
@@ -1378,6 +1379,7 @@
   - [COR-ACC-022] Where the new account holds one of its own, that one is kept and the other deleted.
   - [COR-ACC-023] Permissions Discord will not set there shall be reported, the change standing.
 - [COR-ACC-024] Their portrait is not carried over [IMG-POR-033].
+- [COR-ACC-025] The reply shall say whether the driver was given a new account, given back a past one or merged, and list their accounts, their state and whether they are a former driver.
 - [COR-ACC-026] A past account shall not sign up [SGN-WIZ-007].
 - [COR-ACC-027] Only the current account leaving the server is the driver leaving it.
 
