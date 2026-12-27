@@ -418,6 +418,7 @@
 - [COR-MOD-003] "module enable" and "module disable" shall switch one on and off, each a league admin's.
 - [COR-MOD-004] Every module shall be off until a league admin first switches it on. A bot with none on holds a calendar and nothing more.
 - [COR-MOD-005] What switching a module on requires, what switching it off stops and what it depends upon belong to that module's specification.
+  - [COR-MOD-006] Attendance needs the results module [ATT-MOD-007]. No other needs one.
 
 ### When one may be switched
 - [COR-MOD-007] These are the stages of a season in which each may be switched:
@@ -427,8 +428,10 @@
 | Signup | with no active season, or in Configuration | the same |
 | Any other | until the season's placements are first confirmed | at any time but Pending completion |
 
+- [COR-MOD-008] A switch shall be refused, in this order: where the season's stage does not allow it; where a module it needs is off, naming it; and where the module is already so.
 - [COR-MOD-009] The configuration review and the review made before placements are first confirmed shall each show which modules are on and, for each, until when it may be switched on and until when off, in the same words.
   - [COR-MOD-010] The review made mid-season confirms no module choice, and shall not list them.
+- [COR-MOD-011] A command of a module that is off shall be refused, saying so, save where the module's own specification has it run.
 
 ### Switching one on
 - [COR-MOD-012] Switching a module off shall keep every setting of it, the channels and roles it names included, and switching it on again shall find them as they stood. Only one never switched on starts from its packaged values.
