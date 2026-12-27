@@ -58,8 +58,8 @@ on every line it writes (`notices_block`, `job_notice_lines`, `framed_picture_li
 `PictureLines`, all in `log_lines.py`), a member as the log channel names them (`member_names.py`),
 the log filters, `bounded_autocomplete` (`autocomplete.py`), the guard that refuses a post made
 outside a job (`in_a_job.py`), the answer to a press no view answers (`leftover_press.py`), the wait for the catch-up after a restart (`catch_up_gate.py`), the
-channel cast (`channels.py`) and the path resolution that keeps a path inside the project
-(`paths.py`).
+channel cast and the check for a deleted channel (`channels.py`) and the path resolution that keeps a
+path inside the project (`paths.py`).
 
 **The retry loop's cog** (`framework/cogs/retry_cog.py`) holds no command.
 
