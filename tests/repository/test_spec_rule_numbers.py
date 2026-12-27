@@ -18,24 +18,44 @@ import pytest
 
 from tests.support.current_documents import ROOT, current_text_paths
 
-#: The documents whose rules are numbered. Another document that numbers its rules in the same form
-#: joins them here.
-RULE_DOCUMENTS = sorted((ROOT / "docs" / "wip-specs").glob("*.md"))
+#: The specifications, whose every line is a rule and carries a number.
+SPECIFICATIONS = sorted((ROOT / "docs" / "wip-specs").glob("*.md"))
 
-#: A line that states a rule: a bullet, at any depth, opening with its number. A rule split out of
-#: another may carry a letter after its number.
-RULE = re.compile(r"\s*- \[([A-Z]{3}-[A-Z]{3}-\d{3}[a-z]?)\] \S")
+#: Every document that numbers its rules in this form. One that keeps prose beside its rules joins
+#: here and not above, so that its numbers count while its prose needs none.
+RULE_DOCUMENTS = [*SPECIFICATIONS]
 
-#: A citation, with any that lean on it, a line break between them or not: "RES-SUB-003 to 005" cites
-#: two rules. A number leaning on another opens with its nought, which tells it from a quantity that
-#: follows a citation.
-CITATION = re.compile(
-    r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b((?:(?:,\s+|\s+(?:and|or|to)\s+|–)0\d{2}\b)*)"
+#: A line that states a rule: a bullet, at any depth, opening with its number. Two old rules carry a
+#: letter after theirs; a new rule takes a number of its own (`CLAUDE.md`, "Specification rules").
+RULE = re.compile(r"\s*- \[([A-Z]{3}-[A-Z]{3}-\d{3}[a-z]?)\] (\S.*)")
+
+#: What the line of a withdrawn rule reads where it is kept, so that its number is not taken again.
+WITHDRAWN = re.compile(r"Withdrawn\.?\s*")
+
+#: The square brackets a citation opens. Any other number of three figures in them leans on the
+#: citation before it, however the two are joined: "[RES-REV-096 to 132]" cites two rules.
+BRACKETS = re.compile(r"\[(?=[A-Z]{3}-[A-Z]{3}-\d)[^\[\]]*\]")
+IN_BRACKETS = re.compile(r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b|\b(\d{3}[a-z]?)\b")
+
+#: A citation outside brackets, with any that lean on it, a line break between them or not. Here a
+#: number leans only where it opens with a nought, which tells it from a quantity: "RES-SUB-003 to
+#: 005" cites two rules, and "RES-SUB-003 and 100 drivers" one.
+IN_TEXT = re.compile(
+    r"\b([A-Z]{3}-[A-Z]{3}-)(\d+[a-z]?)\b"
+    r"((?:(?:[\s#]*(?:,|;|/|–|\.\.)[\s#]*(?:(?:and|or)[\s#]+)?|[\s#]+(?:and|or|to|through)[\s#]+)"
+    r"0\d{2}[a-z]?\b)*)"
 )
 
 
-def _rules(text: str) -> list[str]:
+def _numbers(text: str) -> list[str]:
+    """The number of every rule, one withdrawn and kept in its place included."""
     return [match[1] for line in text.splitlines() if (match := RULE.match(line))]
+
+
+def _rules_in_force(text: str) -> set[str]:
+    """The number of every rule a citation may name."""
+    matches = (RULE.match(line) for line in text.splitlines())
+    return {match[1] for match in matches if match and not WITHDRAWN.fullmatch(match[2])}
 
 
 def _unnumbered(text: str) -> list[str]:
@@ -48,9 +68,14 @@ def _unnumbered(text: str) -> list[str]:
 
 
 def _cited(text: str) -> Iterator[str]:
-    for section, number, leaning in CITATION.findall(text):
+    for brackets in BRACKETS.findall(text):
+        section = ""
+        for opening, number, leaning in IN_BRACKETS.findall(brackets):
+            section = opening or section
+            yield section + (number or leaning)
+    for section, number, leaning in IN_TEXT.findall(BRACKETS.sub(" ", text)):
         yield section + number
-        for short in re.findall(r"\d{3}", leaning):
+        for short in re.findall(r"\d{3}[a-z]?", leaning):
             yield section + short
 
 
@@ -63,24 +88,24 @@ def _read(path: Path) -> str:
 
 
 def test_no_number_is_given_to_two_rules():
-    counts = Counter(rule for path in RULE_DOCUMENTS for rule in _rules(_read(path)))
+    counts = Counter(number for path in RULE_DOCUMENTS for number in _numbers(_read(path)))
 
     assert counts, "no numbered rule was found in the specifications"
-    assert sorted(rule for rule, count in counts.items() if count > 1) == []
+    assert sorted(number for number, count in counts.items() if count > 1) == []
 
 
 def test_every_rule_has_a_number():
     unnumbered = [
-        f"{path.name}: {line}" for path in RULE_DOCUMENTS for line in _unnumbered(_read(path))
+        f"{path.name}: {line}" for path in SPECIFICATIONS for line in _unnumbered(_read(path))
     ]
 
     assert unnumbered == []
 
 
-def test_every_number_cited_is_a_rule():
+def test_every_number_cited_is_a_rule_in_force():
     """In the specifications themselves, the design files, the guides, the README, the manual
     end-to-end specs, the source and the tests."""
-    rules = {rule for path in RULE_DOCUMENTS for rule in _rules(_read(path))}
+    rules = {rule for path in RULE_DOCUMENTS for rule in _rules_in_force(_read(path))}
     missing = sorted(
         {
             f"{path.relative_to(ROOT).as_posix()} cites {rule}"
@@ -101,7 +126,14 @@ _SECTION = "-".join(("ABC", "XYZ"))
 def test_a_number_given_twice_is_seen_at_any_depth():
     text = f"- [{_SECTION}-001] One.\n  - [{_SECTION}-001] Two.\n- [{_SECTION}-002a] Three."
 
-    assert _rules(text) == [f"{_SECTION}-001", f"{_SECTION}-001", f"{_SECTION}-002a"]
+    assert _numbers(text) == [f"{_SECTION}-001", f"{_SECTION}-001", f"{_SECTION}-002a"]
+
+
+def test_a_withdrawn_rule_keeps_its_number_and_may_not_be_cited():
+    text = f"- [{_SECTION}-001] Withdrawn cars shall be listed.\n- [{_SECTION}-002] Withdrawn."
+
+    assert _numbers(text) == [f"{_SECTION}-001", f"{_SECTION}-002"]
+    assert _rules_in_force(text) == {f"{_SECTION}-001"}
 
 
 def test_a_line_without_a_number_is_seen():
@@ -118,11 +150,27 @@ def test_a_line_without_a_number_is_seen():
         (f"[{_SECTION}-001, {_SECTION}-002a]", ["001", "002a"]),
         (f"[{_SECTION}-003 to 005]", ["003", "005"]),
         (f"[{_SECTION}-003, 004 and 007]", ["003", "004", "007"]),
-        (f"[{_SECTION}-003 to\n    005]", ["003", "005"]),
+        (f"[{_SECTION}-003 to\n    #: 005]", ["003", "005"]),
+        (f"[{_SECTION}-096..132]", ["096", "132"]),
+        (f"{_SECTION}-003..005, and 007b", ["003", "005", "007b"]),
+        (f"{_SECTION}-003 to\n# 005", ["003", "005"]),
         (f"{_SECTION}-07 is too short to be a number", ["07"]),
+        (f"[{_SECTION}-003], 200 characters", ["003"]),
         (f"by {_SECTION}-003, 200 characters and 100 drivers", ["003"]),
     ],
-    ids=["one", "two", "a range", "a list", "a wrapped range", "malformed", "a quantity"],
+    ids=[
+        "one",
+        "two",
+        "a range",
+        "a list",
+        "a range wrapped in a comment",
+        "a range past 100",
+        "a range and a list outside brackets",
+        "a wrapped range outside brackets",
+        "malformed",
+        "a quantity after brackets",
+        "a quantity in the text",
+    ],
 )
 def test_each_number_a_citation_names_is_read(text: str, cited: list[str]):
     assert list(_cited(text)) == [f"{_SECTION}-{number}" for number in cited]
