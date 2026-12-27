@@ -241,25 +241,58 @@ async def test_a_message_that_cannot_be_taken_down_is_noted_on_the_failure(
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_EDITED)
+@pytest.mark.parametrize("before, text", [
+    pytest.param([FIRST], TWO, id="one message to two"),
+    pytest.param([FIRST, SECOND], THREE, id="two messages to three"),
+])
 @editing
 async def test_an_edit_that_needs_more_messages_posts_the_rest_and_moves_the_buttons_to_the_last(
-    edit,
+    edit, before, text,
 ):
-    """A prompt of one message, its buttons on it, is edited to a text of two: the second is
-    posted first, carrying the buttons, then the first is edited to the text's start and loses
-    its own. Both are given back as standing, in order, and none as no longer needed."""
+    """A prompt of one message or of two, its buttons on its last, is edited to a longer text that
+    needs one message more: that one is posted first, carrying the buttons, then every message
+    already standing is edited to its share of the text, and the one that was the last loses its
+    own. All are given back as standing, in order, and none as no longer needed."""
     events: list = []
     channel = fake_channel(CHANNEL, events)
-    channel.seed(FIRST, ONE)
-    channel.messages[FIRST].view = MagicMock(name="the old buttons")
+    for message_id in before:
+        channel.seed(message_id, "an earlier part")
+    channel.messages[before[-1]].view = MagicMock(name="the old buttons")
     buttons = MagicMock(name="the new buttons")
 
     with in_a_job():
-        standing, surplus = await edit(channel, [FIRST], TWO, mentions=_nobody(), view=buttons)
+        standing, surplus = await edit(channel, before, text, mentions=_nobody(), view=buttons)
 
-    assert [event for event, *_ in events] == ["send", "edit"]
-    assert standing == list(channel.messages) and len(standing) == 2 and standing[0] == FIRST
+    assert [event for event, *_ in events] == ["send", *["edit"] * len(before)]
+    assert {message_id for event, _, message_id in events if event == "edit"} == set(before)
+    assert standing == list(channel.messages) and standing[:len(before)] == before
+    assert len(standing) == len(before) + 1
     assert surplus == []
+    *earlier, last = channel.messages.values()
+    assert "\n".join(message.content for message in (*earlier, last)) == text
+    assert all(message.view is None for message in earlier) and last.view is buttons
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_EDITED)
+@editing
+async def test_an_edit_that_needs_as_many_messages_edits_each_and_posts_nothing(edit):
+    """A prompt of two messages, its buttons on the second, is edited to another text of two: both
+    are edited, each to its share of the text, nothing is posted or deleted, and the new buttons
+    are on the second alone. Both are given back as standing and none as no longer needed."""
+    events: list = []
+    channel = fake_channel(CHANNEL, events)
+    for message_id in (FIRST, SECOND):
+        channel.seed(message_id, "an earlier part")
+    channel.messages[SECOND].view = MagicMock(name="the old buttons")
+    buttons = MagicMock(name="the new buttons")
+
+    with in_a_job():
+        standing, surplus = await edit(
+            channel, [FIRST, SECOND], TWO, mentions=_nobody(), view=buttons
+        )
+
+    assert (standing, surplus) == ([FIRST, SECOND], [])
+    assert sorted(events) == [("edit", CHANNEL, FIRST), ("edit", CHANNEL, SECOND)]
     first, second = channel.messages.values()
     assert f"{first.content}\n{second.content}" == TWO
     assert first.view is None and second.view is buttons
