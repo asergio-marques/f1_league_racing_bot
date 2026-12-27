@@ -1,4 +1,4 @@
-"""The two season lookups the `/images test` previews rest on (046).
+"""The two season lookups the `/images test` previews rest on.
 
 `get_previewable_season` decides which season a preview draws, and its precedence is the
 whole point of it — the deliberately unordered `get_setup_or_active_season` cannot be used.

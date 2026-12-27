@@ -1325,8 +1325,8 @@ def _pictures_wanted(monkeypatch, cog) -> None:
 
 async def test_a_switched_on_calendar_and_lineup_are_asked_as_pictures_in_place_of_their_text(
         db_path, monkeypatch):
-    """Reverses 038 FR-027 (decided 2026-08-27): where an aspect is switched on, its picture
-    replaces the section's text rather than standing beside it. With the image module on and
+    """Where an aspect is switched on, its picture replaces the section's text rather than standing
+    beside it [IMG-MOD-009] (decided 2026-08-27). With the image module on and
     Pro's calendar and lineup pictures switched on, the review asks the queue for Pro's calendar
     and then its lineup as pictures, each carrying the section's text it stands in for (posted
     only where Discord refuses the picture); the report itself carries neither text. Each is named

@@ -1,5 +1,5 @@
-"""TemplateCapacityService — whether the image templates could draw a placement's driver (036 /
-Constitution XIV.12).
+"""TemplateCapacityService — whether the image templates could draw a placement's driver
+(Constitution XIV.12).
 
 The four capacity guards a placement is held to: the reserve block, the attendance sheet's rows,
 the driver standings' rows and whatever an image type declares in code. Each counts the seats the
@@ -166,7 +166,7 @@ class TemplateCapacityService:
     async def _guard_reserve_capacity(
         self, division_id: int, team_name: str, ahead: SeatsAhead
     ) -> None:
-        """Refuse a reserve placement that would outgrow the lineup template (FR/R8).
+        """Refuse a reserve placement that would outgrow the lineup template [COR-PLC-015].
 
         The reserve block is the one lineup collection whose slots the template fixes, so
         it is the one to which overflow applies. XIV.12 requires overflow to be rejected
@@ -196,7 +196,7 @@ class TemplateCapacityService:
         await self._guard("reserve", reserves_seated)
 
     async def _guard_sheet_capacity(self, division_id: int, ahead: SeatsAhead) -> None:
-        """Refuse a placement that would outgrow the attendance sheet template (FR-042).
+        """Refuse a placement that would outgrow the attendance sheet template [COR-PLC-015].
 
         The sheet draws every driver of the division, and its rows are counted from the file
         rather than declared as a number — so this reads the configured template exactly as
@@ -229,7 +229,7 @@ class TemplateCapacityService:
     async def _guard_standings_capacity(
         self, division_id: int, team_name: str, ahead: SeatsAhead
     ) -> None:
-        """Refuse a placement that would outgrow the driver standings template (FR-044).
+        """Refuse a placement that would outgrow the driver standings template [COR-PLC-015].
 
         The standings draw every driver of the division's classification, and their rows are
         counted from the file rather than declared as a number — so this reads the configured

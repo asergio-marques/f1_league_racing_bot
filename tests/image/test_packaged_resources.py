@@ -1,10 +1,9 @@
-"""What ships in ``resources/`` (044, US5).
+"""What ships in ``resources/``.
 
 A clean clone must draw every graphic out of packaged placeholders, and the two
 imagery classes must be drawn at the aspect their class carries. A slot left at the
 wrong shape is invisible in the SVG source and shows only in the raster, so these
-tests are the offline half of that check; the PNG verification in quickstart.md is
-the other.
+tests are the offline half of that check; looking at the rendered PNG is the other.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ from leaguebot.image.models.image_constants import (
 
 SVG_NS = "http://www.w3.org/2000/svg"
 ROOT = Path(__file__).resolve().parents[2]
-#: Everything the module ships now sits under ``resources/defaults/`` (047 FR-037),
+#: Everything the module ships sits under ``resources/defaults/``,
 #: leaving ``resources/`` itself for a league's own directories.
 RESOURCES = ROOT / "resources" / "defaults"
 
@@ -98,7 +97,7 @@ def test_a_packaged_asset_is_plain_svg(filename):
 
 
 # --------------------------------------------------------------------------
-# The shipped templates — every image slot at its class's aspect (T047)
+# The shipped templates — every image slot at its class's aspect
 # --------------------------------------------------------------------------
 
 def _template_paths():
@@ -113,11 +112,11 @@ def test_every_shipped_template_is_covered_by_this_check():
     "path", _template_paths(), ids=lambda p: p.stem
 )
 def test_every_image_slot_of_a_shipped_template_carries_its_classs_aspect(path):
-    """The check that catches a missed re-geometry (044, T024/T025).
+    """The check that catches a slot drawn at the shape of another class.
 
-    Four types' round headings moved from the track class to the flag class in this
-    increment. A slot renamed but left square would letterbox every flag drawn into
-    it, and the generator never pads.
+    The round headings of the standings, the attendance sheet and the forecasts draw a flag
+    and not a circuit map, which is square. A flag slot left square would letterbox every
+    flag drawn into it, and the generator never pads.
 
     Two halves since 2026-09-01, when the shape a class carries became the league's to
     choose. The first is what production still enforces: the slots of a class agree with one

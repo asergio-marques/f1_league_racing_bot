@@ -22,7 +22,7 @@ uncommitted so the module stays off until everything below has been written too)
 entry written, so a fault anywhere in the save leaves none of it: no
 configuration, no flag, no audit row — never the module on with nothing configured, and never a
 part-made configuration a later enable would build on. The module enables even without the host's
-rasteriser (FR-007, FR-008), so the reply adds the notice where one is missing, read here rather
+rasteriser [IMG-MOD-038], so the reply adds the notice where one is missing, read here rather
 than at the check: refusing would leave a league unable to finish setting the module up while
 waiting for Inkscape to be installed, which is exactly the case the notice exists to help with.
 
@@ -35,7 +35,7 @@ left, since an aspect left on is still on and still posts.
 
 **The switch-off is one save: the flag and the audit entry.** It deletes nothing and resets no
 toggle, as Principle X rule 6 asks of every module: a disabled module keeps its configuration
-(FR-004a). No image config value names a Discord channel, role or message, so nothing the module
+[IMG-MOD-041]. No image config value names a Discord channel, role or message, so nothing the module
 keeps is checked against the server; the channels its outputs post to are core's and other
 modules', judged by the switch-on as above. The daily portrait job that `pfp_daily` arms is
 removed in a step after that save, which may fail without holding up the queue, and the job reads

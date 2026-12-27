@@ -1,7 +1,7 @@
 """Project-root-relative path resolution with containment enforcement.
 
 Every directory the Image module accepts is interpreted relative to the project root and
-must stay inside it (FR-011, FR-016). Containment is enforced by *resolving* the path and
+must stay inside it [IMG-SET-038, IMG-SET-039]. Containment is enforced by *resolving* the path and
 comparing, not by matching strings: a prefix check is defeated by ``..`` segments,
 symlinks, and on Windows by case and short-name variation. ``Path.resolve()`` normalises
 all of those before the comparison.

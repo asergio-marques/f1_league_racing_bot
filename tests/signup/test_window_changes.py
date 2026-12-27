@@ -1216,7 +1216,7 @@ async def test_the_close_timer_and_a_restart_past_the_close_time_ask_the_close(t
     system, as an automatic close, from "open" to "closed" as JSON, and one "🔒 Signups closed
     automatically at their set time" line is written, its head showing the set time (and, for
     the restart, that it came at start-up); it names no member and states beneath it the one
-    driver returned (signup :67)."""
+    driver returned [SGN-LOG-017]."""
     from leaguebot.signup.services.window_close import close_signups_unattended
     from tests.support.change_queue import queued_log_lines
 
@@ -1320,7 +1320,7 @@ async def test_the_bot_s_close_leaves_a_season_whose_end_is_in_hand_to_it(tmp_pa
     the other the bot starts after the close time, and each asks the close. Before it runs, the
     season's completion (or its wind-down to Pending completion, the season raced with both its
     divisions finished) comes to be in hand on the queue, behind it and stopped. When the close
-    comes up to run it leaves the season to that end (signup :56): it is dropped, the season stays
+    comes up to run it leaves the season to that end [SGN-WIN-083]: it is dropped, the season stays
     at its stage, Kevin is not returned and not told,
     nothing is posted in the signup channel and no line of the close is written."""
     from tests.support.change_queue import queued_log_lines
@@ -1355,7 +1355,7 @@ async def test_a_close_cut_off_after_returning_its_drivers_tells_them_and_leaves
     season's completion (or its wind-down, the season raced with both its divisions finished)
     comes to be in hand on the queue, stopped. When the bot starts again the close carries on:
     Kevin is told once and his channel locked, but the season is left to its end and stays at its
-    stage (signup :56). A wind-down in hand while the season is still at Signups is one its check
+    stage [SGN-WIN-083]. A wind-down in hand while the season is still at Signups is one its check
     will drop, which closes nothing: it holds nothing back, and the close moves the season on to
     Placements."""
     league = await _close_league(tmp_path, SIGNING_UP)

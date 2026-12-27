@@ -1,8 +1,8 @@
-"""Resolution and refusal shared by every `/images test` preview (045).
+"""Resolution and refusal shared by every `/images test` preview.
 
 The point of the feature is that a preview draws the league's *own* data. These tests seed
 a real season, division, rounds, teams and drivers, and assert that what comes back is what
-was seeded — and that every refusal fires on its own condition, in the contracted order,
+was seeded — and that every refusal fires on its own condition, in a fixed order,
 before any render is attempted.
 """
 from __future__ import annotations
@@ -229,7 +229,7 @@ async def league(db_path):
     return SimpleNamespace(season_id=season_id, division_id=division_id)
 
 
-# ── T003: the shapes ──────────────────────────────────────────────────────
+# ── The shapes ────────────────────────────────────────────────────────────
 
 
 class TestShapes:
@@ -268,7 +268,7 @@ class TestShapes:
         assert b.drivers == []
 
 
-# ── T004/T005: season, division and round resolution ──────────────────────
+# ── Season, division and round resolution ─────────────────────────────────
 
 
 class TestResolution:
@@ -295,7 +295,7 @@ class TestResolution:
         assert context.round is None
 
 
-# ── T006/T007: teams, drivers and nationality ─────────────────────────────
+# ── Teams, drivers and nationality ────────────────────────────────────────
 
 
 class TestTeamsAndDrivers:
@@ -315,7 +315,7 @@ class TestTeamsAndDrivers:
     async def test_a_partly_seated_division_leaves_its_empty_seats_empty(
         self, bot, db_path
     ):
-        """FR-020 — drawn as it stands, because that is what its posting would look like."""
+        """Drawn as it stands, because that is what its posting would look like [IMG-PRE-011]."""
         season_id = await _seed_season(db_path)
         division_id = await _seed_division(db_path, season_id, "Half")
         team = await _seed_team(db_path, division_id, "Redline", seats=2)
@@ -327,7 +327,7 @@ class TestTeamsAndDrivers:
         assert [d.display_name for d in context.drivers] == ["Only Driver"]
 
     async def test_a_wholly_unseated_division_fabricates_every_seat(self, bot, db_path):
-        """FR-018 — an empty grid would tell a manager nothing about their template."""
+        """An empty grid would tell a manager nothing about their template [IMG-PRE-013]."""
         season_id = await _seed_season(db_path)
         division_id = await _seed_division(db_path, season_id, "Empty")
         await _seed_team(db_path, division_id, "Redline", seats=2)
@@ -369,8 +369,8 @@ class TestTeamsAndDrivers:
     async def test_no_nationality_is_given_where_the_league_does_not_collect_one(
         self, bot, db_path
     ):
-        """FR-019 — a league that switched the image module's nationality switch off configured a
-        graphic with no flags."""
+        """A league that switched the image module's nationality switch off configured a graphic
+        with no flags [IMG-PRE-014]."""
         season_id = await _seed_season(db_path)
         division_id = await _seed_division(db_path, season_id, "Empty")
         await _seed_team(db_path, division_id, "Redline", seats=2)
@@ -394,12 +394,12 @@ class TestTeamsAndDrivers:
         assert all(d.nationality == "British" for d in context.drivers)
 
 
-# ── T008: the nine refusals, in their contracted order ────────────────────
+# ── The refusals, in their fixed order ────────────────────────────────────
 
 
 class TestRefusals:
     async def test_no_season_is_refused(self, bot, db_path):
-        """Decided 2026-09-06, reversing what 046 had reversed.
+        """Decided 2026-09-06 [IMG-PRE-020].
 
         A server holding no season drew a wholly invented league here — divisions, a
         calendar, circuits and drivers. That is withdrawn: a preview draws the league's
@@ -412,7 +412,7 @@ class TestRefusals:
         assert "no season to draw" in str(excinfo.value)
 
     async def test_an_archived_season_is_not_drawn_from(self, bot, db_path):
-        """A-001 — the preview checks what the league is about to run.
+        """The preview checks what the league is running or about to run [IMG-PRE-008].
 
         Such a server holds no previewable season at all, so it is refused. What matters
         is that the archived division is never what comes back.
@@ -426,8 +426,8 @@ class TestRefusals:
     async def test_an_unknown_division_is_refused_and_the_known_ones_named(
         self, bot, league
     ):
-        """FR-015 — a fault of configuration is never reported as a failure to render, so
-        no render is attempted before the refusal."""
+        """A fault of configuration is never reported as a failure to render, so no render is
+        attempted before the refusal [IMG-PRE-019]."""
 
         class ExplodingRenderService:
             async def render(self, *args, **kwargs):  # pragma: no cover - must not run
@@ -485,7 +485,7 @@ class TestRefusals:
         )
         assert context.round.round_number == 3
 
-    # ── Ordering (FR-014) ─────────────────────────────────────────────────
+    # ── Ordering ──────────────────────────────────────────────────────────
 
     async def test_a_wrong_round_on_a_teamless_division_reports_the_round(
         self, bot, db_path
@@ -509,12 +509,12 @@ class TestRefusals:
         assert caught.value.reason == REASON_NO_DIVISION
 
 
-# ── T010: the league's own asset directories ──────────────────────────────
+# ── The league's own asset directories ────────────────────────────────────
 
 
 class TestAssetDirectories:
     async def test_the_leagues_configured_directories_are_resolved(self, bot):
-        """FR-035 — never the packaged directories the withdrawn command hardcoded."""
+        """Never the packaged directories the withdrawn command hardcoded [IMG-PRE-006]."""
         directories, faults = await resolve_asset_directories(bot)
 
         assert set(directories) >= {"flag", "track", "team", "weather"}
@@ -538,7 +538,7 @@ class TestAssetDirectories:
         assert not [f for f in faults if f.asset_class == "flag"]
 
     async def test_a_path_escaping_the_project_root_is_reported_with_its_reason(self, bot):
-        """FR-038 — not silently omitted and then called an unconfigured class."""
+        """Not silently omitted and then called an unconfigured class [IMG-PRE-032]."""
         await set_field(
             bot.image_config_service, "flag_directory", "../../elsewhere"
         )
@@ -571,7 +571,7 @@ class TestAssetDirectories:
         assert all(isinstance(f, DirectoryFault) for f in context.directory_faults)
 
 
-# ── The context carries the calendar (046 T005/T006) ──────────────────────
+# ── The context carries the calendar ──────────────────────────────────────
 
 
 class TestContextCarriesTheCalendar:
@@ -647,7 +647,7 @@ class TestContextCarriesTheCalendar:
         assert source.count("get_division_rounds(") == 1
 
 
-# ── Which season a preview draws (046 US1) ────────────────────────────────
+# ── Which season a preview draws ──────────────────────────────────────────
 
 
 async def _seed_league(db_path, *, status: str, season_number: int = 1, name="Division 1"):
@@ -664,7 +664,7 @@ async def _seed_league(db_path, *, status: str, season_number: int = 1, name="Di
 
 
 class TestWhichSeasonIsDrawn:
-    """FR-001 to FR-005. A season pending approval is drawn exactly as an approved one."""
+    """A season pending approval is drawn exactly as an approved one [IMG-PRE-009]."""
 
     async def test_a_season_pending_approval_is_drawn(self, bot, db_path):
         await _seed_league(db_path, status="SETUP", season_number=1)
@@ -678,7 +678,7 @@ class TestWhichSeasonIsDrawn:
     async def test_a_pending_season_carries_its_teams_and_seated_drivers(
         self, bot, db_path
     ):
-        """FR-002 — no substitution and no fabrication on account of status alone."""
+        """No substitution and no fabrication on account of status alone."""
         await _seed_league(db_path, status="SETUP")
 
         context = await resolve_context(bot, "Division 1")
@@ -698,7 +698,7 @@ class TestWhichSeasonIsDrawn:
         """The server cannot hold both, so the preview has one season to resolve against.
 
         This replaced a test asserting that an ACTIVE season outranked a later SETUP one.
-        A server now holds at most one live season — migration 049 enforces it with a
+        A server now holds at most one live season — the schema enforces it with a
         partial unique index — so the precedence it pinned arbitrates a state that cannot
         occur, and what is worth pinning instead is that the state is refused.
         """
@@ -715,7 +715,7 @@ class TestWhichSeasonIsDrawn:
 
     @pytest.mark.parametrize("status", ["COMPLETED", "CANCELLED"])
     async def test_a_finished_season_is_not_drawn(self, bot, db_path, status):
-        """FR-005 — a server holding only such seasons holds none for previewing, and is
+        """A server holding only such seasons holds none for previewing [IMG-PRE-008], and is
         refused rather than drawn an invented one."""
         await _seed_league(db_path, status=status, season_number=2)
 
@@ -724,7 +724,7 @@ class TestWhichSeasonIsDrawn:
 
 
 class TestRefusalsStillFireOnAPendingSeason:
-    """FR-006. None of feature 045's six refusals is weakened by the season widening."""
+    """No refusal is weakened by the season's placements being yet to be confirmed."""
 
     async def test_an_unknown_division_is_refused(self, bot, db_path):
         await _seed_league(db_path, status="SETUP")

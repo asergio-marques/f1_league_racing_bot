@@ -307,7 +307,7 @@ class SeasonCog(commands.Cog):
     async def _standings_capacity_lines(
         self, drivers: Held, teams: Held, longest: Held
     ) -> list[str]:
-        """What the two standings templates could not draw for this season (FR-043), worded
+        """What the two standings templates could not draw for this season, worded
         around the image module's answer.
 
         *drivers* is the division seating the most, *teams* the one fielding the most race
@@ -323,7 +323,7 @@ class SeasonCog(commands.Cog):
         return [f"  ⚠️ {problem.problem}. {problem.remedy}" for problem in problems]
 
     async def _build_image_review_section(self, images_on: bool) -> list[str]:
-        """The image module's addendum to both reviews (FR-033), beneath core's own heading.
+        """The image module's addendum to both reviews, beneath core's own heading.
 
         While the module is on, the drawing's own words (`ImageDrawing.review_section`,
         core/services/modules/image_drawing.py), which the image module builds from the same
@@ -494,7 +494,7 @@ class SeasonCog(commands.Cog):
             {section.module: section.modules_note for section in sections},
         )
 
-        # ── Image module (FR-033, FR-034) ─────────────────────────
+        # ── Image module ──────────────────────────────────────────
         # When disabled, the section states the nationality switch alone (it governs whatever
         # the module's switch says) and omits the detail. When enabled, render the
         # aspect section from the same AspectStatus list `/images config view`
@@ -534,9 +534,9 @@ class SeasonCog(commands.Cog):
                     f"Lineup template: {problem}" for problem in lineup_problems
                 ]
 
-        # ── Team names (038, FR-013) ──────────────────────────────
+        # ── Team names ────────────────────────────────────────────
         # Outside the `images_on` branch deliberately: a team name is held to the naming rules
-        # whether or not the league draws one today (FR-012).
+        # whether or not the league draws one today.
         name_problems = await approval_checks.team_name_problems(self.bot.team_service, season.id)
         if name_problems:
             header_lines.append(

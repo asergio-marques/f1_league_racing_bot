@@ -1,4 +1,4 @@
-"""Unit tests for ImageConfigService — T009.
+"""Unit tests for ImageConfigService.
 
 Covers the defaults every enable must produce, the creation, where missing, of the config row
 plus nine toggle rows (`create_defaults_on`), and the allow-list guarding the writers on a connection
@@ -68,7 +68,7 @@ async def test_create_defaults_on_sets_every_packaged_default(service, db_path):
 
 
 async def test_create_defaults_on_leaves_portraits_opt_in(service, db_path):
-    """Migration 047's defaults: off, but a working configuration the moment it is enabled."""
+    """The portrait defaults: off, but a working configuration the moment it is enabled."""
     await _on(db_path, "create_defaults_on")
     cfg = await service.get_config()
 
@@ -145,7 +145,7 @@ async def test_toggling_one_aspect_leaves_the_others_alone(service, db_path):
     assert all(not v for k, v in toggles.items() if k != "standings")
 
 
-# ── 036 / T016: the ordered check sequence, and validate-then-store ───────
+# ── The ordered check sequence, and validate-then-store ───────────────────
 
 import dataclasses as _dc  # noqa: E402
 
@@ -164,11 +164,10 @@ from leaguebot.image.services.validity.image_validity_service import (  # noqa: 
 
 _VALID_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675"/>'
 
-#: A bare canvas passes Layer 1 but no longer passes Layer 2 for the calendar, whose
-#: catalogue was populated in 037. A "sound" calendar template must now carry the
-#: whole-graphic mandatory field and one complete round, its crop point standing at the
-#: declared height. The lineup (038) needs its own sound bytes below. The remaining
-#: thirteen types still have empty catalogues and skip Layer 2.
+#: A bare canvas passes Layer 1 but not Layer 2 for the calendar, whose catalogue names
+#: mandatory fields. A "sound" calendar template must carry the whole-graphic mandatory
+#: field and one complete round, its crop point standing at the declared height. The
+#: other types have their own sound bytes below.
 _VALID_CALENDAR_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -182,12 +181,9 @@ _VALID_CALENDAR_SVG = (
 )
 
 
-#: A sound lineup template carries the whole-graphic mandatory field and the reserve
-#: block. Its *team* fields are keyed by a league's own teams, so a template checked with
-#: no division in view is not asked for them (research R4).
-#: A sound lineup template declares at least one **team block** as well as the reserve
-#: block since v6.0.0 (047 FR-020). It was checkable only down to the reserve while the
-#: team fields were named after a league's own teams and so unknowable at this moment.
+#: A sound lineup template carries the whole-graphic mandatory field and at least one
+#: complete **team block**, which is numbered and never named after a team, so it can be
+#: asked for with no division in view. This one draws a reserve block as well.
 _VALID_LINEUP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -198,7 +194,7 @@ _VALID_LINEUP_SVG = (
 )
 
 
-#: A sound results template (039) carries the five whole-graphic mandatory fields and one
+#: A sound results template carries the five whole-graphic mandatory fields and one
 #: complete row. The two kinds share every field but the columns of their rows, and a
 #: template must carry its own kind's alone — a sibling's field is a fault (XIV.3, v4.4.0).
 def _results_svg(*row_columns: bytes) -> bytes:
@@ -229,7 +225,7 @@ _VALID_RESULTS_QUALIFYING_SVG = _results_svg(b"best_lap", b"gap")
 _VALID_RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty")
 
 
-#: A sound standings template (040) carries the three whole-graphic mandatory fields and one
+#: A sound standings template carries the three whole-graphic mandatory fields and one
 #: complete row. It declares **no round**, which is sound: the results grid is an optional
 #: unit (XIV.3, v4.5.0) and a template declaring none of it draws a classification alone.
 #: The two championships are siblings whose row catalogues differ, so each gets its own.
@@ -254,7 +250,7 @@ _VALID_STANDINGS_DRIVERS_SVG = _standings_svg(b"driver_name")
 _VALID_STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
 
-#: A sound attendance sheet (041): the two whole-graphic mandatories and one complete row. It
+#: A sound attendance sheet: the two whole-graphic mandatories and one complete row. It
 #: declares no round at all, the grid being an optional unit (XIV.3), and no position, the row
 #: ordinal of a sheet being a place in the layout and not a datum (XIV.11, v4.6.0).
 _VALID_ATTENDANCE_SVG = (
@@ -267,7 +263,7 @@ _VALID_ATTENDANCE_SVG = (
     b"</g></svg>"
 )
 
-#: A sound check-in call (041). No session at all, and none of the values a button press can
+#: A sound check-in call. No session at all, and none of the values a button press can
 #: change — which is what makes the type static (XIV.17).
 _VALID_RSVP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
@@ -281,7 +277,7 @@ _VALID_RSVP_SVG = (
 )
 
 
-#: The weather headings every phase graphic must carry (042).
+#: The weather headings every phase graphic must carry.
 _WEATHER_HEADING = (
     b'<text id="division_name">D</text>'
     b'<text id="phase_description">P</text>'
@@ -354,7 +350,7 @@ _WEATHER_BY_FILENAME = {
 }
 
 
-#: A sound verdict template (043): the eight mandatory fields, and no collection at all.
+#: A sound verdict template: the eight mandatory fields, and no collection at all.
 _VALID_VERDICTS_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -452,7 +448,7 @@ def catalogue_slot():
     _CATALOGUES.update(saved)
 
 
-# FR-001 — the extension check, case-insensitive, before any filesystem access.
+# The extension check, case-insensitive, before any filesystem access.
 
 
 @pytest.mark.parametrize("name", ["calendar.svg", "calendar.SVG", "calendar.Svg"])
@@ -474,7 +470,8 @@ def test_extension_is_checked_before_the_filesystem(tmp_path):
     assert problem.kind == PROBLEM_EXTENSION
 
 
-# FR-002 … FR-004 — the rest of the sequence, each class distinguishable.
+# The rest of the sequence, each class distinguishable: the file is there, it parses, and it
+# holds every mandatory field.
 
 
 def test_sound_template_yields_no_problem(template_dir):
@@ -498,7 +495,7 @@ def test_a_directory_named_as_a_template_is_not_a_file(template_dir):
 
 
 def test_all_four_failure_classes_are_mutually_distinguishable(template_dir, catalogue_slot):
-    """SC-003 — four defects, four different kinds."""
+    """Four defects, four different kinds, so each message names its own fault."""
     kinds = {check_filename("calendar.txt").kind}
 
     (template_dir / "templates" / "lineup_template.svg").unlink()
@@ -513,7 +510,7 @@ def test_all_four_failure_classes_are_mutually_distinguishable(template_dir, cat
     assert len(kinds) == 4
 
 
-# FR-007 / FR-008 — every template, named individually.
+# Every template, named individually [IMG-REP-020].
 
 
 def test_check_all_templates_is_silent_when_all_are_sound(template_dir):
@@ -531,7 +528,7 @@ def test_check_all_templates_names_each_failure_separately(template_dir):
 
 
 def test_candidate_override_does_not_mutate_the_stored_config():
-    """The heart of FR-005: the copy is what gets checked."""
+    """The heart of validate-then-store: the copy is what gets checked."""
     config = _make_config()
     proposed = _dc.replace(config, calendar_template="other.svg")
 

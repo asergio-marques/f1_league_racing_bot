@@ -1,9 +1,9 @@
-"""The calendar preview draws the league's own calendar (045, US1).
+"""The calendar preview draws the league's own calendar [IMG-CAL-038].
 
 The claim the whole feature rests on: what comes back is the division's own rounds, in its
 own order, cropped at its own round count — not a fabricated "Test Division". These tests
 assert against the resolved drawing, which is where the data lands; whether the picture
-*looks* right is judged by eye against the PNG, per quickstart.md.
+*looks* right is judged by eye against the PNG.
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ class TestCalendarPreview:
         assert context.season_number == 4
 
     async def test_the_rounds_are_drawn_in_their_configured_order(self, bot, db_path):
-        """FR-016 — the order is the league's, not the order rows happen to come back in."""
+        """The order is the league's [IMG-CAL-005], not the order rows happen to come back in."""
         from leaguebot.image.services.aspects.image_calendar_service import resolve_drawing
 
         await _seed(
@@ -165,7 +165,7 @@ class TestCalendarPreview:
         assert [r.track_name for r in drawing.rounds] == [TRACK_A, TRACK_B, TRACK_C]
 
     async def test_a_division_of_one_round_draws_one_round(self, bot, db_path):
-        """The crop falls at the league's own count, however short (SC-005)."""
+        """The crop falls at the league's own count, however short."""
         from leaguebot.core.services.rounds.calendar_post_service import tracks_by_name
         from leaguebot.image.services.aspects.image_calendar_service import resolve_drawing
 
@@ -183,14 +183,14 @@ class TestCalendarPreview:
         assert len(drawing.rounds) == 1
 
 
-# ── T017: the league's own artwork ────────────────────────────────────────
+# ── The league's own artwork ──────────────────────────────────────────────
 
 
 class TestItUsesTheLeaguesOwnDirectories:
     async def test_the_configured_track_and_flag_directories_are_the_ones_used(
         self, bot, db_path
     ):
-        """FR-035 — never the packaged directories the withdrawn command hardcoded."""
+        """Never the packaged directories the withdrawn command hardcoded [IMG-PRE-006]."""
         await _seed(db_path, [(1, "NORMAL", TRACK_A)])
         await set_field(
             bot.image_config_service, "flag_directory", "resources/defaults/teams"

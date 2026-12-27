@@ -1,4 +1,4 @@
-"""Resolve a division's calendar and project it onto a template (037).
+"""Resolve a division's calendar and project it onto a template.
 
 Two steps, deliberately separate:
 
@@ -138,9 +138,10 @@ def resolve_drawing(
     ``scheduled_at``. *tracks* maps a track name to a record carrying ``country``,
     ``gp_name`` and ``name``.
 
-    The track registry is joined **by name**: rounds record a track's name, not an id
-    (see specs/037-calendar-image-generation/research.md § R7). A name matching no record
-    leaves the mandatory country and grand prix name undeterminable, which is fatal.
+    The track registry is joined **by name**: rounds record a track's name, not an id. A name
+    matching no record leaves the mandatory country and grand prix name undeterminable, which is
+    fatal [IMG-CAL-006]: drawing the round as a mystery one instead would state something false
+    about the season.
     """
     ordered = sorted(rounds, key=lambda r: r.round_number)
     if not ordered:
@@ -303,7 +304,7 @@ def build_fill_spec(
         put(f"{prefix}_date", entry.date_text)
         put(f"{prefix}_time", entry.time_text)
         # A round is pictured two ways and the template chooses, round by round: the
-        # country flag, the circuit map, both, or neither (044, XIV.13). Each is optional
+        # country flag, the circuit map, both, or neither (XIV.13). Each is optional
         # and answers its own miss with its own class's fallback — a flag that does not
         # resolve never draws the map, and the reverse.
         #
@@ -365,7 +366,7 @@ def build_fill_spec(
         catalogue=catalogue,
     )
     # Each class draws from its own configured directory, and never from the other's
-    # (044). A flag that does not resolve draws the flag directory's fallback, never a
+    # [IMG-ART-040]. A flag that does not resolve draws the flag directory's fallback, never a
     # circuit map, and the reverse. Only the classes this graphic draws are taken from
     # the map, so a caller handing over the whole configuration cannot widen what the
     # calendar reaches for.

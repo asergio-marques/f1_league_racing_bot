@@ -6,10 +6,10 @@ dependency rules on the way *in*, this one covers what each module leaves behind
 make uniform.
 
 **The image module clears its flag and nothing else**, as Principle X rule 6 asks of every
-module: a disabled module keeps its configuration (FR-004a). No image configuration value names a
-Discord channel, role, message or scheduled job, so re-enabling has nothing kept to check against
-the server. `test_disabling_images_keeps_the_configuration` is the test a later reader clearing
-a module's setup on the way out would break.
+module: a disabled module keeps its configuration [COR-MOD-012]. No image configuration value names
+a Discord channel, role, message or scheduled job, so re-enabling has nothing kept to check
+against the server. `test_disabling_images_keeps_the_configuration` is the test a later reader
+clearing a module's setup on the way out would break.
 
 **Attendance keeps its division channels too** (#449). Principle X rule 6 asks the same of it as
 of every module: a league switching it back on finds each division's check-in and attendance

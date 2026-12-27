@@ -1,4 +1,4 @@
-"""The previews that fabricate an outcome (045, US2 and US3).
+"""The previews that fabricate an outcome.
 
 Nine kinds draw data a league cannot configure in advance: a classification of a session not
 yet run, a forecast not yet made, an attendance record not yet kept, a verdict no steward has
@@ -178,7 +178,7 @@ async def _context(bot, *, round_number=None, **kwargs):
     )
 
 
-# ── Check-in call (T018) ──────────────────────────────────────────────────
+# ── Check-in call ─────────────────────────────────────────────────────────
 
 
 class TestRsvpPreview:
@@ -238,7 +238,7 @@ class TestRsvpPreview:
         assert (hour(spec.text["round_time"]) - hour(spec.text["deadline_time"])) % 12 == hours
 
 
-# ── Results (T022) ────────────────────────────────────────────────────────
+# ── Results ───────────────────────────────────────────────────────────────
 
 
 class TestResultsPreview:
@@ -256,7 +256,7 @@ class TestResultsPreview:
         }
 
     async def test_a_sprint_round_draws_four(self, bot, league):
-        """FR-023 — one per session the format runs, and a sprint runs four."""
+        """One per session the format runs [IMG-RES-049], and a sprint runs four."""
         context = await _context(bot, round_number=2, require_teams=True)
 
         requests = await build_results_preview(bot, context)
@@ -337,12 +337,12 @@ class TestResultsPreview:
         assert [spec.text[f"row_{n}_points"] for n in range(1, 7)] == points
 
 
-# ── Standings (T023) ──────────────────────────────────────────────────────
+# ── Standings ─────────────────────────────────────────────────────────────
 
 
 class TestStandingsPreview:
     async def test_both_championships_are_drawn(self, bot, league):
-        """FR-025 — the drivers' table and the constructors' table alike."""
+        """The drivers' table and the constructors' table alike [IMG-STA-077]."""
         context = await _context(bot, round_number=2, require_teams=True)
 
         requests = await build_standings_preview(bot, context)
@@ -385,7 +385,7 @@ class TestStandingsPreview:
         assert spec.row_count == 2
 
     async def test_a_round_not_yet_run_is_empty_on_the_grid(self, bot, league):
-        """FR-022 — the calendar already holds the round, but nothing has run it yet."""
+        """The calendar already holds the round, but nothing has run it yet [IMG-STA-078]."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
@@ -786,9 +786,9 @@ class TestStandingsPreview:
     async def test_a_driver_is_absent_and_a_reserve_stands_in_for_one_round(
         self, bot, league, db_path
     ):
-        """#144 — every regular was scattered into every round; none of the cases the spec
-        asks for (an absence, a stand-in, an empty car, a team scoring nothing in a round)
-        could ever occur.
+        """#144 — every regular was scattered into every round; none of the cases a
+        preview must hold (an absence, a stand-in, an empty car, a team scoring nothing in a
+        round) could ever occur.
 
         The division's teams stand alphabetically by full name, Bluewave, Greenfield, Redline
         (#909), and it is the last of them that loses a driver and the one before it whose driver
@@ -1190,7 +1190,7 @@ class TestStandingsPreviewCountback:
                 )
 
 
-# ── Attendance (T024) ─────────────────────────────────────────────────────
+# ── Attendance ────────────────────────────────────────────────────────────
 
 
 class TestAttendancePreview:
@@ -1203,10 +1203,10 @@ class TestAttendancePreview:
         assert requests[0][1] == "attendance_template"
 
     async def test_no_record_falls_after_the_round_named(self, bot, league):
-        """FR-027 — a round yet to be run confers nothing, and its cells stay empty: the Premier
-        division's drivers, rounds 1 and 2 run, choose their rounds from the cases attendance
-        hands the previews at the default penalties, and no driver is given a case for a round
-        after round 2."""
+        """A round yet to be run confers nothing, and its cells stay empty [IMG-ATT-046]: the
+        Premier division's drivers, rounds 1 and 2 run, choose their rounds from the cases
+        attendance hands the previews at the default penalties, and no driver is given a case for
+        a round after round 2."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_attendance_cases
 
         context = await _context(bot, round_number=2, require_teams=True)
@@ -1802,8 +1802,8 @@ class TestAttendancePreview:
         assert all(a[1:] <= b[1:] for a, b in level)
 
     async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
-        """FR-028 — the sheet does carry a flag element, and it obeys the image module's
-        nationality switch, here off."""
+        """The sheet does carry a flag element, and it obeys the image module's nationality
+        switch, here off [IMG-SET-060]."""
         async with get_connection(db_path) as db:
             await db.execute("UPDATE image_config SET nationality_accepted = 0")
             await db.commit()
@@ -1881,7 +1881,7 @@ async def test_a_cancelled_round_is_drawn_cancelled_with_nothing_fabricated_unde
     assert {"round_1_cancelled", "round_3_cancelled"} <= set(spec.remove)
 
 
-# ── Verdicts (T025) ───────────────────────────────────────────────────────
+# ── Verdicts ──────────────────────────────────────────────────────────────
 
 
 class TestVerdictPreview:
@@ -1892,11 +1892,11 @@ class TestVerdictPreview:
 
         assert len(requests) == 5
         assert all(r[1] == "verdicts_template" for r in requests)
-        # FR-033 — the driver is one of the division's own.
+        # The driver is one of the division's own [IMG-VER-021].
         assert context.drivers[0].fabricated is False
 
     async def test_only_sanctions_the_module_can_issue_are_drawn(self, bot, league):
-        """FR-034 — never a qualifying ban or a race ban. No further action is drawn since the
+        """Never a qualifying ban or a race ban [IMG-VER-020]. No further action is drawn since the
         results module can issue it (#138)."""
         context = await _context(bot, round_number=1, require_teams=True)
 
@@ -1912,7 +1912,7 @@ class TestVerdictPreview:
         assert "3 seconds removed" in labels
 
 
-# ── Weather (T030) ────────────────────────────────────────────────────────
+# ── Weather ───────────────────────────────────────────────────────────────
 
 
 class TestWeatherPreview:

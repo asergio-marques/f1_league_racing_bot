@@ -1,4 +1,4 @@
-"""Unit tests for xml_import utility and xml_import_config service (T008, T014–T016)."""
+"""Unit tests for xml_import utility and xml_import_config service."""
 from __future__ import annotations
 
 import pytest
@@ -178,7 +178,7 @@ def test_parse_zero_points_allowed():
 
 
 # ---------------------------------------------------------------------------
-# parse_xml_payload — error paths (T014)
+# parse_xml_payload — error paths
 # ---------------------------------------------------------------------------
 
 
@@ -350,7 +350,7 @@ def test_validate_monotonic_fail(session_type, positions, expected):
 
 
 # ---------------------------------------------------------------------------
-# xml_import_config_on — service integration (T016), on the save's connection
+# xml_import_config_on — service integration, on the save's connection
 # ---------------------------------------------------------------------------
 
 

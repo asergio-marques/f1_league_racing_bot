@@ -1,9 +1,9 @@
-"""Draw a round's two championships as graphics, or stand aside (040).
+"""Draw a round's two championships as graphics, or stand aside.
 
-**One decision in one place**, as 039's results posting is. Every occasion that reposts the
-textual standings reaches ``results_post_service.produce_standings``, the posting jobs of
-`review_posting` among them, which asks the image drawing (`ImageDrawing.draw_standings`) for the
-pictures and posts them itself: this module draws and posts nothing.
+**One decision in one place**, as the posting of a session's results is. Every occasion
+that reposts the textual standings reaches ``results_post_service.produce_standings``, the posting
+jobs of `review_posting` among them, which asks the image drawing (`ImageDrawing.draw_standings`)
+for the pictures and posts them itself: this module draws and posts nothing.
 
 Two things make this module unlike the five before it.
 
@@ -20,8 +20,7 @@ why :class:`StandingsDrawn` says which championships drew rather than simply whe
 
 **The textual path is not reformed by this module.** Where the image flow does not run — no
 drawing in scope, the module disabled, the `standings` toggle off, neither template valid —
-`StandingsDrawn.applicable` is False and the caller's body runs exactly as it did before 040
-(Constitution XIV.7).
+`StandingsDrawn.applicable` is False and the caller's body runs untouched (Constitution XIV.7).
 """
 from __future__ import annotations
 
@@ -52,11 +51,11 @@ class StandingsDrawn:
     """What the image module drew of a round's two championships, for the standings to post.
 
     *applicable* is False where the image flow stood aside wholesale (no switch on and no
-    template valid), and the caller's untouched textual body is what should run, message for
-    message as before 040. Where it is True, a championship whose file is None is one the caller
-    posts as its text section, and that section alone. *lines* are what the drawing had to report
-    (its render notices, and the faults of pictures that were due and not drawn), headed by the
-    toggle's name, for the job that posts the standings to write.
+    template valid), and the caller's untouched textual body is what should run. Where it is True,
+    a championship whose file is None is one the caller posts as its text section, and
+    that section alone. *lines* are what the drawing had to report (its render notices, and the
+    faults of pictures that were due and not drawn), headed by the toggle's name, for the job that
+    posts the standings to write.
     """
 
     applicable: bool = False

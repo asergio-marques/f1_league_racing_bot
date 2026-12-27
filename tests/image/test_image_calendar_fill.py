@@ -1,10 +1,10 @@
-"""Unit tests for calendar resolution and projection — T010.
+"""Unit tests for calendar resolution and projection.
 
 Covers:
   1. Resolution of a normal round from the tracks registry.
   2. A mystery round drawn and marked as such, never emptied.
   3. A normal round's format field emptied rather than dashed.
-  4. A track name matching no record — fatal (research R7).
+  4. A track name matching no record — fatal [IMG-CAL-006].
   5. A division holding no round — fatal.
   6. Projection: text, image data, crop, row_count, off_canvas.
   7. Rounds beside the final one removed by group; rounds below it left to the cut.
@@ -134,7 +134,7 @@ def test_rounds_are_ordered_by_number_however_supplied():
 
 
 def test_track_name_matching_no_record_is_fatal():
-    """Rounds hold a track name, not an id; a renamed track cannot be resolved (R7)."""
+    """Rounds hold a track name, not an id; a renamed track cannot be resolved."""
     with pytest.raises(CalendarDataError, match="matches no track"):
         _draw([_round(1, track="Circuit Gone Missing")])
 
@@ -234,9 +234,9 @@ def test_the_preview_supplies_the_track_directory():
     """Regression: `/images test calendar` must resolve its round images.
 
     `build_fill_spec` routes a round image through the `track` asset class, and a class
-    with no configured directory is an unresolved field — fatal. The preview reads no live
-    configuration (FR-036), so it must supply the packaged directory itself or every round
-    image on a real template reports its class unconfigured and no preview is drawn.
+    with no configured directory is an unresolved field — fatal. The sample build reads no
+    league's configuration, so it must supply the packaged directory itself or every round
+    image on a real template reports its class unconfigured and no picture is drawn.
 
     Found by rendering the shipped template rather than a fixture: the fixtures used in
     these tests declare no `round_<x>_image`, so nothing here exercised the path.
@@ -271,7 +271,7 @@ def test_template_declaring_no_round_is_fatal_at_projection():
 
 
 # --------------------------------------------------------------------------
-# 044 — the two round imagery classes
+# The two round imagery classes
 # --------------------------------------------------------------------------
 
 def _spec_for_ids(image_ids, *, country="United Kingdom",
@@ -321,8 +321,7 @@ def test_a_mystery_round_resolves_each_class_from_its_own_directory():
     """The concealed round takes the ``Mystery`` literal in both classes.
 
     Each resolves its own directory's ``mystery.svg``; neither is emptied and
-    neither raises. The track directory's file already ships; the flag
-    directory's is added by this increment.
+    neither raises. The bot ships a file of that name for each [IMG-SHW-022].
     """
     spec = _spec_for_ids(["round_1_flag", "round_1_image"], mystery=True)
     assert spec.image_data["round_1_flag"] == ("flag", "Mystery")

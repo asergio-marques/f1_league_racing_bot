@@ -1,8 +1,8 @@
 """`/season placements-review` shows a manager what their league will actually see.
 
-The rule this file once pinned in the command's own drawing — and it **reverses** 038 FR-027
-(decided 2026-08-27): where an aspect is switched on, the graphic *replaces* that section's
-text rather than standing beside it — now lives where the drawing went. Since #439 (slice 6b,
+The rule this file once pinned in the command's own drawing (decided 2026-08-27) — where an
+aspect is switched on, the graphic *replaces* that section's text rather than standing beside
+it [IMG-MOD-009] — now lives where the drawing went. Since #439 (slice 6b,
 C93, C94) the command asks the queue to post the review, a picture in place of each switched-on
 section's text: `test_season_review_report.py` pins what the command asks, and
 `test_season_review_changes.py` pins the change drawing and posting it, a picture that will

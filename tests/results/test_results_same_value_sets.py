@@ -7,9 +7,8 @@ form saying so. `/results config session`, `fl` and `fl-plimit`, and `/results a
 such requests, as is `/results amend revert` with nothing staged.
 
 Each runs on the change queue: acknowledged at once, and judged held when it runs, never when it
-is asked (core specification [COR-QUE-014]; results :177, :211), so each test runs the queue and
-reads the reply as the
-acknowledgement's update and the line from the log.
+is asked [COR-QUE-014, RES-PTS-005, RES-CHG-017], so each test runs the queue and reads the reply
+as the acknowledgement's update and the line from the log.
 
 A same-value amend stages nothing, so it leaves the modified flag as it stood and does not block
 `/results amend toggle` off (owner, 2026-09-30). Where the table is out of order, the

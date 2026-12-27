@@ -165,14 +165,14 @@ async def recover_rsvp_views_and_deadlines(
     """Re-arm the check-in buttons and ask for the RSVP deadlines missed, on a restart.
 
     The buttons are armed again for every standing call (a row of `rsvp_embed_messages`), so that
-    a driver's press survives a restart (FR-007). The buttons' view is the cog's, which a service
-    may not import, so *view_of* builds it, handed by attendance's wiring. A button that
+    a driver's press survives a restart [ATT-RST-010]. The buttons' view is the cog's, which a
+    service may not import, so *view_of* builds it, handed by attendance's wiring. A button that
     cannot be armed is left and logged, and costs no other call its buttons.
 
     For any call whose check-in deadline has passed at the queue's clock and which carries no
-    mark of its deadline having run, ask the change queue for the deadline (FR-027), unless one
-    is in hand on the queue already. A round is owed it where its season is in one of the ongoing
-    stages and the round is not cancelled.
+    mark of its deadline having run, ask the change queue for the deadline [ATT-RST-007],
+    unless one is in hand on the queue already. A round is owed it where its season is in one of
+    the ongoing stages and the round is not cancelled.
 
     **The call's own mark decides, never the drivers' placements**. A deadline writes its
     distribution and marks the call (`deadline_run_at`) in one save, before it posts its
@@ -184,11 +184,12 @@ async def recover_rsvp_views_and_deadlines(
     announcement's id cannot either: a discarded announcement leaves none, and the deadline has
     run all the same.
 
-    A last notice whose moment passed while the bot was down is not asked for here (FR-029): its
+    A last notice whose moment passed while the bot was down is not asked for here: its
     timer is armed with no lateness limit, the job store keeps a job that fell due, and it fires
-    when the bot is back, the notice's change sending it late while the deadline is ahead.
+    when the bot is back, the notice's change sending it late while the deadline is ahead
+    [ATT-RST-005].
 
-    A restart is one of the three paths the core specification names, so none of this runs
+    A module that is off produces nothing on a restart either [COR-MOD-021], so none of this runs
     for a server whose attendance module is switched off. Re-arming the buttons
     would revive check-in for a league that had turned it off, and the missed-deadline
     catch-up would distribute its reserves into seats hours after the fact.

@@ -1,6 +1,4 @@
-"""Template validity and mismatch handling for the two attendance types (041, US4).
-
-Covers FR-034–FR-042 and quickstart §§ 2, 4, 8 and 9.
+"""Template validity and mismatch handling for the two attendance types.
 
 The point of this file is that a faulty template is named **at the moment it is configured**,
 not at the moment a round is posted. What can be checked against the template alone is checked
@@ -63,7 +61,7 @@ def _missing(template_key, ids):
     return sorted(catalogue_for(template_key).all_mandatory_ids(_svg(ids)) - set(ids))
 
 
-# ── Division-independent fields, checked at every moment (FR-034) ─────────
+# ── Division-independent fields, checked at every moment ──────────────────
 
 
 def test_a_sound_sheet_declaring_no_round_is_accepted():
@@ -90,7 +88,7 @@ def test_a_row_missing_its_driver_name_is_named():
     assert "row_2_driver_name" in _missing(SHEET, ids)
 
 
-def test_a_declared_round_owes_its_number(  # FR-005
+def test_a_declared_round_owes_its_number(
 ):
     ids = _sound_sheet(rows=1, rounds=1)
     ids.remove("round_1_number")
@@ -103,7 +101,7 @@ def test_a_declared_session_owes_its_name_and_its_group():
     assert "session_1_name" in _missing(CALL, ids)
 
 
-# ── The three numberings (FR-041) ─────────────────────────────────────────
+# ── The three numberings ──────────────────────────────────────────────────
 
 
 def test_a_sheet_declaring_no_row_at_all_is_refused():
@@ -143,7 +141,7 @@ def test_each_numbering_names_which_of_the_three_is_at_fault():
     assert str(row_exc.value) != str(session_exc.value)
 
 
-# ── The sibling fault (FR-041) ────────────────────────────────────────────
+# ── The sibling fault ─────────────────────────────────────────────────────
 
 
 def test_a_sheet_template_holding_check_in_fields_is_named():
@@ -156,11 +154,11 @@ def test_a_check_in_template_holding_sheet_row_fields_is_named():
     assert found == ["row_1_driver_name"]
 
 
-# ── Generation-time mismatches (FR-037–FR-040) ────────────────────────────
+# ── Generation-time mismatches ────────────────────────────────────────────
 
 
 def test_drivers_in_excess_of_the_rows_are_reported_through_the_row_count():
-    """The render service issues the capacity problem in one place (FR-038)."""
+    """The render service issues the capacity problem in one place."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
@@ -239,7 +237,7 @@ def test_a_sheet_overlay_drawn_under_its_round_heading_is_refused(tmp_path):
     assert "drawn before" in report.reason
 
 
-# ── The row ceiling at the assignment (FR-042) ────────────────────────────
+# ── The row ceiling at the assignment [COR-PLC-014] ───────────────────────
 
 
 def test_an_assignment_within_the_row_ceiling_is_allowed():
@@ -266,7 +264,7 @@ def test_the_ceiling_does_not_apply_to_a_type_with_no_rows():
     assert row_capacity_problem("calendar_template", root, 999) is None
 
 
-# ── A template's choices that are not faults (quickstart § 2) ─────────────
+# ── A template's choices that are not faults ──────────────────────────────
 
 
 def test_a_round_declaring_its_number_but_no_group_is_accepted():

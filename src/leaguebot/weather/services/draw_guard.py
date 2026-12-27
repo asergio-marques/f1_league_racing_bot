@@ -1,8 +1,8 @@
 """The guards a weather draw holds to before it writes, read on the connection it is handed.
 
-A phase computes, records *and* posts, and the core specification's rule — a disabled module
-produces nothing, "whatever the path arrives at it" — can only hold for every route in if the
-draw itself refuses (issue #113). Nor does a draw do anything for a round that is cancelled, or
+A phase computes, records *and* posts, and a module that is off produces nothing, whatever path
+arrives at it [COR-MOD-021]: that can only hold for every route in if the draw itself refuses
+(issue #113). Nor does a draw do anything for a round that is cancelled, or
 whose division is: the cancellation removes the round's timed work before it records the round
 cancelled, but a phase that fell due in between, or one fired late, can still arrive here. The
 round is read again, on the connection the draw writes on, and acted on only while it is still

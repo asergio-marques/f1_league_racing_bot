@@ -1,4 +1,4 @@
-"""Heading a batch of verdicts with a banner (052).
+"""Heading a batch of verdicts with a banner.
 
 Discord is stubbed throughout: nothing here needs a running bot, a gateway connection or a
 real server.

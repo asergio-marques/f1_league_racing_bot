@@ -1,4 +1,4 @@
-"""Path containment (FR-011, FR-016).
+"""Path containment [IMG-SET-038, IMG-SET-039].
 
 Containment must survive `..` segments, absolute paths and symlinked parents, which is
 why the implementation resolves rather than string-matching.
@@ -96,7 +96,7 @@ def test_relative_to_root_renders_forward_slashed(root):
     assert relative_to_root(resolved, root=root) == "resources/templates"
 
 
-# ── What ships, and where (047 US4) ───────────────────────────────────────
+# ── What ships, and where ─────────────────────────────────────────────────
 
 from pathlib import Path as _Path  # noqa: E402
 
@@ -183,7 +183,8 @@ def test_the_fifteen_templates_ship_under_resources_defaults():
 
 
 def test_the_closed_set_files_ship_beside_their_fallback():
-    """FR-039: nothing shipped changes in kind, only where it sits."""
+    """The files the bot itself names, a marker or a weather icon among them, ship in the
+    directory of their class, where its `fallback.svg` is."""
     root = PROJECT_ROOT / "resources" / "defaults"
 
     for name in (

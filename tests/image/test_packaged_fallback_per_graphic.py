@@ -1,4 +1,4 @@
-"""Every graphic that draws a team badge reaches the packaged fallback tier — 047 FR-045.
+"""Every graphic that draws a team badge reaches the packaged fallback tier.
 
 The resolver is shared and the fill pipeline calls it from **one** place, so in principle
 proving the tier once proves it everywhere. In principle is not the same as proving it: a
@@ -7,7 +7,7 @@ own field ids, and any of those can stop naming the `team` class without the res
 tests noticing. Seven graphics draw a badge, so seven are exercised here.
 
 Also pinned: a team name **beginning with a digit** resolves to a valid filename through
-each of them (FR-031), and a preview command resolves exactly as a posting does (FR-051).
+each of them, and a preview command resolves exactly as a posting does [IMG-PRE-006].
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def test_the_catalogue_names_the_team_class(template_key, field_id):
 def test_each_graphic_draws_the_packaged_fallback(
     template_key, field_id, configured, packaged
 ):
-    """FR-040 and FR-045: a league supplying no badge still draws, with a notice."""
+    """A league supplying no badge still draws, with a notice."""
     root, result = _render(field_id, template_key, configured)
 
     assert result.unresolved == [], f"{template_key}: {result.unresolved}"
@@ -118,7 +118,7 @@ def test_a_league_supplied_badge_still_wins(template_key, field_id, configured, 
 def test_each_graphic_accepts_a_team_name_beginning_with_a_digit(
     template_key, field_id, configured, packaged
 ):
-    """FR-031 reaching every graphic that draws a badge, not the lineup alone."""
+    """On every graphic that draws a badge, not the lineup alone."""
     (configured / "2fast_motorsport.svg").write_bytes(SVG)
 
     root, result = _render(field_id, template_key, configured, datum="2Fast Motorsport")
@@ -130,7 +130,7 @@ def test_each_graphic_accepts_a_team_name_beginning_with_a_digit(
     assert href.endswith("2fast_motorsport.svg"), template_key
 
 
-# ── A preview resolves exactly as a posting does (FR-051) ─────────────────
+# ── A preview resolves exactly as a posting does [IMG-PRE-006] ────────────
 
 
 def test_a_preview_reaches_the_packaged_tier_as_a_posting_does(configured, packaged):

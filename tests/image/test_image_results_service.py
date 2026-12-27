@@ -1,4 +1,4 @@
-"""Unit tests for the results drawing resolution — T016.
+"""Unit tests for the results drawing resolution.
 
 Covers :func:`resolve_drawing` alone: the values a graphic carries, decided with no template
 and no Discord in view. The projection onto a template is covered by

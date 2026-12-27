@@ -21,7 +21,7 @@ gives back the channel it replaced as an integer, and writes nothing where the c
 the one held. The tests call each on a connection of their own and commit, as the save's
 transaction does once it ends.
 
-The recalculation tests cover FR-028–FR-030 (`_recalculate_forward` with `recompute="round"`),
+The recalculation tests cover `_recalculate_forward` with `recompute="round"`,
 the recalculation a points approval saves with its points through the attendance hook (#439).
 Its ordering is the substance: the upgrade-only rule is deliberately *not* applied, pardons
 must survive, and the forward propagation must reach every subsequent finalised round rather
@@ -318,7 +318,7 @@ async def test_attendance_answers_the_channel_each_output_posts_to_while_on(tmp_
 
 
 # ---------------------------------------------------------------------------
-# FR-028–FR-031 — recalculating an amended round
+# Recalculating an amended round
 # ---------------------------------------------------------------------------
 
 
@@ -367,7 +367,7 @@ async def _recalculate(db_path: str, round_id: int = 1) -> None:
 
 
 async def test_an_amended_round_is_fully_recomputed_not_upgraded(tmp_path, pipeline):
-    """FR-028. The upgrade-only rule does not apply to a deliberate correction, so this
+    """The upgrade-only rule does not apply to a deliberate correction, so this
     calls the *full recompute* — which may flip `attended` in either direction. Calling the
     ordinary recorder here would silently refuse to take an attendance away again."""
     recompute, _ = pipeline
@@ -386,7 +386,7 @@ async def test_an_amended_round_is_fully_recomputed_not_upgraded(tmp_path, pipel
 async def test_points_are_propagated_through_every_subsequent_finalised_round(
     tmp_path, pipeline
 ):
-    """FR-030. `total_points_after` is a running total, so amending round 1 changes the
+    """`total_points_after` is a running total [ATT-PTS-023], so amending round 1 changes the
     total carried by rounds 2 and 3 alike. Stopping at the next round would leave the
     later ones reporting a total nobody can reproduce."""
     _, distribute = pipeline

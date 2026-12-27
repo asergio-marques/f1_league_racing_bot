@@ -466,8 +466,7 @@ async def test_the_pass_on_the_save_handed_names_each_driver_its_discord_side_re
 async def test_a_driver_role_discord_will_not_take_back_raises(tmp_path):
     """Marco (1002) was Assigned when the season ended, and the league's driver role is 555.
     Discord refuses to take it back (403): the `take_driver_role` job raises, from the refusal,
-    for the queue to stop on. Today the failure is logged and the pass goes on
-    (`season_lifecycle_service.py:493-494`)."""
+    for the queue to stop on, rather than log it and leave the role with him."""
     import discord
 
     from leaguebot.framework.models.change import StepFailedOnDiscord

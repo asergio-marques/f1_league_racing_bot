@@ -13,8 +13,9 @@ two cannot drift in what a point is worth or who is owed a sanction. Each mode m
 
 ``"review"``
     The report approval (`AttendanceAfterReview.record_on`): the subject's attended flags are
-    recorded upgrade-only (FR-003), its recorded pardons and the staged ones apply, and it counts
-    as approved, the totals then carried through every approved round after it.
+    recorded upgrade-only (a driver recorded as attending stays so), its recorded pardons and the
+    staged ones apply, and it counts as approved, the totals then carried through every approved
+    round after it.
 ``"amendment"``
     An amendment's last stage (`rewrite_pardons_on`, then `recalculate_on`): the subject's attended
     flags are rebuilt from its results both ways, its pardons are exactly the staged ones, and the
@@ -176,7 +177,7 @@ async def projected_totals_on(
             kind = scored.get(int(row["id"]))
             if kind is not None and rebuilt:
                 if mode == REVIEW:
-                    # Upgrade-only (FR-003): a driver recorded as attending is never revoked.
+                    # Upgrade-only: a driver recorded as attending is never revoked.
                     if profile_id in attended_ids:
                         row["attended"] = 1
                     elif row["attended"] is None:

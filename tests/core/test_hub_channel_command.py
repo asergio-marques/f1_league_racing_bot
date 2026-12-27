@@ -202,9 +202,9 @@ async def test_the_hub_is_set_permissioned_and_given_its_panel(db_path):
 
 
 async def test_the_reply_says_the_hub_was_set_and_its_panel_follows_on_the_queue(db_path):
-    """Core spec :135: a change asked of the queue is acknowledged at once, and its reply says
-    what it did once it has run, the post following on the queue. The manager points the hub at
-    7920: before the queue runs, they have the queue's acknowledgement, and nothing is written,
+    """A change asked of the queue is acknowledged at once [COR-QUE-006], and its reply says what it
+    did once it has run, the post following on the queue [COR-QUE-083]. The manager points the hub
+    at 7920: before the queue runs, they have the queue's acknowledgement, and nothing is written,
     no permission set and no panel posted; once the queue runs, the reply names the new hub
     channel and says its panel follows on the queue, and the panel is posted."""
     channel = _channel(HUB)
@@ -447,9 +447,9 @@ async def test_a_channel_doing_another_job_is_refused(db_path, manage):
 
 @pytest.mark.parametrize("manage", [True, False], ids=["bot-manages", "bot-cannot-manage"])
 async def test_setting_the_hub_it_already_is_changes_nothing(db_path, manage):
-    """Core spec :91, one panel in the hub, and the refusal of a channel's own value. The hub is
-    7920, its panel 7930 standing: running the command for 7920 again is refused at the ask in
-    today's words, before anything is written, so the panel 7930 is the one panel left
+    """One panel in the hub [COR-HUB-012], and the refusal of a channel's own value [COR-CHN-007].
+    The hub is 7920, its panel 7930 standing: running the command for 7920 again is refused at the
+    ask in today's words, before anything is written, so the panel 7930 is the one panel left
     standing — none posted beside it, none deleted, and nothing asked of the queue. Where the
     bot has also lost Manage Channel and Manage Permissions there (*bot-cannot-manage*), the
     channel's own value is still the refusal given: it is checked first."""

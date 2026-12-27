@@ -65,7 +65,7 @@ TIME_FORMAT_NAMES: dict[str, str] = {
 
 #: What an unset or unrecognised setting falls back to. The weekday-carrying format is the
 #: default because a season run on the same weekday every second week makes the weekday
-#: the part of a date a driver reads for (FR-023).
+#: the part of a date a driver reads for.
 DEFAULT_DATE_FORMAT = "DDD_DD_MON_YYYY"
 DEFAULT_TIME_FORMAT = "24H"
 

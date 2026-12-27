@@ -1,4 +1,4 @@
-"""Unit tests for season_points_service (T029)."""
+"""Unit tests for season_points_service."""
 from __future__ import annotations
 
 import pytest

@@ -1,10 +1,10 @@
-"""Unit tests for the lineup's verification moments — 047.
+"""Unit tests for the lineup's verification moments.
 
 Constitution XIV.9: **stand-ins warn, the real data refuses.** The lineup used to exercise
 both halves, being the one type whose fields were named after a league's own teams. Since
 v6.0.0 it exercises neither: every field of it is verifiable against the **template alone**,
 so there is no moment at which it can only be compared with a stand-in, and no divergence of
-it is ever a warning (047 FR-024).
+it is ever a warning.
 
 Covers:
   1. Layer 2 evaluates the lineup from the template, with no division in view.
@@ -54,7 +54,7 @@ def _root(*, reserve_group=True, reserve_slots=2, teams=None, division_name=True
 
 
 def test_the_team_blocks_are_checkable_with_no_division_in_view():
-    """047 FR-024. The template says what it declares; no stand-in is needed."""
+    """The template says what it declares; no stand-in is needed."""
     ids = LINEUP_CATALOGUE.all_mandatory_ids(_root(teams=[2]))
 
     assert "team_1_name" in ids
@@ -63,7 +63,7 @@ def test_the_team_blocks_are_checkable_with_no_division_in_view():
 
 
 def test_a_template_declaring_no_team_block_at_all_is_refused():
-    """FR-020: at least one block, and at least one slot within it."""
+    """At least one block, and at least one slot within it."""
     root = _root(teams=[])
     # `teams=[]` still yields the default single block, so strip it explicitly.
     for node in list(root):
@@ -149,11 +149,11 @@ def test_the_layer_reports_a_capacity_fault_as_its_own_reason():
     assert "gap" in result.reason
 
 
-# ── One comparison, one severity (047 FR-024) ─────────────────────────────
+# ── One comparison, one severity ──────────────────────────────────────────
 
 
 def test_the_lineup_is_measured_by_counts_and_never_by_names():
-    """FR-025: a stand-in stands for how *many* members are drawn, never for which.
+    """A stand-in stands for how *many* members are drawn, never for which.
 
     The block count and the per-block slot count are the whole of what a division is
     measured against, and both are read from the template. There is nothing a division

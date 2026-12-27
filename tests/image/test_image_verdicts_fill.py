@@ -1,7 +1,6 @@
-"""Projecting a verdict onto its template — T017.
+"""Projecting a verdict onto its template.
 
-Written against specs/043-verdicts-image-generation/contracts/verdicts-catalogue.md and
-Constitution XIV.3 and XIV.13.
+Written against the fields of [IMG-VER-004] and Constitution XIV.3 and XIV.13.
 """
 from __future__ import annotations
 

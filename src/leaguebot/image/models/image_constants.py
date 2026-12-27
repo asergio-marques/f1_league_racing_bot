@@ -34,8 +34,8 @@ TEMPLATE_COLUMNS: dict[str, str] = {
 #:
 #: These sit under ``/images template`` rather than ``/images config`` because Discord
 #: allows at most 25 subcommands per group and forbids a third nesting level; ``config``
-#: would otherwise carry 29. The redundant ``-template`` suffix is dropped, so the spec's
-#: ``images config calendar-template`` is delivered as ``/images template calendar``.
+#: would otherwise carry 29. Each takes the name of the file it sets, less a redundant
+#: ``-template`` suffix [IMG-SET-029].
 TEMPLATE_COMMAND_NAMES: dict[str, str] = {
     "calendar_template": "calendar",
     "lineup_template": "lineup",
@@ -56,7 +56,7 @@ TEMPLATE_COMMAND_NAMES: dict[str, str] = {
 }
 
 #: Config column -> human label used in a validity report. Must name the individual
-#: template, never the group (FR-032): the weather entries carry phase *and* variant.
+#: template, never the group [IMG-REP-020]: the weather entries carry phase *and* variant.
 TEMPLATE_LABELS: dict[str, str] = {
     "calendar_template": "Calendar",
     "lineup_template": "Lineup",
@@ -128,7 +128,8 @@ ASPECT_TEMPLATES: dict[str, tuple[str, ...]] = {
 }
 
 #: Aspect -> the optional module whose output it replaces, or None for aspects drawn
-#: from the foundational concepts alone. Drives the third state of FR-031.
+#: from the foundational concepts alone. An aspect that is on while its module is off is shown
+#: as on and at fault, the third state of [IMG-REP-018].
 ASPECT_SOURCE_MODULE: dict[str, str | None] = {
     "calendar": None,
     "lineup": None,
@@ -192,7 +193,7 @@ PENDING_POSTING_ASPECTS: tuple[str, ...] = tuple(
 #: are deliberately different paths: `resources/league/` is gitignored and survives an
 #: update, so a league drops a file in and it is drawn with no configuration command at
 #: all, while `resources/defaults/` is replaced wholesale by an update and answers every
-#: miss. Both are read from this one table so they cannot drift apart (047 FR-038).
+#: miss. Both are read from this one table so they cannot drift apart.
 ASSET_DIRECTORIES: dict[str, tuple[str, str, str]] = {
     "track_image_directory": (
         "track-image-directory", "resources/league/tracks", "resources/defaults/tracks",
@@ -224,7 +225,7 @@ ASSET_DIRECTORIES: dict[str, tuple[str, str, str]] = {
 
 #: Asset class -> the configuration column naming its directory. Kept beside
 #: :data:`ASSET_DIRECTORIES` so the packaged path and the default configured path are read
-#: from one table and cannot drift apart (047 FR-038).
+#: from one table and cannot drift apart.
 ASSET_CLASS_TO_COLUMN: dict[str, str] = {
     "track": "track_image_directory",
     "team": "team_image_directory",
@@ -240,7 +241,7 @@ ASSET_CLASS_TO_COLUMN: dict[str, str] = {
 def packaged_directory_for(asset_class: str) -> str | None:
     """The directory shipped with the module for *asset_class*, or None if unknown.
 
-    The **second tier** of asset resolution (Constitution XIV.13, 047 FR-040). Where a
+    The **second tier** of asset resolution (Constitution XIV.13). Where a
     league's configured directory holds neither the datum's file nor a ``fallback.svg``,
     this directory is consulted for a fallback — and for a fallback only. The datum's own
     file is never sought here: a league that did not supply an image must not silently be
@@ -276,7 +277,8 @@ ASSET_LABELS: dict[str, str] = {
 
 #: The eleven `/images test` kinds -> the templates each renders.
 #: The eight aspects with weather split into its four phases: 8 - 1 + 4 = 11.
-#: Four kinds cover more than one template and must return every variant (FR-040).
+#: Four kinds cover more than one template. The preview of the results or the standings draws
+#: from both, and that of a forecast from the one a posting for its round would [IMG-WEA-028].
 TEST_KIND_TEMPLATES: dict[str, tuple[str, ...]] = {
     "calendar": ("calendar_template",),
     "lineup": ("lineup_template",),
@@ -329,11 +331,11 @@ NOTICE_OPTIONAL_FIELD_EMPTIED = "OPTIONAL_FIELD_EMPTIED"
 
 #: The last member a template declares should put its crop point at the declared canvas
 #: height, so a division holding as many members as the template declares is drawn whole.
-#: Where it does not, the cut is made there anyway and this is raised (037, FR-026).
+#: Where it does not, the cut is made there anyway and this is raised [IMG-TPL-064].
 NOTICE_CROP_POINT_OFF_CANVAS = "CROP_POINT_OFF_CANVAS"
 
 #: A tier's colours could not be applied to the graphic, which was drawn in the template's own
-#: colours instead (051). Raised by the render, never by the fill: the palette is applied before it.
+#: colours instead. Raised by the render, never by the fill: the palette is applied before it.
 NOTICE_TIER_COLOURS_NOT_APPLIED = "TIER_COLOURS_NOT_APPLIED"
 
 #: The words each notice kind is headed by wherever notices are reported, in the log and in a
@@ -596,7 +598,7 @@ PACKAGED_ASSET_ASPECTS: dict[str, float] = {
     "tyre": 1.0,           #  64 x  64
 }
 
-#: Relative tolerance for every aspect comparison (044, contracts/asset-aspect.md).
+#: Relative tolerance for every aspect comparison [IMG-ART-021].
 #:
 #: Required rather than convenient. Template geometry is authored in Inkscape and
 #: carries floating-point values -- 120.00001 / 80 is not exactly 1.5 in binary
@@ -607,7 +609,7 @@ ASSET_ASPECT_TOLERANCE = 0.01
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# The `/images test` kinds (046)
+# The `/images test` kinds
 # ─────────────────────────────────────────────────────────────────────────
 
 class PreviewKind(TypedDict):
@@ -619,10 +621,9 @@ class PreviewKind(TypedDict):
 
 
 #: One entry per `/images test` subcommand, describing what that kind needs and what it
-#: draws. It replaces the ad-hoc `require_rounds` / `require_teams` / `require_mystery`
-#: flags each call site passed at 045, so that three separate rules — which parameters a
-#: command requires, whether a bare server may draw it, and what format its round must
-#: carry — are read from one table rather than restated twelve times.
+#: draws, so that three separate rules — which parameters a command requires, whether a bare
+#: server may draw it, and what format its round must carry — are read from one table rather
+#: than restated in twelve commands.
 #:
 #: ``draws_roster`` is the load-bearing column and is settled by reading each builder, not
 #: by reading a specification. Two entries mislead anyone who assumes otherwise:

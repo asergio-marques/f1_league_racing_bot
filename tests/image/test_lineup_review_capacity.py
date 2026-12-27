@@ -1,5 +1,5 @@
 """The image module's answer to core's lineup question at season review: can the configured
-lineup template draw these divisions? — 047 US2 (#283).
+lineup template draw these divisions? (#283)
 
 Core counts each division's race teams, in tier order, and the drivers seated in each, and asks
 (`tests/core/test_season_review_capacity.py`, where an empty seat going uncounted and the
@@ -13,7 +13,7 @@ each division's team **names**. What remains is a count, and it is no longer gat
 not that graphic is posted. It *is* still gated on the module.
 
 Covers:
-  1. Divisions fielding different teams, and different numbers of them, pass (FR-019).
+  1. Divisions fielding different teams, and different numbers of them, pass.
   2. A division exceeding the template's blocks fails, naming the division and the teams.
   3. A team seating more drivers than its block has slots fails, naming the team.
   4. The check runs with the `lineup` toggle **off**, and is silent with the module off.
@@ -93,7 +93,7 @@ TOO_MANY = (
 )
 
 
-# ── 1. Divisions may differ in composition (FR-019) ───────────────────────
+# ── 1. Divisions may differ in composition ────────────────────────────────
 
 
 @pytest.mark.parametrize("divisions", [
@@ -137,7 +137,7 @@ async def test_a_team_seating_more_drivers_than_its_block_fails_naming_the_team(
     ]
 
 
-# ── 4. Not gated on the toggle (FR-023), gated on the module ──────────────
+# ── 4. Not gated on the toggle, gated on the module ───────────────────────
 
 
 async def test_the_check_runs_with_the_lineup_toggle_off(tmp_path):
@@ -148,7 +148,7 @@ async def test_the_check_runs_with_the_lineup_toggle_off(tmp_path):
 
 
 async def test_the_check_is_silent_where_the_image_module_is_disabled(tmp_path):
-    """FR-023 withdraws the *toggle* gate and says nothing of module enablement.
+    """The *toggle* does not gate the check, but the module does.
 
     A league that has not enabled image generation has no template to measure, and telling
     it about one would be noise about a feature it does not use.

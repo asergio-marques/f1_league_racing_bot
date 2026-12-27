@@ -116,7 +116,7 @@ def test_an_unusable_setting_falls_back_rather_than_raising(value):
 
 
 def test_the_default_carries_the_weekday():
-    """FR-023: a season run on the same weekday makes the weekday what a driver reads for."""
+    """A season run on the same weekday makes the weekday what a driver reads for."""
     assert format_date(SUNDAY, None).startswith("Sun")
 
 

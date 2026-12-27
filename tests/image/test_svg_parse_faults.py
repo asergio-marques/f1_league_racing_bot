@@ -1,6 +1,6 @@
-"""A parse failure is named in the module's own words, never the parser's (FR-046).
+"""A parse failure is named in the module's own words, never the parser's [IMG-TPL-006].
 
-The double hyphen inside a comment is the case the requirement singles out: it is the
+The double hyphen inside a comment is the case that matters most: it is the
 readiest way for a hand-authored template to become unparseable.
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ def test_well_formed_xml_that_is_not_svg_is_rejected(tmp_path: Path):
     assert_no_raw_parser_text(message)
 
 
-# ── Filesystem faults (FR-002 keeps "not found" distinct from "does not parse") ──
+# ── Filesystem faults ("not found" is kept distinct from "does not parse") ───────
 
 
 def test_a_directory_is_named_unreadable_without_consulting_the_parser(tmp_path: Path, monkeypatch):

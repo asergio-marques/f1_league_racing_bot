@@ -2,7 +2,8 @@
 
 Tests cover:
 - result_status transitions in the DB, zero staged penalties still advancing to
-  AWAITING_APPEAL_VERDICTS (FR-009) and zero staged corrections still to FINAL (FR-010)
+  AWAITING_APPEAL_VERDICTS [RES-REV-091] and zero staged corrections still to FINAL
+  [RES-REV-114]
 - channel-close only at FINAL (round_submission_channels.closed = 1), in the appeals approval's
   save
 
@@ -244,8 +245,8 @@ async def test_full_lifecycle_states(tmp_path):
     """Walk the lifecycle from results-in to final, verifying each transition: the round is
     awaiting report verdicts, then appeal verdicts once its reports are approved, then final once
     its appeals are. Nothing is staged at either approval: zero penalties still advances the
-    round to AWAITING_APPEAL_VERDICTS, its channel open (FR-009), and zero corrections still
-    makes it FINAL, its channel row closed (FR-010)."""
+    round to AWAITING_APPEAL_VERDICTS, its channel open [RES-REV-091], and zero corrections
+    still makes it FINAL, its channel row closed [RES-REV-114]."""
     from tests.support.change_queue import run_queue
     from tests.support.review_league import review_league, round_status, stopped_at
 
@@ -290,7 +291,7 @@ async def test_the_channel_row_is_closed_in_the_appeals_approval_s_save(tmp_path
 
 
 # ---------------------------------------------------------------------------
-# T028-6: result_status_check helper — is_channel_in_penalty_review
+# is_channel_in_penalty_review, which reads the round's status
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize(

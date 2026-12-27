@@ -1,6 +1,6 @@
 """Unit tests for message_builder slot-simplification helpers.
 
-FR-024 (amended 2026-03-04):
+The forecast's rules are [WTH-PST-011, WTH-PST-012, WTH-PST-013], the log's [WTH-LOG-007]:
   - When all drawn slots for a session are the exact same weather type AND len > 1:
       forecast: single type label (e.g. "Clear")
       log:      "<type> (draws: <slot>, <slot>, ...)"
@@ -113,11 +113,11 @@ class TestFormatSlotsForLog:
 
 
 # ---------------------------------------------------------------------------
-# The three shared renderings (042, T013)
+# The three shared renderings
 #
 # Constitution XIV.7 obliges the graphic and the message to draw a shared value from one
-# rendering. None of these three was reachable without composing a whole Discord message
-# around it until this increment lifted them out.
+# rendering, so each of the three is a function of its own, tested here without composing a
+# whole Discord message around it.
 # ---------------------------------------------------------------------------
 
 from leaguebot.weather.utils.message_builder import (  # noqa: E402
@@ -133,10 +133,10 @@ from leaguebot.weather.utils.message_builder import (  # noqa: E402
 
 
 class TestFormatRainProbability:
-    """The likelihood of rain, rounded to the nearest whole number (FR-023, FR-023a).
+    """The likelihood of rain, rounded to the nearest whole number [WTH-PST-008].
 
-    Nothing asserted on this rendering before 042, which is what let it sit at one decimal
-    place while the weather module's rule said otherwise.
+    Pinned on its own because a rendering no test asserts on can drift from the weather
+    module's rule unseen, in the message and in the pictures alike.
     """
 
     def test_a_value_that_is_not_a_whole_percentage_rounds_to_the_nearest(self):
@@ -162,7 +162,7 @@ class TestFormatRainProbability:
 
 
 class TestFormatSessionWeatherType:
-    """The type drawn for a session — one of exactly three (FR-026)."""
+    """The type drawn for a session — one of exactly three [WTH-PST-016]."""
 
     @pytest.mark.parametrize(
         "raw,expected", [("sunny", "Sunny"), ("mixed", "Mixed"), ("rain", "Rain")]
@@ -172,7 +172,7 @@ class TestFormatSessionWeatherType:
 
 
 class TestFormatSlotSequence:
-    """The sequence as a value, with the channel's emphasis left to the message (FR-029)."""
+    """The sequence as a value, with the channel's emphasis left to the message."""
 
     def test_a_varying_sequence_carries_no_emphasis(self):
         assert format_slot_sequence(["Clear", "Wet"]) == "Clear → Wet"
@@ -195,7 +195,7 @@ class TestFormatSlotSequence:
 
 
 class TestSessionTypeLabel:
-    """Already shared, and already correct — FR-025 needs no work (research R6)."""
+    """A session's name without its length, for the message and the picture [WTH-PST-015]."""
 
     @pytest.mark.parametrize(
         "raw,expected",
@@ -272,7 +272,7 @@ class TestAForecastNamesNoHorizon:
     def test_no_message_names_a_phase_number(self):
         """The heading read "Phase 1", "Phase 2", "Phase 3"; the description replaces it.
 
-        The graphics have never drawn a phase number (FR-011, FR-022) and the text no longer
+        The graphics have never drawn a phase number [WTH-PST-006] and the text no longer
         does either, the two now naming a phase from one constant.
         """
         for message in (_phase1(), _phase2(), _phase3()):

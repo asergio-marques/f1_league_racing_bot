@@ -20,8 +20,8 @@ saved. The switch-on's save writes the flag and may clear a forecast channel in 
 [ARC-TIM-014]: the flag going down and its audit entry share one save, and only once that has run
 does an `After` step call `cancel_all_weather`. Doing the jobs' removal after the flag rather than
 before is safe only because the flag is read by each weather change's check, which drops the job
-while it is off (core specification, "A disabled module shall produce nothing … a scheduled job";
-pinned by `tests/weather/test_weather_module_gate.py`,
+while it is off ([COR-MOD-021], a timed job included; pinned by
+`tests/weather/test_weather_module_gate.py`,
 `test_phase_runner_produces_nothing_while_weather_is_disabled` among them, and the draws, posts and
 clean-up's own guards). A fault removing the jobs follows `setting_change`'s rule for a step after
 the save: the switch-off stands, and the reply says the jobs could not be removed and do nothing

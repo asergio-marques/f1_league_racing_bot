@@ -8,13 +8,13 @@ asks `module.on:images`, the member is acknowledged at once, and the queue carri
 test drives the command's handler on the bot the entry point builds, with the real queue and
 "now" pinned, and runs the queue.
 
-**The module enables even without the rasteriser** (FR-007, FR-008), so an administrator can
+**The module enables even without the rasteriser** [IMG-MOD-038], so an administrator can
 finish configuring while waiting for Inkscape to be installed. It says so rather than refusing —
 refusing would leave a league unable to set up the module they are trying to install the
 rasteriser *for*.
 
 **Re-enabling is lossless.** The configuration is created only where it is missing, so an
-existing configuration is left exactly as it was (FR-004a) — the other half of Principle X
+existing configuration is left exactly as it was [IMG-MOD-041] — the other half of Principle X
 rule 6, under which the disable keeps the configuration and re-enabling finds it as it stood; `tests/image/test_image_module_flow.py` pins both halves.
 
 **Every aspect starts disabled on the first switch-on.** A league enabling the module for the
@@ -180,7 +180,7 @@ async def _refuse_the_audit(db_path: str) -> None:
     [pytest.param(False, id="first"), pytest.param(True, id="again")],
 )
 async def test_the_module_is_enabled(tmp_path, again, rasteriser):
-    """With or without a rasteriser (FR-007 / FR-008), for the first time or again over a kept
+    """With or without a rasteriser [IMG-MOD-038], for the first time or again over a kept
     configuration with the standings aspect on. Refusing would leave a league unable to set up
     the module they are installing the rasteriser for. The member is acknowledged at once, and
     once the change has run the module is on; the first switch-on's reply and the Success line

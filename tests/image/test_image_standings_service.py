@@ -1,10 +1,11 @@
-"""Unit tests for the standings resolution utility — T021.
+"""Unit tests for the standings resolution utility.
 
 Covers `resolve_drawing` for both championships:
   1. The heading fields and the lifecycle label.
-  2. The classification's composition, shared with the textual standings (FR-011, FR-012).
+  2. The classification's composition, shared with the textual standings
+     [IMG-STA-010, IMG-STA-011].
   3. Names, through the person and team conventions.
-  4. The drivers graphic drawing the team seating the driver **now** (FR-020).
+  4. The drivers graphic drawing the team seating the driver **now** [IMG-STA-013].
   5. The three derived columns arriving finished — the utility does no arithmetic (XIV.7).
   6. The round grid: cell resolution and the constructors' car allocation.
 """
@@ -243,7 +244,7 @@ def test_a_driver_name_comes_from_the_person_convention():
 
 
 def test_the_drivers_graphic_draws_the_team_seating_the_driver_now():
-    """FR-020: never the team whose car they drove in any one round."""
+    """Never the team whose car they drove in any one round."""
     drawing = _drivers_drawing()
     assert [e.team_name for e in drawing.entries] == ["Apex Racing", "Meridian GP"]
 
@@ -291,7 +292,7 @@ def test_an_entry_with_no_movement_record_carries_none():
 
 
 def test_the_utility_holds_no_arithmetic_over_points_or_positions():
-    """A reviewer's test for the derived-columns contract.
+    """The graphic works out no gap and no change of its own.
 
     The movement record is the *only* source of a gap or a change, so a drawing built with
     a deliberately wrong record must carry that wrong record, as text, rather than a
@@ -412,7 +413,7 @@ def test_a_non_classified_result_draws_its_outcome_literal_not_its_position(outc
 
 
 def test_a_round_not_yet_run_draws_every_cell_of_it_empty():
-    """FR-024: a round absent from round_session_results is not yet run, or was cancelled."""
+    """A round absent from round_session_results is not yet run, or was cancelled [IMG-STA-021]."""
     drawing = _drivers_drawing(
         rounds=[RoundHeading(ordinal=1, number="1")], round_session_results={}
     )

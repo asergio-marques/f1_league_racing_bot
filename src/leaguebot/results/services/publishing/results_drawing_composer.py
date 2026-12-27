@@ -1,4 +1,4 @@
-"""Compose one session's results picture from its classification (039).
+"""Compose one session's results picture from its classification.
 
 A results picture is drawn by the image module and composed here, by the module that owns the
 classification [ARC-MOD-014]: :func:`resolve_drawing` turns a session's persisted

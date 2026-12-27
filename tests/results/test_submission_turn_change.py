@@ -185,7 +185,7 @@ async def test_a_paste_while_its_turn_waits_is_turned_away_with_a_note(tmp_path,
     """The admin pastes the qualifying, then the race before the queue has reached the first.
     The second is deleted at once and a note in the channel says the earlier message is still
     waiting its turn; the refusal is logged, one ⛔ line naming the admin, season 3, round 3 and
-    the qualifying still waited on (results :257; README :1781); only one turn is asked, and only
+    the qualifying still waited on [RES-SUB-025, RES-LOG-002]; only one turn is asked, and only
     the qualifying is saved when it runs. So too just after a restart, while the catch-up holds
     the first paste's turn: the second is turned away all the same, and the first is asked, and
     marked ⏳, once the catch-up ends."""
@@ -355,7 +355,7 @@ async def test_a_paste_in_a_channel_held_by_an_amendment_or_closed_by_a_cancella
     a cancellation, or round 2 of Pro is opened for amendment. When the turn runs nothing is
     saved and no prompt is posted, and one `RESULT_SUBMISSION_REJECTED` line is logged naming
     season 3, Pro, round 3 and the qualifying, the reason the channel was given, and the paste
-    (results :261)."""
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, QUALI_PASTE)
@@ -385,7 +385,7 @@ async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_pa
     """The admin pastes round 3's qualifying; before its turn comes, round 3 is cancelled. When
     the turn runs nothing is saved, the channel is told the round has been cancelled, and one
     `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the qualifying,
-    with that reason and the paste (results :261)."""
+    with that reason and the paste [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, QUALI_PASTE)
@@ -434,7 +434,7 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
     whose Fastest Lap is N/A, whether he finished second or is given as DSQ or DNS. When its
     turn comes nothing is saved, the channel is told the reason, and one
     `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the race, with
-    that reason and the paste (results :261, :358, :373; owner Q-G3a; #769)."""
+    that reason and the paste ([RES-LOG-002, RES-LOG-003, RES-PAS-057]; owner Q-G3a; #769)."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
 
@@ -451,7 +451,7 @@ async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch)
     """The admin pastes a qualifying naming Conor, who races in Am. The one
     `RESULT_SUBMISSION_REJECTED` line logged when its turn comes reads as before: the admin, then
     season 3 and 'Pro', round 3 and the qualifying, then the paste quoted, with no `reason:` line
-    (results :257)."""
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, OUTSIDER_PASTE)
@@ -475,8 +475,8 @@ async def test_a_cancellation_saved_between_the_settling_and_the_save_saves_no_s
     cancelled. The session's save then saves nothing and answers in the channel that round 3 has
     been cancelled, so its results can no longer be entered, and no prompt for the race is
     posted; and one `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and
-    the qualifying, with the reason that round 3 has been cancelled and the paste (results
-    :261)."""
+    the qualifying, with the reason that round 3 has been cancelled and the paste
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, QUALI_PASTE)
@@ -520,7 +520,7 @@ async def test_a_paste_typed_while_the_queue_is_stopped_waits_and_later_ones_are
 ):
     """Round 3's own lane is stopped at another job. The admin's qualifying paste is marked and
     waits, nothing saved; a second paste is turned away with a note, and the refusal is logged,
-    one ⛔ line naming the admin, round 3 and the qualifying still waited on (results :257).
+    one ⛔ line naming the admin, round 3 and the qualifying still waited on [RES-LOG-002].
     Once the stopped job is retried and goes through, the qualifying is saved and its mark
     cleared."""
     league = await _league(tmp_path, monkeypatch)
@@ -762,7 +762,7 @@ async def test_a_paste_held_once_its_configuration_is_chosen_is_logged_naming_th
     amendment, and a second league manager (78) presses "Heavy". When the choice runs nothing is
     saved, and one `RESULT_SUBMISSION_REJECTED` line is logged naming the presser, not the admin,
     with season 3, Pro, round 3 and the qualifying, the amendment as the reason, and the paste
-    (results :261)."""
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
     league.roles_held[PRESSER] = {MANAGER_ROLE_ID}
     await _two_configs(league)

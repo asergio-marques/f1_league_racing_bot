@@ -14,8 +14,8 @@ already saved being owed its roles [ATT-SAN-039]; and the five reads that write 
 `pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round` and
 `recorded_pardons`, have no write to withhold. A writer writes on the save it is handed and
 commits nothing, so a fault in the attendance fails the approval whole. An amendment's
-recalculation rebuilds the amended round's attended flags both ways (FR-028); the first pass
-records upgrade-only (FR-003).
+recalculation rebuilds the amended round's attended flags both ways [ATT-PTS-006]; the first pass
+records upgrade-only.
 
 **A sanction is one driver's**, and one that does not apply raises. The candidate carries the
 profile, the Discord user, the sanction and the divisions an autosack reaches; the thresholds

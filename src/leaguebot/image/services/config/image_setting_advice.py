@@ -53,7 +53,7 @@ class FastestLapContrast:
     """What `/images config fastest-lap-colour` reports, and what it was measured on.
 
     Either `ratio` and `background` are set, or `problem` says why nothing could be
-    measured: an unmeasurable contrast is reported as such, never guessed (FR-027).
+    measured: an unmeasurable contrast is reported as such, never guessed [IMG-SET-052].
 
     `background` is the colour the lowest figure was measured against: a template marks every
     shape behind the fastest-lap cells, and the lowest contrast across them is the one reported.
@@ -104,7 +104,7 @@ def _background_fills(root) -> tuple[tuple[str, ...], str | None]:
     attribute is read as the drawing would take it. The colours come back distinct, in document
     order. One marked shape whose fill cannot be read as a plain colour makes the whole reading
     unmeasurable, the reason naming the class: a figure over the shapes that could be read would
-    pass a colour the league may not be able to read (FR-027).
+    pass a colour the league may not be able to read [IMG-SET-052].
     """
     from leaguebot.image.models.image_constants import FASTEST_LAP_BACKGROUND_CLASS
     from leaguebot.image.utils.colour import coerce_css_colour
@@ -126,7 +126,7 @@ def _background_fills(root) -> tuple[tuple[str, ...], str | None]:
             # Said in the league's words. Interpolating the raw value put Python's `None`
             # in the reply. Not measured as black, which is what SVG draws: the bot reads
             # only simple selectors, so a fill it cannot see may still be declared, and an
-            # unmeasurable contrast is reported rather than guessed (FR-027).
+            # unmeasurable contrast is reported rather than guessed.
             return (), (
                 f"a shape marked `{FASTEST_LAP_BACKGROUND_CLASS}` has no fill the bot can read."
             )

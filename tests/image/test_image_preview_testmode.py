@@ -1,4 +1,4 @@
-"""The `/images test` previews under test mode (046).
+"""The `/images test` previews under test mode.
 
 Test mode is how a maintainer reaches every image kind without a real league behind it, so
 the previews have to hold under it. Two things are covered here.
@@ -208,11 +208,11 @@ async def _signed_up(db, discord_user_id: int, season_id: int, nationality: str 
     )
 
 
-# ── T032: mock drivers are drawn by their mock names ──────────────────────
+# ── Mock drivers are drawn by their mock names ────────────────────────────
 
 
 class TestMockDriversAreDrawnByTheirMockName:
-    """FR-026."""
+    """A test driver goes by the name it was created with [IMG-PRE-015]."""
 
     @pytest.mark.parametrize("status", ["SETUP", "ACTIVE"])
     async def test_every_mock_name_is_drawn(self, bot, db_path, status):
@@ -248,7 +248,7 @@ class TestMockDriversAreDrawnByTheirMockName:
         assert sorted(d.display_name for d in context.drivers) == sorted(MOCK_NAMES)
 
     async def test_a_mock_driver_is_never_invented_over(self, bot, db_path):
-        """FR-027 — a mock driver is a seated driver, not an empty seat."""
+        """A mock driver is a seated driver, not an empty seat [IMG-PRE-015]."""
         await _seed_test_season(db_path)
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
@@ -257,11 +257,11 @@ class TestMockDriversAreDrawnByTheirMockName:
         assert all(not d.fabricated for d in context.drivers)
 
 
-# ── T034: the nationality tally ───────────────────────────────────────────
+# ── The nationality tally ─────────────────────────────────────────────────
 
 
 class TestTheNationalityTally:
-    """FR-028. A mock driver is drawn under the nationality it holds, or none."""
+    """A mock driver is drawn under the nationality it holds, or none [IMG-PRE-016]."""
 
     async def test_mock_drivers_are_counted(self, bot, db_path):
         """The signup module is off and the image module's nationality switch on, as a fresh
@@ -335,14 +335,14 @@ class TestTheNationalityTally:
         ]
 
 
-# ── T035: test mode changes what exists, never how it is read ─────────────
+# ── Test mode changes what exists, never how it is read ───────────────────
 
 
 class TestTestModeChangesNoReading:
-    """FR-029."""
+    """A preview reads the same data in the same way in test mode or out of it [IMG-PRE-017]."""
 
     async def test_the_preview_reads_no_test_mode_flag_at_all(self):
-        """The strongest form of FR-029: the flag is not consulted anywhere.
+        """The strongest form of the rule: the flag is not consulted anywhere.
 
         A companion case asserting that a season-less server fabricated its league
         identically either way went with the fabrication itself, withdrawn 2026-09-06:

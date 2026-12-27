@@ -1,4 +1,4 @@
-"""`/images config <class>-directory` — the eight artwork folders (FR-011, FR-016).
+"""`/images config <class>-directory` — the eight artwork folders [IMG-SET-035].
 
 Every asset class is named by its own subcommand, and all eight delegate to one body. Two
 things separate them from `template-directory`, which used to share it:

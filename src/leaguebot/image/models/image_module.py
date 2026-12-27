@@ -1,7 +1,5 @@
 """Dataclasses for the Image Module.
 
-Entity shapes per specs/035-image-module/data-model.md.
-
 ``ValidityReport`` and ``RenderOutcome`` have shapes that Constitution Principle XIV
 constrains directly:
 
@@ -70,7 +68,7 @@ class ImageConfig:
     date_format: str          # token; see leaguebot.image.utils.date_formatting.DATE_FORMATS
     fastest_lap_colour: str   # '#RRGGBB'
 
-    # Per-tier template colours (051). Off by default; nothing the bot ships declares a
+    # Per-tier template colours. Off by default; nothing the bot ships declares a
     # colour slot, so the feature draws nothing until a league marks up a template of its own.
     #
     # The one field here carrying a default, and it earns it twice over. It matches the SQL
@@ -122,7 +120,8 @@ LAYER_NAMES = {
 # ── Problems (Constitution XIV.4) ─────────────────────────────────────────
 
 #: A problem aborts whatever it is met by. Each kind is distinguishable from every other,
-#: because FR-006, FR-008 and FR-028 all require naming what is at fault specifically.
+#: because a refused command, a season review and a refused confirmation must each name what is
+#: at fault specifically.
 PROBLEM_EXTENSION = "EXTENSION"
 PROBLEM_NOT_FOUND = "NOT_FOUND"
 PROBLEM_NOT_SVG = "NOT_SVG"
@@ -169,7 +168,7 @@ class Problem:
 
     The same problem becomes a command rejection, a season-approval refusal and a log
     entry, and each must name the individual template at fault — never a group, never a
-    count (FR-008).
+    count.
     """
 
     kind: str
@@ -241,7 +240,7 @@ class ValidityReport:
     failed_layer: int | None = None
     reason: str | None = None
 
-    #: Every per-tier colour slot this template marks (051), empty for a template that
+    #: Every per-tier colour slot this template marks, empty for a template that
     #: marks none — which is every template the bot ships. Recorded here because Layer 1
     #: has already parsed the file and the alternative is reading all sixteen a second
     #: time to ask one question about them.
@@ -250,7 +249,7 @@ class ValidityReport:
 
 @dataclass
 class DirectoryReport:
-    """Per-asset-directory validity. Same terms as ValidityReport (FR-029)."""
+    """Per-asset-directory validity. Same terms as ValidityReport."""
 
     directory_key: str
     resolved_path: Path | None
@@ -258,7 +257,7 @@ class DirectoryReport:
     reason: str | None = None
 
 
-# The three states of FR-031.
+# The three states an aspect is shown in [IMG-REP-018].
 STATE_ENABLED = "ENABLED"
 STATE_DISABLED = "DISABLED"
 STATE_ENABLED_INVALID = "ENABLED_INVALID"

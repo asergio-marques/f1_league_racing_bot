@@ -96,7 +96,7 @@ def resolve_asset(
     did or did not appear.
 
     *packaged* is the directory shipped with the module for this asset class, and is the
-    **second fallback tier** (Constitution XIV.13, 047 FR-040). Four paths and no fifth:
+    **second fallback tier** (Constitution XIV.13). Four paths and no fifth:
 
     1. the datum's own file in *directory*                     → ``FOUND``
     2. no such file, but *directory* holds a fallback          → ``FALLBACK``
@@ -169,7 +169,7 @@ def has_fallback(
 ) -> bool:
     """Whether this asset class can survive a datum it has no file for.
 
-    Both tiers, taken as a whole (FR-043). A configured directory carrying no fallback of
+    Both tiers, taken as a whole. A configured directory carrying no fallback of
     its own is still tolerant where the packaged directory carries one. *fallback_names*
     is read as :func:`resolve_asset` reads it — any one of them answers.
     """

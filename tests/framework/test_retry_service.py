@@ -1,4 +1,4 @@
-"""Unit tests for retry_service — Feature 017.
+"""Unit tests for retry_service.
 
 Covers:
   - enqueue: inserts a row with correct fields

@@ -1,4 +1,4 @@
-"""Unit tests for SignupModuleService — T031."""
+"""Unit tests for SignupModuleService."""
 
 from __future__ import annotations
 
@@ -375,7 +375,7 @@ class TestWindowState:
 
 
 # ---------------------------------------------------------------------------
-# T053 — SignupRecord CRUD
+# SignupRecord CRUD
 # ---------------------------------------------------------------------------
 
 
@@ -399,7 +399,7 @@ def _make_record(user_id: str = "u1") -> "SignupRecord":
 
 
 class TestSignupRecordCRUD:
-    """T053: SignupRecord save/get/clear lifecycle."""
+    """SignupRecord save/get/clear lifecycle."""
 
     async def test_save_and_get_roundtrip(self, db_path):
         from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -452,7 +452,7 @@ class TestSignupRecordCRUD:
 
 
 # ---------------------------------------------------------------------------
-# T053 — SignupWizardRecord CRUD
+# SignupWizardRecord CRUD
 # ---------------------------------------------------------------------------
 
 
@@ -471,7 +471,7 @@ def _make_wizard(user_id: str = "w1") -> "SignupWizardRecord":
 
 
 class TestSignupWizardRecordCRUD:
-    """T053: SignupWizardRecord save/get/delete/get_by_channel lifecycle."""
+    """SignupWizardRecord save/get/delete/get_by_channel lifecycle."""
 
     async def test_save_and_get_roundtrip(self, db_path):
         from leaguebot.signup.services.signup_module_service import SignupModuleService
@@ -531,12 +531,12 @@ class TestSignupWizardRecordCRUD:
 
 
 # ---------------------------------------------------------------------------
-# T053 — ConfigSnapshot isolation
+# ConfigSnapshot isolation
 # ---------------------------------------------------------------------------
 
 
 class TestConfigSnapshotIsolation:
-    """T053: config_snapshot in wizard is independent of live config."""
+    """A wizard's config_snapshot is independent of live config."""
 
     async def test_snapshot_isolated_from_config_changes(self, db_path):
         """Changing live settings does not affect an already-saved snapshot."""

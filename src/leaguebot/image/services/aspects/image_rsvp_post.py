@@ -1,4 +1,4 @@
-"""Attach the check-in call graphic (041, US3).
+"""Attach the check-in call graphic.
 
 **The graphic is drawn from two call sites, and from nowhere else.** The image drawing's
 ``attach_check_in_call`` is reached from the initial post in the check-in call's ``post_call`` job
@@ -104,7 +104,7 @@ async def render_check_in(
         time_format=getattr(config, "time_format", None),
         time_zone=getattr(config, "time_zone", None),
     )
-    # The check-in graphic may draw both imagery classes, so both directories are resolved (044).
+    # The check-in graphic may draw both imagery classes, so both directories are resolved.
     # Each answers its own miss with its own fallback.
     directories, directory_faults = resolve_configured_directories(
         config,

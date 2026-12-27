@@ -1,15 +1,14 @@
 """`/images template <kind>` — what the reply says, and what it no longer says.
 
-The template commands had **no test file at all** before 047, which is how a call to a
-function the feature deleted survived in `_set_template_filename` unnoticed: the call sat
-behind a lazy import inside a `try` with a bare `except`, so a broken import returned an
-empty list and looked exactly like "no warnings". This file exists so that path cannot rot
-in silence again.
+The template commands once had **no test file at all**, which is how a call to a deleted
+function survived in `_set_template_filename` unnoticed: the call sat behind a lazy
+import inside a `try` with a bare `except`, so a broken import returned an empty list and looked
+exactly like "no warnings". This file exists so that path cannot rot in silence again.
 
 Covers:
   1. A sound template is stored and the reply carries **no** stand-in warning block.
   2. The reply is the same for the lineup as for every other kind — it was the one type
-     that ever produced such warnings (047 FR-024).
+     that ever produced such warnings.
   3. An unsound template is refused and nothing is stored.
   4. Nothing in the command path references the withdrawn keyed machinery.
 

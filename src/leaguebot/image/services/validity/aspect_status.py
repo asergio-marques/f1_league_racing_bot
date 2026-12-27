@@ -1,10 +1,10 @@
-"""Which aspects are ready to draw, and why one is not (FR-031).
+"""Which aspects are ready to draw, and why one is not.
 
 The roll-up of the template reports (`image_validity_service`) into the three states an aspect
-is shown in, with every reason in a league's own words. It reads the reports the validity
-service makes and never makes one, so the dependency runs one way: this module imports the
-validity service's wording, and the validity service's `aspect_statuses` and `colour_shortfall`
-reach for it only when called.
+is shown in [IMG-REP-018], with every reason in a league's own words. It reads the reports the
+validity service makes and never makes one, so the dependency runs one way: this module imports
+the validity service's wording, and the validity service's `aspect_statuses` and
+`colour_shortfall` reach for it only when called.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def build_aspect_statuses(
     converter_available: bool = True,
     colour_shortfall: dict[str, list[str]] | None = None,
 ) -> list[AspectStatus]:
-    """Roll the per-template reports up into the three states of FR-031.
+    """Roll the per-template reports up into the state of each aspect.
 
     An aspect is ENABLED_INVALID when its toggle is on **and** any of: a backing template
     is invalid, its source module is disabled, or the rasteriser is absent. Every reason
@@ -124,7 +124,7 @@ def colour_shortfall(
     palettes: dict[str, dict[str, str]],
     division_names: list[str],
 ) -> dict[str, list[str]]:
-    """Which templates demand a colour no tier has set, in a league's own words (051).
+    """Which templates demand a colour no tier has set, in a league's own words.
 
     Keyed by template so :func:`build_aspect_statuses` can attribute each line to the
     aspect that would draw it. Every missing pair is named rather than counted: a manager
@@ -184,7 +184,7 @@ def _aspect_problems(
     if not converter_available:
         problems.append(f"{PLAIN_NO_RASTERISER}. {PLAIN_REMEDY_ASK_OPERATOR}")
 
-    # Per-tier colours (051). Reported here rather than at each surface because
+    # Per-tier colours. Reported here rather than at each surface because
     # `/images config view`, `/season placements-review` and the aspect toggle all read this one list;
     # three implementations of one rule is three chances for them to disagree.
     for report in reports:

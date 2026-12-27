@@ -1,8 +1,7 @@
 """The two attendance field catalogues (Constitution XIV.3, XIV.10, XIV.11, XIV.17).
 
-Discharges the test obligations of
-``specs/041-attendance-image-generation/contracts/attendance-catalogues.md`` and Part 1 of
-``contracts/sibling-and-floor.md``.
+What each may hold is listed under [IMG-ATT-003] and [IMG-CHK-003], and that neither may hold a
+field of the other's is [IMG-TPL-010].
 
 The negative assertions here are not padding. What ``RSVP_CATALOGUE`` *omits* is the whole
 substance of the static declaration (XIV.17): a field whose value changes while a check-in
@@ -104,7 +103,7 @@ def test_the_sheet_draws_no_position_on_any_row():
 
 
 def test_the_sheet_carries_none_of_what_the_wip_spec_forbids_it():
-    """No RSVP status, no pardon, no date of a round, no result of a session (FR-008)."""
+    """No RSVP status, no pardon, no date of a round, no result of a session."""
     every = (
         set(ATTENDANCE_CATALOGUE.mandatory)
         | set(ATTENDANCE_CATALOGUE.optional)
@@ -139,13 +138,13 @@ def test_the_round_cells_hang_off_the_row_and_the_headings_stand_at_top_level():
 
 
 def test_the_grid_is_optional_as_a_unit_on_both_of_its_id_families():
-    """A template drawing no round draws the totals alone and is not faulty (FR-003)."""
+    """A template drawing no round draws the totals alone and is not faulty [IMG-ATT-004]."""
     assert ATTENDANCE_CATALOGUE.columns.optional_unit is True
     assert ATTENDANCE_CATALOGUE.rows.nested.optional_unit is True
 
 
 def test_the_rows_are_not_optional_as_a_unit():
-    """A sheet template declaring no row at all is a fatal error (FR-041)."""
+    """A sheet template declaring no row at all is a fatal error [IMG-TPL-039]."""
     assert ATTENDANCE_CATALOGUE.rows.optional_unit is False
 
 
@@ -172,7 +171,7 @@ def test_the_calls_top_level_fields_are_exactly_the_wip_specs():
         "country_name",
         "country_name_group",
         # The two imagery classes a round may be pictured by. The check-in graphic is
-        # one of the two types that may declare a track-class field at all (044).
+        # one of the two types that may declare a track-class field at all [IMG-ART-038].
         "track_flag",
         "track_flag_group",
         "track_image",
@@ -260,7 +259,7 @@ def test_a_gap_in_the_row_numbering_is_fatal():
 
 
 def test_a_template_declaring_no_round_is_not_faulty():
-    """The grid is an optional unit, so none is a legitimate answer (FR-003)."""
+    """The grid is an optional unit, so none is a legitimate answer."""
     root = _svg(["row_1_driver_name", "division_name"])
     assert ATTENDANCE_CATALOGUE.columns.declared_capacity(root) == 0
 
@@ -282,7 +281,7 @@ def test_a_round_declaring_its_number_but_no_group_is_valid():
     assert ATTENDANCE_CATALOGUE.columns.declared_capacity(root) == 2
 
 
-# ── 6. The widened sibling relation (contracts/sibling-and-floor.md, Part 1) ──
+# ── 6. The widened sibling relation ───────────────────────────────────────────
 
 
 def test_the_two_attendance_graphics_are_siblings_in_both_directions():

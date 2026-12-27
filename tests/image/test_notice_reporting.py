@@ -4,7 +4,7 @@ Notices are a degradation audit (Constitution XIV.4, Principle V). Three things 
 they surface, and each is pinned here:
 
 * **Where.** The calculation log on every path; a command's own reply only for
-  `/images test`. A channel drivers read, never (FR-032).
+  `/images test`. A channel drivers read, never [IMG-PST-021].
 * **How.** Grouped by kind, with identical culprits counted rather than repeated. A render
   degrades the same way many times over — twenty drivers whose markers all come from one
   directory produce twenty identical notices — and a line apiece buries the one that

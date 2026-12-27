@@ -1,7 +1,6 @@
-"""Weather resolution and template selection — T019, T021, T026, T048.
+"""Weather resolution and template selection.
 
-Written against specs/042-weather-image-generation/contracts/weather-posting.md and
-Constitution XIV.7, XIV.10 and XIV.16.
+Written against Constitution XIV.7, XIV.10 and XIV.16.
 """
 from __future__ import annotations
 
@@ -73,7 +72,7 @@ def _drawing(phase, fmt="ENDURANCE", sessions=ENDURANCE_SESSIONS, **kw):
     )
 
 
-# ── 1. Template selection: the selecting datum (FR-012, XIV.10) ───────────
+# ── 1. Template selection: the selecting datum ([IMG-WEA-004], XIV.10) ────
 
 
 @pytest.mark.parametrize(
@@ -101,7 +100,7 @@ def test_a_mystery_round_reaches_the_mystery_template_at_every_phase():
 
 
 def test_selection_reads_nothing_but_its_two_arguments():
-    """FR-012 — not a session count, not a configuration, not a fallback slot.
+    """Not a session count, not a configuration, not a fallback slot.
 
     Asserted by signature: a function of exactly two parameters cannot consult a third
     thing, and calling it twice with the same pair must give the same answer.
@@ -123,7 +122,7 @@ def test_a_phase_outside_the_pipeline_is_refused():
         weather_template_key(4, "NORMAL")
 
 
-# ── 2. Resolution (FR-022 … FR-031) ───────────────────────────────────────
+# ── 2. Resolution ─────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("phase", [1, 2, 3])
@@ -139,13 +138,13 @@ def test_the_likelihood_is_never_recomputed():
 
 
 def test_the_weather_type_is_read_as_phase_two_drew_it():
-    """FR-026 — each session carries the type weather hands for it, in run order."""
+    """Each session carries the type weather hands for it, in run order."""
     drawing = _drawing(2, "SPRINT", SPRINT_SESSIONS)
     assert [s.weather_type for s in drawing.sessions] == ["Sunny", "Mixed", "Rain", "Mixed"]
 
 
 def test_phase_three_draws_the_sequence_in_the_order_drawn():
-    """FR-030 — the slots as handed, numbered from one, each session holding its own count."""
+    """The slots as handed, numbered from one, each session holding its own count."""
     drawing = _drawing(3, "SPRINT", SPRINT_SESSIONS)
     feature_race = drawing.sessions[3]
     assert [s.label for s in feature_race.slots] == ["Wet", "Very Wet", "Overcast"]
@@ -154,7 +153,7 @@ def test_phase_three_draws_the_sequence_in_the_order_drawn():
 
 
 def test_the_summary_is_drawn_as_handed():
-    """FR-029 — the summary weather composes is drawn as it is handed, and phase 2 has none."""
+    """The summary weather composes is drawn as it is handed, and phase 2 has none."""
     drawing = _drawing(3, "SPRINT", SPRINT_SESSIONS)
     assert [s.summary for s in drawing.sessions] == [
         "Clear", "Overcast", "Light Cloud → Wet", "Wet → Very Wet → Overcast",
@@ -170,7 +169,7 @@ def test_sessions_are_numbered_from_one_in_the_order_they_are_run():
     ]
 
 
-# ── 3. The mystery notice (FR-006, T048) ──────────────────────────────────
+# ── 3. The mystery notice [IMG-WEA-008] ───────────────────────────────────
 
 
 def test_the_mystery_notice_carries_the_heading_fields_alone():
@@ -215,7 +214,7 @@ def test_a_mystery_round_ignores_any_forecast_handed_to_it():
     assert drawing.phase_description is None
 
 
-# ── 4. What no weather graphic carries (FR-011) ───────────────────────────
+# ── 4. What no weather graphic carries ────────────────────────────────────
 
 
 def test_no_drawing_carries_a_date_a_time_a_driver_or_a_team():
@@ -225,6 +224,6 @@ def test_no_drawing_carries_a_date_a_time_a_driver_or_a_team():
 
 
 def test_the_division_tier_is_carried_as_given_and_emptied_when_absent():
-    """FR-031 — emptied rather than drawn as a placeholder."""
+    """Emptied rather than drawn as a placeholder."""
     assert _drawing(1, division_tier=None).division_tier is None
     assert _drawing(1, division_tier=2).division_tier == "2"

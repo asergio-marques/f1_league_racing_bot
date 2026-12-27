@@ -104,7 +104,7 @@ HIGHLIGHT_DATA: tuple[str, ...] = (
 
 
 #: The four cell fields a round of the grid may carry for one row or car, in the order the grid
-#: reads (FR-023): each is the suffix of ``<stem>_<suffix>``. Whoever composes the grid keys a
+#: reads: each is the suffix of ``<stem>_<suffix>``. Whoever composes the grid keys a
 #: session to its suffix; the projection walks them.
 CELL_SUFFIXES: tuple[str, ...] = (
     "sprint_qualifying_result",
@@ -165,7 +165,8 @@ class StandingsEntry:
     position: str
     #: The team drawn on this row. On the drivers graphic that is the team of the division
     #: **seating the driver at the moment of generation** — the reserve team for a reserve —
-    #: and never the team whose car they drove in any one round (FR-020). Its full name (#381).
+    #: and never the team whose car they drove in any one round [IMG-STA-013]. Its full name
+    #: (#381).
     team_name: str
     points: str
     #: Drivers graphic only; None on the constructors graphic, which names no driver here.
@@ -178,7 +179,7 @@ class StandingsEntry:
     gap_to_leader: str | None = None
     #: The change against the reference round, or None where it cannot be determined — the
     #: first round of a division, or an entry the reference round does not hold. Absent
-    #: entirely rather than partly filled, and not a failure (FR-017).
+    #: entirely rather than partly filled, and not a failure [IMG-STA-018].
     movement: MovementText | None = None
     #: Round ordinal → its cells. Empty on a template declaring no round.
     cells: dict[int, RoundCells] = field(default_factory=dict)
@@ -204,7 +205,7 @@ class RoundHeading:
     number: str
     track: str | None = None
 
-    #: The country the round is run in — the datum its flag resolves by (044).
+    #: The country the round is run in — the datum its flag resolves by.
     #: ``track`` is retained: it still names the round and decides the mystery case,
     #: it simply stopped being an asset datum when the heading moved to the flag class.
     country: str | None = None

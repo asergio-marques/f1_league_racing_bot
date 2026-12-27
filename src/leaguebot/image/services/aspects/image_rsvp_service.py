@@ -18,7 +18,7 @@ The graphic **displaces nothing** (XIV.7). The role mention, the embed, its rost
 indicators and its three buttons all remain exactly as the textual flow composes them; the
 picture is added beside them, and its fallback is the message posted without it.
 
-See specs/041-attendance-image-generation/contracts/attendance-catalogues.md.
+The fields a template may hold are those of [IMG-CHK-003].
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ RSVP_TEMPLATE_KEY = "rsvp_template"
 
 _SESSION_PREFIX = "session"
 
-#: The round-format labels, which are the text the embed carries (FR-022).
+#: The round-format labels, which are the text the embed carries.
 _FORMAT_LABELS = {
     "NORMAL": "Normal",
     "SPRINT": "Sprint",
@@ -57,7 +57,7 @@ _FORMAT_LABELS = {
 
 #: The sessions each format is run over, in the order they are run. The names are the weather
 #: graphic's, carrying no qualifier of a session's length — so the short qualifying and long
-#: race of a mystery round are named as any other round's are (FR-024).
+#: race of a mystery round are named as any other round's are [IMG-CHK-006].
 _SPRINT_SESSIONS = (
     "Sprint Qualifying",
     "Sprint Race",
@@ -67,7 +67,7 @@ _SPRINT_SESSIONS = (
 _ORDINARY_SESSIONS = ("Qualifying", "Race")
 
 #: What a round of the mystery format draws, its track being concealed until it is run. These
-#: are values, not exemptions: no mandatory field is emptied for want of a track (FR-029).
+#: are values, not exemptions: no mandatory field is emptied for want of a track.
 #: Spelled once, in `image_constants`.
 MYSTERY_RACE_NAME = MYSTERY_GRAND_PRIX
 MYSTERY_LITERAL = MYSTERY_DATUM
@@ -183,7 +183,7 @@ def resolve_drawing(
     derivation lives in the service owning the figures.
 
     A round of the mystery format conceals its track and records none. It is drawn all the
-    same, and its concealment is a *value* rather than an exemption (FR-029).
+    same, and its concealment is a *value* rather than an exemption [IMG-SHW-019].
     """
     mystery = is_mystery or _format_key(round_format) == "MYSTERY"
 
@@ -248,7 +248,7 @@ def build_fill_spec(
 
     Raises :class:`RsvpDataError` where the template's sessions cannot be counted — a gap in
     the numbering. Declaring **no** session at all is not a fault: the session list is an
-    optional unit, and a template declaring none of it names no session (FR-004).
+    optional unit, and a template declaring none of it names no session [IMG-CHK-004].
     """
     catalogue = catalogue_for(drawing.template_key)
     declared = FieldIndex(root).declared()
@@ -313,7 +313,7 @@ def build_fill_spec(
     put_optional("deadline_time", drawing.deadline_time)
 
     # The round's country flag. The check-in graphic is one of the two types that may draw
-    # a circuit map as well (044, XIV.13); each class is optional and independent, so a
+    # a circuit map as well (XIV.13); each class is optional and independent, so a
     # template declares either, both, or neither. A mystery round conceals its country with
     # its track, and both data are already the "Mystery" literal above, so each class
     # resolves its own directory's mystery.svg with no special case here.
@@ -330,7 +330,7 @@ def build_fill_spec(
 
     # The track image. A mystery round resolves it from the datum "Mystery", drawing the
     # packaged mystery.svg — a league decides by the file it places there how a concealed
-    # track is depicted (FR-029).
+    # track is depicted [IMG-SHW-022].
     if "track_image" in declared:
         if drawing.track_datum:
             image_data["track_image"] = ("track", drawing.track_datum)
@@ -346,7 +346,7 @@ def build_fill_spec(
         put(f"{_SESSION_PREFIX}_{session.ordinal}_name", session.name)
 
     # Sessions the template declares beyond the round's own. Each leaves by its group, which
-    # this type makes mandatory, and no error is reported (FR-040).
+    # this type makes mandatory, and no error is reported.
     for ordinal in range(len(drawn) + 1, capacity + 1):
         stem = f"{_SESSION_PREFIX}_{ordinal}"
         group_id = f"{stem}_group"
@@ -370,7 +370,7 @@ def build_fill_spec(
         # the session list entirely, the collection being an optional unit (XIV.3). Reporting
         # the round's session count there would refuse a legitimate template. A template
         # declaring *some* sessions and too few is a different matter and overflows as any
-        # other collection does (FR-040).
+        # other collection does [IMG-CHK-010].
         row_count=0 if capacity == 0 else drawing.session_count,
         image_data=image_data,
         catalogue=catalogue,

@@ -5,11 +5,10 @@ every classification recorded, every standing computed, and every results and st
 message already posted (decided 2026-09-14, issue #167). It is not a tidy-up: it is what
 "disabled" means here.
 
-The rule it serves is the core one, that a disabled module produces and holds nothing
-(``core_specification.md``, "A disabled module shall produce nothing"). Results left sitting
-in a channel are the module's output still on display while the module is off, and standings
-left in the database are its work waiting to be found already done the next time it is
-enabled. So the league is warned, confirms, and then the season's results are gone.
+The rule it serves is the core one, that a module that is off produces nothing [COR-MOD-021].
+Results left sitting in a channel are the module's output still on display while the module is
+off, and standings left in the database are its work waiting to be found already done the next
+time it is enabled. So the league is warned, confirms, and then the season's results are gone.
 
 What survives is the module's *configuration*: the points configurations, the season's own
 copy of them, and each division's results, standings and verdicts channels. Those are settings

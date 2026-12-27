@@ -50,7 +50,7 @@ class ResultsCog(
         self.bot = bot
 
     # ------------------------------------------------------------------
-    # Guard: block messages while a round is in penalty review (T014)
+    # Guard: block messages while a round is in penalty review
     # ------------------------------------------------------------------
 
     @commands.Cog.listener()

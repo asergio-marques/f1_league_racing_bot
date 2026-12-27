@@ -1,12 +1,13 @@
 """A weather forecast on the change queue: its draw, its post and the deletion of the phase it
 supersedes, each a job of its own (#439, slice 6).
 
-A phase is drawn, recorded and its calculation written to the log channel in one save (weather
-spec :165); its forecast is posted by a job after it, which saves the message's id; and the forecast
-of the phase it supersedes is deleted by a job after that. A forecast Discord refuses, or whose
-forecast channel is unset, stops the queue, and is tried again as text; a deletion Discord refuses
-stops it too, the earlier forecast's record kept. A mystery round's phase 1 is its notice, and its
-phases 2 and 3 nothing. A forecast whose turn comes after its round's race is dropped (A25).
+A phase is drawn, recorded and its calculation written to the log channel in one save
+[WTH-LOG-001]; its forecast is posted by a job after it, which saves the message's id; and the
+forecast of the phase it supersedes is deleted by a job after that. A forecast Discord refuses, or
+whose forecast channel is unset, stops the queue, and is tried again as text; a deletion Discord
+refuses stops it too, the earlier forecast's record kept. A mystery round's phase 1 is its notice,
+and its phases 2 and 3 nothing. A forecast whose turn comes after its round's race is dropped
+(A25).
 
 The league is `ongoing_league`'s with weather on: season 3 being raced, Pro's round 3 (id 213) at
 Silverstone Circuit, 90 days ahead, with a short qualifying and a long race; Pro's forecast channel
@@ -1629,7 +1630,7 @@ async def test_a_clean_up_deletes_the_forecast_of_a_round_whose_every_session_wa
     """Round 3's Phase 3 forecast (9303) stands, and the round then ended cancelled because every
     session of it was entered as not held. Its clean-up, asked a day after the start, is not
     dropped: the queue deletes the forecast and drops its record, as for any round raced
-    (weather :143). A round called off keeps its forecast, as the test above pins."""
+    [WTH-STD-006]. A round called off keeps its forecast, as the test above pins."""
     league = await _league(tmp_path)
     await posted_forecast(league, ROUND, 3, 9303)
     await league.write("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ?", ROUND)

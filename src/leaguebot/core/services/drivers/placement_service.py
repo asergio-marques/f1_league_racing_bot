@@ -1162,7 +1162,8 @@ class PlacementService:
     ) -> None:
         """Revoke all division and team roles for a driver across all active assignments.
 
-        Reusable by future ban management commands (FR-029).
+        Nothing calls it yet. It is kept callable on its own for the ban commands to come, which
+        would take the same roles as a sack does.
         """
         if season_id is None:
             return

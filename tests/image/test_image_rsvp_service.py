@@ -1,6 +1,4 @@
-"""Resolution and projection of the check-in call graphic (041, US1).
-
-Covers FR-009, FR-021–FR-030 and FR-040.
+"""Resolution and projection of the check-in call graphic.
 
 **The negative test in this file is the important one.** The check-in graphic is the module's
 first *static* type (XIV.17): generated once, riding a message that is edited in place on every
@@ -82,7 +80,7 @@ def test_a_sprint_round_names_four_sessions_in_the_order_they_are_run():
 
 @pytest.mark.parametrize("fmt", ["NORMAL", "ENDURANCE", "MYSTERY"])
 def test_every_other_format_names_two(fmt):
-    """A mystery round's short qualifying and long race are named as any other's (FR-024)."""
+    """A mystery round's short qualifying and long race are named as any other's [IMG-CHK-006]."""
     assert session_names(fmt) == ("Qualifying", "Race")
 
 
@@ -101,14 +99,14 @@ def test_sessions_declared_beyond_the_round_leave_by_their_group():
 
 
 def test_a_template_declaring_no_session_names_none_and_is_not_faulty():
-    """The session list is an optional unit (FR-004) — and this is not an overflow."""
+    """The session list is an optional unit [IMG-CHK-004] — and this is not an overflow."""
     spec = build_fill_spec(_drawing(round_format="SPRINT"), _call_svg(sessions=0))
     assert not any(name.startswith("session_") for name in spec.text)
     assert spec.row_count == 0
 
 
 def test_a_template_declaring_too_few_sessions_still_overflows():
-    """Declaring *some* and too few is an ordinary capacity fault (FR-040)."""
+    """Declaring *some* and too few is an ordinary capacity fault [IMG-CHK-010]."""
     spec = build_fill_spec(_drawing(round_format="SPRINT"), _call_svg(sessions=2))
     assert spec.row_count == 4
 
@@ -147,7 +145,7 @@ def test_the_heading_fields_are_filled():
 
 
 def test_a_mystery_round_fills_its_fields_rather_than_emptying_them():
-    """No mandatory field is emptied for want of a track (FR-029)."""
+    """No mandatory field is emptied for want of a track [IMG-SHW-019]."""
     drawing = _drawing(
         round_format="MYSTERY", track_name=None, race_name=None, country_name=None
     )
@@ -205,7 +203,7 @@ def test_the_deadline_is_drawn_when_supplied():
 
 
 def test_a_deadline_at_the_rounds_own_start_is_drawn_as_that_moment():
-    """A configuration of 0 hours (FR-026)."""
+    """A configuration of 0 hours: check-in locks at the round's scheduled time [ATT-ANS-012]."""
     spec = build_fill_spec(
         _drawing(deadline_at=_START, time_zone="UTC"),
         _call_svg(extras=("deadline_date", "deadline_time")),
@@ -239,7 +237,7 @@ def test_no_per_driver_datum_can_reach_the_utility_at_all():
 
 
 # --------------------------------------------------------------------------
-# 044 — the check-in graphic pictures the round either way, or both
+# The check-in graphic pictures the round either way, or both
 # --------------------------------------------------------------------------
 
 def test_the_catalogue_declares_both_imagery_classes():

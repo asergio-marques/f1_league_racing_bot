@@ -1,5 +1,5 @@
 """The image module's answer to core's standings question at season review: can the two standings
-templates draw the season? (040 US4, FR-043, FR-045, #283)
+templates draw the season? ([IMG-STA-051], #283)
 
 Both standings catalogues declare ``capacity=None``: their rows are counted from the template
 file, not from a number in the catalogue, so ``declared_capacities()`` cannot see them.
@@ -126,11 +126,11 @@ def _columns(label, name, columns, held):
     )
 
 
-# ── At the season review (FR-043, FR-045) ─────────────────────────────────
+# ── At the season review ──────────────────────────────────────────────────
 
 
 async def test_the_review_names_the_two_templates_apart_never_as_one_pair(tmp_path):
-    """FR-045 — a manager told 'the standings template' would not know which to enlarge. Each
+    """A manager told 'the standings template' would not know which to enlarge [IMG-STA-052]. Each
     ceiling reports its own template, its own count and the division it was counted in: the
     drivers rows against the division seating the most drivers, the constructors rows against
     the one fielding the most race teams, and each template's round columns against the one

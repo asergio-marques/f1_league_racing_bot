@@ -1,4 +1,4 @@
-"""Unit tests for AttendanceService — T006, T012, T018."""
+"""Unit tests for AttendanceService."""
 from __future__ import annotations
 
 import pytest
@@ -33,7 +33,7 @@ async def db_path(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T006 — Lifecycle tests (enable/disable)
+# Lifecycle tests (enable/disable)
 #
 # Enabling and disabling are driven through the cog in test_module_enable_disable.py and
 # test_module_disable_paths.py; what is left here is the service's own part.
@@ -86,7 +86,7 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
 
 
 # ---------------------------------------------------------------------------
-# T012 — Division config tests
+# Division config tests
 # ---------------------------------------------------------------------------
 
 
@@ -109,7 +109,7 @@ class TestSetAttendanceChannel:
 
 
 # ---------------------------------------------------------------------------
-# T018 — Timing invariant tests
+# Timing invariant tests
 # ---------------------------------------------------------------------------
 
 

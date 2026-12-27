@@ -1,4 +1,4 @@
-"""Fabricated outcomes for the `/images test` previews (045).
+"""Fabricated outcomes for the `/images test` previews.
 
 A preview draws the league's own division, round, teams and drivers. What it cannot draw
 from the league's records is the *outcome* — a classification of a session not yet run, a
@@ -77,10 +77,10 @@ from leaguebot.image.services.preview.preview_sources import PreviewSources  # n
 PHASE2_TYPES = ("sunny", "mixed", "rain")
 
 #: The five concrete conditions a phase 3 slot draws. All five must appear across a round so
-#: that every icon can be judged in one picture (FR-031).
+#: that every icon can be judged in one picture [IMG-WEA-032].
 PHASE3_SLOTS = ("Clear", "Light Cloud", "Overcast", "Wet", "Very Wet")
 
-#: The outcomes the module can record and issue, and no others (FR-034): the four sanctions,
+#: The outcomes the module can record and issue, and no others [IMG-VER-020]: the four sanctions,
 #: and no further action, which the results module issues since #138. A qualifying ban and a
 #: race ban are deliberately absent: the bot cannot record them, and a preview must never draw
 #: what the bot cannot issue.
@@ -105,7 +105,7 @@ def sessions_for(round_format) -> list[SessionType]:
     return list(SESSIONS_BY_FORMAT.get(key, []))
 
 
-# ── Classifications (FR-023, FR-024) ──────────────────────────────────────
+# ── Classifications ───────────────────────────────────────────────────────
 
 
 #: What the fastest lap is worth in the made-up points configuration a race is scored by.
@@ -253,7 +253,7 @@ def fabricate_race_rows(
     )
 
 
-# ── Standings grid (FR-025, FR-026) ───────────────────────────────────────
+# ── Standings grid ────────────────────────────────────────────────────────
 
 
 #: Where the fastest lap falls, cycled by round. Chosen to put the overlay over each ground
@@ -365,8 +365,8 @@ def fabricate_standings_previous_positions(
     previous classification is on hand to read — but it fabricates the *current* round
     wholesale already, and a fabricated previous one is no different. Handed to
     ``standings_service.derive_movement`` alongside the current positions, it is what lets
-    the preview draw the three movement markers the spec requires, rather than omitting the
-    column because no real history exists (corrected from the "deliberate" omission this
+    the preview draw all three movement markers [IMG-STA-085, IMG-STA-090], rather than omitting
+    the column because no real history exists (corrected from the "deliberate" omission this
     replaced, whose reasoning did not hold once the current round was already invented).
 
     *keys* is every entry's key (``driver_user_id`` or ``team_instance_id``), in the order
@@ -376,8 +376,8 @@ def fabricate_standings_previous_positions(
     three holds every entry unchanged; there is nothing to swap.
 
     *newcomers* are left out of the previous round altogether, so ``derive_movement`` finds
-    no record for them — the spec's "a driver whom the standings of the preceding round do
-    not hold", whose movement columns a template must be able to empty.
+    no record for them: a driver the round before did not hold [IMG-STA-085], whose movement
+    columns a template must be able to empty.
     """
     previous = {key: position for position, key in enumerate(keys, start=1)}
     if len(keys) >= 3:
@@ -403,8 +403,8 @@ def choose_stand_in(run_ordinals, drivers, reserve_driver) -> tuple[int, Any, An
     first: on the commonest field of all, every team seating two, the two last regulars are
     teammates, and taking them both would have skipped the substitution on exactly the division a
     league most often runs. None where there is no reserve, no round has been run, or fewer than
-    two regular teams have a driver: the spec has none of its cases fabricated into existence
-    beyond what the field allows (#144).
+    two regular teams have a driver: no case is fabricated into existence beyond what the
+    field allows [IMG-STA-081] (#144).
     """
     if reserve_driver is None or not run_ordinals:
         return None
@@ -444,12 +444,12 @@ def fabricate_standings_round_results(
     schedule's Short/Long/Full vocabulary ``sessions_for`` reads for the weather previews,
     which answers a different question (how many weather slots a session carries).
 
-    *reserve_driver*, where given, draws three of the spec's cases for one run round, the one
+    *reserve_driver*, where given, draws the three cases below for one run round, the one
     ``choose_stand_in`` names, over two *different* regular teams, so that a stand-in filling the
     very seat it vacates does not paper over the empty-car case with it:
 
     - one regular is dropped from the round's field entirely, so their team's car goes undriven
-      for it (FR-026's "a car nobody drove") — with no reserve to fill the seat, unlike the case
+      for it [IMG-STA-092] — with no reserve to fill the seat, unlike the case
       below;
     - a regular of another team is dropped and the reserve credited to that team instead (a
       reserve standing in) — which is also what makes that regular's own absence visible (a
@@ -519,7 +519,7 @@ def fabricate_standings_round_results(
     return out
 
 
-# ── Attendance (FR-027) ───────────────────────────────────────────────────
+# ── Attendance ────────────────────────────────────────────────────────────
 
 
 #: The sack threshold a preview seeds where the calendar is long enough to reach it. A round
@@ -718,7 +718,7 @@ def fabricate_attendance_cases(
     return AttendanceChoices(limit, chosen)
 
 
-# ── Forecasts (FR-029 to FR-031) ──────────────────────────────────────────
+# ── Forecasts ─────────────────────────────────────────────────────────────
 
 
 #: What each phase's forecast is called, as the weather module names it when it hands a real one
@@ -731,7 +731,7 @@ _FORECAST_DESCRIPTIONS = {
 
 
 def fabricate_rain_probability() -> str:
-    """A likelihood of rain as text, deliberately not a round figure (FR-029).
+    """A likelihood of rain as text, deliberately not a round figure [IMG-WEA-030].
 
     The sample figure is 37.4%, shown rounded to the nearest whole percentage as a real forecast
     shows it, so the rounding is the one thing about this value a manager can still judge.
@@ -750,7 +750,7 @@ def _session_label(session: SessionType) -> str:
 
 def _slot_summary(slots) -> str:
     """A session's slots as one value: the bare label of a session of one weather, else the
-    labels joined by an arrow (FR-031)."""
+    labels joined by an arrow."""
     return slots[0] if len(set(slots)) == 1 else " → ".join(slots)
 
 
@@ -760,10 +760,10 @@ def fabricate_forecast_values(phase: int, round_format) -> ForecastValues:
     Phase 1 carries a likelihood alone. Phase 2 adds one weather type per session, covering what
     the format admits: a sprint round runs four sessions and shows all three types, a
     two-session round shows two, and nothing is fabricated into existence to reach a case the
-    format cannot hold (FR-030). Phase 3 adds a slot sequence per session, with all five
+    format cannot hold. Phase 3 adds a slot sequence per session, with all five
     conditions dealt round-robin across the round's slots so every icon appears: each session is
     given the slots its own type admits and no more, and every non-mystery format holds at least
-    five slots in all, the normal format reaching it exactly (FR-031).
+    five slots in all, the normal format reaching it exactly.
     """
     sessions: list[ForecastSession] = []
     slot_index = 0
@@ -788,7 +788,7 @@ def fabricate_forecast_values(phase: int, round_format) -> ForecastValues:
     )
 
 
-# ── Verdicts (FR-032 to FR-034) ───────────────────────────────────────────
+# ── Verdicts ──────────────────────────────────────────────────────────────
 
 
 def fabricate_verdict_cases(driver, session_names):

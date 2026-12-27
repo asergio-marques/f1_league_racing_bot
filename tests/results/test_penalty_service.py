@@ -1,4 +1,4 @@
-"""Unit tests for penalty_service (T033)."""
+"""Unit tests for penalty_service."""
 from __future__ import annotations
 
 import datetime
@@ -157,7 +157,7 @@ def test_dsq_supersedes_time_in_staged_list():
 
 
 # ---------------------------------------------------------------------------
-# T031 — new test cases: negative penalties, zero rejection, tiebreak, DSQ FL
+# Negative penalties, the tiebreak, and a DSQ of the fastest-lap holder
 # ---------------------------------------------------------------------------
 
 
@@ -328,7 +328,7 @@ async def test_apply_negative_penalty_reorders(
 
 
 async def test_dsq_fastest_lap_not_redistributed(tmp_path):
-    """AC7: DSQ on fastest-lap holder forfeits the bonus; no other driver gains it."""
+    """DSQ on fastest-lap holder forfeits the bonus; no other driver gains it [RES-SCO-003]."""
     from leaguebot.framework.db.database import get_connection, run_migrations
     from leaguebot.results.services.review.penalty_service import apply_penalties_on
     from leaguebot.results.services.standings.standings_service import compute_points_for_session

@@ -122,7 +122,7 @@ async def test_the_day_after_takes_down_the_call_of_a_round_whose_every_session_
     then ended cancelled because every session of it was entered as not held. Its clean-up is
     asked as its timer asks it a day after the start: the queue deletes all three from Pro's
     check-in channel, drops the call's record and marks the round's check-in over, as for any
-    round raced (attendance :75). A round called off is left alone, as
+    round raced [ATT-CAL-046, ATT-CAN-017]. A round called off is left alone, as
     `test_rsvp_call_cleanup.py::test_the_cleanup_leaves_a_cancelled_round_alone` pins."""
     league = await _league(tmp_path)
     await league.write("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ?",

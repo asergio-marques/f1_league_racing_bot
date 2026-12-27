@@ -1,8 +1,8 @@
 """The report `/images config view` replies with: the configuration and whether it holds together.
 
 `/season placements-review` renders its aspect section from the same `AspectStatus` list, so the
-two surfaces cannot drift (FR-033). The report reads the configuration and the validity checks it
-is handed, and looks nothing up on the bot. The driver portrait settings are worded by
+two surfaces cannot drift [IMG-REP-002]. The report reads the configuration and the validity
+checks it is handed, and looks nothing up on the bot. The driver portrait settings are worded by
 `portrait_setting_lines`, as both season reviews word them.
 
 The nationality switch governs a league whose image module is off, so the view states it then
@@ -96,7 +96,7 @@ async def build_configuration_report(
                 detail = f"{plain_reason(report)}. {plain_remedy(report)}"
             lines.append(f"  ⚠️ {TEMPLATE_LABELS[column]}: `{filename}` — {detail}")
 
-    # Invariant 3: never overstate what was checked (FR-028b).
+    # Never overstate what was checked [IMG-REP-034].
     lines += ["", f"  _{ImageValidityService.depth_summary(template_reports)}_", ""]
 
     lines.append("**Asset directories**")
@@ -147,7 +147,7 @@ async def build_module_off_report(config_service: ImageConfigService) -> str:
 
 
 async def build_tier_colour_section(config_service: ImageConfigService, config) -> list[str]:
-    """The per-tier colours, listed here rather than behind a command of their own (051).
+    """The per-tier colours, listed here rather than behind a command of their own.
 
     The `config` group holds twenty of Discord's twenty-five subcommands and a third
     per-tier command would spend one of the five left to say what this section already
@@ -178,7 +178,7 @@ async def build_tier_colour_section(config_service: ImageConfigService, config) 
 
 
 async def build_aspect_section(validity_service: ImageValidityService) -> list[str]:
-    """The nine aspects in their three states (FR-031, FR-032)."""
+    """The nine aspects in their three states, each with its reasons beneath it [IMG-REP-018]."""
     statuses = await validity_service.aspect_statuses()
 
     lines = ["**Output aspects**"]

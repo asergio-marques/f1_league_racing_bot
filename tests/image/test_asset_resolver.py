@@ -23,7 +23,7 @@ def test_filename_appends_the_svg_extension():
     assert filename_for("India Motorsport") == "india_motorsport.svg"
 
 
-# ── Resolution and the fallback (FR-043, FR-044) ──────────────────────────
+# ── Resolution and the fallback ───────────────────────────────────────────
 
 
 @pytest.fixture()
@@ -39,7 +39,7 @@ def no_packaged_tier(tmp_path, monkeypatch):
     """Empty the packaged fallback tier, so path 4 can still be reached.
 
     Since v6.0.0 the repository's own ``resources/defaults/<class>/fallback.svg`` answers
-    a miss the configured directory cannot (047 FR-040). A test that means to reach the
+    a miss the configured directory cannot. A test that means to reach the
     *fatal* outcome must therefore put the packaged tier out of view, or it will quietly
     be testing the third path instead of the fourth.
     """
@@ -74,7 +74,7 @@ def test_missing_with_no_fallback(flags):
 
 
 def test_fallback_is_used_when_the_directory_carries_one(flags):
-    """The flag example from the brief: no Portuguese flag drawn, but a graphic still."""
+    """No Portuguese flag is supplied, but a graphic is drawn still."""
     (flags / FALLBACK_ASSET_NAME).write_bytes(SVG)
 
     resolution = resolve_asset(flags, "Portuguese")
@@ -100,7 +100,8 @@ def test_a_datum_normalising_to_nothing_is_missing_without_a_fallback(flags):
 
 
 def test_a_datum_literally_named_fallback_collides_and_is_accepted(flags):
-    """Spec A-007 records this as accepted rather than guarded against."""
+    """`fallback` is a reserved name and no real datum is likely to be called that, so the
+    collision is accepted rather than guarded against."""
     (flags / FALLBACK_ASSET_NAME).write_bytes(SVG)
     assert resolve_asset(flags, "Fallback").found
 
@@ -135,8 +136,8 @@ def test_has_fallback_reports_the_directory_s_tolerance(flags):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 047 — the second tier: the packaged directory answers a miss the configured
-#       directory cannot. Four paths, and no fifth.
+# The second tier: the packaged directory answers a miss the configured directory
+# cannot. Four paths, and no fifth.
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -172,7 +173,7 @@ def test_path_two_the_configured_fallback_wins_over_the_packaged_one(flags, pack
 def test_path_three_the_packaged_fallback_answers_where_the_configured_one_cannot(
     flags, packaged
 ):
-    """047 FR-040. A league need no longer place a fallback of its own."""
+    """A league need not place a fallback of its own [IMG-ART-011]."""
     (packaged / FALLBACK_ASSET_NAME).write_bytes(SVG)
 
     resolution = resolve_asset(flags, "Dutch", packaged=packaged)
@@ -192,7 +193,7 @@ def test_path_four_neither_tier_holds_a_fallback(flags, packaged):
 def test_the_packaged_tier_supplies_a_fallback_and_never_the_datum_s_own_file(
     flags, packaged
 ):
-    """FR-042, and the negative that matters most.
+    """The negative that matters most.
 
     A file of the datum's own name sitting in the packaged directory must **not** be drawn
     for a league that did not supply it. Only `fallback.svg` is read from that tier.
@@ -214,7 +215,7 @@ def test_omitting_the_packaged_tier_keeps_the_single_tier_behaviour(flags):
 
 
 def test_the_two_fallback_paths_are_indistinguishable_to_a_caller(flags, packaged):
-    """FR-041: the same notice. Which tier answered is not something a league can act on."""
+    """The same notice from either tier. Which one answered is nothing a league can act on."""
     (packaged / FALLBACK_ASSET_NAME).write_bytes(SVG)
     from_packaged_tier = resolve_asset(flags, "Dutch", packaged=packaged)
 
@@ -226,21 +227,21 @@ def test_the_two_fallback_paths_are_indistinguishable_to_a_caller(flags, package
 
 
 def test_has_fallback_reads_both_tiers(flags, packaged):
-    """FR-043: every 'holds a fallback' means the two-tier check taken as a whole."""
+    """'Holds a fallback' always means the two-tier check taken as a whole."""
     assert not has_fallback(flags, packaged=packaged)
     (packaged / FALLBACK_ASSET_NAME).write_bytes(SVG)
     assert has_fallback(flags, packaged=packaged)
 
 
 def test_a_team_name_beginning_with_a_digit_resolves_to_a_valid_filename(flags):
-    """047 FR-031 seen from the asset side: a filename may begin with a digit."""
+    """A filename may begin with a digit, as the shorthand of a team may [COR-TEA-020]."""
     (flags / "2fast_motorsport.svg").write_bytes(SVG)
 
     assert resolve_asset(flags, "2Fast Motorsport").found
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# T034 / T037 / T038 — resolution wired into the fill pipeline
+# Resolution wired into the fill pipeline
 # ══════════════════════════════════════════════════════════════════════════
 
 from leaguebot.image.models.image_catalogues import FieldCatalogue  # noqa: E402
@@ -275,7 +276,8 @@ def test_a_resolved_asset_is_pointed_at_by_the_field(flags):
 
 
 def test_a_fallback_is_drawn_and_names_the_datum_that_had_no_file(flags):
-    """FR-043 — the brief's flag example, end to end."""
+    """Even for a mandatory field: that says the template must carry the slot, not that every
+    datum has a file of its own."""
     (flags / FALLBACK_ASSET_NAME).write_bytes(SVG)
 
     result = render_with_assets(
@@ -286,7 +288,7 @@ def test_a_fallback_is_drawn_and_names_the_datum_that_had_no_file(flags):
     )
     out = parse_svg_bytes(result.svg)
 
-    assert result.unresolved == []          # non-fatal even though mandatory (A-008)
+    assert result.unresolved == []          # non-fatal even though mandatory
     assert out.find(".//{http://www.w3.org/2000/svg}image").get("href").endswith(
         FALLBACK_ASSET_NAME
     )
@@ -300,7 +302,8 @@ def test_a_fallback_is_drawn_and_names_the_datum_that_had_no_file(flags):
 def test_a_missing_asset_with_no_fallback_is_fatal_whatever_the_field(flags, no_packaged_tier):
     """Asset resolution does not consult mandatory/optional. Uniform, both ways.
 
-    FR-044 — the graphic is meaningless without it, and the fault names the field and the datum.
+    The graphic is meaningless without it [IMG-ART-012], and the fault names the field and the
+    datum.
     """
     for catalogue in (
         FieldCatalogue(mandatory=frozenset({"row_1_flag"})),
@@ -597,7 +600,7 @@ def test_a_relative_href_draws_exactly_what_a_missing_one_draws(tmp_path):
 
 # --------------------------------------------------------------------------
 # Which classes are held to a shape, and what our own artwork uses
-# (044, Constitution XIV.6, relaxed 2026-09-01)
+# (Constitution XIV.6, relaxed 2026-09-01)
 # --------------------------------------------------------------------------
 
 #: The classes deliberately governed by neither shape rule, and why (2026-09-02).

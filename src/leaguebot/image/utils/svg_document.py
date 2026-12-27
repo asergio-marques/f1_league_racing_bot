@@ -58,7 +58,7 @@ class SvgNoCanvasError(SvgError):
 
 #: Substrings of lxml's message → the fault named in the module's own words.
 #:
-#: FR-046 forbids showing a user the parser's own text. These are the classes a
+#: A user is never shown the parser's own text [IMG-TPL-006]. These are the classes a
 #: hand-authored file actually hits; anything else falls through to the generic line.
 _FAULT_SIGNATURES: tuple[tuple[str, str], ...] = (
     (
@@ -79,7 +79,7 @@ _FAULT_SIGNATURES: tuple[tuple[str, str], ...] = (
 
 
 def _name_parse_fault(exc: etree.XMLSyntaxError) -> str:
-    """Describe *exc* in the module's own words, never the parser's (FR-046).
+    """Describe *exc* in the module's own words, never the parser's [IMG-TPL-006].
 
     The raw text goes to the application log so an operator can still reach it; a league
     manager gets a sentence they can act on.
@@ -382,7 +382,7 @@ class FieldIndex:
                 self.by_label.setdefault(label, element)
 
     def resolve(self, name: str) -> etree._Element | None:
-        """The element addressed by *name*, or None. The identifier wins (FR-020)."""
+        """The element addressed by *name*, or None. The identifier wins [IMG-TPL-020]."""
         found = self.by_id.get(name)
         if found is not None:
             return found
@@ -402,7 +402,7 @@ class FieldIndex:
 
 # ── Style resolution ──────────────────────────────────────────────────────
 #
-# Needed twice: by the fastest-lap contrast check (FR-026a) to read the background a
+# Needed twice: by the fastest-lap contrast check to read the background a
 # template draws behind that field, and by the recolour operation, which XIV.2 requires
 # be merged into inline style precisely *because* a presentation attribute loses to the
 # template's own stylesheet. Same resolution, so it lives here once.

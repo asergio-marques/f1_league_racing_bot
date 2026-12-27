@@ -18,7 +18,8 @@ or the reports, a template declaring no rounds among them, is let out, for core'
 
 **It counts rounds, not drivers.** The placement questions count seated drivers against the
 lineup and attendance templates; a calendar's collection is rounds. The two guard different
-commands and must not be merged (research.md § R3).
+commands and must not be merged: a driver would be refused a seat because a calendar template is
+too small.
 
 Nothing here rasterises: the templates are built in memory and read as SVG.
 """

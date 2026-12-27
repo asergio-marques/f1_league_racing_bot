@@ -1,4 +1,4 @@
-"""Post one verdict as a graphic (043, US2 and US3).
+"""Post one verdict as a graphic.
 
 **A verdict is static** (Constitution XIV.17), on the second ground that rule admits: it draws
 a **record of a decision taken**, not a view of a state. Every value was settled at the moment

@@ -470,7 +470,7 @@ class TeamService:
         }
 
     # ------------------------------------------------------------------
-    # Default teams (US4)
+    # Default teams
     # ------------------------------------------------------------------
 
     async def get_default_teams(self) -> list[DefaultTeam]:
@@ -551,7 +551,7 @@ class TeamService:
         told, where the team cannot be changed so.
 
         As on a rename, only the **new** names are validated: a team named before a rule existed
-        must still be correctable (FR-011). The Reserve team is protected.
+        must still be correctable [COR-TEA-024]. The Reserve team is protected.
         """
         if current_name == RESERVE_NAME:
             raise Refused(
@@ -645,7 +645,7 @@ class TeamService:
         await db.execute("DELETE FROM default_teams WHERE id = ?", (team_id,))
 
     # ------------------------------------------------------------------
-    # Division seeding (US4/US6)
+    # Division seeding
     # ------------------------------------------------------------------
 
     async def seed_division_teams_on(self, db: aiosqlite.Connection, division_id: int) -> None:
@@ -682,7 +682,7 @@ class TeamService:
                     )
 
     # ------------------------------------------------------------------
-    # Read helpers for /team list (016-team-cmd-qol)
+    # Read helpers for /team list
     # ------------------------------------------------------------------
 
     async def get_teams_with_roles(self) -> list[dict]:
@@ -906,7 +906,7 @@ class TeamService:
             ]
 
     # ------------------------------------------------------------------
-    # Read helpers for review output (US6)
+    # Read helpers for review output
     # ------------------------------------------------------------------
 
     async def get_division_teams(
@@ -918,7 +918,7 @@ class TeamService:
         A lineup graphic addresses a team by the ordinal of its position in this list (XIV.11),
         and the lineup posting path and the ``/images test`` preview path read the same order, so
         the ordinal a team occupies on the graphic is its position in the text beside it
-        (FR-009). The server's list, which a division's teams are copied from, takes the same
+        [IMG-LIN-008]. The server's list, which a division's teams are copied from, takes the same
         order and cannot change while a season has divisions, so no lineup already drawn moves.
         """
         async with get_connection(self._db_path) as db:

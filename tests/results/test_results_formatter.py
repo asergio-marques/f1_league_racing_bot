@@ -1,4 +1,4 @@
-"""Unit tests for results_formatter (T032)."""
+"""Unit tests for results_formatter."""
 from __future__ import annotations
 
 import pytest
@@ -244,7 +244,7 @@ def test_driver_standings_reserve_hidden_when_reserves_off(total_points, race_pa
 
 
 # ---------------------------------------------------------------------------
-# The shared rendering layer (039, Constitution XIV.7)
+# The shared rendering layer (Constitution XIV.7)
 #
 # These cover the single derivation both the textual table and the results graphic
 # draw from. A cell of None means "does not apply": the table renders NOT_APPLICABLE,
@@ -506,6 +506,6 @@ def test_fastest_lap_holder_is_none_where_no_lap_was_set():
 
 
 def test_text_table_renders_a_none_cell_as_the_placeholder():
-    """The table's placeholder and the graphic's emptying are the same cell (FR-013)."""
+    """The table's placeholder and the graphic's emptying are the same cell [RES-OUT-012]."""
     text = format_qualifying_table([_make_qual(1, 100)], {100: 25})
     assert NOT_APPLICABLE in text  # the first-placed entry's gap

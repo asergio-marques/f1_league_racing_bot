@@ -7,9 +7,9 @@ them and the wizard posts them.
 
 The heavy state-machine logic is delegated to WizardService.
 
-T016: SignupButtonView; T027: WithdrawButtonView and the question buttons; T031: AdminReviewView
-(Approve, Request Changes, Reject); T035: CorrectionParameterView (one button per collectable
-parameter).
+`SignupButtonView` is the sign-up button; `WithdrawButtonView` and the question views built on
+the same base are the wizard's; `AdminReviewView` is the review panel's (Approve, Request Changes,
+Reject), and `CorrectionParameterView` the correction's, one button per collectable parameter.
 """
 
 from __future__ import annotations
@@ -376,11 +376,10 @@ async def _may_review_signup(interaction: discord.Interaction, config: "ConfigSe
 
 
 class AdminReviewView(LeagueView):
-    """Approve / Request Changes / Reject buttons for admin signup review (T031).
+    """Approve / Request Changes / Reject buttons for admin signup review.
 
     Restricted to the league manager tier — the manager role, or the league admin role.
-    First action wins; subsequent interactions receive an ephemeral error.
-    FR-039, A-004.
+    First action wins; subsequent interactions receive an ephemeral error [SGN-REV-005].
     """
 
     def __init__(
@@ -540,13 +539,13 @@ class AdminReviewView(LeagueView):
 
 
 class CorrectionParameterView(LeagueView):
-    """One button per collectable wizard parameter; admin selects which to re-collect (T035).
+    """One button per collectable wizard parameter; admin selects which to re-collect.
 
     Restricted to the league manager tier or above, through `_may_review_signup`. Handed the
     change queue when it is built, a press asks `signup.correction.choose` of it with the time it
     was pressed, acknowledged privately and updated with what became of it; the five minutes a
     manager has to choose are judged against that time by the change's check, so a choice pressed
-    in time counts though the queue reaches it later. FR-042.
+    in time counts though the queue reaches it later [SGN-REV-047].
 
     *offered* names the fields to offer, by stored key: a correction offers only the questions
     the driver's signup asked, so Nationality is left out where the configuration it started
@@ -889,10 +888,10 @@ _SIGN_UP_BUTTON = "the “Sign Up” button"
 
 
 class SignupButtonView(LeagueView):
-    """Persistent signup button view (T016).
+    """Persistent signup button view.
 
-    Posted in the signup channel when signups are opened.  The button
-    callback is fully implemented in T028 (wizard integration).
+    Posted in the signup channel when signups are opened. The press asks `signup.start` of the
+    change queue, which starts the driver's wizard.
     """
 
     def __init__(self, queue: ChangeQueue) -> None:
@@ -920,7 +919,7 @@ class SignupButtonView(LeagueView):
 
 
 class WithdrawButtonView(WizardStepView):
-    """Withdrawal button view — visible throughout all in-wizard driver states (T027).
+    """Withdrawal button view — visible throughout all in-wizard driver states.
 
     Posted in the private wizard channel immediately after the channel is
     created.  The driver can press Withdraw at any point while in any

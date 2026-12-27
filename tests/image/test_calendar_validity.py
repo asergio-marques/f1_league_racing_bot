@@ -1,4 +1,4 @@
-"""Validity of a calendar template at the three moments — T019.
+"""Validity of a calendar template at the three moments.
 
 Constitution XIV.9: validity is evaluated when the template is named, at season review,
 and immediately before a render, and all three read **one and the same evaluation**. These

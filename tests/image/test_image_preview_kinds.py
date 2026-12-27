@@ -1,4 +1,4 @@
-"""The `/images test` kind classification (046).
+"""The `/images test` kind classification.
 
 `PREVIEW_KINDS` is the one table three separate rules are read from — which parameters a
 command requires, whether a bare server may draw the kind, and what format its round must
@@ -52,10 +52,9 @@ def test_only_calendar_and_lineup_take_no_round():
 
 
 def test_exactly_five_kinds_draw_a_roster():
-    """The six-versus-five split FR-012 turns on.
+    """The split the refusal for a division with no team turns on [IMG-PRE-024].
 
-    `rsvp` draws no roster and `verdict` does, which is the pair a reading of feature 045
-    gets wrong — its FR-011 names neither.
+    `rsvp` draws no roster and `verdict` does, which is the pair easiest to get wrong.
     """
     assert ROSTER_DRAWING_KINDS == {
         "lineup",

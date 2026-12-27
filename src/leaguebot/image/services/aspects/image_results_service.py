@@ -1,4 +1,4 @@
-"""Project one session's results drawing onto a template (039).
+"""Project one session's results drawing onto a template.
 
 The drawing is composed by the results module, which owns the classification: every value in it is
 decided and nothing is drawn (``leaguebot.results.services.publishing.results_drawing_composer``).
@@ -7,8 +7,7 @@ column groups leave, and which single row is recoloured.
 
 **This module renders nothing and works nothing out.** Every value the graphic and the textual
 table both draw arrives already formatted, which is Constitution XIV.7 as amended at v4.4.0, and
-why no lap time, gap, interval, lap count or penalty is formatted below. See
-specs/039-results-image-generation/contracts/shared-rendering.md.
+why no lap time, gap, interval, lap count or penalty is formatted below.
 """
 from __future__ import annotations
 

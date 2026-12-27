@@ -553,9 +553,8 @@ async def refresh_before_render(
 
             async with get_connection(db_path) as db:
                 config = await read_config_on(db)
-        # `getattr` rather than attribute access: a configuration object predating migration
-        # 047 carries neither field. Absent reads as off, which is the same answer the
-        # defaults give.
+        # `getattr` rather than attribute access: a configuration object may be built without
+        # either field. Absent reads as off, which is the same answer the defaults give.
         if config is None or not getattr(config, "use_pfp", False):
             return 0
         # `pfp_prerender` is the league's choice about *ordinary* postings. The placements

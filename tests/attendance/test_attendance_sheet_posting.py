@@ -1,8 +1,7 @@
 """The attendance sheet's replacement ordering and the check-in deadline derivation.
 
 Covers Constitution XIV.8 (produce before destroy) and XIV.7 (one derivation, living with the
-data), and FR-045 / FR-026–FR-027 of
-``specs/041-attendance-image-generation/spec.md``.
+data, so that the text and the picture need no second one).
 
 ``post_attendance_sheet`` used to delete the previously posted sheet at the top of the function
 and send its successor some ninety lines later, so a transient failure to post left the division
@@ -29,7 +28,7 @@ from leaguebot.image.services.render.image_render_service import discard_attachm
 from tests.support.change_queue import http_error, in_a_job
 
 
-# ── The deadline derivation (T010/T011) ───────────────────────────────────
+# ── The deadline derivation ───────────────────────────────────────────────
 
 
 def test_the_deadline_is_the_round_start_less_the_configured_hours():
@@ -40,7 +39,7 @@ def test_the_deadline_is_the_round_start_less_the_configured_hours():
 
 
 def test_a_deadline_of_zero_hours_stands_at_the_rounds_own_start():
-    """FR-026's stated case, needing no branch of its own."""
+    """A deadline of 0 is the round's start [ATT-ANS-012], needing no branch of its own."""
     start = datetime(2026, 8, 13, 20, 0, tzinfo=timezone.utc)
     assert derive_checkin_deadline(start, 0) == start
 
@@ -202,7 +201,7 @@ async def _stored_message_id(db_path) -> str | None:
     return row[0] if row else None
 
 
-# ── The replacement ordering (T012–T014) ──────────────────────────────────
+# ── The replacement ordering ──────────────────────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -274,7 +273,7 @@ async def test_a_first_posting_deletes_nothing(sheet_db):
     assert await _stored_message_id(sheet_db) is None
 
 
-# ── The text is unchanged by the reorder (T014) ───────────────────────────
+# ── The text is unchanged by the reorder ──────────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -499,7 +498,7 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
 
 @pytest.mark.asyncio
 async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
-    """FR-047: a cancelled round distributes no points and produces no sheet.
+    """A cancelled round distributes no points and produces no sheet [ATT-SHT-050].
 
     The guard stands here as well as upstream so that no graphic is ever generated for a
     posting that will not happen (XIV.8 — no posting, no graphic).
@@ -518,9 +517,9 @@ async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
 
 @pytest.mark.asyncio
 async def test_no_channel_configured_posts_nothing_and_deletes_nothing(sheet_db):
-    """FR-046: where the division has no attendance channel set, nothing is posted or deleted,
+    """Where the division has no attendance channel set, nothing is posted or deleted,
     and the sheet's job is stopped naming the command that sets the channel, rather than
-    completing having posted nothing (#439, slice 6b, fault 5)."""
+    completing having posted nothing [COR-QUE-082] (#439, slice 6b, fault 5)."""
     async with get_connection(sheet_db) as db:
         await db.execute("DELETE FROM attendance_division_config")
         await db.execute(
@@ -562,7 +561,7 @@ async def test_a_missing_channel_is_reported_by_the_divisions_name(sheet_db):
     assert journal == []
 
 
-# ── What the sheet says (FR-017–FR-019) ──────────────────────────────────
+# ── What the sheet says ──────────────────────────────────────────────────
 
 
 async def _seat(
@@ -598,11 +597,11 @@ async def _seat(
 
 @pytest.mark.asyncio
 async def test_the_sheet_lists_the_most_points_first_then_by_name(sheet_db, monkeypatch):
-    """FR-017/FR-018. Division 1's sheet after round 3, the images module on: Mike (222) on 5,
-    and 111 and 333 level on 3, so the name decides between them. The name is the one the sheet
-    draws (Aaron for 111, Zoe for 333), not the one the server's member cache shows (Zebra and
-    Alpha), which sorts the other way, nor the Discord id; the text and the picture list them in
-    the same order [IMG-ATT-007]."""
+    """Division 1's sheet after round 3, the images module on: Mike (222) on 5, and 111 and 333
+    level on 3, so the name decides between them [ATT-SHT-005, ATT-SHT-006]. The name is
+    the one the sheet draws (Aaron for 111, Zoe for 333), not the one the server's member cache
+    shows (Zebra and Alpha), which sorts the other way, nor the Discord id; the text and the
+    picture list them in the same order [IMG-ATT-007]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
@@ -836,8 +835,8 @@ async def test_a_name_read_that_fails_stops_the_sheet_for_retry(sheet_db, images
 async def test_the_footer_names_only_the_thresholds_in_force(
     sheet_db, autoreserve, autosack, footer
 ):
-    """FR-019: a threshold of nought or none is switched off, and the sheet does not warn of
-    a sanction that cannot happen."""
+    """A threshold of nought or none is switched off, and the sheet does not warn of
+    a sanction that cannot happen [ATT-SHT-023]."""
     await _config(sheet_db, prior=None)
     async with get_connection(sheet_db) as db:
         await db.execute(
@@ -907,7 +906,7 @@ async def test_the_sheet_graphic_is_gone_when_the_send_fails(
     sheet_db, monkeypatch, tmp_path
 ):
     """The refused send raises, and the job's next try posts the text; the picture is never
-    kept for it (XIV.8, FR-060)."""
+    kept for it (XIV.8) [ATT-SHT-056]."""
     png = _sheet_artifact(tmp_path)
     monkeypatch.setattr(attendance_sheet, "_sheet_attachment", _real_attachment(png))
     await _config(sheet_db, prior="4242")
@@ -979,7 +978,7 @@ async def test_the_final_sheet_stands_beside_the_last_rounds(sheet_db):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occasion_name", [None, "SEASON_OPENING", "SEASON_FINAL"])
 async def test_with_a_graphic_the_message_carries_no_text(sheet_db, occasion_name, monkeypatch):
-    """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.
+    """XIV.16: the graphic replaces the table, it does not decorate it [ATT-SHT-024].
 
     Division 7's sheet, after round 3 (no occasion) or at a season boundary, drawn as a picture,
     is posted with no message text: not the "Attendance Standings" heading, not the boundary's

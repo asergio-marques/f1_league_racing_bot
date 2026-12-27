@@ -1,4 +1,4 @@
-"""Unit tests for the RSVP embed builder — T025.
+"""Unit tests for the RSVP embed builder.
 
 Covers:
   1. Title format: "Season N Round N — <track_name>"

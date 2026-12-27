@@ -1,4 +1,4 @@
-"""Unit tests for projecting a results drawing onto a template — T017.
+"""Unit tests for projecting a results drawing onto a template.
 
 Covers :func:`build_fill_spec`: what is filled, what is emptied quietly, what leaves the
 canvas, and the single recolour. The values themselves are settled in
@@ -425,7 +425,7 @@ def test_a_qualifying_graphic_addresses_no_block_and_no_race_column():
 
 
 # ---------------------------------------------------------------------------
-# The fabricated session `/images test results` draws — T018
+# The fabricated session `/images test results` draws
 # ---------------------------------------------------------------------------
 
 from types import SimpleNamespace  # noqa: E402

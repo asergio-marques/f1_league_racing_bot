@@ -341,7 +341,7 @@ class ImageDrawing:
     # ── The season review's capacity questions ──────────────────────────────
 
     async def lineup_review_problems(self, divisions: list[DivisionTeams]) -> list[str]:
-        """Not gated on the `lineup` aspect (FR-023): this reports a template that cannot
+        """Not gated on the `lineup` aspect: this reports a template that cannot
         draw the season, a fault whether or not that graphic is posted, and gated on the
         module alone — a league with no templates configured has nothing to measure."""
         if not await self._modules.is_enabled(SWITCH_KEY):
@@ -459,9 +459,9 @@ class ImageDrawing:
     async def standings_review_problems(
         self, drivers: Held, teams: Held, longest: Held
     ) -> list[CapacityProblem]:
-        """The two standings templates against the season (FR-043, FR-045): each reported
-        apart, never as one pair — a manager told 'the standings template' would not know
-        which to enlarge. An uncountable template is skipped on its own; the other is still
+        """The two standings templates against the season: each reported apart, never as one
+        pair [IMG-STA-052] — a manager told 'the standings template' would not know which to
+        enlarge. An uncountable template is skipped on its own; the other is still
         answered."""
         if not await self._config.is_aspect_enabled(STANDINGS_ASPECT):
             return []
@@ -584,7 +584,7 @@ class ImageDrawing:
         switch that cannot be read is a reason like any other, its line naming the forecast where
         the round can be read and only its phase (or the notice) where it cannot. Every other
         reason, and every notice the render gave, is handed back as a line for the log channel,
-        which the caller writes in its own save, naming the forecast it pertains to (FR-059).
+        which the caller writes in its own save, naming the forecast it pertains to.
 
         There are two catch-alls. The outer is around the drawing, a graphic riding on a post
         [ARC-ERR-020]: a fault in any of it is a line, never a break in the forecast. The inner is
@@ -1063,7 +1063,7 @@ class ImageDrawing:
             # before any render: the refusal is the picture's problem in its own words.
             return CalendarPicture(path=None, problem=str(exc))
 
-        # The calendar draws both imagery classes, so it needs both directories (044). They
+        # The calendar draws both imagery classes, so it needs both directories. They
         # are resolved by the helper every other posting path uses, which anchors them to the
         # project root and keeps the reason any rejection was made. Resolving them by hand
         # produced *relative* paths, which resolve against the temporary directory the
@@ -1371,7 +1371,7 @@ class ImageDrawing:
             f"  Templates: {len(reports) - len(invalid)}/{len(reports)} resolve"
         )
 
-        # FR-008: name each one. A count tells a manager nothing about what to fix, and
+        # Name each one. A count tells a manager nothing about what to fix, and
         # this is the report they read before approving — the approval refuses on the
         # same findings, so seeing them here is what lets them act first.
         #
@@ -1405,7 +1405,7 @@ class ImageDrawing:
                 )
                 lines += [_detail(report) for report in dormant]
 
-        # FR-033: where the assets are read from. The paths are configuration a manager
+        # Where the assets are read from [IMG-REP-014]. The paths are configuration a manager
         # sets once and then cannot see anywhere in this report, and a graphic that draws
         # placeholders because a folder was renamed looks exactly like one whose artwork
         # is missing. Naming the directory is what separates the two.

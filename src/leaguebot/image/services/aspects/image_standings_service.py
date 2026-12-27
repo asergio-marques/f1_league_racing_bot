@@ -13,8 +13,8 @@ the previous position and the position change are derived in
 v4.5.0 admitting them as a derived *presentation* on the condition that the derivation lives with
 the data. A subtraction appearing in this file would break that contract silently.
 
-See specs/040-standings-image-generation/contracts/ — standings-catalogue.md for the fields and
-derived-columns.md for what may be derived and where.
+The fields the templates may hold are those of [IMG-STA-003], and of [IMG-STA-004] for the drivers'
+and [IMG-STA-005] for the constructors'.
 """
 from __future__ import annotations
 
@@ -269,7 +269,7 @@ def build_fill_spec(
     drawn = drawing.entries[:capacity]
 
     # Rounds of the division in excess of those the template declares are fatal, naming them
-    # (FR-040). A template declaring **no** round at all is not overflowing: the grid is an
+    # [IMG-STA-047]. A template declaring **no** round at all is not overflowing: the grid is an
     # optional unit and such a template draws the classification alone (XIV.3).
     if round_capacity and len(drawing.rounds) > round_capacity:
         dropped = ", ".join(heading.number for heading in drawing.rounds[round_capacity:])
@@ -397,7 +397,7 @@ def build_fill_spec(
 
     # The round headings actually drawn — a column heading, so it draws the round's
     # **country flag** and never a circuit map: no circuit outline survives this size
-    # (Constitution XIV.13, 044). The league's nationality-collection switch does not reach
+    # (Constitution XIV.13). The league's nationality-collection switch does not reach
     # it — it stands for the round, not for a driver.
     for heading in drawn_rounds:
         stem = f"{_ROUND_PREFIX}_{heading.ordinal}"
@@ -434,7 +434,7 @@ def build_fill_spec(
 
     # Rows the template declares beyond the classification's entries. Each leaves by its
     # group, which this type makes mandatory, and every field it takes with it is off the
-    # canvas and therefore not unresolved (XIV.3). No error is reported (FR-037).
+    # canvas and therefore not unresolved (XIV.3). No error is reported.
     for ordinal in range(len(drawn) + 1, capacity + 1):
         group_id = f"{_ROW_PREFIX}_{ordinal}_group"
         off_canvas.update(_row_fields_declared(declared, ordinal))
@@ -497,7 +497,7 @@ def _project_grid_row(
     allocates each round's cars: a car beyond the row's team's own configured seats is
     trimmed silently regardless of any driver a substitution allocated to it — the fill
     ceiling is the team's seats, never the template's declared room, which bounds only the
-    fatal case of a driven car the template has nowhere to put at all (FR-041).
+    fatal case of a driven car the template has nowhere to put at all [IMG-STA-048].
     """
     for heading in drawn_rounds:
         cell = entry.cells.get(heading.ordinal)

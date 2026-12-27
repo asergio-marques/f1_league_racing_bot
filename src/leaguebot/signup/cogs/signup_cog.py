@@ -55,7 +55,7 @@ class SignupCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
-        """T029: Route messages in wizard channels to the wizard state machine."""
+        """Route messages in wizard channels to the wizard state machine."""
         if message.author.bot or not message.guild:
             return
         if await is_foreign_guild(self.bot, message.guild.id):
@@ -102,7 +102,7 @@ class SignupCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member) -> None:
-        """T048: Clean up wizard state when a member leaves the server (FR-027).
+        """Clean up wizard state when a member leaves the server [SGN-END-026].
 
         The clean-up is the change queue's: the listener asks it, as the bot, for
         `signup.member_left` for every member who leaves, and the change's own check decides what
@@ -142,7 +142,7 @@ class SignupCog(commands.Cog):
     async def config_view(self, interaction: discord.Interaction) -> None:
         await signup_commands.config_view(self.bot, interaction)
 
-    # ── /signup channel (T011) ─────────────────────────────────────────
+    # ── /signup channel ────────────────────────────────────────────────
 
     @signup.command(name="channel", description="Set the signup channel and apply permission overwrites.")
     @app_commands.describe(channel="Channel for signup interactions")
@@ -153,7 +153,7 @@ class SignupCog(commands.Cog):
     ) -> None:
         await signup_commands.signup_channel(self.bot, interaction, channel)
 
-    # ── /signup time-type toggle (T021) ────────────────────────────────
+    # ── /signup time-type toggle ───────────────────────────────────────
 
     @signup.command(name="time-type", description="Toggle the time type setting (Time Trial / Short Qualification).")
     @league_manager_only
@@ -161,7 +161,7 @@ class SignupCog(commands.Cog):
     async def time_type(self, interaction: discord.Interaction) -> None:
         await signup_commands.time_type(self.bot, interaction)
 
-    # ── /signup time-image toggle (T022) ───────────────────────────────
+    # ── /signup time-image toggle ──────────────────────────────────────
 
     @signup.command(name="time-image", description="Toggle whether a time image is required in signups.")
     @league_manager_only
@@ -260,7 +260,7 @@ class SignupCog(commands.Cog):
             self.bot, interaction, signup_commands.SignupDriver(str(user.id), user.mention)
         )
 
-    # ── /signup open (T017) ───────────────────────────────────────────
+    # ── /signup open ──────────────────────────────────────────────────
 
     @signup.command(name="open", description="Open the signup window.")
     @app_commands.describe(
@@ -276,7 +276,7 @@ class SignupCog(commands.Cog):
     ) -> None:
         await signup_commands.signup_open(self.bot, interaction, track_ids, close_time)
 
-    # ── /signup close (T019) ──────────────────────────────────────────
+    # ── /signup close ─────────────────────────────────────────────────
 
     @signup.command(name="close", description="Close the signup window.")
     @league_manager_only

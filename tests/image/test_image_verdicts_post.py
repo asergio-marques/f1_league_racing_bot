@@ -1,10 +1,9 @@
-"""Posting a verdict as a graphic — T028-T034 (US2) and T039-T043 (US3).
+"""Posting a verdict as a graphic.
 
-Written against specs/043-verdicts-image-generation/contracts/verdicts-posting.md and
-Constitution XIV.7, XIV.8 and XIV.17.
+Written against Constitution XIV.7, XIV.8 and XIV.17.
 
 Discord is stubbed throughout: nothing here needs a running bot, a gateway connection or a
-real server. That is full system testing and is done by hand against quickstart.md.
+real server. That is full system testing and is done by hand.
 """
 from __future__ import annotations
 
@@ -140,7 +139,7 @@ async def _send(channel, *, kind=VerdictKind.PENALTY, **overrides):
         return await vas._send_verdict(_drawing(), channel, **values)
 
 
-# ── T028: the message is the mention and nothing besides ──────────────────
+# ── The message is the mention and nothing besides [IMG-VER-003] ──────────
 
 
 @pytest.mark.asyncio
@@ -155,7 +154,7 @@ async def test_the_message_carries_the_mention_and_nothing_besides(channel, stub
     assert file is not None
 
 
-# ── T029: the appeal stands beside the penalty, editing nothing ───────────
+# ── The appeal stands beside the penalty, editing nothing ─────────────────
 
 
 @pytest.mark.asyncio
@@ -177,7 +176,7 @@ async def test_posting_a_verdict_never_edits_or_deletes_anything(channel, stub_i
     assert not hasattr(channel, "deleted")
 
 
-# ── T030: nothing is persisted ────────────────────────────────────────────
+# ── Nothing is persisted ──────────────────────────────────────────────────
 
 
 def test_the_posting_module_persists_no_message_id():
@@ -203,7 +202,7 @@ def test_the_posting_module_never_edits_or_deletes_a_message():
     assert ".delete(" not in source
 
 
-# ── T032/T033: the render never gates, and one failure costs one graphic ──
+# ── The render never gates, and one failure costs one graphic ─────────────
 
 
 @pytest.mark.asyncio
@@ -259,7 +258,7 @@ async def test_an_exception_in_the_image_path_still_posts_the_announcement(
     assert "**Description**: Contact at turn four." in content
 
 
-# ── T039-T041: the attendance sanction ────────────────────────────────────
+# ── The attendance sanction ───────────────────────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -314,7 +313,7 @@ async def test_a_sanction_that_falls_back_says_attendance_sanction_in_its_headin
     assert "Attendance Sanction" in content
 
 
-# ── The absent description and justification (FR-033) ─────────────────────
+# ── The absent description and justification ──────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -346,7 +345,7 @@ async def test_the_message_keeps_the_emphasis_it_always_applied(channel, stub_im
     assert "*(not provided)*" in content
 
 
-# ── T053-T057 groundwork: notices reach the log, never the verdicts channel ─
+# ── Notices reach the log, never the verdicts channel [IMG-PST-021] ─────────
 
 
 @pytest.mark.asyncio

@@ -1,9 +1,9 @@
-"""A mystery round draws the mystery flag on the grid headings (044 FR-012).
+"""A mystery round draws the mystery flag on the grid headings [IMG-SHW-022].
 
-The rule is not new. 044 moved the flag's datum from `RoundHeading.track` to
-`RoundHeading.country` when the column heading became a country flag rather than a circuit
-map, and states that a mystery round resolves **both** classes from the literal `Mystery`.
-The two grid builders were never updated, and so:
+A heading's flag is found by `RoundHeading.country` and not by `RoundHeading.track`, the
+column heading being a country flag rather than a circuit map, and a mystery round finds
+**both** its flag and its map by the literal `Mystery`. The two grid builders once missed
+that, and so:
 
 * the standings set `country=None` for a mystery round, which `build_fill_spec` reads as
   "no flag to draw" and answers by **deleting the slot** — the round drew nothing at all;
@@ -75,7 +75,7 @@ async def test_the_mystery_heading_still_names_no_circuit(db_path):
 
 
 async def test_the_mystery_datum_is_the_calendar_service_s_literal():
-    """One literal, in one place — the calendar has owned it since 037."""
+    """One literal, in one place, the calendar's country being the datum itself."""
     from leaguebot.image.services.aspects.image_calendar_service import MYSTERY_COUNTRY, MYSTERY_DATUM
 
     assert MYSTERY_DATUM == MYSTERY_COUNTRY == "Mystery"

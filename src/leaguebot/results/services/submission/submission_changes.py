@@ -10,10 +10,11 @@ for: it ends FINAL and the change asks the season's wind-down, creating no chann
 
 **The round's start and the channel's creation cannot be discarded.** Without the start the round
 would never open for results and its season could never be completed; without the creation it would
-never have its results submitted. Discard on either is refused and only Retry clears it (core spec
-:137). A start dropped by Retry, because its round was cancelled meanwhile, leaves nothing owed
-(`still_due`). The channel's posts are planned by the creation itself, which knows the channel they
-go in, and neither is due once that channel is gone from the server: its replacement makes its own.
+never have its results submitted. Discard on either is refused and only Retry clears it
+[COR-QUE-067, RES-SUB-010]. A start dropped by Retry, because its round was cancelled meanwhile,
+leaves nothing owed (`still_due`). The channel's posts are planned by the creation itself, which
+knows the channel they go in, and neither is due once that channel is gone from the server: its
+replacement makes its own.
 
 **A round whose start falls while the queue is stopped** is asked for all the same and waits its
 turn: it stays NOT_RUN, and so cancellable, until the queue reaches the opening (Q17). A round

@@ -1,4 +1,4 @@
-"""Font resolution and measurement — T056.
+"""Font resolution and measurement.
 
 A missing first-choice family is a **notice**, never a problem (Constitution XIV.4): a
 host without a template's preferred face still renders.
@@ -208,9 +208,8 @@ def test_unknown_glyphs_do_not_raise(index):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 043 — the face measured is the one declared, and the measurement errs narrow
+# The face measured is the one declared, and the measurement errs narrow
 #
-# specs/043-verdicts-image-generation/contracts/text-wrapping.md § Measurement.
 # The whole line budget of a wrapped field rests on these two.
 # ══════════════════════════════════════════════════════════════════════════
 

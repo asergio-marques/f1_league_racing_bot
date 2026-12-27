@@ -1,8 +1,9 @@
-"""Unit tests for team-name validation — T026, T027, #741.
+"""Unit tests for team-name validation (#741).
 
 A team's shorthand names its artwork file once normalised (Constitution XIV.13), and both its
 names are posted as text and drawn on graphics. Principle IX therefore constrains both names at
-the moment they are set, and does so **whether or not the image module is enabled** (FR-012).
+the moment they are set, and does so **whether or not the image module is enabled**
+[COR-TEA-021].
 
 Since #741 both names may hold only letters (of any script, accented included), digits, spaces,
 `_` and `-`, and at least one letter or digit, and one reply covers every fault of that rule. A
@@ -116,10 +117,10 @@ def test_underscore_formatting_is_still_refused_in_either_name():
 
 @pytest.mark.parametrize("name", ["2 Fast", "9ers", "1000 Miles", "  7 Racing"])
 def test_a_name_beginning_with_a_digit_is_admitted(name):
-    """047 FR-031. The rule held only while the normalised form was an XML `@id`.
+    """A shorthand may begin with a digit [COR-TEA-020].
 
-    It names a **file** now — `2fast_motorsport.svg` — and a filename may begin with a
-    digit. Nothing else about the name is relaxed.
+    Its normalised form names a **file**, `2fast_motorsport.svg`, and a filename may begin with
+    a digit as an XML `@id` may not. Nothing else about the name is relaxed.
     """
     assert validate_team_name(name) is None
 
@@ -286,12 +287,11 @@ def test_the_key_and_the_asset_filename_come_from_one_rule():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 047 FR-032 — the same criteria at `season review`
+# The same criteria at `season review`
 #
 # `validate_team_name` is exercised above as a function. This section covers the
 # *review* path that applies it across a server's team list and every division of the
-# season under setup — the half that had no test, in a method sitting beside one this
-# feature rewrote.
+# season under setup, which the tests of the function alone do not reach.
 # ══════════════════════════════════════════════════════════════════════════
 
 import itertools  # noqa: E402
@@ -354,7 +354,7 @@ async def _review_problems(tmp_path, server_teams, division_teams):
     "server_teams, division_teams",
     [
         pytest.param(["Golf GP", "Echo"], ["Foxtrot"], id="sound"),
-        # FR-031 reaching the review, not the command alone.
+        # A shorthand beginning with a digit passes the review, not the command alone.
         pytest.param(["2Fast Motorsport"], ["9ers"], id="digit-led"),
         pytest.param(
             [("GP-2", "Kilo S\u00e3o Paulo 2")],
@@ -391,9 +391,9 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
 
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
-    """No longer fatal at render (047), so the review is where it must be caught. Golf GP,
-    "Team 1", is listed before Golf-GP, "Team 2", by full name (#909), so Golf-GP is at fault, its
-    line naming the team by its full name (#744)."""
+    """Not fatal at render, where both draw one image, so the review is where it must be caught.
+    Golf GP, "Team 1", is listed before Golf-GP, "Team 2", by full name (#909), so Golf-GP is at
+    fault, its line naming the team by its full name (#744)."""
     problems = await _review_problems(tmp_path, [], ["Golf GP", "Golf-GP"])
 
     assert problems == [

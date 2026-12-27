@@ -1,4 +1,4 @@
-"""Unit tests for forecast_cleanup_service — Feature 007, as slice 6 of #439 leaves it.
+"""Unit tests for forecast_cleanup_service, as slice 6 of #439 leaves it.
 
 A forecast's id is saved on the connection a save hands it (`store_forecast_message_on`); the
 forecasts a test-mode flush or a clean-up a day after the race deletes are planned as one
@@ -105,7 +105,7 @@ async def _get_stored_row(db_path: str, round_id: int, division_id: int, phase_n
 
 
 # ---------------------------------------------------------------------------
-# store_forecast_message_on (T003 / SC-001)
+# store_forecast_message_on
 # ---------------------------------------------------------------------------
 
 async def _store(db_path: str, phase: int, message_id: int) -> None:
@@ -159,8 +159,7 @@ class TestStoreForecastMessage:
 
 
 # ---------------------------------------------------------------------------
-# forecast_deletes: the deletions a flush or a clean-up plans, one job a forecast (T013 / SC-004,
-# T010 / SC-005)
+# forecast_deletes: the deletions a flush or a clean-up plans, one job a forecast
 # ---------------------------------------------------------------------------
 
 
@@ -200,7 +199,7 @@ async def _div_b(db_path: str) -> None:
 class TestFlushPendingDeletions:
 
     async def test_flushes_all_stored_messages_for_server(self, tmp_path):
-        """SC-004: Div A's Phase 1, 2 and 3 forecasts of round 1 (1001-1003) recorded when test
+        """Div A's Phase 1, 2 and 3 forecasts of round 1 (1001-1003) recorded when test
         mode is switched off: the flush plans one delete_forecast job for each, and deletes
         nothing itself."""
         db_path = await _make_db(str(tmp_path))
@@ -224,7 +223,7 @@ class TestFlushPendingDeletions:
         assert await _planned(db_path) == []
 
     async def test_flush_pending_deletions_clears_accumulated_rows(self, tmp_path):
-        """T014: Phase 1 and 2 forecasts of round 1 recorded in Div A (1001, 1002) and Div B
+        """Phase 1 and 2 forecasts of round 1 recorded in Div A (1001, 1002) and Div B
         (2001, 2002): the flush plans four delete_forecast jobs, one for each."""
         db_path = await _make_db(str(tmp_path))
         await _seed_base(db_path, test_mode=0)
@@ -244,7 +243,7 @@ class TestFlushPendingDeletions:
 class TestRunPostRaceCleanup:
 
     async def test_deletes_phase3_for_all_divisions(self, tmp_path):
-        """SC-005: round 1's Phase 3 forecasts stand in Div A (301) and Div B (302): the clean-up
+        """Round 1's Phase 3 forecasts stand in Div A (301) and Div B (302): the clean-up
         a day after the race plans the deletion of both."""
         db_path = await _make_db(str(tmp_path))
         await _seed_base(db_path)
@@ -265,17 +264,6 @@ class TestRunPostRaceCleanup:
         await _record(db_path, (1, 1, 101), (1, 2, 102), (1, 3, 103))
 
         assert await _planned(db_path, round_id=1, phases=[3]) == [("delete_forecast", 1, 3, 103)]
-
-
-# ---------------------------------------------------------------------------
-# 042 — post_phase_message: the chain across occasions (T016, T038)
-#
-# The mixed-manner chain of FR-046 is tested here rather than in
-# test_round_lifecycle.py, which the task named: that file's harness bootstraps a results
-# round for the penalty lifecycle and carries no forecast fixtures, while this one already
-# runs the migrations and seeds divisions and rounds. The chain lives in
-# forecast_cleanup_service, so it is tested against the real table it writes.
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------

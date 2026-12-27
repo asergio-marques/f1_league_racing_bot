@@ -14,11 +14,9 @@ empties the field, quietly, and no mandatory field is thereby offended (XIV.3).
 Three things deliberately stay with each presenter, and no row carries them:
 
 * the **mention substitution** — the table draws ``<@id>``, the graphic draws names (XIV.16);
-* the **sanction phase rule** — the wip-spec makes the emptying of a sanction field for a
-  phase not yet closed the one value the graphic carries that the table does not;
+* the **sanction phase rule** — the graphic empties a sanction field while its phase is open
+  [IMG-RES-024], the one value it carries that the table does not;
 * the **placeholder** for ``None``.
-
-See specs/039-results-image-generation/contracts/shared-rendering.md.
 """
 from __future__ import annotations
 
@@ -43,8 +41,8 @@ _SESSION_LABELS: dict[SessionType, str] = {
     SessionType.FEATURE_RACE: "Feature Race",
 }
 
-#: What a presenter draws where a cell is ``None``. The textual table writes it; the graphic
-#: empties the field instead and never draws it (FR-013).
+#: What a presenter draws where a cell is ``None``. The textual table writes it
+#: [RES-OUT-012]; the graphic empties the field instead and never draws it.
 NOT_APPLICABLE = "—"
 
 #: Where a recorded team has no name to print. Every result names a team of its division, so
@@ -440,8 +438,7 @@ def format_race_table(
 # not a reimplementation — which is the shared-rendering half of Constitution XIV.7.
 #
 # The *values* are derived in ``services/standings/standings_service.derive_movement``; these turn one
-# into the string a field carries. See
-# specs/040-standings-image-generation/contracts/derived-columns.md.
+# into the string a field carries.
 # ---------------------------------------------------------------------------
 
 

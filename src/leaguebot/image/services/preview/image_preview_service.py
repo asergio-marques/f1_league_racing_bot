@@ -1,4 +1,4 @@
-"""Resolution shared by every `/images test` preview (045).
+"""Resolution shared by every `/images test` preview.
 
 The withdrawn `/images test <kind>` drew a fabricated "Test Division" and the packaged
 artwork, which answered "does this template render at all" rather than the question a
@@ -59,9 +59,8 @@ class PreviewServices:
 #: reason; a league manager reads the message. Both come from one raise, so the two cannot
 #: drift apart across twelve commands.
 
-#: Withdrawn at 046 as a *refusal*. A server holding no season now draws a fabricated
-#: league instead, so nothing raises this any more; the name survives only because callers
-#: and tests still refer to it.
+#: Raised by nothing: a server holding no season is refused under ``REASON_MISSING_INPUT``.
+#: The name survives only because a test still refers to it.
 REASON_NO_SEASON = "no_season"
 REASON_NO_DIVISION = "no_division"
 REASON_NO_ROUNDS = "no_rounds"
@@ -87,7 +86,7 @@ class PreviewRefused(Exception):
     """A preview cannot be drawn, and the configuration is why.
 
     Raised before any render is attempted, so that a fault of configuration is never
-    reported to a manager as a failure to render (FR-015).
+    reported to a manager as a failure to render.
     """
 
     def __init__(self, reason: str, message: str) -> None:
@@ -126,7 +125,7 @@ class DirectoryFault:
     The posting path discards this — it resolves each directory inside a bare ``except``
     and simply omits the class — after which the renderer reports the class as *not
     configured*, which is not what happened and gives a manager nothing to act on. A
-    preview exists to be acted on, so it keeps the reason (FR-038).
+    preview exists to be acted on, so it keeps the reason [IMG-PRE-032].
     """
 
     asset_class: str
@@ -140,8 +139,8 @@ class PreviewContext:
 
     The context is deliberately **self-sufficient**: every datum a builder draws is on it,
     and no builder reaches back to the database for something the context could carry.
-    That is what lets one context invented wholesale — a league with no row behind it at
-    all — flow through all twelve builders unchanged (046).
+    That is what lets a context with no row behind it at all flow through all twelve
+    builders unchanged.
     """
 
     season_number: int
@@ -159,7 +158,7 @@ class PreviewContext:
     nationality_collected: bool = True
     asset_directories: dict[str, Path] = field(default_factory=dict)
     directory_faults: list[DirectoryFault] = field(default_factory=list)
-    #: Drivers invented into the empty seats of a **real** division (045). The only thing
+    #: Drivers invented into the empty seats of a **real** division. The only thing
     #: a preview still invents: a ``fabricated_league`` flag stood beside this until
     #: 2026-09-06, when drawing a whole imaginary league for a season-less server was
     #: withdrawn along with the optional ``division`` and ``round`` parameters that made
@@ -260,13 +259,12 @@ async def resolve_context(
     Whether a nationality is accepted, and so whether a flag is drawn, is asked of
     `services.drawing`.
 
-    The refusals are evaluated in the order the command contract fixes, so that a mistyped
-    division is never reported as a missing round and a wrong round number is never
-    reported as a missing team list.
+    The refusals are evaluated in one fixed order, so that a mistyped division is never
+    reported as a missing round and a wrong round number is never reported as a missing team
+    list.
 
-    Where the server holds **no season at all**, there is nothing to resolve against and a
-    fabricated league is drawn instead (FR-009). The division name and round number are
-    disregarded there, and *kind* decides what the fabricated league must satisfy.
+    Where the server holds **no season at all**, there is nothing to resolve against and the
+    preview is refused, naming the command that starts one [IMG-PRE-020].
 
     *kind* names the preview, and where it is given the three ``require_*`` flags are read
     from ``PREVIEW_KINDS`` rather than passed. They remain for callers that predate it.
@@ -282,7 +280,7 @@ async def resolve_context(
         require_mystery = spec["format_demanded"]
 
     # The approved season where there is one, the season pending approval otherwise
-    # (FR-001). A season pending approval holds its divisions, rounds, teams, seats and
+    # [IMG-PRE-008]. A season pending approval holds its divisions, rounds, teams, seats and
     # driver assignments in the same tables and the same shape as an approved one, so
     # widening the lookup is the whole of what drawing it takes.
     season = await services.season_service.get_previewable_season()
@@ -302,7 +300,7 @@ async def resolve_context(
     pending_approval = str(getattr(season.status, "value", season.status)) == "SETUP"
 
     # A season exists, so it must be resolved against and nothing is fabricated to stand in
-    # for configuration that is absent (FR-007, FR-008).
+    # for configuration that is absent.
     if not (division_name or "").strip():
         raise PreviewRefused(
             REASON_MISSING_INPUT,
@@ -467,7 +465,7 @@ async def _load_teams_and_drivers(
     )
 
     # A seated driver with no nationality of their own is drawn without a flag, as a
-    # posting would draw them (FR-028). Counting them lets the reply say why the flags are
+    # posting would draw them [IMG-PRE-016]. Counting them lets the reply say why the flags are
     # missing — a mock driver records one only where `/test-mode roster add` was given one,
     # and a maintainer would otherwise read the blank flags as a broken asset directory.
     if context.nationality_collected:
@@ -483,7 +481,7 @@ def _drivers_from_teams(
 ) -> tuple[list[PreviewDriver], bool]:
     """The flat driver list, fabricating only where the division has seated nobody.
 
-    The rule is per **division**, not per seat (FR-018, FR-020). A league that has seated
+    The rule is per **division**, not per seat [IMG-PRE-011, IMG-PRE-013]. A league that has seated
     some of its drivers is drawn as it stands, unoccupied seats included, because that is
     what its posting would look like. A league that has seated none would otherwise draw an
     empty grid that tells it nothing, so every seat is filled with an invented driver.
@@ -563,10 +561,10 @@ async def resolve_asset_directories(
 ) -> tuple[dict[str, Path], list[DirectoryFault]]:
     """The league's own asset directories, and the ones that would not resolve.
 
-    This is the whole of FR-035: a preview resolves what the league configured, never the
-    packaged directories the withdrawn command hardcoded. Where a configured path is
+    A preview resolves what the league configured, never the packaged directories the
+    withdrawn command hardcoded [IMG-PRE-006]. Where a configured path is
     rejected, the reason is kept rather than discarded, so the reply can say which value
-    was refused and why instead of calling the class unconfigured (FR-038).
+    was refused and why instead of calling the class unconfigured.
     """
     from leaguebot.image.services.render.image_render_service import resolve_configured_directories
 
@@ -625,7 +623,7 @@ async def resolve_asset_directories(
 
 
 async def build_calendar_preview(services: PreviewServices, context: PreviewContext):
-    """The calendar of the named division, exactly as configured (FR-016).
+    """The calendar of the named division, exactly as configured [IMG-CAL-038].
 
     Fabricates nothing: the rounds, their tracks, their formats and their dates are the
     league's own, and the crop falls where its own round count puts it.
@@ -865,7 +863,7 @@ async def _country_of(services: PreviewServices, round_obj) -> str | None:
 async def build_results_preview(
     services: PreviewServices, context: PreviewContext
 ):
-    """One picture per session the named round is run over (FR-023).
+    """One picture per session the named round is run over [IMG-RES-049].
 
     The drivers are the division's own; the classification over them is fabricated, because
     a round not yet run has none. The sessions and the rows come from the results module,
@@ -943,7 +941,7 @@ async def build_results_preview(
 async def build_standings_preview(
     services: PreviewServices, context: PreviewContext
 ):
-    """Both championships, as they would stand after the named round (FR-025, FR-026).
+    """Both championships, as they would stand after the named round [IMG-STA-077].
 
     The grid holds the division's own calendar, so its width is the width a league would
     actually see — the case a fabricated calendar could never put a template through.
@@ -1113,7 +1111,7 @@ async def build_standings_preview(
 
 
 async def build_attendance_preview(services: PreviewServices, context: PreviewContext):
-    """The sheet as it would stand after the named round (FR-027, FR-028).
+    """The sheet as it would stand after the named round [IMG-ATT-045].
 
     The grid holds every round of the division's calendar; records are fabricated up to and
     including the named one, and for none after it, so the emptying of a round yet to be run
@@ -1177,7 +1175,7 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
             )
         )
 
-    # Only the rounds up to and including the one named have been run (FR-027), and a round
+    # Only the rounds up to and including the one named have been run [IMG-ATT-046], and a round
     # really cancelled has not: no record is fabricated under its overlay.
     run_ordinals = [
         heading.ordinal
@@ -1319,7 +1317,7 @@ async def _tracks(services: PreviewServices):
 async def build_verdict_preview(
     services: PreviewServices, context: PreviewContext
 ):
-    """One picture per verdict case (FR-032 to FR-034).
+    """One picture per verdict case [IMG-VER-020].
 
     The driver is one of the division's own, the session one the named round is run over,
     and the sanction one the module can actually issue — never one it cannot.
@@ -1416,7 +1414,7 @@ async def build_verdict_banner_preview(services: PreviewServices, context: Previ
 
 
 async def build_weather_preview(services: PreviewServices, context: PreviewContext, *, phase: int):
-    """One forecast picture for the named round, at *phase* (FR-029 to FR-031).
+    """One forecast picture for the named round, at *phase* [IMG-WEA-028].
 
     Phase 0 is the mystery notice, which holds no session and carries no forecast. The
     template drawn is the one the round's own format calls for.

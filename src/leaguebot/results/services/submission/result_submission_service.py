@@ -89,7 +89,7 @@ def get_sessions_for_format(round_format: RoundFormat) -> list[SessionType]:
     """Return the ordered list of session types for a given round format.
 
     SPRINT rounds include all four sessions.
-    NORMAL and ENDURANCE rounds use Feature sessions only (spec §8).
+    Rounds of every other format use Feature sessions only [RES-SUB-016, RES-SUB-017].
     """
     if round_format is RoundFormat.SPRINT:
         return SESSION_ORDER_SPRINT
