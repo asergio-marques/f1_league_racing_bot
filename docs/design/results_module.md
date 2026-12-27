@@ -565,8 +565,9 @@ A round's submission and review can be worked only in its channel, so a deleted 
 [RES-SUB-013, RES-REV-011, RES-REV-013]. One change does it, `results.submission.replace_channel`
 (`channel_replacement`'s docstring), asked from three places: the cog hearing the deletion, a
 restart finding the channel gone, and an opening finding it gone with no deletion heard
-[RES-REV-024]. Gone is the channel's absence from the cached server: a channel that stands and
-cannot be posted in stops the queue for Retry, and a server missing from the cache says nothing.
+[RES-REV-024]. Gone is the channel's absence from a cached server that is available
+(`channel_gone`): a channel that stands and cannot be posted in stops the queue for Retry, and a
+server missing from the cache, or marked unavailable, says nothing.
 
 - **What is owed is judged as the change runs, not as it is asked**, since an approval, a swap or a
   last paste may be ahead of it on the queue. The same check drops the bot's own deletions, each of
