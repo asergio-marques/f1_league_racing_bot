@@ -2,13 +2,7 @@
 
 Turn the weather module on and every round gets a forecast — a chance of rain days ahead, then the conditions session by session, then the final word two hours before the lights go out. The bot works it out itself and posts it on its own; you never ask it for a forecast.
 
-This guide is the **order to do things in**, from switching the module on to a season posting forecasts. It sends you to the reference for the fine print:
-
-- **[Weather Module Commands](../../README.md#weather-module-commands)** in the main README — the three timing commands in full.
-- **[Weather Pipeline](../../README.md#weather-pipeline)** — what each phase produces.
-- **[Image Module](../../README.md#image-module)** — the settings that turn forecasts into pictures, and [Setting up the image module](configuring-the-image-module.md) for the order to do those in.
-
-You do not need to read those first. Start here.
+This guide is the **order to do things in**, from switching the module on to a season posting forecasts. Every command is listed at the end, under [Commands](#commands), with its options and who may run it. The settings that turn forecasts into pictures are in [Setting up the image module](configuring-the-image-module.md).
 
 This guide covers the weather module only. Setting the bot up, creating a season, adding divisions and adding rounds are a job of their own — follow **[Setting up the bot for your league](configuring-the-core-bot.md)** for those. Where weather depends on one of them, it is named and linked, not explained.
 
@@ -245,3 +239,19 @@ Worth running through before the season is approved.
 | Text where you expected a picture | The forecast worked and the drawing did not. The log channel names the round ("round 3 in **Pro**"), the phase and the reason — most often a drawing file or the converter. With pictures switched off, text is what was due and nothing is recorded |
 | A forecast that seems too wet for the stated chance of rain | Normal. The chance of rain shifts the odds; it does not decide the outcome |
 | Nothing in the log channel either | The module is off, or the season is not approved yet — nothing is scheduled until it is |
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, with the module on.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/weather channel` | `name`, `channel` | League manager | Sets the channel a division's forecasts are posted in. `name` is the division's |
+| `/weather config phase-1-deadline` | `days` | League manager | Sets how many days before a round the chance of rain is posted. Until the season's placements are confirmed |
+| `/weather config phase-2-deadline` | `days` | League manager | Sets how many days before a round the session outlook is posted. Until the season's placements are confirmed |
+| `/weather config phase-3-deadline` | `hours` | League manager | Sets how many hours before a round the final forecast is posted. Until the season's placements are confirmed |
+| `/weather config view` | — | League manager | Shows the three timings, to you alone |
+
+`/module enable weather` and `/module disable weather`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on).
