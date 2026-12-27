@@ -985,6 +985,43 @@ async def test_standings_that_still_fit_are_edited_in_place_and_nothing_is_delet
     assert notified(edit.kwargs.get("allowed_mentions")) == USERS_ONLY
 
 
+#: The second message of round 3's standings, where they stand in two.
+OLD_STANDINGS_SECOND = 8814
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: standings posted afresh over a deleted message forget its others")
+async def test_standings_whose_first_message_was_deleted_by_hand_are_posted_afresh_and_the_rest_deleted(
+    tmp_path,
+):
+    """Round 3's standings stand in two messages, 8801 and 8814, and somebody deleted the first by
+    hand. The standings are posted again, short enough now for one message: one new table is posted
+    and recorded, and 8814 is deleted after it, so that no part of the old table stands beside the
+    new one."""
+    league = await _league(tmp_path)
+    standings = league.channel(STANDINGS_CHANNEL)
+    standings.seed(OLD_STANDINGS_SECOND, "the rest of the provisional standings")
+    async with get_connection(league.db_path) as db:
+        await set_standings_message_id_on(
+            db, DIVISION_ID, ROUND_ID, OLD_STANDINGS,
+            message_ids=json.dumps([OLD_STANDINGS, OLD_STANDINGS_SECOND]),
+        )
+        await db.commit()
+    del standings.messages[OLD_STANDINGS]
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [new] = league.sent_to(STANDINGS_CHANNEL)
+    assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) == new
+    assert await get_standings_message_ids(league.db_path, DIVISION_ID, ROUND_ID) == [new]
+    # Besides the new table the channel holds only round 4's, which this round leaves alone.
+    assert set(standings.messages) == {new, OLD_LATER_STANDINGS}
+    assert league.events.index(("send", STANDINGS_CHANNEL, new)) < league.events.index(
+        ("delete", STANDINGS_CHANNEL, OLD_STANDINGS_SECOND))
+
+
 async def test_a_refused_standings_edit_stops_the_queue_and_posts_no_second_table(tmp_path):
     """Round 3's standings stand as 8801, short enough to be edited in place, and Discord refuses
     the edit (403). The queue stops at `post_standings`: no second table is sent, 8801 stands with
