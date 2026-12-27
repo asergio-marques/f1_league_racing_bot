@@ -1,4 +1,4 @@
-"""Compose a round's two standings pictures from its classification (040).
+"""Compose a round's two standings pictures from its classification.
 
 A standings picture is drawn by the image module and composed here, by the module that owns the
 classification [ARC-MOD-014]: :func:`resolve_drawing` turns a championship's persisted
@@ -15,8 +15,8 @@ position change are derived in ``standings_service`` and formatted here as text 
 ``results_formatter`` (``_gap_text``, ``_movement_text``): nothing here subtracts points or
 compares positions.
 
-See specs/040-standings-image-generation/contracts/ — standings-catalogue.md for the fields and
-derived-columns.md for what may be derived and where.
+The fields the templates hold are listed at [IMG-STA-003, IMG-STA-004, IMG-STA-005]. What may be
+derived, and where, is said at the head of the movement section of ``standings_service``.
 """
 from __future__ import annotations
 
@@ -194,14 +194,14 @@ def resolve_drawing(
     *rounds* is the division's calendar, headed for the grid. *round_session_results*
     maps a round's ordinal to its session results, keyed by :class:`SessionType` value — a
     round **absent** from the mapping is not yet run or was cancelled, and every cell of it
-    is emptied (FR-022); a session type present in the outer mapping's value but absent from
+    is emptied [IMG-STA-021]; a session type present in the outer mapping's value but absent from
     an entry means that round holds no session of that type. *team_seat_assignments* and
     *team_seat_counts* (keyed by ``team_instance_id``, matching *team_names*) are
-    constructors-only: the first feeds the car allocation of FR-026, the second the trim a
-    team's own seat count applies over the template's declared room. *driver_display_names*
-    names the drivers a constructors car draws — keyed by ``driver_user_id``, unlike
-    *display_names* itself, which on the constructors graphic names its rows (the teams) and
-    cannot also name the drivers inside their cars.
+    constructors-only: the first feeds each round's allocation of cars to drivers, the second
+    the trim a team's own seat count applies over the template's declared room.
+    *driver_display_names* names the drivers a constructors car draws — keyed by
+    ``driver_user_id``, unlike *display_names* itself, which on the constructors graphic names
+    its rows (the teams) and cannot also name the drivers inside their cars.
 
     *team_keys* holds each row's team shorthand, keyed as *team_names* is, which the team's
     artwork is found by apart from the full name drawn (#381). A row absent from it is found by
@@ -294,7 +294,7 @@ def resolve_drawing(
 
 # ── 1a. The round grid ────────────────────────────────────────────────────
 
-#: Session type -> the suffix of the four cell fields the grid may carry (FR-023).
+#: Session type -> the suffix of the four cell fields the grid may carry.
 _CELL_SUFFIX_BY_SESSION = dict(
     zip(
         (
@@ -311,7 +311,7 @@ _CELL_SUFFIX_BY_SESSION = dict(
 def _session_cells(
     driver_key: int, session_map: Mapping[str, Sequence] | None
 ) -> dict[str, CellValue]:
-    """One driver's four session cells for one round (FR-023, FR-024).
+    """One driver's four session cells for one round [IMG-STA-023].
 
     Emptied — never dashed — in every case the data determines to be nothing: the round
     holds no session of that type, or this driver holds no record in a session it does hold
@@ -366,12 +366,12 @@ def _drivers_for_team(team_instance_id: int, session_map: Mapping[str, Sequence]
 
 
 def _allocate_cars(drivers_who_drove: Sequence[int], seat_map: Mapping[int, int]) -> dict[int, int]:
-    """Car ordinal -> driver, per FR-026.
+    """One round's cars for a team: car ordinal -> the driver who drove it.
 
     A seated driver takes their own seat's ordinal. A driver who drove but holds no seat on
     the team — a non-seated substitute — takes the lowest ordinal no seated driver occupies,
-    in driver-id order where more than one substitute needs placing (the rule does not fix
-    an order between them; ascending id keeps the result deterministic).
+    in driver-id order where more than one substitute needs placing, which keeps the result
+    deterministic.
     """
     cars: dict[int, int] = {}
     unseated: list[int] = []
@@ -399,7 +399,7 @@ def _constructor_round_cells(
     seat_map: Mapping[int, int],
     driver_display_names: Mapping[int, str],
 ) -> dict[int, RoundCells]:
-    """Every round's cells for one constructor's row — a car per driver who drove (FR-026)."""
+    """Every round's cells for one constructor's row — a car per driver who drove."""
     results = round_session_results or {}
     out: dict[int, RoundCells] = {}
     for heading in rounds:
@@ -442,7 +442,7 @@ async def _calendar(db_path: str, division_id: int):
     ordinal_of_round: dict[int, int] = {}
     for ordinal, row in enumerate(rows, start=1):
         # A mystery round names no circuit until its format is changed, and its flag is the
-        # mystery asset rather than a country's (044, FR-012). The heading carries the
+        # mystery asset rather than a country's [IMG-SHW-022]. The heading carries the
         # flag, and names the datum `Mystery` itself, which the closed-set rule resolves to
         # the module's own `mystery.svg` even where a league's flag directory has none — so
         # this is a *substitution*, not an absence, and a heading with no country and no

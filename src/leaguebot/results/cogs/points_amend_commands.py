@@ -163,7 +163,7 @@ class BulkAmendSessionModal(LeagueModal, title="Bulk Amend Session Points"):
 
 class PointsAmendCommands(ResultsSubgroup):
     # ------------------------------------------------------------------
-    # /results amend group — T025
+    # /results amend group
     # ------------------------------------------------------------------
     #
     # Every command of this group, and of the reserves, standings and rounds groups,

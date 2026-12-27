@@ -105,7 +105,7 @@ class AttendanceAfterReview(Protocol):
     async def recalculate_on(
         self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True
     ) -> None:
-        """Rebuild the round's attended flags from its results, in both directions (FR-028),
+        """Rebuild the round's attended flags from its results, in both directions [ATT-PTS-004],
         and carry the totals through every later final round: an amendment's. With *rebuild*
         False the attended flags are left as recorded and only the points and the totals are
         worked out again: a points amendment's, which changes nobody's attendance, so that a
@@ -113,8 +113,8 @@ class AttendanceAfterReview(Protocol):
 
         Saved on *db*, the caller's connection, and committed by the caller: the recalculation
         is one transaction with whatever else the approval writes (#187). Pardons already
-        recorded are kept (FR-029) and the totals are carried forward through every later
-        approved round (FR-030). The sheet and the sanctions that follow (FR-031) are planned
+        recorded are kept [ATT-PTS-016] and the totals are carried forward through every later
+        approved round [ATT-PTS-023]. The sheet and the sanctions that follow are planned
         against the latest approved round of the division, where the totals now stand (#238).
         Does nothing while attendance is off."""
 

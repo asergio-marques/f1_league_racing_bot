@@ -223,7 +223,7 @@ async def _show_appeals_approval_step(
 
 
 # ---------------------------------------------------------------------------
-# Appeals review view (T008 — minimal stub; expanded in T018)
+# Appeals review view
 # ---------------------------------------------------------------------------
 
 class AppealsReviewView(LeagueView):

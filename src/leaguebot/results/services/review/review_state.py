@@ -61,7 +61,7 @@ def session_label(stype: SessionType, *, is_sprint: bool) -> str:
 
 @dataclass
 class StagedPardon:
-    """In-memory representation of a staged attendance pardon (033-attendance-tracking)."""
+    """In-memory representation of a staged attendance pardon."""
     driver_user_id: int       # Discord user ID (display / audit)
     driver_profile_id: int    # FK — driver_profiles.id
     attendance_id: int        # FK — driver_round_attendance.id
@@ -250,7 +250,7 @@ async def _review_moved_on(state: PenaltyReviewState) -> str | None:
       hand on the change queue, **a stopped one included** (#439). The approval is a change, and
       the queue, not this review's memory, says it is closing;
     - the round still awaits its report verdicts. Approved, it waits on appeals, and a round
-      that has ended has nothing left to review. This is what closes its pardons (FR-011): they
+      that has ended has nothing left to review. This is what closes its pardons: they
       are written when the reports are approved;
     - no resubmission is collecting, which replaces the results this review is of;
     - its prompt is the one the channel records. Every review posts a prompt of its own and

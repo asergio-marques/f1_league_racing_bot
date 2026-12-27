@@ -680,7 +680,7 @@ def validate_submission_block(
     if errors:
         return errors
 
-    # G1: derive Best Lap for qualifying DNF entries that have a valid gap
+    # Derive Best Lap for qualifying DNF entries that have a valid gap [RES-PAS-034]
     if is_qualifying:
         p1_row = next((r for r in qualifying_rows if r.position == 1), None)
         if (

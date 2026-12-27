@@ -1,4 +1,4 @@
-"""Integration tests for the results submission → standings flow (T035).
+"""Integration tests for the results submission → standings flow.
 
 Sets up an in-memory SQLite DB, inserts season/division/round/points config,
 calls save_session_result to store driver results, and checks that
