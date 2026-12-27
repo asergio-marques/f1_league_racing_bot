@@ -14,7 +14,7 @@ This guide covers the weather module only. Setting the bot up, creating a season
 
 **Horizon** — how long before the race a phase is posted. Phase 1's horizon starts as five days, phase 2's as two days, phase 3's as two hours. These are the only timings you can change.
 
-**Slot** — a stretch of a session with its own weather. A short qualifying has two, so it can dry out halfway through; a long race has three. Phase 3 is the phase that fills them in. How many a session gets is fixed by the kind of session it is, and you cannot change it.
+**Slot** — a stretch of a session with its own weather. A short qualifying has up to two, so it can dry out halfway through; a long race has up to three. Phase 3 is the phase that fills them in, and it draws how many a session gets. The most it can get is fixed by the kind of session it is, and you cannot change it.
 
 ---
 
@@ -117,14 +117,14 @@ To see what is currently set, run `/weather config view`. It answers privately w
 
 You choose a round's format when you add the round; this is what each one does to the weather.
 
-| Format | Sessions in the forecast | Slots each |
+| Format | Sessions in the forecast | Most slots each |
 |---|---|---|
 | Normal | Qualifying, Race | 2, 3 |
 | Sprint | Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race | 2, 1, 2, 3 |
 | Endurance | Qualifying, Race | 3, 4 |
 | Mystery | None — see below | — |
 
-A longer session gets more slots, so its weather has more room to change. None of this is a setting; it follows from the format.
+The bot draws how many slots each session gets, from one up to the number shown; a session forecast as **Mixed** gets at least two wherever it can. A longer session can get more, so its weather has more room to change. None of this is a setting; it follows from the format.
 
 > **Mystery rounds get no weather.** Nothing is worked out, so the log channel gets no calculation. At the phase 1 moment your drivers get a fixed notice saying the weather is not decided in advance and the game will set it at race time — and where the image module is on, that notice is drawn from a template of its own rather than posted as text. It pings nobody, because the conditions are as unknown to you as to them. Nothing is posted at the phase 2 and phase 3 moments.
 
@@ -183,8 +183,18 @@ The higher the chance of rain from phase 1, the more rain and mixed sessions pha
 **Three other kinds of message** can appear in the same channel:
 
 - **A mystery round notice**, at the phase 1 moment, or at once where an amendment or a re-arming finds it owed, pinging nobody.
-- **An invalidation notice**, if a round's track, time or format is changed after a forecast has gone out. It names the round and lists what changed of its track, date and format, old and new, tells drivers the old forecasts no longer count, and says a fresh one follows automatically where one will: a round made a mystery round is told none will, and a notice posted after the race says neither. It comes down once the fresh forecast, or the mystery round notice, is up; amend the round again before then and a new notice replaces it, pinging the role again, save for a mystery round that stays one and whose mystery notice is up. It begins by mentioning the division's role and pings it, as a forecast does; a division with no role set gets it with no ping.
+- **An invalidation notice**, if a round's track, time or format is changed after a forecast has gone out. It names the round and lists what changed of its track, date and format, old and new, tells drivers the old forecasts no longer count, and says a fresh one follows automatically where one will: a round made a mystery round is told none will, and a notice posted after the race says neither. An example is below. It comes down once the fresh forecast, or the mystery round notice, is up; amend the round again before then and a new notice replaces it, pinging the role again, save for a mystery round that stays one and whose mystery notice is up. It begins by mentioning the division's role and pings it, as a forecast does; a division with no role set gets it with no ping.
 - **A cancellation note**, if a round, a division or the whole season is called off, or a round ends cancelled because every session was entered as `CANCELLED`, saying no forecast is coming. A round's note is posted at the moment its first forecast (or a mystery round's notice) would have been, in place of it; where a forecast, a mystery round's notice or an invalidation notice already stands when you cancel, each is deleted and the note posted at once. A deletion Discord refuses stops the queue until it is retried, and once discarded is named for you to delete by hand. Cancelling a division or the season posts its note at once, then deletes every forecast, mystery round's notice and invalidation notice still standing in the division, those of rounds already raced or ended as not held included. The note is posted silently: it sits in the channel but pings and pushes nobody.
+
+An invalidation notice reads like this:
+
+```
+@Division 1 ⚠️ **Weather Forecast Invalidated**
+Round 1 (Suzuka International Racing Course) has been amended, and the forecasts posted for it no longer stand.
+**Track:** Silverstone Circuit → Suzuka International Racing Course
+**Format:** Normal → Sprint
+An updated forecast will be posted automatically.
+```
 
 > **Nothing arrives with the module switched off.** The cancellation note, the mystery round notice and the invalidation notice are all this module's own output and wait for it. With weather off, a cancellation posts nothing in the forecast channel, and amending a round still throws its old forecasts away and deletes the messages that carried them, but nothing is posted in their place and no new forecast is drawn. Weather cannot be switched on again before the season ends, so none is drawn for that round.
 
@@ -198,14 +208,26 @@ Worth knowing so you do not go looking for the setting.
 
 | What | Why not |
 |---|---|
-| How likely rain is at each circuit | Set per circuit and packaged with the bot. Silverstone is wetter than Bahrain and there is no command to change either. `/track list` shows the circuits the bot knows |
+| How likely rain is at each circuit | Set per circuit and packaged with the bot — see [How rain is drawn for each circuit](#how-rain-is-drawn-for-each-circuit) below. `/track list` shows the circuits the bot knows |
 | The weather words themselves | Sunny, Mixed and Rain for a session; Clear, Light Cloud, Overcast, Wet and Very Wet for a slot |
-| How many slots a session gets | Fixed by the kind of session — see the table in step 4 |
+| How many slots a session gets | Drawn by the bot, up to a most fixed by the kind of session — see the table in step 4 |
 | The wording and symbols of the posts | Fixed. The symbols become pictures you can replace once the image module is on |
 | When the forecast is tidied away | Always 24 hours after the race starts, or as soon as the bot starts again if it was switched off then. Whichever of the round's Phase 1, 2 and 3 forecasts, its mystery round notice or its invalidation notice, still stands is deleted, each deletion a job on the change queue |
 | Re-rolling a round's weather | There is no command for it. Amending the round is what clears the old forecast and draws a new one |
 
 The bot keeps a full record of every draw in the log channel, so a forecast that looks surprising can always be checked rather than argued about.
+
+### How rain is drawn for each circuit
+
+Every circuit comes with two figures: an **average** chance of rain, and a **spread**, which is how far from that average a round may land. Phase 1 draws the round's chance of rain from the two, afresh for every round, so two divisions racing the same circuit get a figure each.
+
+| Circuit | Average | Spread | Nine draws in ten fall between |
+|---|---|---|---|
+| Bahrain International Circuit | 5% | 2% | 2% and 9% |
+| Silverstone Circuit | 30% | 5% | 22% and 38% |
+| Circuit de Spa-Francorchamps | 30% | 8% | 18% and 44% |
+
+A small spread keeps a circuit close to its average: Bahrain is reliably dry. A larger one makes it harder to call: Spa and Silverstone are equally wet on average, but Spa swings further either way. The figures are the same for every league.
 
 ---
 
