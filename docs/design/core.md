@@ -21,8 +21,8 @@ Answers to `architecture.md`, "The database".
 ### Core's tables
 
 Core owns seventeen tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
-declared in `framework/db/migrations/001_baseline.sql`. The framework's five, the queue's, the
-record's, the log lines', the open confirmations' and the migrations' own record are
+declared in `framework/db/migrations/001_baseline.sql`. The framework's five (the queue's two, the
+record's, the log lines' and the open confirmations') and the migrations' own record are
 `framework.md`'s ("The database"); core asks of them as below.
 
 | Table | One row is | Held to it by |
@@ -111,8 +111,7 @@ These columns are the modules' own, as `architecture.md` allows, and `OWN_COLUMN
 Core's code keeps off them by naming its columns: its inserts on these tables name core's columns
 alone, so the modules' columns take their defaults, and its reads select core's columns alone.
 `ConfigService.claim_on` writes neither module flag. A module's switch is read through the module
-(below, "Keyed hooks"), never from the column by core. A round's status is core's, set through
-core's service for results.
+[ARC-MOD-010]. A round's status is core's, set through core's service for results.
 
 ### Links, and what stops a delete
 
@@ -147,10 +146,8 @@ baseline and refused removal by `TeamService.judge_remove_on`.
 
 ### Each module deletes its own rows
 
-Core deletes only its own rows. For each kind of delete it calls a hook first, on the delete's own
-connection, and each module signed up deletes or re-points its rows there, in the same save; core
-then deletes its own, and the caller commits. The builder makes these hooks in
-`_sign_up_to_deletes` and `_sign_up_to_pack`:
+The deletes run as [ARC-DAT-019] has it, on the delete's own connection, and the caller commits. The
+builder makes the hooks in `_sign_up_to_deletes` and `_sign_up_to_pack`:
 
 | Hook | Subscribers, in order | Core calls it in |
 |---|---|---|
@@ -280,7 +277,7 @@ asked. Signup's share of what it finds, the signup channel and the league's two 
 through the `configuration_faults_read` hook, so that core reaches the module only as
 architecture.md's "How modules and core fit together" has it and holds no rule of signup's.
 
-**A channel is judged by what its use needs, and the owner of the channel says what that is.**
+**What a channel's use needs is its owner's to state** [ARC-MOD-028].
 `approval_checks.channel_presence` is the strict reader: it finds a channel in the cache or by a
 fetch and answers `PRESENT`, `GONE` or `UNUSABLE` with what the bot lacks there, and raises on any
 answer Discord does not prove, a server error or a bot member it cannot read. `judged_presence`
@@ -290,8 +287,8 @@ could not make may, and the kept-channels check is that caller. Setting one of a
 judges a channel's needs too, and reads `judged_presence`, so it stands aside as the confirmation
 does, and so do the server's own channels (the log channel, the interaction channel and the hub),
 which judge through `unusable_refusal` straight after the in-use and same-value refusals, at the ask
-and again as the change starts; core_specification.md [COR-CHN-016], says what a league sees where it
-cannot tell. The one exception is signup's: its change sets the channel's permissions after the
+and again as the change starts; core_specification.md [COR-CHN-016], says what a league sees where
+it cannot tell. The one exception is signup's: its change sets the channel's permissions after the
 save, which needs the server, so its check fails where the server is not to hand rather than
 standing aside (`signup_module.md`, "Settings are `Setting` changes").
 `channel_registry_service.unusable_refusal` is handed the server, the id, the needs and the use, and
@@ -406,17 +403,14 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 
 ### Command groups
 
-**A tier is a role the league configures, never a permission of the server** [COR-WHO-006]. A
-permission belongs to the server and is given for reasons that have nothing to do with a league,
-while
-a tier belongs to the league: a member may run a championship without being trusted to restructure
-the
-server, and the reverse. *Rejected:* reading Discord's Administrator permission as a tier, which
-confuses the two and refuses the league's own admins the commands meant for them. The five commands
-that repair the settings accept it beside the role, being the only way back in [COR-WHO-007]. A
-factory reset stands outside both tiers [COR-WHO-019], since it erases the roles that would grant
-it, and the server's owner is the one
-member no role makes or unmakes. `tests/core/test_command_tiers.py` holds every command to
+**Every command wears its tier's guard** [ARC-LAY-026]. A permission belongs to the server and is
+given for reasons that have nothing to do with a league, while a tier belongs to the league: a
+member may run a championship without being trusted to restructure the server, and the reverse.
+*Rejected:* reading Discord's Administrator permission as a tier, which confuses the two and refuses
+the league's own admins the commands meant for them. The five commands that repair the settings
+accept it beside the role, being the only way back in [COR-WHO-007]. A factory reset stands outside
+both tiers [COR-WHO-019], since it erases the roles that would grant it, and the server's owner is
+the one member no role makes or unmakes. `tests/core/test_command_tiers.py` holds every command to
 its tier.
 
 | Group | Cog | Commands |
@@ -594,7 +588,7 @@ kept for the shape every answer has and is not asked. `architecture.md`, "How mo
 together", gives the arrangement and why the drawing is not asked; core_specification.md
 [COR-CHN-011], the rules a league sees.
 
-Each file's docstring holds its change's check, its steps and the reason for each. Three shapes
+Each file's docstring holds its change's check, its steps and the reason for each. These shapes
 recur:
 
 - **A save that judges again.** A change whose state may move between its check and its save judges
@@ -621,11 +615,11 @@ recur:
   which plans them before the save that switches test mode off, asks (`fill`) with a flag that the
   jobs are due only where test mode is still on as each comes up, and the module's job reads it;
   core names no module's step.
-- **A fault in a job stops the lane**, save in `/bot init`'s save, a `Setting`'s steps before its
-  save, its save and the steps after it, a role move (`role_moves.role_move_step`) and the swap of
-  the `/driver` and `/signup` commands after a test-mode change
-  (`driver_commands.swap_test_mode_commands_step`), each of which ends on a fault instead.
-  `/season setup`'s docstring says why its save stops the lane where `/bot init`'s does not.
+- **Core's exceptions to a fault stopping the lane** [ARC-CHG-023] are `/bot init`'s save, a
+  `Setting`'s steps before its save, its save and the steps after it, a role move
+  (`role_moves.role_move_step`) and the swap of the `/driver` and `/signup` commands after a
+  test-mode change (`driver_commands.swap_test_mode_commands_step`). `/season setup`'s docstring
+  says why its save stops the lane where `/bot init`'s does not.
 - **A step the league cannot discard** is marked so where dropping it would leave a season or a
   round stuck: the approval's arming, an amendment's arming, a cancellation's save, and a review's
   `forget`. A re-arming's two jobs can be discarded, since `/round rearm` puts the work back, and
@@ -811,18 +805,17 @@ result and the review's result carry it as a field because a job's result is per
 that carries only words carries it in them (`FaultWords`, a `str` marked with its source, which
 `source_of` reads back and takes a plain string as the league's). The wording of each is one place,
 `picture_remedy` in `image_drawing.py`, beside the protocol, since core owns it and no module may
-own another's; what each says is the image specification's [IMG-PST-014],
-`CONVERTER_ABSENT` naming the converter as the image module's `CONVERTER_NAME` does, which a test
-holds it to, as core cannot import it. Each posting module adds the remedy to its own line, with its
-own step (`picture_remedy`, or `with_host_remedy` for a line the image module marked as the
-converter's absence), because the image module only draws and never writes another module's re-post
-step; a line where nothing posts the picture again ends with its own tail instead of the step. Where
-core catches a fault the drawing raised (`render_for_command`, `post_division_calendar`,
-`_refresh_lineup_post`, `draw_and_post`), it words it by its kind alone (`describe_fault`), the
-detail being in the host's log, and records the bot as its source; a picture not drawn
-(`PictureNotDrawn`) keeps its words and the source the drawing gave it. The fault paragraph of the
-review's reply ends with one sentence for each source among its pictures, in the order league, bot,
-host, since one review may hold pictures of each.
+own another's; what each says is the image specification's [IMG-PST-014], `CONVERTER_ABSENT` naming
+the converter as the image module's `CONVERTER_NAME` does, which a test holds it to, as core cannot
+import it. Each posting module's remedy [ARC-MOD-018] names its own step (`picture_remedy`, or
+`with_host_remedy` for a line the image module marked as the converter's absence); a line where
+nothing posts the picture again ends with its own tail instead of the step. Where core catches a
+fault the drawing raised (`render_for_command`, `post_division_calendar`, `_refresh_lineup_post`,
+`draw_and_post`), it words it by its kind alone (`describe_fault`), the detail being in the host's
+log, and records the bot as its source; a picture not drawn (`PictureNotDrawn`) keeps its words and
+the source the drawing gave it. The fault paragraph of the review's reply ends with one sentence for
+each source among its pictures, in the order league, bot, host, since one review may hold pictures
+of each.
 
 **Who a post may mention is stated where it is sent** (`architecture.md`, "Posting to Discord"); who
 that is, is the core specification's ([COR-LOG-014], [COR-QUE-074]).
@@ -903,16 +896,16 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `in_memory_state_cleared` | P | results, signup | `in_memory_state.clear_in_memory_state` |
 | `rounds_deleted`, `divisions_deleted`, `season_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | A | see "The database" | see "The database" |
 
-**A step a module plans is defined by the module.** Where a hook's subscribers hand back jobs to
-plan, a plain hook beside it (`*_steps`) carries each module's step definitions by name, which core
-merges into the change type's steps (`season_lifecycle_service.steps_of_the_modules` and its
-callers). Core then plans what it is handed without knowing whose it is. Steps handed back under
-one name must be the same step: the merge refuses two different ones at start-up rather than let
-the later overwrite the earlier (see `steps_of_the_modules`' docstring).
+**The steps a module hands back** [ARC-MOD-008]. Where a hook's subscribers hand back jobs to plan,
+a plain hook beside it (`*_steps`) carries each module's step definitions by name, which core merges
+into the change type's steps (`season_lifecycle_service.steps_of_the_modules` and its callers). Core
+then plans what it is handed without knowing whose it is. The merge refuses two different steps of
+one name at start-up rather than let the later overwrite the earlier (see `steps_of_the_modules`'
+docstring).
 
 ### Keyed hooks
 
-A keyed hook takes one function for each key. Each is an object the builder makes:
+Core's keyed hooks [ARC-MOD-009]:
 
 | Keyed hook | Key | Signed up by | A key nobody signed up |
 |---|---|---|---|
@@ -1025,7 +1018,8 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A fingerprint that cannot be taken is empty, and differs from every fingerprint | `season_fingerprint_service.take_fingerprint` | `test_a_fingerprint_that_could_not_be_taken_differs_from_everything` |
 | A review's expiry asked twice posts one notice | `season_review_changes.claim_take_down` | `test_a_review_expired_twice_at_once_posts_one_notice` |
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
-| Every store of league state in memory is cleared by pack and factory reset, or named as holding none | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py` |
+| The stores of league state in memory [ARC-MOD-030], and what clears each |
+`core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py` |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
 | A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the commands that name it are test-mode commands, each refused while test mode is off, and any driver autocomplete among them offering none | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`, `test_the_driver_field_offers_drivers_only_in_test_mode`, `test_each_driver_field_offers_drivers_by_name` (the test-mode `/driver` and `/signup`), `test_the_user_field_offers_fake_drivers_by_name` (`/test-mode roster remove`) |
 | The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
@@ -1131,15 +1125,14 @@ save's connection, carried in the job's payload and its role read as the job run
 meanwhile is the one given); `driver_role_ids_on` counts it only for a confirmed placement, and
 `grant_to_every_driver` narrows a replaced driver role to confirmed drivers by the same test.
 
-**The accounts are a table the database keeps.** `driver_profiles.discord_user_id` names the
-current account; `driver_accounts` lists every account the driver has held, written by two
-triggers on `driver_profiles`, and goes with the profile by cascade
+**The accounts are a table the database keeps.** `driver_profiles.discord_user_id` names the current
+account; `driver_accounts` lists every account the driver has held, written by two triggers on
+`driver_profiles`, and goes with the profile by cascade
 (`test_creating_a_profile_lists_its_account`,
-`test_deleting_a_profile_frees_every_account_it_held`).
-A stored record keeps the account it was written under, and the rest of the bot reads it by three
-helpers, whose comment in `driver_service` gives the rules: `current_account_of` for an account
-arriving from Discord, `accounts_of` to find stored records, and `current_account_map` to count or
-draw them.
+`test_deleting_a_profile_frees_every_account_it_held`). The account helpers a stored record is
+matched to its driver through [ARC-DAT-026] are chiefly `current_account_of`, for an account
+arriving from Discord, `accounts_of`, to find stored records, and `current_account_map`, to count or
+draw them; their comment in `driver_service` gives the rules.
 
 **The driver's one nationality is stored on the profile: the approved signup's answer, or, while the
 signup module is off, the one a league manager set.** What a league sees of it is the core
