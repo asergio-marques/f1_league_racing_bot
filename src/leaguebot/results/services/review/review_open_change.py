@@ -130,6 +130,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundStatus
 from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
@@ -328,7 +329,9 @@ async def _post_review_prompt(
             result={"channel_deleted": True, "channel_id": int(row["channel_id"])}
         )
     channel = _channel(guild, int(row["channel_id"]), "submission")
-    # A try that posted the prompt and failed to save its id left the message standing.
+    # What a post refused part-way could not take down, then the prompt a try posted and failed
+    # to save the ids of.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",

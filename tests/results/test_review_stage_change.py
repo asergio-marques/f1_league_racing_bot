@@ -70,9 +70,6 @@ APPEALS_PROMPT = 8902
 #: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
 
-#: What #1117 has yet to change of a prompt redrawn, and of a question refused part-way.
-AFRESH = "#1117: a redraw needing more or fewer messages posts the whole prompt afresh"
-LEFT_UNTIL_RETRY = "#1117: the messages sent before a refused one stand until the next try"
 #: The earlier part of an approval question posted in two, the part carrying the buttons being
 #: `APPROVAL` (#722).
 EARLIER_APPROVAL_PART = 8891
@@ -240,7 +237,7 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=AFRESH), id="two-parts"),
+    pytest.param(True, id="two-parts"),
 ])
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
@@ -388,7 +385,6 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     pytest.param(False, id="taken down at once"),
     pytest.param(True, id="Discord will not delete it"),
 ])
-@pytest.mark.xfail(strict=True, reason=AFRESH)
 async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(
     tmp_path, undeletable,
 ):
@@ -436,11 +432,9 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
 
 
 @pytest.mark.parametrize("needs", [
-    pytest.param("more", marks=pytest.mark.xfail(strict=True, reason=AFRESH),
-                 id="more messages"),
+    pytest.param("more", id="more messages"),
     pytest.param("as many", id="as many messages"),
-    pytest.param("fewer", marks=pytest.mark.xfail(strict=True, reason=AFRESH),
-                 id="fewer messages"),
+    pytest.param("fewer", id="fewer messages"),
 ])
 async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded(  # noqa: E501
     tmp_path, needs,
@@ -636,8 +630,7 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=AFRESH),
-                 id="appeals-prompt-in-two-parts"),
+    pytest.param(True, id="appeals-prompt-in-two-parts"),
 ])
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Marco (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
@@ -844,8 +837,7 @@ async def test_a_refused_approval_message_stops_the_queue(tmp_path):
 
 
 @pytest.mark.parametrize("undeletable", [
-    pytest.param(False, marks=pytest.mark.xfail(strict=True, reason=LEFT_UNTIL_RETRY),
-                 id="taken down at once"),
+    pytest.param(False, id="taken down at once"),
     pytest.param(True, id="Discord will not delete them"),
 ])
 async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry(

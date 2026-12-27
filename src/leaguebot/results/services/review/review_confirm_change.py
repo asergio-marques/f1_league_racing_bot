@@ -42,6 +42,7 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -165,6 +166,9 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     state = _held(ctx.payload)
     if state is None:
         return StepResult(result={"dropped": True})
+    # What a post refused part-way could not take down, then what a try posted whole and could
+    # not record.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     kept = parts_left_by(ctx.kept)
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if kept and channel is not None:

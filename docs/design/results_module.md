@@ -196,26 +196,30 @@ the store on `/bot pack` and `/bot factory-reset` (`in_memory_state_cleared`;
 
 **A prompt, an appeals prompt or an approval question may be several messages**
 (`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the text
-is divided through `chunk_message`, the parts are posted one after another and the buttons sit on
-the last alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a
-driver the manager is about to sanction. *Rejected:* a second id column for a second message, which
-cannot hold a prompt that needs a third. The post's `record` saves every id with its channel
-(`ids_as_text`), and a part Discord refuses after others stand raises `StepFailedOnDiscord` keeping
-the parts standing, which the next try takes down before it posts the whole again, so that a retry
-never leaves a half-prompt beside a whole one. A message always comes down, is replaced and is
-restored whole: the take-downs of an approval, a resubmission, an amendment's stage and a restart's
-old prompt delete every part, and a button's press carries only the last, so `parts_ending_at` reads
-the earlier parts from the row.
+sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the
+bot-owned channel handler divides the text [ARC-PST-020], and the buttons sit on the last message
+alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
+the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
+hold a prompt that needs a third. The post's `record` saves every id with its channel
+(`ids_as_text`). Where one message is refused, those already sent are taken down at once, and only
+what Discord would not delete is kept on the job, for the next try to remove
+(`standing_posts.remove_kept`) or for a Discard to name [ARC-PST-022]. A message always comes down,
+is replaced and is restored whole: the take-downs of an approval, a resubmission, an amendment's
+stage and a restart's old prompt delete every message of it, and a button's press carries only the
+last, so `parts_ending_at` reads the earlier ones from the row.
 
-**A redraw posts afresh where the parts change in number, and deletes the superseded parts in a
-step after the post** (`redraw_in_parts`, `review_stage_change`): where the new text needs as many
-messages as stand, each is edited in place, and otherwise the whole is posted anew with the old
-left standing, so that a refused part leaves the old prompt as it was and the review is never
-without one. The id of the part with the buttons is the row's, and a staging against a prompt
-whose last part a redraw replaced is no longer due. A redraw whose record failed is retried
-without taking down the prompt it left standing, and with the parts it superseded still named in its
-result for deletion (`superseded`). Pinned by
+**A redraw edits the messages standing and posts or deletes only the difference**
+(`edit_in_owned_channel`, `review_stage_change`): any extra message is posted first, then each
+standing one is edited, the buttons going on the last and coming off the others, so that a refused
+extra message leaves the old prompt as it was and the review is never without one. Messages no
+longer needed are deleted by the job after [ARC-CHG-020]. The extra messages go to the bottom of
+the channel, so the prompt's messages stay in order though others may stand between them. The id of
+the message with the buttons is the row's, which is what a press on the prompt carries, and a
+staging against a prompt whose last message a redraw moved on from is no longer due. A redraw that
+finds a message gone takes down the extra ones it posted, and stops the queue where it cannot, so
+that none stands unrecorded [COR-QUE-085]. A redraw whose record failed is retried against the
+messages the prompt now stands in, with those it superseded still named in its result for deletion
+(`superseded`). Pinned by
 `test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing`,
 `test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded`
 and `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.

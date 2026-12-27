@@ -19,12 +19,14 @@ import discord
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.review.review_message_parts import (
-    post_in_parts,
-    redraw_in_parts,
     standing_parts,
 )
 from leaguebot.results.models.points_config import SessionType
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.models.change import StepFailedOnDiscord, left_standing
+from leaguebot.framework.services.posting.owned_channel_handler import (
+    edit_in_owned_channel,
+    post_in_owned_channel,
+)
 from leaguebot.core.models.season import SeasonStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.core.services.seasons import season_service
@@ -220,9 +222,9 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
 
 @posts_in_a_job
 async def _refresh_prompt(state: PenaltyReviewState) -> None:
-    """Edit the existing prompt message to reflect the current staged list. Where the text now needs
-    another number of messages it posts afresh and leaves the old parts standing, for the caller
-    to delete in a step after.
+    """Edit the existing prompt to reflect the current staged list, in the messages it stands in.
+    Where the text now needs more, only the extra ones are posted; where it needs fewer, those no
+    longer needed are left standing for the caller to delete in a step after.
 
     Every change to the review comes through here, and **Make Changes** does too, so this is
     where an approval message confirming the review as it stood is withdrawn (#402). A staging
@@ -230,8 +232,9 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 
     The edit is a job of the staging's change (#439): a message gone is logged and passed over,
     and an edit Discord refuses raises `StepFailedOnDiscord`, for the queue to stop the round's
-    lane on and try again. A refusal on a later part of a fresh post leaves the state on the
-    parts it had, which stand whole, for the next try.
+    lane on and try again. A redraw that fails leaves the state on the messages it had and takes
+    down the extra ones it posted; a message gone stops the queue too where an extra one could not
+    be taken down, so that none is left unrecorded [COR-QUE-085].
     """
     await _take_down_approval(state)
     old = standing_parts(state.prompt_message_ids, state.prompt_message_id)
@@ -243,13 +246,15 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
     try:
         content = await _render_prompt_content(state)
         new_view = PenaltyReviewView(state)
-        parts = await redraw_in_parts(
-            ch, old, content, view=new_view, what="penalty review prompt"
+        parts, _surplus = await edit_in_owned_channel(
+            ch, old, content, mentions=discord.AllowedMentions.none(), view=new_view
         )
         state.prompt_message_ids = parts
         state.prompt_message_id = parts[-1]
         state.bot.add_view(new_view, message_id=parts[-1])
     except discord.NotFound as exc:
+        if left_standing(exc):
+            raise StepFailedOnDiscord("the prompt could not be edited") from exc
         log.warning("_refresh_prompt: failed to edit prompt: %s", exc)
     except discord.HTTPException as exc:
         raise StepFailedOnDiscord("the prompt could not be edited") from exc
@@ -885,7 +890,9 @@ async def _post_approval_question(
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if ch is None:
         return None
-    parts = await post_in_parts(ch, content, view=view, what="approval question")
+    parts = await post_in_owned_channel(
+        ch, content, mentions=discord.AllowedMentions.none(), view=view
+    )
     state.approval_message_ids = parts
     state.approval_message_id = parts[-1]
     state.bot.add_view(view, message_id=parts[-1])

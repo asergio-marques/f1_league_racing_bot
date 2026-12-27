@@ -12,8 +12,9 @@ import logging
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.results.services.review.review_message_parts import redraw_in_parts, standing_parts
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.results.services.review.review_message_parts import standing_parts
+from leaguebot.framework.models.change import StepFailedOnDiscord, left_standing
+from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView
@@ -104,13 +105,15 @@ async def _refresh_appeals_prompt(state: PenaltyReviewState) -> None:
     try:
         content = await _render_appeals_prompt_content(state)
         new_view = AppealsReviewView(state)
-        parts = await redraw_in_parts(
-            ch, old, content, view=new_view, what="appeals review prompt"
+        parts, _surplus = await edit_in_owned_channel(
+            ch, old, content, mentions=discord.AllowedMentions.none(), view=new_view
         )
         state.appeals_prompt_message_ids = parts
         state.appeals_prompt_message_id = parts[-1]
         state.bot.add_view(new_view, message_id=parts[-1])
     except discord.NotFound as exc:
+        if left_standing(exc):
+            raise StepFailedOnDiscord("the appeals prompt could not be edited") from exc
         log.warning("_refresh_appeals_prompt: failed to edit appeals prompt: %s", exc)
     except discord.HTTPException as exc:
         raise StepFailedOnDiscord("the appeals prompt could not be edited") from exc

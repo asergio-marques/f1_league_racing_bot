@@ -81,6 +81,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
@@ -585,7 +586,9 @@ def amendment_stage_changes(
         payload = ctx.step_payload
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
-        # A try that posted the prompt and failed to save the job's mark left it standing.
+        # What a post refused part-way could not take down, then the prompt a try posted and
+        # failed to save the job's mark of.
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         kept = parts_of(ctx.kept)
         if kept:
             await _delete_posting(
@@ -636,7 +639,9 @@ def amendment_stage_changes(
         payload = ctx.step_payload
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
-        # A try that posted the prompt and failed to save the job's mark left it standing.
+        # What a post refused part-way could not take down, then the prompt a try posted and
+        # failed to save the job's mark of.
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         kept = parts_of(ctx.kept)
         if kept:
             await _delete_posting(

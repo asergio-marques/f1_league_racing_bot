@@ -463,10 +463,7 @@ def _refuses_the_buttons_once() -> Any:
 
 
 @pytest.mark.parametrize("undeletable", [
-    pytest.param(False, marks=pytest.mark.xfail(
-        strict=True,
-        reason="#1117: the messages sent before a refused one stand until the next try",
-    ), id="taken down at once"),
+    pytest.param(False, id="taken down at once"),
     pytest.param(True, id="Discord will not delete them"),
 ])
 @pytest.mark.parametrize("stage, job", [

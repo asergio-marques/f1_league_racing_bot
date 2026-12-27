@@ -631,7 +631,9 @@ async def _post_appeals_prompt(
     if channel_gone(guild, channel_id):
         return StepResult(result={"channel_deleted": True, "channel_id": channel_id})
     channel = _channel(guild, channel_id, "submission")
-    # A try that posted the prompt and failed to save its id left the message standing.
+    # What a post refused part-way could not take down, then the prompt a try posted and failed
+    # to save the ids of.
+    await standing_posts.remove_kept(ctx.bot, ctx.kept)
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
