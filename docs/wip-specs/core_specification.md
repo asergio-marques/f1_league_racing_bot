@@ -135,12 +135,15 @@
 ## Channels
 - [COR-CHN-001] Four channels may be configured for the server: the interaction channel, the log channel, the hub channel and the signup channel.
 - [COR-CHN-002] Eight may be configured for each division: those of its weather forecasts, lineup, calendar, results, standings, verdicts, check-in calls and attendance.
+- [COR-CHN-003] Each shall be a text channel of the server.
+- [COR-CHN-004] The bot shall post in these, in the private channels it opens itself, and in the server owner's direct messages during a factory reset, and nowhere else. The answer to `!sync` alone is given where it was typed, and deletes itself.
 
 ### One purpose to a channel
 - [COR-CHN-005] A channel shall serve one purpose upon a server. Every command setting a channel shall refuse one already set as any other, naming what holds it.
   - [COR-CHN-006] The rule holds across the server and not within a division alone: two divisions shall not share a channel for the same purpose.
   - [COR-CHN-007] A channel set to the use it already has shall be refused in its own words, nothing being changed.
   - [COR-CHN-008] A channel recorded against a completed or cancelled season shall not be held to it.
+  - [COR-CHN-009] One of a cancelled division shall be, until the season ends.
   - [COR-CHN-010] A channel kept by a module that is switched off shall not be held to it. Another setting may take it, and the module shall give it up as [COR-MOD-015] has it.
 
 ### What the bot needs of a channel
@@ -168,12 +171,15 @@
   - [COR-CHN-021] A results or standings channel that still stands may not always be moved [RES-CHN-013].
 - [COR-CHN-022] A division's channels belong to its season. Once the season has ended they are no longer set, repaired or read as holding a channel.
 - [COR-CHN-023] Setting one shall say whether it was set for the first time or moved from another channel.
+- [COR-CHN-024] A lineup or a calendar standing in the old channel shall stay there until the next one is posted, which goes to the new channel and takes the old one down.
 
 ### How a message is written
 - [COR-CHN-025] A list whose items carry a bullet, in any message the bot sends, shall be written as a Discord Markdown list, each item opening with a dash. No bullet character shall be typed.
 - [COR-CHN-026] A member's name, whether their display name or their username, shall be written in code wherever the league's members at large cannot read the text: the log channel, a reply seen by one member alone, a channel the bot opens for a review, and a driver's signup channel.
   - [COR-CHN-027] A post or an answer members at large can read shall give it as plain text, as shall a picture, a file, and the choices of a menu or of a command's option.
   - [COR-CHN-028] A text naming only drivers created by test mode may leave their names as plain text.
+- [COR-CHN-029] A refusal shall name what is wrong and, where there is one, what puts it right.
+- [COR-CHN-030] Suggestions that cannot be made in time shall come back empty, and the command shall still take what is typed.
 
 <!-- Below: the former text, until every section above is in place. -->
 
