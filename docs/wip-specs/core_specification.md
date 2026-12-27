@@ -412,6 +412,42 @@
 - [COR-QUE-083] A post a league admin discards shall leave the message it would have replaced standing, and a deletion discarded shall leave both, each earlier message named for deletion by hand.
 - [COR-QUE-084] A message the bot would delete that was already deleted by hand shall be left gone. One it would edit and finds gone is recorded in the log channel, or posted again where the bot keeps it up to date.
 
+## Modules
+- [COR-MOD-001] Five modules shall be available: signup, results and standings, attendance, weather, and image generation.
+  - [COR-MOD-002] Stewarding, statistics and help are intended and not built.
+- [COR-MOD-003] "module enable" and "module disable" shall switch one on and off, each a league admin's.
+- [COR-MOD-004] Every module shall be off until a league admin first switches it on. A bot with none on holds a calendar and nothing more.
+- [COR-MOD-005] What switching a module on requires, what switching it off stops and what it depends upon belong to that module's specification.
+
+### When one may be switched
+- [COR-MOD-007] These are the stages of a season in which each may be switched:
+
+| Module | On | Off |
+|---|---|---|
+| Signup | with no active season, or in Configuration | the same |
+| Any other | until the season's placements are first confirmed | at any time but Pending completion |
+
+- [COR-MOD-009] The configuration review and the review made before placements are first confirmed shall each show which modules are on and, for each, until when it may be switched on and until when off, in the same words.
+  - [COR-MOD-010] The review made mid-season confirms no module choice, and shall not list them.
+
+### Switching one on
+- [COR-MOD-012] Switching a module off shall keep every setting of it, the channels and roles it names included, and switching it on again shall find them as they stood. Only one never switched on starts from its packaged values.
+- [COR-MOD-013] On switching one on, each channel it kept for a division of the live season, and signup's own, shall be checked:
+  - [COR-MOD-014] one no longer on the server shall be named in the reply, with the command that sets it again;
+  - [COR-MOD-015] one another setting has taken meanwhile shall be cleared from the module and named in the same way; and
+  - [COR-MOD-016] one lacking a permission the bot needs there shall keep the module off, the reply naming each such channel and what it lacks, and saying to give the bot them, delete it, or give it to another setting, and switch the module on again.
+  - [COR-MOD-017] Of two modules that kept one channel, the first switched on again keeps it.
+  - [COR-MOD-018] Where the check cannot be made, the module shall stay off, the member being told to switch it on again.
+- [COR-MOD-019] What a module set on the server, and took off as it was switched off, shall be put back after that check and before the module is saved as on.
+  - [COR-MOD-020] Where that fails part-way, or the module cannot then be saved, the module shall stay off and what was put back be taken back. What Discord will not take back shall be told in the reply and the log channel: what was left, where, and how to put it right.
+
+### While one is off
+- [COR-MOD-021] A module that is off shall produce nothing. The bot shall neither compute, record nor post any of its output, whatever path arrives at it: a timed job, a restart, or a command that amends work arranged while it was on.
+  - [COR-MOD-022] The one exception is the note a module's switch-off posts in place of what it leaves standing, silently and once for a division, where its specification says so.
+  - [COR-MOD-023] Nothing done meanwhile shall be recorded as that module's work, so that switching it on later does not find its work already done.
+- [COR-MOD-024] Switching a module off shall stop its work and no other's. Timed work of a module still on shall go on for every round still to come.
+- [COR-MOD-025] Where another module depends upon it, switching it off shall switch that one off too, and that shall be reported.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
