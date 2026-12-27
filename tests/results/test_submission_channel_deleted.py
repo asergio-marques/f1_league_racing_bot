@@ -830,7 +830,6 @@ async def test_a_resubmission_s_cancel_that_finds_its_channel_gone_has_it_replac
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_staging_stopped_in_the_deleted_channel_does_not_refuse_approve_in_the_fresh_one(
     tmp_path,
 ):
