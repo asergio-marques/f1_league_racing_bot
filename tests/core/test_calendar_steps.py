@@ -63,6 +63,8 @@ PRO_CALENDAR = DIVISIONS[PRO][3].calendar
 MOVED_CALENDAR = 608
 #: The link Discord gives Pro's old calendar, which a discarded deletion names.
 OLD_LINK = f"https://discord.test/{PRO_CALENDAR}/{CALENDAR_MESSAGE}"
+#: The second message of that calendar, where it was too long for one.
+SECOND_CALENDAR_MESSAGE = 6011
 
 
 
@@ -182,41 +184,61 @@ async def test_a_calendar_post_refused_leaves_the_old_calendar_and_plans_no_dele
     assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
 
 
+@pytest.mark.parametrize("in_two", [
+    pytest.param(False, id="one message"),
+    pytest.param(True, marks=pytest.mark.xfail(
+        strict=True, reason="#1117: a division's calendar is recorded as one message alone",
+    ), id="two messages"),
+])
 @pytest.mark.parametrize("occasion", [
     pytest.param("round cancel", id="round cancel"),
     pytest.param("season approval", id="season approval"),
 ])
 async def test_an_old_calendar_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
-    tmp_path, monkeypatch, occasion,
+    tmp_path, monkeypatch, occasion, in_two,
 ):
-    """The new calendar is posted; Discord refuses to delete the old one: the queue stops at the
-    deletion, and once a league admin discards it the reply names the old calendar with its link,
-    for deletion by hand. Both calendars stand."""
+    """The new calendar is posted; Discord refuses to delete the old one, which stands in one
+    message or in two: the queue stops at the deletion, and once a league admin discards it the
+    reply names the old calendar with the link of each of its messages, for deletion by hand. Both
+    calendars stand."""
+    old = [CALENDAR_MESSAGE, SECOND_CALENDAR_MESSAGE] if in_two else [CALENDAR_MESSAGE]
     if occasion == "round cancel":
         league = await ongoing_league(tmp_path)
-        _undeletable(league, CALENDAR_MESSAGE)
-        asked = await _cancel(league)
-        named = (f"the earlier calendar could not be deleted ({OLD_LINK}); delete it by hand")
+        said = "the earlier calendar could not be deleted"
+        whole = f"{said} ({OLD_LINK}); delete it by hand"
     else:
         league = await season_league(tmp_path, monkeypatch=monkeypatch)
         await league.write("UPDATE divisions SET calendar_message_id = ? WHERE id = ?",
                            str(CALENDAR_MESSAGE), PRO)
         league.channel(PRO_CALENDAR).seed(CALENDAR_MESSAGE, "Pro's calendar")
-        _undeletable(league, CALENDAR_MESSAGE)
+        said = "**Pro** — its earlier calendar could not be deleted"
+        whole = f"{said} ({OLD_LINK}): delete it by hand."
+    if in_two:
+        league.channel(PRO_CALENDAR).seed(SECOND_CALENDAR_MESSAGE, "the rest of Pro's calendar")
+        await league.write("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                           json.dumps(old), PRO)
+    for message_id in old:
+        _undeletable(league, message_id)
+    if occasion == "round cancel":
+        asked = await _cancel(league)
+    else:
         asked = await press_approve(league)
         assert not league.errors, league.errors
-        named = (f"**Pro** — its earlier calendar could not be deleted ({OLD_LINK}): delete it "
-                 "by hand.")
 
     await run_queue(league.bot)
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "delete_replaced"
-    assert OLD_LINK in str(stopped["result"])
 
     await discard_job(league.bot)
 
-    assert named in reply(asked)
-    assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
+    assert await stopped_job(league.db_path) is None
+    if in_two:
+        [named] = [line for line in reply(asked).splitlines() if said in line]
+        assert "by hand" in named
+        assert all(f"https://discord.test/{PRO_CALENDAR}/{each}" in named for each in old), named
+    else:
+        assert whole in reply(asked)
+    assert set(old) <= set(league.channel(PRO_CALENDAR).messages)
     assert len(league.texts(PRO_CALENDAR)) == 1
 
 

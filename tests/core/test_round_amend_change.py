@@ -771,27 +771,37 @@ async def test_an_invalidation_notice_whose_record_fails_is_removed_before_it_is
                  [f"**Track:** not set → {SUZUKA}", "**Format:** Mystery → Normal"],
                  id="a mystery round made a Normal round"),
 ])
+@pytest.mark.parametrize("notices", [
+    pytest.param([8004], id="one message"),
+    pytest.param([8004, 8014], marks=pytest.mark.xfail(
+        strict=True, reason="#1117: only one message of a replaced notice is deleted",
+    ), id="two messages"),
+])
 async def test_a_round_amended_again_while_its_invalidation_notice_stands_replaces_the_notice(
-    tmp_path, fields, changes,
+    tmp_path, fields, changes, notices,
 ):
     """Weather on; Pro's round 3 is ninety days out, its forecasts withdrawn by an earlier
-    amendment whose notice (message 8004) still stands, no new forecast being out. It is amended
-    again: from Silverstone to Suzuka, or, having been made a mystery round, which names no
+    amendment whose notice still stands, in one message (8004) or, being too long for one, in two
+    (8004 and 8014), no new forecast being out. It is amended again: from Silverstone to Suzuka, or, having been made a mystery round, which names no
     circuit, to a Normal round at Suzuka. A new notice names this latest change alone, a circuit
-    the round did not have as "not set", and notifies Pro's role again; once it is up the old one
-    is deleted, and the new one is the one recorded."""
+    the round did not have as "not set", and notifies Pro's role again; once it is up every message
+    of the old one is deleted, and the new one is the one recorded."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     if "format" in fields:
         await league.write(
             "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", R3)
     await posted_forecast(league, R3, 4, 8004)
+    if len(notices) > 1:
+        league.channel(PRO_CH.forecast).seed(notices[1], "the rest of the notice")
+        await league.write("UPDATE forecast_messages SET message_ids = ? WHERE round_id = ?",
+                           json.dumps(notices), R3)
     await _amended(league, **fields)
 
     await run_queue(league.bot)
 
     assert await _stopped_at(league) is None
-    [(kind, notice), deleted] = _forecast_events(league)
-    assert kind == "send" and deleted == ("delete", 8004)
+    [(kind, notice), *deleted] = _forecast_events(league)
+    assert kind == "send" and sorted(deleted) == sorted(("delete", each) for each in notices)
     assert league.texts(PRO_CH.forecast) == [
         f"<@&{PRO_ROLE}> " + _invalidation(f"Round 3 ({SUZUKA})", *changes)]
     [sent] = league.channel(PRO_CH.forecast).send.await_args_list
@@ -2186,17 +2196,29 @@ async def test_an_amendment_s_clean_up_whose_delete_is_refused_stops_the_queue(t
     assert row["checkin_cleared"] == 0
 
 
-async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp_path):
+@pytest.mark.parametrize("notice", [
+    pytest.param([CALL_MESSAGES[1]], id="one message"),
+    pytest.param([CALL_MESSAGES[1], 7012], marks=pytest.mark.xfail(
+        strict=True, reason="#1117: a call's last notice is recorded as one message alone",
+    ), id="two messages"),
+])
+async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp_path, notice):
     """Attendance on. Pro's round 3 was raced twenty-three hours and fifty-five minutes ago, its
     call standing (7001 to 7003). It is moved to a day from now; the save stops, and ten minutes
     on, past the check-in's clean-up due a day after the old moment, a league admin discards it.
-    Discord refuses to delete the last notice (7002) and the queue stops there. A league admin
-    discards that too: the reply, still within Discord's fourteen minutes, names the last notice
-    by its link, for the admin to open and delete by hand, not by a bare message id."""
+    Discord refuses to delete the last notice, which stands in one message (7002) or in two (7002
+    and 7012), and the queue stops there. A league admin discards that too: the reply, still within
+    Discord's fourteen minutes, names each message of the last notice by its link, for the admin to
+    open and delete by hand, not by a bare message id."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     await _place_r3(league, hours=-23, minutes=-55)
-    league.undeletable.add(CALL_MESSAGES[1])
+    if len(notice) > 1:
+        league.channel(PRO_CH.checkin).seed(notice[1], "the rest of the last notice")
+        await league.write(
+            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ? WHERE round_id = ?",
+            json.dumps(notice), R3)
+    league.undeletable.update(notice)
     press = await _amended(league, scheduled_at=_at(league, days=1))
     with _renumbering_fails():
         await run_queue(league.bot)
@@ -2205,12 +2227,18 @@ async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp
         await discard_job(league.bot)
     assert await _stopped_at(league) == "delete_message"
 
-    await discard_job(league.bot)
+    while await _stopped_at(league) == "delete_message":
+        await discard_job(league.bot)
+    assert await _stopped_at(league) is None
 
     told = _outcome(press)
-    named = ("could not be deleted a day after the round, and a league admin discarded it; "
-             f"delete it by hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})")
-    assert named in told, told
+    if len(notice) == 1:
+        named = ("could not be deleted a day after the round, and a league admin discarded it; "
+                 f"delete it by hand (https://discord.test/{PRO_CH.checkin}/{notice[0]})")
+        assert named in told, told
+    for each in notice:
+        assert any(f"https://discord.test/{PRO_CH.checkin}/{each}" in line and "by hand" in line
+                   for line in told.splitlines()), told
 
 
 async def test_the_clean_ups_that_fell_due_while_the_save_stood_stopped_are_run_once_it_is_discarded(
