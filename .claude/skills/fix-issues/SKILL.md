@@ -90,8 +90,10 @@ disagreement as a question for you to put to them.
 
 The report must carry `fix-issue` Phase 3's first six items in full: the root cause in terms of
 what a league sees, the change file by file, the named test that fails before and passes after,
-the commit points, the documents owed, and the proposed branch name. Anything less goes back to the
-agent before it reaches the user. Items 7 and 8 come from the check in Stage 2, not from the agent.
+the commit points, the documents owed, and the proposed branch name. It also lists the spec rules the
+plan touches, by number, each followed, changed or missing, as item 7 has it: the check in Stage 2
+completes that list, and a plan on the light path has no check. Anything less goes back to the agent
+before it reaches the user. The rest of item 7, and item 8, come from the check, not from the agent.
 
 An agent that finds the defect does not reproduce returns that finding and its evidence instead of a
 plan. That is a success, not a failure.

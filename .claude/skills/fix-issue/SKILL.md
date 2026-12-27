@@ -100,7 +100,10 @@ Draft the plan. It must carry:
    guide — or a stated "none, this restores documented behaviour".
 6. **The branch name you propose**, prefixed by what the change is: `fix/`, `hotfix/`,
    `feature/` or `docs/`, matching the convention already on the remote.
-7. **The spec rules it follows, and what a league will see**, from the check below.
+7. **The spec rules it touches, by number, and what a league will see.** Mark each rule **followed**,
+   **changed** or **missing**, where no rule covers what the plan does, and name the issue that
+   settles any disagreement with the bot. A plan that touches no rule says so. The check below
+   completes the list; on the light path, where it does not run, the list is yours to get right.
 8. **Architecture and design**, from the check below: the rules the fix touches, the listed
    breaches it removes, with their ratchet lines deleted in the same commit, that it adds none, and
    the changes each touched module's design file needs, or that the module has none yet.
@@ -115,19 +118,21 @@ the log channel applies the core specification's rule. A new or reworded rule, a
 schema change still does not qualify. Say so in the plan, and the user chooses the path at Gate 1.
 On the light path:
 
-- no check runs: items 7 and 8 say "none: the change is mechanical", or for a decided rule, item 7
-  names the rule applied and where it is written; the architecture's rules are held by the tests
+- no check runs. Item 7 names by number every rule the changed code carries out, each of them
+  followed, or says that it touches none; a rule changed or missing takes the plan off the light
+  path. Item 8 says "none: the change is mechanical", the architecture's rules being held by the tests
   that run with the suite;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
   beside other sessions" gives it, and mypy;
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
-  plan, and what it finds is fixed, each in a commit of its own;
+  plan, and what it finds is fixed, each in a commit of its own. Tell it that this is the light path,
+  and give it item 7: with no product owner here, it checks the finished work against each rule listed;
 - then Phase 6 and Phase 7, as for any issue.
 
 **A plan may split between the two paths.** Where only some commit points apply a decided rule, the
 plan marks them, and the user may choose at Gate 1 to build those by hand, with one independent
-review, and the rest through the workflow. Name them in `handBuilt` on every stage: the build
+review as on the light path, and the rest through the workflow. Name them in `handBuilt` on every stage: the build
 treats them as done rather than missing, and its reviewers leave their commits to that review.
 Where they depend on nothing the workflow builds, build them first, and record `base` after them;
 otherwise build them after Gate 3, before close-out.
@@ -176,9 +181,11 @@ Settle what it returns before the user sees the plan:
   full. **A plan is re-checked once at most.** Where a second amendment would need a third check,
   the plan is still moving: ask the user instead whether to narrow the scope to the issue as filed,
   and check once more only on their word.
-- **`specRulesToSettle`** lists every spec rule the plan would change, or that is unclear or at odds
-  with the code. Each must reach the user as a question: where the product owner framed none for
-  one, frame it yourself from the entry.
+- **`specRulesToSettle`** lists every spec rule the plan would change, or that is missing, unclear, or
+  at odds with the code with no open issue to settle it. Each must reach the user as a question: where
+  the product owner framed none for one, frame it yourself from the entry. The one exception is a rule
+  whose note quotes what the owner already decided in the issue: it goes into item 7 with the quote,
+  for the user to see at Gate 1.
 - **`citations`**, the rules the product owner cited rather than ask, go into item 7, so that the
   user sees each one and can overrule it.
 - **`assumed`** are reversible calls (wording, a log line's form, naming) the checkers took on

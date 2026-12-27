@@ -182,7 +182,9 @@ plan carries:
 7. **The documents owed.** These are the design file and any docstrings the inventory found
    wrong. A file's module is the folder it sits in, so nothing records it apart; a file
    outside `src/leaguebot/` is gated as `UNASSIGNED` and fails CI.
-8. **The branch name**, following `fix-issue`'s convention.
+8. **The spec rules the corrected code carries out**, by number. Each is followed: a pass changes none
+   and adds none.
+9. **The branch name**, following `fix-issue`'s convention.
 
 ## Phase 6 — Claim the issue
 
