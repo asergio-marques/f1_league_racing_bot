@@ -1244,8 +1244,8 @@ def _day(value: int = 5):
 
 
 #: Every refusal `/signup channel` makes, the fixed-configuration refusal it shares with the
-#: signup settings commands, and the slot commands' own once signups have opened: the command's body, its arguments, the setup, the command
-#: as the line names it, and a fragment of the reply.
+#: signup settings commands, and the slot commands' own once signups have opened: the command's
+#: body, its arguments, the setup, the command as the line names it, and a fragment of the reply.
 SIGNUP_CHANNEL_REFUSALS = [
     pytest.param("signup_channel", lambda: (_channel(),), "unconfigured", "/signup channel",
                  "not configured", id="signup-channel-not-configured"),
