@@ -9,7 +9,7 @@ import json as _json
 import logging
 import sqlite3
 from datetime import datetime
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -462,9 +462,11 @@ def _build_announcement_message(
 
 
 async def _record_announcement_on(
-    db: aiosqlite.Connection, table: str, record_id: int, message_id: int, channel_id: int | None
+    db: aiosqlite.Connection, table: str, record_id: int, message_id: int, channel_id: int | None,
+    *, later_ids: Sequence[int] = (),
 ) -> None:
-    """Record which message carries a verdict on *db*; commits nothing, swallows nothing.
+    """Record which messages carry a verdict on *db*; commits nothing, swallows nothing.
+    *message_id* is the first of them and *later_ids* the rest, in order.
 
     Written for a job's ``record``, which saves it with the job's done mark, so that where a
     verdict went is never lost to a stop between the post and the mark (#189). *table* is ``penalty_records`` or ``appeal_records``, written as a literal.
@@ -472,7 +474,7 @@ async def _record_announcement_on(
     await db.execute(
         f"UPDATE {table} SET announcement_message_id = ?, "  # noqa: S608 — literal table
         "announcement_message_ids = ?, announcement_channel_id = ? WHERE id = ?",
-        (str(message_id), _json.dumps([message_id]),
+        (str(message_id), _json.dumps([message_id, *later_ids]),
          str(channel_id) if channel_id is not None else None, record_id),
     )
 
@@ -547,18 +549,18 @@ def _refused_stop(
         f"{what} could not be posted: {refused.cause}"
     ).carrying(with_host_remedy_lines(refused.lines, put_right))
     setattr(stop, FALLBACK_ATTRIBUTE, _fallback_lines(
-        SentVerdict(None, refused.fault, refused.lines), division_name, round_number, put_right,
+        SentVerdict([], refused.fault, refused.lines), division_name, round_number, put_right,
     ))
     return stop
 
 
 class SentVerdict(NamedTuple):
-    """What :func:`_send_verdict` sent: the *message*, the *fault* that kept the verdict's
+    """What :func:`_send_verdict` sent: the *messages* in order, the *fault* that kept the verdict's
     picture from posting where it went out as text in its place (``None`` otherwise), and the
     *lines* its picture was drawn with, the render's notices and the fault of a picture drawn
-    not at all, for the job to write to the log."""
+    not at all, for the job to write to the log. *messages* is empty where nothing was sent."""
 
-    message: "object | None"
+    messages: "list[discord.Message]"
     fault: str | None = None
     lines: tuple[str, ...] = ()
 
@@ -588,11 +590,11 @@ def _fallback_lines(
 
 
 class AnnouncedVerdict(NamedTuple):
-    """What :func:`announce_verdict` posted: the message's id and its channel's, which the job's
-    record saves, and *fallback*, the line the job writes to the log where the verdict's picture
+    """What :func:`announce_verdict` posted: the id of every message, in order, and its channel's,
+    which the job's record saves, and *fallback*, the line the job writes to the log where the verdict's picture
     went out as text (``None`` where it did not; [RES-VER-021])."""
 
-    message_id: int
+    message_ids: list[int]
     channel_id: int
     fallback: "Callable[[str, str], tuple[str, ...]] | None" = None
 
@@ -624,7 +626,7 @@ async def _send_verdict(
     *as_text* posts the text where the toggle allows a graphic: a job's retry, the picture
     being attempted on the first try alone (Constitution XIV rule 8, #439).
 
-    Returns the message it sent, so the caller can record which message carries this verdict
+    Returns the messages it sent, the text divided where it is too long for one, so the caller can record which message carries this verdict
     (#189), with the fault of a picture that fell back to text, for the job to say so in the log
     [RES-VER-021]. Without that the bot
     held nothing by which to find an announcement again, and an amendment left a decision standing
@@ -672,13 +674,13 @@ async def _send_verdict(
     if attachment is not None:
         try:
             try:
-                [message] = await send_notice(
+                messages = await send_notice(
                     target_channel, f"<@{driver_discord_id}>", mentions=_VERDICT_MENTIONS,
                     file=attachment,
                 )
             except discord.HTTPException as refused:
                 raise VerdictRefused(refused, lines) from refused
-            return SentVerdict(message, None, lines)
+            return SentVerdict(messages, None, lines)
         finally:
             if drawing is not None:  # a picture is drawn only through it
                 drawing.discard_attachment(attachment)
@@ -695,10 +697,10 @@ async def _send_verdict(
         driver_display_name=driver_display_name,
     )
     try:
-        message = (await send_notice(target_channel, content, mentions=_VERDICT_MENTIONS))[-1]
+        messages = await send_notice(target_channel, content, mentions=_VERDICT_MENTIONS)
     except discord.HTTPException as refused:
         raise VerdictRefused(refused, lines, fault) from refused
-    return SentVerdict(message, fault, lines)
+    return SentVerdict(messages, fault, lines)
 
 
 async def announce_sanction(
@@ -810,7 +812,8 @@ async def announce_verdict(
     heading is the round's `announce_heading` job and not this one's. *as_text* leaves the
     picture out, as a retry does (Constitution XIV, rule 8).
 
-    Gives the message's id and its channel's, which the job's record saves with the verdict, and
+    Gives the id of every message of the verdict and its channel's, which the job's record saves
+    with the verdict, and
     the lines the job writes to the log, given the member and the change it ran for: what the
     picture was drawn with and, where it fell back to text, why. *drawing* is the image module's.
     """
@@ -884,13 +887,13 @@ async def announce_verdict(
         ) from refused.cause
     except discord.HTTPException as exc:
         raise StepFailedOnDiscord(f"the verdict could not be posted: {exc}") from exc
-    if sent.message is None:
+    if not sent.messages:
         raise StepFailedOnDiscord("the verdict could not be posted")
     fallback = _fallback_lines(
         sent, ctx["division_name"], result_ctx["round_number"],
         _verdict_put_right,
     )
-    return AnnouncedVerdict(int(getattr(sent.message, "id")), int(channel.id), fallback)
+    return AnnouncedVerdict([each.id for each in sent.messages], int(channel.id), fallback)
 
 
 def _parse_chunk_ids(raw):

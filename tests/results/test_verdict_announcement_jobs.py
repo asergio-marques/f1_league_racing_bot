@@ -428,8 +428,6 @@ def _long_verdict() -> StagedPenalty:
     )
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a long verdict is one message, which Discord would refuse")
 async def test_a_text_verdict_too_long_for_one_message_records_every_message(tmp_path):
     """Alex approves five seconds for Liam in round 3 with a justification of 60 sentences, some
     3,000 characters. The verdict is posted as several messages, the driver named on the first and
@@ -453,8 +451,6 @@ async def test_a_text_verdict_too_long_for_one_message_records_every_message(tmp
     )) == posted
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a long verdict is one message, which Discord would refuse")
 async def test_a_long_text_verdict_refused_part_way_stands_once_after_a_retry(tmp_path):
     """Alex approves five seconds for Liam in round 3 with a justification of some 3,000
     characters. Discord takes the heading and the verdict's first message, refuses its second and
