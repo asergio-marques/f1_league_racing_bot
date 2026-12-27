@@ -183,11 +183,11 @@ class LineupPoster:
         its lineup at all, the text embed is the lineup.
 
         Either way the lineup is posted before the message it replaces is deleted, by a job after
-        it (Constitution XIV rule 8; [IMG-PST-003]):
+        it (Constitution XIV rule 8; [COR-QUE-078]):
         this method deletes nothing and saves nothing, and a refusal raises
         `StepFailedOnDiscord` for the queue to stop on. A picture Discord refuses stands aside, so
         the text is posted in the same try, carrying Discord's reason as its problem for the job's
-        line [IMG-LIN-035]; only a refused text post stops the lane.
+        line [COR-LIN-016]; only a refused text post stops the lane.
         """
         async with get_connection(self._db_path) as db:
             cur = await db.execute(

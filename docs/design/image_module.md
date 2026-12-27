@@ -291,7 +291,7 @@ step asks the hook for the jobs that post the standing pictures again and asks t
 core's own, rather than carrying them as steps of the setting, whose steps after the save end on a
 fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
-again.", as the image specification asks [IMG-CAL-025]; a redraw
+again.", as the image specification asks [COR-CAL-013]; a redraw
 of check-in pictures alone adds nothing. Only a value that changes is planned.
 
 The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is

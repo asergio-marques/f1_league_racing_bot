@@ -537,6 +537,8 @@
   - [RES-OUT-048] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
 - [RES-OUT-049] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
 - [RES-OUT-050] The standings of each division told shall be posted again, as set out under Standings.
+- [RES-OUT-051] The results and the standings of a round shall be posted apart, a failure of one not keeping back the other.
+- [RES-OUT-052] A table or the standings posted as text because Discord refused their picture shall be recorded in the log channel, with Discord's reason and with the command that posts the picture.
 
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
@@ -731,6 +733,18 @@
   - [RES-VER-019] One left standing shall be named as still standing, rather than a clean replacement being claimed.
 - [RES-VER-020] Switching the module off once a season's placements are confirmed removes the season's verdicts, as set out under Switching off.
 
+### A verdict posted as text
+- [RES-VER-021] A verdict posted as text for want of its picture shall be recorded in the log channel, naming the season, the division, the round, the session and the driver, with what puts it right:
+  - [RES-VER-022] for a penalty or a correction, to correct the verdict template and, once the round is final, amend the round to announce it again; and
+  - [RES-VER-023] for an attendance sanction, that no command posts it again and the text stands.
+
+### The heading
+- [RES-VER-024] A heading over attendance sanctions alone shall not be posted where the attendance module is switched off before they are.
+- [RES-VER-025] A heading stands over nothing where a league admin discards every verdict beneath it.
+- [RES-VER-026] An attendance sanction brought about outside a review or an amendment, by "attendance sync", by a change of the attendance penalties or by one of the season's points, goes beneath the heading of its round where that is the last standing in the channel, and beneath one of its own otherwise.
+  - [RES-VER-027] Which is the last shall be told from what the bot has posted, and not from the channel.
+- [RES-VER-028] A heading shall not say that its verdicts are posted again, nor be edited.
+
 ## Amending a round
 - [RES-AMD-001] "results rounds amend" shall open an amendment of a round already final. It is a league admin's, since it overwrites the results the league raced with, and nothing puts them back.
 - [RES-AMD-002] An amendment replays the round's life in three stages, so that a corrected round cannot be told from one entered correctly the first time:
@@ -920,6 +934,8 @@
 - [RES-STA-072] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
   - [RES-STA-073] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
   - [RES-STA-074] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
+- [RES-STA-075] The standings of a cancelled round shall not be posted.
+- [RES-STA-076] As pictures, the message of each of the two standings shall be kept, replaced and deleted on its own.
 
 ## What is recorded
 - [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel, as the core specification's "The record of what changed" has it.

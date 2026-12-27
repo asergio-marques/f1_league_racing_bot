@@ -1013,7 +1013,7 @@ async def test_a_review_s_sanction_whose_role_change_discord_refuses_stops_the_q
 
 
 # ---------------------------------------------------------------------------
-# A verdict whose picture fails says why in the log channel [IMG-VER-017]
+# A verdict whose picture fails says why in the log channel [RES-VER-021]
 # ---------------------------------------------------------------------------
 
 

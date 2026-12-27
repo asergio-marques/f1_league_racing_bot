@@ -1334,7 +1334,7 @@ ROUND_4_HEADING = "**Season 1 Pro Round 4**"
 
 
 async def test_each_round_s_verdicts_are_announced_again_under_one_heading_of_its_own(tmp_path):
-    """[IMG-BAN-008, IMG-BAN-005]: one heading is posted for each approval, naming its round, and a
+    """[RES-VER-009, RES-VER-007]: one heading is posted for each approval, naming its round, and a
     batch of verdicts is headed however the league is configured. In the rebuild, round 3's
     reports and its upheld correction sit under one heading for round 3, and round 4's report
     under one for round 4. The headings the rebuild posts are new, so the take-down of the
@@ -1582,7 +1582,7 @@ async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
 
 
 async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
-    """[RES-AMD-084, IMG-BAN-013]. A sanction card goes beneath the
+    """[RES-AMD-084]. A sanction card goes beneath the
     banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is
     amended in a division already at round 5, whose report for Marco stands under round 5's old
     banner. The rebuild carries the totals to round 5, where Marco is over a threshold. It announces
@@ -1623,7 +1623,7 @@ FIFTH_CARD = 8986
 async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_raises_its_own(
     tmp_path,
 ):
-    """[IMG-BAN-013]: after an amendment, a sanction card falling due at a round the
+    """[RES-AMD-084]: after an amendment, a sanction card falling due at a round the
     rebuild posted no banner for raises one of its own, so that it never reads as belonging to an
     earlier round. Round 3 is amended, its reports (Liam's and Marco's) announced again under a new
     round 3 heading. Round 5 is the division's latest round, with no verdict of its own: its old

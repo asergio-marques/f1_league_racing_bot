@@ -258,7 +258,7 @@ async def test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_chann
     command, as every entry does, then the lineup and the division and the notices grouped by kind,
     and never to the lineup channel (Constitution XIV.4, "reported in one message"; Constitution V).
     The same grouped notices come back for the command's reply.
-    It hands back the link to that message, for the command's reply to point to [IMG-LIN-028];
+    It hands back the link to that message, for the command's reply to point to [COR-LIN-020];
     where the log channel would not take it, and no message was posted, it hands back
     no link."""
     _portraits_spied(monkeypatch)

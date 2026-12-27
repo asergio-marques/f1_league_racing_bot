@@ -189,7 +189,7 @@ async def test_a_stop_part_way_through_the_reposts_finishes_them_and_announces_e
 async def test_a_penalty_approval_posts_one_banner_across_its_verdicts_and_its_sanctions(
     tmp_path,
 ):
-    """[IMG-BAN-008]: one heading per approval, heading the attendance
+    """[RES-VER-009]: one heading per approval, heading the attendance
     sanctions as it heads the verdicts. Each later job reads the heading back from its row, so a
     restart between two verdicts posts no second one."""
     league = await review_league(tmp_path, attendance=True)
@@ -270,7 +270,7 @@ async def test_a_restart_between_two_sanctions_applies_each_once(tmp_path):
 
 
 async def test_an_approval_announcing_no_verdict_posts_no_heading(tmp_path):
-    """[IMG-BAN-009]: a heading is posted only where a verdict follows it."""
+    """[RES-VER-009]: a heading is posted only where a verdict follows it."""
     league = await review_league(tmp_path)
     await _approve(league, staged=[], pardons=[pardon()])
     await run_queue(league.bot)

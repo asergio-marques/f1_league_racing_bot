@@ -727,7 +727,7 @@ mode has changed, posting the signup information in the new signup channel where
 or carrying the closed notice to it where signups are closed) is work nothing later depends on. The
 redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
 and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
-and the image specification's [IMG-PST-006, IMG-CAL-021, IMG-CHK-014]. Work the save waits
+and the image specification's [COR-CAL-012, ATT-CAL-071]. Work the save waits
 on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a

@@ -411,6 +411,7 @@
 - [COR-QUE-082] Where a command makes a change of its own and then asks for such a post, its reply shall say what the command did, and the post shall follow on the queue.
 - [COR-QUE-083] A post a league admin discards shall leave the message it would have replaced standing, and a deletion discarded shall leave both, each earlier message named for deletion by hand.
 - [COR-QUE-084] A message the bot would delete that was already deleted by hand shall be left gone. One it would edit and finds gone is recorded in the log channel, or posted again where the bot keeps it up to date.
+- [COR-QUE-085] Where one command or button has several pictures drawn in turn, a notice that they are being drawn shall be posted before the first and deleted after the last. It stands where the person waiting is, and never where the pictures go: in the interaction channel for a command, and in the round's submission channel for a button of the results flow.
 
 ## Modules
 - [COR-MOD-001] Five modules shall be available: signup, results and standings, attendance, weather, and image generation.
@@ -676,57 +677,58 @@
   - [COR-REV-027] A round whose moment has passed shall not also be named for the module's moments it missed, nor any earlier round for either.
 - [COR-REV-028] The review shall name every fault for which its confirmation would be refused [COR-CNF-002].
   - [COR-REV-029] Each is told privately to the reviewer, the unsettled signups being shown in public as well.
+  - [COR-REV-030] A picture that would not draw is told with what puts it right [IMG-PST-014], and that the review is then to be run again.
 
 ### The placements review, mid-season
-- [COR-REV-030] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
-  - [COR-REV-031] Every division's lineup shall be shown the same way: all drawn, where lineups are posted as pictures, each under a heading naming its division, and all as text where they are not.
-  - [COR-REV-032] One that will not draw shall be shown as text and its fault named, and the question asked all the same [COR-CNF-027].
-  - [COR-REV-033] A cancelled division shall not be shown.
-  - [COR-REV-034] Where no placement is there to confirm it shall say so, and still ask the question where nothing stands in its way, confirming then returning the season to Ongoing.
-- [COR-REV-035] It shall show none of the season's configuration, no calendar and no module.
-- [COR-REV-036] Its question shall be withheld where anything of [COR-CNF-014] fails, each fault being told privately to the reviewer.
+- [COR-REV-031] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
+  - [COR-REV-032] Every division's lineup shall be shown the same way: all drawn, where lineups are posted as pictures, each under a heading naming its division, and all as text where they are not.
+  - [COR-REV-033] One that will not draw shall be shown as text and its fault named, and the question asked all the same [COR-CNF-027].
+  - [COR-REV-034] A cancelled division shall not be shown.
+  - [COR-REV-035] Where no placement is there to confirm it shall say so, and still ask the question where nothing stands in its way, confirming then returning the season to Ongoing.
+- [COR-REV-036] It shall show none of the season's configuration, no calendar and no module.
+- [COR-REV-037] Its question shall be withheld where anything of [COR-CNF-014] fails, each fault being told privately to the reviewer.
 
 ### The question
-- [COR-REV-037] The question shall be a message of its own, naming the member who ran the review and who may answer it.
-  - [COR-REV-038] It is public, so that a reviewer who may not confirm can put it to a member who may.
-- [COR-REV-039] It shall be withheld altogether where the review found anything that would prevent the confirmation.
-  - [COR-REV-040] A review whose question is withheld does not expire, and its report stays in the channel.
-- [COR-REV-041] Its button shall be pressed only by the member who ran the review or by a league admin. A press by any other shall be refused, saying who may confirm.
-- [COR-REV-042] It shall carry no other action. The season is amended by the commands that amend it, and reviewed again.
-- [COR-REV-043] It shall stand for five minutes from its posting, whatever is pressed meanwhile.
-- [COR-REV-044] What this section says of the button holds for both reviews alike.
+- [COR-REV-038] The question shall be a message of its own, naming the member who ran the review and who may answer it.
+  - [COR-REV-039] It is public, so that a reviewer who may not confirm can put it to a member who may.
+- [COR-REV-040] It shall be withheld altogether where the review found anything that would prevent the confirmation.
+  - [COR-REV-041] A review whose question is withheld does not expire, and its report stays in the channel.
+- [COR-REV-042] Its button shall be pressed only by the member who ran the review or by a league admin. A press by any other shall be refused, saying who may confirm.
+- [COR-REV-043] It shall carry no other action. The season is amended by the commands that amend it, and reviewed again.
+- [COR-REV-044] It shall stand for five minutes from its posting, whatever is pressed meanwhile.
+- [COR-REV-045] What this section says of the button holds for both reviews alike.
 
 ### A press
-- [COR-REV-045] A press shall be answered at once, privately, Discord showing it as in progress. The refusal, the question of [COR-SAV-026] or the acknowledgement then takes its place.
-- [COR-REV-046] It shall be judged in this order:
-  - [COR-REV-047] who is pressing;
-  - [COR-REV-048] whether the review still stands: one whose five minutes have passed, or that is being taken down, is refused, saying to run it again;
-  - [COR-REV-049] whether another press is being worked;
-  - [COR-REV-050] whether a confirmation of the same season is in hand, waiting, being carried out or stopped, from this review or another;
-  - [COR-REV-051] whether the season has changed [COR-REV-069]; and
-  - [COR-REV-052] what the confirmation requires.
-- [COR-REV-053] A press refused shall confirm nothing and be recorded, even while the queue is stopped.
-- [COR-REV-054] A press that is refused, that is abandoned at the question of [COR-SAV-026], or that fails shall leave the review standing, to be pressed again until its five minutes pass, save as [COR-REV-059] has it.
-- [COR-REV-055] While a press is being worked the review shall not expire. Where its five minutes pass meanwhile, it expires once the press has ended, unless the press confirmed it.
+- [COR-REV-046] A press shall be answered at once, privately, Discord showing it as in progress. The refusal, the question of [COR-SAV-026] or the acknowledgement then takes its place.
+- [COR-REV-047] It shall be judged in this order:
+  - [COR-REV-048] who is pressing;
+  - [COR-REV-049] whether the review still stands: one whose five minutes have passed, or that is being taken down, is refused, saying to run it again;
+  - [COR-REV-050] whether another press is being worked;
+  - [COR-REV-051] whether a confirmation of the same season is in hand, waiting, being carried out or stopped, from this review or another;
+  - [COR-REV-052] whether the season has changed [COR-REV-070]; and
+  - [COR-REV-053] what the confirmation requires.
+- [COR-REV-054] A press refused shall confirm nothing and be recorded, even while the queue is stopped.
+- [COR-REV-055] A press that is refused, that is abandoned at the question of [COR-SAV-026], or that fails shall leave the review standing, to be pressed again until its five minutes pass, save as [COR-REV-060] has it.
+- [COR-REV-056] While a press is being worked the review shall not expire. Where its five minutes pass meanwhile, it expires once the press has ended, unless the press confirmed it.
 
 ### When it comes down
-- [COR-REV-056] A review shall be deleted, its question and every message of its report alike:
-  - [COR-REV-057] once the queue has accepted the request for the confirmation, whatever then becomes of it;
-  - [COR-REV-058] once its five minutes have passed; or
-  - [COR-REV-059] where the season has changed, by the end of a press.
-    - [COR-REV-060] A press refused before the season is compared leaves it as it was.
-- [COR-REV-061] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed shall not be said to have expired.
-- [COR-REV-062] One standing when the bot stops shall be taken down as expired when it next starts.
-- [COR-REV-063] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
-- [COR-REV-064] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
-- [COR-REV-065] The job that forgets a review taken down may not be discarded [COR-QUE-068].
+- [COR-REV-057] A review shall be deleted, its question and every message of its report alike:
+  - [COR-REV-058] once the queue has accepted the request for the confirmation, whatever then becomes of it;
+  - [COR-REV-059] once its five minutes have passed; or
+  - [COR-REV-060] where the season has changed, by the end of a press.
+    - [COR-REV-061] A press refused before the season is compared leaves it as it was.
+- [COR-REV-062] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed shall not be said to have expired.
+- [COR-REV-063] One standing when the bot stops shall be taken down as expired when it next starts.
+- [COR-REV-064] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
+- [COR-REV-065] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
+- [COR-REV-066] The job that forgets a review taken down may not be discarded [COR-QUE-068].
 
 ### The evidence it is confirmed upon
-- [COR-REV-066] The review shall record the state of the season as its report is computed, when the command is given and not when the queue reaches it.
-- [COR-REV-067] The state is the whole of what the report describes: the season and its stage, its divisions, rounds, teams, seats and seated drivers, its unsettled signups, its channels, the modules that are on, whether it runs in test mode, the league's base role and driver role, the team list and each team's role, its points configurations, the configuration of each module, and the template and artwork files its pictures are drawn from.
-  - [COR-REV-068] A portrait the bot obtained itself is no change.
-- [COR-REV-069] The button shall refuse where that state has changed since, and so shall the confirmation when it is carried out. Either shall name the parts that changed, and confirm nothing. The report read is the report confirmed.
-  - [COR-REV-070] A state that cannot be read counts as changed.
+- [COR-REV-067] The review shall record the state of the season as its report is computed, when the command is given and not when the queue reaches it.
+- [COR-REV-068] The state is the whole of what the report describes: the season and its stage, its divisions, rounds, teams, seats and seated drivers, its unsettled signups, its channels, the modules that are on, whether it runs in test mode, the league's base role and driver role, the team list and each team's role, its points configurations, the configuration of each module, and the template and artwork files its pictures are drawn from.
+  - [COR-REV-069] A portrait the bot obtained itself is no change.
+- [COR-REV-070] The button shall refuse where that state has changed since, and so shall the confirmation when it is carried out. Either shall name the parts that changed, and confirm nothing. The report read is the report confirmed.
+  - [COR-REV-071] A state that cannot be read counts as changed.
 
 ## Confirming placements
 - [COR-CNF-001] Placements shall be confirmed by the button of the placements review and by no other means. No command shall confirm them.
@@ -1247,7 +1249,9 @@
 - [COR-LIN-019] It shall be refused while no season is being raced, Pending completion apart.
 - [COR-LIN-020] It shows them to the member alone, or to the channel where its "public" option says so. A refusal, and what a picture was drawn without, are told to the member alone whatever it says.
 - [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division. Where one cannot be drawn none shall be shown, and that division named.
-- [COR-LIN-022] As text it gives each division's teams, and under each its seats by number with the driver's display name, or "(empty)". Of the Reserve team it gives the seats taken alone.
+- [COR-LIN-022] Where the reply was to be public, its acknowledgement in the channel is deleted before the refusal. Where Discord refuses that, the channel is shown "The lineup could not be shown" and nothing of the problem.
+- [COR-LIN-023] Where Discord refuses a later message of several, those sent stay and the member alone is told.
+- [COR-LIN-024] As text it gives each division's teams, and under each its seats by number with the driver's display name, or "(empty)". Of the Reserve team it gives the seats taken alone.
 
 ## Drivers
 - [COR-DRV-001] A driver profile shall be held for the server, not for a season, and belong to one person. A person shall hold at most one.
@@ -1324,33 +1328,34 @@
   - [COR-PLC-012] The team shall have a seat free. The Reserve team always has one, save as [COR-TEA-051] has it.
 - [COR-PLC-013] A committed driver may be given a further seat, in a division where they hold none, in any of the three ongoing states. It is committed at once: the roles of the division and the team are granted and the division's lineup posted, nothing being taken.
 - [COR-PLC-014] One that would carry a division past what its lineup, its attendance sheet or its standings can draw shall be refused, while that output is on and its template can be used. Once placements have been first confirmed it goes through with a warning [COR-CNF-027].
+  - [COR-PLC-015] A seat in the Reserve team is measured against the lineup's places for reserves, and one in any other team against the rows of the attendance sheet and of the drivers' standings.
 
 ### Placing many
-- [COR-PLC-015] "driver assign-bulk", a league manager's, shall place drivers from a pasted list, one to a line, as the driver's mention, the division and the team. Every line is judged as a single placement is, and where any is refused none is placed.
-  - [COR-PLC-016] A past account stands for its driver's current one, and only the current one need be on the server.
-  - [COR-PLC-017] A line is judged against the lines before it as well: a driver twice in one division, more drivers than a team has seats, and more than a template can draw have the later lines refused.
-  - [COR-PLC-018] The list is judged in three passes, each naming every line it refuses with its number and the reason: the lines that cannot be read; the drivers, divisions and teams not found; and then the seats, the states and the rest.
-  - [COR-PLC-019] Once the lines are read, the whole list is refused once, naming no line, where the season is in no stage drivers are placed in.
-  - [COR-PLC-020] The reply gives how many were placed and how many of them were committed at once.
-  - [COR-PLC-021] The roles of those are granted one job to a driver, and the lineup of each division they touch posted once.
+- [COR-PLC-016] "driver assign-bulk", a league manager's, shall place drivers from a pasted list, one to a line, as the driver's mention, the division and the team. Every line is judged as a single placement is, and where any is refused none is placed.
+  - [COR-PLC-017] A past account stands for its driver's current one, and only the current one need be on the server.
+  - [COR-PLC-018] A line is judged against the lines before it as well: a driver twice in one division, more drivers than a team has seats, and more than a template can draw have the later lines refused.
+  - [COR-PLC-019] The list is judged in three passes, each naming every line it refuses with its number and the reason: the lines that cannot be read; the drivers, divisions and teams not found; and then the seats, the states and the rest.
+  - [COR-PLC-020] Once the lines are read, the whole list is refused once, naming no line, where the season is in no stage drivers are placed in.
+  - [COR-PLC-021] The reply gives how many were placed and how many of them were committed at once.
+  - [COR-PLC-022] The roles of those are granted one job to a driver, and the lineup of each division they touch posted once.
 
 ### Taking one out
-- [COR-PLC-022] "driver unassign", a league manager's, shall remove a driver from a division, in Placements or, for a placement not yet committed, in Ongoing, placements.
-  - [COR-PLC-023] One with no other placement returns to Unassigned or, with the signup module off, to Not Signed Up.
-- [COR-PLC-024] "driver reject", a league manager's, shall turn down a driver who is Unassigned, in Placements or in Ongoing, placements. They return to Not Signed Up and lose the driver role.
-  - [COR-PLC-025] With the signup module off it turns down one who holds only uncommitted placements, removing them. No role is taken, none having been granted.
-- [COR-PLC-026] "driver move", a league manager's, shall move a committed driver from their seat in one division to a team of the same division or another, while the season is being raced.
-  - [COR-PLC-027] It shall be refused where they already hold a seat in the division moved into, and for the team they already sit in.
-  - [COR-PLC-028] The team shall have a seat free, as [COR-PLC-012] has it.
-  - [COR-PLC-029] It is one change. The roles of the seat left are taken where no other seat of theirs maps to them, those of the seat taken granted, and the lineup of each division it touches posted once.
-  - [COR-PLC-030] Points scored in a division stay there when a driver leaves it.
-- [COR-PLC-031] "driver release", a league manager's, shall release a committed driver from one division, while they keep every other seat, while the season is being raced.
-  - [COR-PLC-032] It shall be refused for their only committed seat. Sacking or moving applies there.
-  - [COR-PLC-033] The division's role is taken, and the team's where no other seat of theirs maps to it. The division's lineup is posted again.
-- [COR-PLC-034] "driver sack", a league admin's, shall sack a committed driver while the season is being raced: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
-  - [COR-PLC-035] One who is not committed shall not be sacked: they are unassigned or turned down.
-- [COR-PLC-036] None of these commands tells the driver anything.
-- [COR-PLC-037] A driver no longer on the server is passed over as roles are given or taken.
+- [COR-PLC-023] "driver unassign", a league manager's, shall remove a driver from a division, in Placements or, for a placement not yet committed, in Ongoing, placements.
+  - [COR-PLC-024] One with no other placement returns to Unassigned or, with the signup module off, to Not Signed Up.
+- [COR-PLC-025] "driver reject", a league manager's, shall turn down a driver who is Unassigned, in Placements or in Ongoing, placements. They return to Not Signed Up and lose the driver role.
+  - [COR-PLC-026] With the signup module off it turns down one who holds only uncommitted placements, removing them. No role is taken, none having been granted.
+- [COR-PLC-027] "driver move", a league manager's, shall move a committed driver from their seat in one division to a team of the same division or another, while the season is being raced.
+  - [COR-PLC-028] It shall be refused where they already hold a seat in the division moved into, and for the team they already sit in.
+  - [COR-PLC-029] The team shall have a seat free, as [COR-PLC-012] has it.
+  - [COR-PLC-030] It is one change. The roles of the seat left are taken where no other seat of theirs maps to them, those of the seat taken granted, and the lineup of each division it touches posted once.
+  - [COR-PLC-031] Points scored in a division stay there when a driver leaves it.
+- [COR-PLC-032] "driver release", a league manager's, shall release a committed driver from one division, while they keep every other seat, while the season is being raced.
+  - [COR-PLC-033] It shall be refused for their only committed seat. Sacking or moving applies there.
+  - [COR-PLC-034] The division's role is taken, and the team's where no other seat of theirs maps to it. The division's lineup is posted again.
+- [COR-PLC-035] "driver sack", a league admin's, shall sack a committed driver while the season is being raced: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
+  - [COR-PLC-036] One who is not committed shall not be sacked: they are unassigned or turned down.
+- [COR-PLC-037] None of these commands tells the driver anything.
+- [COR-PLC-038] A driver no longer on the server is passed over as roles are given or taken.
 
 ## A driver's accounts
 - [COR-ACC-001] A driver shall own every Discord account they have raced under. One is their **current** account and the others are past ones. Any of them identifies the driver.

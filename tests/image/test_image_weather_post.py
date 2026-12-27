@@ -234,7 +234,7 @@ async def test_a_forecast_whose_switch_nobody_signed_up_for_raises(monkeypatch):
 
 def test_the_mystery_notice_is_named_as_itself_rather_than_a_phase():
     """A mystery round's notice is named in a picture's failure line as the mystery round notice,
-    never as phase 0 and never as the "mystery notice" ([IMG-WEA-027];
+    never as phase 0 and never as the "mystery notice" ([WTH-PST-022];
     #287, B12)."""
     what = describe(division_name="D", round_number=1, phase=0)
     assert what == "round 1 in **D**, the mystery round notice"

@@ -229,6 +229,12 @@
 - [ATT-CAL-052] Wherever a call is taken down, its last notice and its reserve announcement shall be taken down with it.
 - [ATT-CAL-053] Where Discord refuses to delete any message of a call being taken down, the log channel shall name it, for a league admin to delete by hand, unless the change that took it down names it itself.
 
+### The call's picture drawn again
+- [ATT-CAL-071] Where the zone, the clock or the date format of the pictures changes while the module is on, each call standing with a picture, in a season neither completed nor cancelled, shall have it drawn again and swapped where it stands, before its deadline or after, the rest of the message being left alone.
+  - [ATT-CAL-072] One that cannot be drawn shall leave the old picture standing, and be recorded in the log channel, naming the call.
+  - [ATT-CAL-073] One whose change Discord refuses shall stop the queue until it is retried or discarded, the old picture standing meanwhile. A call whose message is gone shall be passed over.
+  - [ATT-CAL-074] A call without a picture has none swapped, and switching its output on or off swaps none.
+
 ### Posting a call by hand
 - [ATT-CAL-054] "attendance post-check-in", a league manager's command, shall post the call of a round, taking the division's name and the round's number. It shall post it as the bot would have, opening the round's records with it.
 - [ATT-CAL-055] It is a last resort, for a call the bot should have posted and did not. A round never called holds no records, and charges nobody.
@@ -606,6 +612,13 @@
 #### Where it cannot be drawn or read
 - [ATT-SHT-048] A sheet whose picture could not be drawn, or was drawn without part of it, shall still be posted, as text or drawn without that part. The log channel shall be told, naming the division and what fell back.
 - [ATT-SHT-049] A sheet whose rounds or whose division's seats cannot be read shall not be posted at all. The sheet standing shall be left as it is, and the job shall stop the queue.
+- [ATT-SHT-050] A cancelled round shall have no sheet of its own.
+- [ATT-SHT-051] A sheet posted as text for want of its picture shall be recorded in the log channel, naming the season, the division and the round, or the occasion, with the problem and what puts it right:
+  - [ATT-SHT-052] "attendance sync" while the season is being raced;
+  - [ATT-SHT-053] the amendment of the round once the season is in Pending completion; and
+  - [ATT-SHT-054] for an opening or a final sheet, and for one a division's or a season's cancellation posted, that nothing does [ATT-CAN-039].
+- [ATT-SHT-055] Where a division has no driver to list, its sheet shall be posted as text.
+- [ATT-SHT-056] A sheet tried again after Discord refused its picture shall be posted as text.
 
 ## Sanctions
 
@@ -693,7 +706,7 @@
   - [ATT-SYN-011] Rounds before the one given shall be left alone.
   - [ATT-SYN-012] The sanctions shall be judged as [ATT-SAN-010] has it. A sync given the division's last round applies none.
 - [ATT-SYN-013] It shall then post, each a job of its own: the heading over the sanctions applied; the announcement of each; each lineup a sanction touched; the sheet of the latest of those rounds; and the sheet of each other division a sack reached.
-  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel [IMG-BAN-014].
+  - [ATT-SYN-014] The heading shall be posted only where the round's own does not stand last in the division's verdicts channel [RES-VER-026].
   - [ATT-SYN-015] Any of them that Discord refuses shall stop the queue.
   - [ATT-SYN-016] Once the save is made, a stop, a restart or a Retry shall finish the posts and never repeat the save.
 - [ATT-SYN-017] It shall be safe to run again: a sanction already applied shall be neither applied nor announced a second time.

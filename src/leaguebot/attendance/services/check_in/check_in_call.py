@@ -441,7 +441,7 @@ def check_in_steps(
                 country_name=row["track_country"],
                 faults=faults,
             )
-            # Named by the season, the division and the round [IMG-CHK-020].
+            # Named by the season, the division and the round [ATT-CAL-024].
             season = (
                 f"Season {row['season_number']} " if row["season_number"] is not None else ""
             )
