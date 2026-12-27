@@ -256,8 +256,8 @@ new tags. A clone still holding the old tags drops them with `git fetch --prune 
 ### Release candidates
 
 **Every release, patch, minor or major,** is tested by hand before it is cut, against the
-end-to-end specs in `tests/e2e/`, in a series of **release candidates**. A patch is no exception:
-a fix can break something elsewhere. The one exception is a Critical fix released on its own: it is
+end-to-end specs in `tests/e2e/`, in a series of **release candidates**. That includes a patch: a
+fix can break something elsewhere. The one exception is a Critical fix released on its own: it is
 tested by the spec of the thing it fixes and by the base spec, `tests/e2e/00-base.md`, and the next
 release's candidates cover it in full.
 
