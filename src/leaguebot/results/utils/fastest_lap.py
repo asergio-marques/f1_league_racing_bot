@@ -40,7 +40,10 @@ def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
 
     Compares the raw ``fastest_lap`` strings, each read by the paste's own time reader
     (:func:`leaguebot.core.utils.input_validator.parse_time`); a cell it cannot read is no lap.
-    Lower time wins, and a tie goes to the earlier row.
+    Lower time wins, and a tie goes to the earlier row. **The caller gives the rows in the order
+    they were submitted**, which runs from 1st to last, so a shared lap goes to the driver placed
+    highest [RES-PAS-054]. Ordered by the positions held now, a penalty would hand the lap to
+    another driver, and no sanction changes who holds it [RES-SCO-016].
     """
     best_ms: int | None = None
     best_driver: int | None = None
@@ -76,7 +79,7 @@ def track_fastest_lap_holder_id(rows: Sequence[TrackLapRow], override: int | Non
     driver and a non-starter are passed over for the next fastest, so the posted results never
     name a lap that was struck out. The ``FL:`` override is followed where it names a row that
     remains, and falls through to the lowest lap where it names a passed-over one. A tie goes
-    to the earlier row, so the caller orders ``rows`` by classification.
+    to the earlier row, *rows* being in the order submitted (:func:`fastest_lap_setter`).
 
     This is not scoring's rule: :func:`fastest_lap_holder_id` compares every row, so the
     bonus stays forfeit after a disqualification. That the two compare different rows is

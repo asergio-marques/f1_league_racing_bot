@@ -398,12 +398,15 @@ def _race_entry(
     fastest_lap: str | None,
     outcome: OutcomeModifier = OutcomeModifier.CLASSIFIED,
     bonus: int = 0,
+    row_id: int = 0,
 ) -> RaceSessionResult:
+    """A race row. *row_id* is the order it was submitted in, where that is not the order given."""
     return RaceSessionResult(
         **{
             **_make_race(position, driver_user_id, fastest_lap).__dict__,
             "outcome": outcome,
             "fastest_lap_bonus": bonus,
+            "id": row_id,
         }
     )
 
@@ -469,6 +472,15 @@ def _race_entry(
         ),
         pytest.param(
             [
+                _race_entry(1, 101, "1:23.000", row_id=2),
+                _race_entry(2, 100, "1:23.000", row_id=1),
+            ],
+            None,
+            100,
+            id="tie-whose-drivers-a-penalty-exchanged",
+        ),
+        pytest.param(
+            [
                 _race_entry(1, 100, "1:24.500"),
                 _race_entry(2, 101, "1:24.000"),
                 _race_entry(3, 102, "1:23.000", OutcomeModifier.DSQ),
@@ -483,10 +495,10 @@ def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder
     """The row marks who set the fastest lap, whether or not it scored the bonus (#733).
 
     Nobody here scored: the holder is the ``FL:`` line where it names a driver still in the
-    running, else the lowest lap, a tie going to the driver higher in the classification; a
-    retirement counts, and a disqualified driver or a non-starter is passed over for the next
-    fastest. Where a driver did score, that driver is
-    marked (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``).
+    running, else the lowest lap, a tie going to the driver placed higher as submitted, whatever a
+    penalty has made of the positions since [RES-PAS-054, RES-SCO-016]; a retirement
+    counts, and a disqualified driver or a non-starter is passed over for the next fastest. Where a
+    driver did score, that driver is marked (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``).
     """
     if override is None:
         rows = build_race_rows(entries, {})

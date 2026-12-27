@@ -224,6 +224,24 @@ async def test_the_eligibility_limit_is_honoured(tmp_path):
     assert points[DRIVER_B][1] == 0
 
 
+async def test_a_shared_fastest_lap_stays_with_the_driver_submitted_higher(tmp_path):
+    """A and B share the fastest lap, with no override. A was submitted above B, and a penalty has
+    since put B first. Scored again, A keeps the bonus: a tie goes to the driver placed higher in
+    the results as submitted, and no sanction changes who holds the lap [RES-PAS-054,
+    RES-SCO-016]."""
+    db_path = await _make_db(
+        tmp_path,
+        drivers=(
+            (DRIVER_A, 2, "CLASSIFIED", "1:22.000"),
+            (DRIVER_B, 1, "CLASSIFIED", "1:22.000"),
+        ),
+    )
+
+    await _apply(db_path)
+
+    assert await _points(db_path) == {DRIVER_A: (18, 1), DRIVER_B: (25, 0)}
+
+
 # ---------------------------------------------------------------------------
 # The fastest-lap override
 # ---------------------------------------------------------------------------

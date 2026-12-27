@@ -282,9 +282,11 @@ def build_race_rows(
     leader_total_ms = sorted_rows[0].total_time_ms if sorted_rows else None
 
     # Whoever set the fastest lap is marked, whether or not it scored: the entry the bonus was
-    # conferred on if there is one, else the picture's rule (see ``track_fastest_lap_holder_id``).
+    # conferred on if there is one, else the picture's rule (see ``track_fastest_lap_holder_id``),
+    # over the rows in the order submitted: a penalty moves a position, never a shared lap.
     scorer = next((r.driver_user_id for r in sorted_rows if r.fastest_lap_bonus > 0), None)
-    holder_id = scorer if scorer is not None else track_fastest_lap_holder_id(sorted_rows, fastest_lap_override)
+    as_submitted = sorted(sorted_rows, key=lambda r: r.id)
+    holder_id = scorer if scorer is not None else track_fastest_lap_holder_id(as_submitted, fastest_lap_override)
 
     built: list[RaceRow] = []
     for row in sorted_rows:
