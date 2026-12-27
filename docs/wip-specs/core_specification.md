@@ -728,6 +728,65 @@
 - [COR-REV-069] The button shall refuse where that state has changed since, and so shall the confirmation when it is carried out. Either shall name the parts that changed, and confirm nothing. The report read is the report confirmed.
   - [COR-REV-070] A state that cannot be read counts as changed.
 
+## Confirming placements
+- [COR-CNF-001] Placements shall be confirmed by the button of the placements review and by no other means. No command shall confirm them.
+
+### What it requires
+- [COR-CNF-002] The first confirmation of a season's placements shall require:
+  - [COR-CNF-003] that no signup of the season be unsettled;
+  - [COR-CNF-004] the channels of [COR-CNF-015];
+  - [COR-CNF-005] every check of [COR-CFG-010], save those on the league's roles, which the configuration fixed;
+  - [COR-CNF-006] every team's names to meet the rules of [COR-TEA-015] once more, each at fault being named;
+  - [COR-CNF-007] at least one division that is not cancelled;
+  - [COR-CNF-008] the tiers of the divisions to run from 1 with no gaps;
+  - [COR-CNF-009] at least one round in every division;
+  - [COR-CNF-010] no two rounds of one division at the same moment;
+  - [COR-CNF-011] no round whose moment has already passed, whatever the modules;
+  - [COR-CNF-012] no round with a moment of a module that is on already passed, such as a forecast's or a check-in's; and
+  - [COR-CNF-013] whatever each module that is on requires in its own specification.
+- [COR-CNF-014] A confirmation made mid-season shall require only that no signup be unsettled, the channels of [COR-CNF-015], and that a division be left to place drivers into [COR-CNF-045].
+- [COR-CNF-015] Every division not cancelled shall have set its lineup channel, its calendar channel and every channel a module that is on requires of it. Each shall be on the server and one the bot can use as [COR-CHN-012] or its module's specification has it.
+  - [COR-CNF-016] Each missing shall be named with its division and the command that sets it, and each the bot cannot use with the permissions it lacks there, in Discord's own words.
+  - [COR-CNF-017] One Discord refuses to show the bot counts as lacking View Channel. One that cannot be looked up for any other reason shall not be counted missing.
+- [COR-CNF-018] A moment falling exactly as the confirmation is made counts as passed.
+- [COR-CNF-019] A cancelled round shall be exempt from both rules of dates.
+- [COR-CNF-020] The refusal over dates shall name, for each division, the two rounds of [COR-REV-026], and answer for every module at once.
+- [COR-CNF-021] A confirmation failing any requirement shall be refused with nothing committed. It may name the first kind of fault alone, the review being what names them all.
+- [COR-CNF-022] What can change while it waits on the queue shall be judged again as it is carried out, and each time its save is tried again: the state of the season, its dates, its channels, whether pictures can be drawn, and every refusal of a module. One refused then confirms nothing, is told as any refusal is, and the queue goes on.
+
+### Faults of pictures
+- [COR-CNF-027] From the first confirmation on, no fault of a picture, of a template or of the image module's settings shall hold up the season. Neither a later confirmation nor a driver being placed shall be refused for it. It shall be a warning, naming the fault, what will be posted as text and what puts it right.
+- [COR-CNF-028] The confirmation shall draw nothing before it is pressed. What it posts is drawn afresh as it is posted, from the season as it then stands.
+
+### What the first confirmation does
+- [COR-CNF-029] In one save, all of it or none:
+  - [COR-CNF-030] every placement shall be committed;
+  - [COR-CNF-031] the sessions of every round shall be created;
+  - [COR-CNF-032] the points configurations attached to the season shall be recorded upon it as they stand; and
+  - [COR-CNF-033] the season shall take its number and move to Ongoing.
+- [COR-CNF-034] Every command shall treat it as ongoing from then on, while the grants and posts below are still under way.
+- [COR-CNF-035] These shall follow, each a job of its own, in this order:
+  - [COR-CNF-036] the season's timed work armed, the start of every round among it whatever the modules, save as [COR-TST-039] has it;
+  - [COR-CNF-037] every placed driver granted their division's role and their team's; and
+  - [COR-CNF-038] for each division, by tier, its lineup, its calendar, and its opening standings and attendance sheet as those modules' specifications have them.
+- [COR-CNF-039] A driver whose team has no role shall be granted their division's alone.
+- [COR-CNF-040] With the signup module off, and a driver role set, a driver not created by test mode shall be granted the driver role besides.
+- [COR-CNF-041] A driver no longer on the server shall be passed over.
+- [COR-CNF-043] A job that fails shall stop the queue and never undo the confirmation. One discarded shall be named in the reply and the log channel, with what puts it right. The arming may not be discarded [COR-QUE-068].
+
+### What a confirmation mid-season does
+- [COR-CNF-045] It shall be refused, as it is pressed and as it is carried out, where every division of the season is finished or cancelled, there being nothing left to place drivers into. The member shall be told so, and that the season's completion winds it down.
+- [COR-CNF-046] In one save it shall commit every placement not yet committed and return the season to Ongoing. One refused or discarded at that job commits nothing, the member being told to run the review again.
+- [COR-CNF-047] Each driver whose placement it commits shall then be granted their roles, as at the first confirmation, one a job,
+  - [COR-CNF-048] one who cannot be fetched for any reason but having left stopping the queue.
+- [COR-CNF-049] The lineup of each division holding such a driver shall be posted once, and no other.
+- [COR-CNF-050] A job that fails stops the queue and never undoes the confirmation. Any of them may be discarded, and is then named with what puts it right.
+- [COR-CNF-051] The reply shall give the number of placements confirmed and, where every lineup owed was posted, say in which divisions. Neither it nor the notice of [COR-CNF-053] shall suggest that the season had stopped.
+- [COR-CNF-052] It shall be audited, and recorded by one line naming the season, the placements confirmed and each job discarded.
+
+### Telling the outcome
+- [COR-CNF-053] Where the member's own reply can no longer be updated [COR-QUE-008], the channel the review was read in shall be told how the confirmation ended: confirmed, refused as it came to run and why, or discarded before it began. That notice is a job of the queue.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
