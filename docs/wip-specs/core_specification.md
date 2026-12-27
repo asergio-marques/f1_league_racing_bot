@@ -116,7 +116,11 @@
   - [COR-ROL-011] a role managed by Discord or a bot;
   - [COR-ROL-012] any role, while the bot lacks the permission to manage roles; and
   - [COR-ROL-013] a role at or above the bot's own highest.
+- [COR-ROL-014] The base role may be any role, `@everyone` included.
 - [COR-ROL-015] Either set to the role it already holds shall change nothing, as [COR-LOG-009] has it, and neither the hub's permissions nor the signup channel's shall be set again.
+- [COR-ROL-016] The base role set to another shall set the hub's permissions again [COR-HUB-007], and the signup channel's [SGN-SET-013].
+- [COR-ROL-017] Setting either while it is not fixed shall give the new role to nobody and take the old one from nobody.
+- [COR-ROL-018] No command clears either. Each can only be set to another role.
 - [COR-ROL-019] Switching a module off shall clear neither. A pack shall clear both, a role belonging to its server.
 
 ### Once the configuration is confirmed
