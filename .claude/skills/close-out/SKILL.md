@@ -18,9 +18,6 @@ documents carry the project's knowledge, and all of them go stale silently:
 `README.md` is an introduction to the project, not one of these: "Updating the README", below, says when it
 changes.
 
-`specs/NNN-*/` is **derived** — spec-kit's own output for one increment. Never hand-maintain
-it, and never copy a rule into it that belongs in a wip-spec.
-
 ## The rule
 
 Update by **what changed**, not by the fact that something did.
@@ -82,8 +79,6 @@ rule withdrawn.
 building showed a rule to be wrong, incomplete or missing, `CLAUDE.md`, "Specification rules", says how
 that is settled: by an open issue, the one being worked included, or else by the user. Once it is
 settled, write it into the document as part of the same task.
-
-**Do not duplicate into `specs/`.** Write the rule once, in the wip-spec.
 
 ## Updating the README
 
@@ -197,7 +192,7 @@ answer. Silence is not.
 
 ## Related standing guidance
 
-- `docs/wip-specs/` is the source; `specs/` is derived.
+- `docs/wip-specs/` is the source for rules.
 - The how-to guides are the source of what a league is told; the README only introduces the project.
 - Specs state decisions, not rationale.
 - A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never

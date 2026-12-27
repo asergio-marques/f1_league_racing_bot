@@ -131,7 +131,7 @@ def test_what_a_league_sees(path):
         "CONTRIBUTING.md",
         "CLAUDE.md",
         "resources/league/brand/logo.svg",
-        "specs/040-something/plan.md",
+        "docs/constitution.md",
     ],
 )
 def test_what_a_league_does_not_see(path):

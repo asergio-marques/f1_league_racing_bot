@@ -27,7 +27,7 @@ every business question they or the builder meet comes to you.
   introduces the project. `docs/how-to/test-mode.md` is for maintainers, not leagues.
 - **A rule the owner decided in an issue** for work not yet built: wording in the issue or a comment
   that is marked as decided, or as the wip-spec text to land with the work. An issue's account of what
-  is wrong is never a rule. `specs/NNN-*/` is a historical record, never a rule.
+  is wrong is never a rule.
 
 **Some rules are ahead of the bot on purpose.** So read `src/` to find out what the code does today,
 wherever you cite a rule about it.
