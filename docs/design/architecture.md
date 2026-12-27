@@ -2207,7 +2207,8 @@ message of the part that posts it.
     *Held by:* for the helper,
     `test_autocomplete_helper.py::test_a_raising_callback_returns_no_choices`.
 - [ARC-ERR-007] A line or a reply about a failure shall name the kind of fault, never the exception
-  [COR-FLT-003, COR-FLT-004].
+  [COR-FLT-003, COR-FLT-004]. The line of a picture that Discord refused is excepted, and gives
+  Discord's reason [RES-OUT-052].
   *Held by:* for the queue's and the shared lines,
   `test_change_queue.py::test_a_stop_notice_names_its_fault_in_plain_words_never_the_exception`,
   `test_interaction_errors.py::test_a_job_failure_line_names_the_job_and_the_kind_of_fault`.
