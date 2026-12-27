@@ -1039,8 +1039,8 @@ for a review; `approval_divisions_on` for the points panel), the mode (a report 
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
 the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
 approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
-[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel is sent through `chunk_message` as
-the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
+[RES-REV-028, RES-REV-080, RES-AMD-053, RES-CHG-024]. The panel, a private reply, is sent through
+`chunk_message`, the view on its last part. The warning is read when the message is drawn, so it is
 advisory: every change judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
