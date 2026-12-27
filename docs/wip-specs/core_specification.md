@@ -540,6 +540,81 @@
   - [COR-FAC-018] A progress message that cannot be deleted shall be left.
 - [COR-FAC-019] Where the owner cannot be sent a message, both shall go to the host's log alone.
 
+## The life of a season
+- [COR-SEA-001] A season shall stand in one of ten stages:
+  - [COR-SEA-002] **Configuration**, while the league settles what the season is to be;
+  - [COR-SEA-003] **Waiting**, while the season waits for its signup window to open;
+  - [COR-SEA-004] **Signups**, while that window is open;
+  - [COR-SEA-005] **Placements**, while the season is built and its drivers are placed;
+  - [COR-SEA-006] **Ongoing**, while it is being raced;
+  - [COR-SEA-007] **Ongoing, signups open**, while it is being raced and a signup window is open;
+  - [COR-SEA-008] **Ongoing, placements**, while it is being raced and the drivers of that window are placed;
+  - [COR-SEA-009] **Pending completion**, once every one of its divisions is finished or cancelled;
+  - [COR-SEA-010] **Completed**, once it has been completed; and
+  - [COR-SEA-011] **Cancelled**, where it was abandoned once it was being raced.
+- [COR-SEA-012] Ongoing, Ongoing, signups open and Ongoing, placements are **the three ongoing states**.
+- [COR-SEA-013] A signup is **unsettled** while its driver is Unassigned, Pending Admin Approval, Awaiting Correction Parameter or Pending Driver Correction.
+- [COR-SEA-014] A season is **active** from the moment it is set up until its completion or cancellation has finished, or until it is aborted or cancelled before it is raced. A server shall hold at most one.
+- [COR-SEA-015] A season is **raced**, or being raced, from the first confirmation of its placements.
+
+### How it moves
+- [COR-SEA-016] These moves and no others shall be made:
+
+| From | To | When |
+|---|---|---|
+| Configuration | Waiting | the configuration is confirmed, the signup module being on |
+| Configuration | Placements | the configuration is confirmed, the signup module being off |
+| Waiting | Signups | the signup window opens |
+| Signups | Placements | the window closes |
+| Placements | Ongoing | the placements are confirmed |
+| Ongoing | Ongoing, signups open | a signup window opens |
+| Ongoing, signups open | Ongoing, placements | the window closes with a signup unsettled |
+| Ongoing, signups open | Ongoing | the window closes with none unsettled |
+| Ongoing, placements | Ongoing | the placements are confirmed |
+| any of the three ongoing states | Pending completion | every division is finished or cancelled [COR-END-001] |
+| any of the three ongoing states | Cancelled | the season is cancelled |
+| Pending completion | Completed | the season is completed |
+| Configuration, Waiting | deleted | the season is aborted |
+| Signups, Placements | deleted | the season is cancelled |
+
+- [COR-SEA-017] A season run in test mode moves as any other does.
+- [COR-SEA-018] The configuration being confirmed is what leaves Configuration; the window opening, Waiting; and its closing, by command or at its close time, Signups. What the close does to the drivers still signing up is the signup specification's [SGN-WIN-048].
+- [COR-SEA-019] Ongoing follows upon the placements being confirmed, whether from Placements or from Ongoing, placements, and a signup window opens from Ongoing alone among the ongoing states.
+- [COR-SEA-020] A season reaches Completed and Cancelled only from a stage it was raced in. One aborted, or cancelled before it is raced, is deleted and reaches neither.
+- [COR-SEA-021] No season shall be completed of its own accord. A league admin shall complete it.
+- [COR-SEA-022] A completed or cancelled season shall never change. Every command that would change one shall be refused.
+
+### Its number and its edition
+- [COR-SEA-023] A season shall carry a number, one higher than the highest held by any season whose placements have been confirmed. It is the one shown in everything the bot posts.
+  - [COR-SEA-024] It is provisional until the season's placements are first confirmed. One aborted, or cancelled before it is raced, takes none.
+- [COR-SEA-025] A season shall carry the edition of the game it is raced on, named when it is set up.
+
+### What each stage allows
+- [COR-SEA-026] These are the acts that depend on the stage of the season. Whatever else a command requires is with that command. "Done" is of a season whose every division is finished or cancelled.
+
+| Act | With no active season | Configuration | Waiting | Signups | Placements | The three ongoing states | Pending completion |
+|---|---|---|---|---|---|---|---|
+| Set a season up | yes | no | no | no | no | no | no |
+| Change the team list | yes | yes | no | no | no | no | no |
+| Change a team's role | yes | yes | yes | yes | yes | yes | no |
+| Switch test mode | no | yes | no | no | no | no | no |
+| Open a signup window | no | no | yes | no | no | in Ongoing alone | no |
+| Create, copy, rename, amend or delete a division | no | no | no | no | yes | no | no |
+| Add, import or delete a round | no | no | no | no | yes | no | no |
+| Amend a round | no | no | no | no | yes | yes | no |
+| Cancel a round or a division | no | no | no | no | no | yes | no |
+| Set a division's channels | no | no | no | no | yes | yes | yes |
+| Place, remove, turn down or re-key a driver | no | no | no | no | yes | in Ongoing, placements alone | no |
+| Give a committed driver a further seat | no | no | no | no | yes | yes | no |
+| Move, release or sack a driver | no | no | no | no | no | yes | no |
+| Arm timed work again | no | no | no | no | no | yes | yes |
+| Abort the season | no | yes | yes | no | no | no | no |
+| Cancel the season | no | no | no | yes | yes | yes | no |
+| Complete the season | no | no | no | no | no | once it is done | yes |
+
+- [COR-SEA-027] Once placements are first confirmed nothing shall be added to a season and nothing deleted from it.
+- [COR-SEA-028] A cancellation is irreversible.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
