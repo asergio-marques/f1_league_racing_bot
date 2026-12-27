@@ -25,6 +25,33 @@
 - [COR-CON-022] Not held - Of a session, entered as `CANCELLED` in place of its results.
 - [COR-CON-023] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
 
+## Setting the bot up
+- [COR-SRV-001] "bot init" shall establish the bot upon a server, taking four settings at once:
+  - [COR-SRV-002] the manager role, which a member shall hold to command the bot at all;
+  - [COR-SRV-003] the league admin role, which a member shall hold to govern the bot and to do what may undo a league entire;
+  - [COR-SRV-004] the interaction channel, in which the bot accepts commands, save those that run from any channel; and
+  - [COR-SRV-005] the log channel, in which the bot records what it did, what it could not find, why something fell back, and what failed.
+- [COR-SRV-006] Each of the four shall have a command changing it alone: "bot manager-role", "bot admin-role", "bot interaction-channel" and "bot log-channel".
+- [COR-SRV-007] These five commands shall run from any channel, being what repairs the four settings.
+- [COR-SRV-008] Each is a league admin's, and shall accept the server's administrator permission in place of the league admin role, a server that has no such role having no other way to gain one.
+
+### What initialising checks
+- [COR-SRV-011] The bot needs of the interaction channel View Channel and Send Messages, and Attach Files where a lineup or calendar picture is on, a season's reviews posting their pictures there.
+- [COR-SRV-012] It needs of the log channel View Channel and Send Messages.
+- [COR-SRV-013] Both channels shall be judged when the command is given and again as it claims the server. The refusal shall name each permission missing in both, and claim nothing.
+- [COR-SRV-014] A channel may not be both. One given as both the interaction channel and the log channel shall be refused, as [COR-CHN-005] has it.
+- [COR-SRV-015] The command shall run once. A second run shall be refused rather than overwrite what stands, naming the commands that change a single setting, and neither channel shall be judged.
+- [COR-SRV-016] A refusal made before the bot is established shall be written to the host's log alone, there being no log channel.
+- [COR-SRV-017] One that fails shall save nothing, the member being told so and to run it again. It shall hold up nothing else. With no log channel yet, the failure shall be recorded in the host's log alone, and the reply shall say so.
+
+### One league
+- [COR-SRV-020] One bot shall serve one league. Initialising claims its server while the bot serves none, and initialising upon any other server shall be refused, saying that the bot already serves a league elsewhere.
+- [COR-SRV-021] Initialising upon a server after a pack shall claim that server and set the four settings afresh, keeping what the pack kept.
+- [COR-SRV-022] Upon any server but its league's, the bot shall refuse every command and act on nothing that happens there. It shall stay in that server rather than leave it.
+- [COR-SRV-023] While the bot serves no server, after a pack or before it is first established, it shall take no command but "bot init" and "bot factory-reset", and shall refuse every button and form it has posted, wherever it is pressed, save the panel of that factory reset.
+
+### What the bot needs of the server
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
