@@ -824,6 +824,7 @@
     - [COR-END-004] every placement not yet committed is discarded; and
     - [COR-END-005] every driver whose signup is unsettled, or whose placements were all uncommitted, returns to Not Signed Up, losing the driver role where they had it, their signup channel closed.
   - [COR-END-006] The window closes first, then the placements are discarded and the season moved on in one save, and then each driver's channel is closed or role taken, each a job of its own.
+  - [COR-END-007] What it discarded shall be recorded in the log channel and audited. A season moved on with nothing to discard is recorded nowhere.
 - [COR-END-008] It is the last moment a season's record may change. These may be done with the season and nothing else:
   - [COR-END-009] the results of a round already final may be amended, with everything that follows from it [RES-AMD-001];
   - [COR-END-010] the channels of a division may be set [COR-CHN-020];
@@ -842,6 +843,7 @@
 - [COR-END-019] It shall be refused:
   - [COR-END-020] in any stage but Pending completion, save that one whose every division is finished or cancelled is first moved there;
   - [COR-END-021] while a round of the season has its results being amended, naming the round and its channel; and
+  - [COR-END-022] while a round is neither final nor cancelled, naming each, up to twenty, by its division and track.
 - [COR-END-023] It shall be carried out on the change queue, in this order:
   - [COR-END-024] each division's final standings and final attendance sheet posted, as the modules' specifications have them, a cancelled division having none;
   - [COR-END-025] each driver's division roles, team roles and driver role taken;
@@ -854,6 +856,7 @@
 - [COR-END-032] A job that fails shall stop the queue, a final posting among them. Nothing completes a season past a job that has not been cleared.
   - [COR-END-033] One discarded shall be named in the outcome, with what puts it right, and the log line shall say that the completion was incomplete.
   - [COR-END-034] Where the save was discarded nothing of the season's record is written. The outcome shall say so and invite the command again, which posts the final standings and sheets again.
+- [COR-END-035] The portrait of each driver the pass deletes is discarded with them [IMG-POR-033].
 
 ### The driver pass
 - [COR-END-036] The driver pass shall move every driver who is not at Not Signed Up there, ending any signup under way.
@@ -865,6 +868,7 @@
 - [COR-END-040] It shall be refused in Configuration and Waiting, which "season abort" ends, and in Pending completion, which "season complete" ends.
 - [COR-END-041] It shall be refused while any round of the season, in any division, is awaiting results, awaiting report verdicts or awaiting appeal verdicts, naming each such round and what it waits on.
   - [COR-END-042] A round awaiting results with no session entered is cancelled by itself, or has every session entered as not held. One with some entered has the rest entered. One whose results are in is taken through its reports and appeals.
+- [COR-END-043] It shall be refused once a division of the season has finished, naming each. The rest are then cancelled one by one with "division cancel", and the season is completed.
 - [COR-END-044] It shall be refused while a round of the season has its results being amended, naming the round and its channel.
 - [COR-END-045] These shall be judged when the command is given, and again as the cancellation is carried out.
 
