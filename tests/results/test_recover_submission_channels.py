@@ -759,7 +759,8 @@ async def test_a_restart_mid_resubmission_keeps_the_results_and_restores_the_rev
 async def test_a_restart_mid_resubmission_says_the_earlier_results_stand(tmp_path):
     """The manager was part-way through pasting; the prompt coming back unexplained would
     look as though the pastes had been accepted. The review opening's `post_restart_notice` job
-    tells channel 702 that the earlier results still stand."""
+    tells channel 702 that the sessions entered so far were lost and that the earlier results
+    still stand [RES-RST-008]."""
     from tests.results.test_review_open_change import SUBMISSION_CHANNEL, _contents
 
     league = await _resubmitting_league(tmp_path)
@@ -767,8 +768,9 @@ async def test_a_restart_mid_resubmission_says_the_earlier_results_stand(tmp_pat
     done = await _restart(league)
 
     assert "post_restart_notice" in done
-    assert any("The earlier results still stand" in text
-               for text in _contents(league, SUBMISSION_CHANNEL))
+    [notice] = [text for text in _contents(league, SUBMISSION_CHANNEL)
+                if "The earlier results still stand" in text]
+    assert "the sessions entered so far were lost" in notice
 
 
 async def test_a_restart_mid_resubmission_is_recorded_as_a_lapse(tmp_path):

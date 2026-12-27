@@ -244,8 +244,9 @@ async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_re
     deleted by hand. The resubmission ends: the round is no longer resubmitting, the session held
     is dropped, the earlier Feature Race stands and its table is not posted again. The log channel
     records one lapse, naming Alex as who started it. The penalty review's prompt stands in the
-    fresh channel, with one notice that the channel was deleted and the earlier results still
-    stand; it never says that the bot restarted [RES-REV-013, RES-RST-008]."""
+    fresh channel, with one notice that the channel was deleted, that the sessions entered so far
+    were lost and that the earlier results still stand; it never says that the bot restarted
+    [RES-REV-013, RES-RST-008]."""
     from tests.results.test_recover_submission_channels import _lapse_lines
     from tests.results.test_resubmission_changes import _drafts, _row, _sessions
 
@@ -269,6 +270,7 @@ async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_re
     assert len(_prompts_in(league, made)) == 1
     [notice] = [text for text in _texts_in(league, made) if "earlier results still stand" in text]
     assert "channel was deleted" in notice
+    assert "the sessions entered so far were lost" in notice
     assert "restarted" not in notice
 
 

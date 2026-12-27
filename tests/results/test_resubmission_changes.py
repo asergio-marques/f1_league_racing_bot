@@ -459,7 +459,8 @@ async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
     """Channel 702 was deleted by hand during the resubmission, while the bot was stopped. At the
     restart the queue does not stop and the resubmission still ends: the round is no longer
     resubmitting and its drafts are gone. One notice stands in the fresh channel, saying that the
-    channel was deleted and that the earlier results still stand [RES-RST-010]."""
+    channel was deleted, that the sessions entered so far were lost and that the earlier results
+    still stand [RES-RST-008, RES-RST-010]."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _type(league, "CANCELLED")
@@ -474,6 +475,7 @@ async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
     [notice] = [str(message.content) for message in league.channel(made).messages.values()
                 if "earlier results still stand" in str(message.content)]
     assert "channel was deleted" in notice
+    assert "the sessions entered so far were lost" in notice
 
 
 async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path, monkeypatch):
