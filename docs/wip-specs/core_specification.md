@@ -516,12 +516,14 @@
 ## Factory reset
 - [COR-FAC-001] "bot factory-reset" shall be the server owner's alone. It may be given from any channel of a server the bot is not refusing, whether or not the bot is established there, and shall ask first [COR-PAN-015].
 - [COR-FAC-002] A second one shall be refused while a clean-up is still under way, and so shall "bot init", which shall say to run it again once the clean-up has finished.
+- [COR-FAC-003] It is not held by the change queue. What is queued, running or stopped is dropped with the league.
 
 ### What it does
 - [COR-FAC-004] It shall first back up both the bot's databases on the host, never replacing an earlier backup.
   - [COR-FAC-005] Where the backup cannot be taken it shall go no further, and nothing is erased. That shall be recorded in the log channel as a failure, and the reply shall say that nothing was erased.
   - [COR-FAC-006] Restoring one is the host's task and not a command's.
 - [COR-FAC-007] It shall then erase the league. The bot shall hold only the packaged circuits and the Reserve team, no timed work, nothing in memory, and no claim upon any server.
+- [COR-FAC-008] The reply shall name the backups and say that the clean-up is under way. Where test mode was on, it shall say that the bot is to be restarted before the "driver" and "signup" commands show correctly.
 
 ### The clean-up
 - [COR-FAC-009] It shall then clean the server it was given upon, and no other:
@@ -529,6 +531,7 @@
   - [COR-FAC-011] it shall delete the bot's own messages in every channel it posts to or reads from, in any season, save the line of [COR-FAC-013]. A message of anybody else shall never be deleted.
 - [COR-FAC-012] A channel that cannot be cleaned shall be reported and passed over, and the clean-up shall carry on.
 - [COR-FAC-013] However it ends, one line shall be posted in the log channel, naming the server owner who ran it, what was erased and how the clean-up ended. It shall be the one message the clean-up leaves. One that cannot be posted shall be written to the host's log.
+- [COR-FAC-014] One cut off by the bot stopping is not taken up again. What it had left stays on the server, for the owner to delete by hand.
 
 ### Telling the owner
 - [COR-FAC-015] Its progress shall be reported to the server owner in a direct message, edited as it goes and naming each channel before it is worked.
