@@ -102,7 +102,8 @@ class AttendanceDivisionConfig:
     division_id: int
     rsvp_channel_id: str | None
     attendance_channel_id: str | None
-    attendance_message_id: str | None
+    #: Every message the live sheet stands in, in order.
+    attendance_message_ids: list[int] | None
 
 
 @dataclass

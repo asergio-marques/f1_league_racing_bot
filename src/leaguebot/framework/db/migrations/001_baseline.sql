@@ -696,7 +696,8 @@ CREATE TABLE "attendance_division_config" (
                                REFERENCES divisions(id),
     rsvp_channel_id        TEXT,
     attendance_channel_id  TEXT,
-    attendance_message_id  TEXT,
+    -- attendance_message_ids: JSON array of every message the live sheet stands in, in order.
+    attendance_message_ids TEXT,
     attendance_message_channel_id TEXT
 );
 

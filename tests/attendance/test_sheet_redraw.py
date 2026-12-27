@@ -13,6 +13,7 @@ standing is the opening one (`_unscored_league`), posted again by a job of its o
 from __future__ import annotations
 
 import dataclasses
+import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -297,7 +298,7 @@ async def test_the_repost_replaces_the_live_sheet(tmp_path):
     [(sent, new)] = _sheet_events(league)
     assert sent == "send"
     assert OLD_SHEET in league.channel(SHEET).messages
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
     assert [(step.name, step.payload) for step in result.then] == [("delete_replaced", {
         "channel_id": SHEET, "message_id": OLD_SHEET, "what": "attendance sheet",
         "division_name": "Pro",
@@ -322,7 +323,7 @@ async def test_the_opening_repost_replaces_the_opening_sheet(tmp_path):
         "<@101> — 0 attendance points\n<@102> — 0 attendance points"
     )
     assert OLD_SHEET in channel.messages
-    assert str(await _sheet_id(league)) == str(new)
+    assert await _sheet_id(league) == json.dumps([new])
     assert [(step.name, step.payload) for step in result.then] == [("delete_replaced", {
         "channel_id": SHEET, "message_id": OLD_SHEET, "what": "attendance sheet",
         "division_name": "Pro",

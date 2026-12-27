@@ -2472,8 +2472,8 @@ async def test_an_opening_sheet_replaces_a_sheet_already_standing_by_a_job(tmp_p
     old_sheet = 6200
     league = await _league_for(tmp_path, monkeypatch, attendance=True)
     await league.write(
-        "UPDATE attendance_division_config SET attendance_message_id = ? WHERE division_id = ?",
-        str(old_sheet), PRO,
+        "UPDATE attendance_division_config SET attendance_message_ids = ? WHERE division_id = ?",
+        json.dumps([old_sheet]), PRO,
     )
     league.channel(PRO_CH.attendance).seed(old_sheet, "Pro's attendance sheet")
     await _pressed(league)
@@ -2489,9 +2489,9 @@ async def test_an_opening_sheet_replaces_a_sheet_already_standing_by_a_job(tmp_p
     assert sent == "send"
     assert old_sheet in league.channel(PRO_CH.attendance).messages, "the old sheet went too soon"
     [row] = await league.rows(
-        "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?", PRO,
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?", PRO,
     )
-    assert str(row["attendance_message_id"]) == str(new)
+    assert row["attendance_message_ids"] == json.dumps([new])
 
     await run_queue(league.bot)
 

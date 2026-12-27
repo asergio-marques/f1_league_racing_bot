@@ -57,8 +57,8 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
         await db.execute("INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1)")
         await db.executemany(
             "INSERT INTO attendance_division_config "
-            "(division_id, attendance_channel_id, attendance_message_id) VALUES (?, ?, ?)",
-            [(10, "610", "910"), (11, "611", None)],
+            "(division_id, attendance_channel_id, attendance_message_ids) VALUES (?, ?, ?)",
+            [(10, "610", "[910]"), (11, "611", None)],
         )
         await db.commit()
     svc = AttendanceService(db_path)
@@ -68,7 +68,7 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
         await db.rollback()
     assert (await svc.get_config()).module_enabled is True
     pro = await svc.get_division_config(10)
-    assert pro is not None and pro.attendance_message_id == "910"
+    assert pro is not None and pro.attendance_message_ids == [910]
 
     async with get_connection(db_path) as db:
         assert await svc.switch_off_on(db) == (True, check_in_withdrawn_follow_on())
@@ -77,7 +77,7 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
     pro = await svc.get_division_config(10)
     am = await svc.get_division_config(11)
     assert pro is not None and am is not None
-    assert (pro.attendance_channel_id, pro.attendance_message_id) == ("610", None)
+    assert (pro.attendance_channel_id, pro.attendance_message_ids) == ("610", None)
     assert am.attendance_channel_id == "611"
 
     async with get_connection(db_path) as db:

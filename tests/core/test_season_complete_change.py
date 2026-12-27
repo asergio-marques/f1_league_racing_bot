@@ -2785,8 +2785,8 @@ async def test_the_final_sheet_replaces_nothing_and_saves_no_id(tmp_path):
     old_sheet = 6200
     league = await pending_completion_league(tmp_path, attendance=True)
     await league.write(
-        "UPDATE attendance_division_config SET attendance_message_id = ? WHERE division_id = ?",
-        str(old_sheet), PRO,
+        "UPDATE attendance_division_config SET attendance_message_ids = ? WHERE division_id = ?",
+        json.dumps([old_sheet]), PRO,
     )
     league.channel(PRO_CH.attendance).seed(old_sheet, "Pro's last round's sheet")
     await _asked(league)
@@ -2801,9 +2801,9 @@ async def test_the_final_sheet_replaces_nothing_and_saves_no_id(tmp_path):
     [(sent, _final)] = _sheet_events()
     assert sent == "send"
     [row] = await league.rows(
-        "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?", PRO,
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?", PRO,
     )
-    assert str(row["attendance_message_id"]) == str(old_sheet)
+    assert row["attendance_message_ids"] == json.dumps([old_sheet])
 
     await run_queue(league.bot)
 

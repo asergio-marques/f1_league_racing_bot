@@ -100,6 +100,8 @@ The check-in call **pings the division's role**, the one set when the division w
 
 **What each needs.** The check-in channel needs View Channel, Send Messages, Embed Links and Read Message History, since the call is an embed that the bot reads back to redraw after an answer and to lock at the deadline; the attendance channel needs View Channel, Send Messages and Read Message History, since the sheet is posted again and the old one taken down. Either also needs Attach Files while its picture (the check-in call or the attendance sheet) is on. Confirming a season names a division whose channel lacks one, and so is a penalty change that recalculates the season refused, before anything changes, where the attendance or verdicts channel lacks one.
 
+A text attendance sheet too long for one Discord message is posted as several, in order, and the next sheet takes all of them down.
+
 > **A division copied from another does not inherit either channel.** The copy starts with none and nothing warns you at the time — it surfaces later as a season that will not approve. Set them explicitly.
 
 > **Who can see the check-in channel is yours to set, not the bot's.** The bot posts to the channel you give it and never touches its permissions, so restrict it to the division's role yourself if you would rather only that division's drivers could press its buttons. Nothing breaks if you do not: anybody without a confirmed placement in the division is told they are not a member of it and nothing is recorded. Restricting the channel just saves them finding that out.

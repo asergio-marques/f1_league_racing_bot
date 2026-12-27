@@ -36,6 +36,7 @@ to, and acts even once attendance is off (owner, check 1).
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timezone
 from typing import Any
@@ -95,8 +96,8 @@ async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10
             )
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id, "
-            "attendance_message_id) VALUES (?, ?, ?)",
-            (DIVISION_ID, str(ATTENDANCE_CHANNEL), str(OLD_SHEET)),
+            "attendance_message_ids) VALUES (?, ?, ?)",
+            (DIVISION_ID, str(ATTENDANCE_CHANNEL), json.dumps([OLD_SHEET])),
         )
         for round_id, number in ((AMENDED_ROUND, 3), (LATEST_ROUND, 7)):
             await db.execute(
@@ -1000,10 +1001,10 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
     enqueue.assert_not_awaited()
     async with get_connection(db_path) as db:
         row = await (await db.execute(
-            "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?",
+            "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?",
             (DIVISION_ID,),
         )).fetchone()
-    assert row["attendance_message_id"] == str(OLD_SHEET)
+    assert row["attendance_message_ids"] == json.dumps([OLD_SHEET])
 
 
 async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
@@ -1345,7 +1346,7 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
     7402 Pro's sheet. Neither commits: the save handed does."""
     db_path = await _db(tmp_path, attendance=False)
     hook = _hook(_bot(db_path, attendance=False), _placement())
-    posted = {"new": 7402, "old": str(OLD_SHEET), "channel_id": ATTENDANCE_CHANNEL,
+    posted = {"new": [7402], "old": [OLD_SHEET], "channel_id": ATTENDANCE_CHANNEL,
               "takes_slot": True}
 
     async def _recorded() -> tuple[int, Any]:
@@ -1355,12 +1356,12 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
             written = db.total_changes - before
             await db.commit()
             row = await (await db.execute(
-                "SELECT attendance_message_id FROM attendance_division_config "
+                "SELECT attendance_message_ids FROM attendance_division_config "
                 "WHERE division_id = ?", (DIVISION_ID,),
             )).fetchone()
-        return written, row["attendance_message_id"]
+        return written, row["attendance_message_ids"]
 
-    assert await _recorded() == (0, str(OLD_SHEET))
+    assert await _recorded() == (0, json.dumps([OLD_SHEET]))
 
     async with get_connection(db_path) as db:
         await db.execute("UPDATE attendance_config SET module_enabled = 1")
@@ -1368,7 +1369,7 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
 
     written, saved = await _recorded()
     assert written == 1
-    assert str(saved) == "7402"
+    assert saved == "[7402]"
 
 
 @pytest.mark.parametrize(

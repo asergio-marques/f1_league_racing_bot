@@ -21,6 +21,7 @@ here by `test_the_snapshots_of_this_round_and_every_later_one_are_saved_with_the
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -480,8 +481,8 @@ async def test_the_sheet_after_a_review_replaces_the_old_one_by_a_delete_job(
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, attendance_channel_id, "
-            "attendance_message_id) VALUES (?, ?, ?)",
-            (DIVISION_ID, str(sheet_channel), str(old_sheet)),
+            "attendance_message_ids) VALUES (?, ?, ?)",
+            (DIVISION_ID, str(sheet_channel), json.dumps([old_sheet])),
         )
         if posted_in is not None:
             await db.execute(
@@ -497,9 +498,9 @@ async def test_the_sheet_after_a_review_replaces_the_old_one_by_a_delete_job(
     assert old_sheet in league.channel(old_channel).messages, "the old sheet went too soon"
     assert await one(
         league.db_path,
-        "SELECT attendance_message_id FROM attendance_division_config WHERE division_id = ?",
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?",
         DIVISION_ID,
-    ) == str(new)
+    ) == json.dumps([new])
 
     await run_queue(league.bot)
 

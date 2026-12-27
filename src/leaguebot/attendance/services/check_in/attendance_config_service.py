@@ -10,6 +10,7 @@ the sheet in `attendance_sheet` and the sanctions in `attendance_sanctions`.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -264,7 +265,7 @@ class AttendanceService:
         """
         was_on = await attendance_enabled_on(db)
         await db.execute("UPDATE attendance_config SET module_enabled = 0")
-        await db.execute("UPDATE attendance_division_config SET attendance_message_id = NULL")
+        await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
         return was_on, (check_in_withdrawn_follow_on() if was_on else None)
 
     # ── Division-level config ──────────────────────────────────────────────
@@ -282,7 +283,10 @@ class AttendanceService:
             division_id=row["division_id"],
             rsvp_channel_id=row["rsvp_channel_id"],
             attendance_channel_id=row["attendance_channel_id"],
-            attendance_message_id=row["attendance_message_id"],
+            attendance_message_ids=(
+                json.loads(row["attendance_message_ids"])
+                if row["attendance_message_ids"] else None
+            ),
         )
 
     # ── driver_round_attendance CRUD ───────────────────────────────────────

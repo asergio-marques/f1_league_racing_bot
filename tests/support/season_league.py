@@ -1187,8 +1187,8 @@ async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
             message_ids=f"[{STANDINGS_POSTED[division]}]", channel_id=channels.standings,
         )
         await db.execute(
-            "UPDATE attendance_division_config SET attendance_message_id = ? "
-            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+            "UPDATE attendance_division_config SET attendance_message_ids = ? "
+            "WHERE division_id = ?", (json.dumps([SHEET_POSTED[division]]), division),
         )
         await db.commit()
     league.channel(channels.standings).seed(STANDINGS_POSTED[division], "round 1 standings")
@@ -1229,8 +1229,8 @@ async def opening_posts_up(league: SeasonLeague, division: int = PRO) -> None:
                 message_ids=f"[{message_id}]", channel_id=channels.standings,
             )
         await db.execute(
-            "UPDATE attendance_division_config SET attendance_message_id = ? "
-            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+            "UPDATE attendance_division_config SET attendance_message_ids = ? "
+            "WHERE division_id = ?", (json.dumps([SHEET_POSTED[division]]), division),
         )
         await db.commit()
     for message_id in OPENING_POSTED[division]:

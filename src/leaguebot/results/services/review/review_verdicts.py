@@ -838,14 +838,18 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
     posted = {**{key: value for key, value in result.items() if key != "faults"}, **drawn.result()}
     if result.get("new") is None:
         return StepResult(result=posted, lines=drawn.lines, linked=drawn.linked)
-    old = result.get("old")
+    # A sheet too long for one message stands in several, and one job takes down every message
+    # of the one replaced.
+    gone = (
+        [int(each) for each in result.get("old") or () if int(each) not in result["new"]]
+        if result.get("takes_slot") else []
+    )
     then = (
         _deletes(
             standing_posts.posted_in(result.get("old_channel_id"), int(result["channel_id"])),
-            [int(old)], "attendance sheet",
+            gone, "attendance sheet",
         )
-        if result.get("takes_slot") and old is not None and int(old) != int(result["new"])
-        else ()
+        if gone else ()
     )
     return StepResult(result=posted, then=then, lines=drawn.lines, linked=drawn.linked)
 

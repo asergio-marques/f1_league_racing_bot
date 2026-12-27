@@ -11,6 +11,7 @@ auto-reserve on and no Reserve role.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING
 
@@ -100,7 +101,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     and every driver's attendance stays with its round.
     """
     await db.execute("DELETE FROM rsvp_embed_messages")
-    await db.execute("UPDATE attendance_division_config SET attendance_message_id = NULL")
+    await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
 
 
 # ── Row-to-dataclass helpers ───────────────────────────────────────────────
@@ -285,10 +286,12 @@ async def held_messages(db_path: str) -> frozenset[int]:
     (it asks each part through `held_messages_read`). The ids kept as text are held as ids."""
     held: set[int] = set()
     async with get_connection(db_path) as db:
-        for read in (
-            "SELECT message_id, last_notice_msg_id, distribution_msg_id FROM rsvp_embed_messages",
-            "SELECT attendance_message_id FROM attendance_division_config",
-        ):
-            for row in await (await db.execute(read)).fetchall():
-                held.update(int(value) for value in row if value is not None and value != "")
+        for row in await (await db.execute(
+            "SELECT message_id, last_notice_msg_id, distribution_msg_id FROM rsvp_embed_messages"
+        )).fetchall():
+            held.update(int(value) for value in row if value is not None and value != "")
+        for row in await (await db.execute(
+            "SELECT attendance_message_ids FROM attendance_division_config"
+        )).fetchall():
+            held.update(int(each) for each in json.loads(row[0] or "[]"))
     return frozenset(held)

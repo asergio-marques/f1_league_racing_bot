@@ -2581,6 +2581,12 @@ No parameters. Displays the full attendance configuration for this server as an 
 
 ---
 
+#### A long sheet arrives as several messages
+
+A text sheet too long for one Discord message is posted as several, in order, with nothing cut and no driver's line divided. The next sheet takes down every one of them once it is up. Where Discord refuses one of the new messages, those already sent are taken down before it is tried again.
+
+---
+
 #### A sanction stays on the sheet
 
 A driver the bot moves to the Reserve team or removes from every seat keeps a row on the division's attendance sheet, marked beside their name — `Moved to Reserve` or `Sacked`, in the sanction column of the drawn sheet. **The mark is on every later sheet of the division, the final sheet of the season included**, and not only the one posted with the sanction, until the driver is seated again in that division: a full-time seat there clears `Moved to Reserve`, and any seat there, Reserve included, clears `Sacked`. A driver moved to Reserve and then sacked, through this division or another, reads `Sacked` while they hold no seat in the division, and `Moved to Reserve` again once seated in its Reserve team, until they hold a full-time seat. A seat in another division clears nothing, and a placement not yet confirmed counts as no seat. A driver sanctioned, seated again and then taken out of the seat by hand shows the old mark again; the bot records the sanction applied and no more. A driver the bot sacked and who is seated again shows, from the next sheet, the total set at their return (see `/attendance config autosack`).
