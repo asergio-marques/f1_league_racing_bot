@@ -615,6 +615,29 @@
 - [COR-SEA-027] Once placements are first confirmed nothing shall be added to a season and nothing deleted from it.
 - [COR-SEA-028] A cancellation is irreversible.
 
+## Configuring a season
+- [COR-CFG-001] "season setup" shall begin a season, in Configuration. It is a league manager's, and takes the edition of the game, a whole number from 1 to 9999.
+  - [COR-CFG-002] Its start date shall be the date in UTC on which its setup is carried out.
+  - [COR-CFG-003] It shall be refused while another season is active: that one is to be completed, cancelled or aborted first.
+- [COR-CFG-006] In Configuration the league shall settle the team list and the team roles, which modules are on and their settings, and whether the season runs in test mode. No division, round or placement shall exist in it.
+- [COR-CFG-007] The signup module may be switched and configured only in Configuration, or with no active season, with the exceptions its specification makes [SGN-MOD-006].
+- [COR-CFG-008] The settings of every other module may be changed until the season's placements are first confirmed, and after that on the terms its own specification sets. The nationality switch alone is fixed sooner [IMG-SET-062].
+
+### Confirming the configuration
+- [COR-CFG-009] The configuration shall be confirmed by the button of the configuration review [COR-REV-010] and by nothing else.
+- [COR-CFG-010] Confirming it shall require all that can be judged before the season has divisions:
+  - [COR-CFG-011] what the signup module requires, while it is on [SGN-MOD-031];
+  - [COR-CFG-012] every team's shorthand and full name to meet the rules of [COR-TEA-015], whether or not the image module is on; and
+  - [COR-CFG-013] what each module that is on requires of its configuration alone, as its own specification sets out, and what [COR-CNF-023] has of pictures.
+- [COR-CFG-014] It shall fix, for the rest of the season:
+  - [COR-CFG-015] the team list;
+  - [COR-CFG-016] the edition of the game;
+  - [COR-CFG-017] test mode;
+  - [COR-CFG-018] the base role and the driver role, save as [COR-ROL-022] has it;
+  - [COR-CFG-019] the image module's nationality switch [IMG-SET-062]; and
+  - [COR-CFG-020] whether the signup module is on and how it is configured, save its time slots, which are fixed once the season's signups first open [SGN-MOD-037], and a signup channel no longer on the server [SGN-MOD-008].
+- [COR-CFG-023] Every check of [COR-CFG-010] that can change in between shall be made again when placements are first confirmed.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
