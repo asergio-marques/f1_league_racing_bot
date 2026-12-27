@@ -944,6 +944,7 @@
 - [COR-RND-001] A round shall belong to one division, and state a moment, a format and a track.
 - [COR-RND-002] Its moment shall be kept in UTC. One given with a time zone shall be converted, and one given without read as UTC. Every command that takes one shall read it alike: a date and a time as "2026-06-14T18:00" writes them, a date alone being midnight.
 - [COR-RND-003] A round's number shall never be entered. The rounds of a division are numbered from 1 in the order of their moments, and adding, deleting or re-timing one shall renumber the division.
+  - [COR-RND-004] Cancelling a round shall renumber nothing. It keeps its place.
 - [COR-RND-005] Two rounds of one division shall not be at the same moment. Every command that would make them so shall refuse.
   - [COR-RND-006] A cancelled round holds no moment. Another may be set at the moment it was, and the cancelled one is then numbered first.
 
@@ -969,10 +970,14 @@
 ### Adding and deleting one
 - [COR-RND-024] A round may be added, imported or deleted only while its season is in Placements. Adding is a league manager's and deleting a league admin's. Neither asks first.
 - [COR-RND-025] "round add" shall add one, taking the division, the format, the moment and the track.
+  - [COR-RND-026] The format is typed as its name, whatever its capitals.
+  - [COR-RND-027] One in the past is taken. The placements review names it, and the placements cannot be confirmed with it [COR-CNF-011].
 - [COR-RND-028] A round of any format but mystery shall name a track the bot knows, and one it does not know shall be refused, naming what was typed.
   - [COR-RND-029] A mystery round shall name none, and one given a track shall be refused.
 - [COR-RND-030] One that would give its division more rounds than its calendar can draw shall be refused, while that output is on and its template can be used, naming the ways out: a larger template, or the output switched off.
   - [COR-RND-031] An import is measured as a whole and not round by round.
+- [COR-RND-032] "round delete" shall remove one from its division and renumber the rest.
+- [COR-RND-033] The reply to each shall list the division's rounds as they then stand: number, format, track and moment.
 
 ### Importing many
 - [COR-RND-034] "round add-bulk" shall add many rounds to one division, from a list written one round to a line as "datetime, format, track", the moment read as [COR-RND-002] has it.
@@ -982,6 +987,7 @@
 - [COR-RND-038] Both shall add to the rounds a division holds and never replace them.
 - [COR-RND-039] Both shall apply every rule that adding one round applies, and refuse the whole import where any round fails one, adding nothing.
   - [COR-RND-040] The faults of what was pasted are named first, all at once, and once there are none, those against the season, all at once. Each names its line.
+  - [COR-RND-041] A division named twice, one with no name and one with no round shall be refused as well.
 
 ### Formats and sessions
 - [COR-RND-042] The sessions of a round follow from its format and from nothing else:
