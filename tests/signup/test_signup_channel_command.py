@@ -1121,6 +1121,52 @@ async def test_a_signup_channel_move_whose_information_message_is_refused_part_w
     assert "by hand" in said, said
 
 
+async def test_a_dropped_connection_part_way_through_the_information_message_names_the_parts_left(
+    tmp_path,
+):
+    """As a move whose last part is refused, but the connection drops instead: the new channel,
+    700, takes every part but the last and then cannot be reached, so no part posted there can be
+    deleted either. 700 is saved, the queue goes on, the window's information message is left as
+    it was recorded, and the admin is told the information message could not be posted in 700,
+    each part left standing there named by its message link for deletion by hand."""
+    league = await _league(tmp_path, held=OLD)
+    new, _sent_parts, _deleted_parts = await _a_move_whose_last_part_is_refused(league)
+    sent: list[int] = []
+
+    async def _dropped(*_args, **_kwargs):
+        raise OSError("connection reset")
+
+    def _part(message_id):
+        return MagicMock(id=message_id, delete=AsyncMock(side_effect=_dropped))
+
+    async def _send(*args, **kwargs):
+        if args and str(args[0]).endswith("\u2015"):
+            return MagicMock(id=800)
+        if "view" in kwargs:
+            raise OSError("connection reset")
+        sent.append(901 + len(sent))
+        return _part(sent[-1])
+
+    new.send = AsyncMock(side_effect=_send)
+    new.get_partial_message = MagicMock(side_effect=_part)
+    new.delete_messages = AsyncMock(side_effect=_dropped)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert sent
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    assert await stopped_job(league.db_path) is None
+    said = last_said(asked)
+    assert (
+        f"The information message with its Sign Up button could not be posted in <#{NEW}>"
+        in said
+    ), said
+    for message_id in sent:
+        assert f"https://discord.com/channels/{SERVER_ID}/{NEW}/{message_id}" in said, said
+    assert "by hand" in said, said
+
+
 async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
     tmp_path,
 ):
