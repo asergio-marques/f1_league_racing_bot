@@ -1,7 +1,7 @@
 # Signup module
 - [SGN-MOD-001] The signup module governs how a person becomes a driver of a league: the channel they sign up in, the questions the wizard asks, and the approval that admits them.
 - [SGN-MOD-002] What a driver *is* — the driver profile, its states, the former-driver rule, a driver's accounts, and placement into a division and team — is specified in [the core specification](core_specification.md), a driver existing whether or not this module is enabled.
-- [SGN-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
+- [SGN-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [SGN-MOD-004] The module shall be switched on by "module enable signup" and switched off by "module disable signup", each a league admin's command, taking the name of the module and nothing else.
@@ -13,7 +13,7 @@
 - [SGN-MOD-009] Switching the module on or off shall leave the nationality each driver holds as it stands.
 
 ### Switching on
-- [SGN-MOD-010] Switching the module on again shall check the channel it kept and put the bot's permissions back on it before the module comes on, so that nothing is left half set, as the core specification's "Modules" has it.
+- [SGN-MOD-010] Switching the module on again shall check the channel it kept and put the bot's permissions back on it before the module comes on, so that nothing is left half set [COR-MOD-019].
   - [SGN-MOD-011] The kept channel shall be checked first:
     - [SGN-MOD-012] one no longer on the server shall be named;
     - [SGN-MOD-013] one another setting has taken meanwhile shall be cleared from the module and named;
@@ -42,8 +42,8 @@
 - [SGN-MOD-032] While the module is on, the first confirmation of a season's placements, from Placements, shall be refused where the signup channel is unset, no longer on the server, or lacks what the bot needs there. The placements review shall name the fault and withhold its Approve button, and the approval shall judge it again when it comes up to run. None of it is judged again where placements are confirmed mid-season.
   - [SGN-MOD-033] Once the configuration is confirmed, a channel lacking what the bot needs is put right by giving the bot those permissions, since the command setting the channel is then refused unless the channel is gone from the server.
 - [SGN-MOD-034] While the module is on, the configuration review, and the placements review run while the season is in Placements, shall each show the signup channel, the time type, whether a time image is required, whether a nationality is asked, and every time slot.
-- [SGN-MOD-035] Opening and closing the window moves the season between its stages, as set out under Opening the window and Closing the window, and as the core specification's "The life of a season" has it.
-- [SGN-MOD-036] With the module off, no signup is made or approved, and drivers are placed as the core specification's "Placement into a division and team" sets out.
+- [SGN-MOD-035] Opening and closing the window moves the season between its stages, as set out under Opening the window and Closing the window [COR-SEA-016].
+- [SGN-MOD-036] With the module off, no signup is made or approved, and drivers are placed straight from Not Signed Up [COR-PLC-009].
 
 ## Concepts
 - [SGN-CON-001] Signup - What a driver submits, through the wizard, to take part in a season: their answers, the season and the window it came through, and whether it was approved.
@@ -55,11 +55,11 @@
   - [SGN-CON-007] The wizard is unengaged while a signup awaits review or a correction is being chosen, and once the driver becomes Unassigned or Not Signed Up.
 - [SGN-CON-008] Time slot - A day of the week and a time of day, in UTC, at which a driver may say they can race.
 - [SGN-CON-009] Signup track - A track chosen as the window opens, for which each driver is asked a time.
-- [SGN-CON-010] Signup under way - A signup whose driver is in one of four states, which the core specification names: Pending Signup Completion, while the wizard asks its questions; Pending Admin Approval, while the signup awaits review; Awaiting Correction Parameter, while a league manager chooses what is to be corrected; and Pending Driver Correction, while the driver corrects it.
-- [SGN-CON-011] Unsettled signup - As the core specification defines it: one whose driver is Unassigned, Pending Admin Approval, Awaiting Correction Parameter or Pending Driver Correction.
+- [SGN-CON-010] Signup under way - A signup whose driver is in one of four states, which the core specification names [COR-DRV-012]: Pending Signup Completion, while the wizard asks its questions; Pending Admin Approval, while the signup awaits review; Awaiting Correction Parameter, while a league manager chooses what is to be corrected; and Pending Driver Correction, while the driver corrects it.
+- [SGN-CON-011] Unsettled signup - As the core specification defines it [COR-SEA-013]: one whose driver is Unassigned, Pending Admin Approval, Awaiting Correction Parameter or Pending Driver Correction.
 - [SGN-CON-012] Review panel - The message in a driver's signup channel that shows their answers, with the Approve, Request Changes and Reject buttons.
 - [SGN-CON-013] Hold - The 24 hours for which a driver's signup channel is kept after the signup ends, readable by the driver but closed to their typing, before it is deleted.
-- [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A driver's lane is the lane of their signup channel.
+- [SGN-CON-014] "The league's queue", "a driver's lane", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060]. A driver's lane is the lane of their signup channel.
 
 ## Configuring the signup module
 - [SGN-SET-001] Every command under "signup" is a league manager's, save "signup start", which exists in test mode alone and is a league admin's.
@@ -68,8 +68,8 @@
 ### The signup channel
 - [SGN-SET-003] The signup channel shall be set by "signup channel".
   - [SGN-SET-004] Naming the channel already set shall change nothing, its permissions included.
-  - [SGN-SET-005] It shall not be the interaction channel, nor, as the core specification's "Channels" has it, any other channel the bot already uses.
-- [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands.
+  - [SGN-SET-005] It shall not be the interaction channel, nor any other channel the bot already uses [COR-CHN-005].
+- [SGN-SET-006] The module shall use the league's base role and driver role, which are core's and set by core's own commands [COR-ROL-008].
 - [SGN-SET-007] While the module is on, the signup channel shall be visible only to the bot and to holders of the base role, the manager role and the league admin role.
   - [SGN-SET-008] Holders of the base role shall be able to press the buttons there. No other interaction shall be possible to them in the channel: no message, thread, reaction or slash command.
   - [SGN-SET-009] Holders of the manager role and of the league admin role shall be able to send messages there, and shall keep whatever else they can do there, whether or not they hold the base role too.
@@ -143,7 +143,7 @@
   - [SGN-WIN-004] Where no track is given, no time shall be asked for, and drivers shall have no time sum to be seeded on.
 - [SGN-WIN-090] "signup open" is available only while the active season is in Waiting or in Ongoing.
 - [SGN-WIN-005] Opening the window shall move the season from Waiting to Signups, or from Ongoing to Ongoing, signups open.
-- [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant, as the core specification sets out. Every such fault shall be named at once, with the command that puts it right.
+- [SGN-WIN-006] Signups shall not be opened while the signup channel, the base role or the driver role is unset, while either role is no longer on the server, or while the driver role is one the bot cannot grant [COR-ROL-009]. Every such fault shall be named at once, with the command that puts it right.
 - [SGN-WIN-007] Nor, those being in order, shall they be opened:
   - [SGN-WIN-008] while signups are already open, which is judged before any of the above, and refused alone;
   - [SGN-WIN-009] while no time slot is configured;
@@ -191,7 +191,7 @@
 - [SGN-WIN-045] Closing the window shall return to Not Signed Up only the drivers in Pending Signup Completion.
   - [SGN-WIN-046] Drivers in Pending Admin Approval, Awaiting Correction Parameter and Pending Driver Correction shall keep their place, and may still be approved, rejected or corrected after the window has closed. A league manager may ask for changes after it has closed.
   - [SGN-WIN-047] A driver's last answer still waiting its turn when the close runs is overtaken by it, and the driver is returned as the others are.
-  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too, as the core specification's "The driver pass" and "Pending completion" have it.
+  - [SGN-WIN-048] Where the season ends, or is wound down because every division of it is done, the others are returned too [COR-END-036, COR-END-005].
 - [SGN-WIN-049] Each driver returned shall be told once, in their signup channel, that signups have closed, and the channel shall then be held, as set out under The notice and the hold, even where the bot was stopped part-way. A driver who has begun a new signup since shall be left alone.
 - [SGN-WIN-050] The Sign Up button shall be taken down, from the channel it was posted in even where the signup channel has since been replaced, and a "signups are closed" message shall be posted in the signup channel as it stands when the post is made.
   - [SGN-WIN-051] That message shall notify nobody.
@@ -250,7 +250,7 @@
   - [SGN-WIZ-065] a member who does not hold the league's base role, a league manager or a league admin included;
   - [SGN-WIZ-006] a driver whose signup is under way, or already approved;
   - [SGN-WIZ-007] a past account of a driver of the league, naming the driver's current account: a signup is made from the account the driver uses now;
-    - [SGN-WIZ-008] A league manager may make a past account current again with "driver reassign", but not while signups are open, nor while either account has a signup in progress, as the core specification's "A driver's accounts" has it. The driver therefore signs up from their current account, and may be moved to the other once their signup is approved and the window has closed.
+    - [SGN-WIZ-008] A league manager may make a past account current again with "driver reassign", but not while signups are open, nor while either account has a signup in progress [COR-ACC-011, COR-ACC-017]. The driver therefore signs up from their current account, and may be moved to the other once their signup is approved and the window has closed.
   - [SGN-WIZ-009] any driver, while signups are closed, or while a close of the window waits on the queue, saying that signups are closing;
   - [SGN-WIZ-010] any driver, where the bot may not create a channel, or the category the channel would stand in has no room for another; and
   - [SGN-WIZ-011] a real member, while test mode is on, saying that signups are closed while the server is in test mode.
@@ -277,10 +277,10 @@
   - [SGN-WIZ-027] **Platform ID**, typed.
     - [SGN-WIZ-028] An empty one shall be refused.
   - [SGN-WIZ-029] **Availability**, one or more time slots, picked from a menu that lists each by its day and time, in chronological order and without its number.
-  - [SGN-WIZ-030] **Driver type**, Full-Time Driver or Reserve Driver, by button. It is asked whether or not the league runs with reserves, as the core specification has it.
+  - [SGN-WIZ-030] **Driver type**, Full-Time Driver or Reserve Driver, by button. It is asked whether or not the league runs with reserves.
   - [SGN-WIZ-031] **Preferred teams**, up to three of the league's teams, ranked. Asked of a full-time driver only, never of a reserve.
     - [SGN-WIZ-032] They are picked one at a time, by button, in order of preference, a team already picked not being offered again.
-    - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order the core specification lists them, the Reserve team not among them.
+    - [SGN-WIZ-033] Each team is offered and recorded by its full name, in the order core lists them [COR-TEA-006], the Reserve team not among them.
     - [SGN-WIZ-034] "No Preference" may be pressed instead of picking.
       - [SGN-WIZ-035] Pressed after one or two picks, it ends the question and keeps the picks made.
     - [SGN-WIZ-036] A button shall record the team its label names, whichever message it is pressed on. A team already picked shall be refused.
@@ -340,7 +340,7 @@
 
 ### Approving
 - [SGN-REV-017] Approving a signup shall move the driver to Unassigned.
-- [SGN-REV-018] It shall grant the driver the league's driver role, as the core specification's "The league's roles" has it. Where the role cannot be granted — it is missing, the driver has left the server, or Discord refuses — the approval shall stand, and the league manager and the log channel shall be told.
+- [SGN-REV-018] It shall grant the driver the league's driver role [COR-ROL-005]. Where the role cannot be granted — it is missing, the driver has left the server, or Discord refuses — the approval shall stand, and the league manager and the log channel shall be told.
 - [SGN-REV-019] Approving a signup that holds a nationality shall make it the driver's, in place of the one they held. A signup holding none, the question not having been asked, shall leave the one the driver holds.
   - [SGN-REV-020] The signup keeps its own answer whatever the driver comes to hold. A correction amends that answer before the approval makes it the driver's.
   - [SGN-REV-021] A signup that is rejected, withdrawn, cancelled or lapsed, or deleted with its season, shall leave the driver's nationality as it stands.
@@ -380,7 +380,7 @@
 
 ## Ending a signup
 - [SGN-END-001] A signup under way ends without being approved when the driver withdraws, when it lapses, when a league manager rejects or cancels it, when the driver leaves the server, when its channel is deleted, or when the window or the season closes under it. The driver shall then be Not Signed Up.
-  - [SGN-END-002] A driver so left without the former-driver flag is pending deletion, as the core specification's "Leaving the league" sets out, and is not deleted at once.
+  - [SGN-END-002] A driver so left without the former-driver flag is pending deletion [COR-DRV-030] and is not deleted at once.
 - [SGN-END-003] A signup shall be ended once, however many endings of it are asked for. An ending asked for while a different one of the same driver waits shall be judged when its turn comes: carried out where the signup is still under way, and otherwise refused, saying that it has ended, has moved on, or that the driver has none in progress. Only the same ending, asked for again while the first waits, shall be refused as a repeat.
 - [SGN-END-004] No driver whose signup has ended, by approval included, shall ever be told that it lapsed.
 
@@ -438,7 +438,7 @@
   - [SGN-END-044] A notice discarded leaves the channel locked and set for deletion without it, and shall be named in the log channel, and in the outcome too where a close of the window or a season's completion, cancellation or abort asked for it.
 - [SGN-END-045] As the channel is locked, every button and menu the bot left in it shall be taken down: Cancel Signup, the review panel's and a correction's choices.
 - [SGN-END-046] The deletion runs on the driver's own lane. Where Discord refuses it, that lane alone stops, the channel standing until it is retried or discarded.
-- [SGN-END-047] A held channel shall follow the driver to a new account, as the core specification's "A driver's accounts" has it.
+- [SGN-END-047] A held channel shall follow the driver to a new account [COR-ACC-021].
 
 ### Every state and event
 - [SGN-END-048] What becomes of a driver, by the state they are in and what happens, shall be as follows. The rules above govern where more is to be said.
@@ -459,7 +459,7 @@
 | The season ends | Nothing, before the driver pass | Signup ends | Signup ends | Signup ends | Signup ends | Not Signed Up, by core's driver pass |
 | The bot restarts | Nothing | Carries on | Carries on | Back to Pending Admin Approval | Carries on | Nothing |
 
-- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already, as the core specification's "The driver pass" has it.
+- [SGN-END-049] At a season's end, the driver pass may then delete a driver who is Not Signed Up, whether returned to it by that end or in it already [COR-END-037].
 
 ## Unsettled signups
 
@@ -522,7 +522,7 @@
 - [SGN-DAT-016] A driver's nationality is never read from a signup, but from the driver.
 
 ## What is recorded
-- [SGN-LOG-001] What a command, a button, a form or a confirmation records in the log channel is as the core specification's "The record of what changed" sets out. The rules below are the signup module's own.
+- [SGN-LOG-001] What a command, a button, a form or a confirmation records in the log channel is as the core specification sets out [COR-LOG-004]. The rules below are the signup module's own.
 - [SGN-LOG-002] Every refusal of "signup channel" shall be recorded.
 - [SGN-LOG-003] Every answer given by a wizard's button or menu — the platform, the availability, the driver type, each preferred team, the preferred teammate, and "No Preference" to either — shall be recorded with the answer, one line to each press or pick. A press that submits the signup or a correction records only that.
 - [SGN-LOG-004] A typed answer shall be recorded only where it is refused, the line saying that the signup was submitted being the record of what was typed.
@@ -536,7 +536,7 @@
 - [SGN-LOG-012] A signup ended by its 24 hours shall be recorded, naming the driver and saying that they may press Sign Up again while signups are open, whether the time ran out as the bot ran or a restart found it passed.
 - [SGN-LOG-013] A withdrawal shall be recorded.
 - [SGN-LOG-014] A signup ended because its channel was gone shall be recorded, naming the driver and the channel, saying that they may press Sign Up again while signups are open, and whether the channel was gone when the review panel was due, was deleted, or was found deleted when the bot restarted.
-- [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in, given by the name the core specification gives it.
+- [SGN-LOG-015] A driver who leaves the server while their signup is under way, or while Unassigned or Assigned, shall be recorded, by name and account and with the state they were in, given by the name the core specification gives it [COR-DRV-012].
 - [SGN-LOG-016] The line of a rejection, of a request for changes and of a cancellation shall give the reason.
 - [SGN-LOG-030] The line of an approval shall give the nationality it changed.
 - [SGN-LOG-017] A close of the window that no member ran — at its close time, at a restart that finds it passed, at a season's end, or when every division is done — shall be recorded in one line, naming no member, with the number of drivers returned. Nothing shall be written where there was no window to close.
@@ -566,7 +566,7 @@
 - [SGN-RST-008] A "signup close" confirmation left open shall be recorded as lapsed.
 - [SGN-RST-009] A held channel whose 24 hours passed shall be deleted, whether the module is on or off, nothing being posted.
 - [SGN-RST-010] A close time still to come shall be set again. One already passed shall close the window at once, whether it passed while the bot was stopped or its own close was discarded before.
-- [SGN-RST-011] A close in hand when the bot stopped shall be finished, as the core specification's "When the bot stops" has it.
+- [SGN-RST-011] A close in hand when the bot stopped shall be finished [COR-RST-003].
 
 ## Test mode
 - [SGN-TST-001] A driver created by test mode signs up as any driver does, through a window opened as any other.
@@ -584,7 +584,7 @@
 - [SGN-TST-011] It holds a nationality as any driver does: the one its approved signup gave, or, with this module off, the one a league manager set with "driver nationality".
   - [SGN-TST-012] "test-mode roster add" and the import command take none. "test-mode roster sign-up-bulk" takes it from its list, and shall refuse one while the image module's nationality switch is off.
   - [SGN-TST-013] "test-mode roster list" shall show the nationality each driver holds, and mark one holding none.
-- [SGN-TST-014] "test-mode roster sign-up-bulk", a league admin's command, shall sign up and approve drivers created by test mode together, as the core specification's "Fake drivers and rosters" sets out. It is the one place a signup is made without its wizard being answered.
+- [SGN-TST-014] "test-mode roster sign-up-bulk", a league admin's command, shall sign up and approve drivers created by test mode together [COR-TST-062]. It is the one place a signup is made without its wizard being answered.
   - [SGN-TST-015] It shall be refused unless the module is on and configured, signups are open and a time slot is configured.
   - [SGN-TST-016] Each driver's signup shall be recorded as submitted to the season and the open window, and the driver moved through Pending Signup Completion and Pending Admin Approval to Unassigned. The driver is thereafter read as any approved driver is, and placed by "driver assign".
   - [SGN-TST-017] Its answers shall be:

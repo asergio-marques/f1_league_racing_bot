@@ -1,7 +1,7 @@
 # Weather module
 - [WTH-MOD-001] The weather module forecasts the weather of each round of a season: it draws the weather by chance, from the climate of the round's circuit, in three phases ahead of the race, and posts each phase in the forecast channel of the round's division.
 - [WTH-MOD-002] Seasons, divisions, rounds, their formats and sessions, the change queue, the log channel and test mode are specified in [the core specification](core_specification.md), and the pictures a forecast may be posted as in [the image module specification](image_module_specification.md). This document cites them and does not restate them.
-- [WTH-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
+- [WTH-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [WTH-MOD-004] The module shall be switched on by "module enable weather" and switched off by "module disable weather", each a league admin's command.
@@ -12,7 +12,7 @@
 - [WTH-MOD-009] Each refusal shall be judged when the command is given and again as the change queue carries it out.
 
 ### Switching on
-- [WTH-MOD-010] Switching the module on shall check the forecast channel it kept for each division of the season, as the core specification's "Modules" has it:
+- [WTH-MOD-010] Switching the module on shall check the forecast channel it kept for each division of the season [COR-MOD-013]:
   - [WTH-MOD-011] one no longer on the server shall be named, for the league to set again;
   - [WTH-MOD-012] one another setting has taken meanwhile shall be cleared from the module and named, for the league to set again; and
   - [WTH-MOD-013] one the bot cannot use as [WTH-SET-010] requires shall keep the module off, the reply naming what the bot lacks there.
@@ -38,7 +38,7 @@
   - [WTH-MOD-029] A deadline falling exactly at the moment of confirmation counts as passed.
   - [WTH-MOD-030] A cancelled round shall not be considered.
   - [WTH-MOD-031] The refusal shall name, for each division, the latest round with a deadline passed, the earliest due of that round's passed deadlines, and when it was due. It shall name no other round and no other deadline. Where a later round, or that same one, has already run, it shall name that round as run instead, and no deadline.
-  - [WTH-MOD-032] The deadlines shall be judged together with those of the other modules, one refusal answering for all of them, as the core specification's "Reviewing placements" has it.
+  - [WTH-MOD-032] The deadlines shall be judged together with those of the other modules, one refusal answering for all of them [COR-CNF-020].
   - [WTH-MOD-033] The league's remedy is to move the round or to shorten the deadline. The bot shall do neither for it.
 - [WTH-MOD-034] The placements review shall report each of these faults, and shall withhold the button that confirms the placements while any stands.
 - [WTH-MOD-035] The review and the confirmation shall judge the deadlines by the same rule, and the confirmation shall judge them afresh.
@@ -48,7 +48,7 @@
 - [WTH-MOD-037] While the module is on, both reviews shall show the three deadlines.
 - [WTH-MOD-038] That placements review shall show each division's forecast channel beside its other channels, or that it has none, whether the module is on or off.
 - [WTH-MOD-039] The review of placements made again mid-season shall show none of these, and shall judge no deadline.
-- [WTH-MOD-040] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed, as the core specification's "The evidence placements are confirmed upon" has it.
+- [WTH-MOD-040] A deadline or a division's forecast channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed [COR-REV-068].
 
 ## Concepts
 - [WTH-CON-001] Phase - One of the three forecasts of a round. Each is given at its own horizon, and each replaces the one before it.
@@ -63,7 +63,7 @@
 - [WTH-CON-010] Invalidation notice - The post that tells a division that a round's forecasts were withdrawn because the round was amended. It is no forecast.
 - [WTH-CON-011] Cancellation note - The post that tells a division that no forecast, or no further forecast, is coming because a round, a division or a season was cancelled.
 - [WTH-CON-012] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
-- [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them.
+- [WTH-CON-013] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-059, COR-QUE-060].
 
 ## Configuring the module
 
@@ -74,7 +74,7 @@
   - [WTH-SET-004] where the module is off;
   - [WTH-SET-005] where no season is live;
   - [WTH-SET-006] where the season has no division of that name;
-  - [WTH-SET-007] where the channel already has another use, as the core specification's "Channels" has it, or is already that division's forecast channel, the reply then saying that nothing was changed; and
+  - [WTH-SET-007] where the channel already has another use [COR-CHN-005], or is already that division's forecast channel, the reply then saying that nothing was changed; and
   - [WTH-SET-008] where the bot cannot use the channel as [WTH-SET-010] requires.
 - [WTH-SET-009] The command shall be carried out even while the change queue is stopped, so that a channel can be put right for a forecast waiting on it.
 - [WTH-SET-010] The bot shall need View Channel and Send Messages in a forecast channel, and Attach Files too where a forecast could be posted there as a picture.
@@ -336,14 +336,14 @@
 - [WTH-LOG-012] A withdrawn draw shall be kept, marked as invalidated, and not erased.
 
 ### What the commands record
-- [WTH-LOG-013] "weather channel" shall be written to the log channel, whatever its outcome, as the core specification has every command that changes something.
+- [WTH-LOG-013] "weather channel" shall be written to the log channel, whatever its outcome [COR-LOG-004].
 - [WTH-LOG-014] So shall each of the three deadline commands, one carried out giving all three deadlines, and one that changed nothing saying so.
 - [WTH-LOG-015] "weather config view" shall not be written to the log channel.
 - [WTH-LOG-016] A deadline changed, a forecast channel changed, and the module switched on or off shall each be recorded as an audit entry, a deadline and a channel from the old value to the new.
 - [WTH-LOG-017] A withdrawal made by switching the module off shall be written to the log channel as the outcome "Forecasts withdrawn" of that command, where anything stood.
 
 ### The status of a season
-- [WTH-LOG-018] "season status" shall show, for each round not called off, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round. How it marks each step is the core specification's to say. While the module is off it shall show none of them.
+- [WTH-LOG-018] "season status" shall show, for each round not called off, under the heading "Forecasts", each phase, or a mystery round's notice, and the clean-up a day after the round. How it marks each step is the core specification's to say [COR-ONG-009, COR-ONG-014]. While the module is off it shall show none of them.
 
 ## When the bot restarts, moves or is reset
 - [WTH-RST-001] On starting, the bot shall give each phase, and each mystery round's notice, whose horizon has passed and which was not given, for every round of a season whose placements are confirmed and which is neither completed nor cancelled.

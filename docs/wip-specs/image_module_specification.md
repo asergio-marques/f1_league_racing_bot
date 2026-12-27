@@ -1,7 +1,7 @@
 # Image module
 - [IMG-MOD-001] The image module draws what the bot posts as pictures, from templates a league may make its own, in place of text.
 - [IMG-MOD-002] What a division, a round, a team, a seat and a driver *are*, the stages of a season, the channels a division posts to and how a change is carried out are specified in [the core specification](core_specification.md). What a posting says, and when it is made, belongs to the module it reports: [results and standings](results_module_specification.md), [attendance](attendance_module_specification.md) and [weather](weather_module_specification.md), and to core for the calendar and the lineup. This document says how each is drawn.
-- [IMG-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
+- [IMG-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 - [IMG-MOD-004] Four words are used throughout:
   - [IMG-MOD-005] **output**: one of the nine kinds of posting that may be drawn;
   - [IMG-MOD-006] **template**: the SVG drawing a picture is made from;
@@ -467,7 +467,7 @@
 | Tyre compounds | "soft", "medium", "hard", "intermediate" or "wet" |
 | Division logos | the name of the division |
 
-- [IMG-ART-006] The rules a team's shorthand is held to, so that it always names one file, are core's, and hold whether or not the image module is on.
+- [IMG-ART-006] The rules a team's shorthand is held to, so that it always names one file, are core's [COR-TEA-020, COR-TEA-021], and hold whether or not the image module is on.
 
 ### Where a file is found
 - [IMG-ART-007] A file shall be looked for in this order, and the first found drawn:
@@ -708,7 +708,7 @@
 - [IMG-LIN-007] The template shipped with the bot draws eleven teams of two seats, and ten reserves.
 
 ### Teams and seats
-- [IMG-LIN-008] The teams shall be placed in the order core gives the teams of a division, the reserve team apart, the same order being used by the textual lineup, "team lineup", the preview and the placements review.
+- [IMG-LIN-008] The teams shall be placed in the order core gives the teams of a division [COR-TEA-006], the reserve team apart, the same order being used by the textual lineup, "team lineup", the preview and the placements review.
 - [IMG-LIN-009] The reserve team's image is found by its shorthand as any team's is.
 - [IMG-LIN-010] The drivers of a team, the reserve team included, shall be placed in the order of their seat numbers.
 - [IMG-LIN-011] A seat nobody holds shall be drawn with no name, no flag and no portrait. A team with no driver is drawn so, and not left out.
