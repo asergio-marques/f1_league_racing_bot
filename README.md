@@ -341,7 +341,7 @@ others being retried.
 `/season cancel`, `/season abort`, `/bot pack`, `/bot factory-reset`, disabling results with `/module disable`,
 `/test-mode backup restore` and the backup question put to a season's approval under test mode each
 ask in a message only you can see, with buttons, and so does every other private panel offering one
-decision, a confirmation or a choice: the results module's own are named in their commands below.
+decision, a confirmation or a choice.
 However it ends — a button pressed, Cancel, a refusal for the state of what it acts on, or the
 time running out — that message is changed in place to say what became of it, with the buttons gone,
 and nothing is sent beside it. A second press made before the first has taken effect is refused,

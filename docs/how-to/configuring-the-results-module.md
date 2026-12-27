@@ -113,7 +113,7 @@ A configuration starts with **every position in every session worth nothing**. F
 
 **A paste into `/results config bulk-session`** holds up to 2,000 characters. Blank lines are skipped, and a position given twice takes the last value, the reply saying so.
 
-**An import with `/results config xml-import`** sets several sessions in one go. Leave `file` out and a box opens for the text, up to 4,000 characters; or attach an `.xml` file, up to 100 KB. The text is laid out like this:
+**An import with `/results config xml-import`** sets several sessions of a configuration you have already added, in one go. Leave `file` out and a box opens for the text, up to 4,000 characters; or attach an `.xml` file, up to 100 KB. The text is laid out like this:
 
 ```xml
 <config>
@@ -134,7 +134,7 @@ A configuration starts with **every position in every session worth nothing**. F
 - Each `position` gives its place as `id` and holds the points.
 - `fastest-lap` holds the bonus, and is for races only. Its `limit`, the lowest place that can win it, may be left out.
 - **What you leave out stays as it is**, so you can import one session without touching the others.
-- **An import is all or nothing.** An unknown session type, negative points, a place below 1, a bonus on a qualifying session or points out of order within a session refuse all of it, and the reply says what is wrong.
+- **An import is all or nothing.** An unknown session type, negative points, a place or a limit below 1, a bonus on a qualifying session or points out of order within a session refuse all of it, and the reply says what is wrong.
 - A place given twice in a session takes the last value, and the reply warns you.
 
 **There are four session types** — Sprint Qualifying, Sprint Race, Feature Qualifying and Feature Race — and each carries its own table, so a league that awards points for qualifying simply fills in the qualifying tables and one that does not leaves them at nothing. A normal weekend uses the two Feature tables; a sprint weekend uses all four.
@@ -301,6 +301,8 @@ See [Test mode](test-mode.md) for the whole picture.
 
 One line per driver, six fields to a line, separated by commas. The layout is the same for a first submission, a resubmission and an amendment.
 
+**Every time has a dot and exactly three digits after it,** a penalty or a gap included: `5.000`, not `5.0`. **The drivers go in order:** those who finished, in a race those a lap or more down after the ones on the lead lap, then every `DNF`, then every `DNS`, then every `DSQ`.
+
 ### A race
 
 ```
@@ -355,7 +357,7 @@ FL: @Driver
 2, @Driver2, ECH, +5.321,      1:24.000, N/A
 ```
 
-It decides the bonus whatever the times say. The driver must be in the results with a fastest lap written. Give one such line, not one at each end, and none for a qualifying session: a paste that breaks either rule is refused.
+It says who holds the fastest lap, whatever the times say. The driver must be in the results with a fastest lap written. Give one such line, not one at each end, and none for a qualifying session: a paste that breaks any of these is refused.
 
 ---
 
@@ -661,7 +663,7 @@ Worth knowing so you do not go looking for the setting.
 
 ## Commands
 
-Every command is run in the bot's usual command channel, with the module on. `session` is always one of the four session types: Sprint Qualifying, Sprint Race, Feature Qualifying or Feature Race, save where a row says otherwise.
+Every command is run in the bot's usual command channel, with the module on. `session` is always one of the four session types: Sprint Qualifying, Sprint Race, Feature Qualifying or Feature Race, save where a row says otherwise. The fastest-lap commands offer the two races alone.
 
 | Command | Options | Who | What it does |
 |---|---|---|---|
@@ -669,7 +671,7 @@ Every command is run in the bot's usual command channel, with the module on. `se
 | `/results channel standings` | `name`, `channel` | League manager | Sets the channel a division's standings are posted in. `name` is the division's |
 | `/results channel verdicts` | `name`, `channel` | League manager | Sets the channel a division's verdicts are posted in. `name` is the division's |
 | `/results config add` | `name` | League manager | Creates a points configuration, every position worth nothing |
-| `/results config remove` | `name` | League admin | Deletes a points configuration for good. Refused while the season being raced scores by it |
+| `/results config remove` | `name` | League admin | Deletes a points configuration for good. Refused until the season that scores by it has ended |
 | `/results config session` | `name`, `session`, `position`, `points` | League manager | Sets what one position is worth |
 | `/results config bulk-session` | `name`, `session` | League manager | Opens a box for a whole session's points, one `position, points` to a line |
 | `/results config fl` | `name`, `session`, `points` | League manager | Sets the fastest-lap bonus of a race |
