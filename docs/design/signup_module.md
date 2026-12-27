@@ -351,7 +351,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | Topic | Files | Holds |
 |---|---|---|
 | The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
-| Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the four `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
+| Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the four `/signup` settings that are not the channel or the close time, `open_to_change`, the refusal the two toggles share with the channel, and `slots_open_to_change`, the two slot commands'; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
 | The window | `window_changes`, `window_close`, `information_post` | `signup.open` and `signup.close`, and the window's close at a season's end; the close timer, its handler and its catch-up; the one post of the information message |
@@ -395,8 +395,8 @@ reads the state again and asks `signup.end` with `CANCELLED`, the change's check
 time when its turn comes. Six command bodies run `module_gate` (`signup_commands.py`) after the
 cog's tier guard: `time-slot list`, `open`, `close`, `cancel`, `unassigned list` and `unassigned
 export`. The setting commands go straight to the queue and leave the module-on refusal to their
-change's check: `open_to_change` for the four settings and `/signup channel`, the close-time
-group's own check for its three.
+change's check: `open_to_change` for the two toggles and `/signup channel`, `slots_open_to_change`
+for the two slot commands, and the close-time group's own check for its three.
 
 **Each command's body is a function of the bot** (`signup/cogs/signup_commands.py`), the cogs
 declaring a command, with its tier and guard, and calling the function, so that the member group and
@@ -545,16 +545,16 @@ The four settings, the channel and the switch-on are each a `Setting`
 that do not carry `.setting.`, since a close time repairs nothing and is not among the settings that
 overtake a stopped lane (`close_time_settings`' docstring). The refusals are the check's, in the
 command's order and words, made at the ask and again as the change starts. `open_to_change` holds
-the two the two toggles and the channel share (the module on, the configuration not fixed by a
+the two refusals the toggles and the channel share (the module on, the configuration not fixed by a
 confirmed season). The slot commands ask `slots_open_to_change` instead, which fixes the slots only
 once the season has a window on record, open or closed [SGN-SET-059]: a configuration may be
 confirmed with no slot and signups cannot open without one, so slots fixed at the confirmation
 would leave such a season no way on. The window's record is the fact read, not the season's stage,
 since a stage does not say whether signups ever opened. The slot settings and the opening run one
 after the other on the league's lane, so no slot moves under an opening
-(`test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn`). The close-time group's check reads the switch itself and judges no fixed
-configuration, and the switch-on refuses where the module is already on. **The close-time group
-judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
+(`test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn`). The close-time group's check
+reads the switch itself and judges no fixed configuration, and the switch-on refuses where the
+module is already on. **The close-time group judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
 `close_time_settings`, never the wall's); what a time already passed means for each command is
 the specification's [SGN-WIN-039, SGN-WIN-040]. **A slot is removed by its identity,
 not its rank**, the command resolving the rank to a day and time at the ask

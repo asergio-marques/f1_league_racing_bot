@@ -373,7 +373,7 @@ Worth knowing so you do not go looking for the setting.
 
 ## Checklist before a season
 
-Worth running through before you confirm the season's configuration, which fixes everything on it.
+Worth running through before you confirm the season's configuration, which fixes everything on it but the slots.
 
 - [ ] `/module enable signup` has been run
 - [ ] Both privileged intents are on, Message Content especially
