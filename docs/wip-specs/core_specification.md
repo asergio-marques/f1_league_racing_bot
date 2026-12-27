@@ -942,6 +942,8 @@
 - [COR-DIV-007] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
 - [COR-DIV-008] "division add" shall create one, taking a name, a role and a tier.
 - [COR-DIV-009] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
+  - [COR-DIV-027] It shall be trimmed, be at most 32 characters, and be refused where nothing is left of it.
+  - [COR-DIV-028] A number alone shall be refused, being how a tier is named [COR-DIV-006].
 - [COR-DIV-010] Its tier shall be 1 or more, and unique within its season. The tiers may stand with gaps while the season is built, and shall have none when its placements are first confirmed [COR-CNF-008].
 - [COR-DIV-011] It shall start with every team of the league's list, the Reserve team included, each with its seats empty.
 - [COR-DIV-012] "division duplicate" shall create one from another, taking a new name, role and tier, and an offset in days and hours, either of which may be negative. Every round of the source shall be copied with its moment shifted by the offset, and the copies numbered afresh.
@@ -1476,7 +1478,7 @@
 - [COR-TST-043] One is created from a name alone, at Not Signed Up, with no seat, no signup and no nationality. It then signs up, by the wizard answered for it by a league admin or with others by [COR-TST-062], and is placed as any driver is. With the signup module off it is placed straight from Not Signed Up.
 - [COR-TST-044] Its identifier shall be drawn from a range above any a real account can hold. One added singly takes the next above the highest held that no signup was ever made under.
   - [COR-TST-072] One too large for the bot to hold shall be refused.
-- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009].
+- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009, COR-DIV-027].
   - [COR-TST-071] Two shall not share a name.
 - [COR-TST-046] It shall never be granted or lose a Discord role.
 - [COR-TST-047] Every "driver" command shall act on it as on a real driver, in any stage they allow. A command that names it shall refuse text naming no driver, quoting it.
