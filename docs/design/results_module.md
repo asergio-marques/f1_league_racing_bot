@@ -583,10 +583,12 @@ server missing from the cache, or marked unavailable, says nothing.
   bot's while the amendment holds the division, which would leave the fresh channel with no prompt.
   A table discarded before then stays unposted, its line in the log channel naming the commands that
   post it.
-- **What waits on the deleted channel's lane is not counted and not discarded.** The queue discards
-  nothing by itself; a conversation's job is dropped on its Retry, the row naming another channel.
-  What a `results.review.prompt` left there still owed, `ask_review` carries over: whether the
-  tables stand, the lines naming a discarded one, and a cancel's line and record.
+- **What waits on the deleted channel's lane refuses no Approve and no restart's put-back, and is
+  not discarded.** A review's prompt there is still counted by `division_job_in_hand` ("The
+  lanes"). The queue discards nothing by itself; a conversation's job is dropped on its Retry, the
+  row naming another channel. What a `results.review.prompt` left there still owed, `ask_review`
+  carries over: whether the tables stand, the lines naming a discarded one, and a cancel's line and
+  record.
 - **The reopened first submission is the restart's**: both clear it by `clear_submission_on`, and
   the replacement's channel is created as an opening's is (`submission_channel_request`).
 
