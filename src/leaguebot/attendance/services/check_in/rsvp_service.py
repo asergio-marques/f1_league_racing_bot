@@ -988,7 +988,7 @@ async def distribution_announcement(
     if not eligible_rows:
         log.info(
             "distribution_announcement: no eligible accepted reserves for "
-            "round %d / division %d — no announcement (FR-026)",
+            "round %d / division %d — no announcement",
             round_id, division_id,
         )
         return None  # no reserve accepted, so nobody to announce
