@@ -100,6 +100,34 @@
 - [COR-WHO-033] A button of the hub's panel shall ask nothing. Whoever can see the hub may press it.
 - [COR-WHO-034] A channel the bot opens to the manager role shall be opened to the league admin role on the same terms.
 
+## The league's roles
+- [COR-ROL-001] Two roles shall describe a member's standing in the league, whichever modules are on:
+  - [COR-ROL-002] the **base role**, held by the league's members; and
+  - [COR-ROL-003] the **driver role**, held by its drivers.
+- [COR-ROL-004] The base role shall be granted by the league and never by the bot, save where it is replaced as [COR-ROL-022] has it. A module that reads it says what it governs.
+- [COR-ROL-005] The driver role shall be granted when a driver's signup is approved, and taken whenever the driver returns to Not Signed Up.
+  - [COR-ROL-006] With the signup module off it shall be granted instead when the driver's placement is confirmed, where the league has set one.
+- [COR-ROL-007] Neither shall be required unless a module requires it, as signup does [SGN-MOD-031].
+
+### Setting them
+- [COR-ROL-008] "bot base-role" and "bot driver-role" shall set them, each a league manager's and a change on the queue.
+- [COR-ROL-009] The driver role shall be one the bot can grant. The command shall refuse, saying why:
+  - [COR-ROL-010] `@everyone`;
+  - [COR-ROL-011] a role managed by Discord or a bot;
+  - [COR-ROL-012] any role, while the bot lacks the permission to manage roles; and
+  - [COR-ROL-013] a role at or above the bot's own highest.
+- [COR-ROL-015] Either set to the role it already holds shall change nothing, as [COR-LOG-009] has it, and neither the hub's permissions nor the signup channel's shall be set again.
+- [COR-ROL-019] Switching a module off shall clear neither. A pack shall clear both, a role belonging to its server.
+
+### Once the configuration is confirmed
+- [COR-ROL-020] Confirming a season's configuration shall fix both until the season ends. The command shall then be refused.
+- [COR-ROL-021] A role never set shall stay unset until the season ends.
+- [COR-ROL-022] One no longer on the server may nonetheless be replaced, and the replacement shall be granted, the base role included, to every driver who is Unassigned or Assigned and was not created by test mode.
+  - [COR-ROL-023] With the signup module off, a replaced driver role shall be granted only to those holding a committed placement in the live season, the others being given it as their placement is confirmed.
+  - [COR-ROL-024] The reply and the log channel shall say how many were given it and name every driver who could not be.
+  - [COR-ROL-025] A replaced base role shall remind the league that its other members need it too, save where it is `@everyone`.
+  - [COR-ROL-026] Where the grant itself cannot be carried out the role shall still be saved, its failure recorded in the log channel, and the reply shall say that the role is saved and to give it to the drivers by hand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
