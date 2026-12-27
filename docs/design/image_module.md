@@ -656,9 +656,9 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 
 - **A drawing's links are checked by the bot and written absolute or embedded**: Inkscape says
   nothing of a link that leads nowhere, and resolves a relative one against the drawing's own
-  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring). - **A picture is
-  judged as PNG, never as SVG in a browser** (CLAUDE.md, "Working conventions"), which flows text
-  and substitutes fonts as the rasteriser does not.
+  temporary folder (`svg_fill`, `driver_portrait_service`'s module docstring).
+- **A picture is judged as PNG, never as SVG in a browser** (CLAUDE.md, "Working conventions"),
+  which flows text and substitutes fonts as the rasteriser does not.
 - **What a league chose to leave out raises no notice**, a notice being for what somebody could put
   right (Principle XIV.4).
 - **`DeclaredNames` is never rewrapped in a plain set** on its way down the member loops: that

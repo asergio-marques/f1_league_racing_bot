@@ -831,8 +831,9 @@ docstring holds the shape:
 - **A replacement is posted before what it replaces is deleted** [ARC-CHG-020]. *Rejected:* deleting
   the old message before posting the new one, which leaves the channel empty where Discord refuses
   the post (`review_posting`'s docstring;
-  `test_a_replacement_is_posted_before_the_old_message_is_deleted`). - **A post's ids** are saved in
-  the job's `record` [ARC-CHG-018]. - **The job reads its channel when it runs** [ARC-PST-015].
+  `test_a_replacement_is_posted_before_the_old_message_is_deleted`).
+- **A post's ids** are saved in the job's `record` [ARC-CHG-018].
+- **The job reads its channel when it runs** [ARC-PST-015].
 - **A division is rebuilt whole and in round order**, a repost landing at the bottom of a
   channel (`plan_division_posts`'s docstring); where the league keeps only the latest round's
   standings, whole means every round's results and the latest raced round's standings alone.
