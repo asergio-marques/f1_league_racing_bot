@@ -39,6 +39,7 @@ the reviewer of season 1's placements.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -64,6 +65,7 @@ from tests.support.change_queue import (
     league_double,
     member_interaction,
     post_in,
+    register,
     retry_job,
     run_queue,
     seed_server,
@@ -761,6 +763,64 @@ async def test_a_refused_review_picture_falls_back_to_text_in_the_same_try(posti
     assert PICTURES[0]["text"] in contents and PICTURES[1]["text"] in contents
     assert contents.index(PICTURES[0]["text"]) < contents.index(PICTURES[1]["text"])
     assert contents[-1] == QUESTION
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a review's long text is one message, which Discord would refuse")
+async def test_a_long_section_and_a_refused_picture_s_long_text_are_posted_as_several_and_taken_down_whole(
+    posting,
+):
+    """Alex's review of season 1 has Pro's calendar of 32 rounds as a section of its report and
+    Pro's lineup, 60 reserves on one line, as a picture Discord refuses (no Attach Files); each
+    text runs past 2,000 characters. Once the queue runs, both stand as several messages, no
+    round's line divided and the reserves divided only between their names, and the review's
+    record keeps every one. The review is then taken down, and nothing of it is left."""
+    from leaguebot.core.services.seasons.season_review_changes import (
+        claim_take_down,
+        season_review_take_down_change,
+    )
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    rounds = [f"Round {number}: Circuit de Barcelona-Catalunya — <t:{1790000000 + number}:F> (Normal)"
+              for number in range(1, 33)]
+    reserves = [f"<@{900000000000000000 + number}> (Reserve Driver {number})"
+                for number in range(1, 61)]
+    calendar = "\n".join(["\U0001f4c5 **Calendar**", *rounds])
+    lineup = "\U0001f465 **Lineup**\n**Reserve**: " + ", ".join(reserves)
+    assert len(calendar) > 2000 and len(lineup) > 2000
+    posting.channel.refuse_files = http_error(discord.Forbidden, status=403,
+                                              text="Missing Permissions")
+    _attach(posting)
+    register(posting.bot, season_review_take_down_change())
+    interaction = member_interaction(posting.bot, user=_alex())
+    interaction.channel_id = REVIEW_CHANNEL
+    await posting.bot.change_queue.ask(
+        POST, {**_payload(), "pictures": [{**PICTURES[1], "text": lineup}],
+               "report": [REPORT[0], calendar]},
+        interaction=interaction, what="posting the placements review",
+    )
+    await run_queue(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    question = _question(posting.channel)
+    standing = [m for m in posting.channel.messages if m is not question]
+    texts = [m.content for m in standing]
+    assert all(len(text) <= 2000 for text in texts)
+    assert sum("Round " in text for text in texts) == 2
+    assert [line for text in texts for line in text.split("\n") if "Round " in line] == rounds
+    assert sum("<@" in text for text in texts) == 2
+    assert re.findall(r"<@\d+> \(Reserve Driver \d+\)", "\n".join(texts)) == reserves
+    [row] = await _prompts(posting.db_path)
+    assert sorted(json.loads(row["report_message_ids"])) == sorted(m.id for m in standing)
+
+    claimed = await claim_take_down(posting.db_path, question.id, "confirmed")
+    assert claimed is not None
+    await posting.bot.change_queue.ask(
+        TAKE_DOWN, claimed[0], what="taking the placements review down", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(posting.bot)
+
+    assert posting.channel.messages == []
 
 
 async def test_the_question_s_record_writes_the_prompt_row_with_every_report_id(posting):

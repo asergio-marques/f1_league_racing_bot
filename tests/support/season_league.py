@@ -1073,6 +1073,45 @@ async def whole_call_posted(
         _refusing_delete(league, checkin.messages[message_id])
 
 
+#: The first of the drivers `seat_many` seats: an id as long as Discord's own.
+MANY = 900000000000000001
+
+
+async def seat_many(
+    league: SeasonLeague, count: int, *, team: int, round_: int, answer: str,
+    accepted_at: str | None = None, attended: bool | None = None, kind: str = "FULL_TIME",
+) -> list[int]:
+    """*count* test drivers, `Test Driver 1` onwards, seated in Pro's team *team* with their
+    placements committed, each with a row of round *round_*: their *answer* to its check-in,
+    given at *accepted_at*, the seat *kind* they held and whether they *attended*, None where it
+    is not raced yet. Gives their Discord ids, in the order seated."""
+    users = [MANY + index for index in range(count)]
+    async with get_connection(league.db_path) as db:
+        for index, user_id in enumerate(users):
+            profile = 1000 + index
+            await db.execute(
+                "INSERT INTO driver_profiles (id, discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, ?, 'ASSIGNED', 1, ?)",
+                (profile, str(user_id), f"Test Driver {index + 1}"),
+            )
+            seat = await db.execute(
+                "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, ?)", (team, 10 + index, profile),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (profile, SEASON_ID, PRO, seat.lastrowid),
+            )
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, accepted_at, attended, seat_kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (round_, PRO, profile, answer, accepted_at, attended, kind),
+            )
+        await db.commit()
+    return users
+
+
 async def notes_due(league: SeasonLeague) -> None:
     """Pro's round 3's moment, and with it its results submission's, passed an hour ago: a
     cancellation now finds its start already gone by, so results' notes are due at once (#757)."""

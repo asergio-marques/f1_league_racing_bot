@@ -19,6 +19,8 @@ lock or announcement stops the queue, and a discarded announcement is named and 
 from __future__ import annotations
 
 import inspect
+import json
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
@@ -51,6 +53,7 @@ from tests.support.season_league import (
     attendance_from_the_database,
     ongoing_league,
     round_id,
+    seat_many,
 )
 from tests.support.teams import reserve_team_has_a_role
 
@@ -487,6 +490,51 @@ async def test_the_announcement_goes_to_the_division_s_current_check_in_channel_
     assert (row["distribution_msg_id"], row["distribution_channel_id"]) == (
         str(posted), str(MOVED),
     )
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long announcement is one message, which Discord would refuse")
+async def test_a_long_reserve_announcement_keeps_every_message_for_the_clean_up(tmp_path):
+    """Sixty test drivers sit in Pro's Reserve team beside Rhea, and all have accepted round 3's
+    call: the announcement of where each was placed runs past 2,000 characters. It is posted as
+    several messages, every reserve's line whole, and the call keeps all of them. The round's
+    clean-up, a day after the race, takes every one down."""
+    from leaguebot.attendance.services.check_in.check_in_clean_up import ask_check_in_clean_up
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    league = await _league(tmp_path)
+    accepted = _deadline(league) - timedelta(hours=1)
+    await _reserves(league, rhea=accepted)
+    reserves = await seat_many(league, 60, team=RESERVE_TEAM, round_=ROUND_3, answer="ACCEPTED",
+                               accepted_at=accepted.isoformat(), kind=RESERVE)
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    posted = _sent(league)
+    assert len(posted) > 1
+    texts = [league.channel(CHECK_IN).messages[each].content for each in posted]
+    assert all(len(text) <= 2000 for text in texts)
+    lines = [line for text in texts for line in text.split("\n")]
+    for number, driver in enumerate(reserves, start=1):
+        [line] = [line for line in lines if f"<@{driver}>" in line]
+        assert re.fullmatch(
+            rf"  <@{driver}> \(Test Driver {number}\) (→ \*\*.+\*\*|— \*\*Standby\*\* .+)", line
+        ), line
+    row = await _call_row(league)
+    assert json.loads(row["distribution_msg_ids"]) == posted
+    assert row["distribution_channel_id"] == str(CHECK_IN)
+
+    when = league.clock.now - timedelta(hours=25)
+    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                       when.astimezone(timezone.utc).isoformat(), ROUND_3)
+    await ask_check_in_clean_up(league.bot.change_queue, league.db_path, ROUND_3,
+                                origin=ChangeOrigin.BOT)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert not set(posted) & set(league.channel(CHECK_IN).messages)
 
 
 @pytest.mark.parametrize("queue_ran_first", [

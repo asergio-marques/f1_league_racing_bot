@@ -414,6 +414,37 @@ async def test_a_report_verdict_saves_the_message_and_channel_it_was_announced_i
     assert str(row["announcement_channel_id"]) == str(VERDICTS_CHANNEL)
 
 
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long verdict is one message, which Discord would refuse")
+async def test_a_text_verdict_too_long_for_one_message_records_every_message(tmp_path):
+    """Alex approves five seconds for Liam in round 3 with a justification of 60 sentences, some
+    3,000 characters. The verdict is posted as several messages, the driver named on the first and
+    every word of the justification in order, nothing cut, and the penalty's record keeps them
+    all."""
+    sentences = [f"Sentence {number} of the ruling, on the pass into turn four."
+                 for number in range(1, 61)]
+    verdict = StagedPenalty(
+        driver_user_id=LIAM, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
+        penalty_seconds=5, description="Corner cutting", justification=" ".join(sentences),
+    )
+    league = await review_league(tmp_path)
+    await _approve_reports(league, [verdict])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    channel = league.channel(VERDICTS_CHANNEL)
+    sent = league.sent_to(VERDICTS_CHANNEL)
+    [first] = [mid for mid in sent if f"<@{LIAM}>" in (channel.messages[mid].content or "")]
+    posted = sent[sent.index(first):]
+    assert len(posted) > 1
+    texts = [channel.messages[mid].content for mid in posted]
+    assert all(len(text) <= 2000 for text in texts)
+    assert " ".join(sentences) in " ".join(" ".join(texts).split())
+    assert json.loads(await one(
+        league.db_path, "SELECT announcement_message_ids FROM penalty_records",
+    )) == posted
+
+
 async def test_an_appeal_verdict_saves_the_message_it_was_announced_in(tmp_path):
     league = await _appeals_league(tmp_path)
     await _approve_appeals(league, [penalty(LIAM, seconds=-5)])

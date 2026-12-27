@@ -9,6 +9,8 @@ sanction and its one post is Pro's sheet.
 """
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -37,12 +39,14 @@ from tests.support.change_queue import (
 from tests.support.review_league import channel
 from tests.support.season_league import (
     DIVISIONS,
+    ECHO,
     LIAM,
     PRO,
     ongoing_league,
     profile_id,
     round_id,
     run_attendance_channel_command,
+    seat_many,
 )
 from tests.support.settings_league import unruled
 from tests.support.undecorate import undecorate
@@ -267,6 +271,58 @@ async def test_a_sheet_is_deleted_from_the_channel_it_was_posted_in_after_the_ch
     )
     assert (str(row["attendance_message_id"]), int(row["attendance_message_channel_id"])) == (
         str(new), MOVED_SHEET)
+
+
+async def _sheet_ids(league: Any) -> list[int]:
+    """Every message Pro's live sheet is recorded as standing in, in order."""
+    [row] = await league.rows(
+        "SELECT attendance_message_ids FROM attendance_division_config WHERE division_id = ?", PRO,
+    )
+    return json.loads(row["attendance_message_ids"])
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long sheet is one message, which Discord would refuse")
+async def test_a_text_sheet_too_long_for_one_message_is_posted_as_several_and_replaced_whole(
+    tmp_path,
+):
+    """Fifty test drivers sit in Pro beside Liam, each having raced round 1 without checking in,
+    some 3,000 characters of sheet. Alex runs `/attendance sync` for Pro from round 1: the sheet is
+    posted as two messages, every driver's line whole and named once, and the division keeps both.
+    He runs it again: the new sheet is up, in two messages, before either of the last one is
+    deleted, one job then deletes both, and the new ones alone stand."""
+    league = await _scored_league(tmp_path)
+    drivers = await seat_many(league, 50, team=ECHO, round_=ROUND_1, answer="NO_RSVP",
+                              attended=True)
+
+    await _sync_pro(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    sheet = league.channel(SHEET)
+    first = list(sheet.messages)
+    assert len(first) == 2
+    assert await _sheet_ids(league) == first
+    texts = [message.content for message in sheet.messages.values()]
+    assert all(len(text) <= 2000 for text in texts)
+    lines = "\n".join(texts).split("\n")
+    for number, driver in enumerate(drivers, start=1):
+        [line] = [line for line in lines if f"<@{driver}>" in line]
+        assert re.fullmatch(
+            rf"<@{driver}> \(Test Driver {number}\) — \d+ attendance points?", line
+        ), line
+    assert len([line for line in lines if f"<@{LIAM}>" in line]) == 1
+
+    league.events.clear()
+    await _sync_pro(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    second = list(sheet.messages)
+    assert len(second) == 2 and not set(second) & set(first)
+    assert await _sheet_ids(league) == second
+    assert [kind for kind, _ in _sheet_events(league)] == ["send", "send", "delete", "delete"]
+    assert [job["name"] for job in await _sync_jobs(league)].count("delete_replaced") == 1
 
 
 async def test_a_sheet_s_id_is_saved_with_its_post_and_the_final_sheet_saves_none(tmp_path):

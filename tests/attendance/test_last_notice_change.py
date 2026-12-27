@@ -18,6 +18,7 @@ runs is dropped (fault 8). Discord refusing it stops the queue.
 from __future__ import annotations
 
 import inspect
+import json
 from datetime import timedelta, timezone
 from typing import Any
 
@@ -34,11 +35,13 @@ from tests.support.change_queue import (
 from tests.support.review_league import block_queue, channel
 from tests.support.season_league import (
     DIVISIONS,
+    ECHO,
     PRO,
     SeasonLeague,
     attendance_from_the_database,
     ongoing_league,
     round_id,
+    seat_many,
 )
 
 KIND = "attendance.check_in.last_notice"
@@ -152,6 +155,44 @@ async def test_a_last_notice_after_a_channel_move_goes_to_the_new_channel_and_is
     assert (MOVED, posted) in deletes
     assert (CHECK_IN, posted) not in deletes
     assert posted not in league.channel(MOVED).messages
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long last notice is one message, which Discord would refuse")
+async def test_a_long_last_notice_keeps_every_message_for_the_clean_up(tmp_path):
+    """A hundred and ten test drivers sit in Pro beside Marco, and none has answered round 3's
+    check-in: the last notice naming them runs past 2,000 characters. It is posted as several
+    messages, every driver named once and in full, and the call keeps all of them. The round's
+    clean-up, a day after the race, takes every one down."""
+    from leaguebot.attendance.services.check_in.check_in_clean_up import ask_check_in_clean_up
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    league = await _league(tmp_path)
+    drivers = await seat_many(league, 110, team=ECHO, round_=ROUND_3, answer="NO_RSVP")
+
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    posted = _sent(league)
+    assert len(posted) > 1
+    texts = [league.channel(CHECK_IN).messages[each].content for each in posted]
+    assert all(len(text) <= 2000 for text in texts)
+    for driver in drivers:
+        assert sum(text.count(f"<@{driver}>") for text in texts) == 1
+    row = await _call_row(league)
+    assert json.loads(row["last_notice_msg_ids"]) == posted
+    assert row["last_notice_channel_id"] == str(CHECK_IN)
+
+    when = league.clock.now - timedelta(hours=25)
+    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                       when.astimezone(timezone.utc).isoformat(), ROUND_3)
+    await ask_check_in_clean_up(league.bot.change_queue, league.db_path, ROUND_3,
+                                origin=ChangeOrigin.BOT)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert not set(posted) & set(league.channel(CHECK_IN).messages)
 
 
 async def test_the_last_notice_s_id_and_channel_are_saved_with_its_mark(tmp_path):

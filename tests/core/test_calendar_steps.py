@@ -16,6 +16,8 @@ database.
 from __future__ import annotations
 
 import json
+import re
+from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -299,6 +301,61 @@ async def test_a_first_calendar_plans_no_delete(tmp_path, monkeypatch):
     assert "delete_replaced" not in names
     [new] = list(league.channel(PRO_CALENDAR).messages)
     assert await _calendar_id(league) == str(new)
+
+
+async def _calendar_ids(league: Any) -> list[int]:
+    """Every message Pro's calendar is recorded as standing in, in order."""
+    [row] = await league.rows("SELECT calendar_message_ids FROM divisions WHERE id = ?", PRO)
+    return json.loads(row["calendar_message_ids"])
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a long calendar is one message, which Discord would refuse")
+async def test_a_text_calendar_too_long_for_one_message_is_posted_as_several_and_replaced_whole(
+    tmp_path,
+):
+    """Pro's season has 40 rounds, some 2,300 characters of calendar. Round 3 is cancelled: the
+    calendar is posted as two messages, every round's line whole and in order, and the division
+    keeps both. Round 4 is then cancelled: the new calendar is up, in two messages again, before
+    either of the last one is deleted, one job then deletes both, and the new ones alone stand."""
+    league = await ongoing_league(tmp_path)
+    for number in range(5, 41):
+        await league.write(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, ?, 'NORMAL', ?, ?, 'NOT_RUN')",
+            5000 + number, PRO, number, "Circuit de Barcelona-Catalunya",
+            (league.clock.now + timedelta(days=30 * number)).astimezone(timezone.utc).isoformat(),
+        )
+
+    await _cancel(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    calendar = league.channel(PRO_CALENDAR)
+    first = list(calendar.messages)
+    assert len(first) == 2
+    assert await _calendar_ids(league) == first
+    texts = [message.content for message in calendar.messages.values()]
+    assert all(len(text) <= 2000 for text in texts)
+    heading, *lines = "\n".join(texts).split("\n")
+    assert "Pro" in heading
+    assert len(lines) == 40
+    for number, line in enumerate(lines, start=1):
+        assert re.fullmatch(rf"(~~)?Round {number}: .+ — <t:\d+:F>(~~ — Cancelled)?", line), line
+
+    league.events.clear()
+    await cancel_round(league, "Pro", 4)
+    assert not league.errors, league.errors
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    second = list(calendar.messages)
+    assert len(second) == 2 and not set(second) & set(first)
+    assert await _calendar_ids(league) == second
+    assert [kind for kind, _ in _calendar_events(league)] == ["send", "send", "delete", "delete"]
+    last = [row for row in await change_rows(league.db_path) if row["kind"] == ROUND_CANCEL_KIND][-1]
+    assert [job["name"] for job in await step_rows(league.db_path, last["id"])].count(
+        "delete_replaced") == 1
 
 
 # ── A calendar fallen back to text, recorded by its own job (#283, S12) ──────────────────────
