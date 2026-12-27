@@ -384,21 +384,52 @@ reads the league's settings through the protocol and never through `config_servi
 
 ## How modules and core fit together
 
-**Modules depend on core, never the other way round.** A module may use another module only where
-the dependency table says so. The table is written once and read wherever it matters: when a module
-is turned on, when one is turned off, and when a warning names what will be switched off with it.
-It starts with one entry, attendance needing results [ATT-MOD-007]. Stewarding adds a second
-[STW-MOD-007].
+### The dependency table
 
-**Core reaches a module only through hooks, and the image module through a protocol it declares
-(below).** A hook, a list of subscribers or one keyed by kind, is the framework's machinery; a
-moment that concerns the league is core's, which declares its hook on that machinery, and one that
-concerns the machinery alone (the bot starting, a timed event falling due, a module's switch read)
-is the framework's. What this section says of core declaring and calling a hook holds for the
-framework's moments as well. Where something in core has to let the modules act (a round's amendment
-judged, a round amended or its timed work armed again, a round's timed work read as leads, a round,
-a division or a season cancelled, a round's results made final, placements confirmed at a season's
-approval, a seat committed for a driver in the ongoing states, a season's approval saved, a season's
+- [ARC-MOD-001] A module may depend on core, and core shall use no module.
+  *Held by:* `.importlinter`, `core-uses-no-module`;
+  `test_architecture_rules.py::test_core_reads_no_module_s_service_on_the_bot`.
+- [ARC-MOD-002] A module shall use another only where the dependency table allows it. The table is
+  written once, in `module_dependencies.py`. Every module may use the image module without an entry
+  in it.
+  *Held by:* `.importlinter`, `results-uses-no-other-module-but-image`,
+  `attendance-uses-no-other-module-but-results-and-image`, `signup-uses-no-other-module-but-image`
+  and `weather-uses-no-other-module-but-image`, held to the table by
+  `test_import_contracts.py::test_every_module_is_under_the_rules_between_modules`.
+
+The table is read wherever it matters: when a module is turned on, when one is turned off, and when
+a warning names what will be switched off with it. It starts with one entry, attendance needing
+results [ATT-MOD-007]. Stewarding adds a second [STW-MOD-007].
+
+### Hooks
+
+- [ARC-MOD-003] Core shall reach a module only through a hook, through a change it asks for by its
+  kind, or, for the image module, through the protocol core declares.
+  *Held by:* the tests of [ARC-MOD-001].
+  - [ARC-MOD-004] The part whose moment it is shall declare the hook, naming no module and no
+    module's operation, the roster's two hooks for signing fake drivers up alone excepted.
+    *Held by:* none.
+  - [ARC-MOD-005] Only core shall call the subscribers of a hook it declares as a list.
+    *Held by:* none.
+  - [ARC-MOD-006] A subscriber shall work on the connection it is handed, where it is handed one.
+    *Held by:* in part:
+    `test_architecture_rules.py::test_nothing_else_is_awaited_while_a_write_is_open`.
+  - [ARC-MOD-007] A subscriber of a hook that asks a question (its name ends in `_read`) shall write
+    nothing.
+    *Held by:* none.
+  - [ARC-MOD-008] A module shall define the steps it hands back to a change of core's. Steps of one
+    name shall be one step.
+    *Held by:* for the names,
+    `test_hook_step_merge.py::test_two_parts_defining_one_step_name_differently_are_refused`.
+
+A hook, a list of subscribers or one keyed by kind, is the framework's machinery; a moment that
+concerns the league is core's, which declares its hook on that machinery, and one that concerns the
+machinery alone (the bot starting, a timed event falling due, a module's switch read) is the
+framework's. What this section says of core declaring and calling a hook holds for the framework's
+moments as well. Where something in core has to let the modules act (a round's amendment judged, a
+round amended or its timed work armed again, a round's timed work read as leads, a round, a division
+or a season cancelled, a round's results made final, placements confirmed at a season's approval, a
+seat committed for a driver in the ongoing states, a season's approval saved, a season's
 configuration confirmed, a review gathering its lines, the placements review gathering each
 division's lines, a division's channel faults read, a channel's uses read as a command sets it or as
 a module is switched on (weather, results, attendance and signup answer it only while the module is
@@ -418,154 +449,204 @@ judged, a division's final round read, a season ending, a season, division, roun
 a driver merged into another or turned down, a driver's account changed, a base role changed, the
 bot packed, test mode turned on, the bot's in-memory state cleared, the hub's panel gathering its
 options, a module's switch read), core declares a hook. The builder, or the module's wiring it
-calls, signs each module up to it before the bot connects. Core calls whoever signed up, and never
-imports a module, the bot's type aside (see "How the code is laid out"). A module turned on or off
-is not a hook but a change of the module's own, which core asks for by its kind (see "Each module
-turns itself on and off").
+calls, signs each module up to it, and core calls whoever signed up. A module turned on or off is
+not a hook but a change of the module's own [ARC-MOD-022].
 
-**A hook core declares is a list of subscribers.** Core declares the moment and what it hands over:
-what the moment concerns, where it concerns anything (the rows, the round, the driver's accounts,
-the time its subscribers judge at, the jobs the scheduler holds), and, where core holds one open,
-the connection its subscribers read and write on (the save's own where the moment falls inside one,
-so that what they write is part of the save), and, where core holds none, at most the database's
-path, each subscriber opening its own connection. Each module signs up a function of its own, and
-core calls each in the order they signed up. A subscriber may hand something back, which the hook
-gathers in that order; what core does with them, if anything, is the moment's: a value to read or to
-keep, a line to write, a step to plan or to register, a refusal to give. The hook names no module
-and no module's operation, so a module's part of the moment is the module's own code, and a module
+Core declares the moment and what it hands over: what the moment concerns, where it concerns
+anything (the rows, the round, the driver's accounts, the time its subscribers judge at, the jobs
+the scheduler holds), and, where core holds one open, the connection its subscribers read and write
+on (the save's own where the moment falls inside one, so that what they write is part of the save),
+and, where core holds none, at most the database's path, each subscriber opening its own connection.
+Each module signs up a function of its own, and core calls each in the order they signed up. A
+subscriber may hand something back, which the hook gathers in that order; what core does with them,
+if anything, is the moment's: a value to read or to keep, a line to write, a step to plan or to
+register, a refusal to give. So a module's part of the moment is the module's own code, and a module
 added later signs up without core changing, save that core names it where it shows which modules are
-on (below). A hook keyed by a kind takes one function for each key instead, as a kind of timed job
-takes its one handler (see "Timed work and restarts") and a kind of a round's job its one
-`/test-mode advance` step; each is an object the builder makes and each module's wiring signs its
-own up on, never a registry kept at module level for the life of the process, as nothing is wired in
-after the bot starts (see "Services stay attached to the bot"). **A module's switch read is a keyed
-hook:** one reader for each module, keyed by the module's name, which the module's own work may also
-call; core asks for it by that name (`is_enabled`, or `is_enabled_on` on a connection the caller
-holds), because core names the modules and shows which are on in the reviews (the core
-specification's "Modules"), and keeps the dependency table (above). The key is the name the module's
-switch is asked by: `images` for the image module, the module's own name for the rest. The
-framework's module service holds the keyed hook and asks it by the key alone
-(`ModuleService.is_enabled`, as the start-up sweep does to pass a disabled module over), and names
-no module, and keeps no reader for any: core asks by the module's name, which it already holds, a
-module asks for its own switch by a key constant of its own, and a module asking another's asks by
-that module's name as a literal and never imports its constant. A module added later signs its
-switch up and nothing more; core knows its name for the switch and nothing more. A module that never
-signed up is a fault in the bot's assembly, and asking for it raises `SwitchNotSignedUp`, a
-`LookupError` of its own type, which no reader that stands aside takes for an answer: each lets that
-type through by name and stands aside from any other fault (one stated exception,
-`ImageDrawing.aspect_attaches_files`, is named under "A catch-all error handler"). A link the
-dependency table allows between two modules is not one of core's hooks: there the module depended on
-may name what it asks of its dependant, as results does of attendance (below). Only core calls the
-subscribers of a hook it declares as a list. Where a module reaches such a moment, either the moment
-is its own and its dependants are reached through what the builder hands it, or a core function
-writes the change and calls the hook itself.
+on (below). A link the dependency table allows between two modules is not one of core's hooks: there
+the module depended on may name what it asks of its dependant, as results does of attendance
+(below). Where a module reaches such a moment, either the moment is its own and its dependants are
+reached through what the builder hands it, or a core function writes the change and calls the hook
+itself.
 
 *Rejected:* a hook as one object of named operations the builder fills in, one for each module's
 part, which leaves core knowing what each module does at that moment. *Rejected:* only writing the
 dependencies down as a table, which leaves each module's switch-off code in core. *Rejected:*
 registering a module object for each module, more machinery than a handful of modules need.
 
-Each module still checks its own on/off switch where its own work starts.
-`tests/attendance/test_attendance_module_gate.py` pins that for attendance. A hook does not replace
-the switch. It only means core no longer needs to know what the module does: for its switch, core
-knows the module's name, and nothing else. The image module's nationality switch is the stated
-exception, a league's setting and not a module's work: it is read, set and recorded whatever the
-module's own switch says, for it governs what the other modules ask of a driver in a league whose
-image module is off (below).
+### A module's switch
+
+- [ARC-MOD-009] A keyed hook shall take one function for each key, on an object the builder makes,
+  never on a registry kept at module level.
+  *Held by:* none.
+- [ARC-MOD-010] A module's switch shall be read through the reader its module signs up, asked for by
+  the module's name.
+  *Held by:*
+  `test_module_service.py::test_each_switch_is_answered_by_the_reader_its_module_registered`.
+  - [ARC-MOD-011] The framework's module service shall name no module.
+    *Held by:* `test_module_service.py::test_the_module_service_names_no_module`.
+  - [ARC-MOD-012] Asking for a switch nobody signed up for shall raise `SwitchNotSignedUp`.
+    *Held by:* `test_module_service.py::test_a_switch_no_module_signed_up_for_is_an_error_not_off`.
+- [ARC-MOD-013] A module shall check its own switch where its own work starts, the image module's
+  nationality switch alone excepted.
+  *Held by:* for attendance, `test_attendance_module_gate.py`; for the rest, none.
+
+A kind of timed job takes its one handler [ARC-TIM-002], and a kind of a round's job its one
+`/test-mode advance` step. Each keyed hook is an object the builder makes and each module's wiring
+signs its own up on, as nothing is wired in after the bot starts [ARC-LAY-034].
+
+A module's switch read is a keyed hook too, which the module's own work may also call. Core asks for
+it by the module's name (`is_enabled`, or `is_enabled_on` on a connection the caller holds), because
+core names the modules and shows which are on in the reviews (the core specification's "Modules"),
+and keeps the dependency table. The key is the name the module's switch is asked by: `images` for
+the image module, the module's own name for the rest. The framework's module service holds the keyed
+hook and asks it by the key alone (`ModuleService.is_enabled`, as the start-up sweep does to pass a
+disabled module over), and keeps no reader for any module: core asks by the module's name, which it
+already holds, a module asks for its own switch by a key constant of its own, and a module asking
+another's asks by that module's name as a literal and never imports its constant. A module added
+later signs its switch up and nothing more; core knows its name for the switch and nothing more. A
+module that never signed up is a fault in the bot's assembly. `SwitchNotSignedUp` is a `LookupError`
+of its own type, so that no reader that stands aside takes it for an answer [ARC-ERR-022].
+
+A hook does not replace the switch a module checks where its work starts. It only means core no
+longer needs to know what the module does: for its switch, core knows the module's name, and nothing
+else. The image module's nationality switch is the exception, being a league's setting and not a
+module's work: it is read, set and recorded whatever the module's own switch says, for it governs
+what the other modules ask of a driver in a league whose image module is off.
+
+### The image module
+
+- [ARC-MOD-014] The image module shall draw what it is handed, and import no other module.
+  *Held by:* for the imports, `.importlinter`, `image-uses-no-other-module`.
+  - [ARC-MOD-015] It shall post nothing. A lineup a command draws, which runs in no job, reports its
+    own notices.
+    *Held by:* none.
+  - [ARC-MOD-016] Another module shall reach it only through the drawing it is handed and the models
+    image declares.
+    *Held by:* in part: `.importlinter`,
+    `results-attendance-and-weather-do-not-reach-image-s-services`, for image's drawing service,
+    configuration and aspects.
+  - [ARC-MOD-017] What a preview draws it shall read through a protocol of its own
+    (`PreviewSources`), each part of which the owner of the data fulfils.
+    *Held by:* `.importlinter`, `image-uses-no-other-module`.
+  - [ARC-MOD-018] The part that posts a picture shall add the remedy to its line about a fault in
+    it.
+    *Held by:* none.
 
 The image module is used by the others to draw their posts, and a module that finds it turned off
-posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST-007].
-The image module is asked only to draw: it draws what a module hands
-it, imports no other module, and posts nothing itself. The one exception is the lineup a command
-draws: that runs in no job, so its drawing reports its notices itself. The image module hands back
-the picture, or none, and the lines saying what the drawing had to report, so the module that posts
-keeps the posting and chooses the kind of post (a standing post for a session's table and the
-standings, a notice for a verdict and the batch's heading), and the lines reach the log channel as
-lines of the job that posts. Every other module may call the image module without an entry in the
-table, but only through the one drawing the builder hands it, which carries each picture's gate,
-drawing and discard, and the models the image module declares for what it is handed to draw: image's
-render and its configuration are image's alone (the `.importlinter` contract that keeps results,
-attendance and weather out of them), so that the one gate and the fall back to text are the image
-module's to keep and no module reaches round them. What a preview draws is read through a protocol
-the image module declares (`PreviewSources`), each part of which the module that owns the data
-implements, and the builder joins the parts and hands them in. Core reaches the image module through
-a protocol it declares, which the image module implements and the builder hands in, as results
-reaches attendance (below). Core's own graphics (the calendar, the lineup) are asked for through it,
+posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST-007]. The image
+module hands back the picture, or none, and the lines saying what the drawing had to report, so the
+module that posts keeps the posting and chooses the kind of post (a standing post for a session's
+table and the standings, a notice for a verdict and the batch's heading), and the lines reach the
+log channel as lines of the job that posts. The one drawing the builder hands every other module
+carries each picture's gate, drawing and discard. Image's render and its configuration are image's
+alone, so that the one gate and the fall back to text are the image module's to keep and no module
+reaches round them. The builder joins the parts of `PreviewSources` and hands them in. The image
+module implements the protocol core declares, and the builder hands it in, as results reaches
+attendance [ARC-MOD-019]. Core's own graphics (the calendar, the lineup) are asked for through it,
 with the capacity guards, the artwork signature and the checks that a calendar or a lineup is
 wanted, and both season reviews' image section is asked for through it too, with the faults that
 refuse a confirmation or an approval (the rasteriser, the templates, the per-tier colours, the
 portrait settings), rather than drawn or read by importing the module. With the module off the
 reviews ask it for the switch's line alone (`nationality_review_lines`), through the same protocol
 and under the same catch-all as the module's review section (`review_section`; the season cog's
-image review section, under "A reader or a check that stands aside"), because the switch governs
-with the module off. Whether a driver's nationality is accepted at all is asked of it too, as the
-nationality switch it reads on the caller's own connection whatever the module's switch says, by
-core's reader of a driver's names, by the bulk sign-up of test mode and by the check of `/driver
-nationality`, each handed the drawing; signup, results, attendance and the image module hand it on
-to the reader, so that no module reads the switch's table but image. That is not the rejected object
-of named operations above: a hook is a moment several modules take part in, and this is a question
-one module answers. Where a module must let one that depends on it act (results after a round, for
-attendance), it does so through what the builder hands it, never by importing the dependant.
+image review section, under "Errors and failures"), because the switch governs with the module off.
+Whether a driver's nationality is accepted at all is asked of it too, as the nationality switch it
+reads on the caller's own connection whatever the module's switch says, by core's reader of a
+driver's names, by the bulk sign-up of test mode and by the check of `/driver nationality`, each
+handed the drawing; signup, results, attendance and the image module hand it on to the reader, so
+that no module reads the switch's table but image. That is not the object of named operations
+rejected above: a hook is a moment several modules take part in, and this is a question one module
+answers.
 
-**Results reaches attendance through a protocol, handed in by the builder.** What attendance does
-after a round's review (recording the round's attendance and its pardons, recalculating after an
+### A module and one that depends on it
+
+- [ARC-MOD-019] A module shall reach one that depends on it only through what the builder hands it.
+  *Held by:* the contracts of [ARC-MOD-002].
+  - [ARC-MOD-020] What it is handed shall read its own module's switch before it writes, except
+    where a specification has it act whatever the switch says. A change type shall not read that
+    switch: it asks `enabled` where its job serves the other module alone.
+    *Held by:*
+    `test_attendance_after_review.py::test_every_method_does_nothing_while_attendance_is_off`, for
+    the first half.
+
+Results reaches attendance through a protocol, handed in by the builder. What attendance does after
+a round's review (recording the round's attendance and its pardons, recalculating after an
 amendment, posting the sheet, finding the drivers a change sanctions, warning of the sanctions a
-change would apply, saying which pardons an amendment's review may offer, checking, saving,
-changing the roles of and announcing one driver's sanction, redrawing a lineup, reading the
-check-in of a round ended as not held, naming what would stop a points amendment's
-recalculation) is a protocol results declares, `AttendanceAfterReview`,
-and attendance implements it on its own functions. The builder makes it once, attaches it to the bot
-and hands it to results, whose change types take it, so results imports nothing of attendance and
-the `.importlinter` exception for it is gone. Of its methods, `enabled` reports attendance's switch,
+change would apply, saying which pardons an amendment's review may offer, checking, saving, changing
+the roles of and announcing one driver's sanction, redrawing a lineup, reading the check-in of a
+round ended as not held, naming what would stop a points amendment's recalculation) is a protocol
+results declares, `AttendanceAfterReview`, and attendance implements it on its own functions. The
+builder makes it once, attaches it to the bot and hands it to results, whose change types take it,
+so results imports nothing of attendance. Of its methods, `enabled` reports attendance's switch,
 `sync_hint` only words the hint naming the "attendance sync" command and reads no switch,
-`change_sanction_roles` acts whatever the switch says, as [ATT-SAN-039]
-requires, and so do the five reads that only read attendance's tables
-(`pardons_of_on`, an amendment's snapshot of the round's pardons; `attendance_row_of`, a driver's
-attendance row; `latest_scored_round`, a division's latest scored round; `recorded_pardons`, a
-round's recorded pardons; `called_to_check_in`, the drivers called to a round's check-in), having no
-write to withhold. Every other method checks the switch itself, on the connection it is handed where
-it writes, and does nothing while the module is off. A change type never reads the switch itself;
-one whose job serves attendance alone asks `enabled`. The placement service, which a sanction moves
-seats through, the team-role service that gives and takes its roles and the lineup poster that posts
-the lineups it touches are handed to attendance's implementation by the builder and not looked up on
-the bot.
+`change_sanction_roles` acts whatever the switch says, as [ATT-SAN-039] requires, and so do the five
+reads that only read attendance's tables (`pardons_of_on`, an amendment's snapshot of the round's
+pardons; `attendance_row_of`, a driver's attendance row; `latest_scored_round`, a division's latest
+scored round; `recorded_pardons`, a round's recorded pardons; `called_to_check_in`, the drivers
+called to a round's check-in), having no write to withhold. Every other method checks the switch
+itself, on the connection it is handed where it writes, and does nothing while the module is off.
+The placement service, which a sanction moves seats through, the team-role service that gives and
+takes its roles and the lineup poster that posts the lineups it touches are handed to attendance's
+implementation by the builder and not looked up on the bot.
 
-*Rejected:* results calling attendance's functions directly and checking the switch itself, which
-is the dependency the table forbids and leaves each caller to remember the switch.
+*Rejected:* results calling attendance's functions directly and checking the switch itself, which is
+the dependency the table forbids and leaves each caller to remember the switch.
 
-**Each module turns itself on and off.** A module's service has the code that turns it on and off,
-next to the code that sets up what turning it off must remove. Kept apart, a switch-off comes to
-miss what setup added, as signup's switch-off came to leave behind the permission its setup gives
-the league admin role on its channel. The `/module` commands in core only handle the command itself,
-the confirmation, and anything the dependency table says must go with it. What a league sees of
-a module turned on or off is set by the core specification [COR-MOD-007, COR-MOD-012, COR-MOD-019]
-and by each module's, not here.
+### Turning a module on and off
 
-**Turning a module on is all or nothing, and turning it off keeps its settings.** A module saved as
-on
-with a channel it cannot use, or a permission it could not put back, would look ready and fail later,
-in the middle of a season, so its kept channels are checked and what it has to put back is done
-before
-the save, and undone where the save does not follow [COR-MOD-020]. The one
-part that may fail after the save is a timed job its own specification arms again later, the league
-being told. A module turned off keeps every setting, so that turning it off to look into
-a fault does not cost a league its setup [COR-MOD-012]. What it produced is another matter, for its
-own
-specification: results turned off once placements are confirmed takes the season's results with it
-[RES-MOD-020]. Its timed jobs are removed, or left armed where their handler reads the switch as it
-fires and so does nothing. Two act whatever the switch says: the deletion of a held signup channel,
-and
-a round's start, which is the round's own. A module starts off [COR-MOD-004]. *Rejected:* modules on
-by
-default, which would have a new league answer for features it never chose.
+- [ARC-MOD-021] A module's service shall hold the code that turns it on and off, and `/module` only
+  the command, the confirmation and what the dependency table takes with it.
+  *Held by:* none.
+  - [ARC-MOD-022] A switch-on or a switch-off shall be a change of the module's own: a `Setting`
+    where it only saves, a change type of its own where it posts or removes on Discord.
+    *Held by:* in part:
+    `test_league_bot.py::test_a_module_s_switch_is_its_own_settings_signed_up_by_the_builder`.
+  - [ARC-MOD-023] Where one module's switch-off takes another's with it, the dependent module shall
+    offer its own as a function on the connection it is handed, and the builder shall hand it to the
+    change that cascades.
+    *Held by:* none.
+  - [ARC-MOD-024] Turning a module on shall be all or nothing: what it kept is checked and what it
+    must put back is put back before the save, and undone where the save does not follow
+    [COR-MOD-020]. A timed job that its own specification arms again later may alone fail after the
+    save.
+    *Held by:*
+    `test_module_enable_disable.py::test_a_switch_on_whose_kept_channels_cannot_be_checked_leaves_the_module_off`,
+    `test_module_disable_signup.py::test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`.
+  - [ARC-MOD-025] What is put back shall be put back in two steps, one that records what stands
+    there and one that restores and can be undone.
+    *Held by:*
+    `test_module_disable_signup.py::test_a_restore_run_again_after_a_stop_takes_back_to_the_first_record`,
+    for signup, the one module that puts anything back.
+  - [ARC-MOD-026] Turning a module off shall keep its settings [COR-MOD-012]. Its timed jobs are
+    removed, or find the switch off as they fire, save the deletion of a held signup channel and a
+    round's start.
+    *Held by:* in part:
+    `test_module_enable_disable.py::test_re_enabling_attendance_keeps_the_league_s_settings`,
+    `test_module_enable_disable.py::test_disabling_weather_cancels_every_scheduled_job`.
+  - [ARC-MOD-027] An output switched to a picture shall have the channels it posts to checked before
+    the save.
+    *Held by:*
+    `test_picture_channels.py::test_the_check_refuses_naming_what_each_channel_lacks_and_each_channel_gone`.
 
-A module's switch-on and switch-off are changes of its own, of the kinds `module.on:<name>` and
-`module.off:<name>`, which core's `/module` command asks for by kind. One that only saves the
-module's settings, with work after it that nothing waits on (the removal of its timed jobs), is a
-`Setting` (see "The record is the queue's"). One that posts or removes on Discord is a change type
-of its own. Where the dependency table makes one module's switch-off take another's with it, the
-dependent module offers its switch-off as a function on the connection it is handed, and the builder
-hands it to the change that cascades, as results' switch-off is handed attendance's.
+The code that turns a module on and off sits next to the code that sets up what turning it off must
+remove. Kept apart, a switch-off comes to miss what setup added, as signup's switch-off came to
+leave behind the permission its setup gives the league admin role on its channel. What a league sees
+of a module turned on or off is set by the core specification [COR-MOD-007, COR-MOD-012,
+COR-MOD-019] and by each module's, not here.
+
+A module saved as on with a channel it cannot use, or a permission it could not put back, would look
+ready and fail later, in the middle of a season. Where a timed job is not armed after the save, the
+league is told. A module's settings are kept so that turning it off to look into a fault does not
+cost a league its setup. What it produced is another matter, for its own specification: results
+turned off once placements are confirmed takes the season's results with it [RES-MOD-020]. Of the
+two timed jobs that act whatever the switch says, the deletion of a held signup channel finishes
+what the module announced, and a round's start is the round's own. A module starts off
+[COR-MOD-004]. *Rejected:* modules on by default, which would have a new league answer for features
+it never chose.
+
+The two changes are of the kinds `module.on:<name>` and `module.off:<name>`, by which core's
+`/module` command asks for them. One that is a `Setting` may have work after its save that nothing
+waits on, as the removal of its timed jobs is. Results' switch-off is handed attendance's.
 
 A module that keeps channels while it is off has its switch-on check them. The switch-on is a
 `Setting` with a step before its save, which core's check (`core/services/modules/kept_channels.py`)
@@ -577,37 +658,59 @@ once and read by `/signup open` for the part it needs to post). The channel hook
 switch-on runs and a module answers it only while it is on, so a channel it kept does not count
 against another setting while it is off, and the switch-on claims it again, clearing what another
 setting took meanwhile (core_specification.md [COR-MOD-015, COR-MOD-017] and [COR-CHN-010]).
-Signup's channel is the
-server's, not a division's, so its reader answers with no division.
+Signup's channel is the server's, not a division's, so its reader answers with no division.
 *Rejected:* an `After` step that undoes the switch-on, and the check in `check()`; the reasons are
 in `setting_change`'s docstring.
 
-An output switched to a picture has the channels it posts to checked in the same way, by a step
-before the save (`core/services/modules/picture_channels.py`), which the image module hands the
-outputs the change switches on, read on the connection the step holds, and which asks the hook of the
-channels a picture posts to. Core answers its own channels for the lineup and the calendar alone,
-and each module answers for its own, only while it is on, as its channel uses are answered. Every
-need is asked as if the output were a picture, Attach Files among it, whatever the output's switch
-holds now, so the answers fix the need and do not ask the drawing what a picture could attach: the
-step's connection is held, and nothing but it may be awaited (see "The database"). The step judges
-every channel strictly (`channel_presence`) and once however many outputs post to it, so that a
-channel gone or lacking a permission refuses, and a channel it cannot read ends the setting on a
-fault with nothing saved. The image module's switch-on makes the same check of the outputs already
-on, since the configuration is kept while the module is off. An output left as text has no channel
-judged [IMG-MOD-035], nor has a module that is off, a cancelled division or a finished season
-[IMG-SET-018]. The check names no module, and
-the image module calls it, never the hook.
+An output's channels are checked in the same way as a module's, by a step before the save
+(`core/services/modules/picture_channels.py`), which the image module hands the outputs the change
+switches on, read on the connection the step holds, and which asks the hook of the channels a
+picture posts to. Core answers its own channels for the lineup and the calendar alone, and each
+module answers for its own, only while it is on, as its channel uses are answered. Every need is
+asked as if the output were a picture, Attach Files among it, whatever the output's switch holds
+now, so the answers fix the need and do not ask the drawing what a picture could attach: the step's
+connection is held, and nothing but it may be awaited [ARC-DAT-006]. The step judges every channel
+strictly (`channel_presence`) and once however many outputs post to it, so that a channel gone or
+lacking a permission refuses, and a channel it cannot read ends the setting on a fault with nothing
+saved. The image module's switch-on makes the same check of the outputs already on, since the
+configuration is kept while the module is off. An output left as text has no channel judged
+[IMG-MOD-035], nor has a module that is off, a cancelled division or a finished season
+[IMG-SET-018]. The check names no module, and the image module calls it, never the hook.
 
-Where a module also put something on the server that its switch-off took off, its switch-on puts it
-back as two further steps before the save, after the check: a record step, which keeps what it found
-there before it puts anything back, and a restore step, which puts it back and is undone where the
+What a switch-off took off the server is put back by two further steps before the save, after the
+check: a record step, which keeps what it found there, and a restore step, which is undone where the
 switch-on does not go through, so that nothing is half-set (the undo is framework.md's, "Settings").
 The record is a step of its own so that a restore run again after a stop takes back to the first
 record. The steps of signup's switch-on are in signup_module.md.
 
-**A module's private code stays inside it.** A name starting with an underscore is used only
-inside its own module (after PEP 8's convention, extended to the files of one module). What a
-module offers the others is public, and its docstring says what it promises.
+### What the parts state of themselves
+
+- [ARC-MOD-028] Each part shall state once what its channels need of the bot, and every check of a
+  channel shall read that statement.
+  *Held by:* none.
+- [ARC-MOD-029] Each part shall answer `channel_uses_read` with the channels it uses, so that no
+  channel serves two purposes [COR-CHN-005].
+  *Held by:* `test_channel_registry.py::test_a_channel_in_use_is_found_whatever_uses_it`, for the
+  parts there are.
+- [ARC-MOD-030] Every store of league state in memory shall be cleared by a pack and a factory
+  reset, or be named as holding none.
+  *Held by:* `test_in_memory_state.py::test_every_store_is_cleared_or_exempt`.
+- [ARC-MOD-031] A name that starts with an underscore shall be used only inside its own module.
+  *Held by:* `test_architecture_rules.py::test_no_private_name_crosses_a_module`.
+  - [ARC-MOD-032] What a module offers the others shall be public, and its docstring shall say what
+    it promises.
+    *Held by:* none.
+
+A channel is judged when a command sets it, at a confirmation, as a module is switched on, and
+before a repost. Judged from one statement (`channel_needs`, in each part's own services, from the
+named permissions in `core/models/channel_needs.py`), those checks cannot disagree about what a
+channel needs.
+
+The registry (`channel_registry_service`) asks `channel_uses_read` as a command sets a channel or a
+module is switched on. State that a league's pack or factory reset left in memory would answer for
+the next league.
+
+The underscore is PEP 8's convention, extended to the files of one module.
 
 ---
 
