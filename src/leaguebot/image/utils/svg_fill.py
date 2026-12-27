@@ -573,11 +573,11 @@ def fill(spec: FillSpec) -> FillResult:
             # text it holds, or the fill would gut the layer and draw nothing.
             target = _descend(element, "text")
             if target is None:
-                # The wip-spec: "Where the layer holds no such element, or more than one,
-                # the field is not resolved and the error is that of a mandatory or
-                # optional field as its catalogue declares it." An *optional* field is
-                # therefore a notice, not a failure — a league that drew a decorative
-                # layer where an optional value could go has not broken its template.
+                # A layer holding no such element, or more than one, cannot be filled: a
+                # fault where the field is mandatory, reported and left alone where it is
+                # optional [IMG-TPL-022]. An *optional* field is therefore a notice, not a
+                # failure — a league that drew a decorative layer where an optional value
+                # could go has not broken its template.
                 if has_catalogue and field_id not in mandatory_ids:
                     notices.append(
                         RenderNotice(

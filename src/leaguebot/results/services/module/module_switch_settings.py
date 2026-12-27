@@ -22,8 +22,8 @@ fault, nothing saved. The save may then write `division_results_config` as well 
 
 **It arms the sweep that undoes a lapsed amendment,** as a further `After` step, so the lapse rule
 holds from the switch-on and not only from the next restart, whose start-up turn arms it too
-(`wiring.arm_amendment_sweep`). Under the core specification's rule for work after a setting, an
-arming that fails leaves results on, does not stop the lane, and says what was not done.
+(`wiring.arm_amendment_sweep`). An arming that fails leaves results on, does not stop the lane,
+and says what was not done [RES-MOD-012].
 
 The switch-off is `results_off_change.py`'s: more than a flag flip, it closes the season's rounds
 and takes down its messages, so it is its own change on the queue (#439), built apart from the

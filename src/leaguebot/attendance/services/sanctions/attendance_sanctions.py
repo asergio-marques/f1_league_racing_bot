@@ -194,7 +194,7 @@ async def _owed_from_totals_on(
     the Reserve team.
 
     Only a driver whose placement is committed is judged: one placed again but not yet confirmed
-    stands outside the championship (core specification, Ongoing placements), holds no seat as
+    stands outside the championship [COR-ONG-002], holds no seat as
     far as `TeamService.seat_holders_on` reads, is owed nothing and is never named, and so no
     sack is tried that `judge_sack_on` would refuse.
 

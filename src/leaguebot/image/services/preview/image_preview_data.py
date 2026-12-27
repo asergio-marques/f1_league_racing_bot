@@ -365,8 +365,8 @@ def fabricate_standings_previous_positions(
     previous classification is on hand to read — but it fabricates the *current* round
     wholesale already, and a fabricated previous one is no different. Handed to
     ``standings_service.derive_movement`` alongside the current positions, it is what lets
-    the preview draw the three movement markers the spec requires, rather than omitting the
-    column because no real history exists (corrected from the "deliberate" omission this
+    the preview draw all three movement markers [IMG-STA-085, IMG-STA-090], rather than omitting
+    the column because no real history exists (corrected from the "deliberate" omission this
     replaced, whose reasoning did not hold once the current round was already invented).
 
     *keys* is every entry's key (``driver_user_id`` or ``team_instance_id``), in the order
@@ -376,8 +376,8 @@ def fabricate_standings_previous_positions(
     three holds every entry unchanged; there is nothing to swap.
 
     *newcomers* are left out of the previous round altogether, so ``derive_movement`` finds
-    no record for them — the spec's "a driver whom the standings of the preceding round do
-    not hold", whose movement columns a template must be able to empty.
+    no record for them: a driver the round before did not hold [IMG-STA-085], whose movement
+    columns a template must be able to empty.
     """
     previous = {key: position for position, key in enumerate(keys, start=1)}
     if len(keys) >= 3:
@@ -403,8 +403,8 @@ def choose_stand_in(run_ordinals, drivers, reserve_driver) -> tuple[int, Any, An
     first: on the commonest field of all, every team seating two, the two last regulars are
     teammates, and taking them both would have skipped the substitution on exactly the division a
     league most often runs. None where there is no reserve, no round has been run, or fewer than
-    two regular teams have a driver: the spec has none of its cases fabricated into existence
-    beyond what the field allows (#144).
+    two regular teams have a driver: no case is fabricated into existence beyond what the
+    field allows [IMG-STA-081] (#144).
     """
     if reserve_driver is None or not run_ordinals:
         return None
@@ -444,7 +444,7 @@ def fabricate_standings_round_results(
     schedule's Short/Long/Full vocabulary ``sessions_for`` reads for the weather previews,
     which answers a different question (how many weather slots a session carries).
 
-    *reserve_driver*, where given, draws three of the spec's cases for one run round, the one
+    *reserve_driver*, where given, draws the three cases below for one run round, the one
     ``choose_stand_in`` names, over two *different* regular teams, so that a stand-in filling the
     very seat it vacates does not paper over the empty-car case with it:
 

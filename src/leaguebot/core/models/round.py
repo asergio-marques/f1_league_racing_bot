@@ -80,10 +80,9 @@ ROUND_AWAITING_RESULTS_MODULE = frozenset({
 
 #: The states a round was *raced* in but whose verdicts are still open. These are exactly the
 #: states ``ROUND_CANCELLABLE`` excludes and ``ROUND_TERMINAL`` has not yet reached: a round here
-#: has results entered, so cancelling a season may not call it off — "a cancellation shall never
-#: discard a result", and "a round further along shall keep its place and its results"
-#: (``core_specification.md``, Cancelling a season). Cancellation closes them as FINAL instead,
-#: which is what makes their results final and their drivers former drivers.
+#: has results entered, so cancelling a season may not call it off: no result is lost by a
+#: cancellation [COR-END-054]. Cancellation closes them as FINAL instead, which is what makes
+#: their results final and their drivers former drivers.
 ROUND_RACED_AWAITING_VERDICTS = frozenset({
     RoundStatus.AWAITING_REPORT_VERDICTS.value,
     RoundStatus.AWAITING_APPEAL_VERDICTS.value,

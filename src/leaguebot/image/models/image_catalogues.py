@@ -1213,10 +1213,9 @@ _STANDINGS_CELL_HIGHLIGHT_ASSETS = {
 #: here as a column heading, at a size no circuit outline survives, and XIV.13 admits a
 #: track-class field on the calendar and the check-in graphic alone.
 #:
-#: The three types that draw a round grid head it identically, and the wip-spec says so in as
-#: many words: the attendance sheet's round group "contains the fields of the round named
-#: below and no field of any row, **as it does on the standings graphics**". One function so
-#: that a change to the heading cannot reach one type and miss another.
+#: The three types that draw a round grid head it identically, with the same fields and a group
+#: that holds no cell of any row [IMG-TPL-035]. One function so that a change to the heading
+#: cannot reach one type and miss another.
 #: The point at which a sheet is cut when the division runs fewer rounds than the template
 #: draws columns for (2026-09-02). Geometry the render *reads*, never text it writes, so it
 #: is valueless — the same classification ``vertical_crop_point`` carries on a row.
@@ -1307,9 +1306,9 @@ STANDINGS_CONSTRUCTORS_CATALOGUE = _with_division_logo(FieldCatalogue(
             prefix="round",
             capacity=None,
             optional_unit=True,
-            # The round level of a constructors grid carries no field of its own: the
-            # wip-spec gives it no `row_<x>_round_<z>_group`, the cars below it being what
-            # a round of a team's row actually holds.
+            # The round level of a constructors grid carries no field of its own, not even
+            # a `row_<x>_round_<z>_group` [IMG-STA-005], the cars below it being what a
+            # round of a team's row actually holds.
             fields=frozenset(),
             mandatory_fields=frozenset(),
             nested=NestedSpec(

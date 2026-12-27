@@ -144,9 +144,9 @@ def build_rsvp_embed(
 # ── The attendance module gate ────────────────────────────────────────────────
 #
 # An entry point asks whether the attendance module is enabled before it does anything, and
-# returns quietly when it is not. The core specification requires it — "a disabled module shall
-# produce nothing ... whatever the path arrives at it, a scheduled job, a restart, or a
-# command" — and a gate at the entry point is the only placement that holds for every path.
+# returns quietly when it is not. A module that is off produces nothing, whatever path arrives
+# at it: a timed job, a restart or a command [COR-MOD-021]. A gate at the entry point is the only
+# placement that holds for every path.
 #
 # It is deliberately a gate and **not** a job cancellation (issue #114). Cancelling the three
 # RSVP jobs when the module is switched off looks equivalent and is not: only ``/season
