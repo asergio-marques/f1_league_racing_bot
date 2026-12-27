@@ -2904,6 +2904,36 @@ async def test_in_hand_on_is_true_only_for_a_queued_or_running_change_of_the_kin
         await db.rollback()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1023: a save cannot read the payloads in hand on its own connection"
+)
+async def test_unfinished_on_gives_the_payloads_in_hand_as_the_caller_s_transaction_has_them(
+    tmp_path,
+):
+    """`unfinished_on` gives, on the caller's connection, the payloads of the changes of the kinds
+    asked that are in hand, oldest first. Five changes are written in the caller's own
+    transaction, not committed: a "watched" one queued, an "also" one running and stopped on a
+    failure, a "watched" one done, a "watched" one discarded and an "other" one queued. Asked
+    about "watched" and "also", it gives the first two alone, in that order."""
+    from leaguebot.framework.services.queue.queue_records import unfinished_on
+
+    db_path = str(tmp_path / "queue.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        for number, (kind, state, stopped) in enumerate((
+            ("watched", "QUEUED", False), ("also", "RUNNING", True), ("watched", "DONE", False),
+            ("watched", "DISCARDED", False), ("other", "QUEUED", False),
+        ), start=1):
+            await _seed_change(db, kind, state, stopped=stopped)
+            await db.execute(
+                "UPDATE queued_changes SET payload = ? WHERE id = (SELECT MAX(id) FROM "
+                "queued_changes)", (json.dumps({"number": number}),),
+            )
+        assert await unfinished_on(db, ("watched", "also")) == [{"number": 1}, {"number": 2}]
+        await db.rollback()
+
+
 @pytest.mark.parametrize(
     ("state", "done", "stopped", "name", "expected"),
     [

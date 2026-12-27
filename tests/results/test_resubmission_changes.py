@@ -14,8 +14,8 @@ hands `results.resubmission.swap` to the league lane, which replaces the round's
 drafts, deletes them, and asks the review again; the Cancel button comes down and the review's
 prompt comes back through the round's lane. A restart during a resubmission abandons it in the
 review opening's own jobs (`abandon_resubmission`, `take_down_cancel`, `post_restart_notice`), the
-drafts surviving until then; where the channel is gone the notice completes, posting nothing, and
-the resubmission still ends [RES-RST-010].
+drafts surviving until then; where the channel is gone the resubmission still ends, the prompt and
+the notice standing in a fresh channel [RES-RST-010].
 
 The league, its channels and its queue are `test_review_open_change.py`'s: round 3 of Pro, a Normal
 round, its Feature Race won by Liam (101) ahead of Marco (102), its review open in submission channel
@@ -450,13 +450,16 @@ async def test_a_refused_cancel_take_down_after_the_swap_stops_the_queue(tmp_pat
     assert (await _row(league))["resubmitting"] == 0
 
 
-async def test_a_restart_notice_whose_channel_is_gone_completes_and_the_resubmission_still_ends(
+@pytest.mark.xfail(
+    strict=True, reason="#1023: a restart does not replace a deleted submission channel"
+)
+async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
     tmp_path, monkeypatch,
 ):
-    """Channel 702 was deleted by hand during the resubmission when the bot restarts. The
-    review opening's restart notice completes without posting, the queue does not stop, and the
-    resubmission still ends: the channel is no longer resubmitting and its drafts are gone
-    [RES-RST-010]."""
+    """Channel 702 was deleted by hand during the resubmission, while the bot was stopped. At the
+    restart the queue does not stop and the resubmission still ends: the round is no longer
+    resubmitting and its drafts are gone. One notice stands in the fresh channel, saying that the
+    channel was deleted and that the earlier results still stand [RES-RST-010]."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _type(league, "CANCELLED")
@@ -467,6 +470,10 @@ async def test_a_restart_notice_whose_channel_is_gone_completes_and_the_resubmis
     assert await stopped_job(league.db_path) is None
     assert (await _row(league))["resubmitting"] == 0
     assert await _drafts(league) == []
+    [made] = league.created
+    [notice] = [str(message.content) for message in league.channel(made).messages.values()
+                if "earlier results still stand" in str(message.content)]
+    assert "channel was deleted" in notice
 
 
 async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path, monkeypatch):

@@ -1211,31 +1211,56 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert league.sent_to(STANDINGS_CHANNEL) == []
 
 
-async def test_a_member_s_open_with_its_channel_gone_is_refused(tmp_path):
-    league = await _league(tmp_path, name="open_member_gone")
+@pytest.mark.xfail(
+    strict=True, reason="#1023: an opening that finds its channel deleted does not have it replaced"
+)
+@pytest.mark.parametrize("by_bot", [
+    pytest.param(False, id="a-member-s"), pytest.param(True, id="the-bot-s"),
+])
+async def test_an_open_with_its_channel_gone_has_it_replaced(tmp_path, by_bot):
+    """Round 3's submission channel is gone, no deletion having been heard, when its review is
+    opened: by Alex's last paste, or by the bot putting back a review whose tables are posted.
+    The opening is not refused and stops nothing. One fresh channel is created, the review's one
+    prompt standing in it; after the paste, the race table and the standings are each posted once,
+    and for the bot they are not posted again [RES-REV-024]."""
+    if by_bot:
+        league = await _league(tmp_path, name="open_bot_gone", in_review=True,
+                               results_posted=True,
+                               round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+    else:
+        league = await _league(tmp_path, name="open_member_gone")
     del league.channels[SUBMISSION_CHANNEL]
 
-    change_id = await _open(league)
+    await _open(league, by_bot=by_bot, publish=not by_bot)
 
-    assert change_id is None
-    assert await changes_of(league.db_path, KIND) == []
-    assert (await _channel_row(league.db_path))["in_penalty_review"] == 0
+    assert await stopped_at(league) is None
+    [made] = league.created
+    row = await _channel_row(league.db_path)
+    assert (row["channel_id"], row["in_penalty_review"], row["results_posted"]) == (made, 1, 1)
+    assert [type(message.view).__name__ for message in league.channel(made).messages.values()
+            if message.view is not None] == ["PenaltyReviewView"]
+    posted = 0 if by_bot else 1
+    assert len(league.sent_to(RESULTS_CHANNEL)) == posted
+    assert len(league.sent_to(STANDINGS_CHANNEL)) == posted
 
 
-async def test_a_bot_s_open_with_its_channel_gone_stops_the_queue_with_the_reason(tmp_path):
-    """A bot's request is not refused: its check stops the queue, giving its reason in the stop
-    line, until the channel is back and someone presses Retry."""
-    league = await _league(tmp_path, name="open_bot_gone", in_review=True, results_posted=True,
+async def test_a_bot_s_open_with_its_channel_unusable_stops_the_queue_with_the_reason(tmp_path):
+    """The channel stands but Discord refuses the bot's messages in it. The bot's opening stops
+    the queue at the prompt, naming the channel in the stop line, until it is put right and
+    someone presses Retry; the channel is not replaced [RES-REV-024]."""
+    league = await _league(tmp_path, name="open_bot_unusable", in_review=True,
+                           results_posted=True,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
-    del league.channels[SUBMISSION_CHANNEL]
+    league.channel(SUBMISSION_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
 
     await _open(league, by_bot=True, publish=False)
 
-    assert await stopped_at(league) is not None
+    assert await stopped_at(league) == "post_review_prompt"
+    assert league.created == []
     stops = [line for line in league.bot.log_channel.sent
              if "The queue is stopped at job #" in line]
     assert len(stops) == 1
-    assert "channel" in stops[0]
+    assert f"<#{SUBMISSION_CHANNEL}>" in stops[0]
 
 
 # ---------------------------------------------------------------------------
@@ -1441,8 +1466,8 @@ async def test_a_put_back_deletes_the_old_approval_message_and_clears_the_row(tm
 
 async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
     """The paste asked for the review, its `open` save failed and was discarded, and the review
-    `close` asked for again was discarded at its check (the channel was gone then): nothing is in
-    hand, and the round awaits its review. A restart asks for it, as the bot, and it opens with
+    `close` asked for again was dropped at its check (the league's server was out of the bot's
+    cache then): nothing is in hand, and the round awaits its review. A restart asks for it, as the bot, and it opens with
     its results posted; the results are not taken for a first paste cut short and deleted."""
     league = await _league(tmp_path, name="recover_discarded_open")
     await _fail_the_open_save(league.db_path, True)
@@ -1450,12 +1475,11 @@ async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
     assert await stopped_at(league) == "open"
     await discard_job(league.bot, run=False)
     await _fail_the_open_save(league.db_path, False)
-    gone = league.channels.pop(SUBMISSION_CHANNEL)
+    league.bot.get_guild = MagicMock(return_value=None)
     await run_queue(league.bot)
-    assert await stopped_at(league) is not None
-    await discard_job(league.bot)
     assert await stopped_at(league) is None
-    league.channels[SUBMISSION_CHANNEL] = gone
+    assert (await _channel_row(league.db_path))["in_penalty_review"] == 0
+    league.bot.get_guild = MagicMock(return_value=league.guild)
 
     await _recover(league)
 

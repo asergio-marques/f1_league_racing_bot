@@ -7,7 +7,8 @@ bot (`league_bot`): the one the entry point's `build` makes, its change queue an
 builder's, "now" pinned.
 
 The Discord side is a fake channel per channel id (`channel`), recording every send, delete and
-channel deletion in one list of events, in order, each carrying the league's server as its `guild`;
+channel deletion in one list of events, in order, each carrying the league's server as its `guild`; the
+server creates each text channel asked of it as another such channel, its id kept in `created`;
 image generation is off. Attendance is reached
 through the hook the builder hands the change types, `bot.attendance_after_review`, here an
 `AttendanceDouble` that checks the switch as the real hook does, records each call, and writes its
@@ -71,6 +72,8 @@ LIAM_PROFILE, MARCO_PROFILE = 31, 32
 #: The ids of the messages sent, far above every id a test plants: a message sent under a planted id
 #: would read as the very post it replaces.
 _ids = itertools.count(1_000_000)
+#: The ids of the channels the server creates, apart from every channel a test names.
+_channel_ids = itertools.count(7700)
 
 
 # ---------------------------------------------------------------------------
@@ -499,6 +502,11 @@ class ReviewLeague:
         self.events: list[tuple[str, int, int]] = []
         self.attendance = AttendanceDouble(self)
         self.attendance_hook = attendance_hook
+        #: The ids of the channels the server created, in order; `create_fails`, an exception,
+        #: refuses a creation, and `created_fail_when` is each created channel's `fail_when`.
+        self.created: list[int] = []
+        self.create_fails: Exception | None = None
+        self.created_fail_when: Any = None
 
     async def build(self) -> None:
         """The league's bot (`league_bot`), its attendance hook `attendance`, or the one
@@ -546,6 +554,32 @@ class ReviewLeague:
         guild.get_channel = MagicMock(side_effect=_get)
         guild.get_member = MagicMock(side_effect=_member)
         guild.fetch_member = AsyncMock(side_effect=lambda uid: _member(uid))
+        roles: dict[int, Any] = {}
+
+        def _role(role_id: int) -> Any:
+            if role_id not in roles:
+                roles[role_id] = MagicMock(spec=discord.Role)
+                roles[role_id].id = role_id
+            return roles[role_id]
+
+        async def _create(name: str, **kwargs: Any) -> Any:
+            if self.create_fails is not None:
+                raise self.create_fails
+            made = channel(next(_channel_ids), self.events)
+            made.name = name
+            made.category = kwargs.get("category")
+            made.overwrites = kwargs.get("overwrites")
+            made.guild = guild
+            made.fail_when = self.created_fail_when
+            self.channels[made.id] = made
+            self.created.append(made.id)
+            return made
+
+        guild.get_role = MagicMock(side_effect=_role)
+        guild.create_text_channel = AsyncMock(side_effect=_create)
+        self.bot.interaction_channel.category = MagicMock(
+            name="the interaction channel's category"
+        )
         self.guild = guild
         for each in self.channels.values():
             each.guild = guild  # as a real text channel carries its server
