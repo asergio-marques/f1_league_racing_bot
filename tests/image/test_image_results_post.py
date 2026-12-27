@@ -1,8 +1,8 @@
-"""Unit tests for posting a session's results as a graphic — T026, T027, T041, T042.
+"""Unit tests for posting a session's results as a graphic.
 
 The graphic is an alternative output beside the text, never a replacement for it
 (Constitution XIV.7). Every test here asserts either that the image path ran, or that the
-textual body still runs exactly as it did before 039 where it did not.
+textual body still runs untouched where it did not.
 """
 from __future__ import annotations
 
@@ -343,7 +343,7 @@ async def test_a_failed_render_leaves_the_previous_message_in_place(tmp_path):
     assert recorded is not None and recorded.message_id == 111
 
 
-# ── Reporting (T041, T042) ────────────────────────────────────────────────
+# ── Reporting ─────────────────────────────────────────────────────────────
 
 
 async def test_a_problem_is_reported_naming_the_session(tmp_path):
@@ -429,7 +429,7 @@ async def test_notices_are_reported_when_a_graphic_does_post(tmp_path):
     assert "Season 3 Main round 5 — Race" in reported and "Field left empty" in reported
 
 
-# ── The lifecycle: result_status reaches the drawing (T028) ───────────────
+# ── The lifecycle: result_status reaches the drawing ──────────────────────
 
 
 @pytest.mark.parametrize(
@@ -571,12 +571,12 @@ async def test_the_stored_fastest_lap_override_reaches_the_drawing(tmp_path):
     assert captured["fastest_lap_override"] == 4711
 
 
-# ── Failure isolation and the retry path (T043, T046, T047) ───────────────
+# ── Failure isolation and the retry path ──────────────────────────────────
 
 
 async def test_a_discord_failure_posting_the_image_falls_back_to_the_text(tmp_path):
-    """XIV.7 and FR-042 — a service fault is not a generation fault, and text is what
-    gets posted and, if need be, enqueued for retry."""
+    """XIV.7: a service fault is not a generation fault, and text is what gets posted, in the
+    same try [RES-OUT-029]."""
     import discord
 
     from leaguebot.image.services.aspects import image_results_post

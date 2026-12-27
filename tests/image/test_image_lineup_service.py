@@ -1,4 +1,4 @@
-"""Unit tests for lineup resolution — T014.
+"""Unit tests for lineup resolution.
 
 Covers:
   1. The five-link driver-name chain, in order, and its refusal to emit a mention.
@@ -68,7 +68,7 @@ def test_the_chain_falls_through_in_order():
     )
     assert resolve_driver_name(discord_user_id="7", signup_username="user") == "user"
     assert resolve_driver_name(discord_user_id="7", test_display_name="Test") == "Test"
-    # FR-036 — a test driver is drawn by its test display name, not skipped: with no
+    # A test driver is drawn by its test display name, not skipped: with no
     # Discord account and no signup record, the chain reaches the fourth link.
     assert (
         resolve_driver_name(discord_user_id="900001", test_display_name="Test Driver 1")
@@ -116,11 +116,11 @@ def test_the_portrait_is_keyed_on_the_user_id_not_the_name():
     assert seat.portrait_datum == "424242"
 
 
-# ── Ordinals (047) ────────────────────────────────────────────────────────
+# ── Ordinals ──────────────────────────────────────────────────────────────
 
 
 def test_a_team_takes_the_ordinal_of_its_position():
-    """FR-006: the block a team fills is where it stands in the division's list."""
+    """The block a team fills is where it stands in the division's list."""
     drawing = _draw(
         [
             _team("India", [_seat(1, "a")]),
@@ -133,7 +133,7 @@ def test_a_team_takes_the_ordinal_of_its_position():
 
 
 def test_the_name_is_carried_for_the_badge_and_not_for_a_field():
-    """FR-026: the name reaches the module as a filename and in no other way."""
+    """The name reaches the module as a filename and in no other way."""
     drawing = _draw([_team("Echo Racing (B)", [_seat(1, "a")])])
     assert drawing.teams[0].image_datum == "Echo Racing (B)"
     assert drawing.teams[0].ordinal == 1
@@ -170,7 +170,7 @@ def test_a_division_with_reserve_drivers_carries_the_block():
 
 
 def test_a_division_with_no_reserve_driver_carries_no_block():
-    """This is what removes `reserve_group` in its entirety (FR-004)."""
+    """This is what removes `reserve_group` in its entirety [IMG-LIN-017]."""
     drawing = _draw(
         [_team("India", [_seat(1, "a")]), _team("Reserve", [], True)]
     )
@@ -178,7 +178,7 @@ def test_a_division_with_no_reserve_driver_carries_no_block():
 
 
 def test_the_reserve_team_occupies_no_ordinal():
-    """FR-005: it is a singleton and is never addressed as `team_<x>_`."""
+    """The reserve team is a singleton and is never addressed as `team_<x>_`."""
     drawing = _draw(
         [_team("India", [_seat(1, "a")]), _team("Reserve", [_seat(1, "r")], True)]
     )
@@ -205,7 +205,7 @@ def test_the_reserve_does_not_consume_a_position():
 
 
 def test_a_recorded_nationality_becomes_the_country_flag_datum():
-    """The datum is the driver's country, not their nationality (044, US1).
+    """The datum is the driver's country, not their nationality [IMG-ART-031].
 
     One flag directory serves a driver and a round alike, so both must ask it for
     the same filename.
@@ -216,7 +216,7 @@ def test_a_recorded_nationality_becomes_the_country_flag_datum():
 
 def test_the_country_datum_uses_the_track_registry_spelling():
     """``British`` yields the spelling ``tracks.country`` holds, so that a British
-    driver and the British Grand Prix resolve one file (research R-001)."""
+    driver and the British Grand Prix resolve one file."""
     seat = _draw([_team("India", [_seat(1, "a", nationality="British")])]).teams[0].seats[0]
     assert seat.flag_datum == "United Kingdom"
 
@@ -242,7 +242,7 @@ def test_a_missing_nationality_is_not_reportable_when_collection_is_off():
     )
     assert drawing.teams[0].seats[0].flag_missing is False
 
-# ── Overflow: the data measured against the template (047 FR-011, FR-012) ──
+# ── Overflow: the data measured against the template ───────────────────────
 
 SVG_NS = "http://www.w3.org/2000/svg"
 
@@ -278,7 +278,7 @@ def _tpl(blocks: int, seats: int, reserve_slots: int = 2, *, groups: bool = True
 
 
 def test_more_teams_than_blocks_is_fatal_and_names_the_teams():
-    """FR-011. A count would not tell a manager which team vanished."""
+    """A count would not tell a manager which team vanished."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw([_team(f"Team {n}", [_seat(1, str(n))]) for n in range(1, 5)])
@@ -291,7 +291,7 @@ def test_more_teams_than_blocks_is_fatal_and_names_the_teams():
 
 
 def test_more_drivers_than_slots_is_fatal_and_names_the_drivers():
-    """FR-012. The drivers, not the seats: a driver is what would be dropped. India seats Ann,
+    """The drivers are counted, not the seats: a driver is what would be dropped. India seats Ann,
     Ben and "C`al" and the template draws two: the refusal names C`al as he writes it, in code
     his own backtick does not break."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
@@ -307,7 +307,7 @@ def test_more_drivers_than_slots_is_fatal_and_names_the_drivers():
 
 
 def test_configured_seats_beyond_the_block_are_not_fatal_while_nobody_fills_them():
-    """FR-012 and FR-018: only a driver who would be dropped is fatal.
+    """Only a driver who would be dropped is fatal [IMG-LIN-014].
 
     Three configured seats, two occupied, a block declaring two slots. Nobody is dropped,
     so the graphic draws — the empty third seat simply is not shown.
@@ -325,7 +325,7 @@ def test_configured_seats_beyond_the_block_are_not_fatal_while_nobody_fills_them
 
 
 def test_a_division_of_fewer_teams_draws_without_error():
-    """FR-016: the ordinary case of a league whose divisions differ in size."""
+    """The ordinary case of a league whose divisions differ in size."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw([_team("India", [_seat(1, "a")])])
@@ -337,7 +337,7 @@ def test_a_division_of_fewer_teams_draws_without_error():
 
 
 def test_a_division_fielding_no_team_at_all_draws():
-    """FR-016 has no lower bound: every block goes, the reserve block alone remaining."""
+    """The shortfall has no lower bound: every block goes, the reserve block alone remaining."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     drawing = _draw([_team("Reserve", [_seat(1, "r")], True)])
@@ -358,11 +358,12 @@ def test_the_team_count_is_carried_for_the_generic_guard():
     assert spec.row_count == 2
 
 
-# ── Test mode and a season pending approval (047 FR-046 to FR-049) ─────────
+# ── Test mode [IMG-TST-001] ────────────────────────────────────────────────
 
 
 def test_a_driver_created_by_test_mode_is_drawn_by_its_mock_name():
-    """FR-047. Never an unoccupied seat, and at its team's ordinal."""
+    """Drawn as any other driver [IMG-TST-002]: never an unoccupied seat, and at its
+    team's ordinal."""
     from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec
 
     seat = NS(
@@ -381,7 +382,7 @@ def test_a_driver_created_by_test_mode_is_drawn_by_its_mock_name():
 
 
 def test_a_division_seated_wholly_by_mock_drivers_has_seated_drivers():
-    """FR-048: it must not fall into the `recruited nobody` branch."""
+    """Mock drivers hold their seats: the team is not one that has recruited nobody."""
     def mock(n):
         return NS(
             seat_number=n,

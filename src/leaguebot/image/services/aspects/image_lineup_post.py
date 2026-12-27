@@ -1,4 +1,4 @@
-"""Resolve a division's lineup (038).
+"""Resolve a division's lineup.
 
 Every lineup is drawn through core's drawing protocol (the lineup of record, `/team lineup`'s
 output and a season review's) and posted by core
@@ -144,14 +144,14 @@ async def build_drawing(
         db_path, driver_names_read, division_id, season_id, include_uncommitted=include_uncommitted
     )
 
-    # The suppression switch (FR-009): a lineup with no flags at all is exactly what a
+    # The suppression switch [IMG-ART-036]: a lineup with no flags at all is exactly what a
     # league that switched nationality collection off configured, and raises nothing. Read
     # through the module's single reader rather than a copy of it — this path carried its
     # own, and its own read the wrong table.
     collected = await read_nationality_collected(db_path, drawing)
 
     # The first link of the name chain is the account's display name on the server *at the
-    # moment of generation*, which only the guild can answer (research R9).
+    # moment of generation*, which only the guild can answer.
     members = seated_members(guild, teams)
     display_names = {
         user_id: member.display_name for user_id, member in members.items()

@@ -1,4 +1,4 @@
-"""Post the banner that heads a batch of verdicts (052).
+"""Post the banner that heads a batch of verdicts.
 
 **A banner is static** (Constitution XIV.17), on the same ground the verdict beside it is: it
 draws a record of the moment a review closed, and a later change of the world does not

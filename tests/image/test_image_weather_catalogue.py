@@ -1,7 +1,7 @@
-"""The six weather field catalogues — T008, T009, T056.
+"""The six weather field catalogues.
 
-Written against specs/042-weather-image-generation/contracts/weather-catalogues.md and
-Constitution XIV.3, XIV.10, XIV.11 and XIV.12.
+Written against the fields of [IMG-WEA-005] to [IMG-WEA-008] and Constitution XIV.3, XIV.10,
+XIV.11 and XIV.12.
 
 Weather is the module's most divided aspect: six templates serve one toggle, across three
 phases, two round-format variants and a kind of round that runs no phase at all.
@@ -85,7 +85,7 @@ def test_all_six_weather_catalogues_are_populated():
 
 
 def test_every_phase_catalogue_carries_the_heading_fields():
-    """Four mandatory headings on each of the three phases (FR-003)."""
+    """Four mandatory headings on each of the three phases."""
     for key in WEATHER_KEYS:
         if key == "weather_mystery_template":
             continue
@@ -117,7 +117,7 @@ def test_the_grand_prix_name_is_mandatory_and_the_circuit_name_optional():
 
 
 def test_rain_probability_is_mandatory_on_phase_one_alone():
-    """FR-004 — phase 1's subject *is* the likelihood; the later phases carry it forward."""
+    """Phase 1's subject *is* the likelihood; the later phases carry it forward."""
     assert "rain_probability" in catalogue_for("weather_p1_template").mandatory
     for key in ("weather_p2_template", "weather_p2_sprint_template",
                 "weather_p3_template", "weather_p3_sprint_template"):
@@ -127,14 +127,14 @@ def test_rain_probability_is_mandatory_on_phase_one_alone():
 
 
 def test_phase_one_declares_no_session():
-    """FR-005 — the phase 1 template holds no field beyond the headings."""
+    """The phase 1 template holds no field beyond the headings."""
     cat = catalogue_for("weather_p1_template")
     assert cat.rows is None
     assert cat.columns is None
 
 
 def test_the_mystery_notice_declares_four_fields_and_nothing_else():
-    """FR-006 — it says a forecast is not coming, and has nothing else to say.
+    """It says a forecast is not coming, and has nothing else to say.
 
     The division logo is the one addition it takes, and takes for the same reason every other
     catalogue does (2026-09-02): whether a graphic carries a league's crest is the league's
@@ -168,7 +168,7 @@ def test_the_mystery_notice_declares_four_fields_and_nothing_else():
 
 
 def test_the_weather_icon_class_is_named_for_every_icon_field():
-    """FR-028 — both icon families resolve in the configured weather icon directory."""
+    """Both icon families resolve in the configured weather icon directory."""
     p2 = catalogue_for("weather_p2_template")
     assert p2.rows.assets == {"slot_type_icon": "weather"}
     p3 = catalogue_for("weather_p3_template")
@@ -187,7 +187,7 @@ def test_the_session_type_is_optional_on_phase_three():
 
 
 def test_the_floors_are_the_greatest_the_served_formats_demand():
-    """FR-015 — derived from the weather module's own constants, never as literals."""
+    """Derived from the weather module's own constants, never as literals."""
     sprint_types = SESSIONS_BY_FORMAT[RoundFormat.SPRINT]
     plain_types = (
         SESSIONS_BY_FORMAT[RoundFormat.NORMAL] + SESSIONS_BY_FORMAT[RoundFormat.ENDURANCE]
@@ -213,7 +213,7 @@ def test_the_sprint_slot_floor_is_three_not_two():
 
 
 def test_a_template_below_the_session_floor_is_refused():
-    """FR-016 — and the message names the count declared and the count required."""
+    """The message names the count declared and the count required."""
     cat = catalogue_for("weather_p2_sprint_template")
     with pytest.raises(CapacityError) as exc:
         cat.capacity(_p2(3))
@@ -244,7 +244,7 @@ def test_the_slot_floor_binds_every_session_not_merely_the_first():
 
 
 def test_over_declaring_is_accepted_and_never_a_divergence():
-    """FR-017 — the floor is a lower bound and never an upper one."""
+    """The floor is a lower bound and never an upper one."""
     cat = catalogue_for("weather_p2_sprint_template")
     assert cat.capacity(_p2(6)) == 6
 
@@ -253,7 +253,7 @@ def test_over_declaring_is_accepted_and_never_a_divergence():
 
 
 def test_a_gap_in_the_session_numbering_is_refused():
-    """FR-018 — XIV.11 requires contiguity from 1."""
+    """XIV.11 requires contiguity from 1."""
     body = HEADING + (
         '<g id="session_1_group"><text id="session_1_name">S</text>'
         '<text id="session_1_slot_type">Mixed</text></g>'
@@ -281,11 +281,10 @@ def test_a_gap_in_the_slot_numbering_is_refused():
 
 
 def test_the_slot_floor_leaves_every_other_image_type_alone():
-    """The new strictness is confined to a nest that declares a floor.
+    """The strictness of a floor is confined to a nest that declares one.
 
-    Every catalogue written before 042 leaves ``minimum`` unset, so a nest of theirs keeps
-    exactly the behaviour it had — this feature does not quietly tighten the attendance
-    grid or the lineup's seats.
+    Only the weather catalogues set ``minimum``. A nest that leaves it unset, as the attendance
+    grid and the lineup's seats do, is held to no number of its own.
     """
     for key, cat in CATALOGUES.items():
         if key.startswith("weather_"):
@@ -296,7 +295,7 @@ def test_the_slot_floor_leaves_every_other_image_type_alone():
                 assert cat.rows.nested.minimum is None, key
 
 
-# ── 3. The two meanings of `slot` (FR-009) ────────────────────────────────
+# ── 3. The two meanings of `slot` ─────────────────────────────────────────
 
 
 def test_the_session_type_field_cannot_be_counted_as_a_slot():
@@ -332,7 +331,7 @@ def test_the_two_slot_ids_canonicalise_differently():
     assert _canonical("session_1_slot_type") != _canonical("session_1_slot_1_label")
 
 
-# ── 4. Siblings (FR-002) ──────────────────────────────────────────────────
+# ── 4. Siblings [IMG-TPL-010] ─────────────────────────────────────────────
 
 
 def test_each_weather_type_is_a_sibling_of_the_other_five():
@@ -342,7 +341,7 @@ def test_each_weather_type_is_a_sibling_of_the_other_five():
 
 
 def test_a_phase_two_template_declaring_a_slot_field_is_the_wrong_file():
-    """The named instance of FR-002: the fields of a slot on a phase 2 template."""
+    """The fields of a slot on a phase 2 template: a phase 3 file in the wrong place."""
     declared = FieldIndex(
         _p2(2, extra='<text id="session_1_slot_1_label">Clear</text>')
     ).declared()

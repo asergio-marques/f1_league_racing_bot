@@ -1,8 +1,6 @@
-"""The weather posting path — T035, T036, T037, T047, T060, T061.
+"""The weather posting path.
 
-Covers the contract in
-``specs/042-weather-image-generation/contracts/weather-posting.md`` and Constitution XIV.4,
-XIV.7 and XIV.8.
+Written against Constitution XIV.4, XIV.7 and XIV.8.
 
 **Produce before destroy** (XIV.8) is what stops a failed phase 3 render leaving a division
 with no forecast two hours before its race. The forecast's post and the deletion of the one it
@@ -43,7 +41,7 @@ def _bot(*, module_on=True, aspect_on=True, template_valid=True):
     return bot
 
 
-# ── 1. Enablement (FR-050) ────────────────────────────────────────────────
+# ── 1. Enablement ─────────────────────────────────────────────────────────
 #
 # Judged through `attach_forecast`, which hands back the picture, or None, together with the log
 # lines saying why a picture that was due was not drawn: a picture not due (the module or its
@@ -229,7 +227,7 @@ async def test_a_forecast_whose_switch_nobody_signed_up_for_raises(monkeypatch):
         await _image_drawing(bot).attach_forecast(1, 2, values=_values())
 
 
-# ── 6. What a report names (FR-059) ───────────────────────────────────────
+# ── 6. What a report names [WTH-PST-022] ──────────────────────────────────
 
 
 def test_the_mystery_notice_is_named_as_itself_rather_than_a_phase():
@@ -284,7 +282,7 @@ def test_a_render_with_a_png_draws():
     assert ForecastRender(png="x.png").draws is True
 
 
-# ── 8. The fallback matrix (T037, FR-055 … FR-057) ────────────────────────
+# ── 8. The fallback matrix ────────────────────────────────────────────────
 
 
 def _decision(*, posts_image=True, rejects=False, problem_detail=None, notices=()):
@@ -310,7 +308,7 @@ def _render_bot(decision):
 
 @pytest.mark.asyncio
 async def test_a_scheduled_posting_falls_back_rather_than_rejecting():
-    """FR-055 — nobody is at the keyboard, and the league still needs its forecast."""
+    """Nobody is at the keyboard, and the league still needs its forecast [WTH-PST-021]."""
     from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.services.aspects.image_weather_post import render_forecast
 
@@ -327,7 +325,7 @@ async def test_a_scheduled_posting_falls_back_rather_than_rejecting():
 
 @pytest.mark.asyncio
 async def test_a_commanded_posting_rejects_rather_than_falling_back():
-    """FR-056 — the one person able to fix the template is standing there."""
+    """The one person able to fix the template is standing there."""
     from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.services.aspects.image_weather_post import render_forecast
 
@@ -356,7 +354,7 @@ async def test_a_successful_render_hands_back_the_png():
     assert str(render.png) == "/tmp/weather.png"
 
 
-# ── 9. Notices reach staff and no forecast channel (T060, T061, FR-059) ───
+# ── 9. Notices reach staff and no forecast channel [IMG-PST-021] ──────────
 
 
 def _attach_bot(*, notices=(), problem=None, draws=True):
@@ -369,7 +367,7 @@ def _attach_bot(*, notices=(), problem=None, draws=True):
 
 
 async def test_a_substituted_asset_still_draws_and_reports_its_notice(monkeypatch, tmp_path):
-    """FR-059 — the picture is handed back, and the substitution with it, as a line for the log
+    """The picture is handed back, and the substitution with it, as a line for the log
     channel naming what it pertains to: Division 1's round 4, phase 2, as a league reads the
     round, never by its season (#287, B8). The line is one block marked for the job to open with
     the member and the change, the notice grouped beneath "Artwork not supplied by the league"
@@ -427,7 +425,7 @@ async def test_attach_forecast_hands_render_for_posting_no_bot(monkeypatch, tmp_
 
 
 def test_no_notice_and_no_problem_reaches_a_forecast_channel():
-    """SC-005 — this module posts nowhere: what it reports, it hands back to the post job, whose
+    """This module posts nowhere: what it reports, it hands back to the post job, whose
     lines go to the log channel."""
     import inspect
 
@@ -446,11 +444,11 @@ async def test_a_problem_is_reported_and_the_text_stands_instead(monkeypatch):
     assert "no fallback in that directory" in "\n".join(lines)
 
 
-# ── 10. The mystery notice's posting (T047, FR-052, FR-053) ───────────────
+# ── 10. The mystery notice's posting ──────────────────────────────────────
 
 
 def test_no_phase_is_armed_for_a_mystery_round():
-    """FR-053 — nothing whatever is posted at the phase 2 and phase 3 horizons."""
+    """Nothing whatever is posted at the phase 2 and phase 3 horizons [WTH-MYS-001]."""
     from leaguebot.core.models.round import RoundFormat
     from leaguebot.core.models.session import SESSIONS_BY_FORMAT
 

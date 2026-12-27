@@ -17,7 +17,8 @@ Two rules of v4.7.0 shape this module:
 * **channel markup is not content** (XIV.16) — the summary is handed as a value, unadorned, and
   never by stripping the italics out of the forecast message's own rendering.
 
-See specs/042-weather-image-generation/contracts/weather-catalogues.md.
+The fields the templates may hold are those of [IMG-WEA-005], [IMG-WEA-006], [IMG-WEA-007] and
+[IMG-WEA-008].
 """
 from __future__ import annotations
 
@@ -81,7 +82,7 @@ def weather_template_key(phase: int, round_format: str | None) -> str:
     to name the datum selecting among an aspect's slots, and the selection to be a function of
     that datum alone.
 
-    Three things it deliberately does **not** do (FR-012):
+    Three things it deliberately does **not** do [IMG-WEA-004]:
 
     * it does not count the sessions the round actually holds. That gives the same answer for
       every format the bot can schedule today and the wrong one the day a format is added: the
@@ -183,7 +184,7 @@ def resolve_drawing(
 
     # A round of the mystery format runs no phase and computes no forecast. Its notice says a
     # forecast is not coming, and carries the heading fields naming who and when — no track,
-    # no session, no likelihood (FR-006).
+    # no session, no likelihood [IMG-WEA-008].
     if key == MYSTERY_TEMPLATE_KEY:
         return WeatherDrawing(
             template_key=key,
@@ -278,7 +279,7 @@ def build_fill_spec(
 
         A template composing a fixed label around the tier, or a separator between the grand
         prix name and the country, declares the group so that neither is left standing empty
-        under a label naming what is not there (FR-032, XIV.2).
+        under a label naming what is not there (XIV.2).
         """
         if field_id not in declared:
             return
@@ -311,7 +312,7 @@ def build_fill_spec(
 
     # The round's **country flag**, resolved from the country by the module's slug rule. A
     # forecast heads a round rather than picturing it, so it draws no circuit map: XIV.13
-    # admits a track-class field on the calendar and the check-in graphic alone (044). The
+    # admits a track-class field on the calendar and the check-in graphic alone. The
     # mystery notice declares neither.
     if "track_flag" in declared and not drawing.is_mystery:
         if drawing.country_name:
@@ -352,7 +353,7 @@ def build_fill_spec(
         # Slots the template declares beyond those drawn for this session. Each leaves by its
         # group, and no error is reported: the floor is the greatest the slot's formats can
         # demand, so a shorter session reaching it by removal is the ordinary case and not a
-        # degradation (FR-038, FR-017).
+        # degradation.
         for ordinal in range(session.slot_count + 1, slot_capacity + 1):
             slot_stem = f"{stem}_{_SLOT_PREFIX}_{ordinal}"
             group_id = f"{slot_stem}_group"
@@ -368,7 +369,7 @@ def build_fill_spec(
 
     # Sessions the template declares beyond the round's own — a plain template drawing a
     # normal round where an endurance round would fill it. Each leaves by its group, taking
-    # every field of the session and of its slots with it (FR-036, FR-040).
+    # every field of the session and of its slots with it [IMG-WEA-021].
     for ordinal in range(len(drawn) + 1, capacity + 1):
         stem = f"{_SESSION_PREFIX}_{ordinal}"
         group_id = f"{stem}_group"

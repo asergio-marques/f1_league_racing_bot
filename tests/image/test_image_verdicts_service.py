@@ -1,7 +1,6 @@
-"""Verdict resolution — T013, T015, T019.
+"""Verdict resolution.
 
-Written against specs/043-verdicts-image-generation/data-model.md and Constitution XIV.7
-and XIV.16. Pure: no Discord, no database, no rasteriser.
+Written against Constitution XIV.7 and XIV.16. Pure: no Discord, no database, no rasteriser.
 """
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ def _drawing(**overrides) -> VerdictDrawing:
     return VerdictDrawing(**values)
 
 
-# ── T013: the three kinds and their stage strings ─────────────────────────
+# ── The three kinds and their stage strings [IMG-VER-007] ─────────────────
 
 
 def test_there_are_exactly_three_kinds_of_verdict():
@@ -76,7 +75,7 @@ def test_one_template_serves_all_three_kinds():
     }
 
 
-# ── T015: a mention inside free text (XIV.16, v4.8.0) ─────────────────────
+# ── A mention inside free text (XIV.16, v4.8.0) ───────────────────────────
 
 
 NAMES = {"123": "Ada Lovelace", "456": "Grace Hopper", "789": "Pro Division"}

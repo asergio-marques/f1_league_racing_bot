@@ -1,4 +1,4 @@
-"""Unit tests for the two results field catalogues — T013.
+"""Unit tests for the two results field catalogues.
 
 Covers:
   1. Both catalogues' declared shape, and the part they share.

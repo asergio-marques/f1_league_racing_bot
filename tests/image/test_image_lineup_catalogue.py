@@ -1,4 +1,4 @@
-"""Unit tests for the lineup catalogue's two collection shapes — 047.
+"""Unit tests for the lineup catalogue's two collection shapes.
 
 The team collection was **keyed** by the normalised team name until v6.0.0. It is now an
 ordinary **ordinal** collection like every other in the module, and this file was rewritten
@@ -14,7 +14,7 @@ Covers:
   3. `team_<x>_group` optional; the reserve's group mandatory.
   4. Blocks numbered contiguously from 1; a gap is fatal.
   5. Seat slots counted **per block**, so blocks may differ in size.
-  6. The seats are a *ceiling* (FR-018), exactly as the constructors grid's cars are.
+  6. The seats are a *ceiling* [IMG-TPL-046], exactly as the constructors grid's cars are.
   7. Reserve slots counted from the template through `singleton_capacity`, never `capacity`.
   8. Asset classes resolve for ordinal, nested and singleton fields alike.
 
@@ -137,7 +137,7 @@ def test_team_group_and_images_are_optional():
 
 
 def test_a_template_declining_the_team_group_is_still_valid():
-    """FR-004: the group is optional, the fields being removed one by one without it."""
+    """The group is optional, the fields being removed one by one without it."""
     root = _template(blocks=2, seats=2, groups=False)
 
     mandatory = LINEUP_CATALOGUE.all_mandatory_ids(root)
@@ -166,7 +166,7 @@ def test_team_blocks_are_counted_from_the_template():
 
 
 def test_a_gap_in_the_team_numbering_is_fatal():
-    """FR-002: 1, 2, 4 is a fault of the template, not a template of three blocks."""
+    """1, 2, 4 is a fault of the template, not a template of three blocks."""
     root = _svg()
     _node(root, "division_name")
     for block in (1, 2, 4):
@@ -187,7 +187,7 @@ def test_capacity_is_unknown_without_a_template():
 
 
 def test_blocks_may_declare_different_seat_counts():
-    """FR-003: `<y>` runs to the count *that block* declares, not a count for all."""
+    """`<y>` runs to the count *that block* declares, not a count for all."""
     root = _template(blocks=3, seats=2, seats_by_block={1: 3, 3: 1})
     ids = LINEUP_CATALOGUE.all_known_ids(root)
 
@@ -202,7 +202,7 @@ def test_blocks_may_declare_different_seat_counts():
 
 
 def test_the_seat_nest_is_a_ceiling():
-    """FR-018: one rule for every nested collection bounded by its containing member."""
+    """One rule for every nested collection bounded by its containing member."""
     assert LINEUP_CATALOGUE.rows is not None
     assert LINEUP_CATALOGUE.rows.nested is not None
     assert LINEUP_CATALOGUE.rows.nested.capacity_per_member is True
@@ -242,7 +242,7 @@ def test_reserve_seat_one_is_mandatory_and_the_rest_are_not():
 
 
 def test_reserve_capacity_is_independent_of_the_team_block_count():
-    """Research R1: `capacity()` reaches the team blocks; the reserve has its own reader."""
+    """`capacity()` reaches the team blocks; the reserve has its own reader."""
     assert LINEUP_CATALOGUE.singleton_capacity(_template(blocks=3, reserve_slots=4)) == 4
     assert LINEUP_CATALOGUE.singleton_capacity(_template(blocks=11, reserve_slots=4)) == 4
     assert LINEUP_CATALOGUE.capacity(_template(blocks=11, reserve_slots=4)) == 11
@@ -260,7 +260,7 @@ def test_asset_classes_resolve_for_every_shape():
     assert LINEUP_CATALOGUE.asset_class_for("division_name") is None
 
 
-# ── What the shipped file declares (047 FR-034 to FR-036) ─────────────────
+# ── What the shipped file declares [IMG-LIN-007] ──────────────────────────
 
 import re as _re  # noqa: E402
 from pathlib import Path as _Path  # noqa: E402
@@ -276,7 +276,7 @@ def _shipped_root():
 
 
 def test_the_shipped_template_declares_eleven_blocks_of_two_seats():
-    """FR-036. Eleven covers the ten default constructor teams with one spare."""
+    """Eleven covers the ten default constructor teams with one spare."""
     root = _shipped_root()
 
     assert LINEUP_CATALOGUE.capacity(root) == 11
@@ -296,7 +296,7 @@ def test_the_shipped_template_declares_ten_reserve_slots():
 
 
 def test_the_shipped_template_declares_a_group_for_every_block():
-    """FR-035: a league sees the removable group in a working example."""
+    """A league sees the removable group in a working example."""
     declared = {e.get("id") for e in _shipped_root().iter() if e.get("id")}
 
     for block in range(1, 12):
@@ -304,7 +304,7 @@ def test_the_shipped_template_declares_a_group_for_every_block():
 
 
 def test_the_shipped_template_names_no_team_of_any_league():
-    """FR-034, and the whole point of the change.
+    """A shipped template serves every league, naming none of its teams [IMG-TPL-001].
 
     Checked across ids, Inkscape labels, comments **and** drawn text — the invented names
     this file replaced lived in all four, and an id sweep alone would have missed three.

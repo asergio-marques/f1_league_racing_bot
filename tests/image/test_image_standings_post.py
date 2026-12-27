@@ -1,14 +1,13 @@
-"""The standings posting path (040, US2 and US5).
+"""The standings posting path.
 
-Covers ``specs/040-standings-image-generation/contracts/standings-posting.md`` — the only
-posting in the bot where **one call posts two messages**, and the only one where the textual
-fallback is finer-grained than the textual message it replaces.
+It is the only posting in the bot where **one call posts two messages**, and the only one where
+the textual fallback is finer-grained than the textual message it replaces.
 
 The matrix that matters is the per-championship one. The textual standings are a single
 message carrying both championships; the graphics are two. So a drivers graphic that will
 not draw must fall back to the drivers section *alone* — falling back to the whole textual
 message would print the constructors table a second time, beside the constructors graphic
-that had just drawn it (FR-052, Constitution XIV.4 and XIV.7).
+that had just drawn it ([IMG-STA-067], Constitution XIV.4 and XIV.7).
 """
 from __future__ import annotations
 
@@ -317,7 +316,7 @@ async def test_a_constructors_render_that_raises_discards_the_drivers_picture_al
     assert not png.exists(), "the drivers' picture outlived a drawing that raised"
 
 
-# ── Reporting (FR-053) ────────────────────────────────────────────────────
+# ── Reporting ─────────────────────────────────────────────────────────────
 
 
 async def test_a_fault_is_reported_to_the_log_channel_naming_the_championship():
@@ -811,7 +810,7 @@ async def test_the_constructors_cars_are_allocated_from_the_divisions_own_seats(
 # ── The branch inside produce_standings ───────────────────────────────────
 #
 # The image path is a guard clause in front of an untouched body. Where the flow does not
-# run, everything below it behaves exactly as it did before 040; where it does, the textual
+# run, everything below it behaves as though it were not there; where it does, the textual
 # message is composed of whichever championships did *not* draw.
 
 
@@ -991,7 +990,7 @@ async def _post(db_path, division_id, round_id, captured, *, drawing=None, chann
 
 
 async def test_no_bot_leaves_the_textual_body_exactly_as_it_was(tmp_path):
-    """No image drawing in scope: the pre-040 shape, one message carrying both championships."""
+    """No image drawing in scope: the textual shape, one message carrying both championships."""
     db_path, division_id, round_id = await _seed(tmp_path)
     captured: list[str] = []
 
@@ -1030,7 +1029,7 @@ async def test_both_graphics_posting_leaves_no_textual_message_at_all(tmp_path):
 
 
 async def test_one_championship_falling_back_posts_that_section_and_no_other(tmp_path):
-    """FR-052 — never repeat what the surviving graphic already drew."""
+    """Never repeat what the surviving graphic already drew."""
     db_path, division_id, round_id = await _seed(tmp_path)
     captured: list[str] = []
     pictures: list = []
@@ -1057,7 +1056,7 @@ async def test_both_falling_back_posts_each_championship_exactly_once(tmp_path):
 
 
 async def test_a_cancelled_round_never_enters_the_image_branch(tmp_path):
-    """FR-050 — the standings toggle notwithstanding."""
+    """With the standings toggle on, a cancelled round still draws no picture."""
     db_path, division_id, round_id = await _seed(tmp_path, cancelled=True)
     captured: list[str] = []
     drawing = _poster_drawing(_standings_drawn(tmp_path))
@@ -1103,7 +1102,7 @@ async def test_each_picture_is_reported_as_a_table_with_the_message_it_replaces(
 
 
 async def test_each_replacement_is_produced_before_its_old_message_is_deleted(tmp_path):
-    """FR-048. A render that fails must leave the league the standings it had.
+    """A render that fails must leave the league the standings it had [RES-OUT-027].
 
     The poster deletes nothing (#439 6b): it posts each picture and reports the message it
     replaces, which the change queue deletes by a job of its own once the picture stands. It
@@ -1128,7 +1127,7 @@ async def test_each_replacement_is_produced_before_its_old_message_is_deleted(tm
 
 
 async def test_a_discord_failure_falls_back_to_text_rather_than_retrying_the_image(tmp_path):
-    """FR-056 — the generation succeeded; it is the delivery that did not. Discord refuses both
+    """The generation succeeded; it is the delivery that did not. Discord refuses both
     pictures: each championship goes out as its own text section in the same try, and each
     table carries the refusal for the job's line."""
     db_path, division_id, round_id = await _seed(tmp_path)
@@ -1154,7 +1153,7 @@ async def test_a_textual_fallback_reports_the_message_it_replaces_and_deletes_no
     text while the constructors' picture draws: the table goes out as message 9999 and is
     reported with 4321 as the message it replaces, which is left standing and its id left
     recorded, for the change queue's own jobs to save the new id and delete the old once the new
-    one stands (FR-048)."""
+    one stands."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot
     from leaguebot.results.services.publishing.results_post_service import (
@@ -1274,7 +1273,7 @@ async def test_both_championship_files_are_gone_once_they_have_posted(tmp_path):
 
 
 async def test_the_rendered_file_is_gone_when_the_send_fails(tmp_path):
-    """The textual standings fall back; the picture is not kept for a retry (FR-056)."""
+    """The textual standings fall back; the picture is not kept for a retry [RES-OUT-029]."""
     db_path, division_id, round_id = await _seed(tmp_path)
     pngs = {"drivers": _render_artifact(tmp_path, "standings_drivers_template"),
             "constructors": _render_artifact(tmp_path, "standings_constructors_template")}
@@ -1309,7 +1308,7 @@ async def _highlighted_svg(tmp_path):
     separately by the marked test below.
 
     **The marker directory is pinned to the packaged one, and must stay pinned** (2026-09-02).
-    The defaults give every asset class the directory migration 043 set, which is
+    The defaults give every asset class the directory the schema sets, which is
     `resources/league/<class>` — gitignored, unversioned, and holding whatever artwork the
     machine running the suite happens to carry. This fixture claims above to resolve "against
     the packaged artwork", and until it was pinned that claim was true only on a host whose

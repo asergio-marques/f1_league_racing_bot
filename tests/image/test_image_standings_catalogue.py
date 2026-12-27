@@ -1,4 +1,4 @@
-"""Unit tests for the two standings field catalogues — T011.
+"""Unit tests for the two standings field catalogues.
 
 Covers:
   1. Both catalogues' declared shape, and the part they share.
@@ -479,7 +479,7 @@ def test_the_shipped_template_carries_no_sibling_field(key):
 
 
 # --------------------------------------------------------------------------
-# 044 — a round heading is a country flag, never a circuit map
+# A round heading is a country flag, never a circuit map
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize(

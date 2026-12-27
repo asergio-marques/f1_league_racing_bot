@@ -1,4 +1,4 @@
-"""What a session's results picture is drawn from, and the lines its drawing hands back (039).
+"""What a session's results picture is drawn from, and the lines its drawing hands back.
 
 The picture is drawn by ``ImageDrawing.draw_results``, which the results module's posting jobs are
 handed, and which they hand the drawing they composed after asking the one gate every picture asks
@@ -8,8 +8,8 @@ results module posts the picture through core's standing-post handler, and a fau
 raised for the job to say why the text stands.
 
 **The textual path is not reformed by this module.** Where the picture is not drawn, the caller's
-existing body runs exactly as it did before this feature. The graphic is an alternative output
-beside the text, never a replacement for it (Constitution XIV.7).
+existing body runs untouched. The graphic is an alternative output beside the text,
+never a replacement for it (Constitution XIV.7).
 
 The readers of a team's name and shorthand here are the ones the verdict and standings pictures
 share; the results' own are composed by the results module.
