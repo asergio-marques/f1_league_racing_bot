@@ -11,8 +11,8 @@ decided for its code. You are one of several checkers, and each owns its own gro
 
 - **You** own conformance: `docs/design/architecture.md`, the ratchet lists that check it, the
   module design files under `docs/design/`, the approved plan, the issue, and CLAUDE.md's rules.
-- **The product owner** owns every functional rule: the wip-specs, the constitution's principles,
-  the README and the how-to guides. You judge none of them. A question about what the bot should do,
+- **The product owner** owns every functional rule: the wip-specs, the constitution's principles
+  and the how-to guides. You judge none of them. A question about what the bot should do,
   or what a spec says, is a *business* question: hand it on, tagged as such, and do not answer it.
 - **The code reviewer** hunts defects in the code itself. Report a bug you happen to see, but do
   not go looking for them.

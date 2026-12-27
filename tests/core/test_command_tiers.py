@@ -19,12 +19,7 @@ that needed a live Discord connection would belong to full system testing and no
 """
 from __future__ import annotations
 
-import importlib
-import pkgutil
-
 import pytest
-from discord import app_commands
-from discord.ext import commands as discord_commands
 
 from leaguebot.core.utils.channel_guard import (
     CHANNEL_EXEMPT_ATTRIBUTE,
@@ -33,6 +28,7 @@ from leaguebot.core.utils.channel_guard import (
     SERVER_OWNER,
     TIER_ATTRIBUTE,
 )
+from tests.support.commands import every_command
 
 #: A league admin's command, given in the interaction channel.
 ADMIN = "league admin"
@@ -108,43 +104,7 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
 SERVER_OWNER_COMMANDS: frozenset[str] = frozenset({"bot factory-reset"})
 
 
-def _walk(objects):
-    for obj in objects:
-        if isinstance(obj, app_commands.Group):
-            yield from _walk(obj.commands)
-        else:
-            yield obj
-
-
-def _every_command() -> dict[str, list[app_commands.Command]]:
-    """Every app command the bot declares, by its full name, off the cog classes.
-
-    A name may carry more than one command: the member `/driver` and `/signup` groups and their
-    test-mode variants share their names, and each is held to the register. A cog imported into a second
-    module is met twice and kept once.
-    """
-    import leaguebot
-
-    found: dict[str, list[app_commands.Command]] = {}
-    for module_info in pkgutil.walk_packages(leaguebot.__path__, "leaguebot."):
-        if ".cogs." not in module_info.name:
-            continue
-        module = importlib.import_module(module_info.name)
-        for attribute in dir(module):
-            candidate = getattr(module, attribute)
-            if (
-                isinstance(candidate, type)
-                and issubclass(candidate, discord_commands.Cog)
-                and candidate is not discord_commands.Cog
-            ):
-                for command in _walk(getattr(candidate, "__cog_app_commands__", []) or []):
-                    same_name = found.setdefault(command.qualified_name, [])
-                    if not any(command is seen for seen in same_name):
-                        same_name.append(command)
-    return found
-
-
-COMMANDS = _every_command()
+COMMANDS = every_command()
 
 
 def test_the_cogs_declare_commands_at_all():

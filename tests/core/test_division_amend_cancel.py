@@ -1061,10 +1061,10 @@ def test_division_delete_describes_itself_by_the_season():
 # save's connection, and writes the audit entry recording the division as it stood and the log
 # channel's line. The core specification's Divisions: a division in which a driver is placed is
 # not deleted until every driver placed in it has been unassigned; it is refused, at the ask and
-# again as the change starts, in the words the README and the guide give the rule, the schema's
+# again as the change starts, saying why and what to do [COR-DIV-018], the schema's
 # rule standing behind the check.
 
-#: `/division delete`'s refusal of a division with a driver placed in it, in the README's words.
+#: `/division delete`'s refusal of a division with a driver placed in it [COR-DIV-018].
 _A_DRIVER_PLACED = (
     "❌ A division with a driver placed in it cannot be deleted. Unassign its drivers first with "
     "`/driver unassign`."
@@ -1312,7 +1312,7 @@ async def test_deleting_a_division_with_a_placed_driver_is_refused(tmp_path, whe
     deleted until every driver placed in it has been unassigned. Season #1 is being set up, in
     Placements, holding Pro and Am. A driver is placed in Pro, in a seat of its team Alpha, either
     before the league admin runs `/division delete` of Pro, or after they run it and before the
-    queue runs it. The delete is refused, saying why and what to do, in the README's words: at
+    queue runs it. The delete is refused, saying why and what to do: at
     once, nothing being asked of the queue, or as the change starts, its acknowledgement updated
     to the refusal. It is a refusal, not the bot's fault reply: Pro, Am and the placement stand, no
     audit entry is written, the log channel holds the refusal alone, and the queue is not

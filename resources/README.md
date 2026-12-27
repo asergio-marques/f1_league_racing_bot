@@ -171,7 +171,8 @@ neither is worth keying on.
 driver's portrait from the profile picture they present on your server, saving it under that
 same Discord user ID. It is off by default. A file you placed yourself is never overwritten
 and never fetched over, so hand-drawn portraits and fetched ones can sit side by side. See
-**Image Module → `/images use-pfp`** in the main [README](../README.md).
+[Letting the bot fetch driver photos](../docs/how-to/configuring-the-image-module.md#letting-the-bot-fetch-driver-photos)
+in the image guide.
 
 **Flags are keyed on a country**, never on a nationality. A driver who signed up as `British`
 draws `united_kingdom.svg` from the flag directory — the bot maps the nationality to its country first — and a
@@ -337,4 +338,4 @@ artwork you supply could correct — and if the bot merely ignored the declarati
 saying it of *every* portrait slot would slip past the shape check entirely.
 
 The full authoring contract — template field naming, removable groups, text bounds — is in
-the main [README](../README.md) under **Image Module → Templates: what the bot expects**.
+[templates/README.md](defaults/templates/README.md#what-a-drawing-file-has-to-hold).

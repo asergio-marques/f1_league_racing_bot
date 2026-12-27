@@ -2,13 +2,7 @@
 
 Turn the results & standings module on and the bot runs your championship. At the moment each round is due to start it opens a private channel and asks you for the classification of every session, one at a time. It scores them against a points table you designed, publishes the results and the two championship tables to your drivers, walks you through your stewarding decisions, announces each verdict, and then does the whole lot again for the next round with every later standing brought up to date.
 
-This guide is the **order to do things in**, from switching the module on to a settled, published round. It sends you to the reference for the fine print:
-
-- **[Results Module Commands](../../README.md#results-module-commands)** in the main README — every command in full, with the exact submission formats.
-- **[Module Commands](../../README.md#module-commands)** — turning modules on and off, and what each one depends on.
-- **[Image Module](../../README.md#image-module)** — the settings that turn results, standings and verdicts into pictures, and draw the header above a batch of verdicts as a banner rather than writing it, and [Setting up the image module](configuring-the-image-module.md) for the order to do those in.
-
-You do not need to read those first. Start here.
+This guide is the **order to do things in**, from switching the module on to a settled, published round. Every command is listed at the end, under [Commands](#commands), with its options and who may run it. The exact layout of a results paste is under [How to write the results](#how-to-write-the-results). The settings that turn results, standings and verdicts into pictures are in [Setting up the image module](configuring-the-image-module.md).
 
 This guide covers the results & standings module only. Setting the bot up, creating a season, adding divisions, seating drivers in teams and adding rounds are a job of their own — follow **[Setting up the bot for your league](configuring-the-core-bot.md)** for those. Where results depends on one of them, it is named and linked, not explained.
 
@@ -108,7 +102,7 @@ Keep the name plain: it cannot hold an emoji, Discord formatting, a role mention
 
 **Every command in Steps 3 to 5 is acknowledged first and answered after.** You are told at once that the change is under way, and that message is updated with the reply the command gives; a request the bot can refuse on the spot is refused as ever. If a save fails, nothing from it is saved, the reply says so and tells you to run the command again, and the queue goes on: a change to a setting never holds it up.
 
-A configuration starts with **every position in every session worth nothing**. Filling it in is the whole of this step, and the commands that do it are listed in full under [Points Config Management](../../README.md#points-config-management):
+A configuration starts with **every position in every session worth nothing**. Filling it in is the whole of this step, with these commands:
 
 | Command | Use it for |
 |---|---|
@@ -116,6 +110,32 @@ A configuration starts with **every position in every session worth nothing**. F
 | `/results config bulk-session` | A whole session's table pasted into a box, one `position, points` per line. All or nothing: one bad line and nothing is applied, every bad line listed back for you to correct and paste again. A paste whose every position already holds the value pasted changes nothing and says so |
 | `/results config xml-import` | Several sessions at once, as pasted text or an attached file. An import of values the configuration already holds changes nothing and says so |
 | `/results config fl` and `/results config fl-plimit` | The fastest-lap bonus, and how far down the order it can be won |
+
+**A paste into `/results config bulk-session`** holds up to 2,000 characters. Blank lines are skipped, and a position given twice takes the last value, the reply saying so.
+
+**An import with `/results config xml-import`** sets several sessions of a configuration you have already added, in one go. Leave `file` out and a box opens for the text, up to 4,000 characters; or attach an `.xml` file, up to 100 KB. The text is laid out like this:
+
+```xml
+<config>
+  <session>
+    <type>Feature Race</type>
+    <position id="1">25</position>
+    <position id="2">18</position>
+    <fastest-lap limit="10">2</fastest-lap>
+  </session>
+  <session>
+    <type>Feature Qualifying</type>
+    <position id="1">3</position>
+  </session>
+</config>
+```
+
+- `type` is one of the four session types below, in any capitals.
+- Each `position` gives its place as `id` and holds the points.
+- `fastest-lap` holds the bonus, and is for races only. Its `limit`, the lowest place that can win it, may be left out.
+- **What you leave out stays as it is**, so you can import one session without touching the others.
+- **An import is all or nothing.** An unknown session type, negative points, a place or a limit below 1, a bonus on a qualifying session or points out of order within a session refuse all of it, and the reply says what is wrong.
+- A place given twice in a session takes the last value, and the reply warns you.
 
 **There are four session types** — Sprint Qualifying, Sprint Race, Feature Qualifying and Feature Race — and each carries its own table, so a league that awards points for qualifying simply fills in the qualifying tables and one that does not leaves them at nothing. A normal weekend uses the two Feature tables; a sprint weekend uses all four.
 
@@ -212,7 +232,7 @@ Out of the box, everything this module posts is a text table. The image module t
 
 > **A results drawing file with fewer rows than your division needs falls back to text.** Nothing refuses a driver over it — the bot would rather post the full table as text than a picture quietly missing the last two drivers. Check the row count against your biggest division and your longest calendar.
 
-> **The standings drawing files are the exception: they refuse.** Like the attendance sheet, the driver standings file is counted before a driver is seated, and `/team assign` is turned away if the division would outgrow it — with the assignment unapplied, so nothing is half-done. The constructor standings file cannot be outgrown by seating a driver, so it is checked at `/season placements-review` instead, alongside the round columns of both files against your longest calendar. Each file is named separately in what you are told; they are two drawings and only one of them may be the one to enlarge.
+> **The standings drawing files are the exception: they refuse.** Like the attendance sheet, the driver standings file is counted before a driver is seated, and `/driver assign` is turned away if the division would outgrow it — with the assignment unapplied, so nothing is half-done. The constructor standings file cannot be outgrown by seating a driver, so it is checked at `/season placements-review` instead, alongside the round columns of both files against your longest calendar. Each file is named separately in what you are told; they are two drawings and only one of them may be the one to enlarge.
 
 ---
 
@@ -244,7 +264,7 @@ See [Test mode](test-mode.md) for the whole picture.
 
 **The submission channel appears when the queue reaches the round's opening**, which is its scheduled start time unless the league's queue is stopped or busy: a round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue clears. Its opening cannot be discarded, only retried, and neither can the clearing, at a restart, of a submission cut short: without either the round would take no results. The channel is named for the season, the division and the round, and visible only to holders of the manager role and the league admin role. **Its opening message pings the manager role**, the one that enters results, and no other: your drivers cannot see the channel, and a league admin who does not also hold the manager role is not pinged.
 
-**The bot asks for one session at a time, in order** — Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race, skipping the two sprint sessions for a weekend that has none. You cannot skip ahead or go back; each session is asked for, taken, and then the next one is asked for. The exact format for each is in [Submission format — Race session](../../README.md#submission-format--race-session) and [Submission format — Qualifying session](../../README.md#submission-format--qualifying-session), and the bot repeats it above every prompt.
+**The bot asks for one session at a time, in order** — Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race, skipping the two sprint sessions for a weekend that has none. You cannot skip ahead or go back; each session is asked for, taken, and then the next one is asked for. The exact layout for each is under [How to write the results](#how-to-write-the-results), and the bot repeats it above every prompt.
 
 **Paste the whole classification as one message**, one driver per line. What the bot insists on:
 
@@ -274,6 +294,70 @@ See [Test mode](test-mode.md) for the whole picture.
 > **A restart mid-submission costs you everything you had already pasted for that round.** The bot deletes the part-finished channel, discards the sessions already submitted, and opens a fresh submission from the first session, telling the log channel it has done so. Sessions from other rounds are untouched. This holds only for a round whose last session was not yet in. Once the last paste is in, the review's opening is on the queue and a restart finishes it, whether it was waiting, running or stopped. If the part-finished channel cannot be deleted and a league admin discards that job, the log channel names the channel, for you to delete by hand; no record of it is kept.
 
 > **So does deleting the channel before the last session is in**, without waiting for a restart. The bot clears the sessions entered, opens the submission again in a new channel from the first session, mentioning the manager role, and tells the log channel. One deleted while the bot was stopped is replaced when it starts.
+
+---
+
+## How to write the results
+
+One line per driver, six fields to a line, separated by commas. The layout is the same for a first submission, a resubmission and an amendment.
+
+**Every time has a dot and exactly three digits after it,** a penalty or a gap included: `5.000`, not `5.0`. **The drivers go in order:** those who finished, in a race those a lap or more down after the ones on the lead lap, then every `DNF`, then every `DNS`, then every `DSQ`.
+
+### A race
+
+```
+position, driver, team, total time, fastest lap, time penalties
+```
+
+| Field | What to write |
+|---|---|
+| Position | `1`, `2`, `3`… |
+| Driver | A mention of the driver |
+| Team | The team's shorthand, such as `IND`, in any capitals |
+| Total time | For the winner, the race time: `1:23:45.678`. For everyone else, the gap to the winner, with a `+`: `+5.321` or `+1:05.321`. For a lapped driver, `+1 Lap` or `+2 Laps`. For a driver who did not finish, did not start or was disqualified, `DNF`, `DNS` or `DSQ` |
+| Fastest lap | A lap time, `1:24.000`, or `N/A` |
+| Time penalties | The seconds the game itself added, `5.000`, or `N/A`. The total time already includes them |
+
+```
+1, @Driver,  IND, 1:23:45.678, 1:24.000, N/A
+2, @Driver2, ECH, +5.321,      1:24.512, 5.000
+3, @Driver3, IND, +1 Lap,      1:25.100, N/A
+4, @Driver4, ECH, DNF,         1:26.004, N/A
+```
+
+Among lapped drivers, nobody may stand above a driver who is fewer laps down.
+
+### A qualifying session
+
+```
+position, driver, team, tyre, best lap, gap
+```
+
+| Field | What to write |
+|---|---|
+| Position, driver, team | As for a race |
+| Tyre | `Soft`, `Medium`, `Hard`, `Intermediate` or `Wet`, or `N/A` or nothing where you did not note it |
+| Best lap | A lap time, `1:20.456`, or `DNF`, `DNS` or `DSQ` |
+| Gap | `N/A` for the first driver, and for anyone without a lap. For everyone else, the gap to the first: `+0.333` |
+
+```
+1, @Driver,  IND, Soft,   1:20.456, N/A
+2, @Driver2, ECH, Medium, 1:20.789, +0.333
+3, @Driver3, IND, Soft,   DNF,      N/A
+4, @Driver4, ECH, N/A,    DNS,      N/A
+```
+
+### The `FL:` line
+
+Where two drivers share the fastest lap of a race, add one line saying whose it is, either first or last in the paste:
+
+```
+FL: @Driver
+1, @Driver,  IND, 1:23:45.678, 1:24.000, N/A
+2, @Driver2, ECH, +5.321,      1:24.000, N/A
+```
+
+It says who holds the fastest lap, whatever the times say. The driver must be in the results with a fastest lap written. Give one such line, not one at each end, and none for a qualifying session: a paste that breaks any of these is refused.
 
 ---
 
@@ -349,7 +433,7 @@ The corrections, the recalculated points, every later standing, the round's fina
 
 **Points come from the table you attached, by finishing position.** A driver who did not start, or was disqualified, scores nothing. A driver who retired scores no position points but can still take the fastest-lap bonus, which is deliberate.
 
-**The fastest-lap bonus goes to the lowest lap time in the block you submitted**, provided that driver finished inside the position limit. Where two drivers share the identical time, put `FL: @Driver` (a driver who has a recorded fastest lap; one with `N/A` is refused) on its own line above or below the classification to say who gets it (race pastes only; one such line, not one at each end; a qualifying paste carrying one is refused) — see [Fastest-lap tie-breaking](../../README.md#fastest-lap-tie-breaking--fl-override-header). Without it, the tie falls to whichever of them comes first in what you pasted. Disqualifying the holder forfeits the bonus and gives it to nobody.
+**The fastest-lap bonus goes to the lowest lap time in the block you submitted**, provided that driver finished inside the position limit. Where two drivers share the identical time, put `FL: @Driver` (a driver who has a recorded fastest lap; one with `N/A` is refused) on its own line above or below the classification to say who gets it (race pastes only; one such line, not one at each end; a qualifying paste carrying one is refused) — see [the `FL:` line](#the-fl-line). Without it, the tie falls to whichever of them comes first in what you pasted. Disqualifying the holder forfeits the bonus and gives it to nobody.
 
 **The posted table and picture name who set the fastest lap, whether or not it scored.** A driver outside the points, a retirement, or the holder in a sprint that awards no bonus is still shown in the fastest-lap colour; only the points column says whether the bonus was earned. A driver who was disqualified or did not start is passed over, and the next fastest lap is named in their place, with no bonus passed on.
 
@@ -379,7 +463,7 @@ Neither is a round's standings, so neither is replaced by anything and neither i
 
 Opens a private channel for one settled round — as many of its sessions as need correcting — and **walks you back through the round the way you raced it**: the classification, then the reports, then the appeals. It is three steps rather than one paste, and you are not finished until the third is approved.
 
-**Step one — the classification.** Paste the corrected results. Correcting several sessions, the bot asks for each in turn, in running order, and writes nothing until the last paste is in. Each paste is judged by the lineup the round started with, so a driver sacked, released or moved since can still be entered, under the team they held then, and one seated only after the start cannot. The format is the same as a first submission: the exact layout is under [`/results rounds amend`](../../README.md#results-rounds-amend--re-submit-results-for-a-completed-session). If you have a paste saved from before, note that the **two extra sanction columns have been withdrawn** — the bot will refuse a block that still carries them and tell you why. Sanctions are not pasted any more; you review them in step two.
+**Step one — the classification.** Paste the corrected results. Correcting several sessions, the bot asks for each in turn, in running order, and writes nothing until the last paste is in. Each paste is judged by the lineup the round started with, so a driver sacked, released or moved since can still be entered, under the team they held then, and one seated only after the start cannot. The format is the same as a first submission: see [How to write the results](#how-to-write-the-results). If you have a paste saved from before, note that the **two extra sanction columns have been withdrawn** — the bot will refuse a block that still carries them and tell you why. Sanctions are not pasted any more; you review them in step two.
 
 **Step two — the reports.** The bot lists the penalties the sessions you chose already carry, all of them together, and gives you a button beside each. Keep them, change them, remove them, add new ones. This is also the only place to amend the round's **attendance pardons** once its penalties have been approved, and they get a **Remove Pardon** button each here too. Approving without touching anything leaves every decision exactly as it stood, so a correction to one driver's lap time costs you nothing here. Once you approve, the reports and the pardons are settled: the prompt comes down, and a button on it still showing refuses if you press it. There is no **🔄 Resubmit Initial Results** button in an amendment: if the classification itself needs redoing, cancel and run the command again.
 
@@ -411,7 +495,7 @@ There is a third parameter, `session`, which suggests the round's own sessions a
 
 ### The points system itself, mid-season
 
-Changing what a win is worth halfway through a championship is a bigger thing than correcting a classification, and the bot treats it that way. It is a four-step sequence, listed under [Mid-Season Points Amendment](../../README.md#mid-season-points-amendment):
+Changing what a win is worth halfway through a championship is a bigger thing than correcting a classification, and the bot treats it that way. You open a working copy of the season's points, stage the changes in it, and have them approved:
 
 ```
 /results amend toggle
@@ -574,3 +658,40 @@ Worth knowing so you do not go looking for the setting.
 | `/results amend toggle` refused | Changes are staged — revert or review them first. Or every division of the season is done, in which case the whole group is closed and the season is completed as it stands |
 | Text where you expected a picture | The table worked and the drawing did not — often a drawing file with fewer rows than the division needs. The log channel names the reason |
 | `/test-mode advance` refused | A round's submission is open and its results are still to be pasted. Paste them in its submission channel |
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, with the module on. `session` is always one of the four session types: Sprint Qualifying, Sprint Race, Feature Qualifying or Feature Race, save where a row says otherwise. The fastest-lap commands offer the two races alone.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/results channel results` | `name`, `channel` | League manager | Sets the channel a division's results are posted in. `name` is the division's |
+| `/results channel standings` | `name`, `channel` | League manager | Sets the channel a division's standings are posted in. `name` is the division's |
+| `/results channel verdicts` | `name`, `channel` | League manager | Sets the channel a division's verdicts are posted in. `name` is the division's |
+| `/results config add` | `name` | League manager | Creates a points configuration, every position worth nothing |
+| `/results config remove` | `name` | League admin | Deletes a points configuration for good. Refused until the season that scores by it has ended |
+| `/results config session` | `name`, `session`, `position`, `points` | League manager | Sets what one position is worth |
+| `/results config bulk-session` | `name`, `session` | League manager | Opens a box for a whole session's points, one `position, points` to a line |
+| `/results config fl` | `name`, `session`, `points` | League manager | Sets the fastest-lap bonus of a race |
+| `/results config fl-plimit` | `name`, `session`, `limit` | League manager | Sets the lowest place that can win a race's fastest-lap bonus |
+| `/results config xml-import` | `name`, `file` (optional) | League manager | Imports the points of several sessions, from a file or a box |
+| `/results config list` | `scope` | League manager | Lists the configurations held by the server, or by the season, to you alone |
+| `/results config view` | `scope`, `name`, `session` (optional) | League manager | Shows one configuration, whole or for one session, to you alone |
+| `/results config append` | `name` | League manager | Attaches a configuration to the season. Can be used only until the season's placements are confirmed |
+| `/results config detach` | `name` | League manager | Detaches a configuration from the season. Can be used only until the season's placements are confirmed |
+| `/results reserves toggle` | `division` | League manager | Shows or hides reserves in a division's standings. Refused once every division is done |
+| `/results standings keep` | `rounds` | League manager | Chooses whether the standings channels keep every round's standings or only the latest |
+| `/results standings sync` | `division` | League manager | Posts a division's standings again. Refused once every division is done |
+| `/results rounds sync` | `division` | League manager | Posts a division's results again. Refused once every division is done |
+| `/results rounds amend` | `division_name`, `round_number`, `session` (optional) | League admin | Corrects a round that has reached Final Results. Leave `session` out to choose several. `session` is one of the round's own, by the round's names |
+| `/results amend toggle` | — | League manager | Switches amendment mode on or off, to change the points of the season being raced |
+| `/results amend session` | `name`, `session`, `position`, `points` | League manager | Stages what one position is worth. Needs amendment mode on |
+| `/results amend bulk-session` | `name`, `session` | League manager | Opens a box to stage a whole session's points, as `/results config bulk-session` does. Needs amendment mode on |
+| `/results amend fl` | `name`, `session`, `points` | League manager | Stages a race's fastest-lap bonus. Needs amendment mode on |
+| `/results amend fl-plimit` | `name`, `session`, `limit` | League manager | Stages the lowest place that can win a race's fastest-lap bonus. Needs amendment mode on |
+| `/results amend revert` | — | League manager | Throws the staged changes away. Needs amendment mode on |
+| `/results amend review` | — | League admin | Shows the staged changes and asks whether to approve them. Needs amendment mode on |
+
+`/module enable results` and `/module disable results`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on).

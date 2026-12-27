@@ -1,6 +1,6 @@
 ---
 name: "close-out"
-description: "Bring docs/wip-specs/, README.md and docs/how-to/ back in step with what was just built, and confirm the test suite is green, before reporting any work on this repo complete. Invoke at the end of every change that altered behaviour, a rule, or a decision — including decisions the user made in conversation."
+description: "Bring docs/wip-specs/ and docs/how-to/ back in step with what was just built, and confirm the test suite is green, before reporting any work on this repo complete. Invoke at the end of every change that altered behaviour, a rule, or a decision — including decisions the user made in conversation."
 argument-hint: "Optional: the area changed, e.g. 'image module' or 'signup wizard'"
 ---
 
@@ -12,9 +12,11 @@ documents carry the project's knowledge, and all of them go stale silently:
 | Document | What it is | Who reads it |
 |---|---|---|
 | `docs/wip-specs/*.md` | **The source of truth for rules.** What the bot shall do. | The author, and every future session |
-| `README.md` | **What a league sees.** Commands, behaviour, authoring conventions. | League admins and managers |
-| `docs/how-to/*.md` | **The order to do a job in.** One guide per module, plus the core bot. Becoming the source of truth on behaviour and how to use it. | A league manager setting the bot up |
+| `docs/how-to/*.md` | **What a league is told:** behaviour, commands, and the order to do a job in. One guide per module, plus the core bot, each ending with a table of its commands. | League admins and managers |
 | `docs/design/*.md` | **Why the code is shaped as it is.** One file per module, and `framework.md` for the machinery under `framework/`: the structure, what was rejected, and the trade-offs. Source for intent, never for detail — where it and the code disagree about what the code *does*, the code wins and the file is corrected. It restates no functional rule, citing the wip-spec instead. | Whoever changes that module next |
+
+`README.md` is an introduction to the project, not one of these: "Updating the README", below, says when it
+changes.
 
 `specs/NNN-*/` is **derived** — spec-kit's own output for one increment. Never hand-maintain
 it, and never copy a rule into it that belongs in a wip-spec.
@@ -23,17 +25,17 @@ it, and never copy a rule into it that belongs in a wip-spec.
 
 Update by **what changed**, not by the fact that something did.
 
-| What you changed | wip-spec | README | how-to |
-|---|---|---|---|
-| A new or altered rule the bot must follow | ✅ | only if a league can see it | if it changes a job a manager does |
-| A decision the user made in conversation | ✅ **always**, save for work not being built yet (below) | if league-visible | if it changes a step or its order |
-| A new command, parameter, or reply a user reads | ✅ | ✅ | ✅ in the owning module's guide |
-| An authoring convention (template ids, asset names, file layout) | ✅ | ✅ | ✅ |
-| Behaviour that was documented and is now different | ✅ | ✅ | ✅ |
-| A changed prerequisite, permission, or order of steps | ✅ | ✅ | ✅ |
-| Bug fix restoring documented behaviour | ❌ | ❌ | ❌ |
-| The bot brought to a rule it did not follow yet | ❌ | where it describes the old behaviour | where it describes the old behaviour |
-| Refactor, rename, test-only change, tidy-up | ❌ | ❌ | ❌ |
+| What you changed | wip-spec | how-to |
+|---|---|---|
+| A new or altered rule the bot must follow | ✅ | if a league can see it |
+| A decision the user made in conversation | ✅ **always**, save for work not being built yet (below) | if a league can see it |
+| A new command, option, or reply a user reads | ✅ | ✅ in the owning module's guide, its "Commands" table included |
+| An authoring convention (template ids, asset names, file layout) | ✅ | ✅, or in the `resources/` document that owns it |
+| Behaviour that was documented and is now different | ✅ | ✅ |
+| A changed prerequisite, permission, or order of steps | ✅ | ✅, and the README where the whole bot needs it |
+| Bug fix restoring documented behaviour | ❌ | ❌ |
+| The bot brought to a rule it did not follow yet | ❌ | where it describes the old behaviour |
+| Refactor, rename, test-only change, tidy-up | ❌ | ❌ |
 
 "Nothing to add" is a valid outcome for a refactor. It is **not** a valid outcome for a
 change that altered a rule.
@@ -85,16 +87,13 @@ settled, write it into the document as part of the same task.
 
 ## Updating the README
 
-**Voice.** Plain prose for a league admin who is not a developer. Bold lead-ins for
-paragraphs (`**Naming.**`), tables for command parameters, `>` callouts for caveats.
+The README introduces the project in a page or two: what the bot does and its modules, what it needs,
+installing, starting and upgrading it, its Discord permissions and intents, and where to read on. It
+changes only when one of those does. An upgrade a host has to act on goes under "Upgrading", naming the
+version.
 
-**Be honest about what is live.** The README describes the bot as it is today, not as it is
-planned. Where machinery exists but has nothing to act on yet, say so plainly — a reader
-who trusts a claim that turns out to be aspirational stops trusting the rest.
-
-**Cover the authoring conventions.** Anything a league must do for the bot to work —
-filenames, template ids, asset aspect ratios, fonts — belongs here, because they cannot
-read the wip-spec.
+**Never write behaviour or a command into it.** It once grew to half a megabyte that way, a second copy
+of every guide, and GitHub stopped showing its end.
 
 ## Updating a how-to guide
 
@@ -110,15 +109,18 @@ removes one, the guide is wrong even if every individual fact in it still holds.
 **One module per guide.** `configuring-the-<module>.md` covers that module only. Core setup —
 seasons, divisions, rounds, teams, seated drivers — is named as a prerequisite and linked to
 `docs/how-to/configuring-the-core-bot.md`, never explained again. A finding about core
-behaviour belongs in the core guide or the README, not in a module's guide.
+behaviour belongs in the core guide, not in a module's guide.
 
-**Restating a rule the README also carries is intended.** The guides are becoming the source
-of truth on behaviour, so duplication between a guide and the README is not something to
-prune. Do not delete a guide's prose on the grounds that the README owns the rule.
+**Be honest about what is live.** A guide describes the bot as it is today, not as it is planned. Where
+machinery exists but has nothing to act on yet, say so plainly: a reader who trusts a claim that turns
+out to be aspirational stops trusting the rest.
 
-**Correct both documents.** While the change is part-made the README is still what a league
-reads today. Where behaviour turns out to differ from what is written, fix the guide *and*
-the README, not one of them.
+**Keep the "Commands" table in step.** Each guide ends with one, one row a command. A command added,
+withdrawn or given another option changes its row; `tests/repository/test_guide_command_tables.py` fails
+on the command, its options and who may run it, but not on what the row says it does.
+
+**Cover the authoring conventions.** Anything a league must do for the bot to work (filenames, template
+ids, asset shapes, fonts) belongs in the image guide or in the two documents under `resources/`.
 
 **Check the glossary and the prerequisites, not just the steps.** Each guide opens with a
 "note on N words" and a "Before you start". A renamed concept or a new dependency lands
@@ -134,8 +136,8 @@ league-facing guide changed.
    the constitution states — it must be amended too, via `/speckit-constitution`. Do not
    edit `.specify/memory/constitution.md` by hand; it carries a version bump and a sync
    impact report.
-2. **Does the README claim anything that is no longer true?** Search it for the behaviour
-   you changed, not just for the place you expect the text to be.
+2. **Does the README still introduce the bot truly?** Only where the change touched what the bot needs,
+   its installation or upgrade, its modules or its permissions.
 3. **Did the change alter the shape of a module?** A new service, a table, a different place
    where work is scheduled or a responsibility moved between layers goes in
    `docs/design/<module>.md`, or `docs/design/framework.md` for the framework. A decision
@@ -189,16 +191,15 @@ league-facing guide changed.
 State plainly which documents you touched and which you deliberately did not, with the
 reason, and give the test suite result. Where production code changed, give coverage before
 and after as one table — a row per module and one for `src/`, with statements and percentage on
-each side and the change in points — and name any module that went down. Cover the wip-specs, the README **and** the how-to
-guides — naming each one you checked and left alone. "No README or how-to change — this was a
+each side and the change in points — and name any module that went down. Cover the wip-specs **and** the how-to
+guides — naming each one you checked and left alone. "No wip-spec or how-to change — this was a
 refactor with no visible behaviour; `pytest tests/ -q` green" is a complete and useful
 answer. Silence is not.
 
 ## Related standing guidance
 
 - `docs/wip-specs/` is the source; `specs/` is derived.
-- The how-to guides are becoming the source of truth on behaviour; a guide restating a
-  README rule is intended, not duplication to prune.
+- The how-to guides are the source of what a league is told; the README only introduces the project.
 - Specs state decisions, not rationale.
 - A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never
   by a silent edit.

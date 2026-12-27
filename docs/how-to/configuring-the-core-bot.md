@@ -4,16 +4,13 @@ Everything the bot does sits on top of one thing: a **season**, divided into **d
 
 It covers only the parts every league needs, whichever features you use. The five optional modules — signup, results & standings, attendance, weather and images — each have their own settings, and this guide tells you when to turn one on, not how to configure it.
 
-It sends you to the reference for the fine print:
+Every command of the core bot is listed at the end, under [Commands](#commands), with its options and who may run it. Each module has a guide of its own, which ends the same way:
 
-- **[The main README](../../README.md)** — every command in full, with its parameters and who may run it.
-- **[Configuring the signup module](configuring-the-signup-module.md)** — if you want your drivers enrolling themselves, and help putting the ones who do into teams.
-- **[Configuring the results & standings module](configuring-the-results-module.md)** — if you want results submitted, points scored and championship tables kept.
-- **[Configuring the attendance module](configuring-the-attendance-module.md)** — if you want the bot asking your drivers whether they are racing, and keeping score of who does not.
-- **[Configuring the weather module](configuring-the-weather-module.md)** — if you want generated forecasts before each round.
-- **[Configuring the image module](configuring-the-image-module.md)** — if you want the bot posting pictures rather than text.
-
-You do not need to read those first. Start here.
+- **[Setting up the signup module](configuring-the-signup-module.md)** — if you want your drivers enrolling themselves, and help putting the ones who do into teams.
+- **[Setting up the results & standings module](configuring-the-results-module.md)** — if you want results submitted, points scored and championship tables kept.
+- **[Setting up the attendance module](configuring-the-attendance-module.md)** — if you want the bot asking your drivers whether they are racing, and keeping score of who does not.
+- **[Setting up the weather module](configuring-the-weather-module.md)** — if you want generated forecasts before each round.
+- **[Setting up the image module](configuring-the-image-module.md)** — if you want the bot posting pictures rather than text.
 
 ---
 
@@ -24,6 +21,8 @@ You do not need to read those first. Start here.
 **Tier** — where a division sits in the pecking order. Tier 1 is your top division. Every division needs one, they must all be different, and across the season they must run **1, 2, 3…** with no gaps. Tier is not the same as the division's name: you might call tier 1 "Pro" and tier 2 "Academy".
 
 **Round** — one race weekend in a division's calendar. You never type a round number; the bot works them out by sorting your rounds by date.
+
+**Seat** — one place in a team, held by one driver. Every team but Reserve has two in each division; Reserve has as many as you need. A driver in any other team is a **full-time** driver of that division, and a driver in Reserve is a **reserve**, called up to races as they are needed.
 
 **Principal division** — the highest tier division a driver holds a full-time seat in. A driver can race in more than one division at once — full-time in one, a reserve in others — and this is the one the rules name when only one will do. Somebody full-time in tier 2 who reserves in tier 1 has tier 2 as their principal division; somebody who only ever reserves, or who holds no seat, has none. You never set it. The bot works it out from the seats the driver holds, so it follows along when you place, move or release them.
 
@@ -53,12 +52,12 @@ A season is **live** from `/season setup` until it is completed, cancelled or ab
 Three things have to be done on that computer, by hand, before any command in this guide works. They are covered in [Setup](../../README.md#setup) in the main README:
 
 1. **Install it and give it your bot token** — the token comes from Discord's developer portal and goes in a file called `.env`. The bot application is your league's alone: one bot serves one league.
-2. **Set three switches in that same portal** — turn on the *Server Members* and *Message Content* intents, and turn off *Public Bot*. Without the first intent the bot cannot hand out roles at all. See [Privileged Gateway Intents](../../README.md#privileged-gateway-intents). With *Public Bot* off, nobody but the bot's owner can add it to a server.
+2. **Set three switches in that same portal** — turn on the *Server Members* and *Message Content* intents, and turn off *Public Bot*. The bot does not start without both intents. See [Privileged Gateway Intents](../../README.md#privileged-gateway-intents). With *Public Bot* off, nobody but the bot's owner can add it to a server.
 3. **Start it once.** It builds its own databases on first run — two of them, `bot.db` for your league's records and `scheduler.db` for work it has scheduled ahead. There is nothing to create.
 
-> **If you keep backups, keep both.** `bot.db` on its own is not a complete backup: without `scheduler.db` a restored season still knows its rounds, but every weather phase, RSVP notice and result submission it was waiting to send has gone. A season under way cannot be approved again, but its scheduled work can be armed again: `/round rearm` does it for a round or a division, and `/season rearm` for the whole season, once the bot is back up (see [Step 13](#step-13--running-the-season)). Copying `bot.db` while the bot is running can also miss the most recent changes, because they may still be sitting in a `bot.db-wal` file next to it. The safe ways are in [Backing up](../../README.md#backing-up). Backups are optional and entirely your choice — but a half-backup is worse than none, because it looks complete.
+> **If you keep backups, keep both.** `bot.db` on its own is not a complete backup: without `scheduler.db` a restored season still knows its rounds, but every weather phase, RSVP notice and result submission it was waiting to send has gone. A season under way cannot be approved again, but its scheduled work can be armed again: `/round rearm` does it for a round or a division, and `/season rearm` for the whole season, once the bot is back up (see [Step 13](#step-13--running-the-season)). The safe ways to copy them are under [Backing up](#backing-up). Backups are optional and entirely your choice — but a half-backup is worse than none, because it looks complete.
 
-**Invite it to your league's server, and to no other.** `/bot init` claims the server it runs in. On any other server the bot refuses every command, and the computer running it logs a warning for as long as it sits in more than one — see [One bot, one server](../../README.md#one-bot-one-server).
+**Invite it to your league's server, and to no other.** `/bot init` claims the server it runs in. On any other server the bot refuses every command, saying *"⛔ This bot serves another server's league and takes no commands here."*, and ignores everything else that happens there. The computer running it logs a warning, at each start and each time the bot joins a server, for as long as it sits in more than one: remove it from the ones that are not your league's. To move the league, see [Moving the league to another server](#moving-the-league-to-another-server).
 
 **Invite it with the right permissions.** All of them listed under [Required Permissions](../../README.md#required-permissions) are genuinely used, and the two worth checking twice are **Manage Roles** — the bot cannot place a driver without it — and **Mention @everyone, @here, and All Roles**, which it needs to ping a division role, and the manager role when a round's results are due, even though it never pings everyone.
 
@@ -81,13 +80,13 @@ Four decisions, and they shape everything after:
 | **Manager role** | The role a league manager holds, which a person must hold to command the bot at all |
 | **League admin role** | The role a person must hold to govern the bot, and to do anything that cannot be undone |
 | **Interaction channel** | The **only** channel the bot accepts commands in |
-| **Log channel** | Where the bot explains itself — what it worked out, what it could not find, why something fell back |
+| **Log channel** | The league's record of who did what: every command, button and form that changes something, or tries to, whether it was carried out, refused, failed, cancelled or left to lapse. The bot also explains itself there — what it worked out, what it could not find, why something fell back |
 
 Run it anywhere, and run it as a server administrator: until it has run there is no command channel to run it in and no league admin role to hold. It is one of five commands on that footing, and the other four are below.
 
 **Give the two roles to different people, or the same people — that is your call.** The league admin role is the smaller circle: it is who may cancel a season, sack a driver or wipe the bot. The manager role is everyone who runs race weekends. Anyone holding the admin role can do everything the manager role can, so there is no need to give somebody both.
 
-**Pick a private channel for logs.** The bot writes a great deal there — every command that succeeded, every picture it could not draw, every driver it could not place. It is written for you, not for your drivers.
+**Pick a private channel for logs.** The bot writes a great deal there, and it is written for you, not for your drivers. Each line of the record names the member who acted and what became of it, with the values they set and the ones those replaced, so it is the first place to look when somebody asks who changed something. Commands that only show you something, such as `/season status`, are not recorded.
 
 **Give the bot what it needs in both channels first.** In the interaction channel it needs View Channel and Send Messages, and Attach Files where a lineup or calendar picture is on; in the log channel, View Channel and Send Messages. `/bot init` refuses a channel lacking any of these, naming each permission missing and the channel it is missing in, and both where both fail. It claims nothing when it does, and as no log channel is set yet the refusal goes to the bot host's log alone. It looks again as it claims the server, so a channel that breaks while the command waits refuses it then; run it again once the permission is back.
 
@@ -201,7 +200,7 @@ Five modules, **all off to begin with**. The bot works without any of them, but 
 
 **Turning a module off clears less than you would expect.** The signup module keeps its channel, its time slots and its question settings, and leaves the channel hidden as it was, taking only Send Messages off the manager role and the league admin role there and putting it back, once it has checked the channel, when you switch it on; the base role and the driver role are the league's, and no module's switch touches them. Of the rest, `attendance`, `weather`, `results` and `images` forget no *configuration* at all — every channel, timing, deadline, penalty value and points configuration survives, and the module comes back as it was, once its kept channels are checked: a channel deleted meanwhile, or given to another setting while the module was off, is named for you to set again, and one the bot cannot use keeps the module off until you put it right. Until it is switched back on, the module's lines in the placements review may still show a channel another setting has taken. Only a first switch-on gives the packaged values. What `results` does destroy, where a season is running, is that season's results themselves, which are not configuration; see the call-out above. What weather does do is cancel its own scheduled jobs — the forecasts for every remaining round. Switched off mid-season, `weather` and `attendance` also take down what they left standing: each division with a forecast or a check-in call still posted gets a silent note in that channel saying it is no longer valid, and the forecasts or calls are then deleted; see [Setting up the weather module](configuring-the-weather-module.md) and [Setting up the attendance module](configuring-the-attendance-module.md). Turning a module off stops that module's work and nobody else's: the jobs belonging to the modules you left on go on running.
 
-Each module then has its own configuration, which is not covered here. Start from [Slash Commands](../../README.md#slash-commands) in the README and find that module's section.
+Each module then has its own configuration, which is not covered here. Follow its guide, linked in the table at the head of this step.
 
 > **Decide now, not later.** Signup is fixed the moment a season's configuration is confirmed (all but its time slots, which can change until signups first open), and none of the other four can be turned *on* once its placements are. Turning `results` or `attendance` off mid-season does real and irreversible damage — `results` deletes the season's championship outright — and each module you turn on adds to what confirming a season demands of you. This step being early is not an accident.
 
@@ -226,7 +225,14 @@ A team belongs to the **server**, not to a season, so you do this once and it ca
 
 > **You never type a role to name a team.** Every command that takes a team suggests the shorthands as you type, showing the full name beside each, in alphabetical order of the full names, and a role mention typed in its place is refused.
 
-The rules for a team's names are checked the moment you set them, and are listed in full under [the team commands](../../README.md#team-commands). The short version: both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, with at least one letter or digit, so no comma, emoji, mention or other punctuation (nor a modifier letter such as `ʼ` or `ー`, which does not count as a letter), and no name wrapped in underscores such as `__GP__`: a picture cannot show them the way a message does. A **shorthand** also has to stay distinct from every other team's once accents are stripped and spaces and hyphens become underscores, so `Golf GP` and `Golf-GP` cannot both exist — they would draw the same badge file. It may start with a digit; `2 Fast` is fine. A shorthand may not be another team's full name, nor a full name another team's shorthand (case and accents do not tell them apart, so `Golf-GP` beside `Golf GP` is still allowed); a team's own two names may be the same word. The season review names a team whose names break any of these by its full name.
+**The rules for a team's names** are checked the moment you set them:
+
+- Both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, with at least one letter or digit. So there is no room for a comma, an emoji, a mention or other punctuation, nor for a modifier letter such as `ʼ` or `ー`, which does not count as a letter.
+- Neither may be wrapped in underscores, as `__GP__` is: Discord reads that as formatting.
+- A **full name** is at most 32 characters, no two teams may share one, whatever the capitals, and none may be `Unseated`.
+- A **shorthand** is at most 16 characters. It may begin with a digit.
+- **A shorthand has to stay distinct once it is turned into a filename**: lower case, accents dropped, and every run of anything but letters and digits made one underscore. `Golf GP` becomes `golf_gp`, so `Golf-GP` beside it is refused, as both would draw the same badge. `reserve` is kept for the Reserve team.
+- A shorthand may not be another team's full name, nor a full name another team's shorthand. One team's own two names may be the same word.
 
 > **These rules apply whether or not you ever use pictures.** A name is only cheap to fix at the moment you set it, so the bot constrains it then, rather than leaving you stuck with a name you cannot correct without losing that team's history.
 
@@ -238,7 +244,7 @@ The rules for a team's names are checked the moment you set them, and are listed
 
 Its form holds the **Role** alone: choose `@Reserve` in it and submit. The Reserve team's names are not yours to change, and the form never offers them.
 
-**The role is what says whether you run with reserves.** While Reserve has no role, the bot seats nobody there, heads no Reserve block on the lineup or the check-in call, places no reserves at the check-in deadline, and will not set auto-reserve ([Running without reserves](../../README.md#running-without-reserves)). The season reviews do not remind you, so set the role before placing anyone if you want reserves. Emptying the field clears the role, which you can do until placements are confirmed, once nobody sits in Reserve. From then it can only be replaced, though a league that started without reserves may still set one and start using them.
+**The role is what says whether you run with reserves.** While Reserve has no role, the bot seats nobody there, heads no Reserve block on the lineup or the check-in call, places no reserves at the check-in deadline, and will not set auto-reserve: see [Running without reserves](#running-without-reserves). The season reviews do not remind you, so set the role before placing anyone if you want reserves. Emptying the field clears the role, which you can do until placements are confirmed, once nobody sits in Reserve. From then it can only be replaced, though a league that started without reserves may still set one and start using them.
 
 Every division you create later is built from this list, each team with **two seats**, and keeps the names the team held then. Build the list before you confirm a season's configuration: from that moment until the season ends, `/team add` and `/team remove` are refused, and so are the two names in `/team modify`.
 
@@ -247,6 +253,19 @@ Every division you create later is built from this list, each team with **two se
 **Each change to the list answers at once** — "Adding **…**", "Removing **…**", "Changing **…**", "Setting the Reserve team's role" — and updates that reply once it has run. It is judged again as it starts, so a role deleted from the server while it waited, a name another team took meanwhile, or a season whose configuration was confirmed meanwhile refuses it then, and a `/team modify` form submitted once the season has reached pending completion is refused. Where a team's role changes, its seated drivers are moved to the new one a driver at a time: the reply counts only those moved in full, and names under **⚠️ Done, but on Discord:** any whose role Discord would not give or take, for you to set by hand. The new role stands either way.
 
 Use `/team list` to see the whole list — each team as *full name — `shorthand` → @role* — and `/team lineup` once drivers are placed. Both list the teams alphabetically by full name, ignoring case, the Reserve team last.
+
+`/team lineup` answers you alone, unless you set `public` to post it where you gave the command. A lineup it cannot show is refused to you alone either way.
+
+### Running without reserves
+
+**A Reserve team with no role means your league runs without reserves.** A role since deleted from the server still counts as held, so replace it rather than leave it. Without reserves:
+
+- no driver is placed in Reserve: `/driver assign`, a line of `/driver assign-bulk`, `/driver move` and an auto-reserve are refused, and the team is not suggested as you type;
+- the lineup, the check-in call and the previews carry no Reserve heading;
+- the check-in deadline closes the check-in and posts nothing;
+- `/attendance config autoreserve` cannot be set, and a season cannot be confirmed with it on.
+
+The signup wizard still asks each driver whether they want to be Full-Time or Reserve.
 
 ---
 
@@ -260,7 +279,38 @@ The bot carries **28 circuits**, each with an ID and a full name — `12` is Sil
 
 **The list is fixed.** You cannot add a circuit of your own, rename one, or change how wet the bot thinks it is. Each circuit's rainfall behaviour ships with the bot and is the same for every league.
 
-Worth a look now rather than mid-way through building a calendar, because the names are the official circuit names rather than country names, and they are what a round is stored under. The full list is also in the README under [Track ID Reference](../../README.md#track-id-reference).
+Worth a look now rather than mid-way through building a calendar, because the names are the official circuit names rather than country names, and they are what a round is stored under.
+
+| ID | Circuit | Grand Prix |
+|---|---|---|
+| 1 | Albert Park Circuit | Australian |
+| 2 | Shanghai International Circuit | Chinese |
+| 3 | Suzuka International Racing Course | Japanese |
+| 4 | Bahrain International Circuit | Bahrain |
+| 5 | Jeddah Corniche Circuit | Saudi Arabian |
+| 6 | Miami International Autodrome | Miami |
+| 7 | Autodromo Internazionale Enzo e Dino Ferrari | Emilia Romagna |
+| 8 | Circuit de Monaco | Monaco |
+| 9 | Circuit de Barcelona-Catalunya | Barcelona-Catalunya |
+| 10 | Circuit Gilles Villeneuve | Canadian |
+| 11 | Red Bull Ring | Austrian |
+| 12 | Silverstone Circuit | British |
+| 13 | Circuit de Spa-Francorchamps | Belgian |
+| 14 | Hungaroring | Hungarian |
+| 15 | Circuit Zandvoort | Dutch |
+| 16 | Autodromo Nazionale Monza | Italian |
+| 17 | Circuito de Madring | Spanish |
+| 18 | Baku City Circuit | Azerbaijan |
+| 19 | Marina Bay Street Circuit | Singapore |
+| 20 | Circuit of the Americas | United States |
+| 21 | Autódromo Hermanos Rodriguez | Mexico City |
+| 22 | Autódromo José Carlos Pace | São Paulo |
+| 23 | Las Vegas Strip Circuit | Las Vegas |
+| 24 | Lusail International Circuit | Qatar |
+| 25 | Yas Marina Circuit | Abu Dhabi |
+| 26 | Autódromo Internacional do Algarve | Portuguese |
+| 27 | Istanbul Park | Turkish |
+| 28 | Circuit Paul Ricard | French |
 
 ---
 
@@ -474,7 +524,7 @@ A driver may hold one seat per division. A team runs out of seats; the Reserve t
 
 **With the signup module off, you give each driver's nationality yourself.** The wizard that would have asked is not running, so a flag on the lineup, the standings and the other graphics comes from `/driver nationality user:@Alice nationality:British` — a nationality, a country or `other`, offered as you type — and `/driver nationality user:@Alice` with no value clears it. The member needs a profile first, which `/driver assign` gives; any stage of the season will do, and nothing is redrawn when it changes, the next graphic showing it. With the signup module on the command is refused: the nationality is the one the approved signup gave. It is refused too while the league's nationality switch is off (`/images config nationality-toggle`, whose state the configuration review states even with the image module off), since a league that accepts none has none to set.
 
-**To seat a whole grid at once, `/driver assign-bulk`.** It opens a box: paste one driver to a line, `<@driver>, division, team`, with the division by its tier number or name and the team by its shorthand, and every driver is placed in the order of the list, or none is. Each line is judged as `/driver assign` judges it and against the lines above it too, so a driver listed twice for one division, or more drivers than a team has seats, has the later lines refused. The list is refused at the first of three checks it fails, each naming every line at fault of its kind by number and reason: a line that cannot be read; a driver, division or team not found (or a driver with no profile); then what the seats, the drivers' states, test mode and the templates allow. Once the lines are read, and before any is looked up, a season whose stage places no drivers, or an archived one, refuses the whole list once, naming no line. Correct those lines and paste again; correcting one kind may bring the refusal of the next, and nothing was placed. The box holds about a hundred lines, so a larger grid goes in two pastes. Like `/driver assign`, it grants and posts nothing for a driver not yet seated until placements are confirmed in step 12; a line giving a driver who holds a confirmed seat a further one mid-season is confirmed at once, and its roles are given and its division's lineup posted once the list is saved. Mid-season, a line for a driver holding no confirmed seat is refused by its number outside the placements of a closed signup window.
+**To seat a whole grid at once, `/driver assign-bulk`.** It opens a box: paste one driver to a line, `<@driver>, division, team`, with the division by its tier number or name and the team by its shorthand, and every driver is placed in the order of the list, or none is. Each line is judged as `/driver assign` judges it and against the lines above it too, so a driver listed twice for one division, or more drivers than a team has seats, has the later lines refused. The list is refused at the first of three checks it fails, each naming every line at fault of its kind by number and reason: a line that cannot be read; a driver, division or team not found (or a driver with no profile); then what the seats, the drivers' states, test mode and the templates allow. Once the lines are read, and before any is looked up, a season whose stage places no drivers, or an archived one, refuses the whole list once, naming no line. Correct those lines and paste again; correcting one kind may bring the refusal of the next, and nothing was placed. The box holds about a hundred lines, so a larger grid goes in two pastes. To get a driver's mention, type `@` and pick them in an ordinary message, or copy their ID and write it as `<@ID>`. Like `/driver assign`, it grants and posts nothing for a driver not yet seated until placements are confirmed in step 12; a line giving a driver who holds a confirmed seat a further one mid-season is confirmed at once, and its roles are given and its division's lineup posted once the list is saved. Mid-season, a line for a driver holding no confirmed seat is refused by its number outside the placements of a closed signup window.
 
 **Each of the three answers at once** — "Assigning **`Alice`** to **Echo Racing** in **Pro**", "Unassigning …", "Turning down **`Bob`**" — and updates that reply once it has run, judged again as it starts: a seat filled, a season moved on or a driver no longer Unassigned meanwhile refuses it then. `/driver reject` takes the driver role back once the driver is turned down (with the signup module off none is taken, none having been given); where Discord refuses that, the reply says so under **⚠️ Done, but on Discord:**, for you to take it by hand, and the rejection stands. With the signup module on, a rejection also withdraws the approval of the driver's signup. If a save fails it stops the queue (see [When a job stops the queue](#when-a-job-stops-the-queue)); if a league admin discards it, nothing was changed, and the reply says so and to run the command again.
 
@@ -608,13 +658,35 @@ Things change. While the season is ongoing:
 | Command | What it does |
 |---|---|
 | `/round amend` | Change a round's track, time or format — any combination of them, judged and applied as one change. The confirmation closes where it stands: **✏️ Amend round 3**, **Keep it** or two minutes unanswered turn it into what became of it ("✅ Confirmed. The outcome follows.", "↩️ Kept. Nothing was done from this confirmation." or, left unanswered, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/round amend` again if it is still needed."), with no buttons left and no message beside it. Pressing the first is acknowledged at once and carried out on the change queue, the reply updated with the round list when it is done. Once the round is saved, the division's calendar is posted again, the last of the amendment's posts, and the old one deleted; a division whose calendar was never posted gets none. A calendar post or deletion a league admin discards is named in the reply, and every picture drawn with notices is listed under **⚠️ Image notices**. Whatever fell due while it stood stopped there — a forecast, a mystery round's notice, a check-in call or deadline, the clean-up a day after the round — is caught up when it goes through, as a restart does, and a round still Not run whose time has passed has its result submission opened at once, outside test mode, as a restart opens one late; except a check-in call whose deadline passed meanwhile, which is given up: the log channel says so and any answers left for the round are cleared. Changing the time renumbers the division's rounds, and the new time must still be ahead — a round is never moved into the past. Forecasts are thrown away only where the round has moved far enough that they would not have been drawn yet; the confirmation tells you which before you commit. Making a round `MYSTERY` clears its circuit, and is refused while the round's first forecast stands unless its moment moves too, as a change of circuit is; naming a track with the `MYSTERY` format is refused. Giving it the values it already holds changes nothing, and it says so; a cancelled round, or one with its results in, is refused whatever you give, and so is every amendment of any round of a division, track and format included, while a cancellation of the division or of any of its rounds is on the change queue, naming the job — chiefly because a new time renumbers the rounds — and while the season's completion, cancellation or abort is waiting, running or stopped, naming the job |
-| `/round cancel` | Call off one round. Asks first, in a message only you can see, with **🗑️ Cancel round N** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue, the reply updated when it is done. The bot announces nothing itself — tell your drivers — but each module turned on tells the round off in its own channel, mentioning nobody, at the moment its own post would have come, or at once where that post is already out, as **Who is told about a cancellation** in the README sets out; the latest standings and attendance sheet are posted again with the cancelled round veiled, and the calendar is reposted with the round struck through, the image notices of all three listed in your reply with a link to the log. Refused once the round's results have been entered — the drivers' reports and appeals depend on them — and once its submission channel has accepted results; where a result is accepted between your asking and the save, the cancellation is refused and the round's timed work is armed again as it stood. A submission channel open with nothing accepted yet is closed and deleted with the round. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
+| `/round cancel` | Call off one round. Asks first, in a message only you can see, with **🗑️ Cancel round N** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue, the reply updated when it is done. The bot announces nothing itself — tell your drivers — but each module turned on tells the round off in its own channel, mentioning nobody, at the moment its own post would have come, or at once where that post is already out, as set out under [Who is told about a cancellation](#who-is-told-about-a-cancellation); the latest standings and attendance sheet are posted again with the cancelled round veiled, and the calendar is reposted with the round struck through, the image notices of all three listed in your reply with a link to the log. Refused once the round's results have been entered — the drivers' reports and appeals depend on them — and once its submission channel has accepted results; where a result is accepted between your asking and the save, the cancellation is refused and the round's timed work is armed again as it stood. A submission channel open with nothing accepted yet is closed and deleted with the round. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
 | `/round rearm` | Put back the timers a round has lost — after a restore from a backup, a fault, or a job a league admin discarded, a forecast, a check-in call or a results submission that never came. Name the division and the round; leave the round blank for every round of the division. It is a league manager's command, acknowledged at once ("⏳ Arming round 3 in **Pro** again …") and carried out on the change queue. A round still to be run or awaiting its results gets all its timed work back; a round already raced, awaiting verdicts or final, or called off with every session entered as not held, gets its next-day clean-ups and nothing more; any other round has nothing owed, and you are told "had no timed work left to arm. Nothing was changed." What had fallen due meanwhile is caught up as for an amended round, and nothing already done is done again. A division is answered once, naming the rounds being armed and those with nothing left, and the log channel then names each round as it is armed. It works in pending completion too, for a finished round's clean-ups, and under test mode, where submissions are left to `/test-mode advance`. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped, and for a season that is not ongoing or pending completion. If its job stops the queue, a league admin may Discard it, and the round is then left as it stands: run `/round rearm` for it again once the fault is cleared |
 | `/season rearm` | The same for every round of the season at once, with no parameter. A league admin's command, since it sweeps the whole season |
-| `/division cancel` | Call off a whole division. Asks first, in a message only you can see, with **🗑️ Cancel the division** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue. Every round of it whose results have not been entered is cancelled with it, one whose submission channel is open with nothing accepted yet included (its channel is deleted); rounds whose results are in keep them. Refused while a round's submission channel has accepted results, naming the round. Told at once, as the division's and the season's notices are under **Who is told about a cancellation** in the README, and not at the moments a round's are, and its latest standings and attendance sheet are posted again. Refused, its rounds' timed work armed again as it stood, if a session is accepted between your asking and its save; refused for a division that has finished, there being nothing left to call off, and, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
+| `/division cancel` | Call off a whole division. Asks first, in a message only you can see, with **🗑️ Cancel the division** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue. Every round of it whose results have not been entered is cancelled with it, one whose submission channel is open with nothing accepted yet included (its channel is deleted); rounds whose results are in keep them. Refused while a round's submission channel has accepted results, naming the round. Told at once, as set out under [Who is told about a cancellation](#who-is-told-about-a-cancellation), and not at the moments a round's are, and its latest standings and attendance sheet are posted again. Refused, its rounds' timed work armed again as it stood, if a session is accepted between your asking and its save; refused for a division that has finished, there being nothing left to call off, and, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
 | `/division calendar-sync` | Post a division's calendar again, as it now stands. Acknowledged at once ("⏳ Posting the calendar of **Pro** again. …") and carried out on the change queue, the reply updated when it is done. The new calendar is posted first and the old one deleted by a job after it; where it was drawn with notices, the reply lists them under **⚠️ Image notices** with a *see them in the log* link. Refused before the season's placements are confirmed, which is when a calendar is first posted, and once every division is done — there is no round left for the calendar to describe |
 
 > **The posted calendar updates itself only on an amendment, a cancellation or a restyle.** It is the calendar the season was approved with, and it stays that way until you amend a round with `/round amend`, which posts it again with the change on it, or cancel a round, a division or the season, or a round ends cancelled because every session was entered as `CANCELLED`, which reposts it with the cancelled rounds marked, or until the pictures' time zone, clock format or date format is changed while the calendar picture output is on, or that output is switched on or off, which reposts the calendar of every division still racing (see [configuring the image module](configuring-the-image-module.md)). Where one of those posts was discarded, `/division calendar-sync` posts it while the season is still being raced.
+
+### Who is told about a cancellation
+
+**The bot announces nothing of its own.** Telling your drivers that a race is off is yours to do. What the bot does is stop each module carrying on as though the race were still on, in that module's own channel and only where the module is on.
+
+**When you cancel a round**, nobody is mentioned, and each note goes out when the post it replaces would have:
+
+| Module | What is posted | When |
+|---|---|---|
+| Attendance | A notice in the check-in channel that there is nothing to answer | When the check-in call was due. At once where the call is already up, and the call is then taken down |
+| Weather | A silent note in the forecast channel that no forecast is coming | When the first forecast was due. At once where a forecast is already up, and it is then deleted |
+| Results | A silent note in the results channel that no results are coming, and one in the standings channel that they do not change | At the round's own time, or at once where that has passed |
+
+Where the moment of the check-in call or the first forecast has passed with nothing posted, its note goes out at once. No check-in notice is posted once the check-in deadline has passed, and no weather note once the race has started.
+
+**When you cancel a division or the season**, the notices go out at once. The check-in notice mentions the division's role, the only mention a cancellation makes, and no note goes to the standings channel. Every check-in call and forecast still up in the division is taken down, those of rounds already raced included.
+
+**In every case**, the latest standings and attendance sheet are posted again with the cancelled rounds marked, and so is the calendar, with the round struck through or covered. A league with none of the three modules on is posted the calendar alone. The answers drivers gave to a check-in that was already up are kept, and for a cancelled round the log channel lists them.
+
+**A round whose every session you entered as `CANCELLED` ends cancelled too**, and is announced in the same way, save that its check-in call and forecasts stay up until a day after the round.
+
+Anything the bot could not post or delete, and a league admin discarded, is named in your reply with what puts it right. A note that waited for its moment is named in the log channel instead.
 
 ### Changing the lineup
 
@@ -625,7 +697,7 @@ Things change. While the season is ongoing:
 | `/driver assign`, `/driver assign-bulk` | Give a driver who already holds a confirmed seat a further seat in a division where they hold none, confirmed at once. A driver holding none is placed as in step 10 |
 | `/driver sack` | Remove a driver from the season altogether. A league admin's |
 
-Each changes a placement that is already confirmed (or, for `/driver assign` and `/driver assign-bulk`, gives a driver already holding a confirmed seat a further one, confirmed at once, the lineup of its division posted and the division's and team's roles given, nothing taken; undo it with `/driver release`), so it takes effect in full, roles and lineups included, as soon as its turn on the change queue comes. It answers at once — "Moving **`Alice`** to **Echo Racing** in **Pro**", "Sacking **…**", "Releasing **…** from **…**" — and is judged again as it starts. Then the seats are saved, the driver's roles are taken and given, and the lineup of each division touched is posted, once, the new lineup going up before the old one is deleted; the reply is updated when it is done. A role Discord refuses does not undo the change: the reply names it under **⚠️ Done, but on Discord:**, for you to give or take by hand, and a driver who has left the server is moved without roles. If the save fails it stops the queue; if a league admin discards it, nothing was changed, and the reply says so and to run the command again. A lineup whose text Discord refuses, or one whose division has no lineup channel set, stops the queue until you put it right and press Retry on its notice, or a league admin discards it; the notice names the command that sets a missing channel. A driver moved, released or sacked keeps their place in the season's history: when the season ends they get an entry for every division they took part in, the ones they left included. `/driver release` is refused for a driver's only confirmed seat — a placement not yet confirmed elsewhere does not count — so move or sack them instead.
+Each changes a placement that is already confirmed (or, for `/driver assign` and `/driver assign-bulk`, gives a driver already holding a confirmed seat a further one, confirmed at once, the lineup of its division posted and the division's and team's roles given, nothing taken; undo it with `/driver release`), so it takes effect in full, roles and lineups included, as soon as its turn on the change queue comes. It answers at once — "Moving **`Alice`** to **Echo Racing** in **Pro**", "Sacking **…**", "Releasing **…** from **…**" — and is judged again as it starts. Then the seats are saved, the driver's roles are taken and given, and the lineup of each division touched is posted, once, the new lineup going up before the old one is deleted; the reply is updated when it is done. A role Discord refuses does not undo the change: the reply names it under **⚠️ Done, but on Discord:**, for you to give or take by hand, and a driver who has left the server is moved without roles. If the save fails it stops the queue; if a league admin discards it, nothing was changed, and the reply says so and to run the command again. A lineup whose text Discord refuses, or one whose division has no lineup channel set, stops the queue until you put it right and press Retry on its notice, or a league admin discards it; the notice names the command that sets a missing channel. A driver moved, released or sacked keeps their place in the season's history: when the season ends they get an entry for every division they took part in, the ones they left included. The points they scored in a division they leave stay there. A sacked driver keeps their profile until the season ends, and may sign up again in a later window. `/driver release` is refused for a driver's only confirmed seat — a placement not yet confirmed elsewhere does not count — so move or sack them instead.
 
 **Seat drivers before the round starts.** A round keeps the lineup it starts with, and its results are judged by it: a driver seated or confirmed afterwards cannot be entered in them, while one moved, released or sacked afterwards still can, under the team they held then. A round moved ahead with `/round amend` after it started takes its lineup again at the new start, save for the drivers of a session already entered, who keep their place.
 
@@ -807,6 +879,29 @@ A season cancelled in signups or placements, before it is raced, is ended exactl
 
 ---
 
+## Backing up
+
+This is done on the computer running the bot, by whoever hosts it. The bot keeps two databases: `bot.db`, your league's records, and `scheduler.db`, the work it has scheduled ahead. Where whoever set the bot up gave them other names, in `DB_PATH` and `SCHEDULER_DB_PATH`, use those. Back both up in the same run, so that the pair comes from one moment.
+
+**Do not copy `bot.db` on its own while the bot is running.** The latest changes may still sit in a `bot.db-wal` file beside it, and the copy would miss them. Either of these is safe:
+
+```bash
+# With the bot running: one self-contained copy of each database
+sqlite3 bot.db ".backup backup-bot.db"
+sqlite3 scheduler.db ".backup backup-scheduler.db"
+```
+
+```bash
+# With the bot stopped: each database with its -wal and -shm files, which may not exist
+cp bot.db* scheduler.db* /your/backup/location/
+```
+
+**To restore**, stop the bot and put each copy back under its original name, with no `-wal` or `-shm` file left beside it from the database it replaces. Where only `bot.db` could be restored, arm the season's work again with `/season rearm`.
+
+> **A backup made under an older version may not fit a newer one.** Before upgrading, read what the [README](../../README.md#upgrading) says about the version you are moving to.
+
+---
+
 ## Starting over
 
 There are two ways, and they are very different. **`/bot pack`** moves your league to another
@@ -918,7 +1013,7 @@ A button pressed by someone who may not use it, or on a notice whose job no long
 | What you see | Usually means |
 |---|---|
 | A command refuses with a short message only you can see | You are not in the command channel, or you hold neither the manager role nor the league admin role. Check the channel first — it is almost always the channel |
-| A command does not appear in Discord's menu at all | The command list has not reached your server yet. Whoever hosts the bot can push it through immediately with `!sync` |
+| A command does not appear in Discord's menu at all | The command list has not reached your server yet. Whoever hosts the bot can push it through at once with [`!sync`](#commands) |
 | `/driver` takes a member, though test mode is on (or a text field, though it is off) | The bot could not change the `/driver` and `/signup` commands when test mode last changed, and the reply said so. `!sync` shows the right ones at once; a restart does the same. Where no server is claimed, as after a factory reset, either one syncs the global commands and takes `/driver` and `/signup` off every server the bot is on |
 | "This command is a league admin's" | It asks for the league admin role, which you do not hold. The table at the top of this guide lists which commands those are; someone holding that role has to run them |
 | "No league admin role is configured" | Your league was set up before the bot had one. A server administrator can put that right from any channel with `/bot admin-role`, and every league admin command works again |
@@ -947,3 +1042,67 @@ A button pressed by someone who may not use it, or on a notice whose job no long
 Anything the bot works out, fails to find, falls back on or fails at is written to the log channel. So is every outcome of a command, button or form that changes something, whoever used it: what it set, what it refused and why (a line starting ⛔), and a confirmation cancelled (↩️) or left to lapse (⌛), each naming the member, or replaced by a newer one or closed by a change to what it listed (↪️), naming both members; a confirmation still open when the bot stopped is recorded as lapsed once it starts again, ending "It lapsed when the bot stopped." (Discarding a stopped job that noted a confirmation ended may make the next start record that confirmation as lapsed, though it was answered, replaced or closed by a change; its notice says so.) A confirmation's buttons Discord would not let the bot remove get one line of their own, saying a press of one is refused. A refusal made before `/bot init` or after `/bot pack`, in a direct message, or by someone on another server is answered as ever but goes to the host's log alone, not to this channel. When something is behaving oddly and this table has not explained it, read that channel — the answer is nearly always sitting in it.
 
 **If the log channel itself cannot take a line,** the bot keeps the line and delivers it later, and tells you so with "⚠️ Failed to write to log channel (id=…). Please check bot permissions." in a reply only you can see, not in the channel where you gave the command. You are told once, however many of your lines fail, and after the reply to your command where it has not been answered yet. Where nobody's command can still be answered, such as a timed job, only the host's log records it. Check the bot's permissions in the log channel; if the log channel was deleted, set a new one, and the lines that waited go there.
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, save where a row says "in any channel". `division` takes the division's name or its tier number, `team` takes the team's shorthand, and `scheduled_at` is written `2026-03-08T20:00:00`, in UTC unless it names a time zone.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/bot init` | `manager_role`, `league_admin_role`, `interaction_channel`, `log_channel` | League admin or server administrator, in any channel | Sets the bot up on your server. Runs once |
+| `/bot manager-role` | `role` | League admin or server administrator, in any channel | Changes the role a league manager holds |
+| `/bot admin-role` | `role` | League admin or server administrator, in any channel | Changes the role a league admin holds |
+| `/bot interaction-channel` | `channel` | League admin or server administrator, in any channel | Changes the one channel commands are given in |
+| `/bot log-channel` | `channel` | League admin or server administrator, in any channel | Changes the log channel |
+| `/bot base-role` | `role` | League manager | Sets the role your league's members hold. Fixed once a season's configuration is confirmed, unless the role is deleted |
+| `/bot driver-role` | `role` | League manager | Sets the role your drivers hold. Fixed once a season's configuration is confirmed, unless the role is deleted |
+| `/bot hub-channel` | `channel` | League manager | Sets the channel your members can use the bot from |
+| `/bot pack` | — | League admin | Frees the bot from this server, to move the league to another. Asks first |
+| `/bot factory-reset` | — | Server owner, in any channel | Erases the league and every message of the bot's. Asks first |
+| `/module enable` | `module_name` | League admin | Switches a module on |
+| `/module disable` | `module_name` | League admin | Switches a module off. Asks first where it would delete a season's results, or switch attendance off with results |
+| `/team add` | — | League manager | Opens a form to add a team. Can be used only until the season's configuration is confirmed |
+| `/team modify` | `team` | League manager | Opens a form to change a team's names or its role. The names can be changed only until the season's configuration is confirmed |
+| `/team remove` | `team` | League admin | Removes a team. Can be used only until the season's configuration is confirmed |
+| `/team list` | — | League manager | Lists the teams with their shorthands and roles |
+| `/team lineup` | `division` (optional), `public` (optional) | League manager | Shows who is placed where in the season being raced, to you alone unless `public` is set |
+| `/track list` | — | League manager | Lists the circuits and their IDs, to you alone |
+| `/season setup` | `game_edition` | League manager | Starts a season. `game_edition` is the year of the game, such as `25` |
+| `/season config-review` | — | League manager | Posts the season's configuration for review, with the button that confirms it |
+| `/season placements-review` | — | League manager | Posts the season for review, with the button that approves it |
+| `/season status` | — | League manager | Shows where every round of the season stands, to you alone |
+| `/season rearm` | — | League admin | Puts back the lost timers of every round of the season |
+| `/season abort` | — | League admin | Deletes a season whose signup window has not opened. Asks first |
+| `/season cancel` | — | League admin | Cancels a season from its signup window on. Asks first |
+| `/season complete` | — | League admin | Ends a season whose every division is finished or cancelled |
+| `/division add` | `name`, `role`, `tier` | League manager | Adds a division. Can be used only while the season is in placements |
+| `/division duplicate` | `source_name`, `new_name`, `role`, `tier`, `day_offset` (optional), `hour_offset` (optional) | League manager | Copies a division and its rounds, moving each by the offsets. Can be used only while the season is in placements |
+| `/division amend` | `name`, `new_name` (optional), `tier` (optional), `role` (optional) | League manager | Changes a division's name, tier or role. Can be used only while the season is in placements |
+| `/division rename` | `current_name`, `new_name` | League manager | Changes a division's name. Can be used only while the season is in placements |
+| `/division delete` | `name` | League admin | Deletes a division and its rounds. Can be used only while the season is in placements |
+| `/division lineup-channel` | `name`, `channel` | League manager | Sets the channel a division's lineup is posted in |
+| `/division calendar-channel` | `name`, `channel` | League manager | Sets the channel a division's calendar is posted in |
+| `/division calendar-sync` | `name` | League manager | Posts a division's calendar again. Only while the season is being raced |
+| `/division cancel` | `name` | League admin | Cancels a division. Only while the season is being raced. Asks first |
+| `/round add` | `division_name`, `format`, `scheduled_at`, `track` (optional) | League manager | Adds a round. `track` is left out for a mystery round, and needed for any other. Can be used only while the season is in placements |
+| `/round add-bulk` | `division_name` | League manager | Opens a box to add many rounds to a division, one to a line. Can be used only while the season is in placements |
+| `/round add-xml` | — | League manager | Opens a box to add rounds to several divisions, in local time. Can be used only while the season is in placements |
+| `/round amend` | `division_name`, `round_number`, `track` (optional), `scheduled_at` (optional), `format` (optional) | League manager | Changes a round's circuit, time or format. From the placements on. Asks first once the season is being raced |
+| `/round delete` | `division_name`, `round_number` | League admin | Deletes a round. Can be used only while the season is in placements |
+| `/round cancel` | `division_name`, `round_number` | League admin | Cancels a round. Only while the season is being raced. Asks first |
+| `/round rearm` | `division_name`, `round_number` (optional) | League manager | Puts back a round's lost timers, or those of every round of the division |
+| `/driver assign` | `user`, `division`, `team` | League manager | Places a driver in a team |
+| `/driver assign-bulk` | — | League manager | Opens a box to place many drivers, one `<@driver>, division, team` to a line |
+| `/driver unassign` | `user`, `division` | League manager | Takes back a placement not yet confirmed |
+| `/driver reject` | `user` | League manager | Turns down an Unassigned driver or, with the signup module off, one whose placements are not confirmed |
+| `/driver nationality` | `user`, `nationality` (optional) | League manager | Sets a driver's nationality, or clears it where `nationality` is left out. Only while the signup module is off |
+| `/driver move` | `user`, `from_division`, `team`, `to_division` (optional) | League manager | Moves a driver with a confirmed seat to another team, or another division |
+| `/driver release` | `user`, `division` | League manager | Takes a driver out of one division, where they hold a seat in another |
+| `/driver sack` | `user` | League admin | Removes a driver from the season |
+| `/driver reassign` | `new_user`, `old_user` (optional), `old_account` (optional) | League manager | Makes another Discord account a driver's current one. Name the driver by `old_user`, or by `old_account` where that account has left the server. Only while drivers are being placed |
+
+With test mode on, every `/driver` command names its driver by a mention, and `/signup start` appears. The `/test-mode` commands are always in Discord's menu, but all save `/test-mode toggle` are refused while it is off: see [Testing with test mode](test-mode.md).
+
+**`!sync` sends the bot's commands to Discord again.** It is typed as a message, by the owner of the bot's Discord application and nobody else, on the server or in a direct message to the bot. Use it after an update, or where a command is missing or out of date in Discord's menu. The answer counts the commands sent and deletes itself after 15 seconds: reload Discord (Ctrl+R on a desktop) before using `/driver` or `/signup`. Your own message is deleted too, where the bot has Manage Messages in that channel. Where it fails, the answer says so and the log channel has the reason.

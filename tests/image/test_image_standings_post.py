@@ -1312,8 +1312,8 @@ async def _highlighted_svg(tmp_path):
     `resources/league/<class>` — gitignored, unversioned, and holding whatever artwork the
     machine running the suite happens to carry. This fixture claims above to resolve "against
     the packaged artwork", and until it was pinned that claim was true only on a host whose
-    league folder was empty: a league that had drawn three of its own marks, which the README
-    explicitly invites, turned the marked test below red with a plate colour of its own. The
+    league folder was empty: a league that had drawn three of its own marks, which the image
+    guide explicitly invites, turned the marked test below red with a plate colour of its own. The
     `rasteriser` marker keeps that test out of CI, so nothing else would ever have caught it.
     """
     from leaguebot.framework.db.database import get_connection

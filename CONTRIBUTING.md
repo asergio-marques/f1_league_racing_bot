@@ -250,8 +250,8 @@ and get checked, so it would fall behind the releases it claims to list.
 its tag can be neither moved nor deleted. A draft creates no tag, so put anything right there —
 and delete a mistaken draft rather than publishing it.
 
-**An upgrade a host has to act on** is written in the README, beside the behaviour it concerns,
-and names the version it applies from.
+**An upgrade a host has to act on** is written in the README, under "Upgrading", and names
+the version it applies from.
 
 The four releases before this rule were tagged `*_prototype` and named `v0.1-alpha` to
 `v0.4-alpha`. On 2026-09-21 they became `v0.1.0` to `v0.4.0`, the last three republished on the

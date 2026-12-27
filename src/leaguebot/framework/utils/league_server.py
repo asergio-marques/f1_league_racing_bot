@@ -4,7 +4,7 @@
 `ConfigService.claim_on` refuses to claim a second, so whichever server was set up
 first is the league's until `/bot pack` clears the claim again. No setting names
 the server in advance: a bot that is invited only where its host puts it — Discord's *Public Bot*
-switch off, as the README requires — never meets a second server anyway, and this is the
+switch off, as the README's Setup asks — never meets a second server anyway, and this is the
 safeguard for the mistake, not the mechanism a league relies on.
 
 **The server is checked here, once, and nowhere after.** Every slash command passes through
