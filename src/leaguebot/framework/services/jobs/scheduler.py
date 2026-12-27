@@ -61,8 +61,7 @@ class _JobScheduler(AsyncIOScheduler):
     with that command's `framework.utils.answering` record, and a line it writes that the log channel
     refuses would warn that member, long after, about a line that is not theirs. Waking the
     scheduler in an empty context cuts that: a job answers no interaction, and the host's log
-    alone records its failure (`docs/wip-specs/core_specification.md`, "The record of what
-    changed"). Pinned by
+    alone records its failure (`docs/wip-specs/core_specification.md` [COR-LOG-026]). Pinned by
     `test_a_job_scheduled_from_an_admitted_interaction_finds_no_member_to_warn`.
     """
 

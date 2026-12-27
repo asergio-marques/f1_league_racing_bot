@@ -8,8 +8,8 @@ of its own (`review_posting`'s `delete_message`), round by round in round order,
 replacement stands before its old one goes. A table Discord refuses stops the queue and its next
 try posts the text (Constitution XIV, rule 8).
 
-**The gates are checked again when the change runs** (core specification, "How a change is carried
-out"), as `/results rounds sync`'s are: the module, the season's stage, the division, its
+**The gates are checked again when the change runs** (core specification [COR-QUE-014]), as
+`/results rounds sync`'s are: the module, the season's stage, the division, its
 standings channel and an amendment open in the division. The results are `/results rounds sync`'s
 and are not posted.
 """

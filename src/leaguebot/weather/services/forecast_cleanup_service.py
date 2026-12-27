@@ -303,7 +303,7 @@ async def post_phase_message(
     fault where there is one. The text is composed again when it is finally sent, never a picture
     kept for later. The post is the only thing that may fail here: the previous forecast stands
     until a job after this one deletes it (Constitution XIV.8, produce before destroy). The stop
-    notice says so in plain words (core specification, "How a change is carried out"): that the
+    notice says so in plain words (core specification [COR-QUE-071, COR-QUE-072]): that the
     channel is no longer on the server, that Discord refused or failed a request from the bot, or
     that the channel is not a text channel.
 

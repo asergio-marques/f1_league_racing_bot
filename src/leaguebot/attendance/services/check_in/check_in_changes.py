@@ -153,7 +153,7 @@ async def left_to_advance(
 ) -> str | None:
     """Why a timer's call or last notice is left to `/test-mode advance`, else None.
 
-    **Under test mode a restart posts neither late** (core specification, "Test mode"): the timers
+    **Under test mode a restart posts neither late** (core specification [COR-TST-040]): the timers
     are armed with no lateness limit, so one that fell due while the bot was down fires when it is
     back, and the change judges its own moment against *now*, the queue's clock. A bot's request
     that is not advance's and is asked more than `_ON_TIME` after the moment of *kind*

@@ -59,7 +59,7 @@ partly done). Its jobs are:
   cannot be discarded: the review's row would stay on the bot's record, and the next restart
   would tell the reviewer it expired and record it as lapsed.
 
-A job that fails stops the queue (core specification, "How a change is carried out").
+A job that fails stops the queue (core specification [COR-QUE-030]).
 
 Nothing is posted with a mention: a review names people, it does not summon them (the notice of an
 expired or closed review alone pings, and the reviewer alone).
@@ -976,7 +976,7 @@ async def take_review_down_before(
 
     The review comes down ahead of the change's jobs, but only for a change the queue accepts: one
     it refuses at once leaves the review standing, with its mark as it was, and no take-down is
-    left on the queue (the core specification's "Confirming placements"). Where the review stands
+    left on the queue (the core specification's [COR-REV-058]). Where the review stands
     no longer, or a take-down of it is in hand, *kind* is asked alone. *ask* is what `ChangeQueue.ask`
     takes besides the kind and payload.
     """

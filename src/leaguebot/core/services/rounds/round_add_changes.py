@@ -446,7 +446,7 @@ def _import_check(
                             continue
                     added += 1
 
-                # A cancelled round holds no moment (core specification, "Rounds"), though it
+                # A cancelled round holds no moment (core specification [COR-RND-006]), though it
                 # still takes a place on the calendar, so it counts for the overflow below.
                 errors += _duplicate_datetime_errors(held, entry["rounds"])
 

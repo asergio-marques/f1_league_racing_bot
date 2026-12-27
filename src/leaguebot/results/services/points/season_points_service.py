@@ -751,7 +751,7 @@ async def seed_test_configs_on(db: aiosqlite.Connection, season_id: int) -> Test
     as the core specification's test mode section says without a condition.
 
     Seeds only where the server holds no points configuration of any name and none is attached
-    to *season_id* (core specification, Test mode, "Entering and leaving it"); where it holds
+    to *season_id* (core specification, Test mode, [COR-TST-009]); where it holds
     one, it creates, changes and attaches nothing, so a league's own "Standard" is never
     rewritten with the test ladder. The two are created together or not at all, in the caller's
     transaction.

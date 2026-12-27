@@ -105,7 +105,7 @@ a line, where the presser may not use it or the notice's job no longer stops the
 
 **A job whose loss could stop a season from being started or completed, or would leave the league
 no way to put it right, cannot be discarded** (`Step.undiscardable`; the core specification's
-"How a change is carried out"): the arming of a round's timed work, the opening of a round's
+[COR-QUE-066]): the arming of a round's timed work, the opening of a round's
 results submission, a cancellation's save once its timed work is removed, the closing jobs of a
 review, the signup jobs that settle a driver, and the like. Dropping one would leave a round that
 never runs or never ends, a driver nobody can settle, or records the bot would go on holding
@@ -957,8 +957,8 @@ class ChangeQueue:
         transaction, *ahead* first. Returns the id of *kind*'s change, or None where it was
         refused, repeats one not yet started, or is no longer due, when neither is saved.
 
-        An approval's take-down of its review is asked so (core specification, "Confirming
-        placements"): the review comes down ahead of the approval's jobs, but only for an approval
+        An approval's take-down of its review is asked so (core specification [COR-REV-058]): the
+        review comes down ahead of the approval's jobs, but only for an approval
         the queue accepts, and a request it refuses leaves the review standing. Asking the
         take-down first and taking it back on a refusal would leave it queued, and carried out, if
         the bot stopped or the ask raised between the two; one save cannot. Only *kind*'s change

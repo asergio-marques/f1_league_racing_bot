@@ -2,7 +2,7 @@
 
 Every command, button and form that changes something, or tries to, records every outcome in
 the log channel — a success, a refusal or a failure, whoever used it (the core specification's
-"The record of what changed"). A failure is `report_failure`'s, in
+[COR-LOG-004]). A failure is `report_failure`'s, in
 `framework/utils/interaction_errors.py`. This module holds the other two, and the change queue's
 lines, so that each standard line is formed in one place:
 
@@ -395,7 +395,7 @@ NOT_SET = "not set"
 def replaced(value: str, was: str) -> str:
     """A setting's *value*, followed by the value it replaced: "off (was on)".
 
-    The core specification's "The record of what changed" asks every line that sets something to
+    The core specification's [COR-LOG-008] asks every line that sets something to
     give the value it replaced, in the words it gives the new one. Every such line forms the
     parenthesis here, so that it reads the same wherever it is written; *was* is `NOT_SET` for a
     value never held. A setting found already holding the value asked for gives *value* alone and

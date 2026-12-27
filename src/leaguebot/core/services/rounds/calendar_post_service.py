@@ -654,8 +654,8 @@ def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> Cha
     """`/division calendar-sync` carried out on the change queue, whole: it only posts.
 
     A member's change, acknowledged at once and the acknowledgement updated with the outcome.
-    Its check holds the command's gates again as the change runs (core specification, "How a
-    change is carried out"): the season's stage, the division still of the season and its
+    Its check holds the command's gates again as the change runs (core specification [COR-QUE-014]):
+    the season's stage, the division still of the season and its
     calendar channel. Repeatable, a repost reading what it posts when it runs. A commanded
     posting: a render that fails posts nothing and the closing job writes the refusal.
 

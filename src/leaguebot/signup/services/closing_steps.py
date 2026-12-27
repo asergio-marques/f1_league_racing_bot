@@ -11,8 +11,8 @@ The notice goes first, so a driver is never locked out of a channel that says no
 Discord refuses it, the job stops its lane with nothing locked and nothing armed, and a Retry finds
 the channel as it was.
 
-The jobs are usable on either lane (docs/wip-specs/core_specification.md, "How a change is
-carried out"). A league change that closes signups (a command or a timer) runs them itself; the
+The jobs are usable on either lane (docs/wip-specs/core_specification.md [COR-QUE-018]). A league
+change that closes signups (a command or a timer) runs them itself; the
 `signup.closing` change is what a league change that ended a driver's signup (Withdraw, Approve, a
 Reject reason, a manager's cancellation) asks back of the driver's own lane, so that a refused notice stops that driver's
 lane alone. It needs only its channel to stand, not the signup it closes: that has ended.

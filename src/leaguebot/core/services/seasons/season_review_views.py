@@ -89,7 +89,7 @@ class ApproveView(LeagueView):
     **How it ends.** The five minutes are a timer armed when the question appeared
     (`review_expiry`), whose callback asks the take-down. A press that goes through asks it
     first, ahead of the approval's own work, so the review is gone before the approval's first
-    job (the core specification's "Confirming placements"); one refused for a changed season, or
+    job (the core specification's [COR-REV-058]); one refused for a changed season, or
     found after the five minutes, asks it too.
 
     **Five minutes from posting.** The button stands five minutes from the posting of the review,
@@ -343,7 +343,7 @@ class ApproveView(LeagueView):
         rasteriser and the rest) or by the queue's check of it, or cancelled at the test-mode
         backup question, leaves the review and its button standing, to be pressed again within
         its five minutes, as a press that fails on a fault does (the core specification's
-        "Confirming placements"). One refused because the season has changed since the review
+        [COR-REV-055]). One refused because the season has changed since the review
         closes it, its notice saying so. Only a press whose approval the queue accepts takes the
         review down, which the approval itself asks for, just before it asks for the approval.
         """
