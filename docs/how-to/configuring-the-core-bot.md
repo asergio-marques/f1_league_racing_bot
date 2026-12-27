@@ -495,7 +495,7 @@ The bot posts the whole season to the channel, **as several messages rather than
 3. Attendance settings.
 4. Points configurations.
 5. Weather deadlines.
-6. Image outputs — which of the eight are on, and what is wrong with any that are not. With the image module off, the nationality switch alone.
+6. Image outputs — which of the nine are on, and what is wrong with any that are not. With the image module off, the nationality switch alone.
 
 Then a block per division giving its role, its channels, its full calendar and its lineup.
 
@@ -722,7 +722,7 @@ A final classification or a final attendance sheet drawn with notices is named i
 
 > **What "finalised" means here.** A round is finished once its **appeals review is approved** —
 > not when you submit its results, and not when you approve its penalties. Each stage in between
-> has its own name, and the refusal tells you which one a round is sitting in: *awaiting results*
+> has its own name, and `/season status` shows which one a round is sitting in: *awaiting results*
 > if nobody has entered them, *awaiting report verdicts* if they are posted and the reports are
 > being judged, *awaiting appeal verdicts* if those are done and the appeals are not. Any of them
 > counts as outstanding, which is usually the answer when the refusal names a round you thought was
@@ -746,7 +746,7 @@ A final classification or a final attendance sheet drawn with notices is named i
 
 An archived season cannot be edited. Start the next one with `/season setup` and a new game edition; your team list, your modules and your `/bot init` settings all carry over.
 
-**You cannot build next season while this one is still live.** A server holds one live season at a time, whatever its stage, so the season has to be completed, cancelled or aborted before `/season setup` will start another. Archived seasons are not live and never get in the way: every completed season, and every season cancelled once it was raced, that you have ever run stays in the database, with its rounds, results, standings and driver histories intact, and the stats commands keep reading them.
+**You cannot build next season while this one is still live.** A server holds one live season at a time, whatever its stage, so the season has to be completed, cancelled or aborted before `/season setup` will start another. Archived seasons are not live and never get in the way: every completed season, and every season cancelled once it was raced, that you have ever run stays in the database, with its rounds, results, standings and driver histories intact, kept for the statistics module to come. No command reads them yet.
 
 If you need to stop a season rather than finish it, which command depends on whether its signup window has opened: `/season abort` before, `/season cancel` from then on.
 
