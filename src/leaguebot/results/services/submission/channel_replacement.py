@@ -78,7 +78,9 @@ from leaguebot.results.services.submission.submission_steps import (
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
 
-__all__ = ["KIND", "ask_channel_replacement", "channel_replacement_change"]
+__all__ = [
+    "KIND", "ask_channel_replacement", "channel_replacement_change", "round_of_open_submission",
+]
 
 KIND = REPLACE_CHANNEL_KIND
 SETTLE = "settle"
@@ -351,6 +353,19 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         doing=lambda payload: f"Replacing round {payload['round_number']}'s submission channel",
         outcome=lambda _ctx: "",
     )
+
+
+async def round_of_open_submission(db_path: str, channel_id: int) -> int | None:
+    """The round whose submission stands open in *channel_id*, or None where no round's does."""
+    async with get_connection(db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT round_id FROM round_submission_channels "
+                "WHERE channel_id = ? AND closed = 0",
+                (channel_id,),
+            )
+        ).fetchone()
+    return None if row is None else int(row["round_id"])
 
 
 async def ask_channel_replacement(

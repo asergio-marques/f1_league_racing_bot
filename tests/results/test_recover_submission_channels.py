@@ -910,7 +910,6 @@ async def test_a_job_left_stopped_in_a_deleted_channel_never_keeps_the_review_fr
     assert await stopped_job(league.db_path, "league") is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED_AT_START)
 async def test_a_restart_with_a_replacement_in_hand_asks_no_second_one(tmp_path):
     """Round 3 is in its penalty review and its channel 702 was deleted by hand; the replacement
     is stopped, Discord refusing to create a channel, when the bot restarts. Recovery leaves the

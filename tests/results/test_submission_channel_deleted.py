@@ -79,7 +79,6 @@ STAGED_LOST = "Anything staged was lost: stage it again."
 CLEARED = "The sessions entered so far were cleared."
 
 NOT_REPLACED = "#1023: a submission channel deleted by hand is not replaced"
-NOT_LISTENED = "#1023: nothing in results listens for a deleted channel"
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +183,6 @@ async def _release(league: Any, holder: dict[str, Any], lane: str = "league") ->
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("appeals, view", [
     pytest.param(False, PENALTY_VIEW, id="penalty-review"),
     pytest.param(True, APPEALS_VIEW, id="appeals-review"),
@@ -320,7 +318,6 @@ async def test_a_discard_after_a_deletion_mid_resubmission_never_says_the_bot_re
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("entered", [
     pytest.param(True, id="one-session-entered"), pytest.param(False, id="none-entered"),
 ])
@@ -405,7 +402,6 @@ async def test_an_opening_stopped_in_a_channel_since_deleted_is_passed_over_for_
     assert "📋 Submit" in prompt
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("opening_first", [
     pytest.param(True, id="opening-asked-before-the-deletion"),
     pytest.param(False, id="opening-asked-after-it"),
@@ -592,7 +588,6 @@ async def test_an_appeals_approval_waiting_ahead_ends_the_round_and_no_channel_i
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_LISTENED)
 @pytest.mark.parametrize("case", [
     "another-server", "a-channel-no-round-names", "a-closed-submission", "the-bots-own-deletion",
 ])
@@ -628,7 +623,6 @@ async def test_a_deletion_that_is_no_open_submission_s_asks_nothing(tmp_path, ca
     assert DELETED not in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_deletion_heard_twice_creates_one_channel(tmp_path):
     """Round 3 is in its penalty review when its submission channel is deleted by hand. The
     deletion is heard twice before the queue runs and once more after: one channel is created,
@@ -650,7 +644,6 @@ async def test_a_deletion_heard_twice_creates_one_channel(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_creation_discord_refuses_stops_the_league_s_lane_until_retry(tmp_path):
     """Round 3 is in its penalty review when its submission channel is deleted by hand, and
     Discord refuses to create another. The league's lane stops at the creation, the round's row
@@ -696,7 +689,6 @@ NO_CHANNEL = (
 NO_RESULTS = "would take no results until the bot restarts"
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("job, first_submission, left", [
     pytest.param("settle", False, NO_CHANNEL, id="settle"),
     pytest.param("create_channel", False, NO_CHANNEL, id="create_channel"),
@@ -721,7 +713,6 @@ async def test_the_replacement_s_jobs_cannot_be_discarded(tmp_path, job, first_s
     assert (await stopped_job(league.db_path, "league"))["id"] == stopped["id"]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("job", ["settle", "create_channel", "ask_review"])
 async def test_a_retry_after_the_submission_is_closed_clears_the_replacement_s_job(tmp_path, job):
     """The replacement of round 3's submission channel, deleted by hand in its penalty review, is
@@ -878,7 +869,6 @@ async def test_a_staging_stopped_in_the_deleted_channel_does_not_refuse_approve_
     assert len(_prompts_in(league, made, APPEALS_VIEW)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("discarded", [
     pytest.param(False, id="both-tables-posted"), pytest.param(True, id="one-table-discarded"),
 ])
@@ -925,7 +915,6 @@ async def test_a_prompt_stopped_in_the_deleted_channel_is_carried_to_the_fresh_o
     assert all(league.log().count(line) == 1 for line in left)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_cancelled_resubmission_s_stopped_prompt_is_carried_to_the_fresh_channel(tmp_path):
     """Alex cancels the resubmission of round 3 and Discord refuses the review's prompt in channel
     702, stopping the round's lane, so that neither the cancel's line nor its record is written.
@@ -954,7 +943,6 @@ async def test_a_cancelled_resubmission_s_stopped_prompt_is_carried_to_the_fresh
     assert "Alex" in cancel.split("\n", 1)[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_an_appeals_prompt_stopped_in_the_deleted_channel_stands_once_in_the_fresh_one(
     tmp_path,
 ):
