@@ -1337,7 +1337,7 @@
 
 ### Naming a driver
 - [COR-PLC-006] The "driver" commands shall take a member of the server by Discord's own field.
-- [COR-PLC-007] One whose current account is no longer on the server shall be refused, "driver reassign" apart [COR-ACC-003].
+- [COR-PLC-007] One whose current account is no longer on the server shall be refused, naming them, save by "driver reassign", "driver reject", "driver unassign", "driver release" and "driver sack" [COR-ACC-003, COR-ACC-005].
 
 ### Placing one
 - [COR-PLC-008] "driver assign", a league manager's, shall place a driver, taking the driver, the division and a team of it.
@@ -1375,7 +1375,6 @@
   - [COR-PLC-036] One who is not committed shall not be sacked: they are unassigned or turned down.
 - [COR-PLC-037] None of these commands tells the driver anything.
 - [COR-PLC-038] A driver no longer on the server is passed over as roles are given or taken. The reply of the command that acted on them shall say that they have left it.
-  - [COR-PLC-039] One shall not be placed or moved: the command, or the line of a pasted list, shall be refused, naming them.
 
 ## A driver's accounts
 - [COR-ACC-001] A driver shall own every Discord account they have raced under. One is their **current** account and the others are past ones. Any of them identifies the driver.
