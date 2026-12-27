@@ -1370,14 +1370,15 @@
 - [COR-PLC-035] "driver sack", a league admin's, shall sack a committed driver in any of the three ongoing states: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
   - [COR-PLC-036] One who is not committed shall not be sacked: they are unassigned or turned down.
 - [COR-PLC-037] None of these commands tells the driver anything.
-- [COR-PLC-038] A driver no longer on the server is passed over as roles are given or taken.
+- [COR-PLC-038] A driver no longer on the server is passed over as roles are given or taken. The reply of the command that acted on them shall say that they have left it.
+  - [COR-PLC-039] One shall not be placed or moved: the command, or the line of a pasted list, shall be refused, naming them.
 
 ## A driver's accounts
 - [COR-ACC-001] A driver shall own every Discord account they have raced under. One is their **current** account and the others are past ones. Any of them identifies the driver.
 - [COR-ACC-002] An account shall belong to one driver.
 - [COR-ACC-003] Any account of theirs shall name them wherever a driver is named: a result, a penalty, a pardon, an appeal, an amendment, a command, a check-in. It is read at the moment of use, so that a submission or a review already open when the account changes accepts both.
 - [COR-ACC-004] A driver shall be named to every command and form by a mention, and never by a bare identifier.
-  - [COR-ACC-005] One created by test mode and, in a form and in "driver reassign", an account no longer on the server are named by a mention typed as `<@id>`.
+  - [COR-ACC-005] One created by test mode and, in a form and in "driver reassign", "driver reject", "driver unassign", "driver release" and "driver sack", an account no longer on the server are named by a mention typed as `<@id>`.
   - [COR-ACC-006] Where a form's driver field is typed, the list of drivers being too long to offer, it shall take an account name, a test name or a mention, of any account the driver has held.
 - [COR-ACC-007] Nothing the league holds of a driver shall be rewritten when their account changes. A signup, a result, a standing and a history entry each keep the account they were written under.
 - [COR-ACC-008] Their results, standings, points and history shall count them once, whichever account each stands under, and whatever is drawn or posted from then on names them by their current one. A message already posted is not rewritten.
