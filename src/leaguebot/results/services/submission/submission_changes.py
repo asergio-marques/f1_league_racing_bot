@@ -154,6 +154,7 @@ from leaguebot.results.services.submission.submission_steps import (
 from leaguebot.results.utils import results_formatter
 
 if TYPE_CHECKING:
+    from leaguebot.core.models.server_config import ServerConfig
     from leaguebot.image.services.render.image_drawing import ImageDrawing
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -182,8 +183,9 @@ END_ROUND = "end_round"
 __all__ = [
     "ALL_CANCELLED_KIND", "CLOSE_KIND", "KIND", "LINEUP_KIND", "RESTART_KIND", "advance_step",
     "ask_submission_lineup", "ask_submission_open", "ask_submission_restart",
-    "submission_all_cancelled_change", "submission_close_change", "submission_lineup_change",
-    "submission_open_change", "submission_restart_change",
+    "clear_submission_on", "submission_all_cancelled_change", "submission_channel_request",
+    "submission_close_change", "submission_lineup_change", "submission_open_change",
+    "submission_restart_change",
 ]
 
 def _make_slug(name: str) -> str:
@@ -191,6 +193,22 @@ def _make_slug(name: str) -> str:
     slug = name.lower().replace(" ", "-")
     slug = re.sub(r"[^a-z0-9-]", "", slug)
     return slug[:24]  # keep channel name short
+
+
+def submission_channel_request(
+    server: ServerConfig | None, facts: season_service.RoundFacts,
+) -> dict[str, Any]:
+    """What the channel of a round's submission is created with (`create_channel_step`): its name,
+    the channel whose category it joins (the league's interaction channel) and the roles that may
+    read and write in it, the league managers' and the league admins'. The opening and the
+    replacement of a deleted channel both ask with it, so that the two channels are alike."""
+    roles = () if server is None else (server.manager_role_id, server.league_admin_role_id)
+    return {
+        "name": f"S{facts.season_number}-{_make_slug(facts.division_name)}-"
+                f"R{facts.round_number}-results",
+        "beside_channel_id": None if server is None else server.interaction_channel_id,
+        "role_ids": [each for each in roles if each],
+    }
 
 
 def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]) -> ChangeType:
@@ -263,7 +281,6 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             await record_round_lineup_on(db, round_id, row.division_id)
         server = await config.get_server_config_on(db)
         manager_role = None if server is None else server.manager_role_id
-        admin_role = None if server is None else server.league_admin_role_id
         fmt = row.format
         is_sprint = fmt is RoundFormat.SPRINT
         sessions = ", ".join(
@@ -277,11 +294,8 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             "session."
         )
         first = await expected_session_on(db, round_id)
-        slug = _make_slug(row.division_name)
         create: dict[str, Any] = {
-            "name": f"S{row.season_number}-{slug}-R{row.round_number}-results",
-            "beside_channel_id": None if server is None else server.interaction_channel_id,
-            "role_ids": [each for each in (manager_role, admin_role) if each],
+            **submission_channel_request(server, row),
             "round_number": row.round_number,
             "division_id": row.division_id,
             "division_name": row.division_name,
@@ -623,6 +637,18 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     return step
 
 
+async def clear_submission_on(db: aiosqlite.Connection, round_id: int) -> None:
+    """Clear *round_id*'s first submission on *db*, committing nothing: its sessions, its
+    submission row, which ends the old conversation, and its pickers. The drivers of those sessions
+    are first marked to keep their place in the round's lineup, should the round be moved ahead and
+    its lineup taken again. The restart's clearing and the replacement of a deleted channel both
+    call it, inside their save."""
+    await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
+    await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
+    await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
+    await drop_choices_on(db, round_id)
+
+
 def submission_restart_change() -> ChangeType:
     """The `results.submission.restart` change type, for the builder to register.
 
@@ -656,12 +682,7 @@ def submission_restart_change() -> ChangeType:
         facts = await season_service.round_facts_on(db, round_id)
         if row is None or facts is None:
             return StepResult(result={"cleared": False})
-        # The drivers of the sessions about to be cleared keep their place in the round's lineup,
-        # should the round be moved ahead and its lineup taken again.
-        await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
-        await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
-        await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
-        await drop_choices_on(db, round_id)
+        await clear_submission_on(db, round_id)
         line = (
             "System | Bot restarted mid-result-submission | Notice\n"
             f"  round: R{facts.round_number}\n"
