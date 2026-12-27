@@ -89,7 +89,8 @@ In the Developer Portal, under **Bot**:
 - switch on the two [privileged intents](#privileged-gateway-intents);
 - switch off **Public Bot**, so that nobody else can add the bot to a server of theirs.
 
-Then invite the bot to your league's server with the [permissions](#required-permissions) below.
+Then, under **OAuth2 → URL Generator**, make an invitation with the [permissions](#required-permissions)
+below, and open it to add the bot to your league's server.
 
 ### 4. Start it
 
@@ -105,6 +106,12 @@ which begins with `/bot init`.
 
 ### Upgrading
 
+1. Read what is said below of the version you are moving to.
+2. Stop the bot, and [back it up](docs/how-to/configuring-the-core-bot.md#backing-up).
+3. Fetch the new version: `git fetch --tags`, then `git checkout` with its tag.
+4. With the virtualenv active, run `pip install -r requirements.txt` and `pip install -e .` again.
+5. Start the bot.
+
 **Upgrading before v1.0.0.** Until `v1.0.0`, a release that changes the database's layout needs
 the database created anew: the league's records are lost, and no backup saved before that release
 can be restored. `v0.5.0` and `v0.5.1` are both such releases, and this will recur until `v1.0.0`
@@ -117,7 +124,7 @@ it, or the file `SCHEDULER_DB_PATH` names).
 not refuse a `v0.5.0` database: it starts without a warning, and the first results table it goes to
 post stops the change queue.
 
-**Upgrading to v0.5.0.** The bot became an installed package in v0.5.0. After updating to it, run
+**Upgrading to v0.5.0.** The bot refuses to start on a database from `v0.4.0` or earlier. It also became an installed package in v0.5.0. After updating to it, run
 `pip install -e .` once in the virtualenv, and start the bot with `python -m leaguebot` rather
 than `python src/bot.py`, changing a service's start command to match. Timed work saved by an
 earlier version cannot be carried over, because each job names the code it runs by where that code
@@ -139,9 +146,10 @@ Invite the bot with the scopes `bot` and `applications.commands`, and these perm
 | **Attach Files** | Posting pictures |
 | **Manage Channels** | Creating and deleting signup, submission and amendment channels, and setting who sees the signup channel and the hub |
 | **Manage Messages** | Deleting several messages at once, clearing its own old posts, and clearing answers and messages in the channels it creates |
+| **Add Reactions** | Marking a typed answer or a pasted result ⏳ while it waits its turn |
 | **Read Message History** | Finding its own posts again, to replace or delete them |
 | **Manage Roles** | Giving and taking back the driver, division and team roles. The bot's own role must stand above them in the server's list |
-| **Mention @everyone, @here, and All Roles** | Pinging your division, manager and base roles, where a role does not let anyone mention it. The bot never pings everyone |
+| **Mention @everyone, @here, and All Roles** | Pinging your division, manager, league admin and base roles, where a role does not let anyone mention it. The bot never pings everyone |
 
 A channel's own settings can take a permission away. The guides say what each channel needs, and the bot
 refuses a channel where it lacks something, naming it.
@@ -150,10 +158,12 @@ refuses a channel where it lacks something, naming it.
 
 Both are switched on in the Developer Portal, under **Bot → Privileged Gateway Intents**:
 
-| Intent | Without it |
+| Intent | What the bot uses it for |
 |---|---|
-| **Server Members Intent** | The bot cannot give or take back any role, or notice a driver leaving |
-| **Message Content Intent** | The bot cannot read the answers drivers type as they sign up, or the results you paste |
+| **Server Members Intent** | Giving and taking back roles, and noticing a driver leaving |
+| **Message Content Intent** | Reading the answers drivers type as they sign up, and the results you paste |
+
+The bot does not start unless both are on.
 
 ## Licence
 
