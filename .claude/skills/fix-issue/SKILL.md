@@ -132,10 +132,10 @@ On the light path:
 
 **A plan may split between the two paths.** Where only some commit points apply a decided rule, the
 plan marks them, and the user may choose at Gate 1 to build those by hand, with one independent
-review as on the light path, and the rest through the workflow. Name them in `handBuilt` on every stage: the build
-treats them as done rather than missing, and its reviewers leave their commits to that review.
-Where they depend on nothing the workflow builds, build them first, and record `base` after them;
-otherwise build them after Gate 3, before close-out.
+review as on the light path, and the rest through the workflow. Name them in `handBuilt` on every
+stage: the build treats them as done rather than missing, and its reviewers leave their commits to
+that review. Where they depend on nothing the workflow builds, build them first, and record `base`
+after them; otherwise build them after Gate 3, before close-out.
 
 Where the user declines the light path at Gate 1, the plan has not been checked: run the check
 below, and hold Gate 1 again on the plan it returns. Where the build shows the change is not

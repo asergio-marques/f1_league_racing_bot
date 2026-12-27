@@ -185,9 +185,9 @@ When the maintainer says a step is done:
   to the maintainer only where it fails or needs their eye.
 - Where something does not match, read `src/` to decide which is wrong. Under `CLAUDE.md`, `src/`
   wins over an end-to-end spec: one quoting out-of-date wording needs correcting. It does not win over
-  a rule of the specifications in `docs/wip-specs/`: a bot breaking one is a defect, already known
-  where an open issue is about that rule. A fault on Discord's side (permissions, rate limits, an outage) is not a bot
-  failure. A known defect met again is reported as "already #N", not investigated afresh.
+  a rule of the specifications in `docs/wip-specs/`, nor the rule over it: where the bot is at odds
+  with one, `CLAUDE.md`, "Specification rules", says how that is settled. A fault on Discord's side
+  (permissions, rate limits, an outage) is not a bot failure. A known defect met again is reported as "already #N", not investigated afresh.
 - Update the report.
 
 **A step that makes the maintainer reload Discord.** Where a step's reply tells the maintainer to
