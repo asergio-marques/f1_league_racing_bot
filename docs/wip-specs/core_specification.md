@@ -58,6 +58,39 @@
 - [COR-SRV-024] Beside what each channel asks, the bot needs these permissions of the server itself: Manage Channels, to create and delete the private channels it opens; Manage Roles, to give and take the roles of drivers; and Read Message History and Manage Messages, to find and delete its own posts.
 - [COR-SRV-025] Only Manage Roles is checked beforehand, where a role the bot is to grant is set. For want of any other, the work that needs it stops when it is reached, as [COR-QUE-030] has it.
 
+## Who may do what
+- [COR-WHO-001] A driver shall need no role, save the league's base role to sign up, and no command. A driver reaches the bot through the buttons it posts and through the channels it opens for them.
+- [COR-WHO-002] Two tiers of authority shall govern the commands, and every command shall sit in one of them and no other:
+  - [COR-WHO-003] A **league admin** shall hold the league admin role; and
+  - [COR-WHO-004] a **league manager** shall hold the manager role.
+- [COR-WHO-005] The league admin role shall carry the league manager's tier within it. A member holding it shall command the bot without also holding the manager role.
+- [COR-WHO-006] Both tiers shall be roles the league configures, and a permission of the server shall be a route to neither,
+  - [COR-WHO-007] save for the five commands of [COR-SRV-008].
+- [COR-WHO-008] A server holding no league admin role shall refuse every league admin command, naming the command that sets the role. It shall not fall back to the administrator permission.
+
+### What each tier does
+- [COR-WHO-009] A league admin governs what the bot is upon the server, and does everything that may undo a league entire:
+  - [COR-WHO-010] establishing the bot, repairing its four settings and packing it for another server;
+  - [COR-WHO-011] switching a module on or off;
+  - [COR-WHO-012] every command of test mode, save the test mode forms of "driver" and "signup", which keep the member forms' tiers, "signup start" excepted;
+  - [COR-WHO-013] whatever destroys what a league is built from and that nothing puts back: deleting or cancelling a division, a round or a season; completing or aborting a season; removing a team; sacking a driver; amending the results of a round already final; approving an amendment of a season's points; and deleting a points configuration; and
+  - [COR-WHO-014] arming the timed work of every round of a season again at once, being a sweep of the whole season.
+- [COR-WHO-015] A league manager runs the league: its seasons, divisions, rounds, teams, drivers and seats; the configuration of every module and the templates and artwork it draws from; the channels each division posts to; and the results, standings, verdicts, check-ins and signups that follow.
+  - [COR-WHO-016] What another command undoes is a league manager's: closing a signup window, unassigning a driver, rejecting a driver, discarding an amendment not yet approved.
+  - [COR-WHO-017] So are moving a driver, and releasing one from a division though no command puts that back.
+- [COR-WHO-018] Where no specification states a tier, the command is a league manager's.
+- [COR-WHO-019] "bot factory-reset" alone shall stand outside both tiers. It shall be the server owner's and nobody else's, whatever roles or permissions they hold.
+
+### Where a command is given
+- [COR-WHO-021] A command shall be given in the interaction channel, save the five of [COR-SRV-007] and "bot factory-reset", which run from any channel.
+- [COR-WHO-022] One given in any other channel shall be refused, the member alone seeing it.
+
+### Buttons
+- [COR-WHO-031] A tier shall govern the action and not the command alone. A button that offers an action shall ask the tier that action belongs to, which may be higher than that of the command that posted it.
+- [COR-WHO-032] A button the bot offers a driver in their own channel shall ask no role, and shall answer that driver alone. The buttons offered there to a league manager ask the manager's tier.
+- [COR-WHO-033] A button of the hub's panel shall ask nothing. Whoever can see the hub may press it.
+- [COR-WHO-034] A channel the bot opens to the manager role shall be opened to the league admin role on the same terms.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
