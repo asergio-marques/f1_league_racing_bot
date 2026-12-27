@@ -410,3 +410,48 @@ async def test_a_long_closing_notice_left_part_posted_is_removed_before_it_is_po
     assert await stopped_job(league.db_path, KEVIN_LANE) is None
     standing = [m.content for m in held.messages.values() if "Item" in m.content]
     assert "\n".join(standing) == notice
+
+
+async def test_a_long_closing_notice_posted_but_not_recorded_stands_once_after_a_retry(tmp_path):
+    """Kevin's signup has ended with a notice too long for one message. The notice is posted in
+    several messages, saving that it was posted fails once, as a fault of the database would, and
+    the closing stops at `signup_notice`. Retried, the messages of the first try are deleted before
+    the notice is posted again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.framework.models.change import ChangeOrigin
+
+    league = await _league(tmp_path)
+    held = league.channel(KEVIN_CHANNEL)
+    notice = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    queue = league.bot.change_queue
+    change_type = queue._type(CLOSING_KIND)
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "signup_notice": dataclasses.replace(
+            change_type.steps["signup_notice"], record=_record_fails_once,
+        ),
+    }))
+
+    await queue.ask(
+        CLOSING_KIND,
+        {"user_id": str(SIGNING_UP), "channel_id": KEVIN_CHANNEL, "notice": notice},
+        what="closing Kevin's signup", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path, KEVIN_LANE))["name"] == "signup_notice"
+    assert len([m for m in held.messages.values() if "Item" in m.content]) > 1
+
+    await retry_job(league.bot, lane=KEVIN_LANE)
+
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
+    standing = [m.content for m in held.messages.values() if "Item" in m.content]
+    assert "\n".join(standing) == notice

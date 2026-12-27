@@ -178,8 +178,9 @@ def channel_refused(actor_id: int | None, season_number: Any, reply: str) -> str
 
 async def tell_channel(
     bot: Any, channel_id: int, text: str, actor_id: int | None, kept: dict[str, Any] | None
-) -> None:
-    """Post *text* in the review's channel, read from the league's server as the job runs.
+) -> list[int]:
+    """Post *text* in the review's channel, read from the league's server as the job runs, and
+    give the ids of the messages posted, for the calling job to keep in `new`.
 
     The line names the member *actor_id*, and may notify them alone: no role, no other member
     (a refusal reason can quote one), and not @everyone.
@@ -202,7 +203,7 @@ async def tell_channel(
         if actor_id is not None
         else discord.AllowedMentions.none()
     )
-    await send_notice(channel, text, mentions=mentioned)
+    return [each.id for each in await send_notice(channel, text, mentions=mentioned)]
 
 
 def ungranted_line(user_ids: list[str], *, driver_role: bool = False) -> str:
@@ -638,10 +639,9 @@ def season_approval_change(
             text = channel_refused(ctx.actor_id, number, str(refused))
         else:
             text = channel_not_approved(ctx.actor_id, number)
-        await tell_channel(
-            ctx.bot, int(ctx.payload["channel_id"]), text, ctx.actor_id, ctx.kept
-        )
-        return StepResult(result={"told": True})
+        channel_id = int(ctx.payload["channel_id"])
+        message_ids = await tell_channel(ctx.bot, channel_id, text, ctx.actor_id, ctx.kept)
+        return StepResult(result={"told": True, "new": message_ids, "channel_id": channel_id})
 
     async def reply_lost(ctx: StepContext) -> bool:
         return not ctx.reply_updatable
@@ -815,11 +815,11 @@ def season_approval_tell_change() -> ChangeType:
         return Verdict.go()
 
     async def tell(ctx: StepContext) -> StepResult:
-        await tell_channel(
-            ctx.bot, int(ctx.payload["channel_id"]), str(ctx.payload["text"]), ctx.actor_id,
-            ctx.kept,
+        channel_id = int(ctx.payload["channel_id"])
+        message_ids = await tell_channel(
+            ctx.bot, channel_id, str(ctx.payload["text"]), ctx.actor_id, ctx.kept,
         )
-        return StepResult(result={"told": True})
+        return StepResult(result={"told": True, "new": message_ids, "channel_id": channel_id})
 
     async def describe(ctx: StepContext) -> str:
         return (

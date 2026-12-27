@@ -356,11 +356,11 @@ def closing_steps(
         )
         # The notice quotes a manager's reason, so it can run to several messages [ARC-PST-022].
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        await post(
+        message_ids = await post(
             channel, str(ctx.step_payload["notice"]), mentions=mentions,
             refused=f"the closing notice could not be posted in channel {channel.id}",
         )
-        return StepResult(result={})
+        return StepResult(result={"new": message_ids, "channel_id": channel.id})
 
     def _hold(ctx: StepContext, channel: discord.TextChannel | None) -> dict[str, Any]:
         """A season's end's closing: the driver's timers away, the channel's deletion armed. Gives

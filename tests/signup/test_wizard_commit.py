@@ -478,6 +478,50 @@ async def test_a_divided_panel_retried_posts_its_earlier_parts_once(tmp_path):
     assert sum("T" * 1900 in part for part in parts) == 1
 
 
+async def test_a_divided_panel_posted_but_not_recorded_stands_once_after_a_retry(tmp_path):
+    """Kevin's review panel runs to two or more messages. It is posted whole, saving that it was
+    posted fails once, as a fault of the database would, and the queue stops at `post_panel` on his
+    channel's lane. Retried, the messages of the first try are deleted before the panel is posted
+    again, so his channel holds it once."""
+    import dataclasses
+
+    league = await _league(tmp_path, draft=LONGEST_DRAFT)
+    lane = f"channel:{KEVIN_CHANNEL}"
+    kevin = league.channel(KEVIN_CHANNEL)
+    kevin.fail_when = lambda content, _kwargs: len(content) > DISCORD_LIMIT
+    queue = league.bot.change_queue
+    change_type = queue._type("signup.panel")
+    record = change_type.steps["post_panel"].record
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+        await record(db, ctx, result)
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "post_panel": dataclasses.replace(
+            change_type.steps["post_panel"], record=_record_fails_once,
+        ),
+    }))
+
+    await _type(league, "See you there")
+    await run_queue(league.bot)
+    stopped = await stopped_job(league.db_path, lane)
+    assert stopped is not None and stopped["name"] == "post_panel"
+
+    await retry_job(league.bot, lane=lane)
+
+    assert await stopped_job(league.db_path) is None
+    heads = [message for message in kevin.messages.values()
+             if message.content.startswith("**📋 Signup Review**")]
+    assert len(heads) == 1, "the panel's first part stands twice"
+    assert sum("P" * 1900 in message.content for message in kevin.messages.values()) == 1
+    assert len(_admin_panels(kevin)) == 1
+
+
 #: The line the ending writes in the log channel, naming Kevin and his gone channel.
 CHANNEL_GONE_LINE = (
     f"`Kevin` (`<@{SIGNING_UP}>`) | Signup | Ended\n  channel: <#{KEVIN_CHANNEL}>\n  Their signup "

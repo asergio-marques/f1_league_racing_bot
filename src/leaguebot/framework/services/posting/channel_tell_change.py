@@ -10,6 +10,7 @@ repeatable: two requests for the same line are two lines.
 Where one of them fails, those already sent are taken down and the next try posts the whole line;
 one Discord would not delete is kept on the job, and that try removes it first
 (`standing_posts.remove_kept`) [ARC-PST-022]. Pinned by `test_a_long_tell_is_posted_in_parts`.
+Every message posted is kept on the job too, for a line posted and then not saved as done.
 
 The mid-season confirmation uses it, to tell the review's channel that the placements were not
 confirmed.
@@ -56,8 +57,10 @@ async def _tell(ctx: StepContext) -> StepResult:
         if mention is not None
         else discord.AllowedMentions.none()
     )
-    await send_notice(channel, str(ctx.payload["text"]), mentions=allowed)
-    return StepResult(result={"told": True})
+    sent = await send_notice(channel, str(ctx.payload["text"]), mentions=allowed)
+    return StepResult(
+        result={"told": True, "new": [each.id for each in sent], "channel_id": channel_id}
+    )
 
 
 async def _describe(ctx: StepContext) -> str:

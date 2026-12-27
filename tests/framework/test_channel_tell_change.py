@@ -218,3 +218,39 @@ async def test_a_long_tell_is_posted_in_parts(env, failure, undeletable):
     assert all(len(part) <= 2000 for part in env.channel.sent)
     assert await stopped_job(env.db_path) is None
     assert _states(await change_rows(env.db_path)) == ["DONE"]
+
+
+async def test_a_discarded_long_tell_posted_but_not_recorded_has_each_message_named(env):
+    """A line too long for one message is told in channel 707 and posted as three messages, and
+    saving that it was posted fails, as a fault of the database would: the queue stops at the tell.
+    A league admin discards it: the log channel's line links all three messages, for deletion by
+    hand."""
+    import dataclasses
+
+    from leaguebot.framework.models.change import ChangeOrigin
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    change_type = channel_tell_change()
+
+    async def _record_fails(db: Any, ctx: Any, result: Any) -> None:
+        raise RuntimeError("disk I/O error")
+
+    attach_queue(env.bot, env.db_path, now=env.clock, types=(dataclasses.replace(
+        change_type,
+        steps={"tell": dataclasses.replace(change_type.steps["tell"], record=_record_fails)},
+    ),))
+    await env.bot.change_queue.ask(
+        "channel.tell", {"channel_id": CHANNEL, "text": LONG},
+        what="telling the review's channel", origin=ChangeOrigin.BOT,
+    )
+    await run_queue(env.bot)
+
+    posted = [message.id for message in env.channel.posted]
+    assert len(posted) == 3
+    assert (await stopped_job(env.db_path))["name"] == "tell"
+
+    await discard_job(env.bot)
+
+    [said] = [line for line in env.bot.log_channel.sent if "| Discard job #" in line]
+    for message_id in posted:
+        assert f"/{CHANNEL}/{message_id}" in said

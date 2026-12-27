@@ -398,10 +398,9 @@ def mid_season_confirm_change(
             text = channel_refused(ctx.actor_id, number, str(refused))
         else:
             text = channel_not_confirmed(ctx.actor_id, number)
-        await tell_channel(
-            ctx.bot, int(ctx.payload["channel_id"]), text, ctx.actor_id, ctx.kept
-        )
-        return StepResult(result={"told": True})
+        channel_id = int(ctx.payload["channel_id"])
+        message_ids = await tell_channel(ctx.bot, channel_id, text, ctx.actor_id, ctx.kept)
+        return StepResult(result={"told": True, "new": message_ids, "channel_id": channel_id})
 
     async def reply_lost(ctx: StepContext) -> bool:
         return not ctx.reply_updatable

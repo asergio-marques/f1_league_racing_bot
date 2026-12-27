@@ -946,11 +946,11 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 config=config, drivers=drivers(), fake=fake, slots=snapshot.slots,
             )
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        await post(
+        message_ids = await post(
             channel, text, view=view, mentions=discord.AllowedMentions.none(),
             refused=f"the next question could not be posted in channel {channel.id}",
         )
-        return StepResult(result={})
+        return StepResult(result={"new": message_ids, "channel_id": channel.id})
 
     async def describe_judge(_ctx: StepContext) -> str:
         return "reading a signup answer"
@@ -1190,11 +1190,11 @@ def submit_change(
 async def post_review_panel(
     channel: discord.TextChannel, user_id: str, *, signup: "SignupModuleService", db_path: str,
     drivers: "DriverService", view: Callable[[], discord.ui.View],
-) -> int | None:
-    """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
-    message, the one carrying the buttons, or None where there was no signup to post. The panel runs
-    as long as the driver's answers do, so it is posted as several messages where it is too long for
-    one, the Approve / Request Changes / Reject buttons *view* gives on the last (#459,
+) -> list[int] | None:
+    """Post the review panel of *user_id*'s signup in *channel*, and give the ids of its messages,
+    in order, the last the one carrying the buttons, or None where there was no signup to post. The
+    panel runs as long as the driver's answers do, so it is posted as several messages where it is
+    too long for one, the Approve / Request Changes / Reject buttons *view* gives on the last (#459,
     [ARC-PST-020]). Raises `StepFailedOnDiscord` where Discord refuses one, those already sent
     being taken down, and any Discord would not delete noted on the failure for the job to keep, so
     that its next try removes them before it posts the panel again [ARC-PST-022].
@@ -1392,14 +1392,16 @@ def panel_change(
             taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
             who = await mention_or_name(ctx.db_path, user_id)
             earlier = _earlier_review_lines(ctx.named, who, channel.id, taken)
-        panel_message_id = await post_review_panel(
+        message_ids = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),
         )
-        posted = panel_message_id is not None
+        posted = message_ids is not None
         lines = () if lapse is None else (correction_lapse_line(lapse, panel=posted),)
         return StepResult(
-            result={"panel_message_id": panel_message_id} if posted else {"no_record": True},
+            result={
+                "panel_message_id": message_ids[-1], "new": message_ids, "channel_id": channel.id,
+            } if message_ids is not None else {"no_record": True},
             lines=earlier + lines,
         )
 

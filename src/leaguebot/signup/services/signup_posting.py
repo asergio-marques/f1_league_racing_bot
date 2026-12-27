@@ -50,12 +50,13 @@ __all__ = [
 async def post(
     channel: discord.TextChannel, text: str, *, mentions: discord.AllowedMentions,
     refused: str, view: discord.ui.View | None = None,
-) -> int:
+) -> list[int]:
     """Send *text*, with *view* where given, to the driver's signup *channel*, notifying only what
-    *mentions* allows, and give the id of the message posted. Raises `StepFailedOnDiscord` with
-    *refused* where Discord refuses it."""
+    *mentions* allows, and give the ids of the messages posted, in order, *view* on the last.
+    A job that may post several keeps them all [ARC-PST-021]. Raises `StepFailedOnDiscord` with
+    *refused* where Discord refuses one."""
     try:
-        return (await post_in_owned_channel(channel, text, mentions=mentions, view=view))[-1]
+        return await post_in_owned_channel(channel, text, mentions=mentions, view=view)
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 

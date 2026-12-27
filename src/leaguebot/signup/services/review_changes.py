@@ -670,7 +670,8 @@ def choices_change(
             else member.mention if member is not None else f"<@{user_id}>"
         )
         fields = await _fields_asked(signup(), user_id)
-        message_id = await post(
+        # The correction choices name one member and one manager, so they are one message.
+        [message_id] = await post(
             found,
             f"{mention} **{as_written(ctx.step_payload['actor_name'])}** has requested a "
             "correction.\n"
@@ -1060,7 +1061,7 @@ def recollect_change(
         async with get_connection(ctx.db_path) as db:
             track_map = await track_service.get_track_name_map(db)
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        await post(
+        message_ids = await post(
             channel,
             f"{mention} Please re-submit your **{str(pl['parameter']).replace('_', ' ')}**:"
             f"{reason_line}\n"
@@ -1078,7 +1079,7 @@ def recollect_change(
             ),
             refused=f"the prompt to re-submit could not be posted in channel {channel.id}",
         )
-        return StepResult(result={})
+        return StepResult(result={"new": message_ids, "channel_id": channel.id})
 
     async def describe_post(ctx: StepContext) -> str:
         return f"asking for an answer again in <#{ctx.step_payload['channel_id']}>"
