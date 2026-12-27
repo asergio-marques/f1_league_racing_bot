@@ -489,6 +489,37 @@ def test_the_winner_s_time_is_asked_of_position_1_wherever_it_is_pasted():
     assert _are_exactly(_mistakes(lines), "Row 2: 1st-place Total Time must be an absolute time")
 
 
+def _second_place_on(total_time: str) -> list[str]:
+    """`_SOUND_RACE`, won in 1:30:00.000, with *total_time* given to second place."""
+    return [_SOUND_RACE[1], f"2, <@200>, T600, {total_time}, 1:26.000, N/A", _SOUND_RACE[3]]
+
+
+@pytest.mark.parametrize("total_time", ["5.321", "1:29:59.999"], ids=["gap-without-plus", "by-1ms"])
+def test_a_total_time_faster_than_the_winner_s_is_refused(total_time):
+    """Second place has a gap typed without its "+", which reads as a total time of five seconds,
+    or a full time one millisecond under the winner's. It is the one mistake given, quoting both
+    times, and says how a gap is written [RES-PAS-024, RES-PAS-044] (#1027)."""
+    found = _mistakes(_second_place_on(total_time))
+
+    assert _are_exactly(found, "Row 2: driver <@200> has a Total Time of")
+    assert f"`{total_time}`, faster than the winner's `1:30:00.000`" in found[0]
+    assert f"as in `+{total_time}`" in found[0]
+
+
+@pytest.mark.parametrize("total_time", ["1:30:00.000", "1:30:00.001"], ids=["equal", "slower"])
+def test_a_total_time_no_faster_than_the_winner_s_is_accepted(total_time):
+    """Second place has the winner's own time, or one a millisecond slower: neither is faster."""
+    assert _mistakes(_second_place_on(total_time)) == []
+
+
+def test_a_time_faster_than_the_winner_s_is_given_beside_an_unreadable_line():
+    """Third place's line is short of a field and second place's gap has no "+". Both mistakes are
+    given, the winner's line being read [RES-PAS-059]."""
+    lines = [*_second_place_on("5.321")[:2], "3, <@300>, T700, +7.000, 1:27.000"]
+
+    assert _are_exactly(_mistakes(lines), "Row 3: Expected 6", "faster than the winner's")
+
+
 # ---------------------------------------------------------------------------
 # A gap under ten seconds, one digit before the dot, is a time
 # ---------------------------------------------------------------------------

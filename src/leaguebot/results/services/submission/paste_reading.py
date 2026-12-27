@@ -427,7 +427,7 @@ def validate_submission_block(
     read and the positions are sound, being read from them.
 
     Checks: field formats; sequential positions from 1; lines in the order of their positions,
-    from 1st to last; drivers in the round's lineup; valid
+    from 1st to last; no total time faster than the winner's; drivers in the round's lineup; valid
     team roles; each driver entered under the team they held (reserves may sub for any team);
     max 2 drivers per team per session, a driver listed twice counting once; and, where
     *other_active_assignments* is given, that no driver disagrees with another ACTIVE session of
@@ -606,6 +606,20 @@ def validate_submission_block(
             errors.append(
                 f"Team {_team(team)} has {len(drivers)} drivers submitted — maximum is 2."
             )
+
+    # No total time may be faster than the winner's [RES-PAS-044]. It waits for nothing but the
+    # winner's own line: where none can be read, or two claim 1st, there is no time to compare with.
+    winners = [row for row in race_rows if row.position == 1]
+    winner_ms = parse_time(winners[0].total_time) if len(winners) == 1 else None
+    if winner_ms is not None:
+        for row in race_rows:
+            total_ms = parse_time(row.total_time)
+            if total_ms is not None and total_ms < winner_ms:
+                errors.append(
+                    f"Row {row.position}: driver <@{row.driver_user_id}> has a Total Time of "
+                    f"`{row.total_time}`, faster than the winner's `{winners[0].total_time}`. "
+                    f"A gap to the winner is written with a `+`, as in `+{row.total_time}`."
+                )
 
     # Race ordering: positions must respect time-type hierarchy.
     # Lead-lap times (abs/delta) → lapped drivers (lap gap) → non-finishers (DNS/DNF/DSQ).
