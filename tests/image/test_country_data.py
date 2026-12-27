@@ -51,7 +51,7 @@ def seeded_track_countries() -> set[str]:
 # Totality
 # --------------------------------------------------------------------------
 
-def test_v1_every_canonical_nationality_has_a_country():
+def test_every_canonical_nationality_has_a_country():
     """A nationality with no country is a defect of the module.
 
     It must be caught here and never by a fallback drawn at generation, which
@@ -62,7 +62,7 @@ def test_v1_every_canonical_nationality_has_a_country():
     assert not missing, f"nationalities with no country: {sorted(missing)}"
 
 
-def test_v1_map_introduces_no_nationality_of_its_own():
+def test_map_introduces_no_nationality_of_its_own():
     extra = set(NATIONALITY_COUNTRIES) - set(NATIONALITY_LOOKUP.values())
     assert not extra, f"countries mapped for unknown nationalities: {sorted(extra)}"
 
@@ -71,7 +71,7 @@ def test_v1_map_introduces_no_nationality_of_its_own():
 # Consistency with the nationality vocabulary
 # --------------------------------------------------------------------------
 
-def test_v2_every_country_is_a_known_nationality_key():
+def test_every_country_is_a_known_nationality_key():
     """Keeps the two vocabularies from drifting apart.
 
     ``Other`` is excepted: it is not a country, and is carried through unchanged.
@@ -85,7 +85,7 @@ def test_v2_every_country_is_a_known_nationality_key():
     assert not unknown, f"countries unknown to NATIONALITY_LOOKUP: {unknown}"
 
 
-def test_v2_other_is_carried_through_and_is_not_a_country():
+def test_other_is_carried_through_and_is_not_a_country():
     assert NATIONALITY_COUNTRIES[NATIONALITY_OTHER] == NATIONALITY_OTHER
     assert normalise(NATIONALITY_COUNTRIES[NATIONALITY_OTHER]) == "other"
 
@@ -94,7 +94,7 @@ def test_v2_other_is_carried_through_and_is_not_a_country():
 # Track coverage -- one country, one file
 # --------------------------------------------------------------------------
 
-def test_v3_every_seeded_track_country_is_reachable_from_the_map():
+def test_every_seeded_track_country_is_reachable_from_the_map():
     """Every country the track registry holds must be one a driver could hold too.
 
     A seeded circuit whose country no nationality yields means the round and the
@@ -121,7 +121,7 @@ def test_v3_every_seeded_track_country_is_reachable_from_the_map():
         ("Brazilian", "Brazil"),
     ],
 )
-def test_v3_seed_spellings_are_the_ones_the_map_yields(nationality, country):
+def test_seed_spellings_are_the_ones_the_map_yields(nationality, country):
     """The spellings are the seed's, not the shorter conversational forms.
 
     ``United Kingdom`` and ``United States of America`` are what the schema seeds into
@@ -136,7 +136,7 @@ def test_v3_seed_spellings_are_the_ones_the_map_yields(nationality, country):
 # Slug stability
 # --------------------------------------------------------------------------
 
-def test_v4_one_country_yields_one_slug_whichever_path_asked():
+def test_one_country_yields_one_slug_whichever_path_asked():
     """The driver path and the round path must produce the same filename."""
     for country in seeded_track_countries() & set(NATIONALITY_COUNTRIES.values()):
         from_round = normalise(country)
@@ -151,14 +151,14 @@ def test_v4_one_country_yields_one_slug_whichever_path_asked():
         )
 
 
-def test_v4_slugs_are_non_empty_and_stable():
+def test_slugs_are_non_empty_and_stable():
     for nationality, country in NATIONALITY_COUNTRIES.items():
         slug = normalise(country)
         assert slug, f"{nationality!r} -> {country!r} normalises to nothing"
         assert normalise(slug) == slug, f"{slug!r} is not normalisation-stable"
 
 
-def test_v4_circuits_sharing_a_country_share_one_slug():
+def test_circuits_sharing_a_country_share_one_slug():
     """Miami, Las Vegas and the Circuit of the Americas draw one file.
 
     Intended and ruled explicitly; asserted so it is not "fixed" later.
