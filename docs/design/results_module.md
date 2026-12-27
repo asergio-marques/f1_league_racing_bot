@@ -566,7 +566,7 @@ A round's submission and review can be worked only in its channel, so a deleted 
 (`channel_replacement`'s docstring), asked from three places: the cog hearing the deletion, a
 restart finding the channel gone, and an opening finding it gone with no deletion heard
 [RES-REV-024]. Gone is the channel's absence from a cached server that is available
-(`channel_gone`): a channel that stands and cannot be posted in stops the queue for Retry, and a
+(`channel_gone`): a channel that stands and cannot be posted in stops an opening for Retry, and a
 server missing from the cache, or marked unavailable, says nothing.
 
 - **What is owed is judged as the change runs, not as it is asked**, since an approval, a swap or a
