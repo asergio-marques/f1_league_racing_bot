@@ -908,6 +908,31 @@
   - [COR-ARC-008] No command shows them yet.
 - [COR-ARC-009] A driver the pass deletes leaves no placement and no history entry.
 
+## Divisions
+- [COR-DIV-001] A division shall stand in one of four states: setup until its season's placements are first confirmed; active once they are; finished once every one of its rounds is finished; and cancelled where it was called off.
+- [COR-DIV-004] Divisions shall be shown by ascending tier, tier 1 being the highest.
+- [COR-DIV-005] A division shall be named by its name in what the bot shows. A command matches it whatever its capitals.
+  - [COR-DIV-006] The "driver" commands and "team lineup" take its tier as well,
+
+### Building them
+- [COR-DIV-008] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
+- [COR-DIV-009] "division add" shall create one, taking a name, a role and a tier.
+- [COR-DIV-010] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
+- [COR-DIV-011] Its tier shall be 1 or more, and unique within its season. The tiers may stand with gaps while the season is built, and shall have none when its placements are first confirmed [COR-CNF-008].
+- [COR-DIV-013] "division duplicate" shall create one from another, taking a new name, role and tier, and an offset in days and hours, either of which may be negative. Every round of the source shall be copied with its moment shifted by the offset, and the copies numbered afresh.
+  - [COR-DIV-014] A copy with a round in the past shall warn of it and not be refused.
+  - [COR-DIV-015] It shall inherit none of the source's channels,
+- [COR-DIV-017] "division rename" shall change its name, and "division amend" any of its name, tier and role, one at least.
+- [COR-DIV-019] "division delete" shall remove one with its rounds, sessions, teams and seats. It shall be refused while a driver is placed in it, until every one has been unassigned.
+
+### Its role
+- [COR-DIV-021] Every division shall carry a role, held by its drivers.
+- [COR-DIV-022] The bot shall mention it and notify its holders in these posts and in no other:
+  - [COR-DIV-023] a forecast of Phases 1 to 3, save as [WTH-AMD-012] has it;
+  - [COR-DIV-024] the check-in call;
+  - [COR-DIV-025] attendance's notice of a division or a season cancelled [ATT-CAN-004]; and
+  - [COR-DIV-026] weather's notice that an amended round's forecasts no longer stand.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
