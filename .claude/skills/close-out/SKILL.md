@@ -133,9 +133,8 @@ league-facing guide changed.
 ## Then check
 
 1. **Does the constitution still agree?** If the change altered a *governance* rule — one
-   the constitution states — it must be amended too, via `/speckit-constitution`. Do not
-   edit `.specify/memory/constitution.md` by hand; it carries a version bump and a sync
-   impact report.
+   the constitution states — `docs/constitution.md` must be amended too, on the user's
+   decision and in the same pull request, which says why.
 2. **Does the README still introduce the bot truly?** Only where the change touched what the bot needs,
    its installation or upgrade, its modules or its permissions.
 3. **Did the change alter the shape of a module?** A new service, a table, a different place
