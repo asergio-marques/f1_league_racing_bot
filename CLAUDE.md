@@ -85,19 +85,6 @@ decides a rule.
   none, and a citation of one that does not exist or is withdrawn. It cannot see a withdrawn number
   used again.
 
-## Spec-kit task generation
-
-`/speckit-tasks` must never write a task or subtask that requires a live Discord bot — no
-"run the bot and invoke the command", no posting to a real channel, no manual check against a
-running server. That is full system testing: it happens by hand, after implementation, and is
-out of scope for the task list. Verification tasks it does write are automated ones that run
-under `pytest`.
-
-Test coverage is **not** optional here, whatever the stock spec-kit template says. Every
-implementation task must carry the unit test that covers it — named in the task itself or as
-its own task the implementation task depends on — and no story may park its coverage in a
-later polish phase.
-
 ## Working conventions
 
 - **British English** throughout, in prose and in identifiers alike (`colour`, `normalise`).
