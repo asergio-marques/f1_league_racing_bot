@@ -2904,9 +2904,6 @@ async def test_in_hand_on_is_true_only_for_a_queued_or_running_change_of_the_kin
         await db.rollback()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1023: a save cannot read the payloads in hand on its own connection"
-)
 async def test_unfinished_on_gives_the_payloads_in_hand_as_the_caller_s_transaction_has_them(
     tmp_path,
 ):

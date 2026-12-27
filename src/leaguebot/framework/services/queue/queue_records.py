@@ -75,18 +75,27 @@ async def unfinished(
     A change done, refused, dropped or discarded is not in hand and is not given. Read on a
     connection of its own, so a check may call it while the queue is between jobs.
     """
+    async with get_connection(db_path) as db:
+        return await unfinished_on(db, kinds, excluding=excluding, before=before)
+
+
+async def unfinished_on(
+    db: aiosqlite.Connection, kinds: Collection[str], *, excluding: int | None = None,
+    before: int | None = None,
+) -> list[dict[str, Any]]:
+    """`unfinished`, read on *db*, the caller's connection and transaction, for a save that
+    decides by what is in hand."""
     kinds = list(kinds)
     if not kinds:
         return []
     marks = ", ".join("?" for _ in kinds)
-    async with get_connection(db_path) as db:
-        cursor = await db.execute(
-            f"SELECT payload FROM queued_changes WHERE kind IN ({marks}) "  # noqa: S608 — marks only
-            "AND state IN ('QUEUED', 'RUNNING') AND (? IS NULL OR id != ?) "
-            "AND (? IS NULL OR id < ?) ORDER BY id",
-            (*kinds, excluding, excluding, before, before),
-        )
-        return [json.loads(row["payload"]) for row in await cursor.fetchall()]
+    cursor = await db.execute(
+        f"SELECT payload FROM queued_changes WHERE kind IN ({marks}) "  # noqa: S608 — marks only
+        "AND state IN ('QUEUED', 'RUNNING') AND (? IS NULL OR id != ?) "
+        "AND (? IS NULL OR id < ?) ORDER BY id",
+        (*kinds, excluding, excluding, before, before),
+    )
+    return [json.loads(row["payload"]) for row in await cursor.fetchall()]
 
 
 async def ever_asked(db_path: str, kinds: Collection[str]) -> list[dict[str, Any]]:

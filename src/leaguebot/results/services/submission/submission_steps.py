@@ -21,6 +21,10 @@ queue saves and resumes them.
 - **`post_prompt_step()`** is an `ACT`: it posts the prompt asking for one session's results, with
   its format hint, in the dialogue's channel; a refusal stops the queue.
 
+**The request to replace a deleted submission channel** (`channel_replacement_request`) is built
+here, so that the replacement and the openings that find their channel gone, which the
+replacement itself imports, ask it alike.
+
 **Why a record is handed in.** Each dialogue keeps its channel in a row of its own
 (`round_submission_channels`, `round_amend_channels`), so the step cannot know which to write:
 the dialogue that plans the step says, and `core` keeps no table of a module's rows.
@@ -33,7 +37,13 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDiscord, StepKind, StepResult
+from leaguebot.framework.models.change import (
+    FollowOn,
+    GuildUnavailable,
+    StepFailedOnDiscord,
+    StepKind,
+    StepResult,
+)
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons import season_service
@@ -53,6 +63,9 @@ POST = "post"
 POST_PROMPT = "post_prompt"
 TAKE_DOWN_CHOICE = "take_down_choice"
 
+#: The change that replaces a round's submission channel deleted by hand (`channel_replacement`).
+REPLACE_CHANNEL_KIND = "results.submission.replace_channel"
+
 Record = Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]]
 
 
@@ -61,6 +74,22 @@ async def _guild(ctx: StepContext) -> discord.Guild:
     if guild is None:
         raise GuildUnavailable("the league's server is not in the cache")
     return guild
+
+
+def channel_replacement_request(
+    round_id: int, channel_id: int, *, round_number: int, division_name: str,
+) -> FollowOn:
+    """The request to replace *channel_id*, the deleted submission channel of *round_id*: its
+    payload and what the queue calls it. A save returns it as it is; `ask_channel_replacement`
+    asks it from outside one."""
+    return FollowOn(
+        REPLACE_CHANNEL_KIND,
+        {
+            "round_id": round_id, "channel_id": channel_id,
+            "round_number": round_number, "division_name": division_name,
+        },
+        f"replacing the deleted submission channel of round {round_number} ({division_name})",
+    )
 
 
 def session_prompt(session_type: SessionType, *, is_sprint: bool) -> str:
@@ -343,7 +372,9 @@ __all__ = [
     "CREATE_CHANNEL",
     "POST",
     "POST_PROMPT",
+    "REPLACE_CHANNEL_KIND",
     "TAKE_DOWN_CHOICE",
+    "channel_replacement_request",
     "create_channel_step",
     "drop_choices_on",
     "post_choice_step",

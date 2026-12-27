@@ -70,7 +70,9 @@ stands, after the old prompt, and the row cleared). ``old_prompt_ids`` and ``old
 name every part of a prompt or approval question posted in several messages (#722), in the order
 posted, the one carrying the buttons last; the ``_id`` names that part alone, and stands for the
 whole where a request names no parts. Each part is deleted by a job of its own, earlier parts first,
-and the row is cleared with the last.
+and the row is cleared with the last. ``cancelled_by_named``
+names who cancelled, for a request that is not that member's own: the one asked after a deleted
+channel was replaced (`channel_replacement`).
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -503,8 +505,9 @@ def _closing_lines(
     if open_lost or (returning == "cancelled" and prompt_lost):
         return ()
     if returning == "cancelled":
+        # The review a replaced channel asks again is the bot's: the cancel is still the member's.
         return (abandoned_line(
-            ctx.named, resubmission, lapsed=False,
+            ctx.payload.get("cancelled_by_named") or ctx.named, resubmission, lapsed=False,
             detail="The earlier results stand.\nPress 🔄 Resubmit Initial Results to start again.",
         ),)
     if returning == "failed":
@@ -556,7 +559,10 @@ async def _reopening(
         "division_name": payload.get("division_name"),
     }
     if carry_return:
-        for key in ("returning", "cancel_message_id", "started_by_named", "round_label"):
+        for key in (
+            "returning", "cancel_message_id", "started_by_named", "cancelled_by_named",
+            "round_label",
+        ):
             if payload.get(key) is not None:
                 again[key] = payload[key]
     if payload.get("mark") is not None:
@@ -603,6 +609,9 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "left_reposted": review_posting.not_done(ctx, reposted=True),
         "mark": payload.get("mark"),
     }
+    if payload.get("returning") == "cancelled":
+        # Who cancelled, for whatever writes the cancel's record in this prompt's place.
+        asked["cancelled_by_named"] = payload.get("cancelled_by_named") or ctx.named
     return StepResult(
         result={"closed": True},
         follow_ons=(FollowOn(

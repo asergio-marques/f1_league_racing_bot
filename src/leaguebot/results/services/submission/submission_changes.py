@@ -768,6 +768,19 @@ async def ask_submission_restart(
     )
 
 
+async def _round_has_submission(ctx: CheckContext) -> Verdict:
+    """Whether the round still has a submission row, whichever channel it names: a channel deleted
+    by hand is replaced while the round's ending waits, and the ending is due all the same."""
+    async with get_connection(ctx.db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT 1 FROM round_submission_channels WHERE round_id = ?",
+                (int(ctx.payload["round_id"]),),
+            )
+        ).fetchone()
+    return Verdict.go() if row is not None else Verdict.not_due("the round's submission is gone")
+
+
 async def _submission_standing(ctx: CheckContext) -> Verdict:
     async with get_connection(ctx.db_path) as db:
         row = await (
@@ -818,6 +831,9 @@ def submission_all_cancelled_change(
     the point it can end from, it writes and plans nothing. ``ask_close`` asks the closing of the
     channel of the round's lane in its own save either way. A discarded line leaves the others and
     the closing to go on.
+
+    The change is due while the round has a submission row, and ``ask_close`` closes the channel
+    that row names: a channel deleted by hand while the change waited has been replaced.
     """
 
     async def end_round(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -925,7 +941,14 @@ def submission_all_cancelled_change(
 
     async def ask_close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.payload
-        asked = {"round_id": int(payload["round_id"]), "channel_id": int(payload["channel_id"])}
+        round_id = int(payload["round_id"])
+        row = await (
+            await db.execute(
+                "SELECT channel_id FROM round_submission_channels WHERE round_id = ?", (round_id,),
+            )
+        ).fetchone()
+        channel_id = payload["channel_id"] if row is None else row["channel_id"]
+        asked = {"round_id": round_id, "channel_id": int(channel_id)}
         return StepResult(
             result={"asked": True},
             follow_ons=(FollowOn(
@@ -995,7 +1018,7 @@ def submission_all_cancelled_change(
         opening=(),
         plan=plan,
         steps=steps,
-        check=_submission_standing,
+        check=_round_has_submission,
         key=lambda payload: f"{ALL_CANCELLED_KIND}:{payload['round_id']}",
         doing=lambda payload: f"posting round {payload['round_number']}'s cancelled sessions",
         outcome=lambda _ctx: "",
