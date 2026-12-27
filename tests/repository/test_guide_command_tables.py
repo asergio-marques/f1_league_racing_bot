@@ -30,6 +30,7 @@ HEADER = "| Command | Options | Who | What it does |"
 
 #: Which command groups each guide lists.
 GROUPS: dict[str, frozenset[str]] = {
+    "configuring-the-results-module.md": frozenset({"results"}),
     "configuring-the-attendance-module.md": frozenset({"attendance"}),
     "configuring-the-signup-module.md": frozenset({"signup"}),
     "configuring-the-weather-module.md": frozenset({"weather"}),
