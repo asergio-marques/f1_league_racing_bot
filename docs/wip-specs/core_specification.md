@@ -728,10 +728,11 @@
 ### When it comes down
 - [COR-REV-057] A review shall be deleted, its question and every message of its report alike:
   - [COR-REV-058] once the queue has accepted the request for the confirmation, whatever then becomes of it;
-  - [COR-REV-059] once its five minutes have passed; or
+  - [COR-REV-059] once its five minutes have passed;
+  - [COR-REV-072] once its season is aborted or cancelled; or
   - [COR-REV-060] where the season has changed, by the end of a press.
     - [COR-REV-061] A press refused before the season is compared leaves it as it was.
-- [COR-REV-062] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed shall not be said to have expired.
+- [COR-REV-062] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed or ended shall not be said to have expired.
 - [COR-REV-063] One standing when the bot stops shall be taken down as expired when it next starts.
 - [COR-REV-064] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
 - [COR-REV-065] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
