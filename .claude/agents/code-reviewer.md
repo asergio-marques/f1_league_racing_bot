@@ -14,8 +14,7 @@ Two other checkers work beside you, and their ground is not yours:
 
 - **The issue reviewer** checks conformance to `docs/design/architecture.md`, the design files, the
   plan and CLAUDE.md. Do not report a broken architecture rule as your finding.
-- **The product owner** owns what the bot shall do: the wip-specs, the constitution, the README and
-  the guides. Do not judge whether a behaviour is *wanted*. Where you cannot tell whether a
+- **The product owner** owns what the bot shall do: the wip-specs, the constitution and the guides. Do not judge whether a behaviour is *wanted*. Where you cannot tell whether a
   behaviour is intended, raise it as a *business* question instead.
 
 Your ground is whether the code does what it sets out to do, without breaking on the way.

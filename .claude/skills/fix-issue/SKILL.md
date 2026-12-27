@@ -98,8 +98,8 @@ Draft the plan. It must carry:
    same outcome, and plan to extend it where it can take the new one: `CLAUDE.md`'s rule on repeats
    says what counts.
 4. **The commit points.** Name each one, and err well on the side of more.
-5. **The documents that need updating** — the owning wip-spec, `README.md`, the module's how-to
-   guide — or a stated "none, the README and the guides already describe it". A fix that brings the bot
+5. **The documents that need updating** — the owning wip-spec and the module's how-to
+   guide — or a stated "none, the guides already describe it". A fix that brings the bot
    to a rule it did not follow owes them wherever they describe the old behaviour.
 6. **The branch name you propose**, prefixed by what the change is: `fix/`, `hotfix/`,
    `feature/` or `docs/`, matching the convention already on the remote.
@@ -164,7 +164,7 @@ them:
 - **the issue reviewer**, against `docs/design/architecture.md` and its ratchet lists;
 - **the issue reviewer again**, against each module's design file, where a module has one; where
   none has, no agent runs and the check says so;
-- **the product owner**, against the wip-specs, the constitution, the README and the guides. It
+- **the product owner**, against the wip-specs, the constitution and the guides. It
   alone judges a spec rule, and it asks where the documents do not settle something. It also
   settles, in the same pass, the business questions the first two met.
 
@@ -497,14 +497,14 @@ On acceptance, go on to Phase 6.
 ## Phase 6 — Close out
 
 Invoke the `close-out` skill before reporting the work complete. It is mandatory, and it covers
-the wip-specs, the README, the how-to guides and the test-suite run.
+the wip-specs, the how-to guides and the test-suite run.
 
-A bug fix that restores what the README and the guides describe needs no document change — but that
+A bug fix that restores what the guides describe needs no document change — but that
 is an outcome `close-out` reaches, not a reason to skip it. Any **decision the user made in
 conversation** while planning this fix is a project rule from that moment and belongs in the wip-spec,
 whatever the issue said. That includes every answer the user gave to a business question at a
 gate or mid-build, and every behaviour change they asked for at Gate 3: each goes into the
-wip-spec, and into the README and the module's guide where a league sees it. The build has written
+wip-spec, and into the module's guide where a league sees it. The build has written
 these as documents owed, and its product owner has checked them; close-out confirms none was
 missed. A rule the product owner cited needs nothing, being written down already. Where the user
 ruled that the code was right and a spec wrong, the spec's correction is owed the same way.
