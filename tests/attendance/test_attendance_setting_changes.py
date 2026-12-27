@@ -137,7 +137,7 @@ async def _assert_refused(bot, db_path: str, command: str, reply: str, column: s
 async def test_set_setting_refuses_a_timing_that_breaks_the_invariant(tmp_path):
     """`/attendance config rsvp-deadline 12` is asked while the last notice stands at 24 hours,
     so the deadline falls before it; before it runs, the last notice is moved to 6 hours. It is
-    refused as it starts, saying the last notice must be greater than the deadline, and the
+    refused as it starts, saying the last notice must come before the deadline, and the
     deadline stays at 2 hours."""
     bot, db_path = await _league(tmp_path)
 
@@ -147,7 +147,8 @@ async def test_set_setting_refuses_a_timing_that_breaks_the_invariant(tmp_path):
 
     await _assert_refused(
         bot, db_path, "rsvp-deadline",
-        "❌ `rsvp_last_notice_hours` (6h) must be greater than `rsvp_deadline_hours` (12h).",
+        "❌ The last notice (6 hours before the race) must come before "
+        "the deadline (12 hours before the race).",
         "rsvp_deadline_hours", 2,
     )
 
@@ -421,17 +422,24 @@ REFUSALS = [
         (command, value, {}, _confirm_a_season, "Attendance configuration cannot be changed")
         for command, value in [("rsvp-notice", 7), ("rsvp-last-notice", 12), ("rsvp-deadline", 3)]
     ],
-    ("rsvp-notice", 0, {}, None, "`rsvp_notice_days` must be at least 1."),
-    ("rsvp-last-notice", -1, {}, None, "cannot be negative"),
-    ("rsvp-deadline", -1, {}, None, "cannot be negative"),
+    ("rsvp-notice", 0, {}, None,
+     "The check-in call must be at least 1 day before the race."),
+    ("rsvp-last-notice", -1, {}, None, "The hours of the last notice cannot be negative."),
+    ("rsvp-deadline", -1, {}, None, "The hours of the deadline cannot be negative."),
     ("no-rsvp-penalty", -1, {}, None, "Penalty points cannot be negative."),
     ("absent-penalty", -1, {}, None, "Penalty points cannot be negative."),
     ("no-show-penalty", -1, {}, None, "Penalty points cannot be negative."),
     ("autosack", -1, {}, None, "Threshold cannot be negative."),
     ("autoreserve", -1, {}, None, "Threshold cannot be negative."),
-    ("rsvp-notice", 1, {}, None, "must be greater than `rsvp_last_notice_hours`"),
-    ("rsvp-last-notice", 200, {}, None, "must be greater than `rsvp_last_notice_hours` (200h)"),
-    ("rsvp-deadline", 30, {}, None, "must be greater than `rsvp_deadline_hours` (30h)"),
+    ("rsvp-notice", 1, {}, None,
+     "The check-in call (24 hours before the race) must come before "
+     "the last notice (24 hours before the race)."),
+    ("rsvp-last-notice", 200, {}, None,
+     "The check-in call (120 hours before the race) must come before "
+     "the last notice (200 hours before the race)."),
+    ("rsvp-deadline", 30, {}, None,
+     "The last notice (24 hours before the race) must come before "
+     "the deadline (30 hours before the race)."),
     ("autosack", 8, {"autoreserve_threshold": 5}, None,
      "Cannot set auto-sack while auto-reserve is active."),
     ("autoreserve", 5, {"autosack_threshold": 8}, None,

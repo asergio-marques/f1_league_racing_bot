@@ -130,8 +130,10 @@ class TestTimingInvariantNoticeTooSmall:
         )
         # 1*24=24, last_notice_hours=24 → 24 <= 24 → violation
         result = validate_timing_invariant(1, 24, 2)
-        assert result is not None
-        assert "rsvp_notice_days" in result
+        assert result == (
+            "The check-in call (24 hours before the race) must come before "
+            "the last notice (24 hours before the race)."
+        )
 
 
 class TestTimingInvariantLastZeroSentinelValid:
@@ -146,22 +148,28 @@ class TestTimingInvariantLastZeroSentinelValid:
 
 class TestTimingInvariantLastNotAboveDeadlineRejected:
     @pytest.mark.parametrize(
-        "notice_days, last, deadline",
-        [(5, 4, 4), (5, 6, 6), (5, 1, 2)],
+        "notice_days, last, deadline, refusal",
+        [
+            (5, 4, 4, "The last notice (4 hours before the race) must come before "
+                      "the deadline (4 hours before the race)."),
+            (5, 6, 6, "The last notice (6 hours before the race) must come before "
+                      "the deadline (6 hours before the race)."),
+            (5, 1, 2, "The last notice (1 hour before the race) must come before "
+                      "the deadline (2 hours before the race)."),
+        ],
         ids=["last-4-equals-deadline-4", "last-6-equals-deadline-6", "deadline-2-above-last-1"],
     )
     async def test_a_last_notice_not_above_the_deadline_is_rejected(
-        self, notice_days, last, deadline
+        self, notice_days, last, deadline, refusal
     ):
         """The last notice must fall strictly before the deadline: notice_days=5 (120h) clears
         the last notice, but last <= deadline is rejected, whether the two are equal or the
-        deadline is the larger."""
+        deadline is the larger. The refusal names both settings in words, with their hours."""
         from leaguebot.attendance.services.check_in.attendance_config_service import (
             validate_timing_invariant,
         )
         result = validate_timing_invariant(notice_days, last, deadline)
-        assert result is not None
-        assert "rsvp_last_notice_hours" in result
+        assert result == refusal
 
 
 # ---------------------------------------------------------------------------

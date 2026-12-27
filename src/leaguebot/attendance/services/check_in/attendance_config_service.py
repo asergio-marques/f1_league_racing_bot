@@ -36,6 +36,7 @@ from leaguebot.framework.models.change import FollowOn
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.attendance import AttendanceWindows
 from leaguebot.core.services.drivers.driver_service import profile_id_of_current_account
+from leaguebot.core.services.rounds.round_moments import hours_before
 from leaguebot.core.services.seasons.season_service import division_rounds_in_order_on
 
 log = logging.getLogger(__name__)
@@ -46,7 +47,9 @@ def validate_timing_invariant(
     last_notice_hours: int,
     deadline_hours: int,
 ) -> str | None:
-    """Return an error string if the timing invariant is violated, else None.
+    """The words refusing the three timings where they are out of order, or None.
+
+    Each setting is named in words, with its hours before the race [ATT-SET-019].
 
     Invariants:
     - notice_days * 24 > last_notice_hours  (always)
@@ -55,13 +58,13 @@ def validate_timing_invariant(
     """
     if notice_days * 24 <= last_notice_hours:
         return (
-            f"`rsvp_notice_days` ({notice_days}) \u00d7 24 = {notice_days * 24}h "
-            f"must be greater than `rsvp_last_notice_hours` ({last_notice_hours}h)."
+            f"The check-in call ({hours_before(notice_days * 24)} the race) must come before "
+            f"the last notice ({hours_before(last_notice_hours)} the race)."
         )
     if last_notice_hours > 0 and last_notice_hours <= deadline_hours:
         return (
-            f"`rsvp_last_notice_hours` ({last_notice_hours}h) "
-            f"must be greater than `rsvp_deadline_hours` ({deadline_hours}h)."
+            f"The last notice ({hours_before(last_notice_hours)} the race) must come before "
+            f"the deadline ({hours_before(deadline_hours)} the race)."
         )
     return None
 

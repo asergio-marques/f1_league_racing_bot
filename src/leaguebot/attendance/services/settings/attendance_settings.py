@@ -180,17 +180,18 @@ SPECS: tuple[_Spec, ...] = (
     _Spec(
         "rsvp-notice", "rsvp_notice_days", "RSVP notice", _days,
         lambda v: f"✅ RSVP notice set to **{v}** day(s) before the race.",
-        True, 1, "❌ `rsvp_notice_days` must be at least 1.", _invariant("notice"),
+        True, 1, "❌ The check-in call must be at least 1 day before the race.",
+        _invariant("notice"),
     ),
     _Spec(
         "rsvp-last-notice", "rsvp_last_notice_hours", "last RSVP reminder", _hours_or_disabled,
-        _last_notice_reply, True, 0, "❌ `rsvp_last_notice_hours` cannot be negative.",
+        _last_notice_reply, True, 0, "❌ The hours of the last notice cannot be negative.",
         _invariant("last"),
     ),
     _Spec(
         "rsvp-deadline", "rsvp_deadline_hours", "RSVP deadline", _hours,
         lambda v: f"✅ RSVP deadline set to **{v}** hour(s) before the race.",
-        True, 0, "❌ `rsvp_deadline_hours` cannot be negative.", _invariant("deadline"),
+        True, 0, "❌ The hours of the deadline cannot be negative.", _invariant("deadline"),
     ),
     _Spec(
         "no-rsvp-penalty", "no_rsvp_penalty", "no-RSVP penalty", _points,
