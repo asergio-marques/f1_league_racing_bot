@@ -3493,8 +3493,8 @@ def test_nothing_current_names_a_withdrawn_bot_command():
     `/bot interaction-role` became `/bot manager-role` (issue #828).
 
     A reply or a guide naming the old form sends a league to a command Discord no longer
-    offers. `specs/` and the constitution's sync reports are historical records and are not
-    read; everything a league or a maintainer reads as current is.
+    offers. The constitution's sync reports are historical records and are not read;
+    everything a league or a maintainer reads as current is.
     """
     import re
 

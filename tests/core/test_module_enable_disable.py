@@ -10,10 +10,10 @@ there is no approval to hang them on. Each guard is tested with its own refusal,
 has to name what is missing rather than merely refusing: a manager reading "cannot be enabled"
 has nowhere to go.
 
-**Enabling Results or Attendance is refused once a season's placements are confirmed** (FR-003). Both change
-how a round is scored, and turning one on mid-season would score the remaining rounds by
-different rules than the ones already run — the standings would then be a mixture nobody could
-reproduce.
+**Enabling Results or Attendance is refused once a season's placements are confirmed**
+[COR-MOD-007]. Both change how a round is scored, and turning one on mid-season would score the
+remaining rounds by different rules than the ones already run — the standings would then be a
+mixture nobody could reproduce.
 
 **Every enable and disable writes an audit entry.** No module is enabled once a season's
 placements are confirmed (issue #220); that gate stands in front of every handler here and is

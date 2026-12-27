@@ -14,9 +14,10 @@ regression tests, and the gate is applied by a join in the query rather than a c
 which is why the embed rows, carrying no server id of their own, are filtered against a resolved
 set.
 
-**A missed last-notice is deliberately *not* fired retroactively** (FR-029). A reminder to
-answer before a deadline that has already passed is worse than no reminder, so the recovery
-covers deadlines only.
+**A missed last notice is not this step's to send.** Its own timer runs late when the bot is back,
+and the notice is posted only while the deadline is still ahead [ATT-RST-005]: a reminder to
+answer before a deadline that has already passed is worse than no reminder. The step covers
+deadlines only.
 
 **The deadline is skipped where it has already run.** A second run would redistribute seats the
 division has already been told about, or post its notice again. A call carrying the mark its

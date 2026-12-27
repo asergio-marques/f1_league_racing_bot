@@ -1,6 +1,6 @@
 """`/team lineup`'s pictures: every division asked for drawn as the command's own output.
 
-The command's output is **not** the lineup of record (FR-028): nothing is written to
+The command's output is **not** the lineup of record [COR-LIN-018]: nothing is written to
 `lineup_message_id` and the lineup channel is untouched, so this draws through the image module's
 `draw_lineup_for_command` and posts nothing. **A division that cannot be drawn refuses the whole
 command rather than falling back to text**: the caller is the one person able to fix the template,

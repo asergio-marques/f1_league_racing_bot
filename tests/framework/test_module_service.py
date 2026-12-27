@@ -1,4 +1,4 @@
-"""Unit tests for ModuleService — T030."""
+"""Unit tests for ModuleService."""
 
 from __future__ import annotations
 

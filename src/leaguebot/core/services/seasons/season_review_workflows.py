@@ -746,7 +746,7 @@ async def approve_season(
     # drawing nothing (see below), but dearer than a query, so the cheap checks come
     # first and a league missing a channel is told so before any file is opened.
 
-    # ── Gate 3a: team names can address a lineup template (038, FR-013) ───
+    # ── Gate 3a: team names can address a lineup template ─────────────────
     #
     # Not gated on the image module: a team name is a structural invariant of teams
     # (Principle IX), constrained at the one moment it is set so that a league
@@ -764,7 +764,7 @@ async def approve_season(
         )
         return False
 
-    # ── Gate 4a: the lineup template against this season (038, FR-017/18) ─
+    # ── Gate 4a: the lineup template against this season ──────────────────
     #
     # Season review holds the data that will actually be drawn, so a divergence here
     # refuses rather than warns (Constitution XIV.9). A warning would let a league

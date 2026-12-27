@@ -1,4 +1,4 @@
-"""Integration tests for the message retry worker — Feature 017.
+"""Integration tests for the message retry worker.
 
 Covers:
   - Failed OutputRouter._send enqueues a row
@@ -348,7 +348,7 @@ class TestRetryWarningThreshold:
 
 
 # ---------------------------------------------------------------------------
-# The retry worker's own lines are never queued (FR-009)
+# The retry worker's own lines are never queued [COR-LOG-023]
 #
 # The "Stuck retry entry" warning and the "Retry delivery succeeded" line are the worker's own.
 # Queued where the log channel could not take them, each would wait on the queue beside the row it

@@ -791,9 +791,8 @@ def round_holding(
 
     A cancelled round holds no moment, so it is never returned.
 
-    The one judge of a shared moment for every path that schedules a round of a division (core
-    specification, "Rounds": two rounds of one division shall not be scheduled at the same
-    moment). Pure: it reads what it is handed and decides nothing about what to refuse, so each
+    The one judge of a shared moment for every path that schedules a round of a division: no two
+    rounds of one division are scheduled at the same moment [COR-RND-005]. Pure: it reads what it is handed and decides nothing about what to refuse, so each
     path keeps its own wording. Moments are compared as instants, so one written with another
     offset still clashes. *other_than* is the round being moved, which never clashes with itself.
     """
@@ -1954,7 +1953,7 @@ async def close_raced_rounds_on(
 
     A round at *awaiting report verdicts* or *awaiting appeal verdicts* has its results
     entered, so ``ROUND_CANCELLABLE`` excludes it and a cancellation leaves it exactly where it
-    is: "a cancellation shall never discard a result". But nothing else will move it either,
+    is: no result is lost by a cancellation [COR-END-054]. But nothing else will move it either,
     the verdict commands it waits on being refused once the season is cancelled.
 
     The former-driver flag is set at the FINAL transition. A driver whose only round is
