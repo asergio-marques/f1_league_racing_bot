@@ -1,6 +1,6 @@
 """Whether a division rename or amendment changes nothing — `season_service` (#482).
 
-The core specification's "The record of what changed": a command that changes nothing because
+The core specification's [COR-LOG-013]: a command that changes nothing because
 nothing was asked of it records that nothing was changed. `/division rename` to the name that
 stands, and `/division amend` with the values that stand, write no audit entry, reply that nothing
 changed and record it. Whether they do is judged by a pure function beside the other division

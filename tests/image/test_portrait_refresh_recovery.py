@@ -59,7 +59,7 @@ async def test_a_refresh_that_cannot_be_armed_is_reported_by_the_start_up_sweep(
     """The league asks for portraits refreshed daily at 04:30, and the scheduler refuses the job
     as the bot starts again. Image's start-up steps run in its turn of the real start-up sweep,
     images on: the start goes on, and the sweep reports the step that failed in the log channel,
-    in one line (core specification, "When the bot stops": a step of it that fails shall be
+    in one line (core specification [COR-RST-023]: a step of it that fails shall be
     reported in the log channel), rather than the step swallowing the refusal."""
     from tests.support.start_up_sweep import run_image_start_up
 

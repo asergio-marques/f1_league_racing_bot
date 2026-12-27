@@ -226,7 +226,7 @@ lines falls back on a follow-up to the press (`_answerable_in_place`), which cou
 
 A staged restore swaps the league's database in at the next start, wiping what the bot did after
 the staging, and the copy of the live state is taken at the staging, so from staging until the
-restart the bot must do nothing (the core specification, "Saving a state and returning to it").
+restart the bot must do nothing (the core specification [COR-SAV-017]).
 `Standstill` (`framework/services/queue/standstill.py`) is the one service that makes it so. The
 builder makes it over the scheduler and the change queue and attaches it as `bot.standstill`; it is
 handed what it drives and never reaches either through the bot. It holds a reason and nothing else:
@@ -270,7 +270,7 @@ the bot still, nothing is to be expected before a restart.
   leftover-press answer shares.
 - **The retry loop for log lines keeps running**; the lines kept for retry are carried across a
   restore's swap by `retry_service.carry_pending_lines_sync`, so what the loop delivers meanwhile
-  is not posted twice (the core specification, "Saving a state and returning to it").
+  is not posted twice (the core specification [COR-SAV-022]).
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
 (`core.md`, "Staging stands the bot still, in one function"). The service is pinned in
@@ -366,7 +366,7 @@ Core reads and writes them only through the framework's services (`queue_records
 ## Timed work and restarts
 
 Answers to `architecture.md`, "Timed work and restarts". What each kind of job does when missed is
-the core specification's ("When the bot stops"); a round's timers are armed by core's `RoundJobs`
+the core specification's [COR-RST-014, COR-RST-015]; a round's timers are armed by core's `RoundJobs`
 (`core.md`, "Core's round jobs").
 
 ### The scheduler
@@ -494,7 +494,8 @@ waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 **Whoever writes a member's name into a text the members at large cannot read puts it in code**
 (`as_written`, in `utils/messages.py`; `member_named` forms a name before its mention, and
 `test_no_name_in_the_bot_stands_bare_before_its_mention` refuses an f-string that writes the name
-there without `as_written`). The core specification's "Channels" asks it, and only the writer knows
+there without `as_written`). The core specification's [COR-CHN-026] asks it, and only the writer
+knows
 where a name begins and who reads the text: the log writer is handed a finished string, so it cannot
 tell a name from the words around it. A text formed for a log line keeps its code marks wherever it
 is kept or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts
@@ -517,18 +518,19 @@ drawn from) closes it in place: its text becomes what became of it with no butto
 press's response where that is unanswered and through the edit it was bound to (`bind`) where it is
 not, since a press the handler has deferred can no longer edit the message through its response. A
 press claims the panel first, so a second arriving before the first has closed it is refused and
-does nothing, and a lapse after a claim does nothing (the core specification, "The record of what
-changed"). The view is handed the queue, the router, the member, the command's name, what it is
+does nothing, and a lapse after a claim does nothing (the core specification [COR-PAN-004]). The
+view is handed the queue, the router, the member, the command's name, what it is
 about (`about`) and the lapse's detail, and optionally the text its lapse says where "This
 confirmation lapsed." does not fit it (`lapse_text`, as for the two panels that offer another
 choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what to do again in place
 of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it is and
 not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and writes one
 line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a reply is not
-a job, so the refusal stops no lane. *Rejected:* deleting the panel, and a message beside it, for
-the reasons the constitution's Principle VII, "Buttons", gives.
+a job, so the refusal stops no lane. *Rejected:* deleting the panel, which
+leaves its member no word of what became of it, and a message beside it, which leaves the buttons
+standing: a button that outlives its decision offers what the bot can only refuse.
 
-**One panel is open on one thing** (core specification, "The record of what changed"). Each panel
+**One panel is open on one thing** (core specification [COR-PAN-020]). Each panel
 names what it decides, `about`: the act and its target, never the member, so that a newer panel
 replaces the older whoever opened it. `about` is required, so that no panel is built without it
 being decided. The key carries as much as makes two panels two decisions: a setting holding one
@@ -556,7 +558,7 @@ holds none of a module's text.
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
 `confirmation.end` as it closes, each one job of the league's lane that writes or deletes a row of
 `open_confirmations`, asked in the background as the bot's own with no interaction, so that no
-acknowledgement lands on the panel (the core specification, "How a change is carried out"). The end
+acknowledgement lands on the panel (the core specification [COR-RST-027]). The end
 is asked once the open's ask has returned and the press is answered. At the next start
 `confirmation.lapsed_at_start`, asked by a core start-up step inside the sweep, writes one lapse
 line for each row in its own save and deletes the rows ("When the bot stops"). Every row it finds is
@@ -566,8 +568,8 @@ job's, and what a Discard costs differs by job. A discarded open leaves no row, 
 confirmation's lapse at a stop goes unrecorded; a discarded end leaves the row, which the next start
 records as lapsed though the confirmation was answered, replaced or closed by a change, and its stop
 notice says so (`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard
-does not run its save, and the next start records them, the core specification's "When the bot
-stops" saying the same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat
+does not run its save, and the next start records them, the core specification's [COR-RST-026]
+saying the same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat
 check. A pack clears the table in its one transaction, and a restore in `empty_queue_in`'s one
 commit. A panel whose act ends the queue's own record (a pack, a factory reset) ends with
 `end(note=False)`, so that it asks no end note into a database the act has cleared or replaced; and
@@ -581,7 +583,7 @@ unrecorded.
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
 such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
 cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
-the core specification's "The record of what changed". Each panel names its act (`confirm_label`)
+the core specification's [COR-PAN-006, COR-PAN-011]. Each panel names its act (`confirm_label`)
 and what to do again (`again`, a sentence with no full stop), and keeps its question specific to
 what it asks; the act's button is danger unless the panel passes another `confirm_style`. An
 `AskOnConfirmView` asks the change through the press, so that the queue's acknowledgement and the
@@ -614,7 +616,7 @@ pair and keeps its own as a `OneShotView`, with closing words of its own.
 
 **The closing words of a confirm-or-keep panel are composed by the shared panel.** "Keep it", the
 lapse and the line beneath a cancel or a lapse say that nothing was done from that confirmation and
-claim nothing of how things stand (core specification, "The record of what changed"). A panel is
+claim nothing of how things stand (core specification [COR-PAN-014]). A panel is
 handed only `again` for them, and no closing text of its own; `again` also names the target where
 the core specification asks for it, as for a round's or a division's cancellation. The backup
 question and the session choice write their own words to the same rule. *Rejected:* reading the
@@ -628,7 +630,8 @@ overrides discord.py's `dispatch_view`, a private seam of the library: it calls 
 dispatch, then repeats its two lookups, by message id and then by none, counting an item whose view
 has stopped as no match, and starts `answer_leftover_press` in the background where nothing
 matched. The answer admits the press as `LeagueView` does, then answers it as the core
-specification's "The record of what changed" says: a private panel's text becomes the refusal, and
+specification says [COR-PAN-027, COR-PAN-028, COR-PAN-029, COR-PAN-031]: a private panel's text
+becomes the refusal, and
 Discord's refusal of that edit, or a public message, whose buttons others may hold live, is
 answered privately. While the change queue is held the answer waits for the start-up, which
 registers the live views as it goes, and a press still unanswered when the wait ends is told privately
@@ -673,8 +676,8 @@ reason `architecture.md` gives ("Background work is started through one helper")
 cancelled is neither logged nor reported (`test_a_started_task_is_held_until_it_ends`,
 `test_a_cancelled_task_is_neither_logged_nor_reported`).
 
-**The retry loop guards each kept line in its own try**, as the core specification's "When the bot
-stops" requires of a line that faults, so that one line's database fault neither stops the lines
+**The retry loop guards each kept line in its own try**, as the core specification's [COR-LOG-024]
+requires of a line that faults, so that one line's database fault neither stops the lines
 after it nor the loop (`test_one_entry_that_raises_does_not_stop_the_rest_or_the_loop`). A cycle's
 fault, whole or for some lines, goes through `run_job` with a report that posts through
 `post_own_line` and never queues; the ids of the lines that faulted stay in the host's log. The
@@ -688,7 +691,7 @@ or write its database, that Discord refused or failed a request, or that the bot
 fault. `failure_line`, `event_failure_line`, `job_failure_line` and `start_up_failure_line` each
 print it in place of the exception, so that a command's, a button's, a form's, a setting's, a
 change's, an event's, a timed job's and a start-up step's lines read alike and no Python class
-reaches the log channel (core specification, "When a command fails"); the detail is the host's log's
+reaches the log channel (core specification [COR-FLT-004]); the detail is the host's log's
 (`test_a_job_failure_line_names_the_job_and_the_kind_of_fault`). It does not follow a cause, so an
 error that gathers several faults reads as an internal fault. `BOT_FAULT` sits beside it: the words
 a line that sends a manager to the host uses for a fault in the bot, which a picture's remedy reuses

@@ -2,7 +2,7 @@
 
 A league manager reviews a completed signup in the driver's signup channel. Each thing the review
 does to the driver's status is a change of the league lane, asked for by the manager's press
-(core specification, "How a change is carried out"; decision 22, "every change of a driver's
+(core specification [COR-QUE-019]; decision 22, "every change of a driver's
 status is the league's").
 
 **Approve** asks `signup.approve`. Its check refuses a signup that is no longer awaiting approval
@@ -86,7 +86,7 @@ the season's placements; a Discard on either is refused and only a Retry moves i
 **The lap sum is signup's own.** The sum is written on the signup record by this module, in the
 approval's save, and nothing else computes it.
 
-A job that fails stops the queue (core specification, "How a change is carried out").
+A job that fails stops the queue (core specification [COR-QUE-030]).
 """
 
 from __future__ import annotations

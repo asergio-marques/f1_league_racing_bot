@@ -670,7 +670,7 @@ async def test_a_call_timer_overdue_at_a_restart_under_test_mode_posts_no_late_c
     """Test mode is on. Round 4's call fell due two days ago while the bot was down, its
     check-in deadline still ahead. As the bot starts again the call's timer fires, handed round 4,
     and the queue runs: no call is posted or recorded, the round's check-in is left open for
-    `/test-mode advance` to post the call in its turn (core spec, "Test mode"), and the queue does
+    `/test-mode advance` to post the call in its turn (core spec [COR-TST-040]), and the queue does
     not stop."""
     league = await _call_league(tmp_path)
     await league.set_test_mode(True)

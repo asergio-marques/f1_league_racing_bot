@@ -484,8 +484,8 @@ async def test_a_submission_still_held_under_test_mode_with_weather_off_reads_du
 ):
     """A14, the submission still armed. Test mode is on, results on and weather off, but Pro's
     round 1 (Monza), a week ahead, still holds its submission job, armed while weather was on.
-    The advance opens by hand only a submission never armed (core specification, "What
-    confirming placements does"), so this one reads plainly "due" at its job's time, with no
+    The advance opens by hand only a submission never armed (core specification [COR-ONG-017]), so
+    this one reads plainly "due" at its job's time, with no
     "run by `/test-mode advance`", no "no timer" and no closing line."""
     db_path = await _season(
         tmp_path, [{"id": 1, "at": at(days=7)}], results=True, test_mode=True

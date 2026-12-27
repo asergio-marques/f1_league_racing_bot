@@ -1,11 +1,12 @@
 """Every refusal of the `/results config` group is recorded in the log channel (#482; #439, slice 7).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why. Each case runs a `/results config` command, or
 presses a button of `/results config remove`'s confirmation, in a way the bot turns away, and
 expects today's reply, seen by the member alone, and exactly one standard refusal line.
 
-The commands ask a change on the queue (core :125): a refusal is given at once, nothing queued,
+The commands ask a change on the queue (core specification [COR-QUE-012]): a refusal is given at
+once, nothing queued,
 where the state when asked already refuses it; where the state moves between the ask and the run
 (the configuration removed meanwhile), the change is acknowledged and refused when it runs, the
 acknowledgement updated with the same refusal.

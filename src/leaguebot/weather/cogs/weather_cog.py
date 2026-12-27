@@ -63,7 +63,7 @@ class WeatherCog(commands.Cog):
 
         Not deferred: the change's check judges the module, the season, the range and the
         ordering in that order, at the ask and again as it runs (`weather_settings`), and the
-        queue answers (core specification, "How a change is carried out").
+        queue answers (core specification [COR-QUE-014]).
         """
         await self.bot.change_queue.ask(
             DEADLINE,

@@ -930,7 +930,7 @@ async def test_a_step_the_queue_drops_says_it_was_not_due(tmp_path, phase, kind,
     start, the round was cancelled or deleted, or its submission opened, after advance chose the
     step. Advance asks for it once and replies that it was not due, naming the step, the division
     and the round, and not that it is on the change queue; it writes nothing to the log channel,
-    as the step did nothing (core specification, "Test mode"). A round's start is named the result
+    as the step did nothing (core specification [COR-TST-029]). A round's start is named the result
     submission with the results module on, and the round's start with it off (#717)."""
     cog = _make_cog(await _make_db(tmp_path, results=label == "result submission"))
     cog.bot.change_queue.ask = AsyncMock(return_value=None)
@@ -1528,8 +1528,8 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
     its check-in call still stand, the call's deadline never run, and the scheduler still holds
     its deadline and both clean-ups. Advanced on 3 June, advance offers the forecast clean-up (8);
     once the forecast is down, the check-in clean-up (9); once the call is down, nothing. Never
-    the deadline (7) nor the round's results submission (4): the round has ended (core :472,
-    :475)."""
+    the deadline (7) nor the round's results submission (4): the round has ended (core specification
+    [COR-RND-021])."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read
 

@@ -291,7 +291,7 @@ def may_set_up_bot(config: Any, member: discord.Member) -> bool:
 
 #: Set on a command that changes nothing — a view, a list, a preview. The guards answer its
 #: refusals as ever but leave the log channel alone: such a command "shall record nothing"
-#: (core specification, "The record of what changed").
+#: (core specification [COR-LOG-005]).
 CHANGES_NOTHING_ATTRIBUTE = "_changes_nothing"
 
 

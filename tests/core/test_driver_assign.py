@@ -842,7 +842,7 @@ async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_wi
 async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_discarded_is_named(
     tmp_path,
 ):
-    """#724 and the core specification's "How a change is carried out": a post Discord refuses
+    """#724 and the core specification's [COR-QUE-081, COR-QUE-084]: a post Discord refuses
     stops the queue, and one a league admin discards is left unposted. The season is ongoing; Liam
     holds a confirmed seat at Echo in Pro, and Discord refuses every post in Am's lineup channel
     (403 Missing Access). The league admin runs `/driver assign` of Liam to Golf in Am, and the

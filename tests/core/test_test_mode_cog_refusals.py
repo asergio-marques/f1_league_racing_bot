@@ -1,6 +1,6 @@
 """Every refusal of the `/test-mode` commands, and of the roster import form, is recorded (#482).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why, and only a view, a list, a preview and the hub's
 About record nothing. Each case below turns a league admin away at one of the test-mode cog's own
 checks, and expects today's reply, seen by them alone, and exactly one standard refusal line; a

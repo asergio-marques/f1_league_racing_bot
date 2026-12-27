@@ -1,6 +1,6 @@
 """`/module disable` of a module already disabled is recorded in the log channel (#482).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why. Each case asks to disable a module that is
 already off, and expects today's reply, seen by the league admin alone, and exactly one standard
 refusal line. `/module enable`'s refusals are already recorded, and the confirmation to disable

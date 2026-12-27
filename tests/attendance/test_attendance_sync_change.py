@@ -557,7 +557,8 @@ async def test_a_sync_passes_over_a_driver_whose_placement_is_not_yet_confirmed(
     unconfirmed driver is read before the other, and after them. Manager 77 runs
     `/attendance sync` from round 1 and the queue is run.
 
-    A placement not yet confirmed is owed no sanction (core spec :383): the queue does not stop,
+    A placement not yet confirmed is owed no sanction (core specification [COR-ONG-002]): the queue
+    does not stop,
     the first driver is sacked and carded whichever was read first, and the second stays seated
     and is named nowhere, neither in the verdicts channel nor in the updated acknowledgement,
     which lists the first under "Sanctions applied" and has nothing still not applied. The sync's

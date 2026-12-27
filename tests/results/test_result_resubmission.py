@@ -408,7 +408,7 @@ async def test_the_division_is_told_in_the_submission_channel(tmp_path, monkeypa
 # ---------------------------------------------------------------------------
 # Every refusal is recorded (#482)
 #
-# The core specification's "The record of what changed": a refusal replies as today and writes
+# The core specification's [COR-LOG-011]: a refusal replies as today and writes
 # one line naming the member, what was refused and why. The Resubmit button's own checks are
 # driven with the rest of the penalty review's in `test_penalty_review_buttons.py`; these are the
 # two refusals the resubmission itself makes.

@@ -335,7 +335,7 @@ async def recover_orphaned_amend_channels(bot: LeagueBot, *, queue: ChangeQueue)
     most, its waiting turns and its timer; but it was abandoned all the same, and a league manager
     whose amendment vanished needs to know to run the command again. Each amendment row is asked for
     as a ``results.amend.lapse`` of the restart's kind, as the bot, **before the queue starts**
-    (core specification, "What survives a restart"): its jobs put the round back where stage one had
+    ([RES-RST-012]): its jobs put the round back where stage one had
     written, delete the channel and close the row, and write the line, each amendment's own.
     Nothing is put back, deleted or written here.
 

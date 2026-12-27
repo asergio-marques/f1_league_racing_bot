@@ -3,7 +3,7 @@ the queue's job descriptions and its refusals.
 
 A real driver is a member of the server and is named as any member is. A fake driver is no
 member, so a mention of its account reaches nobody: it is named by its test name, with no
-mention, wherever a signup names it (the core specification, "Fake drivers and rosters"). The
+mention, wherever a signup names it (the core specification [COR-TST-050]). The
 league admin who answered for it is the actor of every line, never the driver.
 """
 

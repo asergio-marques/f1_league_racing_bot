@@ -314,7 +314,7 @@ class RoundCog(commands.Cog):
         """Answer and record a `/round amend` given only the values the round already holds.
 
         It changes nothing, writes no audit entry and offers no confirmation, and records that
-        nothing was changed (the core specification's "The record of what changed").
+        nothing was changed (the core specification's [COR-LOG-009]).
         """
         await interaction.followup.send(
             f"\u2139\ufe0f Round {round_number} in **{division_name}** already holds those values. "

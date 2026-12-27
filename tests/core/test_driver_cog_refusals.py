@@ -1,6 +1,6 @@
 """Every refusal of the `/driver` commands is recorded in the log channel (#482).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why. Each case below turns a league manager away at
 one of the driver cog's own checks, and expects today's reply, seen by them alone, and exactly one
 standard refusal line. `/driver reassign`'s stage refusal goes through the shared season gate,

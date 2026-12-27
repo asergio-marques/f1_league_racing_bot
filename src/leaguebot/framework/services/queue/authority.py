@@ -1,6 +1,6 @@
 """What the change queue asks of the league's authority tiers (architecture.md, "How the code is laid out").
 
-Who holds which tier is a league rule, and core's (the core specification's "Who may do what"):
+Who holds which tier is a league rule, and core's (the core specification's [COR-WHO-002]):
 the framework declares here what its queue asks, core's configuration service fulfils it, and the
 builder hands it to the queue. The queue never imports the rule. It sits beside the queue and not
 among the models, because it takes a Discord member.

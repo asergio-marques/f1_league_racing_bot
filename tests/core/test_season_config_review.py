@@ -1193,7 +1193,7 @@ async def test_every_config_review_refusal_is_recorded(stage, set_up):
 
 # ── The confirmation's other refusals are recorded (#482) ───────────────────────────
 #
-# The core specification's "The record of what changed": a refusal is one line naming the
+# The core specification's [COR-LOG-011]: a refusal is one line naming the
 # member, what was refused and why. A refusal by ✅ Confirm configuration names the button and
 # the review it belongs to, and one whose reply is a list carries every item of it.
 

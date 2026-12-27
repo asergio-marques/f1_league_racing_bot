@@ -117,7 +117,7 @@ async def recover_missed_round_starts(
     """Open the results submission of every round whose start passed while the bot was down, and
     take the lineup of every postponed round whose new start did.
 
-    The core specification's "When the bot stops" has a restart recover what a stop interrupted,
+    The core specification's [COR-RST-012] has a restart recover what a stop interrupted,
     and the results specification has a restart reopen a submission left unopened as the queue
     does on reaching it. A round's `results` job is armed with no lateness limit, so the job store
     keeps one whose moment passed and fires it at start-up; this is the step that covers a job the

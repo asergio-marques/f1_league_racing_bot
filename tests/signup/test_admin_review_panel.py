@@ -776,7 +776,7 @@ async def test_a_fault_in_the_reason_step_is_reported_through_the_press(tmp_path
     """The reason completes the change the press asked for, so a fault in asking it is the
     button's own: the queue cannot take the request (the database is locked), and the manager is
     told once through his press, one failure line names the button, and nothing escapes to
-    discord.py's event handler (core specification, "When a command fails")."""
+    discord.py's event handler (core specification [COR-FLT-004])."""
     league = await _league(tmp_path)
     press = await _park(league, action)
     league.bot.change_queue.ask = AsyncMock(side_effect=RuntimeError("database is locked"))

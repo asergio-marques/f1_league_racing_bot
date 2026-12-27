@@ -8,7 +8,7 @@ standings snapshot holds Liam alone on 25 points, while its Feature Race results
 Marco 18. A manager runs the command, the queue is run, and the test reads the channels, the database
 and what the manager was told. Each round's standings are recomputed when the job runs, as the
 command does today (decision 16), posted afresh, then the message they replace deleted by a job of
-its own; the sync's gates are checked again when it runs (core spec :125).
+its own; the sync's gates are checked again when it runs (core specification [COR-QUE-014]).
 """
 from __future__ import annotations
 

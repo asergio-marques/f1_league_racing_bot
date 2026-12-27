@@ -161,7 +161,7 @@ class OutputRouter:
         be posted: it returns ``None`` and the caller puts the line in the host's log. It
         exists for two callers. The factory reset's closing line is written after the wipe, when
         a queued row would sit in the fresh database of a bot serving no server; a line that
-        cannot be posted is written to the host's log (core specification, "Factory reset"), and
+        cannot be posted is written to the host's log (core specification [COR-FAC-013]), and
         the id is got from :meth:`log_destination` before the wipe. The retry worker's own lines
         (`retry_service._post_own_line`) are never queued, so that a stuck row cannot queue a
         fresh warning about itself on every cycle.
@@ -467,8 +467,8 @@ class OutputRouter:
         Returns the last ``discord.Message`` sent on success, ``None`` on failure.
         Never raises. On any failure, a channel that cannot be fetched or is no text channel
         included, enqueues for retry when retry_db_path is configured and *enqueue_on_failure* is
-        set: a line the log channel cannot take is kept and delivered later (core specification,
-        "The record of what changed"), the channel being set again or the bot's access restored.
+        set: a line the log channel cannot take is kept and delivered later (core specification
+        [COR-LOG-021]), the channel being set again or the bot's access restored.
 
         *return_first* returns the **first** message instead, for a caller linking a
         reader to the start of what it wrote. It defaults to False, returning the last.

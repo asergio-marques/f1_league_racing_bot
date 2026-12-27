@@ -37,7 +37,7 @@ the restart past the close time. Its jobs, in order, are:
 - per returned driver, `signup_notice`, `close_signup` and `arm_deletion` (signup's closing jobs);
 - `close` (a save) writes the one line, and names what a Discard left undone.
 
-A job that fails stops the queue (core specification, "How a change is carried out"). A close a
+A job that fails stops the queue (core specification [COR-QUE-030]). A close a
 member asked for is judged again as it comes up to run: a window closed since, reopened on
 another button, or given a close time still to come is refused, and nothing is closed. A close
 the bot asked for finds a window no longer the one it was asked about no longer due.

@@ -6,7 +6,7 @@ sync`, whose recalculation is written off the queue) would act on a league the s
 not finished catching up, so it wears the wait; so do the `/attendance config` and `/signup`
 setters, which do ask the queue, so that none of them acts before the catch-up has ended.
 `after_the_catch_up`, worn directly above the `def` and below the tier guard, makes a command wait
-first (core specification, "When the bot stops"). A helper never reads the queue off the bot, so
+first (core specification [COR-RST-021]). A helper never reads the queue off the bot, so
 each cog hands the decorator the way to its own: `after_the_catch_up(lambda cog:
 cog.bot.change_queue)`, once in each cog's file.
 

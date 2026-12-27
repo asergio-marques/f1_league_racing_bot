@@ -540,7 +540,7 @@ async def test_a_replaced_confirmation_s_line_is_told_to_the_member_who_opened_i
 
 # ── A line the log channel cannot take is kept, whatever the cause ─────────────────────────────
 #
-# The core specification ("The record of what changed"): a line the log channel cannot take shall
+# The core specification [COR-LOG-021]: a line the log channel cannot take shall
 # be kept and delivered later. A line posted on its own is put on the retry queue where the send
 # fails, and so too where the log channel cannot be fetched or is no text channel: the channel may
 # be set again, or the bot given back its access, and the line is delivered then. The member is

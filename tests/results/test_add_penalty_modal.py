@@ -723,7 +723,7 @@ async def test_formatting_in_the_justification_is_refused(tmp_path):
 # ---------------------------------------------------------------------------
 # Every refusal is recorded (#482)
 #
-# The core specification's "The record of what changed": a refusal replies as today and writes
+# The core specification's [COR-LOG-011]: a refusal replies as today and writes
 # one line naming the member, what was refused and why. A form names itself by its title.
 # ---------------------------------------------------------------------------
 

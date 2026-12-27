@@ -985,7 +985,7 @@ async def test_a_refused_approval_writes_no_sessions(db_path, monkeypatch, refus
 
 # ── Every gate's refusal is recorded (#482) ─────────────────────────────────
 #
-# The core specification's "The record of what changed": a refusal is one line in the log
+# The core specification's [COR-LOG-011]: a refusal is one line in the log
 # channel naming the member, what was refused and why. Each gate below answers the manager as
 # it does today, and writes one "⛔ … refused for …" line naming the ✅ Approve button and the
 # review it belongs to; a gate whose reply is a list carries every item of it in the line.

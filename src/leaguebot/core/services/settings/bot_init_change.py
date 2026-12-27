@@ -14,7 +14,7 @@ before a first `/bot init` or after a pack, for anyone to clear a stop with.
 - **Another server already holds the league.** Judged again as the change starts, because a
   second `/bot init` asked before the first has run may lose the claim to it; recorded to the
   host's log alone, as it is at the ask, there being no league of this server's to log to
-  (`docs/wip-specs/core_specification.md`, "The record of what changed").
+  (`docs/wip-specs/core_specification.md` [COR-LOG-016]).
 - **A factory reset is still cleaning up Discord.** Judged only at the ask
   (`BotCog.handle_bot_init`): the flag it reads (`BotCog._clean_up`) is kept in memory on the
   cog, never in the database the queue reads, so it cannot be this module's `check` (what a
@@ -54,8 +54,7 @@ channel it goes to.
 
 **"Already configured" is `check`'s refusal**, judged at the ask and again as the change
 starts, in the league's log channel both times, as any other member's refusal is
-(`docs/wip-specs/core_specification.md`, "How a change is carried out": "A member's change
-refused when it comes up to run shall be refused as ever, and the lane shall go on"). A second
+(`docs/wip-specs/core_specification.md` [COR-QUE-014]). A second
 `/bot init` queued behind a first that claims the server meets this refusal as it starts, word
 for word as it would at the ask.
 

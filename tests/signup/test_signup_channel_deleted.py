@@ -1,7 +1,8 @@
 """A driver's signup channel deleted while their signup is under way (#439, slice 8, G2).
 
 Nothing sees a signup channel deleted by hand while its signup is under way, so a driver awaiting
-approval stays so for good, blocking the season's placements (core :307), and a driver mid-signup
+approval stays so for good, blocking the season's placements (core specification [COR-CNF-003]), and
+a driver mid-signup
 or correcting waits out their 24 hours. On the queue the signup cog's `on_guild_channel_delete`
 asks, as the bot, the ending of the signup whose wizard names the channel (`signup.end`, reason
 `CHANNEL_GONE`, found "deleted"), and the restart asks the same for every in-progress signup whose

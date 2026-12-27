@@ -46,8 +46,8 @@ async def read_round_leads(leads_read: AwaitedHook) -> tuple[RoundLead, ...]:
 def results_left_to_advance(*, test_mode: bool, results_on: bool, weather_on: bool) -> bool:
     """Whether a round's results submission is left to `/test-mode advance`, armed by no job.
 
-    So where results is on and weather off under test mode (core specification, "What confirming
-    placements does"). The season's approval and a round's amendment both read it here, so that an
+    So where results is on and weather off under test mode (core specification [COR-TST-039]). The
+    season's approval and a round's amendment both read it here, so that an
     amended round is left to the advance as its neighbours are, whatever its moment."""
     return test_mode and results_on and not weather_on
 

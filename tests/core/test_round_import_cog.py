@@ -374,7 +374,7 @@ def test_a_modal_title_fits_discords_limit(title):
 
 # ── Every refusal of the two import forms is recorded (#482) ──────────────
 #
-# The core specification's "The record of what changed": a refusal is one line in the log
+# The core specification's [COR-LOG-011]: a refusal is one line in the log
 # channel naming the member, what was refused and why. A refusal by an import form names the
 # form, and an import rejected for several problems carries every one of them in its line.
 
@@ -494,7 +494,7 @@ async def test_every_import_form_refusal_is_recorded(
     or the season is still in Signups, before any division exists. Admin (4242) submits
     `/round add-bulk`'s form for Pro or `/round add-xml`'s, and it is refused: for lines that
     cannot be read, for no rounds at all, for the season not being in placements (core
-    specification, "Building a season"; a paste or calendar the form cannot read is answered with
+    specification [COR-RND-025]; a paste or calendar the form cannot read is answered with
     its faults first, whatever the season), or for what the season refuses (a round at the moment
     Pro's round 1 holds, with a track the bot does not know or a division Am that does not exist).
     The reply is today's, nothing is asked of the change queue, and the log channel gets exactly

@@ -915,7 +915,7 @@ async def test_amending_to_a_tier_the_rule_refuses_is_refused_in_adds_words(tmp_
 # Asking for what already stands changes nothing, and says so (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's "The record of what changed": a command that changes nothing because
+# The core specification's [COR-LOG-013]: a command that changes nothing because
 # nothing was asked of it records that nothing was changed. No audit entry is written, since no
 # value moved; the reply says nothing changed; and the log holds one line, in the success form,
 # saying so. Only an exact match is nothing: "Pro" to "PRO" is a rename (above). The change is

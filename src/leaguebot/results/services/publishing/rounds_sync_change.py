@@ -7,8 +7,8 @@ posted, then the message it replaces deleted by a job of its own (`review_postin
 replacement stands before its old one goes and the channel ends in round order. A table Discord
 refuses stops the queue and its next try posts the text (Constitution XIV, rule 8).
 
-**The gates are checked again when the change runs** (core specification, "How a change is carried
-out"), so a sync waiting behind a stopped queue is refused as the command would be: the module, the
+**The gates are checked again when the change runs** (core specification [COR-QUE-014]), so a sync
+waiting behind a stopped queue is refused as the command would be: the module, the
 season's stage [RES-MOD-048], the division, its results channel and
 an amendment open in the division [RES-OUT-040]. The standings are `/results standings sync`'s and
 are not posted.

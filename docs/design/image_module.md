@@ -58,7 +58,8 @@ under the name `images` (`architecture.md`, "How modules and core fit together")
 never switched it on reads as off, and holds no row unless the nationality switch was saved.
 
 The switch-off clears the flag and nothing else: no configuration row is deleted and no toggle
-reset. That is Principle X, rule 6 as every module keeps it: a disable keeps the whole of the
+reset. That is what every module does (`architecture.md`, "How modules and core fit together"): a
+disable keeps the whole of the
 configuration, the portrait settings and the tier colours included, and re-enabling finds it as it
 stood. The daily portrait job the configuration arms is not configuration and is not kept armed: the
 switch-off removes it and the switch-on arms it again ("How a change is carried out", below).
@@ -291,7 +292,7 @@ step asks the hook for the jobs that post the standing pictures again and asks t
 core's own, rather than carrying them as steps of the setting, whose steps after the save end on a
 fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
-again.", as the image specification asks [IMG-CAL-025]; a redraw
+again.", as the core specification asks [COR-CAL-013]; a redraw
 of check-in pictures alone adds nothing. Only a value that changes is planned.
 
 The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is
@@ -322,11 +323,11 @@ off where any fails. It is then one save: the configuration row and every aspect
 flag raised and the audit entry written, so a fault anywhere leaves none of it. Where the kept
 configuration asks for daily portraits, a step after the save arms the daily job and carries the
 success line, so that the save stands whatever the arming does, and what a league is told when it
-fails holds ([IMG-POR-023]; Principle X, rule 2).
+fails holds [IMG-POR-023].
 
 The switch-off is one save, the flag and the audit entry, with the daily job removed in a step after
-it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]; Principle X,
-rule 3). What that reply says holds because the job reads the switch as it fires (below).
+it (`DAILY_JOB_NOT_REMOVED_MODULE_OFF` its reply where it cannot be; [IMG-MOD-043]). What that reply
+says holds because the job reads the switch as it fires (below).
 
 The switch-on tells its first run by the output rows (`image_aspect_toggles`), which only it
 creates, and not by the configuration row, which the nationality switch's save can create first
@@ -361,7 +362,7 @@ The handler, `run_daily_refresh` (`driver_portrait_service`), is signed up by th
 the queue's moment. It reads the module's switch as it fires and does nothing while the module is
 off; reads the configuration and does nothing unless portraits and daily updates are on; and judges
 from the moment it is handed, against `MISSED_AFTER`, whether the run was missed, and skips one that
-was ([IMG-POR-026]; core specification, "When the bot stops"). It then works through every driver
+was ([IMG-POR-026]; core specification [COR-RST-015]). It then works through every driver
 assigned in the active season, a placement not yet confirmed included (`active_season_driver_ids`),
 fetching for each one on the server whose portrait is stale or missing, with no time budget, since
 nothing waits on it.

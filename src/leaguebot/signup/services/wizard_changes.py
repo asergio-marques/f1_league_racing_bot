@@ -39,7 +39,7 @@ The reason a manager types after Reject asks `signup.end` the same way, through 
 stored press: the message is not deleted at once, but by the first job of the `signup.closing` it
 asks back, ahead of the notice that gives it.
 
-A job that fails stops the queue (core specification, "How a change is carried out").
+A job that fails stops the queue (core specification [COR-QUE-030]).
 """
 
 from __future__ import annotations

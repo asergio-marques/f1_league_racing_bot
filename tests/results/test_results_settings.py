@@ -3,8 +3,8 @@
 Every `/results config` command that changes a points configuration, every `/results amend`
 command that stages one, `/results reserves toggle` and `/results standings keep` ask one
 settings change: acknowledged at once naming what is being set, checked at the ask and again as it
-runs, and saving the value, its audit entry and its log line in one save (core specification,
-"The record of what changed" and "How a change is carried out"; [RES-PTS-005, RES-PTS-052,
+runs, and saving the value, its audit entry and its log line in one save (core specification
+[COR-LOG-001] and [COR-QUE-014]; [RES-PTS-005, RES-PTS-052,
 RES-CHG-017]). A fault in the save saves nothing, tells the member so, and the lane goes on.
 
 Each test drives the real command, form or button past its tier guard, on a database built by the

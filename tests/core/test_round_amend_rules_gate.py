@@ -346,8 +346,8 @@ async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
     """Weather is on and attendance off. Round 1 of Div A races in three hours, its Phase 1 and
     Phase 2 forecasts drawn and Phase 3's not yet. A manager moves it a month out. The
     confirmation names the field changed in words, the round's time as a Discord timestamp, then the drawn phases the move puts back in question,
-    Phase 1 and Phase 2, as withdrawn and redrawn; Phase 3, never drawn, is not named (core spec,
-    "Amending and cancelling a round"; criterion 5)."""
+    Phase 1 and Phase 2, as withdrawn and redrawn; Phase 3, never drawn, is not named (core spec
+    [COR-AMD-011]; criterion 5)."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
     path = await _db(tmp_path, scheduled_at=now + timedelta(hours=3), phase1_done=1, phase2_done=1)
     interaction = _interaction()
@@ -1027,7 +1027,7 @@ async def test_a_round_amend_confirmation_that_fails_elsewhere_stops_its_view(
 # An amendment to the values that stand changes nothing, and says so (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's "The record of what changed": a command that changes nothing because
+# The core specification's [COR-AMD-005]: a command that changes nothing because
 # nothing was asked of it records that nothing was changed. The reply says nothing changed, no
 # audit entry is written and the log holds one line, in the success form, saying so, and no
 # confirmation is offered. A round of the season being set up is tested in

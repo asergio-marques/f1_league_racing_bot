@@ -16,7 +16,8 @@ holds the league managers' role and types CANCELLED for the Feature Race, the la
 **The round ends cancelled** (#439, slice 8, Part E; owner 2026-10-23, "Fold in: round
 cancelled"). The change's first job, `end_round`, marks round 3 CANCELLED and not held in one
 save, with its `round.status` audit, finishing Pro where it was the last round outstanding and
-winding the season down where that was the last division (core :232-234). It cannot be discarded:
+winding the season down where that was the last division (core specification [COR-RND-018]). It
+cannot be discarded:
 without it the round would never finish and the season could never be completed. Its calendar is
 reposted struck through where one was posted, and the log channel gets one `ROUND_CANCELLED` line,
 naming any job discarded with its fix. Where `end_round` finds a session no longer entered as
@@ -254,7 +255,7 @@ async def test_a_round_whose_every_session_is_cancelled_ends_cancelled_with_its_
     """Round 3 awaits its results, its qualifying entered as cancelled; the admin types CANCELLED
     for the race. When the queue runs, round 3 is CANCELLED and marked as not held, and one
     `round.status` audit records the admin moving it from AWAITING_RESULTS to CANCELLED
-    (core :232-234; constitution V). Rounds 1, 2 and 4 keep their statuses."""
+    (core specification [COR-RND-019]; constitution V). Rounds 1, 2 and 4 keep their statuses."""
     league = await _league(tmp_path)
     before = await league.rows(
         "SELECT id, status FROM rounds WHERE division_id = ? AND id != ? ORDER BY id", PRO, ROUND_3
@@ -283,7 +284,7 @@ async def test_a_resubmission_entering_every_session_cancelled_ends_the_round_ca
     `end_round` (the round holding standings to withdraw), round 3 is
     CANCELLED and marked as not held, and one `round.status` audit records it moving from
     AWAITING_REPORT_VERDICTS to CANCELLED; the resubmission closes channel 702 rather than
-    asking the review again (core :232-234)."""
+    asking the review again (core specification [COR-RND-018])."""
     from leaguebot.framework.db.database import get_connection
     from tests.results.test_resubmission_changes import (
         REVIEW_OPEN,
@@ -358,7 +359,8 @@ async def test_the_last_round_ending_cancelled_finishes_the_division_and_winds_t
 
 async def test_the_round_ending_cancelled_is_struck_through_on_its_calendar_reposted(tmp_path):
     """Pro's calendar was posted. Round 3 ends cancelled when the admin types CANCELLED for its
-    race: Pro's calendar is posted again, once, with round 3 shown as cancelled (core :427)."""
+    race: Pro's calendar is posted again, once, with round 3 shown as cancelled (core specification
+    [COR-RND-020])."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -371,7 +373,7 @@ async def test_the_round_ending_cancelled_is_struck_through_on_its_calendar_repo
 
 async def test_no_calendar_is_posted_where_none_stood(tmp_path):
     """Pro's calendar was never posted. Round 3 ends cancelled when the admin types CANCELLED for
-    its race, and no calendar is posted (core, Announcing a cancellation)."""
+    its race, and no calendar is posted (core specification [COR-CAL-011])."""
     league = await _league(tmp_path)
     await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
 
@@ -386,7 +388,8 @@ async def test_no_calendar_is_posted_where_none_stood(tmp_path):
 async def test_a_discarded_calendar_is_named_with_division_calendar_sync(tmp_path):
     """Discord refuses Pro's calendar repost after round 3 ends cancelled, and a league admin
     discards it. The round stays cancelled, and the log channel's `ROUND_CANCELLED` line names
-    the calendar as not notified, with `/division calendar-sync` to put it right (core :427;
+    the calendar as not notified, with `/division calendar-sync` to put it right (core specification
+    [COR-CAL-023];
     W1)."""
     league = await _league(tmp_path)
     league.channel(CALENDAR).send_fails = http_error(discord.Forbidden, status=403,
@@ -406,7 +409,8 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
     """The round's ending stops on a fault of the database. A league admin's Discard is refused,
     saying round 3 would never finish and season 3 could not be completed; the queue stays
     stopped at `end_round`, round 3 still awaits its results, and nothing is recorded as
-    discarded. Once the fault is lifted, Retry ends the round cancelled (core :137)."""
+    discarded. Once the fault is lifted, Retry ends the round cancelled (core specification
+    [COR-RND-019])."""
     league = await _league(tmp_path)
 
     with patch("leaguebot.core.services.seasons.season_service.refresh_division_status_on",
@@ -432,7 +436,7 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
 async def test_the_round_s_ending_is_written_once_to_the_log_channel(tmp_path):
     """Round 3 ends cancelled when the admin types CANCELLED for its race. The log channel gets
     one line, naming the admin, `ROUND_CANCELLED | Success`, the division, the round and the
-    reason, "every session was entered as not held" (core :138)."""
+    reason, "every session was entered as not held" (core specification [COR-RND-019])."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -598,7 +602,7 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     """Weather is on, and Discord refuses Pro's forecast note after round 3 ends cancelled. The
     queue stops at the note; a league admin discards it. The results note is still posted, and
     the round's one `ROUND_CANCELLED` line names the forecast channel as not notified, the notice
-    discarded (core, Announcing a cancellation :495)."""
+    discarded (core specification [COR-RND-022])."""
     league = await _league(tmp_path, weather=True)
     league.channel(FORECAST).send_fails = http_error(discord.Forbidden, status=403,
                                                      text="Missing Access")

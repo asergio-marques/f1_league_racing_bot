@@ -23,7 +23,7 @@ Made using GitHub Copilot Spec Kit and Claude as an experiment.
 
 ```bash
 git clone <repository-url>
-cd f1_league_weather_randomizer_bot
+cd f1_league_racing_bot
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -734,7 +734,7 @@ Unlike the other two commands, `<datetime>` is a **local** time in the zone `<ti
 Deletes the round and renumbers remaining rounds by date.
 
 #### `/season placements-review` — Review the season's configuration
-*Access: League manager · Placements only*
+*Access: League manager · Placements, and mid-season while drivers are being placed*
 
 No parameters. Displays the season's configuration, ending with a message asking whether you accept it and carrying the **✅ Approve** button. Each module is listed on or off, in the same words as in `/season config-review`, with whether that can still change: approving fixes every module other than Signup, so one left off stays off, and one switched off later stays off. Refused unless the season is in **placements** — a season still in configuration is reviewed with `/season config-review`.
 
@@ -860,7 +860,7 @@ Each division not already cancelled is then told — see **Who is told about a c
 
 A second save then writes the end: every driver gets a history entry for each division they took part in, **marked as cancelled** so a season that was called off can be told apart from one that ran to its end; every driver returns to Not Signed Up, real drivers who never raced are deleted (their signups kept) and test mode is switched off, the fake drivers being kept; and the season is archived as `CANCELLED`, last. Each driver returned has their signup channel closed or their driver role taken back afterwards. A saved test-mode state is kept: a season cancelled is one abandoned.
 
-**A season cancelled once raced is archived, not deleted.** Its divisions, rounds, results and standings stay in the database and remain readable by the stats commands; they become immutable and stop counting as the server's live season.
+**A season cancelled once raced is archived, not deleted.** Its divisions, rounds, results and standings stay in the database and are kept for the statistics module to come; no command reads them yet. They become immutable and stop counting as the server's live season.
 
 Asking again while a cancellation, a completion or an abort of the season is in hand is refused, naming the job. A driver with no signup channel left is passed over and named as such. If a job fails, the queue stops: put right what stopped it (set a channel again, restore a permission) and press Retry. Once a league admin discards a job, the reply and the log line say what was left: a notice, call, repost or calendar not sent, and a forecast or call not deleted, is listed under **Not notified**, and an old standings, sheet or calendar post not deleted is listed to delete by hand, and a role, the window, a signup channel or the forecasts posted under test mode are listed with what to do by hand. The first save cannot be discarded: the timed work is not removed until the cancellation can go through, so a failure to remove it leaves it as it was, and once it is removed only Retry moves the queue on, since without the save the season's rounds would be left with none. If the last save is discarded, the divisions and rounds are cancelled but the season is not: run `/season cancel` again, or, if the season has since moved to pending completion, complete it with `/season complete`. Nobody is told twice.
 
@@ -1123,7 +1123,7 @@ No parameters. Opens a box; paste the roster, header row and all, two columns, `
 
 > **Nothing is created unless everything can be.** An ID below the test range, an ID that holds the signup of a deleted fake driver, two rows sharing an ID or a name, or a name held to the rules a division's name is refuses the whole import and names every fault at once. Fix the file and paste it again — nothing landed the first time. An ID a fake driver holds under another name is refused, *"Line N: the ID X is **Held Name** on this server, not **Line Name**."*, and so is a held driver that has signed up or been placed, *"Line N: **Name** has already signed up."* or *"Line N: **Name** is already placed."* (placed with the signup module off).
 
-The reply counts the drivers created, and where the roster named some already on the server adds *"**K** were already on this server and are left as they are."*, the log line then recording `drivers_already_held: K`. A roster whose every driver is already there changes nothing, writes no audit entry and is answered *"ℹ️ Nothing changed: every driver of the roster is already on this server."*
+The reply counts the drivers created, and where the roster named some already on the server adds *"**K** were already on this server and are left as they are."*, the log line then recording `drivers already on the server: K`. A roster whose every driver is already there changes nothing, writes no audit entry and is answered *"ℹ️ Nothing changed: every driver of the roster is already on this server."*
 
 > Discord caps the box at 4000 characters, which is roughly 130 drivers. A larger roster goes in two passes, the import adding to the fake drivers the season holds.
 
@@ -1221,7 +1221,7 @@ Save the whole database and return to it later, so a state reached once while te
 
 ### Module Commands
 
-Modules extend the bot beyond weather generation. Five modules are available: **weather**, **signup**, **results**, **attendance**, and **images**. All are disabled by default.
+Modules are the optional parts of the bot. Five modules are available: **weather**, **signup**, **results**, **attendance**, and **images**. All are disabled by default.
 
 #### `/module enable` — Enable a bot module
 *Access: League admin*
@@ -1444,7 +1444,7 @@ Refused for a driver's **only** confirmed seat — a seat not yet confirmed in a
 | `division` | String | ✅ | Division tier number or name to release them from |
 
 #### `/driver reject` — Turn down a driver
-*Access: League manager · Placements only*
+*Access: League manager · Placements, and mid-season while drivers are being placed*
 
 Turns down a driver who was approved but has not been placed — one in the Unassigned state — or, with the signup module off, one who holds only placements not yet confirmed, every one of which is removed, freeing its seat. A driver with a confirmed placement, or none to remove, is refused: *"⛔ **`Name`** holds no unconfirmed placement to turn down."* They return to Not Signed Up and lose the driver role, which is taken after the save (with the signup module off none is taken, none having been given); their signup is kept with the season, and its approval withdrawn while the signup module is on. Available while the season is in placements, or mid-season while the drivers of a closed signup window are placed — the moments every signup has to be settled before placements are confirmed. A signup still in review is rejected from its review panel instead, and, with the signup module on, a placed driver is unassigned first.
 
@@ -3446,8 +3446,10 @@ The run spreads itself over as many worker processes as the machine has cores an
 ```
 src/leaguebot/         The bot, one installed package
   __main__.py          Entry point: builds everything and starts the bot
-  core/                What every module shares: seasons, divisions, rounds, drivers, teams,
-                       the database and its migrations, the scheduler, the log channel
+  utils/               Helpers that know nothing of the bot
+  framework/           The bot's machinery: the database and its migrations, the change queue,
+                       the scheduler, the log channel
+  core/                What every module shares: seasons, divisions, rounds, drivers, teams
   results/             Results & standings
   attendance/          Attendance
   signup/              Signup
@@ -3455,7 +3457,7 @@ src/leaguebot/         The bot, one installed package
   image/               Image generation
                        Each holds a folder for each kind of code it has: cogs/ (slash commands),
                        services/ (rules and database code), models/ (dataclasses and enums),
-                       utils/ (helpers), and in core db/
+                       utils/ (helpers), and in framework/ db/
 tests/
   core/, results/, …   One folder per module, as under src/leaguebot/
   repository/          The repository's own rules: architecture checks, configuration, tools

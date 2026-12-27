@@ -225,7 +225,7 @@ A prompt or approval message standing over a restart has no view: the review's f
 are built only for a live message, so every button of an old one, fixed or Remove, matches none after
 a restart and the framework's shared fallback answers it, until the reopened review deletes the
 prompt and, with it, the approval message or the appeals approval question (`framework.md`, "Posting to Discord"; the core
-specification's "The record of what changed"). A view that answered the fixed buttons for a state it
+specification's [COR-PAN-027]). A view that answered the fixed buttons for a state it
 no longer held would be a second place that refuses a press, which the fallback is for.
 `test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart` pins that none is left
 out.
@@ -370,7 +370,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 |---|---|---|
 | `results.setting.config_*` (seven), `results.setting.reserves` | the `/results config` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
 | `results.setting.amend_*` (four) | the `/results amend` commands that change a value | a `Setting`: **the value and its audit entry**; and, where the save changed something, the `After` step `close_review`, which closes the season's open review ("The points amendment's approval") |
-| `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands ([RES-CHN-015]; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
+| `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands ([RES-CHN-015]; core specification [COR-CHN-021]); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
 | `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate [RES-STA-053]; and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
@@ -648,7 +648,7 @@ runs (`post_standings_afresh`).
 
 Answers to `architecture.md`, "Timed work and restarts". What each of results' timed events does
 when missed is the results specification's [RES-SUB-009, RES-OUT-048, RES-CHG-034, RES-AMD-062] and
-the core specification's ("When the bot stops").
+the core specification's [COR-RST-014].
 
 ### The round's `results` job
 
@@ -786,7 +786,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; a part posted before a failure is kept on the job and removed by its next try | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
-| An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [IMG-BAN-008, IMG-BAN-013, IMG-BAN-014]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
+| An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [RES-VER-009, RES-AMD-084, RES-VER-026]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
 | The batch notice (not posted where its channel is gone) | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
@@ -913,8 +913,9 @@ from where it stands, as the results specification has it [RES-OUT-028].
 ### Pictures and their fallbacks
 
 The image module draws (below, "How modules and core fit together"). **A picture is tried on a
-job's first try alone**; a retry posts text (Constitution XIV, rule 8;
-`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
+job's first try alone**; a picture Discord refuses goes out as text in the same try
+[RES-OUT-029], and a job tried again after a stop posts text
+(`test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
 drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
 line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The
 three catch-alls that do it, in `produce_session_results`, `produce_standings` and `_send_verdict`,
@@ -971,7 +972,8 @@ switch, which is how the channels yield while it is off. The switch-on's save cl
 through the column's own writer, audited as the setting's own change, and the reader asks
 `channel_needs` as the check runs, not as the switch-on is built. `core.md`, "Core's change types",
 and `architecture.md`, "How modules and core fit together", give the arrangement;
-core_specification.md, "Channels", the rules, among them what the review lines of an off module
+core_specification.md [COR-CHN-011, COR-REV-022], the rules, among them what the review lines of an
+off module
 show.
 
 ### The hooks results signs up to
@@ -996,7 +998,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `season_standing_read` | `season_standings_posts.season_standing_on` | reads a driver's standing for the season's history |
 | `season_end_refused` | `amendment_writes.season_end_refusal` | refuses a season's end while a round is being amended |
 | `divisions_raced_read` | `results_purge_service.divisions_raced_on` | reads the divisions a driver's accounts raced in |
-| `test_mode_turned_on` | `season_points_service.seed_test_configs_on` | seeds the test configurations where the core specification's "Entering and leaving it" says, whatever results' switch, through the writers `/results config` uses, and hands back the names and the audit entries as a `TestModePart` |
+| `test_mode_turned_on` | `season_points_service.seed_test_configs_on` | seeds the test configurations where the core specification's [COR-TST-009] says, whatever results' switch, through the writers `/results config` uses, and hands back the names and the audit entries as a `TestModePart` |
 | `review_sections_read` | `season_points_service.review_section` | results' section of a season review |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `division_channels.division_lines`, `division_channel_faults`, `channel_uses`, `setting_channels` | a division's channels, read for the reviews, the channel registry (answering nothing while results is off) and the factory reset and the test-mode purge |
 | `held_messages_read` | `results_purge_service.held_messages` | the ids of every post results holds, in any season and whatever the switch (tables, standings, classifications, verdicts and banners, notes, prompts, points-configuration pickers, review warnings, and the amendment announcements superseded), which the test-mode purge leaves |
@@ -1005,7 +1007,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `round_leads_read` | `round_start.submission_leads` | answers the submission's lead for every round, whatever results' switch ("The round's `results` job") |
 | `round_armed` | `round_start.round_armed` | answers the submission's lead for an amended round, whatever results' switch |
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's submission for `/test-mode advance`, and with results off each round not yet run's start |
-| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Results" with the round's stage and, from the submission's opening, each session's state, read from `session_results` alone; before the opening the submission is the one step; with results off, each round's start alone (what a league reads is the core specification's "The ongoing states") |
+| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Results" with the round's stage and, from the submission's opening, each session's state, read from `session_results` alone; before the opening the submission is the one step; with results off, each round's start alone (what a league reads is the core specification's [COR-ONG-009]) |
 | `in_memory_state_cleared` | `review_state.clear_held_reviews` | the reviews held in memory |
 | the six delete and pack hooks | see "The database" | — |
 
@@ -1152,7 +1154,7 @@ an amendment), `_ConfigSelectView._put_back` (a put-back after a press already a
 cannot be read is left off its picture, an optional field not being worth a failed picture).
 `CATCH_ALLS_ALLOWED` names them with the three picture fallbacks.
 
-**What a restart does to interrupted work** (the core specification's "When the bot stops", and the
+**What a restart does to interrupted work** (the core specification's [COR-RST-003], and the
 results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST-012]):
 
 - **a change cut off** is finished by the queue from its first job not done, so an approval that

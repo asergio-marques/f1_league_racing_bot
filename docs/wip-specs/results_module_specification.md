@@ -1,7 +1,7 @@
 # Results and standings module
 - [RES-MOD-001] The results and standings module governs what a round produced: the results of its sessions, the points they confer, the penalties and appeals settled on them, and the standings of drivers and teams.
 - [RES-MOD-002] What a division, a round, a team, a seat and a driver *are*, the stages of a season and the states of a round are specified in [the core specification](core_specification.md). What a graphic shows is specified in [the image specification](image_module_specification.md), and attendance in [the attendance specification](attendance_module_specification.md).
-- [RES-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them. A league admin may do whatever a league manager may.
+- [RES-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
 - [RES-MOD-004] The module shall be switched on by "module enable results" and switched off by "module disable results", each a league admin's command.
@@ -9,15 +9,15 @@
 - [RES-MOD-006] While it is off, every command under "results" shall be refused, and so shall a form opened before it was switched off.
 
 ### Switching on
-- [RES-MOD-007] The module shall not be switched on once a season's placements have been confirmed, until that season ends.
-- [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off, as the core specification's "Modules" has it:
+- [RES-MOD-007] When the module may be switched on is set out in the core specification [COR-MOD-007].
+- [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off [COR-MOD-013]:
   - [RES-MOD-009] one no longer on the server, or given to another setting meanwhile, shall be named for the league to set again, and the latter cleared from the module; and
   - [RES-MOD-010] one lacking what the bot needs of it shall keep the module off, the reply naming what it lacks.
 - [RES-MOD-011] Switching it on, and each start of the bot while it is on, shall arm the undoing of an amendment left unapproved, so that one whose half-hour passes is put back without waiting for the next start.
   - [RES-MOD-012] Where that cannot be armed, the module shall stay on and the queue shall not stop. The reply shall say that the check that undoes an amendment left unapproved is not set, and that restarting the bot sets it, and the log channel shall record the failure, naming the kind of fault.
 
 ### Switching off
-- [RES-MOD-013] The module may be switched off once the season's placements have been confirmed, so that a league that finds its results unworkable part-way through a championship is not held to it. As the core specification's "Modules" has it, it shall not be switched off in Pending completion.
+- [RES-MOD-013] The module may be switched off once the season's placements have been confirmed, so that a league that finds its results unworkable part-way through a championship is not held to it. It shall not be switched off in Pending completion [COR-MOD-007].
 - [RES-MOD-014] Switching it off shall switch the attendance module off with it.
   - [RES-MOD-015] Where attendance has been switched on since the switching off was asked for, it shall be refused and nothing changed, the league admin being told to run it again.
 - [RES-MOD-016] Where a season's placements are confirmed, or attendance is on, the league shall first be told what the switching off will destroy and what it will keep, and nothing shall be written until it is confirmed, with "🔌 Disable and delete the results" ("🔌 Disable both" where attendance is on) or "Keep it".
@@ -35,7 +35,7 @@
 - [RES-MOD-028] Every round of that season awaiting results, report verdicts or appeal verdicts shall be closed as having run without results, so that no round holds its division open and its season uncompletable.
   - [RES-MOD-029] A round whose moment has not yet come shall be left alone, and is closed by the passing of that moment.
   - [RES-MOD-030] The rounds shall be closed and the results erased in the same save as the module is switched off, so that a stop at any point leaves the season completable.
-- [RES-MOD-031] A message or a channel Discord refuses to delete shall stop the queue and be tried again, as the core specification's "How a change is carried out" has it.
+- [RES-MOD-031] A message or a channel Discord refuses to delete shall stop the queue and be tried again [COR-QUE-059].
   - [RES-MOD-032] Where a league admin discards it, the messages it would have removed, and the submission and amendment channels it would have deleted, shall be named with a link to each, for removal by hand, and not counted as removed.
   - [RES-MOD-033] Where a job is discarded after the switch-off itself, the league shall be told that the season can still be completed, and that some of its messages may remain for removal by hand.
   - [RES-MOD-034] Where the switch-off itself is discarded, nothing shall have been changed, and the league shall be told that the module is still on.
@@ -53,7 +53,8 @@
 - [RES-MOD-044] What is asked of the points configurations shall be asked by both the configuration review and the placements review, and shall refuse the confirmation of each. Both reviews shall list every configuration attached, by name.
 - [RES-MOD-045] A review and the confirmation it offers shall judge alike, and the review shall not offer the confirmation while a fault stands.
 - [RES-MOD-046] The points shall be judged as the configurations stand at the moment the season's placements are first confirmed.
-- [RES-MOD-047] None of it shall be judged again where placements are confirmed mid-season.
+- [RES-MOD-047] What is asked of the points shall not be judged again where placements are confirmed mid-season. What is asked of the channels shall be [COR-CNF-014].
+- [RES-MOD-054] While the module is on, the placements review made before the first confirmation shall show each division's results, standings and verdicts channels beside its other channels, or that it has none. While it is off it shall show none of them [COR-REV-022].
 
 ## When the commands may be used
 - [RES-MOD-048] The commands that sync results or standings, show or hide reserves, and change a season's points act upon the season the server holds live. They shall be refused where the season is in Pending completion or has ended.
@@ -71,7 +72,7 @@
 - [RES-CON-005] Season's store - The season's own copy of each configuration attached to it, taken when its placements are first confirmed. It is what the season scores by.
 - [RES-CON-006] Staged points - A copy of the season's store, made when amending mode is switched on, in which changes are prepared until they are approved.
 - [RES-CON-007] One configuration is chosen for each session of a round, so that a league may give partial points, as for a race that did not reach half its distance.
-- [RES-CON-008] Lineup - The drivers who held a confirmed seat in the division when the round started, each with the team they held it in, as the core specification's "Rounds" has it.
+- [RES-CON-008] Lineup - The drivers who held a confirmed seat in the division when the round started, each with the team they held it in [COR-RND-023].
 - [RES-CON-009] Paste - The message in which a league manager gives the results of one session.
 - [RES-CON-010] Outcome - What became of a driver in a session: classified, did not finish (DNF), did not start (DNS) or disqualified (DSQ).
 - [RES-CON-011] Submission channel - The private channel the bot opens for a round as it starts, in which its results are given and its two reviews worked.
@@ -89,9 +90,9 @@
   - [RES-CON-023] **Provisional Results** - every session is in and no sanction is applied.
   - [RES-CON-024] **Post-Race Penalty Results** - the penalty review is approved.
   - [RES-CON-025] **Final Results** - the appeals review is approved, and the round is settled.
-- [RES-CON-026] The states the round itself moves through are set out in the core specification.
+- [RES-CON-026] The states the round itself moves through are set out in the core specification [COR-RND-007].
 - [RES-CON-027] Raced round - A round that has results.
-- [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification's "How a change is carried out" has them. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
+- [RES-CON-028] "The league's queue", "lane", "job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061]. A round's submission and its reviews are worked on the round's lane, an amendment on a lane of its own, and everything else on the league's.
 - [RES-CON-029] Results shall be kept indefinitely, save where the module is switched off mid-season, as set out under Switching off.
 
 ## Channels
@@ -99,9 +100,9 @@
   - [RES-CHN-002] the results channel, set by "results channel results", in which the results of its rounds are posted;
   - [RES-CHN-003] the standings channel, set by "results channel standings", in which its standings are posted; and
   - [RES-CHN-004] the verdicts channel, set by "results channel verdicts", in which its penalty and appeal verdicts are announced, and automatic attendance sanctions with them.
-- [RES-CHN-005] Each command is a league manager's. When a division's channels may be set, and that no channel serves two purposes, are set out in the core specification.
+- [RES-CHN-005] Each command is a league manager's. When a division's channels may be set, and that no channel serves two purposes, are set out in the core specification [COR-CHN-020, COR-CHN-005].
 - [RES-CHN-006] The bot needs, in each, View Channel, Send Messages and Read Message History, to post there and take its own posts down, and Attach Files where that channel's graphic could be posted as a picture: the results, the standings, a verdict or the heading over a round's verdicts.
-  - [RES-CHN-007] The command setting a channel shall refuse one that lacks any of them, as the core specification's "Channels" sets out.
+  - [RES-CHN-007] The command setting a channel shall refuse one that lacks any of them [COR-CHN-011].
   - [RES-CHN-008] The checks made before a repost or an approval shall judge a channel by the same.
 
 ### Moving a results or standings channel
@@ -297,7 +298,7 @@
 
 ### The submission channel
 - [RES-SUB-001] At the start of every round, the bot shall create a submission channel for the round, in which its results are given.
-  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as the core specification's "The life of a season" sets out.
+  - [RES-SUB-002] None is opened for a round of a league that does not run the module, which ends as its moment passes [COR-RND-016].
 - [RES-SUB-003] It shall stand in the category of the interaction channel.
   - [RES-SUB-004] It is named for the season, the division and the round, as "S1-pro-R3-results". The division's name is written in lower case, with hyphens for its spaces, without any character but a to z, 0 to 9 and the hyphen, and in no more than 24 characters.
 - [RES-SUB-005] It shall be visible only to the bot and to holders of the manager role and of the league admin role, who may write in it.
@@ -349,7 +350,7 @@
 - [RES-SUB-043] While an amendment of a round of the division is open, no session shall be entered and no review approved for any other round of it. The refusal shall name the round being amended and its channel, and the submission stays open for another try once the amendment has ended.
 - [RES-SUB-044] A submission closed by a cancellation shall take nothing more. Results or `CANCELLED` typed into it shall be refused and nothing saved.
   - [RES-SUB-045] A session whose save comes after that of the cancellation shall save nothing, and be answered that the round has been cancelled.
-- [RES-SUB-046] A round may be cancelled while its submission has no session entered, as the core specification's "Amending and cancelling a round" sets out. The cancellation then closes the submission and deletes its channel.
+- [RES-SUB-046] A round may be cancelled while its submission has no session entered [COR-CAN-003]. The cancellation then closes the submission and deletes its channel.
   - [RES-SUB-047] It shall be refused once a session has been entered, with results or as not held. A paste still waiting for its points configuration does not count.
 
 ### Once every session is in
@@ -362,7 +363,7 @@
 - [RES-SUB-054] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
 
 #### Every session entered as not held
-- [RES-SUB-055] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded, as the core specification sets out, and be announced as a round called off is.
+- [RES-SUB-055] A round whose every session is entered as not held shall have neither review. It shall end cancelled, by a job that shall not be discarded [COR-RND-018], and be announced as a round called off is.
   - [RES-SUB-056] The note of each session shall be posted in the results channel, no standings are worked out, and the submission channel is then deleted.
   - [RES-SUB-057] The channel shall first be told that no penalty review is needed.
 - [RES-SUB-058] Where it is a resubmission that enters every session as not held:
@@ -382,7 +383,7 @@
 - [RES-PAS-007] The driver, by a mention. A line that mentions nobody shall be refused.
   - [RES-PAS-008] The driver shall be of the round's lineup. The lineup alone decides, in a first submission, a resubmission and an amendment alike, and never the seats held when the paste is read.
   - [RES-PAS-009] A driver sacked, released or moved since the round started shall therefore be accepted, and a driver seated only afterwards refused.
-  - [RES-PAS-010] A round moved ahead after it started is judged by the lineup taken at its new start, as the core specification's "Amending a round's moment" sets out.
+  - [RES-PAS-010] A round moved ahead after it started is judged by the lineup taken at its new start [COR-AMD-034].
   - [RES-PAS-011] The driver may be mentioned by any account they have held, and is recorded under the one they use now.
   - [RES-PAS-012] A driver shall be on one line only, whichever accounts name them.
 - [RES-PAS-013] The team, by its shorthand, in any case.
@@ -488,7 +489,7 @@
 - [RES-OUT-011] A post too long for one message shall be sent as several, divided between two lines.
 
 #### The values shown
-- [RES-OUT-012] A value that does not apply shall read "—".
+- [RES-OUT-012] As text, a value that does not apply shall read "—". What a picture draws for one is the image specification's [IMG-RES-024].
 - [RES-OUT-013] The best lap of a driver who did not finish, did not start or was disqualified shall read as that outcome, whatever lap is recorded for them. That of a classified driver with no lap does not apply, and as text reads "—".
 - [RES-OUT-014] The gap of a qualifying table is worked out from the best laps: to the lap of the driver in 1st position or, where that driver has none, of the first driver holding one. The driver in 1st position, and a driver not classified, show none.
 - [RES-OUT-015] The time of a race table is the winner's total time and, for every other driver, the interval to it; for a lapped driver, "+1 Lap" or "+2 Laps"; and for a driver not classified, their outcome.
@@ -511,6 +512,7 @@
 ### Replacing what is posted
 - [RES-OUT-027] Every replacement shall be posted before what it replaces is deleted, so that at worst the league keeps the older post rather than losing both.
 - [RES-OUT-028] A post standing in a channel the division has since changed shall be replaced in its present channel, and then deleted from the one it stood in.
+- [RES-OUT-053] Standings kept as text that fit one message, in the channel they stand in, are edited there instead of being replaced.
 - [RES-OUT-029] A post Discord refuses shall stop the queue and be tried again, and the stop notice shall name what is posted and where, and no sync command, which would post a second copy. A picture refused shall be posted as text in the same try.
   - [RES-OUT-030] Where only one of the two standings cannot be drawn or posted as a picture, that one alone shall be posted as text.
 - [RES-OUT-031] A post a league admin discards shall be named in the log channel, under an entry recorded `Incomplete` rather than `Success`, ending with the commands that post it once the cause is put right: "results rounds sync" and "results standings sync" or, where the season is in Pending completion, amending the round again.
@@ -537,6 +539,8 @@
   - [RES-OUT-048] One due while the bot was down shall be posted at once and, under test mode, left to "test-mode advance".
 - [RES-OUT-049] A note that finds no channel set, or that a league admin discards, shall be named in the log channel, with the command that sets a channel not set. Where it was posted at once with the cancellation, the command's reply shall name it too. Discarding it never reopens a submission.
 - [RES-OUT-050] The standings of each division told shall be posted again, as set out under Standings.
+- [RES-OUT-051] The results and the standings of a round shall each be a job of its own. A picture of one that cannot be drawn does not touch the other. One that stops the queue holds back what follows it until it is retried or discarded.
+- [RES-OUT-052] A table or the standings posted as text because Discord refused their picture shall be recorded in the log channel, with Discord's reason and with the command that posts the picture, or that none does [RES-STA-073].
 
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
@@ -606,7 +610,7 @@
   - [RES-REV-046] Those they carry are the penalties given in the game and those of both reviews.
   - [RES-REV-047] Removing a staged entry, in either review, shall be refused where it would leave the driver with more time taken back than penalties, saying which negative sanction to remove first.
 - [RES-REV-048] The description and the justification are both mandatory, and both are published in the verdict.
-  - [RES-REV-049] Neither shall be longer than 200 characters.
+  - [RES-REV-049] Neither shall be longer than 200 characters or, while verdicts are posted as pictures, the image module and its verdict output both being on, than 1,000.
   - [RES-REV-050] One holding a role mention, "@everyone" or "@here", in any case, shall be refused. A mention of a driver stands.
   - [RES-REV-051] One holding an emoji, the server's own or a standard one, shall be refused, naming it. A symbol that is text by default, such as a tick, a star or an arrow, is no emoji.
   - [RES-REV-052] One holding Discord markup shall be refused, quoting it: formatting (bold, italics, underline, strikethrough, code, spoilers), a heading, quote or subtext line, a masked link, and a mention of a channel, a time or a command. A list and a bare link are no markup.
@@ -730,6 +734,19 @@
 - [RES-VER-018] An amendment of a round shall announce the round's verdicts afresh and remove those they replace, as set out under Amending a round.
   - [RES-VER-019] One left standing shall be named as still standing, rather than a clean replacement being claimed.
 - [RES-VER-020] Switching the module off once a season's placements are confirmed removes the season's verdicts, as set out under Switching off.
+
+### A verdict posted as text
+- [RES-VER-021] A verdict posted as text for want of its picture shall be recorded in the log channel, naming the season, the division, the round, the session and the driver, with what puts it right:
+  - [RES-VER-022] for a penalty or a correction, to correct the verdict template and, once the round is final, amend the round to announce it again; and
+  - [RES-VER-023] for an attendance sanction, that no command posts it again and the text stands.
+- [RES-VER-029] A verdict whose text is too long for one message shall be posted as several, in order, with nothing cut.
+
+### The heading
+- [RES-VER-024] A heading over attendance sanctions alone shall not be posted where the attendance module is switched off before they are.
+- [RES-VER-025] A heading stands over nothing where a league admin discards every verdict beneath it.
+- [RES-VER-026] An attendance sanction brought about outside a review or an amendment, by "attendance sync", by a change of the attendance penalties or by one of the season's points, goes beneath the heading of its round where that is the last standing in the channel, and beneath one of its own otherwise.
+  - [RES-VER-027] Which is the last shall be told from what the bot has posted, and not from the channel.
+- [RES-VER-028] A heading shall not say that its verdicts are posted again, nor be edited.
 
 ## Amending a round
 - [RES-AMD-001] "results rounds amend" shall open an amendment of a round already final. It is a league admin's, since it overwrites the results the league raced with, and nothing puts them back.
@@ -920,9 +937,11 @@
 - [RES-STA-072] A repost a league admin discards shall be named in the reply and the log channel, with what puts it right: "results standings sync" while the season is being raced, or amending the round again in Pending completion.
   - [RES-STA-073] Under a season's cancellation, and for the opening classification at any time, it says that the earlier post stands, and names no command, none posting it again.
   - [RES-STA-074] The deletion of an earlier post, or a part of a repost left standing, shall be named with its channel and messages, for deletion by hand.
+- [RES-STA-075] The standings of a cancelled round shall not be posted.
+- [RES-STA-076] As pictures, the message of each of the two standings, the drivers' first, shall be kept, replaced and deleted on its own.
 
 ## What is recorded
-- [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel, as the core specification's "The record of what changed" has it.
+- [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel [COR-LOG-004].
 - [RES-LOG-002] Every paste given as a round's results, accepted, turned away or refused, and every session entered as not held, shall be recorded, the last as not held, naming the member, the season, the division, the round and the session.
   - [RES-LOG-003] A paste of a first submission or a resubmission shall be recorded with its text, to its first 500 characters.
   - [RES-LOG-004] The text of a paste turned away because an earlier one waits, or given to an amendment, shall not be recorded, though its refusal is.
@@ -932,10 +951,10 @@
 - [RES-LOG-008] The approval of a review shall record, in one entry, the round, the division, the member and each penalty or correction applied, with its driver, session, sanction, description and justification; and, for each driver sanctioned, their points in the championship and, for each session of the round they have a result in, their position and points, before and after.
 - [RES-LOG-009] An amendment shall be recorded once its results are written, and again once its last stage is approved, naming the season, the division, the round and the sessions.
   - [RES-LOG-010] The approval of each of its review stages shall be recorded in one entry, giving each penalty or correction applied as the approval of a review does.
-- [RES-LOG-011] Every entry of this module shall be headed and written in words a league reads, with no code name, field name, stored code or bare ID, as the core specification's "The record of what changed" has it.
+- [RES-LOG-011] Every entry of this module shall be headed and written in words a league reads, with no code name, field name, stored code or bare ID [COR-LOG-007].
 
 ## When the bot restarts
-- [RES-RST-001] A change in hand on the queue when the bot stops shall be carried on when it starts, as the core specification's "How a change is carried out" has it, an approval of a review or of an amendment's stage among them.
+- [RES-RST-001] A change in hand on the queue when the bot stops shall be carried on when it starts, an approval of a review or of an amendment's stage among them [COR-RST-003].
 - [RES-RST-002] A first submission part-way through its sessions shall be cleared, its channel deleted and a fresh one opened, and the league told in the log channel to give every session again.
   - [RES-RST-003] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on in its own channel, its sessions kept.
   - [RES-RST-004] One whose sessions are all in, waiting for a previous round, shall keep them and go on waiting.
@@ -949,12 +968,12 @@
 - [RES-RST-012] An amendment with no stage in hand shall be undone, as set out under One not carried through, and its channel deleted.
   - [RES-RST-013] One with a paste or a choice of configuration in hand goes on.
   - [RES-RST-014] It shall be recorded as a lapse, naming who opened it. Where there was nothing to put back, it is recorded without being called a lapse: who opened it, that a restart ended it, and what to run.
-- [RES-RST-015] What else is picked up is set out in the core specification's "When the bot stops".
+- [RES-RST-015] What else is picked up is set out in the core specification [COR-RST-008, COR-RST-014].
 
 ## Test mode
-- [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification's "Test mode".
+- [RES-TST-001] What test mode is, the drivers it creates, and how the reviews name them are set out in the core specification [COR-TST-001, COR-TST-043, COR-TST-051].
 - [RES-TST-002] Under test mode "test-mode advance" opens a round's submission, in the round's turn.
   - [RES-TST-003] With the weather module off nothing else opens it.
   - [RES-TST-004] With it on, a round whose moment comes while the bot is running opens at that moment, and one whose moment passed while the bot was down is left to the advance.
-  - [RES-TST-005] The advance shall be refused while that submission is already open, naming the division and the round, and asking for the results first.
-  - [RES-TST-006] Once the results are in, the advance moves on to the next step whether or not the round's reviews are approved.
+  - [RES-TST-005] The advance shall be refused while that submission is open and no session of it has been entered with results, naming the division and the round, and asking for the results first.
+  - [RES-TST-006] Once one is, the advance moves on to the next step whether or not the round's reviews are approved.

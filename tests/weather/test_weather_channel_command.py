@@ -15,8 +15,8 @@ exactly as it stood.
 not a collision with something else, and reporting it as one would send a manager looking for a
 conflict that does not exist. `test_the_two_refusals_do_not_read_alike` holds the difference.
 
-**Every refusal is recorded in the log channel** (#482; the core specification's "The record of
-what changed"), as one "⛔" line naming `/weather channel`, the member and the reply's reason.
+**Every refusal is recorded in the log channel** (#482; the core specification's [COR-LOG-011]), as
+one "⛔" line naming `/weather channel`, the member and the reply's reason.
 
 **It is a weather `Setting` on the change queue** (#283), as core's `/division lineup-channel`
 is (`tests/core/test_division_core_channels.py`): the command answers with the queue's

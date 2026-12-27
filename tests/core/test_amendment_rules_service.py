@@ -247,7 +247,7 @@ def test_a_round_moved_onto_a_moment_another_round_of_its_division_holds_is_refu
 ):
     """Round 1, 30 days out, judged beside its division's rounds: itself and round 2.
 
-    Two rounds of one division never share a moment (core specification, "Rounds"), so a move
+    Two rounds of one division never share a moment (core specification [COR-RND-005]), so a move
     onto round 2's moment is refused, naming it, whatever zone the moment is given in. A cancelled
     round holds no moment; the round never clashes with itself; a change that moves the round
     nowhere is not judged by this rule, though round 2 stands at the round's own moment; and a
@@ -314,7 +314,7 @@ _LATER = NOW + timedelta(days=31)
     ),
 ])
 def test_the_changes_are_judged_as_they_are_saved(fmt, track, changes, saved):
-    """A mystery round names no track (core specification, "Mystery rounds"), so an amendment is
+    """A mystery round names no track (core specification [COR-RND-030]), so an amendment is
     judged and saved as `as_saved` derives it from the round and the changes asked. A round
     30 days out, of the format and at the track each case gives, is asked the changes: a normal
     round at Bahrain made a mystery round loses its track; one made a mystery round and named
@@ -343,7 +343,7 @@ def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
 
 def test_a_round_made_a_mystery_round_and_named_a_track_is_refused():
     """A mystery round names no track: its circuit is decided when it is run (core
-    specification, "Mystery rounds"; owner, ruling 1). A NORMAL round 30 days out at Bahrain
+    specification [COR-RND-030]; owner, ruling 1). A NORMAL round 30 days out at Bahrain
     International Circuit is asked, in one change, the MYSTERY format and Silverstone Circuit.
     It is refused with that one reason, telling the manager to leave the track out."""
     rnd = _round(scheduled_at=NOW + timedelta(days=30), track=_BAHRAIN)
@@ -378,7 +378,7 @@ def test_one_refused_field_refuses_the_whole_change_set():
 # An amendment that changes nothing (#482)
 # ---------------------------------------------------------------------------
 #
-# The core specification's "The record of what changed": a command that changes nothing because
+# The core specification's [COR-AMD-005]: a command that changes nothing because
 # nothing was asked of it records that nothing was changed. `/round amend` given the values that
 # already stand writes no audit entry, replies that nothing changed and records it. Whether it does
 # is judged here, before the command opens a connection, from the values it has already read. The

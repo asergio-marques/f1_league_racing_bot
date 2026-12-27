@@ -1,6 +1,6 @@
 """Every refusal of the `/team` commands and their forms is recorded in the log channel (#482).
 
-The rule is the core specification's "The record of what changed": a refusal is recorded as one
+The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why. Each case turns a league manager away at one of
 the team cog's own checks as a command opens its form, and expects today's reply, seen by them
 alone, and exactly one standard refusal line. The refusals of the forms themselves, and of

@@ -2,8 +2,8 @@
 
 `/weather config phase-1-deadline`, `phase-2-deadline` and `phase-3-deadline` each ask one
 settings change: acknowledged at once, checked at the ask and again as it runs, and saving the
-deadline, its `WEATHER_CONFIG_SET` audit entry and its log line in one save (core specification,
-"The record of what changed"; weather specification
+deadline, its `WEATHER_CONFIG_SET` audit entry and its log line in one save (core specification
+[COR-LOG-001]; weather specification
 [WTH-LOG-014, WTH-LOG-016]). Each test drives the real command
 past its tier guard, on a database built by the migrations, with the real queue and "now" pinned,
 and runs the queue.

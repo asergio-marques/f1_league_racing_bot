@@ -640,7 +640,7 @@ async def test_a_seated_driver_pasted_twice_is_given_his_roles_in_one_job(tmp_pa
 
 
 async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_path):
-    """#724 and the core specification's "Fake drivers and rosters": a driver created by test mode
+    """#724 and the core specification's [COR-TST-046]: a driver created by test mode
     is never given a Discord role. The season is ongoing and test mode is on: Tester (104), a fake
     driver, is confirmed at Golf in Am, and Echo in Pro has a seat free. The league admin
     pastes Tester into Echo in Pro, and the queue runs it. Tester sits at Echo in Pro,
@@ -669,7 +669,7 @@ async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_
 
 
 async def test_a_lineup_discord_refuses_stops_a_paste_and_once_discarded_is_named(tmp_path):
-    """#724 and the core specification's "How a change is carried out": a post Discord refuses
+    """#724 and the core specification's [COR-QUE-081, COR-QUE-084]: a post Discord refuses
     stops the queue, and one a league admin discards is left unposted. The season is ongoing:
     Liam confirmed at Echo in Pro, and Golf in Am has a seat free; Discord refuses every
     post in Am's lineup channel (403 Missing Access). The league admin pastes Liam into Golf in

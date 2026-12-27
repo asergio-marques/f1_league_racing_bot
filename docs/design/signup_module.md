@@ -95,7 +95,7 @@ driver. A database the bot did not write under that refusal may still carry a si
 account no driver holds, though, and a new fake driver given that account would show it. Signup
 therefore says, on request, which accounts hold any signup record (`signed_up_on`), which core asks
 so as to give no such account to a new fake driver and to keep a fake driver who holds one (core
-specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). *Rejected:*
+specification [COR-TST-044, COR-TST-066]; "The hooks signup signs up to", below). *Rejected:*
 deleting the signups with the driver, since the core specification keeps a deleted driver's signups
 with the season.
 
@@ -154,7 +154,7 @@ never asked.
 
 **The teammate question has two forms,** as the specification has it [SGN-WIZ-037, SGN-TST-007]. A real driver
 picks a member on Discord's member menu (`PickTeammateView`), and a fake driver's teammate is typed
-(`NoPreferenceTeammateView`), as the core specification's "Fake drivers and rosters" has it, a fake
+(`NoPreferenceTeammateView`), as the core specification's [COR-TST-043] has it, a fake
 driver being no member of the server. Both carry No Preference and Cancel Signup. `build_step_view`,
 `_prompt_for_state` and `judge_answer` are told whether the driver is a fake driver and choose the
 view, the wording and whether typing answers. The teammate step is one of `_BUTTON_ONLY_STATES`,
@@ -284,7 +284,8 @@ signup specification gives it [SGN-SET-014], and `/signup channel`'s check holds
 channel to all of it: `/signup open` reads the posting part and the ping (`POSTING_NEEDS`,
 `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel needs.
 *Rejected:* an `After` step, which would leave the module on while they are unset, where nothing may
-be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
+be half-set (`architecture.md`, "How modules and core fit
+together"; `Before.undo` in `setting_change`). Tests:
 `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
 `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`,
 `test_a_save_that_faults_after_the_restore_takes_the_permissions_back`,
@@ -404,7 +405,7 @@ the test-mode group do one thing in each command and differ only in how the driv
 test-mode group is the member group's commands at the same tiers, with `cancel` taking its driver as
 text through core's `driver_reference`, as the test-mode `/driver` does, and `start`, which the
 member group has not, asking `signup.start` for a fake driver as the press does for a member (the
-core specification, "Fake drivers and rosters"). Both groups' commands parse, refuse and ask through
+core specification [COR-TST-019]). Both groups' commands parse, refuse and ask through
 those bodies, `start` excepted: the member group has no command for it to share, so its refusal of a
 real driver and its ask sit in the test-mode cog. The signup module owns the group, so core's swap
 names neither: it is handed the member and test-mode groups as a pair. *Rejected:* the test-mode
@@ -413,7 +414,7 @@ the same rejection for `/driver` puts it (`core.md`); and `start` as a `/test-mo
 in the module's group, as `architecture.md` puts a module's test-mode tools.
 
 **One function judges who may answer a wizard**, `may_answer` (`signup_views.py`), by the core
-specification's rule ("Fake drivers and rosters") and the signup specification's [SGN-WIZ-059, SGN-TST-006].
+specification's rule [COR-TST-043] and the signup specification's [SGN-WIZ-059, SGN-TST-006].
 Every button and menu of the wizard and every typed answer calls it, so that the rule is written
 once and they cannot differ. It is handed what it reads rather than looking a service up: the
 listener passes the bot's config and driver services, and `WizardStepView` is handed them with the
@@ -471,8 +472,8 @@ driver's account changed (below).
 
 ### The two lanes
 
-**Every change of a driver's status is the league's**, as the core specification's "How a change is
-carried out" has it: a press outside a conversation is a command's, and so is a timer's change.
+**Every change of a driver's status is the league's**, as the core specification's [COR-QUE-019] has
+it: a press outside a conversation is a command's, and so is a timer's change.
 **The driver's own lane, `channel:<id>`, carries the conversation:** the answers, and what a league
 change asks back of it to post in the driver's channel. So `signup.submit` saves the signup on the
 league lane and asks `signup.panel` back on the driver's; an approval, a withdrawal and a Reject ask
@@ -890,7 +891,7 @@ the command before its first write on those faults, so that state in the save is
 and the queue's own failure path (the stopped lane) is there for it, rather than a quiet success or
 a refusal after drivers were created (`fake_signups`' docstring). The readiness subscriber answers
 whatever the switch says, and names the switch alone while it is off, the command being refused
-while the module is off (core specification, "Fake drivers and rosters").
+while the module is off (core specification [COR-TST-062]).
 
 ### Core holds no rule of signup's
 
@@ -983,7 +984,7 @@ the rest still taken back (its docstring), and the league told of what was left 
 docstring). The architecture check accepts each as a catch-all inside a loop; neither is one of the
 six places as `architecture.md` words them.
 
-**What a restart does to interrupted work** (the core specification's "When the bot stops"):
+**What a restart does to interrupted work** (the core specification's [COR-RST-003]):
 
 - **a change cut off** is finished by the queue from its first job not done, so a close cut off
   after returning its drivers still tells each and closes their channels once;

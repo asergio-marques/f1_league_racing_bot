@@ -464,9 +464,10 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     with one thing wrong: no season being set up; the season approved and being raced, Pro holding
     its one round; the season still in Signups, before any
     division exists, which the stage check refuses before anything given is judged, alone or with
-    format WET as well (core specification, "Building a season"); format WET; a NORMAL round with no track; a
-    MYSTERY round given track 12, a mystery round naming no track (core specification, "Mystery
-    rounds"; #710); track Atlantis, which the bot does not know; a moment typed 14/06/2026
+    format WET as well (core specification [COR-RND-025]); format WET; a NORMAL round with no track;
+    a
+    MYSTERY round given track 12, a mystery round naming no track (core specification [COR-RND-030];
+    #710); track Atlantis, which the bot does not know; a moment typed 14/06/2026
     18:00; division Am, which does not exist; the moment Pro's round 1 already holds; or a round the calendar template has
     no room for, the image module's drawing saying it draws one. The manager gets today's reply
     word for word and nothing else, nothing is asked of the change queue, Pro holds its one round

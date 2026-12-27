@@ -292,7 +292,7 @@ async def test_a_forecast_posted_as_text_where_a_picture_was_due_logs_why(
     where the round could not have been read for one (weather spec [WTH-PST-023];
     criterion 4). Where round 3 is a mystery round, its notice is posted in place of Phase 1
     (weather spec [WTH-MYS-002]), and a picture that cannot find its round names it the
-    mystery round notice, never a phase ([IMG-WEA-027]; criterion 13).
+    mystery round notice, never a phase ([WTH-PST-022]; criterion 13).
     A switch or a round that cannot be read, or a drawing that raises,
     is a fault in the bot, and its line names it by its kind alone, never in the exception's
     words. Where Inkscape is not installed, the line keeps the render's words and says that the
@@ -1444,7 +1444,7 @@ async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_pa
 
 
 #: How the log channel names round 3's note where it found no forecast channel set, or a league
-#: admin discarded it, there being no command to reply to (core spec, Announcing a cancellation;
+#: admin discarded it, there being no command to reply to (core spec [COR-CAN-030];
 #: #757), naming the command that sets the channel (owner, #757, 2026-12-07).
 NOTE_UNSET = "**Pro** — forecast channel: no channel is set; set one with `/weather channel`"
 NOTE_DISCARDED = (
