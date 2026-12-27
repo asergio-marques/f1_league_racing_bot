@@ -65,7 +65,6 @@ from tests.support.change_queue import (
     league_double,
     member_interaction,
     post_in,
-    refuse_the_job,
     register,
     retry_job,
     run_queue,
@@ -2012,6 +2011,8 @@ async def test_a_discard_after_the_retry_removed_the_earlier_copy_runs_the_revie
     the job done. The retry deletes that copy, and Discord then refuses the post. A league admin
     discards the job: the job that follows it, taking the notice down or arming the question's
     five minutes, has nothing to act on and drops out, and the review runs to its end."""
+    from tests.support.change_queue import refuse_the_job
+
     _attach(posting)
     await refuse_the_job(posting.db_path, POST, job, True)
     await _review(posting)

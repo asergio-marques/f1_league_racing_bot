@@ -53,14 +53,7 @@ from tests.signup.test_review_changes import (
     _wizard,
 )
 from tests.signup.test_wizard_availability import _slots
-from tests.support.change_queue import (
-    http_error,
-    member_interaction,
-    retry_job,
-    run_queue,
-    stopped_job,
-    updated_reply,
-)
+from tests.support.change_queue import member_interaction, run_queue, updated_reply
 from tests.support.season_league import LIAM, SIGNING_UP, SeasonLeague
 from tests.support.slot_picker import kevin_picks_slots
 from tests.support.teammate_picker import base_role_held, kevin_picks
@@ -620,6 +613,7 @@ async def test_a_long_prompt_to_re_submit_left_part_posted_is_removed_before_it_
     standing before it posts the prompt, so the prompt stands once."""
     from leaguebot.framework.models.change import ChangeOrigin
     from leaguebot.signup.services.review_changes import RECOLLECT
+    from tests.support.change_queue import http_error, retry_job, stopped_job
 
     league = await _awaiting(tmp_path, state="PENDING_DRIVER_CORRECTION")
     held = league.channel(KEVIN_CHANNEL)
