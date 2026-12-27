@@ -647,9 +647,11 @@
 - [COR-REV-002] A review shall post its report publicly in the interaction channel, one message to a subsection, and end with a question and the button that confirms it.
   - [COR-REV-003] A subsection holding nothing shall not be posted.
   - [COR-REV-004] One too long for a message shall be divided over as many as it requires.
+- [COR-REV-005] Nothing of a review shall notify anybody, save the notice put in its place, which notifies the reviewer.
 - [COR-REV-006] It shall be posted on the change queue, in order, each picture in its division's block, after the lines that introduce it and before the finding that concerns it. A stopped queue holds the whole review.
   - [COR-REV-007] Where pictures are drawn, a notice that they are being drawn shall go first and be deleted once the last is up.
 - [COR-REV-008] The reviewer's reply shall say that it is under way, and then that it is posted, naming the review and the notices of its pictures [IMG-PST-025].
+- [COR-REV-009] The log channel shall record who ran it, once its question is posted.
 
 ### The configuration review
 - [COR-REV-010] It shall show, in these messages:
@@ -668,6 +670,7 @@
 - [COR-REV-021] A division's block shall state its role, its lineup and calendar channels, and the channels of each module that is on, and show its calendar and its lineup as the league will receive them.
   - [COR-REV-022] A module that is off shall show no channel.
   - [COR-REV-023] It shall list every team with the drivers seated in it,
+  - [COR-REV-024] and name each racing team that has no role, as a warning that withholds nothing. A Reserve team with none is not named [COR-TEA-053].
 - [COR-REV-025] A calendar shall carry the faults of its division's own dates, posted directly after it whether it is drawn or not.
   - [COR-REV-026] They shall be reduced to two at most: the last round whose moment has passed, and the last round holding a moment of a module that has passed, where that is a later round.
   - [COR-REV-027] A round whose moment has passed shall not also be named for the module's moments it missed, nor any earlier round for either.
@@ -678,6 +681,8 @@
 - [COR-REV-030] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
   - [COR-REV-031] Every division's lineup shall be shown the same way: all drawn, where lineups are posted as pictures, each under a heading naming its division, and all as text where they are not.
   - [COR-REV-032] One that will not draw shall be shown as text and its fault named, and the question asked all the same [COR-CNF-027].
+  - [COR-REV-033] A cancelled division shall not be shown.
+  - [COR-REV-034] Where no placement is there to confirm it shall say so, and still ask the question where nothing stands in its way, confirming then returning the season to Ongoing.
 - [COR-REV-035] It shall show none of the season's configuration, no calendar and no module.
 - [COR-REV-036] Its question shall be withheld where anything of [COR-CNF-014] fails, each fault being told privately to the reviewer.
 
@@ -685,6 +690,7 @@
 - [COR-REV-037] The question shall be a message of its own, naming the member who ran the review and who may answer it.
   - [COR-REV-038] It is public, so that a reviewer who may not confirm can put it to a member who may.
 - [COR-REV-039] It shall be withheld altogether where the review found anything that would prevent the confirmation.
+  - [COR-REV-040] A review whose question is withheld does not expire, and its report stays in the channel.
 - [COR-REV-041] Its button shall be pressed only by the member who ran the review or by a league admin. A press by any other shall be refused, saying who may confirm.
 - [COR-REV-042] It shall carry no other action. The season is amended by the commands that amend it, and reviewed again.
 - [COR-REV-043] It shall stand for five minutes from its posting, whatever is pressed meanwhile.
@@ -711,6 +717,8 @@
     - [COR-REV-060] A press refused before the season is compared leaves it as it was.
 - [COR-REV-061] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed shall not be said to have expired.
 - [COR-REV-062] One standing when the bot stops shall be taken down as expired when it next starts.
+- [COR-REV-063] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
+- [COR-REV-064] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
 - [COR-REV-065] The job that forgets a review taken down may not be discarded [COR-QUE-068].
 
 ### The evidence it is confirmed upon
@@ -718,6 +726,7 @@
 - [COR-REV-067] The state is the whole of what the report describes: the season and its stage, its divisions, rounds, teams, seats and seated drivers, its unsettled signups, its channels, the modules that are on, whether it runs in test mode, the league's base role and driver role, the team list and each team's role, its points configurations, the configuration of each module, and the template and artwork files its pictures are drawn from.
   - [COR-REV-068] A portrait the bot obtained itself is no change.
 - [COR-REV-069] The button shall refuse where that state has changed since, and so shall the confirmation when it is carried out. Either shall name the parts that changed, and confirm nothing. The report read is the report confirmed.
+  - [COR-REV-070] A state that cannot be read counts as changed.
 
 <!-- Below: the former text, until every section above is in place. -->
 
