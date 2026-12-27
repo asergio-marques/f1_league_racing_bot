@@ -189,6 +189,7 @@
 - [COR-CHN-026] A member's name, whether their display name or their username, shall be written in code wherever the league's members at large cannot read the text: the log channel, a reply seen by one member alone, a channel the bot opens for a review, and a driver's signup channel.
   - [COR-CHN-027] A post or an answer members at large can read shall give it as plain text, as shall a picture, a file, and the choices of a menu or of a command's option.
   - [COR-CHN-028] A text naming only drivers created by test mode may leave their names as plain text.
+- [COR-CHN-031] A text too long for one message shall be posted as several, in order, with nothing cut and no line of a list divided, save one naming several members, which is divided between their names. Where the text is one that is posted again, the new one replaces every message of the old.
 - [COR-CHN-029] A refusal shall name what is wrong and, where there is one, what puts it right.
 - [COR-CHN-030] Suggestions that cannot be made in time shall come back empty, and the command shall still take what is typed.
 
