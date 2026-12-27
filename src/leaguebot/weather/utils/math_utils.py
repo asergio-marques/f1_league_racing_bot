@@ -1,7 +1,14 @@
 """Weather computation formulas for the F1 League Weather Randomizer Bot.
 
-All formula references are from specs/001-league-weather-bot/plan.md
-and the source specification document.
+Every formula here but the deprecated `compute_rpc` is one the weather module's specification
+(docs/wip-specs/weather_module_specification.md) states, term for term:
+  Phase 1, `compute_rpc_beta`: the Beta distribution's parameters [WTH-DRW-014], the clamp and
+    the rounding [WTH-DRW-015], and the bound on sigma [WTH-DRW-016]
+  Phase 2, `compute_ir`, `compute_im`, `compute_is`: the pool's rain, mixed and sunny entries
+    [WTH-DRW-021, WTH-DRW-022, WTH-DRW-023]; `build_slot_pool`: the making up to 1000 with
+    mixed [WTH-DRW-024]. Rpc has two decimals, so 1000 * Rpc is whole and flooring it loses nothing
+  Phase 3, `weights_sunny`, `weights_mixed`, `weights_rain`: the weights of each weather, one
+    below 0 counting as 0 [WTH-DRW-030]
 
 Notation:
   Rpc   – Rain probability coefficient (0.0–1.0, fractional)
@@ -10,7 +17,7 @@ Notation:
   Is    – Sunny slots count  (out of 1000)
   Prain – Rpc value (used as Prain in Phase 3 formulas)
 
-Phase 3 weather types (from spec):
+Phase 3 weather types [WTH-DRW-027]:
   Clear, Light Cloud, Overcast, Wet, Very Wet
 """
 
@@ -129,9 +136,9 @@ def clamp_weight(value: float) -> float:
 # ---------------------------------------------------------------------------
 # Phase 3 – Per-slot-type weather weights
 #
-# Weather types (from spec): Clear, Light Cloud, Overcast, Wet, Very Wet
+# Weather types [WTH-DRW-027]: Clear, Light Cloud, Overcast, Wet, Very Wet
 # Weights are NOT differentiated by session type — only by slot type.
-# All results are clamped to a minimum of 0 per spec.
+# All results are clamped to a minimum of 0 [WTH-DRW-030].
 # ---------------------------------------------------------------------------
 
 def weights_sunny(prain: float) -> dict[str, float]:
@@ -188,7 +195,8 @@ def get_phase3_weights(slot_type: str, prain: float) -> dict[str, float]:
 def draw_weighted(weights: dict[str, float], rng: "_random.Random | None" = None) -> str:
     """Draw one weather label using the provided (pre-clamped) weights.
 
-    Falls back to equal-weight selection if all weights are zero.
+    Falls back to equal-weight selection if all weights are zero, so that a draw is always made;
+    the maps above give no such weights for any Rpc from 0 to 1.
     """
     import random as _random
 

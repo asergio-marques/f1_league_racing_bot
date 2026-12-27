@@ -1,4 +1,4 @@
-"""Unit tests for WizardService pure-logic helpers — T050.
+"""Unit tests for WizardService pure-logic helpers.
 
 Covers:
   - _normalise_lap_time (also tested exhaustively in test_lap_time.py)
