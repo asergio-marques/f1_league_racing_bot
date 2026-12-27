@@ -1226,16 +1226,28 @@
 ## The lineup
 - [COR-LIN-001] A division's lineup shows its teams and the drivers in their seats, posted in its lineup channel as text or, where that output is on, as a picture [IMG-LIN-001].
 - [COR-LIN-002] As text it shall be headed by the division's name and give one team to a line, in the order of [COR-TEA-006], by its full name and the mentions of its drivers. The Reserve team follows beneath a dividing line, with every driver seated in it.
+  - [COR-LIN-003] A team with nobody seated is not listed, nor is a free seat. A division with nobody seated says so.
+  - [COR-LIN-004] A driver created by test mode has its test name beside the mention.
+  - [COR-LIN-005] It notifies nobody.
 - [COR-LIN-006] It shows the drivers whose placement is committed, the placements review apart.
 - [COR-LIN-007] It shall be posted:
   - [COR-LIN-008] when the season's placements are first confirmed, for every division;
   - [COR-LIN-009] when placements are confirmed mid-season, for each division that gained a driver;
   - [COR-LIN-010] when a driver is moved, released, sacked or given a further seat, for each division that touches; and
   - [COR-LIN-011] when an attendance sanction moves or removes a driver.
+  - [COR-LIN-012] Nothing else posts one, and no command posts one on demand.
 - [COR-LIN-013] Each change posts the lineup of each division it touches once, asked of the queue once the change is saved.
 - [COR-LIN-014] A lineup channel shall hold one lineup of the division, each replacing the one before [COR-QUE-078].
+  - [COR-LIN-015] The last of a season stays where it stands, once its division is finished or cancelled and once the season has ended.
+- [COR-LIN-016] A picture that cannot be drawn, or that Discord refuses, gives way to the text in the same try, the log channel recording it, naming the division, the problem and what puts it right: to correct the lineup template, the picture then being posted with the next change to the division's drivers; where Discord refused it, that next change alone; or, where the fault is the bot's or Inkscape is absent, what [IMG-PST-014] says.
+- [COR-LIN-017] One that a league admin discards shall be named with what puts it right: that it is posted with the next change to the division's drivers.
 
 ### "team lineup"
+- [COR-LIN-018] "team lineup" shall show the lineup of one division, or of every division by tier where none is named. It is a league manager's, changes nothing and records nothing, and replaces nothing in a lineup channel.
+- [COR-LIN-019] It shall be refused while no season is being raced, Pending completion apart.
+- [COR-LIN-020] It shows them to the member alone, or to the channel where its "public" option says so. A refusal, and what a picture was drawn without, are told to the member alone whatever it says.
+- [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division. Where one cannot be drawn none shall be shown, and that division named.
+- [COR-LIN-022] As text it gives each division's teams, and under each its seats by number with the driver's display name, or "(empty)". Of the Reserve team it gives the seats taken alone.
 
 <!-- Below: the former text, until every section above is in place. -->
 
