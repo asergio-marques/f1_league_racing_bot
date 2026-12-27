@@ -45,15 +45,17 @@ a table under the picture's name: [calendar](../../../docs/wip-specs/image_modul
 [forecasts](../../../docs/wip-specs/image_module_specification.md#weather-image-generation),
 [verdicts](../../../docs/wip-specs/image_module_specification.md#verdicts-image-generation) and
 [verdict banner](../../../docs/wip-specs/image_module_specification.md#verdict-banner-image-generation).
-A file missing a mandatory blank, or holding one that belongs to another picture, is refused, and
+A file missing a mandatory blank, or holding one that belongs to another picture of the same module, such as a race's column in the
+qualifying file, is refused, and
 `/images template …` names the blank. A misspelt optional blank is not reported: it stays as you drew it.
 
 - **Everything else is yours.** Layers, backgrounds and names of your own are left alone, so build
-  the file however suits you. The one thing checked is a linked picture, whose file must exist
-  inside the bot's own folder.
+  the file however suits you. The one thing checked is a linked picture, whose file must be
+  on the machine; a path with no leading slash is read from the bot's own folder. It is checked as the
+  picture is drawn, so run a preview.
 - **What repeats is numbered from 1, with no gaps:** `row_1_position`, `row_2_position`;
   `team_1_name`, `team_1_driver_1_name`. The bot counts them in your file. Draw as many as your
-  largest division needs: a surplus one is removed, and one too few is refused, naming who would
+  largest division needs: a surplus one is removed (a spare reserve's place is left empty), and one too few is refused, naming who would
   have been left out.
 - **Wrap a blank and its label in a group**, `row_<x>_group` or `race_name_group`, and the label
   leaves the picture with the blank whenever there is nothing to put in it. Leave nothing outside
@@ -185,8 +187,8 @@ nothing but the numeral beside it, and such a heading could only ever say the mi
 One addressable field says all three, and the two sheets share it so that a division's standings
 and its attendance record cannot describe the same moment differently.
 
-`round_number` is no longer a field of any of the three. The other twelve files keep it — they are
-each about one round, and one round is what they name. A file declaring the wrong one of the two
+`round_number` is no longer a field of any of the three. The other files about one round, eleven of them, keep it: one
+round is what they name. A file declaring the wrong one of the two
 is refused as the wrong file for its slot, in either direction.
 
 Two fields empty themselves at a season boundary, quietly: `race_name` on all three, no grand prix

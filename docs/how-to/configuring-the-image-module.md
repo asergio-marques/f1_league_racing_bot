@@ -117,7 +117,7 @@ When you change the fastest-lap colour, the bot also tells you whether it will b
 
 **Changing the zone or a format posts your calendars again.** Once the setting is saved, the calendar of every division still racing whose calendar is posted is posted again in the new style, as a picture where it can be drawn while the calendar output is on, and your reply says the calendars are being posted again. A division cancelled or finished keeps the old style until you run `/division calendar-sync` for it. Setting what the league already has posts nothing. A calendar Discord refuses stops the queue for Retry or Discard, as every calendar does; if you discard one, the log names the division and tells you to run `/division calendar-sync`. If the bot could not find the calendars, the setting is still saved and the reply says to run `/division calendar-sync` for each division still racing.
 
-> **Everyone sees the same time zone.** When the bot posts times as text, Discord shows each driver the time in their own local zone. A picture cannot do that. Whatever zone you pick here is printed on the picture for everybody, with its short name after the time. Set it to the zone your league actually races in. This is the one thing a picture tells drivers *less* clearly than the text it replaces.
+> **Everyone sees the same time zone.** When the bot posts times as text, Discord shows each driver the time in their own local zone. A picture cannot do that. Whatever zone you pick here is printed on the picture for everybody, with its short name after the time. Set it to the zone your league actually races in. This is the one thing a picture tells drivers *less* clearly than the text it replaces. Each time is worked out for its own date, so a season that crosses a clock change stays right with nothing for you to do.
 
 ### Deciding whether nationalities are accepted
 
@@ -481,8 +481,8 @@ Before you edit a drawing file, read [What a drawing file has to hold](../../res
 > phrase rather than a two-digit number. It is required on all three, and `round_number` is no
 > longer read on any of them — `/images config template-directory` checks every drawing your switched-on outputs
 > need at once and refuses the whole change while one still declares the old slot, so you find out then rather than
-> at season approval. Every other drawing keeps `round_number` unchanged; those are always about
-> one round.
+> at season approval. The results, check-in, weather and verdict drawings keep `round_number` unchanged; those are always
+> about one round.
 >
 > Two slots empty themselves on these three when the season is at one of its ends. `race_name` is
 > blank on both — no grand prix has been run at the opening, and the final sheet is about the season
@@ -854,8 +854,8 @@ Every command is run in the bot's usual command channel, with the module on, sav
 | `/images template verdicts` | `filename` | League manager | Names the drawing file for the verdicts |
 | `/images template verdict-banner` | `filename` | League manager | Names the drawing file for the header above a run of verdicts |
 | `/images use-pfp toggle` | — | League manager | Switches on or off taking driver photos from Discord |
-| `/images use-pfp prerender-toggle` | — | League manager | Switches on or off updating the photos a picture needs just before it is drawn. On to begin with |
-| `/images use-pfp daily-toggle` | — | League manager | Switches on or off updating every photo once a day, asking you for the time, in UTC |
+| `/images use-pfp prerender-toggle` | — | League manager | Switches on or off updating the photos a picture needs just before it is drawn. On to begin with. Refused until `/images use-pfp toggle` is on |
+| `/images use-pfp daily-toggle` | — | League manager | Switches on or off updating every photo once a day, asking you for the time, in UTC. Refused until `/images use-pfp toggle` is on |
 | `/images test calendar` | `division` | League manager | Previews a division's calendar, to you alone |
 | `/images test lineup` | `division` | League manager | Previews a division's lineup, to you alone |
 | `/images test results` | `division`, `round` | League manager | Previews a round's results, one picture for each session, to you alone |
@@ -866,7 +866,7 @@ Every command is run in the bot's usual command channel, with the module on, sav
 | `/images test weather-p2` | `division`, `round` | League manager | Previews a round's second forecast, to you alone |
 | `/images test weather-p3` | `division`, `round` | League manager | Previews a round's final forecast, to you alone |
 | `/images test weather-mystery` | `division`, `round` | League manager | Previews the notice of a mystery round, to you alone |
-| `/images test verdict` | `division`, `round` | League manager | Previews five verdicts, one of each kind, to you alone |
+| `/images test verdict` | `division`, `round` | League manager | Previews five penalty verdicts, from added seconds to no further action, to you alone |
 | `/images test verdict-banner` | `division`, `round` | League manager | Previews a round's verdict header, to you alone |
 
 `/module enable images` and `/module disable images`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on-and-look-at-something).
