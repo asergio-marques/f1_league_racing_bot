@@ -3,11 +3,11 @@ handed, for a test that closes rounds as FINAL on a real database.
 
 Core's two closers that make a round FINAL (results turned off, and a season cancelled) hand the
 rounds they made FINAL to the hook core declares for a round's results made final
-(architecture.md, "How modules and core fit together"): `rounds_made_final`, on the save's
-connection. Results signs up its part, which marks the drivers who raced each round as former
-drivers. A test that closes rounds hands the hook made here as the builder makes it, results signed up by
-its wiring's own `sign_up_to_rounds_made_final`, so that results' part is the bot's and not a copy,
-or one that records what it is handed and does nothing else.
+[ARC-MOD-003]: `rounds_made_final`, on the save's connection. Results signs up its part, which marks
+the drivers who raced each round as former drivers. A test that closes rounds hands the hook made
+here as the builder makes it, results signed up by its wiring's own `sign_up_to_rounds_made_final`,
+so that results' part is the bot's and not a copy, or one that records what it is handed and does
+nothing else.
 """
 from __future__ import annotations
 

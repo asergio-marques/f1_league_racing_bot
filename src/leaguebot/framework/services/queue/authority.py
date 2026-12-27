@@ -1,4 +1,4 @@
-"""What the change queue asks of the league's authority tiers (architecture.md, "How the code is laid out").
+"""What the change queue asks of the league's authority tiers [ARC-LAY-007].
 
 Who holds which tier is a league rule, and core's (the core specification's [COR-WHO-002]):
 the framework declares here what its queue asks, core's configuration service fulfils it, and the

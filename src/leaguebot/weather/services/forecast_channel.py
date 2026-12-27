@@ -2,8 +2,8 @@
 
 `/weather channel` sets it, through the weather setting (`weather_settings.forecast_channel_setting`)
 that calls `set_division_forecast_channel` in its save. The column is the weather module's own, on
-core's `divisions` table (architecture.md, "The database"). A season's confirmation asks the
-module for the channel's faults through core's `division_channel_faults_read` hook
+core's `divisions` table [ARC-DAT-010]. A season's confirmation asks the module for the
+channel's faults through core's `division_channel_faults_read` hook
 (`division_channel_faults`).
 """
 
@@ -177,8 +177,8 @@ async def picture_channels(
     *db*: a switched-off module posts nowhere. Reads only.
 
     What a forecast needs as a picture does not depend on the *drawing*, which is not asked: the
-    hook's connection is the step's, and nothing but it is awaited while it is held (architecture.md,
-    "The database"). The parameter keeps the shape every answer to the hook is built in.
+    hook's connection is the step's, and nothing but it is awaited while it is held [ARC-DAT-006].
+    The parameter keeps the shape every answer to the hook is built in.
     """
     if FORECAST_ASPECT not in aspects or not await modules.is_enabled_on(db, SWITCH_KEY):
         return []

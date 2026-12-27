@@ -4,7 +4,7 @@ One SAVE step inserts the season being set up, in Configuration, and writes its
 `SEASON_SETUP_STARTED` audit entry and the log channel's line in the same save, stamped with the
 queue's clock (`SeasonService.begin_setup_on`, on the save's own connection, so that the season's
 number is read where it is written). The season starts on the UTC date of the queue's "now": every
-time inside the bot is in UTC (`docs/design/architecture.md`).
+time inside the bot is in UTC [ARC-TIM-029].
 
 **A fault in the save stops the lane**, as a failed job does: unlike `/bot init`
 (`bot_init_change.py`), a league admin exists by the time a season is set up, to discard the job

@@ -1,6 +1,6 @@
 """The verdict picture's two readers of the team a driver drove for, which results reads from core's
-team readers and hands the drawing: a stated exception each (architecture.md, "A catch-all error
-handler"), an optional field not being worth a failed picture."""
+team readers and hands the drawing: a stated exception each [ARC-ERR-021], an optional field not
+being worth a failed picture."""
 from __future__ import annotations
 
 import pytest

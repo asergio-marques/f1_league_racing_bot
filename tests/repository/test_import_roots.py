@@ -7,10 +7,10 @@ command that read the amendment state raised `ModuleNotFoundError` under the vir
 
 The suite could not see it: `tests/__init__.py` makes the test tree a package, so pytest puts
 the repository root on `sys.path`, and `src.…` resolves under test. It still would: the bot is now
-the package `leaguebot`, installed from `src/` (docs/design/architecture.md, "How the code is laid
-out"), and `src` imports as a namespace package wherever the repository root is on the path. An
-import here therefore proves nothing about the bot, which is why the first test reads the source
-instead of importing it, and reads all of it.
+the package `leaguebot`, installed from `src/` [ARC-LAY-001], and `src` imports as a namespace
+package wherever the repository root is on the path. An import here therefore proves nothing about
+the bot, which is why the first test reads the source instead of importing it, and reads all of
+it.
 
 The last two hold the arrangement that replaced the path: the tests import the package this
 checkout installed, and pytest puts nothing on the path of its own, so the tests see the bot from
@@ -75,8 +75,8 @@ def test_leaguebot_is_imported_from_this_checkout():
 
 def test_pytest_puts_nothing_on_the_path():
     """The package is installed rather than reached through a path set for the tests
-    (architecture.md, "How the code is laid out"). A path of the tests' own is how an import that
-    works only under test hides one that fails in the bot."""
+    [ARC-LAY-001]. A path of the tests' own is how an import that works only under test hides one
+    that fails in the bot."""
     parser = configparser.ConfigParser()
     parser.read(ROOT / "pytest.ini", encoding="utf-8")
 

@@ -1506,8 +1506,7 @@ async def test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears(
     has since withdrawn. When the job is retried, Discord refuses to remove those earlier parts.
     The job cannot be discarded, so it must still clear: it completes without the panel, his lane
     is no longer stopped, and the log names the parts left for a manager to remove by hand
-    (architecture.md, "How a change is carried out": an undiscardable step completes once its
-    work is no longer owed)."""
+    (an undiscardable step completes once its work is no longer owed [ARC-CHG-034])."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
     from leaguebot.framework.services.posting import standing_posts
 

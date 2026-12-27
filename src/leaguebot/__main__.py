@@ -350,7 +350,7 @@ def _sign_up_to_deletes(bot: LeagueBot) -> None:
     """Make the hooks a season, a division, a round or a driver deleted, or a driver merged,
     declares, and sign each module's part up to them, in the order core calls them: each module
     deleting or re-pointing its own rows, on the delete's connection, inside its save
-    (architecture.md, "The database")."""
+    [ARC-DAT-019]."""
     bot.rounds_deleted = AwaitedHook()
     bot.divisions_deleted = AwaitedHook()
     bot.season_deleted = AwaitedHook()
@@ -368,7 +368,7 @@ def _sign_up_to_deletes(bot: LeagueBot) -> None:
 def _sign_up_to_pack(bot: LeagueBot) -> None:
     """Make the hook the bot packed declares, for the modules to sign up to: each module clearing
     its own rows tied to the server the bot leaves, on the pack's connection, inside its one
-    transaction (architecture.md, "The database"). The builder hands it to `/bot pack`."""
+    transaction [ARC-MOD-006]. The builder hands it to `/bot pack`."""
     bot.bot_packed = AwaitedHook()
     signup_wiring.sign_up_to_pack(bot)
     weather_wiring.sign_up_to_pack(bot)
@@ -382,8 +382,7 @@ def _sign_up_to_division_lines_read(bot: LeagueBot) -> None:
     each module up to it, in the order the review lays the lines out: results' three channels,
     handed the database, then attendance's two, handed its service and the module service, then
     weather's one, handed the database. Each is handed the season and the divisions the review
-    shows (architecture.md, "How modules and
-    core fit together")."""
+    shows [ARC-LAY-018]."""
     bot.division_lines_read = AwaitedHook()
     results_wiring.sign_up_to_division_lines_read(bot)
     attendance_wiring.sign_up_to_division_lines_read(bot)
@@ -396,7 +395,7 @@ def _sign_up_to_channel_uses_read(bot: LeagueBot) -> None:
     answers only while it is on, the module service): the uses of the channel its settings hold in
     the live season, in the order a division's channels read (weather, results, attendance, then
     signup's own). The builder hands it to every command that sets a channel
-    (architecture.md, "How modules and core fit together")."""
+    [ARC-LAY-018]."""
     bot.channel_uses_read = AwaitedHook()
     weather_wiring.sign_up_to_channel_uses_read(bot)
     results_wiring.sign_up_to_channel_uses_read(bot)
@@ -408,7 +407,7 @@ def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
     """Make the hook the factory reset and the test-mode purge ask each module through for every
     channel it holds (those its settings name, those it posted to and those it created), in any season, and
     sign each module up to it, handed the database's path, in the same
-    order (architecture.md, "How modules and core fit together")."""
+    order [ARC-LAY-018]."""
     bot.setting_channels_read = AwaitedHook()
     weather_wiring.sign_up_to_setting_channels_read(bot)
     results_wiring.sign_up_to_setting_channels_read(bot)
@@ -419,8 +418,7 @@ def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
 def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
     """Make the hook the test-mode purge asks each part through for the messages it holds a record
     of, and sign core's part and each module's up to it, handed the database's path: core's first,
-    then in the order a division's channels read (architecture.md, "How modules and core fit
-    together")."""
+    then in the order a division's channels read [ARC-LAY-018]."""
     from leaguebot.core.services.test_mode import test_mode_purge
 
     bot.held_messages_read = AwaitedHook()
@@ -439,7 +437,7 @@ def _sign_up_to_division_channel_faults_read(bot: LeagueBot) -> None:
     drawing, weather and results the module service and the database, attendance its service and
     the module service, each module asking its own switch; they sign up in the order a division's
     lines read, core's first. The builder hands it to the placements review and the confirmations
-    (architecture.md, "How modules and core fit together")."""
+    [ARC-LAY-018]."""
     from leaguebot.core.services.seasons import approval_checks
 
     bot.division_channel_faults_read = AwaitedHook()
@@ -459,8 +457,7 @@ def _sign_up_to_picture_channels_read(bot: LeagueBot) -> None:
     channels, and the bot command channel) is handed the configuration and the image module's
     drawing, weather, results and attendance the module service, which answers whether each is on,
     and the drawing; they sign up in the order a division's channels read, core's first. The
-    builder hands it to the image module's settings (architecture.md, "How modules and core fit
-    together")."""
+    builder hands it to the image module's settings [ARC-LAY-018]."""
     from leaguebot.core.services.modules import picture_channels
 
     bot.picture_channels_read = AwaitedHook()
@@ -492,9 +489,8 @@ def _sign_up_to_picture_dates_restyled(bot: LeagueBot) -> None:
 def _sign_up_to_fingerprint_areas_read(bot: LeagueBot) -> None:
     """Make the hook a season's fingerprint is taken through, and sign each module's part up to
     it: the rows of that module's own configuration, by area, handed the fingerprint's connection
-    and the season's id. They sign up in the order a division's channels read (architecture.md,
-    "How modules and core fit together"). The builder hands it to every caller of
-    `take_fingerprint`."""
+    and the season's id. They sign up in the order a division's channels read [ARC-LAY-018].
+    The builder hands it to every caller of `take_fingerprint`."""
     bot.fingerprint_areas_read = AwaitedHook()
     # Weather, results and attendance read their channels by division, as the season service
     # reads the divisions of the season; signup and image read the server's configuration.
@@ -510,8 +506,7 @@ def _sign_up_to_pending_steps_read(bot: LeagueBot) -> None:
     part up to it: the steps of the rounds core hands it that the module still has pending, and
     those advance passes over, from its own state, handed the database path, the rounds and the
     moment advance judges at. Weather, attendance and results sign up; core orders what they hand
-    back by its own step order (architecture.md, "How modules and core fit together"). The builder
-    hands it to the command."""
+    back by its own step order [ARC-LAY-018]. The builder hands it to the command."""
     bot.pending_steps_read = AwaitedHook()
     weather_wiring.sign_up_to_pending_steps_read(bot)
     attendance_wiring.sign_up_to_pending_steps_read(bot)
@@ -524,7 +519,7 @@ def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
     handed the database path, the rounds, the moment the status judges at and the jobs the
     scheduler holds. Weather, attendance and results sign up, in the order the status lays their
     lines out (forecasts, check-in, results); core lays out the divisions and rounds around them
-    (architecture.md, "How modules and core fit together"). The builder hands it to the command."""
+    [ARC-LAY-018]. The builder hands it to the command."""
     bot.round_progress_read = AwaitedHook()
     weather_wiring.sign_up_to_round_progress_read(bot)
     attendance_wiring.sign_up_to_round_progress_read(bot)
@@ -534,10 +529,9 @@ def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
 def _sign_up_to_placements_confirmed(bot: LeagueBot) -> None:
     """Make the hooks placements confirmed (the season's approval) declares, and sign each
     module's opening post up to them: the jobs it plans for a division, handed the save's
-    connection and the division's id and name (architecture.md, "How modules and core fit
-    together"), and the step it defines for its own job, by name. The builder hands them to
-    `season_approval_change`. Results signs up first, so each division's jobs stay lineup,
-    calendar, standings, sheet."""
+    connection and the division's id and name [ARC-LAY-018], and the step it defines for
+    its own job, by name. The builder hands them to `season_approval_change`. Results signs
+    up first, so each division's jobs stay lineup, calendar, standings, sheet."""
     bot.placements_confirmed = AwaitedHook()
     bot.placements_confirmed_steps = Hook()
     results_wiring.sign_up_to_placements_confirmed(bot)
@@ -1296,12 +1290,12 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
     # Core's drawing protocol, image's own implementation, made once and declared on the
-    # bot so that core reaches it without importing this module (architecture.md, "How
-    # modules and core fit together"), as results reaches attendance through its own hook.
-    # The renderer draws the calendar's and the lineup's pictures; the log writer is where
-    # their notices are reported, in one message, whichever change posts one. The
-    # database path is what the lineup's drawing reads beyond the image module's own
-    # services: the division, its committed seats, and whether nationality is collected.
+    # bot so that core reaches it without importing this module [ARC-MOD-003], as results
+    # reaches attendance through its own hook. The renderer draws the calendar's and the
+    # lineup's pictures; the log writer is where their notices are reported, in one
+    # message, whichever change posts one. The database path is what the lineup's drawing
+    # reads beyond the image module's own services: the division, its committed seats, and
+    # whether nationality is collected.
     image_drawing = ImageDrawing(
         bot.module_service, bot.image_config_service, bot.image_validity_service,
         renderer=bot.image_render_service, post_log=bot.output_router.post_log,
@@ -1547,7 +1541,7 @@ async def build(settings: Settings) -> LeagueBot:
 
 def _sign_up_to_starting(bot: LeagueBot) -> None:
     """Make the hook the start-up declares, and sign core's steps and each module's up to it: what
-    `start_up` sweeps once, each step contained (architecture.md, "Timed work and restarts").
+    `start_up` sweeps once, each step contained [ARC-TIM-020].
 
     Core's own steps come first, in the order they run: the season-review prompts a previous run
     left standing, then the hub, then the confirmations the last run left open, recorded as lapsed.
@@ -1598,9 +1592,9 @@ async def _when_ready(bot: LeagueBot, *, notes: tuple[str, ...] = ()) -> None:
     discord.py reports the bot ready again after a network drop it could not resume, with no
     restart. So this runs every step of the start-up through `start_up` alone, whose guard runs them
     once per process, and returns at once where the guard is spent: a second ready runs no recovery
-    and syncs nothing (architecture.md, "Start-up runs once, in one function"). A recovery called
-    from here directly would undo work still in progress, saying the bot had restarted when it had
-    not. `test_a_second_ready_runs_no_start_up_step_and_syncs_nothing` pins it.
+    and syncs nothing [ARC-TIM-017]. A recovery called from here directly would undo work still in
+    progress, saying the bot had restarted when it had not.
+    `test_a_second_ready_runs_no_start_up_step_and_syncs_nothing` pins it.
     """
     # Ready is reported once the bot has logged in, which is when it has a user.
     assert bot.user is not None

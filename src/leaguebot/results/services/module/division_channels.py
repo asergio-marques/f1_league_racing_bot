@@ -83,7 +83,7 @@ async def verdicts_channels_on(db: aiosqlite.Connection) -> dict[int, int]:
     division with none is absent.
 
     Asked of results by a module that checks a division's channels before posting to them
-    (architecture.md, "The database"). It writes nothing and commits nothing.
+    [ARC-DAT-009]. It writes nothing and commits nothing.
     """
     cursor = await db.execute(
         "SELECT division_id, penalty_channel_id FROM division_results_config "
@@ -276,8 +276,8 @@ async def picture_channels(
     posts nowhere. Reads only.
 
     What a channel needs as a picture does not depend on the *drawing*, which is not asked: the
-    hook's connection is the step's, and nothing but it is awaited while it is held (architecture.md,
-    "The database"). The parameter keeps the shape every answer to the hook is built in.
+    hook's connection is the step's, and nothing but it is awaited while it is held [ARC-DAT-006].
+    The parameter keeps the shape every answer to the hook is built in.
     """
     if not divisions or not await modules.is_enabled_on(db, SWITCH_KEY):
         return []

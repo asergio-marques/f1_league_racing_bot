@@ -1,10 +1,10 @@
 """What the test-mode purge spares and takes: the messages the bot holds a record of.
 
 A purge deletes only the bot's own messages and leaves every one the bot still relies on, in any
-season. Each part's message columns are its own (architecture.md, "Each table is read and written
-by its owner alone"), so the purge asks every part, through the hook `held_messages_read`, for the
-ids of the messages it holds a record of: core's here (`core_held_messages`), each module's in
-its own service. Each answers whatever its module's switch, as the factory reset's channels do.
+season. Each part's message columns are its own [ARC-DAT-009], so the purge asks every part,
+through the hook `held_messages_read`, for the ids of the messages it holds a record of: core's
+here (`core_held_messages`), each module's in its own service. Each answers whatever its module's
+switch, as the factory reset's channels do.
 
 **Which messages go** (`purgeable`): the bot's own, in a channel read back to its beginning, less
 every one a part holds, every one still carrying a button and every one posted at or after the time
@@ -93,9 +93,9 @@ async def purgeable(
     - **Held:** every message in *held*, the ids the parts hold a record of, which the bot posts
       again, edits or deletes later by that id.
     - **Still carrying a button:** the buttons on a signup wizard's questions are found by
-      reading the channel back, and their ids are kept nowhere (architecture.md, "Posts are
-      remembered"), so this is the only thing that protects them. It is a rule, and holds for any
-      message carrying a component, held or not.
+      reading the channel back, and their ids are kept nowhere [ARC-CHG-021], so this is the only
+      thing that protects them. It is a rule, and holds for any message carrying a component,
+      held or not.
     - **Posted at or after *before*,** the time the purge was confirmed, so that the purge's own
       acknowledgement, and whatever the bot posts while it waits, are left.
     """

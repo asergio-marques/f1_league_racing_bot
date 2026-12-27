@@ -1,11 +1,10 @@
 """What a restart does about check-in: attendance's three start-up steps.
 
 The wiring only names these as steps, in the order they run in attendance's turn of the start-up
-sweep (architecture.md, "A module's wiring"), so it holds neither the reads nor the rules. Each is
-handed the bot and the change queue, and judges every moment at the queue's clock
-(`ChangeQueue.now`), the bot's clock, so that a test moving it moves every reading. Each asks the
-queue for what a stop left undone and posts nothing itself; the queue runs what is asked once it
-starts.
+sweep [ARC-LAY-022], so it holds neither the reads nor the rules. Each is handed the bot and the
+change queue, and judges every moment at the queue's clock (`ChangeQueue.now`), the bot's clock,
+so that a test moving it moves every reading. Each asks the queue for what a stop left undone and
+posts nothing itself; the queue runs what is asked once it starts.
 
 - `recover_missed_check_in_calls`: the call that fell due while the bot was down is posted late.
 - `recover_rsvp_views_and_deadlines`: the buttons of every standing call are armed again, and a

@@ -1,11 +1,11 @@
 """The commands that read the season's time hand their services the change queue's clock (#283).
 
-architecture.md, "The time is always passed in": the change queue's clock is the bot's clock, and
-a cog hands a service its `now` from `bot.change_queue.now()`, never the host's. `/test-mode
-advance` is held to it in `test_test_mode_advance.py`; this is `/season status`, which took over
-the retired `/test-mode review` (#717), and beside it the hooks the status reads each module's
-progress and each round's leads through. Each queue's clock reads a moment years from the host's,
-so that a host reading cannot pass for it.
+[ARC-TIM-028]: the change queue's clock is the bot's clock, and a cog hands a service its `now`
+from `bot.change_queue.now()`, never the host's. `/test-mode advance` is held to it in
+`test_test_mode_advance.py`; this is `/season status`, which took over the retired `/test-mode
+review` (#717), and beside it the hooks the status reads each module's progress and each round's
+leads through. Each queue's clock reads a moment years from the host's, so that a host reading
+cannot pass for it.
 """
 from __future__ import annotations
 

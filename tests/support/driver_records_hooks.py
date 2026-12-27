@@ -5,10 +5,9 @@ that reassigns a driver, writes a season's history or creates a fake driver on a
 results which divisions a driver's accounts raced in (`divisions_raced_read`); a season's end and
 its cancellation write each driver's history from their last standing, and ask results for it
 (`season_standing_read`). Each is asked on the connection of the save that asks, through the hook
-core declares (architecture.md, "How modules and core fit together"). A test hands the hooks made
-here as the builder makes them, results signed up by its wiring's own
-`sign_up_to_divisions_raced_read` and `sign_up_to_season_standing_read`, so that results' parts are
-the bot's and not a copy.
+core declares [ARC-MOD-003]. A test hands the hooks made here as the builder makes them, results
+signed up by its wiring's own `sign_up_to_divisions_raced_read` and
+`sign_up_to_season_standing_read`, so that results' parts are the bot's and not a copy.
 
 A fake driver is never created under an ID that holds a signup, and one who has signed up is never
 removed: core asks signup which accounts have signed up (`signed_up_read`), and a test

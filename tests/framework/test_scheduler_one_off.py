@@ -5,8 +5,8 @@ minutes, a correction's five minutes and a season review's five minutes are each
 armed through `SchedulerService.arm_once(kind, key, run_at)` by a job of its own. The builder
 registers each kind's callback (`register_timer(kind, callback)`), which is handed the key, reads
 its row again and asks its change. A timer is armed with no lateness limit
-(`misfire_grace_time=None`, architecture.md "Timed work and restarts"), so one missed while the
-bot was down fires when it starts.
+(`misfire_grace_time=None`, [ARC-TIM-006]), so one missed while the bot was down fires when it
+starts.
 
 These tests use the real `SchedulerService`, on job-store files the test tears down, Windows
 included. `arm_once`, `register_timer` and the queue's lanes are unbuilt, so each test fails until

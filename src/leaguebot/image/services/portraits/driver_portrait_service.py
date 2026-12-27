@@ -31,8 +31,8 @@ stop between the file and its key then leaves a row, and the portrait stays the 
 refresh fetches it again, and a reassign or a season's end discards it. Were the file written
 first, a cut-off would leave a file with no row, which reads as the league's own artwork, never
 fetched over or removed again. The two writes of the register commit on their own, off the change
-queue, each a stated exception (architecture.md, "Every change goes through one queue"): a
-queued job would make the file's write wait on a record of it. Pinned by
+queue, each a stated exception [ARC-CHG-002]: a queued job would make the file's write
+wait on a record of it. Pinned by
 `test_driver_portrait_service.py::test_a_portrait_cut_off_once_written_stays_the_bot_s`.
 
 **A failure never reaches the render.** `Asset.read` goes through `HTTPClient.get_from_cdn`,
@@ -456,9 +456,8 @@ async def run_daily_refresh(bot: LeagueBot, images: ImageConfigService, *, now: 
 
     It has no catch-all: a fault in it as a whole (the switch, the configuration, the roster)
     reaches the job runner the scheduler runs it through, which logs it and writes the timed job's
-    line to the log channel (`docs/design/architecture.md`, "Errors and failures"). A single
-    portrait that cannot be fetched or written is `refresh_portraits`' to pass over, and reaches
-    the host's log alone.
+    line to the log channel [ARC-ERR-004]. A single portrait that cannot be fetched or written
+    is `refresh_portraits`' to pass over, and reaches the host's log alone.
     """
     if not await images_are_on(bot.db_path):
         return 0
@@ -543,11 +542,10 @@ async def refresh_before_render(
 
     Returns the number of portraits written, and never raises.
 
-    A stated exception (architecture.md, "A catch-all error handler"): a fault reading or
-    writing the portraits is logged in full on the host and answers nothing written, so that the
-    picture is drawn with the portraits it has, because a portrait never fails the picture or the
-    command it serves, and a refused drawing at the placements review would withhold the approve
-    button.
+    A stated exception [ARC-ERR-024]: a fault reading or writing the portraits is logged in full
+    on the host and answers nothing written, so that the picture is drawn with the portraits it
+    has, because a portrait never fails the picture or the command it serves, and a refused
+    drawing at the placements review would withhold the approve button.
     """
     try:
         if config is None:

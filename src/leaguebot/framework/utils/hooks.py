@@ -1,5 +1,5 @@
 """The hook type core declares its hooks with: a list of subscribers, called in the order they
-signed up (architecture.md, "A hook core declares is a list of subscribers").
+signed up (architecture.md, "Hooks").
 
 A module signs a function up with `subscribe`; core, at the moment the hook stands for, makes
 one `call`, which hands every subscriber what the moment hands over and gathers what each hands
@@ -21,7 +21,7 @@ round leads hook, whose subscribers open their own, hands none. Its `call` is a 
 module's, signed up as one function giving that module's named steps in its own order, under the
 module's switch key. It is not called: the sweep reads it and runs each step contained, a module's
 only where its switch is on, save a step the module marks with `runs_while_off`, which runs
-whatever its switch says (architecture.md, "Timed work and restarts").
+whatever its switch says [ARC-TIM-023].
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def runs_while_off(step: StartUpStep) -> StartUpStep:
 
     A module marks a step only where it finishes work the module announced while it was on and
     which nothing else could carry out once it is off: the work is owed to those it was announced
-    to, not to the module's switch (architecture.md, "Timed work and restarts")."""
+    to, not to the module's switch [ARC-TIM-023]."""
     name, run = step
     return name, _RunsWhileOff(run)
 

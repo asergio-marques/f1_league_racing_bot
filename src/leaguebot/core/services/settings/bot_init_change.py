@@ -19,10 +19,9 @@ before a first `/bot init` or after a pack, for anyone to clear a stop with.
   (`BotCog.handle_bot_init`): the flag it reads (`BotCog._clean_up`) is kept in memory on the
   cog, never in the database the queue reads, so it cannot be this module's `check` (what a
   change type refuses must be read from the database and the queue,
-  `docs/design/architecture.md`, "How a change is carried out"). A `/bot init` asked while a
-  reset is wiping the database is gone with every other queued change
-  (`in_memory_state.clear_in_memory_state`), so none is ever left to judge this again as it
-  starts.
+  [ARC-CHG-005]). A `/bot init` asked while a reset is wiping the database is gone with
+  every other queued change (`in_memory_state.clear_in_memory_state`), so none is ever left
+  to judge this again as it starts.
 - **The claim is lost to a race**, `claim_on` finding the row already claimed by the time the
   save runs: judged exactly where the claim is taken, never by a read beforehand that a second
   writer could still overtake. Whichever refusal fits whoever won is answered: another server's
@@ -34,14 +33,13 @@ before a first `/bot init` or after a pack, for anyone to clear a stop with.
 `BotCog.handle_bot_init` makes at the ask, on the interaction's server), judged again as the
 change starts, on the payload's server, where a channel broken or deleted since the ask refuses
 the change and claims nothing. It is `check`'s, never the save's, because it reads Discord, and
-what the save reads is the database alone (`docs/design/architecture.md`, "How a change is
-carried out"). It is judged only where no server holds the league: where this server holds it
-the answer is "already configured", and where another does, the save reports it as it always
-has, neither of them for a channel's sake. The refusal ends the change REFUSED, the member's
-acknowledgement becoming it, and `on_refused` writes it to the host's log alone, as the ones
-above are, there being no log channel of the league's to write to yet; the queue's own line for
-a refusal has nowhere to go for the same reason, and no league channel is judged, for none is
-claimed.
+what the save reads is the database alone [ARC-DAT-006]. It is judged only where no server
+holds the league: where this server holds it the answer is "already configured", and where
+another does, the save reports it as it always has, neither of them for a channel's sake. The
+refusal ends the change REFUSED, the member's acknowledgement becoming it, and `on_refused`
+writes it to the host's log alone, as the ones above are, there being no log channel of the
+league's to write to yet; the queue's own line for a refusal has nowhere to go for the same
+reason, and no league channel is judged, for none is claimed.
 
 None of the three can be a `Verdict.refuse` from `check`: that path always writes a line to the
 league's log channel (`ChangeQueue._refuse`), which the first two must not reach, there being no
@@ -321,7 +319,7 @@ def bot_init_change(*, config: "ConfigService", drawing: "ImageDrawing") -> Chan
     """The `core.bot_init` change type, for the builder to register, *config* read and written as
     `_check` and `_save` need it, and *drawing* read as `_check` needs it, to know whether the
     command channel is to receive pictures: a service is handed what it needs by whoever builds it, never
-    looked up on the bot (`docs/design/architecture.md`, "How modules and core fit together")."""
+    looked up on the bot [ARC-LAY-035]."""
     return ChangeType(
         kind=KIND,
         opening=(PlannedStep(SAVE),),

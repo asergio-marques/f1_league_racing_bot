@@ -1,10 +1,9 @@
 """Results answers core's questions about a driver's records from its own tables (#283).
 
-Core reads no table of results' (architecture.md, "Each table is read and written by its owner
-alone"). `/driver reassign` asks which divisions a driver's accounts raced in, and the history
-written at a season's end or cancellation asks for a driver's last standing in a division: each
-through a hook core declares, on the connection of the save that asks, which the builder makes
-and results' wiring signs results up to.
+Core reads no table of results' [ARC-DAT-009]. `/driver reassign` asks which divisions a
+driver's accounts raced in, and the history written at a season's end or cancellation asks for
+a driver's last standing in a division: each through a hook core declares, on the connection of
+the save that asks, which the builder makes and results' wiring signs results up to.
 """
 from __future__ import annotations
 

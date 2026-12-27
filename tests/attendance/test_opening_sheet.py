@@ -6,9 +6,9 @@ reads after every round, under the occasion's heading and with no message text (
 ``leaguebot.core.models.classification_occasion.ClassificationOccasion``). Attendance posts its
 own, one division at a time, each a job of the season's approval or of its completion on the
 change queue, signed up to the hooks core declares for placements confirmed and for a season
-ending (architecture.md, "How modules and core fit together"). Each posting reads the division's
-round as it runs, the first round for the opening and the round results names for the final,
-and raises where it cannot post, for the queue to stop on.
+ending [ARC-MOD-003]. Each posting reads the division's round as it runs, the first round for
+the opening and the round results names for the final, and raises where it cannot post, for the
+queue to stop on.
 
 What matters here is which sheet is posted for which division, against which round, and that a
 posting raises where it cannot be made; what the sheet *says* is covered by

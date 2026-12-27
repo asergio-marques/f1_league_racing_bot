@@ -5,11 +5,11 @@ each, runs into Discord's per-channel limit on deletes: nothing is lost, but the
 seconds and the host log fills with rate-limit warnings. `delete_several` deletes them in as few
 requests as Discord will take.
 
-**It deletes nothing itself.** It is a service, not a handler (`docs/design/architecture.md`,
-"Posting to Discord"), so it is handed the handler's single delete (*one*, given a message) and
-bulk delete (*together*, given the channel and the ids), and every deletion goes through one of
-them, in the job that called it. The caller's handler decides what a failure raises; this module
-catches `discord.NotFound` and `discord.HTTPException` by name, never anything broader.
+**It deletes nothing itself.** It is a service, not a handler [ARC-PST-002], so it is handed the
+handler's single delete (*one*, given a message) and bulk delete (*together*, given the channel
+and the ids), and every deletion goes through one of them, in the job that called it. The
+caller's handler decides what a failure raises; this module catches `discord.NotFound` and
+`discord.HTTPException` by name, never anything broader.
 
 **Which messages go in bulk.** Discord bulk-deletes only messages under fourteen days old, and
 rejects the whole request, not the one old message, if any is older. Age is judged from the

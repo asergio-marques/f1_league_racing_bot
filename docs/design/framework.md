@@ -7,21 +7,20 @@ and the log writer, the hook types and the module service, and the failure paths
 under `src/leaguebot/` unless it says otherwise.
 
 It cites rules rather than restating them. What applies to every part of the bot is
-`architecture.md`'s, cited by its section heading; this file says only how the framework's code
-carries it out. What core does with the machinery, its own settings, timers, posts and start-up
-steps, is `core.md`'s, and each module's is its own design file's. A constraint on one function
-lives in that function's docstring, pinned by its test, and is named here only where the shape
-depends on it. Where this file and the code disagree about what the code does, the code wins, and
-the file is corrected at close-out.
+`architecture.md`'s, cited by the number of its rule, or by a section's heading where the whole
+section is meant; this file says only how the framework's code carries it out. What core does with
+the machinery, its own settings, timers, posts and start-up steps, is `core.md`'s, and each module's
+is its own design file's. A constraint on one function lives in that function's docstring, pinned by
+its test, and is named here only where the shape depends on it. Where this file and the code
+disagree about what the code does, the code wins, and the file is corrected at close-out.
 
 ---
 
 ## How the code is laid out
 
-Answers to `architecture.md`, "How the code is laid out", which sets the three layers: the
-framework imports `utils` and nothing of core or any module. The framework's code sits in
-`framework/cogs/`, `framework/db/`, `framework/models/`, `framework/services/` and
-`framework/utils/`.
+Answers to `architecture.md`, "How the code is laid out", which sets the three layers [ARC-LAY-002].
+The framework's code sits in `framework/cogs/`, `framework/db/`, `framework/models/`,
+`framework/services/` and `framework/utils/`.
 
 ### Services, and what each owns
 
@@ -37,11 +36,11 @@ service by its file, not its folder.
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
 tiers the change queue asks (who is a league admin, who a league manager) and `league_settings` the
-league's settings the posting handlers and the change queue read (the claimed server, the roles,
-the log channel, and the interaction channel, which the queue reads to tell a change's outcome where
-its reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in
-core (`core.md`, "Services, and what each owns") and no framework service names a core type; only
-`LeagueBot` does, for the type checker (`architecture.md`, "How the code is laid out").
+league's settings the posting handlers and the change queue read (the claimed server, the roles, the
+log channel, and the interaction channel, which the queue reads to tell a change's outcome where its
+reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in core
+(`core.md`, "Services, and what each owns") and no framework service names a core type; only
+`LeagueBot` does, for the type checker [ARC-LAY-005].
 
 **The framework's models** (`framework/models/`) are plain data: the change queue's vocabulary
 (`change.py`), the refusal a member reads (`Refused`, `refusal.py`), what a start-up step's error
@@ -100,7 +99,7 @@ holds). It reads no module's table or column and names no module
 (`test_the_module_service_names_no_module`). A key nobody signed up is a fault in the bot's
 assembly, `SwitchNotSignedUp`, never read as off
 (`test_a_switch_no_module_signed_up_for_is_an_error_not_off`). Who asks for which switch, and by
-what name, is `architecture.md`'s ("How modules and core fit together").
+what name, is `architecture.md`'s [ARC-MOD-010].
 
 ---
 
@@ -160,9 +159,9 @@ each pinned by a test in
   seconds. A kind that declares a `turn_channel` puts it in `_held_turns` while its ask waits, which
   `held_turn_channels()` returns, so `turn_waiting` counts a typed answer held there as waiting and
   a second message typed meanwhile is turned away. *Rejected:* the held channels in `_held`, which
-  holds the kept replies. A queue never held asks at once, as every test queue does. A command
-  answered off the queue waits through `wait_out_the_hold` by the `after_the_catch_up` decorator
-  (`framework/utils/catch_up_gate.py`), worn below the tier guard, which hands the command a
+  holds the kept replies. A queue never held asks at once, as every test queue does. A command that
+  wears `after_the_catch_up` [ARC-TIM-019] waits through `wait_out_the_hold`. The decorator
+  (`framework/utils/catch_up_gate.py`) is worn below the tier guard, and hands the command a
   response that follows up in the place of the one the deferral used; each cog gives it the way to
   its own queue, a helper never reading the queue off the bot.
 - **A change saved ahead of another is the asker's, or the bot's** (`ChangeQueue.ask_after`). Asked
@@ -189,27 +188,26 @@ each pinned by a test in
   reply (`_Held`) and hands it to the outcome as `StepView.log_link`, so the log message is written
   before the reply that points at it. A restart loses it with the reply it feeds, and a log channel
   that refuses costs the link alone. An outcome lists the notices through `drawn_notices_of` or
-  `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike, in one section,
-  "Image notices", whichever change's reply it ends (the image specification's [IMG-PST-025]).
-  *Rejected:* saving the link with the job, a column for a reply that cannot outlive the restart
-  (`test_an_outcome_links_to_the_line_its_job_named`).
-- **Every line a picture's drawing hands back is opened with the member and the change by the job
-  that drew it, and image marks a post aspect's notice block.** A drawing knows no member and no
-  change, so image hands its notices back grouped by kind, and its line saying why a picture was not
-  drawn, never opened. A post aspect's drawing (results, attendance and weather) comes back with its
-  notices headed, as a `NoticeBlock` (`ImageRenderService.format_notices`), and the job that posted
-  it opens every line it hands back, block or not, once, through `framed_picture_lines`
-  (`job_notice_lines`), with `named | what |`, a line already so opened being left as it is. It
-  joins only its blocks in one line, so that they reach the log in one message and the reply links
-  to it once: the mark tells a block from the job's other lines, and opening needs no mark.
-  What `ImageDrawing` draws for core (the calendar, the lineups and a review's pictures) comes back
-  as the grouped lines alone (`grouped_notice_lines`), with no heading and no mark, which core's
-  jobs head and open in one go through `drawn_notices_line`, as does the lineup a command draws; a
-  preview's runner opens its own message (`preview_runner._log_notices`). The framing is done before
-  `StepFailedOnDiscord.carrying` keeps the lines, because a `str` subclass does not survive being
-  saved in a result; a job that drew several pictures keeps each one's label and notices
-  (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a stop loses neither which picture a notice belongs to
-  nor the block's opening
+  `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike [ARC-ERR-012], in
+  one section, "Image notices", whichever change's reply it ends (the image specification's
+  [IMG-PST-025]). *Rejected:* saving the link with the job, a column for a reply that cannot outlive
+  the restart (`test_an_outcome_links_to_the_line_its_job_named`).
+- **A picture's lines are opened by the job that drew it** [ARC-ERR-012], and image marks a post
+  aspect's notice block. A drawing knows no member and no change, so image hands its notices back
+  grouped by kind, and its line saying why a picture was not drawn, never opened. A post aspect's
+  drawing (results, attendance and weather) comes back with its notices headed, as a `NoticeBlock`
+  (`ImageRenderService.format_notices`), and the job that posted it opens every line it hands back,
+  block or not, once, through `framed_picture_lines` (`job_notice_lines`), with `named | what |`, a
+  line already so opened being left as it is. It joins only its blocks in one line, so that they
+  reach the log in one message and the reply links to it once: the mark tells a block from the job's
+  other lines, and opening needs no mark. What `ImageDrawing` draws for core (the calendar, the
+  lineups and a review's pictures) comes back as the grouped lines alone (`grouped_notice_lines`),
+  with no heading and no mark, which core's jobs head and open in one go through
+  `drawn_notices_line`, as does the lineup a command draws; a preview's runner opens its own message
+  (`preview_runner._log_notices`). The framing is done before `StepFailedOnDiscord.carrying` keeps
+  the lines, because a `str` subclass does not survive being saved in a result; a job that drew
+  several pictures keeps each one's label and notices (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a
+  stop loses neither which picture a notice belongs to nor the block's opening
   (`test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label`).
 
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue starts.
@@ -218,9 +216,9 @@ channel as a change of its own is `channel.tell` (`channel_tell_change`); a line
 message holds is posted in parts, and where one part fails the retry sends what is left. It is also
 how the queue tells the interaction channel the outcome of a change that deleted the channel its
 reply, or its message to the member, stood in (`ChangeType.reply_taken_down`; `architecture.md`,
-"How a change is carried out"). The press of a change that deleted the channel it stood in is not
-followed up on: where the log channel fails, neither the stop notice nor the delivery of a job's
-lines falls back on a follow-up to the press (`_answerable_in_place`), which could only fail.
+"One queue"). The press of a change that deleted the channel it stood in is not followed up on:
+where the log channel fails, neither the stop notice nor the delivery of a job's lines falls back on
+a follow-up to the press (`_answerable_in_place`), which could only fail.
 
 ### The standstill
 
@@ -287,20 +285,17 @@ constraints a later reader might tune away here:
 
 ### Settings
 
-Every settings command, core's and each module's, declares a `Setting`, and `setting_change`
-builds its change type, so the line, the audit entry, the answer for a value already held and the
-answer for a fault are formed in one place. `setting_change`'s docstring holds the shape and its
-rejected alternatives, each pinned by a test in `tests/framework/test_setting_change.py`. Which
-settings overtake a stop is `Setting.repairs_the_bot` (`architecture.md`, "A job that fails stops
-its lane"), set by each setting's declaration; a step that carries the save's line writes it only
-once it has succeeded (`carries_line`). Core's settings are listed in `core.md`, "A league's
-settings".
+Every settings command, core's and each module's, declares a `Setting`, and `setting_change` builds
+its change type, so the line, the audit entry, the answer for a value already held and the answer
+for a fault are formed in one place. `setting_change`'s docstring holds the shape and its rejected
+alternatives, each pinned by a test in `tests/framework/test_setting_change.py`. Which settings
+overtake a stop is `Setting.repairs_the_bot` [ARC-CHG-028], set by each setting's declaration; a
+step that carries the save's line writes it only once it has succeeded (`carries_line`). Core's
+settings are listed in `core.md`, "A league's settings".
 
-A step after a setting's save ends on a fault rather than stopping its lane, so work that must stop
-the lane on a refusal is not a step of it: the setting's step after the save asks a change of the
-bot's own as a follow-on, which carries the posts (`dated_pictures.redraw_after`, the standing
-pictures drawn again after a restyle of their dates), as the hub's refresh and the carry of a moved
-channel's posts are asked.
+Work that must stop the lane is asked for by a step after the save [ARC-CHG-032], as a follow-on
+that carries the posts (`dated_pictures.redraw_after`, the standing pictures drawn again after a
+restyle of their dates), as the hub's refresh and the carry of a moved channel's posts are asked.
 
 A setting may run steps before its save (`Setting.before`, each a `Before`), for work the save waits
 on, such as a module's kept channels checked before it is switched on. Each is a step of the
@@ -326,9 +321,9 @@ where it chained none, never `StepFailedOnDiscord`.
 
 ### The clock
 
-The queue's clock, `ChangeQueue.now`, is the bot's: the builder hands services, change types and
-the log writer `now=lambda: bot.change_queue.now()`. In the running bot it is the wall clock in UTC;
-a test hands the queue a clock of its own. A job is handed that clock as it starts
+The bot's clock is `ChangeQueue.now` [ARC-TIM-028]: the builder hands services, change types and the
+log writer `now=lambda: bot.change_queue.now()`. In the running bot it is the wall clock in UTC; a
+test hands the queue a clock of its own. A job is handed that clock as it starts
 (`StepContext.now`), and a step judges by it, such as the age of a message it deletes.
 
 ---
@@ -343,9 +338,9 @@ applied and when one is refused.
 
 The framework owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`).
 Core reads and writes them only through the framework's services (`queue_records`, `audit_service`,
-`retry_service`, `open_confirmations`), as `architecture.md`'s rules on table owners have it; how it does so is
-`core.md`'s ("Core's tables"). `schema_migrations` is the migrations' own record, written by
-`run_migrations` alone.
+`retry_service`, `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s
+("Core's tables"). `schema_migrations` is the migrations' own record, written by `run_migrations`
+alone.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -383,13 +378,13 @@ signed up for the job's kind (`register_timer`, a keyed hook) and hands it the j
 id, a one-off timer's key, or nothing for a standing job. **It runs the handler through the job
 runner** (`run_job`, named for the kind and the key), handing it the service's `report`, the log
 channel's `post_log`, which the builder gives the service and which the service holds for its life,
-so that a handler that fails before it asks for its change is reported by one line. Two things
-share the name of a runner here, and are kept apart: `_one_off_timer_job` is the callable the job
-store pins, and the job runner is what it calls. A kind with no handler is passed over with a
-warning, and so is a service not yet started: a fault in the bot's assembly, not in a job. **A job
-runs in an empty context** (`_JobScheduler`), so it can never take an interaction for its own
-(`test_a_job_scheduled_from_an_admitted_interaction_finds_no_member_to_warn`).
-A one-off timer is armed by `arm_once` (`architecture.md`, "Timed work and restarts").
+so that a handler that fails before it asks for its change is reported by one line. Two things share
+the name of a runner here, and are kept apart: `_one_off_timer_job` is the callable the job store
+pins, and the job runner is what it calls. A kind with no handler is passed over with a warning, and
+so is a service not yet started: a fault in the bot's assembly, not in a job. **A job runs in an
+empty context** (`_JobScheduler`), so it can never take an interaction for its own
+(`test_a_job_scheduled_from_an_admitted_interaction_finds_no_member_to_warn`). A one-off timer is
+armed by `arm_once` [ARC-TIM-013].
 
 ### Start-up
 
@@ -404,10 +399,9 @@ before it, from reading the settings to connecting, is the entry point's (`core.
   order, it reads the module's switch (`ModuleService.is_enabled`, by the switch key), passes the
   module over, with a line in the host's log, where it is off, save for any step the module marks
   `runs_while_off`, which runs whatever the switch says, and otherwise runs the module's own steps
-  in the module's own order (`architecture.md`, "Timed work and restarts", says when a step may be
-  so marked). Each enabled module catches up its own missed events in its turn: no pass
-  interleaves the events of different modules by time (`architecture.md`, "Timed work and
-  restarts").
+  in the module's own order ([ARC-TIM-023] says when a step may be so marked). Each enabled module
+  catches up its own missed events in its turn: no pass interleaves the events of different modules
+  by time (`architecture.md`, "What is due, and what was missed").
 - **Each step, each switch read, each module's list of steps and the queue's start is contained**:
   one that raises is logged with its traceback and reported to the log channel by one line
   (`start_up_failure_line`), and the rest carry on, the module's later steps included. Where the
@@ -422,7 +416,7 @@ before it, from reading the settings to connecting, is the entry point's (`core.
   rest of the run.
 - **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
   log channel, an abandoned restore among them, and posts each once, contained like a step, before
-  the scheduler starts (`architecture.md`, "Start-up runs once, in one function", step 2).
+  the scheduler starts (`architecture.md`, "Start-up", step 2).
 - **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
   leaves every stopped job stopped, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.
@@ -439,9 +433,9 @@ says what the queue's start does. Which steps are signed up, and in what order, 
 | A held typed answer counts as waiting, so a second is turned away | `turn_waiting`, `ChangeQueue.held_turn_channels` | `test_a_second_message_typed_while_the_first_is_held_is_turned_away` |
 | The module path of the callable every job runs is pinned (`_one_off_timer_job`), since the job store keeps it | `framework/services/jobs/scheduler.py`'s docstring | `test_every_stored_job_names_the_runner_by_its_pinned_module_path` |
 
-The retry loop for log lines is no step (`architecture.md`, "Start-up runs once, in one
-function"): it is `RetryCog.retry_loop` (`framework/cogs/retry_cog.py`), started by
-`LeagueBot.setup_hook` (`test_login_starts_the_retry_loop_once`).
+The retry loop for log lines is no step (`architecture.md`, "Start-up"): it is `RetryCog.retry_loop`
+(`framework/cogs/retry_cog.py`), started by `LeagueBot.setup_hook`
+(`test_login_starts_the_retry_loop_once`).
 
 ---
 
@@ -458,49 +452,47 @@ The framework posts two things of its own:
 | A log line | log line | the log channel the league's settings name (`LeagueSettings`) | `OutputRouter.post_log`, or `queue_log_on` in a step's save, delivered with the link of each line handed back | `pending_messages`, until delivered |
 | The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `queued_change_steps.notice_message_id`, or the queue's memory until that save lands (lost at a restart) |
 
-A replaced standing post is deleted by a job after the new one, built by `standing_posts`
+The job that deletes a replaced standing post [ARC-CHG-020] is built by `standing_posts`
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
 (`remove_kept`). Its docstring holds the shape.
 
-Where a job deletes several messages of one channel, it goes through `bulk_delete.delete_several`
-(the factory reset alone batches its own, `core.md`), handed a handler's single delete and its bulk
-delete: the notice, standing-post and bot-owned channel handlers each give the pair, and the caller
-passes the one its messages need. They go in as few requests as Discord takes where they are young
-enough and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds
-the trade-offs: age judged by the message's id against the queue's clock, Manage Messages used
-where held and never asked for, and a refused batch tried again one by one so that a failure names
-only what Discord refused.
+The jobs that may delete many messages of one channel (a review's and a table's parts, a signup's
+and a season review's messages) go through `bulk_delete.delete_several`. The factory reset batches
+its own (`core.md`), and a job with only a few to delete, such as the check-in's clean-up, deletes
+them one by one. `delete_several` is handed a handler's single delete and its bulk delete: the
+notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes the
+one its messages need. They go in as few requests as Discord takes where they are young enough and
+the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
+trade-offs: age judged by the message's id against the queue's clock, Manage Messages used where
+held and never asked for, and a refused batch tried again one by one so that a failure names only
+what Discord refused.
 
-As `architecture.md` ("Posting to Discord", "Every post keeps three things") has it, the posts
-named here are looked for in the channel they were posted in. The calendar, the lineup and the
-attendance sheet keep that channel beside the id (`*_message_channel_id`), their post jobs hand it
-back as `old_channel_id` and `replaced` plans the delete in `posted_in` of it. Weather's forecast
-(`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a round's standings,
-a classification, the Sign Up button and the closed notice call `posted_in` themselves. In results
-a replaced table or standing goes through `_deletes` from `PostedTable.old_channel_id`, while the
-switch-off's erase (the purge), a resubmission's withdrawals and the cancelled change's old tables
-call `posted_in` on the recorded channel directly; signup passes it straight into the payload of
-its delete. Where none was recorded the delete falls back to the present channel, and no constraint
-pairs an id with its channel; `posted_in`'s docstring holds the reasons, and
-`test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in` pins the
-fallback.
+The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
+the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), their
+post jobs hand it back as `old_channel_id` and `replaced` plans the delete in `posted_in` of it.
+Weather's forecast (`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a
+round's standings, a classification, the Sign Up button and the closed notice call `posted_in`
+themselves. In results a replaced table or standing goes through `_deletes` from
+`PostedTable.old_channel_id`, while the switch-off's erase (the purge), a resubmission's withdrawals
+and the cancelled change's old tables call `posted_in` on the recorded channel directly; signup
+passes it straight into the payload of its delete. Where none was recorded the delete falls back to
+the present channel, and no constraint pairs an id with its channel; `posted_in`'s docstring holds
+the reasons, and `test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in`
+pins the fallback.
 
-**The log writer contains its own faults**, as `architecture.md` ("Posting to Discord") has it:
-in `OutputRouter._read_config`, `_try_send` and `_enqueue_if_configured`
+**The log writer contains its own faults** [ARC-PST-002], in `OutputRouter._read_config`,
+`_try_send` and `_enqueue_if_configured`
 (`test_a_database_fault_reading_the_log_channel_is_contained`). `log_destination` alone raises,
-being a query rather than a line posted (its docstring). A line the log channel failed to take
-waits in `pending_messages` until the retry loop delivers it (`retry_service`).
+being a query rather than a line posted (its docstring). A line the log channel failed to take waits
+in `pending_messages` until the retry loop delivers it (`retry_service`).
 
-**Whoever writes a member's name into a text the members at large cannot read puts it in code**
-(`as_written`, in `utils/messages.py`; `member_named` forms a name before its mention, and
-`test_no_name_in_the_bot_stands_bare_before_its_mention` refuses an f-string that writes the name
-there without `as_written`). The core specification's [COR-CHN-026] asks it, and only the writer
-knows
-where a name begins and who reads the text: the log writer is handed a finished string, so it cannot
-tell a name from the words around it. A text formed for a log line keeps its code marks wherever it
-is kept or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts
-backslashes into a name a manager copies to search for, and into the host's log, which renders none;
-it is kept only for a name no code fence fits.
+**A member's name is put in code by whoever writes the text** [ARC-PST-011], through `as_written` in
+`utils/messages.py`; `member_named` forms a name before its mention. Only the writer knows where a
+name begins and who reads the text: the log writer is handed a finished string, so it cannot tell a
+name from the words around it. A text formed for a log line keeps its code marks wherever it is kept
+or copied, the host's log included. *Rejected:* escaping the name's Markdown, which puts backslashes
+into a name a manager copies to search for, and into the host's log, which renders none; it is kept
+only for a name no code fence fits.
 
 **A log line's mentions are wrapped by the log writer**
 (`test_every_mention_in_a_log_line_is_written_as_code`), save one already inside a code span, so
@@ -511,24 +503,23 @@ mention (`bare_mentions`). The writer and `bare_mentions` read spans with the on
 (`CODE_SPAN`, in `utils/messages.py`). The stop notice's mention is decided by
 `ChangeQueue._admins_to_notify`.
 
-**A private panel that offers one decision is a `OneShotView`**
-(`framework/services/posting/one_shot_view.py`), the base of a private panel offering one decision.
-Whatever ends it (a press, its lapse, a newer panel on the same thing or a change to what it was
-drawn from) closes it in place: its text becomes what became of it with no buttons, through the
-press's response where that is unanswered and through the edit it was bound to (`bind`) where it is
-not, since a press the handler has deferred can no longer edit the message through its response. A
-press claims the panel first, so a second arriving before the first has closed it is refused and
-does nothing, and a lapse after a claim does nothing (the core specification [COR-PAN-004]). The
-view is handed the queue, the router, the member, the command's name, what it is
-about (`about`) and the lapse's detail, and optionally the text its lapse says where "This
-confirmation lapsed." does not fit it (`lapse_text`, as for the two panels that offer another
-choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what to do again in place
-of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it is and
-not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and writes one
-line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a reply is not
-a job, so the refusal stops no lane. *Rejected:* deleting the panel, which
-leaves its member no word of what became of it, and a message beside it, which leaves the buttons
-standing: a button that outlives its decision offers what the bot can only refuse.
+**`OneShotView`** (`framework/services/posting/one_shot_view.py`) is the base of a private panel
+offering one decision [ARC-PST-018]. Whatever ends it (a press, its lapse, a newer panel on the same
+thing or a change to what it was drawn from) closes it in place: its text becomes what became of it
+with no buttons, through the press's response where that is unanswered and through the edit it was
+bound to (`bind`) where it is not, since a press the handler has deferred can no longer edit the
+message through its response. A press claims the panel first, so a second arriving before the first
+has closed it is refused and does nothing, and a lapse after a claim does nothing (the core
+specification [COR-PAN-004]). The view is handed the queue, the router, the member, the command's
+name, what it is about (`about`) and the lapse's detail, and optionally the text its lapse says
+where "This confirmation lapsed." does not fit it (`lapse_text`, as for the two panels that offer
+another choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what to do again
+in place of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it
+is and not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and
+writes one line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a
+reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, which leaves its
+member no word of what became of it, and a message beside it, which leaves the buttons standing: a
+button that outlives its decision offers what the bot can only refuse.
 
 **One panel is open on one thing** (core specification [COR-PAN-020]). Each panel
 names what it decides, `about`: the act and its target, never the member, so that a newer panel
@@ -547,37 +538,36 @@ that panel, so that an older one ending late leaves the newer there. *Rejected:*
 the member too, which leaves one manager's panel to lapse after another has decided the thing; and a
 store in the database, for panels a restart ends anyway.
 
-**A change that alters what a panel was drawn from closes it** with `close_open`. It claims and
-closes the unclaimed panel on a key and hands back its lines (`closed_line`, and
+**`close_open` is how a change closes a panel drawn from what it alters** [ARC-PST-018]. It claims
+and closes the unclaimed panel on a key and hands back its lines (`closed_line`, and
 `buttons_not_removed_line` where Discord refuses the edit or the connection to it fails) rather than
 post them, since it is called inside a job, which never posts to the log channel. The caller gives
 the panel's text, the command that closed it and the words beneath the line, so that the framework
 holds none of a module's text.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
-(`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
-`confirmation.end` as it closes, each one job of the league's lane that writes or deletes a row of
+(`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and `confirmation.end`
+as it closes, each one job of the league's lane that writes or deletes a row of
 `open_confirmations`, asked in the background as the bot's own with no interaction, so that no
-acknowledgement lands on the panel (the core specification [COR-RST-027]). The end
-is asked once the open's ask has returned and the press is answered. At the next start
-`confirmation.lapsed_at_start`, asked by a core start-up step inside the sweep, writes one lapse
-line for each row in its own save and deletes the rows ("When the bot stops"). Every row it finds is
-an earlier run's, because the queue's hold keeps this run's opens behind the sweep, so no run token
-is kept. All three are discardable, with no `on_fault`: a fault stops the league's lane like any
-job's, and what a Discard costs differs by job. A discarded open leaves no row, so that
-confirmation's lapse at a stop goes unrecorded; a discarded end leaves the row, which the next start
-records as lapsed though the confirmation was answered, replaced or closed by a change, and its stop
-notice says so (`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard
-does not run its save, and the next start records them, the core specification's [COR-RST-026]
-saying the same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat
-check. A pack clears the table in its one transaction, and a restore in `empty_queue_in`'s one
-commit. A panel whose act ends the queue's own record (a pack, a factory reset) ends with
-`end(note=False)`, so that it asks no end note into a database the act has cleared or replaced; and
-`pending_job_on` and `drop_queued_on` take the keys of the open notes a pack passes over and drops,
-a note still queued and not stopped, since a stopped job holds its lane whatever is passed over
-(`architecture.md`, the exceptions to the queue). *Rejected:* a write made off the queue, which
-would be a further exception to "every write is a change"; a timer in memory, which a restart drops
-unrecorded.
+acknowledgement lands on the panel (the core specification [COR-RST-027]). The end is asked once the
+open's ask has returned and the press is answered. At the next start `confirmation.lapsed_at_start`,
+asked by a core start-up step inside the sweep, writes one lapse line for each row in its own save
+and deletes the rows ("When the bot stops"). Every row it finds is an earlier run's, because the
+queue's hold keeps this run's opens behind the sweep, so no run token is kept. All three are
+discardable, with no `on_fault`: a fault stops the league's lane like any job's, and what a Discard
+costs differs by job. A discarded open leaves no row, so that confirmation's lapse at a stop goes
+unrecorded; a discarded end leaves the row, which the next start records as lapsed though the
+confirmation was answered, replaced or closed by a change, and its stop notice says so
+(`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard does not run its
+save, and the next start records them, the core specification's [COR-RST-026] saying the same.
+`ChangeType.bookkeeping` keeps the three notes out of the queue's repeat check. A pack clears the
+table in its one transaction, and a restore in `empty_queue_in`'s one commit. A panel whose act ends
+the queue's own record (a pack, a factory reset) ends with `end(note=False)`, so that it asks no end
+note into a database the act has cleared or replaced; and `pending_job_on` and `drop_queued_on` take
+the keys of the open notes a pack passes over and drops, a note still queued and not stopped, since
+a stopped job holds its lane whatever is passed over [ARC-CHG-002]. *Rejected:* a write made off the
+queue, which would be a further exception to "every write is a change"; a timer in memory, which a
+restart drops unrecorded.
 
 **A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
@@ -643,10 +633,9 @@ answers too and cannot tell a stopped view from a live one. `test_leftover_press
 through the real `parse_interaction_create`, so that a library whose dispatch moved fails a test,
 not a league.
 
-**The framework's posts off the queue** are `architecture.md`'s exceptions ("Every post is made in a
-job"), in `OutputRouter`, `ChangeQueue._update_reply` and `typed_turns`. A handler's post made
-outside a job is refused (`posts_in_a_job`, raising `PostedOutsideAJob`,
-`framework/utils/in_a_job.py`).
+**The framework's posts off the queue** are the exceptions of [ARC-PST-004], in `OutputRouter`,
+`ChangeQueue._update_reply` and `typed_turns`. A handler's post made outside a job is refused
+(`posts_in_a_job`, raising `PostedOutsideAJob`, `framework/utils/in_a_job.py`).
 
 ---
 
@@ -666,37 +655,36 @@ stated exception; each docstring there named carries its reason.
 | The retry loop | `RetryCog.retry_loop`, running each cycle through `run_job` with a report that never queues, and `retry_service.attempt_delivery` |
 | A background task | `start_background` (`framework/utils/background.py`), running the work through `run_job`, with a report unless the log channel is what failed or a line of the work's own closes it |
 
-**The job runner never raises**: a fault in its report is logged on the host and dropped, since
-the fault may be the one the report would write to, and a cancellation is no failure and passes
-through (`test_a_report_that_raises_is_logged_and_the_runner_still_does_not_raise`). A caller gives
-it no report where the work's own failure is what the log channel just refused (the router's member
+**The job runner never raises**: a fault in its report is logged on the host and dropped, since the
+fault may be the one the report would write to, and a cancellation is no failure and passes through
+(`test_a_report_that_raises_is_logged_and_the_runner_still_does_not_raise`). A caller gives it no
+report where the work's own failure is what the log channel just refused (the router's member
 warnings, the retry worker's own line), or where a line of its own closes the work (the factory
 reset's clean-up). `start_background` holds each task in a set of its own until it ends, for the
-reason `architecture.md` gives ("Background work is started through one helper"), and a task
-cancelled is neither logged nor reported (`test_a_started_task_is_held_until_it_ends`,
+reason `architecture.md` gives [ARC-TIM-025], and a task cancelled is neither logged nor reported
+(`test_a_started_task_is_held_until_it_ends`,
 `test_a_cancelled_task_is_neither_logged_nor_reported`).
 
 **The retry loop guards each kept line in its own try**, as the core specification's [COR-LOG-024]
-requires of a line that faults, so that one line's database fault neither stops the lines
-after it nor the loop (`test_one_entry_that_raises_does_not_stop_the_rest_or_the_loop`). A cycle's
-fault, whole or for some lines, goes through `run_job` with a report that posts through
-`post_own_line` and never queues; the ids of the lines that faulted stay in the host's log. The
-catches of `attempt_delivery` and of `_post_own_line` (which `post_own_line` calls) are place 3's
-(`architecture.md`, "Errors and failures"): a line that cannot be delivered stays kept and counted
-for the next try, and the worker's own line falls back to the host's log.
+requires of a line that faults, so that one line's database fault neither stops the lines after it
+nor the loop (`test_one_entry_that_raises_does_not_stop_the_rest_or_the_loop`). A cycle's fault,
+whole or for some lines, goes through `run_job` with a report that posts through `post_own_line` and
+never queues; the ids of the lines that faulted stay in the host's log. The catches of
+`attempt_delivery` and of `_post_own_line` (which `post_own_line` calls) are of the third place
+[ARC-ERR-017]: a line that cannot be delivered stays kept and counted for the next try, and the
+worker's own line falls back to the host's log.
 
-**A failure line names the kind of fault, never the exception.** `describe_fault`
-(`framework/utils/interaction_errors.py`) words the kind in plain words: that the bot could not read
-or write its database, that Discord refused or failed a request, or that the bot hit an internal
-fault. `failure_line`, `event_failure_line`, `job_failure_line` and `start_up_failure_line` each
-print it in place of the exception, so that a command's, a button's, a form's, a setting's, a
-change's, an event's, a timed job's and a start-up step's lines read alike and no Python class
-reaches the log channel (core specification [COR-FLT-004]); the detail is the host's log's
-(`test_a_job_failure_line_names_the_job_and_the_kind_of_fault`). It does not follow a cause, so an
-error that gathers several faults reads as an internal fault. `BOT_FAULT` sits beside it: the words
-a line that sends a manager to the host uses for a fault in the bot, which a picture's remedy reuses
-(core's `picture_remedy`; the framework holds no rule of what a picture's fault asks, and so holds
-neither the converter's absence nor the sources).
+**`describe_fault`** (`framework/utils/interaction_errors.py`) words the kind of a fault in plain
+words [ARC-ERR-007]: that the bot could not read or write its database, that Discord refused or
+failed a request, or that the bot hit an internal fault. `failure_line`, `event_failure_line`,
+`job_failure_line` and `start_up_failure_line` each print it in place of the exception, so that a
+command's, a button's, a form's, a setting's, a change's, an event's, a timed job's and a start-up
+step's lines read alike and no Python class reaches the log channel (core specification
+[COR-FLT-004]); the detail is the host's log's
+(`test_a_job_failure_line_names_the_job_and_the_kind_of_fault`). `BOT_FAULT` sits beside it: the
+words a line that sends a manager to the host uses for a fault in the bot, which a picture's remedy
+reuses (core's `picture_remedy`; the framework holds no rule of what a picture's fault asks, and so
+holds neither the converter's absence nor the sources).
 
 `report_failure` never raises: its reply and its line are each tried on their own. Its docstring
 gives the reason for the reply's words. The tree steps aside for a command with its own error
@@ -709,6 +697,6 @@ listener's own arguments, which can hold a member's message, and never raises
 | Type | Where | What it is |
 |---|---|---|
 | `Refused` | `framework/models/refusal.py` | a refusal whose text the member reads; subclasses `ValueError` |
-| `SwitchNotSignedUp` | `framework/services/switches/module_service.py` | a fault in the bot's assembly (`architecture.md`, "How modules and core fit together") |
+| `SwitchNotSignedUp` | `framework/services/switches/module_service.py` | a fault in the bot's assembly [ARC-MOD-012] |
 | `StepFailedOnDiscord` | `framework/models/change.py` | a step's failure on Discord, carrying what the job keeps (the lines a picture was drawn with, its notices, or each picture's label and notices where it drew several, and the index of the line holding them, for the try that posts) and a clause for the stop notice |
 | `GuildUnavailable` | `framework/models/change.py` | the league's server missing from the cache: a failure on Discord's side |

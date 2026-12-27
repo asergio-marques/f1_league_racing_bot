@@ -2,10 +2,9 @@
 asks `/test-mode advance`'s reads of a real database.
 
 Core reads the active season's rounds and asks each module which of its steps are still pending
-and which advance passes over, through the hook core declares for it (architecture.md, "How
-modules and core fit together"): `pending_steps_read`. A test that reads the steps hands the hook
-made here by the builder's own `_sign_up_to_pending_steps_read`, so that the modules' parts are
-the bot's and not a copy.
+and which advance passes over, through the hook core declares for it [ARC-MOD-003]:
+`pending_steps_read`. A test that reads the steps hands the hook made here by the builder's own
+`_sign_up_to_pending_steps_read`, so that the modules' parts are the bot's and not a copy.
 """
 from __future__ import annotations
 

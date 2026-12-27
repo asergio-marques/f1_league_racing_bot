@@ -4,7 +4,7 @@ The scheduler is the bot's machinery, and names no round, module or kind of job.
 and each module's own jobs arm through these calls, handing the id the job is stored under, the kind
 whose handler it runs and the key that handler is handed. Every job runs through the one runner a
 one-off timer runs through, and is armed with no lateness limit (`misfire_grace_time=None`,
-architecture.md "Timed work and restarts"), as each job the scheduler armed before them was.
+[ARC-TIM-006]), as each job the scheduler armed before them was.
 
 These tests use the real `SchedulerService`, on job-store files the test tears down, Windows
 included.

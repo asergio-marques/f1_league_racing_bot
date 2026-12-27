@@ -1,4 +1,4 @@
-"""What the framework asks of the league's settings (architecture.md, "How the code is laid out").
+"""What the framework asks of the league's settings [ARC-LAY-007].
 
 The framework asks and core answers: it declares here what it needs, core's configuration service
 fulfils it, and the builder hands it over, as `bot.league_settings` and to the services that ask.

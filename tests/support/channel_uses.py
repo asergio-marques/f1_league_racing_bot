@@ -1,8 +1,8 @@
 """The hooks core asks each module through for the channels its settings hold.
 
 A channel does one job, server-wide, so the registry asks every module which of its settings
-holds a channel (`channel_uses_read`). Each module's channel columns are its own (architecture.md,
-"Each table is read and written by its owner alone"), so the registry reads only core's.
+holds a channel (`channel_uses_read`). Each module's channel columns are its own [ARC-DAT-009], so
+the registry reads only core's.
 
 The hook is made here by the builder's own `_sign_up_to_channel_uses_read`, so that the modules
 signed up to it are the bot's and not a copy. The factory reset asks every season's, not only the

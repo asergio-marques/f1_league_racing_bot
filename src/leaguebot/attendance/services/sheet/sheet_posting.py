@@ -12,11 +12,11 @@ message text (see
 :class:`leaguebot.core.models.classification_occasion.ClassificationOccasion`). Attendance posts
 its own, one division at a time, each a job of the season's approval or of its completion on the
 change queue, signed up to the hooks core declares for placements confirmed and for a season
-completed, after results' own standings (architecture.md, "How modules and core fit together").
-The opening sheet is drawn against the division's first round, read through core's
-`division_first_round`; the final sheet is drawn against the round the completion hands its
-step, the division's last round with results, which results reads for itself and hands on.
-Neither reads `rounds` itself, and each raises where it cannot post, for the queue to stop on.
+completed, after results' own standings [ARC-MOD-003]. The opening sheet is drawn against the
+division's first round, read through core's `division_first_round`; the final sheet is drawn
+against the round the completion hands its step, the division's last round with results, which
+results reads for itself and hands on. Neither reads `rounds` itself, and each raises where it
+cannot post, for the queue to stop on.
 
 **The opening sheet is posted a second way**, by a cancellation that finds no round scored
 (`sheet_redraw`, #930), through the same :func:`post_opening`.
@@ -254,9 +254,8 @@ def opening_steps(
     """Attendance's step definition for the opening sheet, signed up to
     *placements_confirmed_steps* beside results' `season_standings_posts.opening_steps`. The
     builder hands in *modules*, as it hands cancellation's steps theirs, so that `still_due`
-    reads attendance's switch without looking the service up on the bot (architecture.md, "How
-    modules and core fit together"), and *drawing*, the image module's, which the first try asks
-    for the picture."""
+    reads attendance's switch without looking the service up on the bot [ARC-LAY-035], and
+    *drawing*, the image module's, which the first try asks for the picture."""
 
     async def run(ctx: StepContext) -> StepResult:
         return await post_opening(ctx, drawing, driver_names_read)
@@ -326,7 +325,7 @@ def final_steps(
     """Attendance's step definition for the final sheet, signed up to *season_completed_steps*
     beside results' `season_standings_posts.final_steps`. The builder hands in *modules*, as it
     hands the opening sheet's theirs, so that `still_due` reads attendance's switch without
-    looking the service up on the bot (architecture.md, "How modules and core fit together")."""
+    looking the service up on the bot [ARC-LAY-035]."""
 
     async def run(ctx: StepContext) -> StepResult:
         guild = await require_guild(ctx.bot)

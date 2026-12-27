@@ -22,16 +22,15 @@ or when the next try falls due and starts one task per lane that has something t
 `CONVERSATION_LANES_AT_ONCE` conversations' besides, the oldest change first, the rest waiting for
 a slot. A league's repair settings (the ones that let it back into the bot, and every setting that
 points the bot at a channel; `setting_change` says which) run on the league lane too, and may
-overtake a stopped head there — see `docs/design/architecture.md`, "A job that fails stops its
-lane". A lane's task holds that lane's `_working` lock while it drains the lane, and has
-a catch-all of its own, so that a fault outside any change pauses only its lane
-(`WORKER_PAUSE_AFTER_FAULT`); the dispatcher holds no lane's lock. The league lane's task runs
-once when the queue starts, so that a fault there is met at once.
-`run_until_idle` is the tests' loop: serial, one change at a time across lanes, the lowest change id
-first, taking each lane's lock as it runs that lane's head, so that a test's drain and the
-production task never drain one lane at once. A due time the dispatcher cannot act on, because its
-lane has a task already or every conversation slot is taken, is not waited for
-(`_seconds_to_next_try`): the task ending wakes it, so it neither spins nor sleeps through.
+overtake a stopped head there [ARC-CHG-028]. A lane's task holds that lane's `_working` lock while
+it drains the lane, and has a catch-all of its own, so that a fault outside any change pauses only
+its lane (`WORKER_PAUSE_AFTER_FAULT`); the dispatcher holds no lane's lock. The league lane's task
+runs once when the queue starts, so that a fault there is met at once. `run_until_idle` is the
+tests' loop: serial, one change at a time across lanes, the lowest change id first, taking each
+lane's lock as it runs that lane's head, so that a test's drain and the production task never drain
+one lane at once. A due time the dispatcher cannot act on, because its lane has a task already or
+every conversation slot is taken, is not waited for (`_seconds_to_next_try`): the task ending wakes
+it, so it neither spins nor sleeps through.
 
 **One save at a time, across lanes.** SQLite has one writer, so every save the queue makes
 (the request's, its acknowledgement's mark, the restart's, a start, an end, a `SAVE` step's, a

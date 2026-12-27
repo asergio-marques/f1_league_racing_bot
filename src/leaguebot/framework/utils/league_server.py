@@ -287,9 +287,9 @@ async def on_event_error(bot: LeagueBot, event: str, /, *args: object, **kwargs:
 
     The builder attaches it to the bot as `on_error`, with the bot bound first, in place of
     discord.py's own, which only logs. It is a function here, beside the base classes, and
-    never a method of the bot (architecture.md, "Errors and failures"). The listener's own
-    arguments are dropped: they can hold a member's message, and neither the host's log nor the
-    log channel needs it to say which event failed.
+    never a method of the bot [ARC-ERR-005]. The listener's own arguments are dropped: they can
+    hold a member's message, and neither the host's log nor the log channel needs it to say
+    which event failed.
 
     The host's log keeps the full error with its traceback, once. The log channel gets one line
     through the bot's log writer, which keeps a line it cannot post for retry as it keeps any.

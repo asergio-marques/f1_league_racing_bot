@@ -152,9 +152,9 @@ class HubOptions:
     The builder makes one, keeps it on the bot (`LeagueBot.hub_options`) and signs each option up
     on it, as it signs a kind's handler up with the scheduler (`register_timer`) and a module's
     switch reader with the module service (`register_switch`): a keyed hook is an object of its
-    own, never a registry kept at module level for the life of the process (architecture.md,
-    "How modules and core fit together"). It is handed to whatever draws the panel, routes its
-    buttons or answers a press, never looked up on the bot.
+    own, never a registry kept at module level for the life of the process [ARC-MOD-009]. It
+    is handed to whatever draws the panel, routes its buttons or answers a press, never looked
+    up on the bot.
     """
 
     def __init__(self) -> None:

@@ -4,10 +4,9 @@ The status heads the season by its number, its stage in words and its start date
 division's next round by date; and lists every round of every division by race time, a round the
 league called off as one line, every other round with a line from each module that is on: its
 forecasts, its check-in and its results, each step done, due, passed over or due with no timer.
-Each module's part is its own record, asked of it through the hook core declares (architecture.md,
-"How modules and core fit together"), so the command is run on the bot the entry point builds,
-whose every reader is the builder's, over core's round jobs on a real scheduler started paused.
-The change queue's clock is pinned at `NOW`.
+Each module's part is its own record, asked of it through the hook core declares [ARC-MOD-003], so
+the command is run on the bot the entry point builds, whose every reader is the builder's, over
+core's round jobs on a real scheduler started paused. The change queue's clock is pinned at `NOW`.
 """
 from __future__ import annotations
 

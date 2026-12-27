@@ -316,7 +316,7 @@ async def test_the_review_asks_the_hook_and_never_reads_attendance_s_switch(tmp_
     that offers no pardon, and reads the round's pardons as attendance's own does; the bot's
     module service fails the test if asked whether attendance is on. The review asks the hook
     once, with the round's pardon, offers none, and never reads attendance's switch itself
-    (architecture.md :172-178)."""
+    [ARC-MOD-020]."""
     from tests.support.review_league import attendance_after_review_of
 
     from leaguebot.results.services.round_amendment.amendment_writes import run_amendment_review_stages

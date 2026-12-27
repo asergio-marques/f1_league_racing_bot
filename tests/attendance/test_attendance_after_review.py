@@ -11,8 +11,7 @@ migrations, where the queued tests of the approvals (`tests/results/test_report_
 Four rules this holds to.
 
 **Each method checks attendance's switch itself, and does nothing while it is off**
-(architecture.md, "How modules and core fit together"). The writers read it on the connection
-they are handed.
+[ARC-MOD-020]. The writers read it on the connection they are handed.
 
 **The writers write on the save they are handed and commit nothing**, so the round's attendance
 lands with the penalties and points or not at all ("Whole approval fails"). An amendment's

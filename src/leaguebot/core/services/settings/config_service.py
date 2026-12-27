@@ -33,8 +33,8 @@ RELEASE_CLAIM_SQL = (
 async def league_server_id_on(db: aiosqlite.Connection) -> int | None:
     """The league's server, the one the configuration row holds, or None while none is claimed,
     read on *db*: `ConfigService.get_league_server_id_on` for a module reading core's tables only
-    through core's code (architecture.md, "The database") that has the connection of its own save
-    and no service. It writes nothing and commits nothing."""
+    through core's code [ARC-DAT-009] that has the connection of its own save and no service. It
+    writes nothing and commits nothing."""
     cursor = await db.execute(
         "SELECT server_id FROM server_configs WHERE server_id IS NOT NULL LIMIT 1"
     )

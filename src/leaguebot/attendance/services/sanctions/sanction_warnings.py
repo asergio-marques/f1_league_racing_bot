@@ -27,8 +27,8 @@ two cannot drift in what a point is worth or who is owed a sanction. Each mode m
     from the subject on is rebuilt from its results both ways, at the penalties given.
 
 *Rejected:* a rehearsal of the change on a connection that is then rolled back. It would write
-outside the change queue's one write lock, which is what keeps one save at a time (architecture.md,
-"How a change is carried out"), and a warning drawn while another change saves would wait on it.
+outside the change queue's one write lock, which is what keeps one save at a time [ARC-CHG-001],
+and a warning drawn while another change saves would wait on it.
 
 **The pin** is `test_the_warning_names_exactly_whom_the_change_then_sanctions` in
 `tests/attendance/test_sanction_warnings.py`: for each mode, including an approval of an earlier

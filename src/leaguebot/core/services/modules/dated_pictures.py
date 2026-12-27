@@ -3,10 +3,9 @@
 A picture draws its dates and times in the zone and the formats the image module holds, so a change
 of the time zone, the clock format or the date format, and a switch of the calendar picture output,
 leave every picture already posted in the old style until something posts it again. The image
-module posts nothing and reaches no module (`docs/design/architecture.md`, "How modules and core fit
-together"), so **it asks core's hook `picture_dates_restyled`** and core's parts and each module's
-answer with the jobs that redraw what they own (`calendar_restyled` is core's: the calendars of the
-divisions still racing).
+module posts nothing and reaches no module [ARC-MOD-014, ARC-MOD-015], so **it asks core's hook
+`picture_dates_restyled`** and core's parts and each module's answer with the jobs that redraw what
+they own (`calendar_restyled` is core's: the calendars of the divisions still racing).
 
 **The redraw is a change of its own, asked after the setting is saved** (`redraw_after`), not a step
 of the setting: a setting never holds up the queue, and a calendar the server refuses must stop the

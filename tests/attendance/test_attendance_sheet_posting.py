@@ -1066,7 +1066,7 @@ async def test_the_opening_sheet_reads_the_seats_rather_than_the_attendance_reco
     assert "4 attendance points" not in channel.sent_content
 
 
-# ── A graphic's fallback told as a line of its job (architecture.md, place 6) ─
+# ── A graphic's fallback told as a line of its job [ARC-ERR-020] ─
 
 
 def _drawing_that_draws_nothing(fault: str):

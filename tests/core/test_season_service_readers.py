@@ -2,8 +2,7 @@
 
 Attendance's scoring and its recalculation ask only a round's number and status of core, to know
 which rounds are cancelled and which finalised rounds come before another, and read them through
-`division_round_states_on` in place of their own reads of `rounds` (architecture.md, "The
-database").
+`division_round_states_on` in place of their own reads of `rounds` [ARC-DAT-009].
 """
 from __future__ import annotations
 

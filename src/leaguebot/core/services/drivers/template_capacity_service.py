@@ -138,8 +138,8 @@ class TemplateCapacityService:
         **The capacity guards' one catch.** Reading the seats and asking the drawing are one
         guard, not two: a fault in either must not block a placement, only a genuine
         over-capacity may, so the fault goes to the host's log in full and the guard that
-        asked answers as if told nothing was wrong (architecture.md, "A catch-all error
-        handler", a stated exception beside ``amend_end_changes._names_step``).
+        asked answers as if told nothing was wrong ([ARC-ERR-021], a stated exception
+        beside ``amend_end_changes._names_step``).
         """
         if self._drawing is None:
             return None

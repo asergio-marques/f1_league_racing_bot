@@ -1,10 +1,10 @@
 """The notice handler: the one place core sends, edits and deletes a notice (#441).
 
 A notice is a message posted to say something to whoever is waiting in a channel, the "drawing
-graphics" notice among them (`docs/design/architecture.md`, "Posting to Discord"). The handler
-sends and nothing else: the caller says whom the notice may notify, the handler gives back the
-message, and whatever Discord raises reaches the caller unchanged, so the change queue's own
-handling of a refusal goes on as before.
+graphics" notice among them [ARC-PST-001]. The handler sends and nothing else: the caller says
+whom the notice may notify, the handler gives back the message, and whatever Discord raises
+reaches the caller unchanged, so the change queue's own handling of a refusal goes on as
+before.
 """
 from __future__ import annotations
 

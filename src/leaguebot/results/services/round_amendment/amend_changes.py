@@ -96,8 +96,9 @@ __all__ = [
 
 
 def label_of(session: SessionType, *, is_sprint: bool) -> str:
-    """The session as an amendment's prompts name it: as the round names it, "Qualifying" and
-    "Race" on a normal round, the sprint's own four on a sprint round (#720)."""
+    """The session as an amendment names it wherever it speaks: as the round names it, "Qualifying"
+    and "Race" on a normal round, the sprint's own four on a sprint round, and never by the stored
+    code (#720)."""
     return format_session_label(session, is_sprint=is_sprint)
 
 

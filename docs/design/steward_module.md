@@ -38,9 +38,9 @@ and `steward_ballot_service` in wave 6 ahead of it. The seam that makes that ord
 stops, and nothing before S30 reads it. The same seam holds between S16 and S19 — the close calls
 an auto-rule hook that is a no-op until S19 fills it in, rather than S16 and S19 being one issue.
 
-The module's code sits in its own folder, `src/leaguebot/steward/` (`architecture.md`, "How the
-code is laid out"), and that folder is its bucket in `tools/coverage_by_module.py`, which reads a
-file's module from where it sits. The first file there adds `steward` to the modules
+The module's code sits in its own folder, `src/leaguebot/steward/` [ARC-LAY-012], and that folder is
+its bucket in `tools/coverage_by_module.py`, which reads a file's module from where it sits. The
+first file there adds `steward` to the modules
 `test_every_file_of_the_bot_is_in_a_module_that_exists` expects, and to the rules between modules in
 `.importlinter`, with its entry in the dependency table: it needs results [STW-MOD-007].
 `test_every_module_is_under_the_rules_between_modules` fails until it is there.
@@ -180,41 +180,40 @@ S15. As columns, the extension is an `UPDATE` and the jobs re-arm from what it w
 Jobs go into the existing `SchedulerService`, with ids in this module's own prefix namespace so that
 `cancel_round(only=…)` can take this module's jobs and no other's — the mechanism
 `_WEATHER_JOB_PREFIXES` exists for, and the mistake issue #117 was. They are armed with no lateness
-limit, as architecture.md has every job armed ("Timed work and restarts").
+limit [ARC-TIM-006].
 
 **Order is the start-up sweep's, not the scheduler's.** APScheduler fires everything due at once and
 concurrently, which is not "in the order it would have happened" [STW-RST-001]. So core's start-up
-sweep, which runs before the scheduler starts, gives this module its turn while it is on, and in that
-turn the module hands each of its events that came due, in ascending order of its moment, to its
-handler for its kind (architecture.md, "Timed work and restarts"); no pass interleaves its events with
-another module's. This module's kinds of timed job include the per-ticket stages, the cycle
-boundaries, a closed ticket's channel deletion and a timed ban's expiry, and its way of telling
-which of their events came due reads the due moments of each that have passed. Its handlers move
-only the windows [STW-RST-003]. The handler holds this module's logic. Handed an event, in its turn of the
-sweep or by the scheduler, it puts one change on the queue, whose steps first apply any downtime not yet
-applied, reading the module's downtime record, written at start by the start step's change, queued
-ahead of it, and after a gateway cut by the change `on_resumed` asks for; then act on the event if
-its row still says it is due, and otherwise re-arm it at its moved moment. So a window that merely
-contained the outage, with no boundary falling inside it, moves when its own end falls due. A cycle
-close waiting for a repaired channel is the change queue's (§4): it is a stopped job, and no wake is
+sweep, which runs before the scheduler starts, gives this module its turn while it is on, and in
+that turn the module hands each of its events that came due, in ascending order of its moment, to
+its handler for its kind [ARC-TIM-002]; no pass interleaves its events with another module's. This
+module's kinds of timed job include the per-ticket stages, the cycle boundaries, a closed ticket's
+channel deletion and a timed ban's expiry, and its way of telling which of their events came due
+reads the due moments of each that have passed. Its handlers move only the windows [STW-RST-003].
+The handler holds this module's logic. Handed an event, in its turn of the sweep or by the
+scheduler, it puts one change on the queue, whose steps first apply any downtime not yet applied,
+reading the module's downtime record, written at start by the start step's change, queued ahead of
+it, and after a gateway cut by the change `on_resumed` asks for; then act on the event if its row
+still says it is due, and otherwise re-arm it at its moved moment. So a window that merely contained
+the outage, with no boundary falling inside it, moves when its own end falls due. A cycle close
+waiting for a repaired channel is the change queue's (§4): it is a stopped job, and no wake is
 handed to it.
 
 **Downtime is measured by a heartbeat, because nothing measures it today.** The bot writes
 `last_seen_at` on a timer and at a clean shutdown; the gap on start is `now - last_seen_at`. A
 gateway cut with the process alive is the other half of [STW-RST-002] and is recorded by
 `on_disconnect`/`on_resumed` into the module's downtime record too, so the handlers' changes have
-one thing to read. Each of these writes is a change on the queue like any other (architecture.md,
-"How a change is carried out"). At start, a step signed up for the bot starting, which runs before
-any missed event is handed out, records the gap, `now - last_seen_at`, in the module's downtime
-record, also through the queue; the steps of a handler's change read that record, never
-`last_seen_at`, and apply what has not yet been applied. Through the queue, a heartbeat waits behind
-a change's posts, so a crash during a long run of posts counts that wait as downtime and lengthens
-windows by a little more than the outage. That is accepted, since the queue holds every change to
-the bot's data. The heartbeat and the record of the gap at start also wait behind a stop: a queue
-stopped on a failed job holds them until the job is retried or discarded, and a stop that spans a
-restart is then counted as downtime. A stop is not downtime under [STW-RST-002], so this is a gap
-in the design, not a decision; how the heartbeat is to get round a stopped queue is not settled
-here.
+one thing to read. Each of these writes is a change on the queue like any other [ARC-CHG-001]. At
+start, a step signed up for the bot starting, which runs before any missed event is handed out,
+records the gap, `now - last_seen_at`, in the module's downtime record, also through the queue; the
+steps of a handler's change read that record, never `last_seen_at`, and apply what has not yet been
+applied. Through the queue, a heartbeat waits behind a change's posts, so a crash during a long run
+of posts counts that wait as downtime and lengthens windows by a little more than the outage. That
+is accepted, since the queue holds every change to the bot's data. The heartbeat and the record of
+the gap at start also wait behind a stop: a queue stopped on a failed job holds them until the job
+is retried or discarded, and a stop that spans a restart is then counted as downtime. A stop is not
+downtime under [STW-RST-002], so this is a gap in the design, not a decision; how the heartbeat is
+to get round a stopped queue is not settled here.
 
 *Rejected:* deriving the gap from the jobs that missed their fire time. It only sees boundaries
 that fell inside the gap, and the case the rule is mostly about is a window that merely *contained*
@@ -256,10 +255,9 @@ makes a bounded transaction possible at all.
 queue's step marks alone decide where it resumes: [STW-CYC-110] and [STW-RST-004] are kept by the
 queue stopping at the close's job, staying stopped across a restart, and carrying the close on from
 that job when Retry is pressed once the channel is set; setting the channel wakes nothing
-(architecture.md, "How a change is carried out"). The `steward_cycle_closes` row keeps
-`posted_at` only as the record [STW-CYC-111] asks for, written once the postings are made. §7
-records each message in the same save as its step's mark, which is what later edits and deletions
-find.
+(`architecture.md`, "Clearing a stopped job"). The `steward_cycle_closes` row keeps `posted_at` only
+as the record [STW-CYC-111] asks for, written once the postings are made. §7 records each message in
+the same save as its step's mark, which is what later edits and deletions find.
 
 The honest summary, and the one to hold in mind when reading [STW-CYC-108]: **the half that touches
 a licence is atomic, and the half that touches Discord is gated, idempotent and resumable.** A
@@ -290,15 +288,14 @@ not work, and the alternatives that do are worse — several *top-level* groups 
 `/steward-conduct`) contradict the command names the spec gives, and binding the groups by hand
 fights the library for no gain.
 
-The cost is one cog with 53 command bodies in it, composed from one file per subgroup, as the cog
-bullet in `architecture.md` gives it, so that no file holds them all. It is bounded by keeping those
-bodies thin: a guard, an unpack, a service call, a reply. The size lives in the services where the
-rest of the bot puts it.
-Commands that belong to other modules' groups go to the cogs that declare those groups, for the
-same binding reason: `division ticket-channel` and `division licence-channel` to `division_cog`,
-which owns `/division`; `module enable steward` to `module_cog`; `images template licence` and the
-`licence` value of `images config toggle` [STW-SHT-017, STW-SHT-018] to `image_cog`; the three
-test-mode commands [STW-TST-002, STW-TST-003, STW-TST-005] to `test_mode_cog`.
+The cost is one cog with 53 command bodies in it, composed from one file per subgroup [ARC-LAY-024],
+so that no file holds them all. It is bounded by keeping those bodies thin: a guard, an unpack, a
+service call, a reply. The size lives in the services where the rest of the bot puts it. Commands
+that belong to other modules' groups go to the cogs that declare those groups, for the same binding
+reason: `division ticket-channel` and `division licence-channel` to `division_cog`, which owns
+`/division`; `module enable steward` to `module_cog`; `images template licence` and the `licence`
+value of `images config toggle` [STW-SHT-017, STW-SHT-018] to `image_cog`; the three test-mode
+commands [STW-TST-002, STW-TST-003, STW-TST-005] to `test_mode_cog`.
 
 Two guards, not one. `leaguebot.core.utils.channel_guard` has `league_admin_only` and
 `league_manager_only`; levels 3 and 4 [STW-MOD-018] need `head_steward_only` and `steward_only`

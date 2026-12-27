@@ -179,8 +179,8 @@ async def judged_presence(guild: discord.Guild, channel_id: int, needs: Needs) -
     """`channel_presence`, standing aside where it cannot answer: a check that could not tell
     answers `PRESENT`, logged on the host, and so is never the thing that refuses a season.
 
-    A stated exception (architecture.md, "A catch-all error handler"): only what Discord proves
-    is a fault, whatever the reason the question could not be put.
+    A stated exception [ARC-ERR-021]: only what Discord proves is a fault, whatever the reason
+    the question could not be put.
     """
     try:
         return await channel_presence(guild, channel_id, needs)
@@ -463,10 +463,10 @@ async def team_name_problems(team_service: TeamService, season_id: int | None) -
     Only a season in SETUP reaches here, so an already-approved season is never
     re-validated.
 
-    A stated exception (architecture.md, "A catch-all error handler"): the check only keeps a
-    team's names from breaking the naming rules, so where the teams cannot be read it finds
-    nothing wrong, and each review and confirmation that checks the names carries on with them
-    unchecked. The fault goes to the host's log alone.
+    A stated exception [ARC-ERR-021]: the check only keeps a team's names from breaking the
+    naming rules, so where the teams cannot be read it finds nothing wrong, and each review
+    and confirmation that checks the names carries on with them unchecked. The fault goes to
+    the host's log alone.
     """
     problems: list[str] = []
     try:
@@ -525,9 +525,9 @@ async def ask_drawing(
     (`lineup_problems`, and the review's calendar and attendance warnings). A
     capacity check that cannot run must not block an approval or a season, only a genuine
     over-capacity may, so the fault goes to the host's log in full and the check that asked
-    answers as if told nothing was wrong (architecture.md, "A catch-all error handler", a
-    stated exception beside `TemplateCapacityService._ask_drawing`'s). The round guard of
-    `/round add` and the round imports is the change type's own (`calendar_round_refusal`).
+    answers as if told nothing was wrong ([ARC-ERR-021], a stated exception beside
+    `TemplateCapacityService._ask_drawing`'s). The round guard of `/round add` and the
+    round imports is the change type's own (`calendar_round_refusal`).
     """
     try:
         counted = await count()
@@ -555,7 +555,7 @@ async def lineup_problems(
     module measures its own template and answers each problem as a sentence, unchanged.
 
     A check that cannot run lets the approval through (`ask_drawing`'s stated
-    exception, architecture.md, "A catch-all error handler").
+    exception, [ARC-ERR-021]).
     """
     async def held() -> list[DivisionTeams]:
         divisions = await season_service.get_divisions(season_id)
@@ -593,11 +593,11 @@ async def image_configuration_faults(image_drawing: ImageDrawing) -> list[str]:
     its confirmation refuses, so a manager is never shown a fault as blocking and then
     let past it.
 
-    A stated exception (architecture.md, "A catch-all error handler"): templates that
-    cannot be read are a fault of their own, never a pass, so that fault is let through;
-    the colour and portrait checks stand aside on a failure of theirs, since a reader that
-    cannot answer must not be the thing that refuses a season. The caller decides whether
-    the module is enabled; this assumes it is.
+    A stated exception [ARC-ERR-021]: templates that cannot be read are a fault of their
+    own, never a pass, so that fault is let through; the colour and portrait checks stand
+    aside on a failure of theirs, since a reader that cannot answer must not be the thing
+    that refuses a season. The caller decides whether the module is enabled; this assumes
+    it is.
     """
     faults: list[str] = []
     rasteriser_fault = image_drawing.rasteriser_fault()

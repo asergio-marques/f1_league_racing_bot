@@ -6,8 +6,8 @@ draw itself refuses (issue #113). Nor does a draw do anything for a round that i
 whose division is: the cancellation removes the round's timed work before it records the round
 cancelled, but a phase that fell due in between, or one fired late, can still arrive here. The
 round is read again, on the connection the draw writes on, and acted on only while it is still
-due (architecture.md, "The database says when something is due"); the skip is written to the
-host's log alone, the league having been told of the cancellation itself.
+due [ARC-TIM-001]; the skip is written to the host's log alone, the league having been told
+of the cancellation itself.
 
 A module of its own because the guards are shared: each of the four draws (`draw_phase1_on`,
 `draw_phase2_on`, `draw_phase3_on` and the mystery notice's `record_mystery_notice_on`) holds to

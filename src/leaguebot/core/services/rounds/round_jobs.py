@@ -6,8 +6,8 @@ and clean-up. Core arms them where a round is approved or amended, cancels them 
 off, and reads them where test mode asks what is queued. `RoundJobs` is the one place that knows the scheme their
 ids are written in, and the framework's scheduler, which it holds, knows none of it: every job is
 armed under the id, kind and key handed to the scheduler's generic calls
-(`docs/design/architecture.md`, "Timed work and restarts"). A job's ids, kinds, names and moments
-are what they have always been, so a job already stored finds its handler on a restart.
+[ARC-TIM-005]. A job's ids, kinds, names and moments are what they have always been, so a job
+already stored finds its handler on a restart.
 
 Every cancel is a clean-up, and the scheduler's `remove` never raises: a job already fired is the
 ordinary case, and a job store that will not give one up is logged and left. A cancel that lists

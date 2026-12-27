@@ -8,7 +8,7 @@ The season fingerprint (`take_fingerprint`) is handed it by its callers: the cog
 calls these methods and the image module implements them
 (`leaguebot.image.services.render.image_drawing.ImageDrawing`). It is attached to the bot as
 `bot.image_drawing` and declared on `LeagueBot`, as results declares `AttendanceAfterReview` for
-attendance (architecture.md, "How modules and core fit together").
+attendance [ARC-MOD-003].
 
 It holds the four placement capacity questions, the season review's own capacity questions, the
 calendar, the lineup (of record, and as a command's output), the portrait discard and the
@@ -319,11 +319,10 @@ class ImageDrawing(Protocol):
         """What the league's artwork looks like now: every configured template file, then every
         configured asset folder, each by name, size and modification time, never by content. A
         configured directory that cannot be resolved is signed `[column, value, "unresolvable"]`
-        and the rest are still signed (architecture.md, "A catch-all error handler"). An unset
-        column is left out, and the answer is an empty list where the module has no
-        configuration at all. The season fingerprint digests this answer unchanged, so a review
-        compares equal while the artwork stands, and names the templates and artwork as changed
-        once it does not."""
+        and the rest are still signed [ARC-ERR-024]. An unset column is left out, and the
+        answer is an empty list where the module has no configuration at all. The season
+        fingerprint digests this answer unchanged, so a review compares equal while the artwork
+        stands, and names the templates and artwork as changed once it does not."""
 
     # ── What the season reviews ask of the image configuration ──────────────
 

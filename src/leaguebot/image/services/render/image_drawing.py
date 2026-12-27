@@ -587,12 +587,12 @@ class ImageDrawing:
         which the caller writes in its own save, naming the forecast it pertains to (FR-059).
 
         There are two catch-alls. The outer is around the drawing, a graphic riding on a post
-        (architecture.md, "A catch-all error handler", place 6): a fault in any of it is a line,
-        never a break in the forecast. The inner is around reading the round to name the line of
-        a switch that could not be read (place 3, naming something in a line must not fail the
-        line): a round that cannot be read leaves the line naming the phase, or the notice, alone,
-        and the switch's reason still reaches it. Neither takes a switch nobody signed up for
-        (`SwitchNotSignedUp`) for a fault of the drawing: it is raised, as `aspect_wanted` raises it.
+        [ARC-ERR-020]: a fault in any of it is a line, never a break in the forecast. The inner is
+        around reading the round to name the line of a switch that could not be read ([ARC-ERR-017]:
+        naming something in a line must not fail the line): a round that cannot be read leaves the
+        line naming the phase, or the notice, alone, and the switch's reason still reaches it.
+        Neither takes a switch nobody signed up for (`SwitchNotSignedUp`) for a fault of the
+        drawing: it is raised, as `aspect_wanted` raises it.
         """
         import discord
 
@@ -666,15 +666,13 @@ class ImageDrawing:
         template invalid, the render failed) hands back no file, and the call is posted exactly as
         the textual flow composes it (XIV.7). The lines are the render's notices, named for the
         call they pertain to, and the fault of a picture that was due and not drawn, headed by
-        the toggle's name; the caller writes them in its own save (architecture.md, "Errors and
-        failures").
+        the toggle's name; the caller writes them in its own save [ARC-ERR-011].
 
         A stated exception to the gates: one that cannot be read answers no picture and no line
         (`aspect_wanted`). The catch-all is around the drawing, a graphic riding on a post
-        (architecture.md, "A catch-all error handler", place 6): a fault in any of it is a line,
-        never a break in the call or in opening the round's attendance rows (XIV.7); a switch
-        nobody signed up for (`SwitchNotSignedUp`) is not one, being a fault in the bot's assembly,
-        and is raised, as `aspect_wanted` raises it.
+        [ARC-ERR-020]: a fault in any of it is a line, never a break in the call or in opening the
+        round's attendance rows (XIV.7); a switch nobody signed up for (`SwitchNotSignedUp`) is not
+        one, being a fault in the bot's assembly, and is raised, as `aspect_wanted` raises it.
         """
         what = image_rsvp_post.describe(
             season_number=season_number, division_name=division_name, round_number=round_number
@@ -728,13 +726,13 @@ class ImageDrawing:
         The gate already asked through `attendance_wanted`, and *what* naming the sheet the lines
         pertain to ("Season 3 Pro — attendance after round 3"). The lines are the render's notices
         and the fault of a picture that was due and not drawn, headed by the toggle's name; the
-        caller writes them in its own save (architecture.md, "Errors and failures"). The sheet's
-        rows are its caller's, resolved in *drawing*.
+        caller writes them in its own save [ARC-ERR-011]. The sheet's rows are its caller's,
+        resolved in *drawing*.
 
-        The catch-all is around the drawing alone, a graphic riding on a post (architecture.md,
-        "A catch-all error handler", place 6): a fault in any of it is a line, never a break in
-        the posting or in the sanctions enforced beside it (XIV.7); a switch nobody signed up for
-        (`SwitchNotSignedUp`) is not one, being a fault in the bot's assembly, and is raised.
+        The catch-all is around the drawing alone, a graphic riding on a post [ARC-ERR-020]: a
+        fault in any of it is a line, never a break in the posting or in the sanctions enforced
+        beside it (XIV.7); a switch nobody signed up for (`SwitchNotSignedUp`) is not one, being
+        a fault in the bot's assembly, and is raised.
         """
         import discord
 
@@ -778,8 +776,7 @@ class ImageDrawing:
         `verdicts` aspect and a valid template). Otherwise what the verdict says is resolved
         (*guild* being where a steward's mention is resolved against), drawn, and its render's
         notices and the fault of a picture that was due and not drawn handed back as lines headed
-        by the toggle's name, for the job that posts the verdict to write (architecture.md,
-        "Errors and failures").
+        by the toggle's name, for the job that posts the verdict to write [ARC-ERR-011].
 
         A fault in resolving or in the resolution of the directories is raised, for the post to
         name as the reason the text stands; a switch nobody signed up for (`SwitchNotSignedUp`) is
@@ -821,13 +818,12 @@ class ImageDrawing:
         None, and no line, where the league draws no banner (`aspect_wanted`: the module, the
         `verdict_banner` aspect and a valid template). Otherwise the render's notices and the fault
         of a picture that was due and not drawn are handed back as lines headed by the toggle's
-        name, for the job that posts the heading to write (architecture.md, "Errors and
-        failures"); every batch is headed whatever happens here (STW-VER-026, STW-VER-027).
+        name, for the job that posts the heading to write [ARC-ERR-011]; every batch is
+        headed whatever happens here (STW-VER-026, STW-VER-027).
 
-        The catch-all is around the drawing alone, a graphic riding on a post (architecture.md,
-        "A catch-all error handler", place 6): a fault in any of it is a line, never a batch left
-        unheaded; a switch nobody signed up for (`SwitchNotSignedUp`) is not one, being a fault in
-        the bot's assembly, and is raised.
+        The catch-all is around the drawing alone, a graphic riding on a post [ARC-ERR-020]: a
+        fault in any of it is a line, never a batch left unheaded; a switch nobody signed up for
+        (`SwitchNotSignedUp`) is not one, being a fault in the bot's assembly, and is raised.
         """
         import discord
 
@@ -942,8 +938,7 @@ class ImageDrawing:
     # ── The calendar ───────────────────────────────────────────────────────
 
     async def aspect_wanted(self, aspect: str, template_key: str | None = None) -> bool:
-        """Whether *aspect* is drawn: the one gate every picture asks (architecture.md, "A
-        catch-all error handler").
+        """Whether *aspect* is drawn: the one gate every picture asks [ARC-ERR-021].
 
         With no *template_key* the two switches alone are asked, the module and the aspect, so
         that nothing is read for a picture before it is known to be due; with one, the template
@@ -1003,11 +998,11 @@ class ImageDrawing:
         is never refused for a fault reading it, the permission it guards being only an additional
         requirement on top of the three a posting needs anyway.
 
-        A stated exception (architecture.md, "A catch-all error handler"): a switch nobody signed
-        up for (`SwitchNotSignedUp`) answers False here too, though every other reader that stands
-        aside lets it through. This question is asked by a command's pre-flight, ahead of the jobs
-        that draw; the picture's own gate, asked when the job draws, raises it there and stops
-        the job, where a manager sees it with the rest of the queue
+        A stated exception [ARC-ERR-022]: a switch nobody signed up for (`SwitchNotSignedUp`)
+        answers False here too, though every other reader that stands aside lets it through. This
+        question is asked by a command's pre-flight, ahead of the jobs that draw; the picture's
+        own gate, asked when the job draws, raises it there and stops the job, where a manager
+        sees it with the rest of the queue
         (`test_a_switch_nobody_signed_up_for_answers_no_and_is_left_to_the_job`).
         """
         try:
@@ -1260,9 +1255,9 @@ class ImageDrawing:
         """What the league's artwork looks like now, for the season fingerprint's "artwork" area
         (core/services/modules/image_drawing.py).
 
-        A stated exception (architecture.md, "A catch-all error handler"): a configured directory
-        that cannot be resolved is signed `[column, value, "unresolvable"]`, with a warning to
-        the host's log, and the rest is still signed.
+        A stated exception [ARC-ERR-024]: a configured directory that cannot be resolved is
+        signed `[column, value, "unresolvable"]`, with a warning to the host's log, and the rest
+        is still signed.
 
         *Rejected:* narrowing the catch to the errors it expects by name: a fault of any other
         kind would then empty the whole fingerprint, and the review would read as changed in

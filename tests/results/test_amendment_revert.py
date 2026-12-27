@@ -211,8 +211,7 @@ async def test_the_standings_put_back_settle_a_full_tie_by_name(tmp_path):
     """As the posting does (decided 2026-09-15). Recomputed by user id instead, the stored order
     disagrees with the posted one, and the next round's movement arrows show a driver moving
     who did not. The names are resolved before the revert's save, by a job of their own, and
-    handed in: the save waits on nothing but its own connection (architecture.md, "The
-    database")."""
+    handed in: the save waits on nothing but its own connection [ARC-DAT-006]."""
     db_path = await _db(tmp_path, "revert_names")
     await snapshot_amendment(db_path, ROUND_ID, [SessionType.FEATURE_RACE])
     await _overwrite_the_classification(db_path)
@@ -547,7 +546,7 @@ def test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback():
     the sweep once, through the scheduler's generic repeating call, under `amend_sweep` and the
     kind `amendment_sweep`, every `AMENDMENT_SWEEP_MINUTES`: the scheduler re-arms it, and
     results arms nothing else. That call arms with no lateness limit, so one due while the bot
-    was down runs when it is back (architecture.md, "Timed work and restarts").
+    was down runs when it is back [ARC-TIM-006].
     """
     from leaguebot.results.services.round_amendment.amendment_writes import (
         AMENDMENT_SWEEP_MINUTES,

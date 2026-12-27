@@ -54,25 +54,23 @@ Every practice names its primary source. Cite that source in a finding, not this
 
 ## 2. Modules, packages and boundaries
 
-- **Package by feature first, by layer second.** Ownership then becomes a property of the
-  tree rather than of a build script. *Source:* cosmicpython appendix B, "A Template Project
+- **Package by feature first, by layer second.** Ownership then becomes a property of the tree
+  rather than of a build script. *Source:* cosmicpython appendix B, "A Template Project
   Structure"; the "package by feature" argument generally. **Settled here:** a folder per module
-  under `leaguebot/`, and inside each a folder per kind of code (`cogs/`, `services/`,
-  `models/`, `utils/`, and `db/` in core); a file's module is the folder it sits in
-  (architecture.md, "How the code is laid out").
-- **Each package has a small public surface and hides its internals.** Other modules import
-  from the package, not from its internal modules. `__all__` or re-exports in `__init__.py`
-  declare the surface. A leading underscore marks a private module. An `independence` or
-  `forbidden` contract (or an `ast` test) pins it. *Source:* PEP 8, "Public and internal
-  interfaces". **Settled here:** a name with a leading underscore is used only inside its own
-  module, and what a module offers the others is public, with a docstring saying what it
-  promises (architecture.md, "How modules and core fit together").
-- **Modules depend on core and never the reverse.** Module-to-module dependencies are
-  declared, acyclic, and agree with the dependency rules in each module's wip-spec. A cycle
-  between two modules means they are one module, or share a concept that belongs in core.
-  **Settled here:** core reaches a module only through hooks the builder signs the module up
-  to; a module uses another only as the dependency table allows, and any module may use image
-  (architecture.md, "How modules and core fit together").
+  under `leaguebot/`, and inside each a folder per kind of code (`cogs/`, `services/`, `models/`,
+  `utils/`, and `db/` in the framework); a file's module is the folder it sits in [ARC-LAY-012].
+- **Each package has a small public surface and hides its internals.** Other modules import from
+  the package, not from its internal modules. `__all__` or re-exports in `__init__.py` declare the
+  surface. A leading underscore marks a private module. An `independence` or `forbidden` contract
+  (or an `ast` test) pins it. *Source:* PEP 8, "Public and internal interfaces". **Settled here:**
+  a name with a leading underscore is used only inside its own module, and what a module offers
+  the others is public, with a docstring saying what it promises [ARC-MOD-031, ARC-MOD-032].
+- **Modules depend on core and never the reverse.** Module-to-module dependencies are declared,
+  acyclic, and agree with the dependency rules in each module's wip-spec. A cycle between two
+  modules means they are one module, or share a concept that belongs in core. **Settled here:**
+  core reaches a module only through hooks the builder signs the module up to; a module uses
+  another only as the dependency table allows, and any module may use image [ARC-MOD-002,
+  ARC-MOD-003].
 - **Use one top-level package with a unique name**, run with `python -m <package>`. Generic
   top-level names (`utils`, `models`, `services`, `db`, `cogs`) share one namespace with every
   installed distribution. Running a file with its directory on `sys.path` is what makes
@@ -99,29 +97,26 @@ Every practice names its primary source. Cite that source in a finding, not this
     one typed accessor.
   - Typed attributes declared on the `Bot` subclass, which is what `LeagueBot` does today.
 
-  The trade-off to weigh: attributes on the bot are what discord.py's own examples do, but
-  they couple every service to the bot object. A container can be built in a test without a
-  bot at all. **Settled here:** typed attributes on `LeagueBot`, every service built by one
-  builder; the container was rejected, since the services still need the bot for Discord
-  (architecture.md, "How the code is laid out").
-- **Passing the bot, or the container, into a service is the service-locator anti-pattern.**
-  A service that receives `bot` and fishes other services out of it hides what it depends
-  on. It also cannot be constructed without the whole graph. A service names the services it
-  needs. **Settled here:** a service that needs Discord is given the bot for that and nothing
-  more, and is handed the other services it needs (architecture.md, "How the code is laid
-  out").
+  The trade-off to weigh: attributes on the bot are what discord.py's own examples do, but they
+  couple every service to the bot object. A container can be built in a test without a bot at all.
+  **Settled here:** typed attributes on `LeagueBot`, every service built by one builder; the
+  container was rejected, since the services still need the bot for Discord [ARC-LAY-034].
+- **Passing the bot, or the container, into a service is the service-locator anti-pattern.** A
+  service that receives `bot` and fishes other services out of it hides what it depends on. It
+  also cannot be constructed without the whole graph. A service names the services it needs.
+  **Settled here:** a service that needs Discord is given the bot for that and nothing more, and
+  is handed the other services it needs [ARC-LAY-035].
 - **Configuration is read once, at start-up, into a typed settings object**, and is passed in
   from there. Nothing reads `os.environ` at import. `src/leaguebot/__main__.py` reading
   `BOT_TOKEN` at import is why `tests/conftest.py` has to plant a placeholder.
-- **A base class earns its place by holding behaviour its subclasses share.** The
-  `LeagueView`, `LeagueModal` and `LeagueCommandTree` bases are the precedent. Use
-  `@typing.override` (PEP 698, 3.12) on every overriding method so a renamed base method
-  fails the type check. **Settled here:** no `LeagueCog` base; it would hold two lines, and an
-  error handler added to it would switch off the one failure path for every command
-  (architecture.md, "Errors and failures").
-  **Settled too:** a cog split by subgroup keeps one cog for its one group, composed from one base
-  class per subgroup file (`architecture.md`, the cog bullet). Each such base has one subclass and
-  shares no behaviour; that is the stated price, not a finding.
+- **A base class earns its place by holding behaviour its subclasses share.** The `LeagueView`,
+  `LeagueModal` and `LeagueCommandTree` bases are the precedent. Use `@typing.override` (PEP 698,
+  3.12) on every overriding method so a renamed base method fails the type check. **Settled
+  here:** no `LeagueCog` base; it would hold two lines, and an error handler added to it would
+  switch off the one failure path for every command [ARC-ERR-013]. **Settled too:** a cog split by
+  subgroup keeps one cog for its one group, composed from one base class per subgroup file
+  [ARC-LAY-024]. Each such base has one subclass and shares no behaviour; that is the stated
+  price, not a finding.
 
 ## 4. Data access
 
@@ -129,12 +124,12 @@ Every practice names its primary source. Cite that source in a finding, not this
   beneath them, own it. A cog never does. *Source:* cosmicpython ch. 2 "Repository Pattern" —
   and weigh the cost: a repository per table is a layer of ceremony, which at this size may
   not pay. Confining SQL to services is the principle. Repositories are one way to hold it.
-- **Every table has one owning module that writes it.** Other modules read it through the
-  owner's service, or through a read model the owner publishes. A table written by two
-  modules has two sets of invariants and no single keeper. **Settled here:** a module's own
-  columns on a core table are that module's alone, and core does not set them either;
+- **Every table has one owning module that writes it.** Other modules read it through the owner's
+  service, or through a read model the owner publishes. A table written by two modules has two
+  sets of invariants and no single keeper. **Settled here:** a module's own columns on a core
+  table are that module's alone, and core does not set them either;
   `tests/repository/test_architecture_rules.py` holds every table's owner and those columns
-  (architecture.md, "The database").
+  [ARC-DAT-007 to ARC-DAT-010].
 - **Keep transactions short, and never `await` a network call inside an open write
   transaction.** SQLite has one writer, so a Discord round-trip inside a transaction holds
   the whole bot's write lock for its duration (#155). Commit first, post second, and record
@@ -177,13 +172,11 @@ Every practice names its primary source. Cite that source in a finding, not this
 - **Jobs are idempotent and keyed by domain identity.** A job id is derived from the round
   and the event, so re-registering replaces the job rather than duplicating it, and running a
   job twice does no harm (#426, #429).
-- **A run missed while the bot was down is either caught up or skipped by an explicit
-  rule,** never left to the scheduler's default misfire behaviour. **Settled here:** each module
-  tells core's one start-up sweep which of its runs came due; the sweep only hands each, in the
-  order they fell due and one at a time, to the handler its module provides for that kind of job,
-  and the handler decides what becomes of it. A job firing on time calls the same handler, the
-  modules' "bot is starting" steps run before any missed job, and every other change waits until the
-  sweep has queued its own (architecture.md, "Timed work and restarts").
+- **A run missed while the bot was down is either caught up or skipped by an explicit rule,**
+  never left to the scheduler's default misfire behaviour. **Settled here:** each module catches
+  up its own missed runs in its turn of the one start-up sweep, through the handler that would
+  have run them on time, and the handler decides what becomes of each [ARC-TIM-002, ARC-TIM-020].
+  Every other change waits until the sweep has queued its own [ARC-TIM-019].
 - **Inject the clock.** Services take `now`. The house already does this, and CLAUDE.md
   requires tests to pin it. Datetimes are timezone-aware and UTC inside the bot
   (`datetime.now(UTC)`, 3.11 alias), and `zoneinfo` is used only for display. *Source:*
@@ -191,12 +184,11 @@ Every practice names its primary source. Cite that source in a finding, not this
 
 ## 7. Output to Discord
 
-- **One gateway for writing to channels.** Retries, rate-limit handling, the log-channel
-  copy and the failure record live in that gateway, not in each caller. *Source:* ports and
-  adapters (cosmicpython ch. 3 "Coupling and Abstractions"). **Settled here otherwise:** one
-  small handler for each kind of post (log line, standing post, notice, bot-owned channel),
-  one gateway having been rejected as needing every module's rules (architecture.md, "Posting
-  to Discord").
+- **One gateway for writing to channels.** Retries, rate-limit handling, the log-channel copy and
+  the failure record live in that gateway, not in each caller. *Source:* ports and adapters
+  (cosmicpython ch. 3 "Coupling and Abstractions"). **Settled here otherwise:** one small handler
+  for each kind of post (log line, standing post, notice, bot-owned channel), one gateway having
+  been rejected as needing every module's rules [ARC-PST-001].
 - **A post that might later be edited or deleted returns its message identity, and the
   caller persists it.** A `.send()` whose result is thrown away is a message nothing can
   find again, which is #189's class. `tools/architecture_survey.py` counts them.
@@ -237,14 +229,13 @@ CLAUDE.md holds the type-check rules. Beyond them:
 
 ## 10. Testing the shape
 
-- **Architecture rules are tests.** Each rule `architecture.md` settles is pinned by a named
-  test that fails the build, or it is not a rule.
+- **Architecture rules are tests.** Each rule `architecture.md` settles names the test or the
+  import contract that fails where the code breaks it, or says that nothing does.
 - **A service is testable without Discord.** If its test needs a fake bot, the service
   depends on too much.
-- **Tests mirror the package tree** once services are grouped, so a module's tests are found
-  where its code is. **Settled here:** `tests/<module>/`, beside `tests/repository/` for the
-  repository's own checks and `tests/support/` for shared helpers (architecture.md, "How the
-  code is laid out").
+- **Tests mirror the package tree** once services are grouped, so a module's tests are found where
+  its code is. **Settled here:** `tests/<module>/`, beside `tests/repository/` for the
+  repository's own checks and `tests/support/` for shared helpers [ARC-LAY-014].
 
 ## 11. Tooling, for the record
 

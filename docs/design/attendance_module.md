@@ -6,11 +6,12 @@ meets core, results and the image module, how it fails, and the constraints a la
 tune away. Every path is under `src/leaguebot/` unless it says otherwise.
 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
-its section heading; core's side of a seam is `core.md`'s; what a league sees is the attendance
-specification's (`docs/wip-specs/attendance_module_specification.md`), cited by its rules' IDs.
-A constraint on one function lives in that function's docstring, pinned by its test, and is named
-here only where the shape depends on it. Where this file and the code disagree about what the code
-does, the code wins, and the file is corrected at close-out.
+the number of its rule, or by a section's heading where the whole section is meant; core's side of a
+seam is `core.md`'s; what a league sees is the attendance specification's
+(`docs/wip-specs/attendance_module_specification.md`), cited by its rules' IDs. A constraint on one
+function lives in that function's docstring, pinned by its test, and is named here only where the
+shape depends on it. Where this file and the code disagree about what the code does, the code wins,
+and the file is corrected at close-out.
 
 ---
 
@@ -37,10 +38,9 @@ runs, on a connection the change queue or a core hook hands in.
 tables (`TABLE_OWNER`) and need hooks of its own, where two nullable columns ride the delete and
 merge hooks the table already has.
 
-The switch is `attendance_config.module_enabled`, in attendance's own table, as `architecture.md`'s
-"Each module turns itself on and off" has a module keep it. `attendance_enabled_on` reads it on a
-connection, and the switch reader attendance registers with `ModuleService` is that function
-(`register_switch`). A hook's subscriber and a change's check that need the switch read it
+The switch is `attendance_config.module_enabled`, in attendance's own table. `attendance_enabled_on`
+reads it on a connection, and the switch reader attendance registers with `ModuleService` is that
+function (`register_switch`). A hook's subscriber and a change's check that need the switch read it
 themselves, so none depends on the order the modules were built in.
 
 ### Attendance's own column on core's tables
@@ -89,8 +89,8 @@ write.
 | | `rsvp_service` | lowered when an amended round reopens its check-in |
 
 The files are the topics the module's work falls into, and a writer sits in the file whose topic it
-is, not beside every table it touches: `architecture.md` asks that the owning module write its
-table, not that a single file do.
+is, not beside every table it touches: [ARC-DAT-008] asks that the owning module write its table,
+not that a single file do.
 
 ### The stored copies of derived figures
 
@@ -124,13 +124,12 @@ however a recalculation moves the figures. `seat_kind` is not one of these copie
 of the seat as settled at the deadline, written as the row opens and again at each deadline's run,
 never kept in step with the seats, so no recompute is owed it.
 
-One function recomputes them, as `architecture.md`'s "The database" has a stored copy kept:
-`attendance_recompute._recalculate_forward`. It rebuilds the round asked, as much of its `attended`
-flags as the caller asks for (`recompute`: `"all"`, `"round"` or `"none"`, its docstring says what
-each leaves alone), distributes the points of the round and carries the total through every
-approved round after it, so that a stop leaves the copies of all the rounds as they were or all of
-them carried. A round approved after a later one counts toward the later round's total
-[ATT-PTS-024], which is why the report approval sets the round's
+One function recomputes them [ARC-DAT-017]: `attendance_recompute._recalculate_forward`. It rebuilds
+the round asked, as much of its `attended` flags as the caller asks for (`recompute`: `"all"`,
+`"round"` or `"none"`, its docstring says what each leaves alone), distributes the points of the
+round and carries the total through every approved round after it, so that a stop leaves the copies
+of all the rounds as they were or all of them carried. A round approved after a later one counts
+toward the later round's total [ATT-PTS-024], which is why the report approval sets the round's
 status before it records the attendance. Its callers:
 
 | Caller | Mode | Pinned by |
@@ -157,14 +156,12 @@ The module's packaged settings are the column defaults of `attendance_config`. T
 writes `INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1) ON CONFLICT(id) DO UPDATE
 SET module_enabled = 1`, naming the flag alone. A first switch-on, with no row, leaves the eight
 values to the schema, and the defaults live in one place; a later one finds the row and raises the
-flag, so a module turned off and on again comes back with the values it was left with
-(`architecture.md`,
-"How modules and core fit together"). *Rejected:* `INSERT OR REPLACE`, which deletes the stored row
-and writes the defaults over
-the league's settings. `get_config_or_defaults` reads the same defaults off the schema where no row
-is stored, so a read creates no row, and so do `windows_on` and the previews'
-`default_penalties_on`, all three through `config_defaults_on`, the one read of the schema's
-defaults. A read hook, the leads core asks for when a round is armed, is a reader and writes nothing
+flag, so a module turned off and on again comes back with the values it was left with [ARC-MOD-026].
+*Rejected:* `INSERT OR REPLACE`, which deletes the stored row and writes the defaults over the
+league's settings. `get_config_or_defaults` reads the same defaults off the schema where no row is
+stored, so a read creates no row, and so do `windows_on` and the previews' `default_penalties_on`,
+all three through `config_defaults_on`, the one read of the schema's defaults. The read hook of the
+leads core asks for as a round is armed writes nothing [ARC-MOD-007]
 (`attendance_hooks.round_leads`). Pinned by
 `test_re_enabling_attendance_keeps_the_league_s_settings`,
 `test_enabling_attendance_leaves_the_schema_s_own_defaults`,
@@ -186,9 +183,8 @@ check-in answers go by cascade, from their attendance row.
 | `profiles_merged` | `profiles_merged_on` | moves the absorbed driver's attendance rows onto the one kept |
 | `bot_packed` | `bot_packed_on` | clears the call rows and every sheet id, so that nothing edits a message of a server the bot has left |
 
-Each works on the delete's own connection and commits nothing, so the rows go with the thing they
-belong to or not at all (`architecture.md`, "Deletes are proven by a test, and each module deletes
-its own rows"). Turning attendance off deletes none of its rows: it lowers the flag, keeps the
+Each works on the delete's own connection [ARC-DAT-019], so the rows go with the thing they belong
+to or not at all. Turning attendance off deletes none of its rows: it lowers the flag, keeps the
 settings, the divisions' channels and the answers, and clears only the divisions' sheet message ids,
 which name messages the module posted and are not configuration (`switch_off_on`).
 
@@ -208,9 +204,9 @@ Answers to `architecture.md`, "How the code is laid out". Attendance's code sits
 
 ### Services, by topic
 
-Attendance's services are grouped by topic into six packages under `attendance/services/`, as
-`architecture.md` lets a module's design file group them. They are module functions, named for the
-topic. The table names a service by its file.
+Attendance's services are grouped by topic into six packages under `attendance/services/`
+[ARC-LAY-013]. They are module functions, named for the topic. The table names a service by its
+file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
@@ -242,8 +238,8 @@ and the reads and writes of the check-in's own rows. `AttendanceAfterReview` car
 Discord) and the services results' protocol needs, and implements it. `LeagueBot` holds them as
 `attendance_service` and `attendance_after_review`; every other service is a function handed what it
 needs when the builder registers it. The jobs and the hooks are handed the services they use
-(`architecture.md`, "Services stay attached to the bot"), so that a job never looks one up on the
-bot, and a function that needs Discord is handed the bot for that.
+[ARC-LAY-035], so that a job never looks one up on the bot, and a function that needs Discord is
+handed the bot for that.
 
 `derive_checkin_deadline`, the moment a round's check-in closes, stays in `attendance_config_service`,
 where attendance works the deadline out and hands it to the drawing and to the previews.
@@ -252,25 +248,24 @@ where attendance works the deadline out and hands it to the drawing and to the p
 
 `/attendance` is one group in one cog, `AttendanceCog` (`attendance/cogs/attendance_cog.py`),
 composed from one class for each subgroup (`ConfigCommands`, `ChannelCommands`, `TestCommands`),
-each in a file of its own, and `GroupCommands`, the commands on the group itself, as
-`architecture.md`'s cog bullet ("What each part may do") has a cog too large to read split.
-`attendance_group.py` holds the one group, `ATTENDANCE_GROUP`, its three subgroups beneath it, the
-wait for the catch-up after a restart, the success line the log channel is written (`record`), and
-`AttendanceSubgroup`, which declares for the type checker what a subgroup takes from the cog.
-`AttendanceCog` keeps the bot and the gate (`_module_gate`). The subgroups are `config` (the eight
-settings and `show`), `channel` (`rsvp` and `attendance`) and `test` (`rsvp`, the maintainer's
-form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no change: it reads
-through `check_in_answer_history` on its own connection and replies as the specification has it
-[ATT-ANS-035 to 042]. A command judges what it can refuse before anything is asked,
-in the words the specification gives, asks the change, and holds no rule of its own: each of the
-five other settings is one call, `_ask_setting`, carrying the value, the three penalties go through
-`_ask_penalty`, which may show the confirmation panel first ("Settings are `Setting` changes"), and
-the rules that compare one setting with another are the service's ("How a change is carried out",
-below).
+each in a file of its own, and `GroupCommands`, the commands on the group itself, as [ARC-LAY-024]
+has a cog too large to read split. `attendance_group.py` holds the one group, `ATTENDANCE_GROUP`,
+its three subgroups beneath it, the wait for the catch-up after a restart, the success line the log
+channel is written (`record`), and `AttendanceSubgroup`, which declares for the type checker what a
+subgroup takes from the cog. `AttendanceCog` keeps the bot and the gate (`_module_gate`). The
+subgroups are `config` (the eight settings and `show`), `channel` (`rsvp` and `attendance`) and
+`test` (`rsvp`, the maintainer's form); `sync`, `post-check-in` and `answers` sit on the group.
+`answers` asks no change: it reads through `check_in_answer_history` on its own connection and
+replies as the specification has it [ATT-ANS-035 to 042]. A command judges what it can refuse before
+anything is asked, in the words the specification gives, asks the change, and holds no rule of its
+own: each of the five other settings is one call, `_ask_setting`, carrying the value, the three
+penalties go through `_ask_penalty`, which may show the confirmation panel first ("Settings are
+`Setting` changes"), and the rules that compare one setting with another are the service's ("How a
+change is carried out", below).
 
-The subgroups are declared together in `attendance_group.py`, as `architecture.md`'s cog bullet
-has it, the commands on the group coming after its subgroups.
-`tests/attendance/test_attendance_command_tree.py` pins the whole tree.
+The subgroups are declared together in `attendance_group.py` [ARC-LAY-024], the commands on the
+group coming after its subgroups. `tests/attendance/test_attendance_command_tree.py` pins the whole
+tree.
 
 The check-in's buttons are the cog layer's too, in `check_in_buttons.py`. `RsvpView` and its buttons
 sit beside `handle_rsvp_button`, the one function that reads the id a button carries
@@ -282,13 +277,12 @@ of each standing call.
 
 ### The wiring and the models
 
-`attendance/wiring.py` is attendance's part of the builder (`architecture.md`, "A module's wiring"):
-`register_switch`, `sign_up` (the hooks attendance alone joins: `seats_committed`), one
-`sign_up_to_*` for each hook several modules join, `register_change_types`,
-`register_scheduler_callbacks` and `start_up_steps`. It holds no rule, no database code and no
-clock: each start-up step stands for a function of `check_in_recovery`, handed the bot and its
-queue, and every `now` a change type or a hook is handed is the queue's clock
-(`bot.change_queue.now`).
+`attendance/wiring.py` is attendance's part of the builder [ARC-LAY-019]: `register_switch`,
+`sign_up` (the hooks attendance alone joins: `seats_committed`), one `sign_up_to_*` for each hook
+several modules join, `register_change_types`, `register_scheduler_callbacks` and `start_up_steps`.
+It holds no rule, no database code and no clock: each start-up step stands for a function of
+`check_in_recovery`, handed the bot and its queue, and every `now` a change type or a hook is handed
+is the queue's clock (`bot.change_queue.now`).
 
 `attendance/models/` holds plain data: the dataclasses of four of its tables, the names of the
 check-in's four kinds of change, `CheckInAnswer` (the three answers, tied to the `CHECK` on
@@ -327,13 +321,13 @@ seat the driver holds then (`SeatKind`), and an answer to a row already open nev
 deadline's `distribute` records every row of the round's call again, in the save that places the
 reserves: `FULL_TIME` for a driver in a named team's committed seat, `RESERVE` for one in the
 Reserve team's, and `NOT_SEATED` for one holding no committed seat. Who a round then charges, and
-what a driver with no seat keeps, is the specification's [ATT-PTS-010 to 016]; `scored_rows`
-reads the recorded kind alone, and `retake_seats_on` opens no row. From then on nothing writes the
-kind: a call posted again by an amendment has a deadline of its own, whose run retakes it, so the
-latest deadline's run stands. `seat_kind` is the record of the seat as settled at the deadline, not
-a copy kept in step with the seats (`architecture.md`, "The database"), which is why a later move
-changes nothing. *Rejected:* reading the seats now, which charges a driver
-moved to Reserve since nothing and a reserve promoted since for a round they sat out.
+what a driver with no seat keeps, is the specification's [ATT-PTS-010 to 016]; `scored_rows` reads
+the recorded kind alone, and `retake_seats_on` opens no row. From then on nothing writes the kind: a
+call posted again by an amendment has a deadline of its own, whose run retakes it, so the latest
+deadline's run stands. `seat_kind` is the record of the seat as settled at the deadline, not a copy
+kept in step with the seats [ARC-DAT-017], which is why a later move changes nothing. *Rejected:*
+reading the seats now, which charges a driver moved to Reserve since nothing and a reserve promoted
+since for a round they sat out.
 
 **The deadline's job carries the seats read when it is asked, and so does its announcement.**
 Whoever asks the deadline (the timer, the restart, `/test-mode advance`, an amendment's plan, all
@@ -424,15 +418,15 @@ Each of the eight settings, the two channels and the switch is a `Setting`
 (`framework/services/queue/setting_change.py`): its check, its save on a connection, its reply and
 the tables it writes. The value, its audit entry and its log line are one save, stamped by the
 queue's clock; a value already held writes nothing and says so. The refusals are the check's, in the
-command's order and words, made at the ask and again as the change starts, since a change ahead of
-it may have moved the season or another setting on.
+command's order and words, and are made twice [ARC-CHG-004], since a change ahead of it may have
+moved the season or another setting on.
 
-**The rules that compare one setting with another are the service's** (`architecture.md`, "Where
-a rule goes"): the timing invariant (the first notice before the last, the last before the
-deadline: `validate_timing_invariant`) and the exclusion of autosack and autoreserve, judged in the
-setting's check; settings run one at a time on the lane, so what the check reads is what the save
-finds. The refusal of a timing once a season's placements are confirmed compares no setting and is
-the change's check too. Pinned by `test_set_setting_refuses_a_timing_that_breaks_the_invariant`,
+**The rules that compare one setting with another** [ARC-DAT-016] are the timing invariant (the
+first notice before the last, the last before the deadline: `validate_timing_invariant`) and the
+exclusion of autosack and autoreserve, judged in the setting's check; settings run one at a time on
+the lane, so what the check reads is what the save finds. The refusal of a timing once a season's
+placements are confirmed compares no setting and is the change's check too. Pinned by
+`test_set_setting_refuses_a_timing_that_breaks_the_invariant`,
 `test_set_setting_refuses_an_autosack_and_autoreserve_that_overlap` and
 `test_set_setting_refuses_a_timing_change_once_a_season_is_confirmed`. A threshold of 0 is carried
 as `None`, as the column stores it. The autoreserve's check also refuses a threshold while the
@@ -463,11 +457,10 @@ it needs through `chunk_message`, the buttons on the last. It reads only, from
 change judges again when it runs, so the panel is advisory. A cancel and a lapse are recorded as
 every one-decision panel's are.
 
-**Its posts are the sync's** (`posting_steps`), so they stop the lane where Discord refuses them,
-under `architecture.md`'s settings exception for a change that recalculates and posts as the sync
-does. What attendance adds: the save refuses to recalculate on a Reserve capacity nobody read,
-rolling back whole, so the value is never saved with figures the capacity check did not judge.
-Pinned by
+**Its posts are the sync's** (`posting_steps`), so they stop the lane where Discord refuses them, as
+[ARC-CHG-024] has a change that recalculates and posts as the sync does. What attendance adds: the
+save refuses to recalculate on a Reserve capacity nobody read, rolling back whole, so the value is
+never saved with figures the capacity check did not judge. Pinned by
 `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` (the stop),
 `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` (the unread capacity),
 `test_a_sanction_the_penalty_change_cannot_apply_is_logged_incomplete_with_the_sync_to_run` (the
@@ -582,20 +575,18 @@ away").
 The log line is written through the change's `finished_lines`, only where a call stood, with the
 check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
 and returns on its result whether the job succeeds or is discarded) and any division whose note
-found no channel set. It is written as the outcome of the command the admin ran, attendance's own
-or the results one it cascaded from [ATT-LOG-002], and its text is
-the `WITHDRAWN` constant. The code in a job never calls `post_log` (`architecture.md`, "Errors and
-failures").
+found no channel set. It is written as the outcome of the command the admin ran, attendance's own or
+the results one it cascaded from [ATT-LOG-002], and its text is the `WITHDRAWN` constant. It is
+returned as a line of the job [ARC-ERR-011].
 
 ### The steps that cannot be discarded
 
-A discard of a job lets the queue go on past a stop, so a job whose dropping would leave the bot
-wrong is refused its discard and moved only by a retry. Two of attendance's are: `distribute`, which
-places the reserves and records every row's seat again (dropped, they would never be placed, or,
-without reserves, the check-in never closed, and every driver would keep the seat recorded when the
-call opened) and `mark_cleared`, which marks the
-round's check-in over (dropped, the next restart would take the round's answers for a call whose
-messages had not been cleared and delete them). Pinned by
+A discard lets the queue go on past a stop, so a job whose dropping would leave the bot wrong is
+undiscardable [ARC-CHG-034]. Two of attendance's are: `distribute`, which places the reserves and
+records every row's seat again (dropped, they would never be placed, or, without reserves, the
+check-in never closed, and every driver would keep the seat recorded when the call opened) and
+`mark_cleared`, which marks the round's check-in over (dropped, the next restart would take the
+round's answers for a call whose messages had not been cleared and delete them). Pinned by
 `test_placing_the_reserves_cannot_be_discarded` and
 `test_marking_the_check_in_over_cannot_be_discarded`. A refused announcement, lock or deletion stops
 the queue and may be discarded; a discarded announcement leaves the placements, and is not run again
@@ -619,10 +610,9 @@ the map its test-mode steps hold (`ADVANCE_KINDS`), and its own reads of the sam
 its amendment rules, its test-mode steps) take them from `check_in_moments`, which places the same
 leads, so they cannot drift from core's arming. Attendance registers a callback for each kind
 (`register_timer`); a callback asks the matching change, as the bot's, and the change's check reads
-the round again, so a timer that fires after its work was changed does nothing. All four are armed
-with no lateness limit, each only while its moment is ahead of the queue's clock (the lead's
-`ahead_only` mark; the restart's catch-up takes one already past), and each handler judges lateness
-itself (`architecture.md`, "Timed work and restarts"). Pinned by
+the round again, so a timer that fires after its work was changed does nothing. Each is armed only
+while its moment is ahead of the queue's clock (the lead's `ahead_only` mark; the restart's catch-up
+takes one already past), and its handler judges lateness [ARC-TIM-002, ARC-TIM-006]. Pinned by
 `test_each_lead_is_armed_under_the_round_s_id_moment_and_name` and
 `test_a_lead_armed_only_while_ahead_is_left_out_once_its_moment_has_passed`.
 
@@ -665,8 +655,8 @@ function of `check_in_recovery` handed the bot and the queue, in the order they 
    down a day after its round is asked to.
 
 The calls come before the deadlines, as a call comes before its deadline, and the clean-ups after,
-so a check-in is distributed before it goes. A recovery posts nothing: it asks the queue, which runs
-what is asked once it starts, and every moment it judges is read at the queue's clock.
+so a check-in is distributed before it goes. What a recovery asks of the queue [ARC-TIM-021] runs
+once the queue starts, and every moment it judges is read at the queue's clock [ARC-TIM-028].
 
 **What a league's rounds are judged by.** The call and the deadline are caught up for the rounds of
 a season in an ongoing stage (`ONGOING_STAGES`), which core's `rounds_of_ongoing_seasons` reads;
@@ -718,16 +708,16 @@ a stop on a post Discord refused is retried as text.
 A graphic that cannot be drawn is not a failure of the post: the call goes out without it and the
 sheet as text, and **the fault is returned as a line of the job**, naming the division and what was
 left out, so the league is told in the log channel, the full error going to the host's log. The
-catch holds the drawing only, never the post (`architecture.md`, "A catch-all error handler", sixth
-place), and it is in three functions: `_checkin_attachment` (the call's graphic), `_sheet_attachment`
-(the sheet's graphic) and `_round_grid` (the track registry the graphic draws its flags from: a
-registry that cannot be read draws the headings without flags). The team names and shorthands the
-picture draws are mapped by `_seat_teams` from the seat holders the sheet's rows were read from, so
-the seats are read once and a fault reading them is the rows' and raises with them. A driver those
-seats do not name is drawn unseated, and only a read that was not made (`seat_holders` none) draws
-no team named, so that the two are told apart; the single read is pinned by
-`test_the_sheet_reads_the_placements_once_for_names_and_shorthands`. The fault as a line of the
-job is pinned by `test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
+catch holds the drawing only, never the post [ARC-ERR-020], and it is in three functions:
+`_checkin_attachment` (the call's graphic), `_sheet_attachment` (the sheet's graphic) and
+`_round_grid` (the track registry the graphic draws its flags from: a registry that cannot be read
+draws the headings without flags). The team names and shorthands the picture draws are mapped by
+`_seat_teams` from the seat holders the sheet's rows were read from, so the seats are read once and
+a fault reading them is the rows' and raises with them. A driver those seats do not name is drawn
+unseated, and only a read that was not made (`seat_holders` none) draws no team named, so that the
+two are told apart; the single read is pinned by
+`test_the_sheet_reads_the_placements_once_for_names_and_shorthands`. The fault as a line of the job
+is pinned by `test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
 `test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job`.
 
 **A sheet whose round grid cannot be read raises**, in place of drawing with an empty grid and
@@ -812,7 +802,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `starting` | `wiring.start_up_steps` | its three start-up steps (above) |
 | `round_leads_read` | `attendance_hooks.round_leads` | hands its check-in leads, at the league's lead times, or none where the module is off; the season's approval arms them and its date check judges them, and a clean-ups-only re-arm arms the clean-up among them |
 | `review_sections_read` | `attendance_hooks.review_section` | its section of a season review |
-| `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps as `architecture.md`, "Timed work and restarts", has it and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
+| `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps unread [ARC-TIM-010] and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
 | `round_amended`, `round_armed`, `round_clean_ups_due` | `check_in_amendment.round_amended_on`, `amendment_posts`, `amendment_clean_ups` | reopens the check-in inside the amendment's save; answers the check-in leads the round is armed with (at the lead times its part kept, and only while attendance is on) and posts the call again, or posts it where none stands and it has fallen due; hands the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs the hook up, weather then attendance |
 | `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls (at a division's and a season's cancellation, in each division told, those of rounds not called off too, but not of one called off earlier), reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`, or `REDRAW_OPENING_SHEET` where no round is scored) |
@@ -828,8 +818,8 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `seats_committed` | `sack_return.seats_committed_on`, signed up in `wiring.sign_up` | sets, inside the placement's save, the total of a driver the auto-sack removed and that save seats again in the division the sack came through [ATT-PTS-027], and hands the save its audit entry and its line. It writes inside the four saves that commit such a seat (the mid-season confirmation, `/driver assign` confirmed at once, a confirmed `/driver assign-bulk` line and `/driver move` into another division); a fault there fails the placement's save whole, and nothing is written while attendance is off. *Rejected:* judging the return lazily, at the next scoring, which leaves the sheet and the warning on the old total until then and lets the next approval sack the driver again |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
 
-Attendance's switch is the keyed hook `ModuleService.register_switch` under `"attendance"`. The
-module's own work checks the switch where it starts, and a subscriber that needs it reads it itself.
+Attendance's switch is the keyed hook `ModuleService.register_switch` under `"attendance"`. A
+subscriber that needs the switch reads it itself [ARC-MOD-013].
 
 ### What results asks of attendance
 
@@ -917,22 +907,21 @@ drivers `owed_sanctions` then names.
 
 ### What attendance reads of others
 
-Attendance reads core's and results' tables only through their owners' readers (`architecture.md`,
-"Each table is read and written by its owner alone"), among them: a round, its division and season
-from core's round facts (`round_facts_on`), the drivers a division seats from `seat_holders_on`, a
-season's divisions (`season_divisions_on`), a division's teams (`division_teams_on`), a driver by
-Discord account and a division's placements from core, the live season (`live_season_on`) for the
-withdrawal, drivers' test-mode names (`driver_test_names_on`), the order of a division's rounds
-(`division_round_states_on`, `division_rounds_in_order_on`), the track registry (`tracks_by_name`),
-the rounds of a season in an ongoing stage from `rounds_of_ongoing_seasons`; and from results, who
-raced a round (`profiles_with_a_result_in_round_on`), a division's verdicts channel
-(`verdicts_channels_on`), the constructors' positions going into a round
-(`team_positions_in_round_on`) and an amendment open in a division (`open_amendment_in_division`). A
-reader answers as a join on the tables would, so that reading through it changes nobody a league
-calls, scores or sanctions: a check-in press is judged by the seat holders (`seat_holders_on`)
-filtered by the placements (`placed_drivers_on`), as are the sanctions, so that a driver holding a
-seat in the division with no placement row there is refused as not a member
-(`test_the_seat_read_through_core_judges_a_driver_as_the_old_join_did`,
+Attendance reads core's and results' tables only through their owners' readers [ARC-DAT-009], among
+them: a round, its division and season from core's round facts (`round_facts_on`), the drivers a
+division seats from `seat_holders_on`, a season's divisions (`season_divisions_on`), a division's
+teams (`division_teams_on`), a driver by Discord account and a division's placements from core, the
+live season (`live_season_on`) for the withdrawal, drivers' test-mode names
+(`driver_test_names_on`), the order of a division's rounds (`division_round_states_on`,
+`division_rounds_in_order_on`), the track registry (`tracks_by_name`), the rounds of a season in an
+ongoing stage from `rounds_of_ongoing_seasons`; and from results, who raced a round
+(`profiles_with_a_result_in_round_on`), a division's verdicts channel (`verdicts_channels_on`), the
+constructors' positions going into a round (`team_positions_in_round_on`) and an amendment open in a
+division (`open_amendment_in_division`). A reader answers as a join on the tables would, so that
+reading through it changes nobody a league calls, scores or sanctions: a check-in press is judged by
+the seat holders (`seat_holders_on`) filtered by the placements (`placed_drivers_on`), as are the
+sanctions, so that a driver holding a seat in the division with no placement row there is refused as
+not a member (`test_the_seat_read_through_core_judges_a_driver_as_the_old_join_did`,
 `test_both_seat_joins_read_the_drivers_core_s_reader_seats`).
 
 ### The channels attendance keeps while it is off
@@ -943,21 +932,21 @@ switch-on's reader (`kept_channels`) reads it too, and the registry's answer its
 `channel_uses` asks the module's switch, which is how the channels yield while it is off. The
 switch-on's save clears a taken channel through the column's own writer (`set_rsvp_channel`,
 `set_attendance_channel`), audited as that setting's change, and the reader asks `channel_needs` as
-the check runs. `core.md`, "Core's change types", and `architecture.md`, "How modules and core fit
-together", give the arrangement; core_specification.md [COR-CHN-011], the rules.
+the check runs. `core.md`, "Core's change types", and `architecture.md`, "Turning a module on and
+off", give the arrangement; core_specification.md [COR-CHN-011], the rules.
 
 ### What attendance's channels need of the bot
 
-`division_channels.channel_needs` states it, the one source of it within attendance. The check-in
-call's channel is `rsvp` and the attendance sheet's is `attendance`; the attendance specification
-says what each needs [ATT-SET-008, ATT-SET-009]. The one thing the
-statement asks of the image module is whether a channel's pictures could attach a file, which the
-drawing answers by its switches and not by a template's state. The confirmation's faults
-(`attendance_hooks.division_channel_faults`) judge both channels by it, as does the check of the
-command setting each (`channel_registry_service.unusable_refusal`), and the recalculation's gate
-judges the attendance channel by it and the verdicts channel by results' statement of its needs,
-where the sanction's picture goes, so a verdicts channel the bot cannot attach to is refused up
-front like one it cannot see.
+`division_channels.channel_needs` states it [ARC-MOD-028]. The check-in call's channel is `rsvp` and
+the attendance sheet's is `attendance`; the attendance specification says what each needs
+[ATT-SET-008, ATT-SET-009]. The one thing the statement asks of the image module is whether a
+channel's pictures could attach a file, which the drawing answers by its switches and not by a
+template's state. The confirmation's faults (`attendance_hooks.division_channel_faults`) judge both
+channels by it, as does the check of the command setting each
+(`channel_registry_service.unusable_refusal`), and the recalculation's gate judges the attendance
+channel by it and the verdicts channel by results' statement of its needs, where the sanction's
+picture goes, so a verdicts channel the bot cannot attach to is refused up front like one it cannot
+see.
 
 ### The dependency table and the image module
 
@@ -998,27 +987,25 @@ Answers to `architecture.md`, "Errors and failures".
 | A start-up step | `RecoveryFailed`, below |
 | A picture | the fallback above: the fault returned as a line of the job |
 
-**A recovery that fails on one round stops none of the others.** `check_in_recovery` goes through
-every round, catching and noting the failure of each, and raises `RecoveryFailed` once at the end,
-naming each round and its error, which the start-up sweep reports to the log channel in one line.
-The error carries `rounds_called`, each failed round named as core names it (`RoundsFailed`,
-`framework/models/recovery.py`); `architecture.md`, "The sweep is core's own steps, then each
-enabled module's turn", says what the sweep does with it. A call whose buttons cannot be armed again
-is noted in the host's log alone. A database it cannot read is raised as it is, for the sweep to
-report: nothing is caught up, and nothing says so but that line. Pinned by
-`test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is` and
+**A recovery that fails on one round** [ARC-TIM-022]. `check_in_recovery` catches and notes the
+failure of each round, and raises them as one `RecoveryFailed`, which the start-up sweep reports to
+the log channel in one line. The error carries `rounds_called`, each failed round named as core
+names it (`RoundsFailed`, `framework/models/recovery.py`), for the sweep's line to name. A call
+whose buttons cannot be armed again is noted in the host's log alone. A database it cannot read is
+raised as it is, for the sweep to report: nothing is caught up, and nothing says so but that line.
+Pinned by `test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is` and
 `test_a_clean_up_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is`.
 
-**What a stop leaves** is `architecture.md`'s ("Errors and failures"). The sync's roles are the one
-exception: they end on a fault, the sanction stands, and the fault goes to the host's log (the
-specification's "Resynchronising attendance"). A call that cannot be posted stops the queue, the
-stop notice saying what is left for the round (`left_for_the_queue`).
+**What a stop leaves** is `architecture.md`'s ("A job that fails stops its lane"). The sync's roles
+are the one exception: they end on a fault, the sanction stands, and the fault goes to the host's
+log (the specification's "Resynchronising attendance"). A call that cannot be posted stops the
+queue, the stop notice saying what is left for the round (`left_for_the_queue`).
 
-**The catch-alls** of attendance sit in the places `architecture.md` allows, and each is named for
-good in `CATCH_ALLS_ALLOWED` where the shape does not tell its place: the four drawings of a graphic
-above (place 6); the loop of each recovery, one round failing never stopping the rest (place 2); and
-the advance's ask of a change, which raises the fault again as `AdvanceStepFailed` for the command
-to report, a handler in a place by its shape.
+**The catch-alls** of attendance sit in the places [ARC-ERR-014] allows, and each is named for good
+in `CATCH_ALLS_ALLOWED` where the shape does not tell its place: the four drawings of a graphic
+above [ARC-ERR-020]; the loop of each recovery, one round failing never stopping the rest
+[ARC-ERR-016]; and the advance's ask of a change, which raises the fault again as
+`AdvanceStepFailed` for the command to report, a handler in a place by its shape.
 
 **What a restart does to interrupted work** (the core specification's [COR-RST-003]):
 
@@ -1039,8 +1026,8 @@ Each is stated where it lives and pinned by the test named.
 | `/attendance`'s subgroups join the group in one file, in the order a league sees them | `attendance_group.py`'s docstring | `test_the_listed_order_holds_whichever_subgroup_s_file_is_imported_first` |
 | The switch-on writes the flag alone: a first one leaves the eight values to the column defaults, a later one keeps the stored row | `module_on_attendance`'s save | `test_re_enabling_attendance_keeps_the_league_s_settings` and `test_enabling_attendance_leaves_the_schema_s_own_defaults` |
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
-| A cross-setting rule is judged by the setting's change as it starts | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
-| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the six tests of "The stored copies of derived figures" |
+| A cross-setting rule is judged by the setting's change as it starts [ARC-DAT-016] | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
+| The one recompute of the stored copies [ARC-DAT-017] | `_recalculate_forward`'s docstring | the six tests of "The stored copies of derived figures" |
 | A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
 | Every scoring charges a round's drivers by the row's recorded `seat_kind`, never the seats held now | `scored_rows`' docstring | `test_a_recalculation_rescores_a_driver_whatever_their_seat_now` |
 | The deadline places, records and announces against the seats read when it was asked, never at the run | `seats_at_deadline_on`'s docstring | `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` |
@@ -1061,7 +1048,7 @@ Each is stated where it lives and pinned by the test named.
 | The earlier call comes down only after the new one is posted and recorded | `check_in_call`'s docstring | `test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it` |
 | A round is owed one call, however many are asked at once | `check_in_call_change`'s docstring | `test_two_calls_posted_at_once_for_one_round_post_one` |
 | `distribute` and `mark_cleared` cannot be discarded | `lost_by_a_discard` and `would_lose_the_answers`, the readers of what a drop would leave | `test_placing_the_reserves_cannot_be_discarded`, `test_marking_the_check_in_over_cannot_be_discarded` |
-| The four timers are armed with no lateness limit, and the handlers judge lateness | `check_in_leads`' module docstring | `test_each_lead_is_armed_under_the_round_s_id_moment_and_name` |
+| The four timers have no lateness limit, and the handlers judge lateness [ARC-TIM-002, ARC-TIM-006] | `check_in_leads`' module docstring | `test_each_lead_is_armed_under_the_round_s_id_moment_and_name` |
 | A missed last notice is sent late, while the deadline is ahead | `_notice_not_due`'s docstring | `test_a_last_notice_missed_while_the_bot_was_down_is_sent_when_it_is_back` |
 | A last notice asked before its late call posts waits behind the call | `_notice_not_due`'s docstring | `test_a_last_notice_asked_before_the_late_call_posts_is_posted_once_the_call_stands` |
 | Under test mode lateness is judged at the ask only | `left_to_advance`'s docstring | `test_a_timer_fired_on_time_under_test_mode_is_posted_however_late_the_queue_starts_it` |

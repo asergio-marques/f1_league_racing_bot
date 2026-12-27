@@ -10,7 +10,7 @@ moments); the judgement of a timer's ask under test mode (`left_to_advance`); an
 a call's buttons (`CheckInViewFactory`), which wiring hands to the jobs that post or redraw one.
 
 The posts of a check-in go through core's notice handler, each stating the mentions the post may
-notify where it is sent (architecture.md, "Posting to Discord").
+notify where it is sent [ARC-PST-001, ARC-PST-009].
 """
 
 from __future__ import annotations

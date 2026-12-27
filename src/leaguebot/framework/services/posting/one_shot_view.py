@@ -123,7 +123,11 @@ async def close_open(
 
 
 class OneShotView(LeagueView):
-    """A private panel offering one decision, closed in place by whatever ends it."""
+    """A private panel offering one decision, closed in place by whatever ends it.
+
+    A subclass keeps what it needs under names of its own, and never sets over an attribute set
+    here. It may read them, and may replace the hooks that record how the panel ended
+    (`_record_lapse`, `_record_replaced`)."""
 
     def __init__(
         self,

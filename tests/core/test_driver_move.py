@@ -286,12 +286,12 @@ async def test_a_move_from_a_division_the_driver_does_not_sit_in_is_refused(db_p
 # both divisions named at the ask by their ids. The queue's acknowledgement is its reply. One save,
 # stamped with the queue's clock, moves the driver (`move_on`) and writes the `DRIVER_MOVE` audit
 # entry and the log channel's line; then a step moves the member's roles, which ends on a fault
-# rather than stopping the lane (architecture.md, "A job that fails stops its lane"), a role
-# Discord refuses being reported in the reply and the line; then the lineup of each division
-# touched is posted. These run on `ongoing_league`'s season: Pro (role 801, lineup channel 600)
-# holds Liam (101) and Marco (102) at Echo (role 811), Am (role 802, lineup channel 700) holds
-# Conor (103) at Golf (role 812, one seat of three taken), every placement confirmed; Liam
-# and Marco hold Pro's role and Echo's on the server.
+# rather than stopping the lane [ARC-CHG-026], a role Discord refuses being reported in the
+# reply and the line; then the lineup of each division touched is posted. These run on
+# `ongoing_league`'s season: Pro (role 801, lineup channel 600) holds Liam (101) and Marco
+# (102) at Echo (role 811), Am (role 802, lineup channel 700) holds Conor (103) at Golf (role
+# 812, one seat of three taken), every placement confirmed; Liam and Marco hold Pro's role and
+# Echo's on the server.
 
 #: The command as the log channel names it in a refusal.
 _MOVE = "`/driver move`"
@@ -460,19 +460,18 @@ async def test_a_driver_move_and_its_audit_entry_and_line_are_one_save_then_role
 
 
 async def test_a_refused_role_move_is_reported_and_the_queue_goes_on(tmp_path):
-    """architecture.md, "A job that fails stops its lane": a member's roles moved after their
-    driver's change end on a fault rather than stopping the lane. The season is ongoing; Liam and
-    Marco sit at Echo in Pro. The league admin runs `/driver move` of Liam into Golf in Am,
-    then of Marco likewise, before the queue runs; Discord refuses to give Liam any role (403
-    Missing Permissions). The queue runs both. Liam's move stands, saved before his roles were
-    asked of Discord: he sits at Golf in Am, his Pro and Echo roles are taken, and nothing
-    is given him. His reply is today's, then "⚠️ Done, but on Discord:" and a bullet naming the
-    roles refused, Am's and Golf's, then the kind of fault in plain words, never Discord's own:
-    "the roles <@&802> and <@&812> could not be given to <@101>: Discord refused or failed a
-    request from the bot"; his success line carries a "not done:" line in the same words, its
-    mentions written in code as the log channel writes every mention. The lane is not stopped,
-    and Marco's move, asked after, is made in full: he sits at Golf in Am, given Am's and
-    Golf's roles, his reply today's alone."""
+    """[ARC-CHG-026]: a member's roles moved after their driver's change end on a fault rather
+    than stopping the lane. The season is ongoing; Liam and Marco sit at Echo in Pro. The league
+    admin runs `/driver move` of Liam into Golf in Am, then of Marco likewise, before the queue
+    runs; Discord refuses to give Liam any role (403 Missing Permissions). The queue runs both.
+    Liam's move stands, saved before his roles were asked of Discord: he sits at Golf in Am, his
+    Pro and Echo roles are taken, and nothing is given him. His reply is today's, then "⚠️ Done,
+    but on Discord:" and a bullet naming the roles refused, Am's and Golf's, then the kind of
+    fault in plain words, never Discord's own: "the roles <@&802> and <@&812> could not be given
+    to <@101>: Discord refused or failed a request from the bot"; his success line carries a "not
+    done:" line in the same words, its mentions written in code as the log channel writes every
+    mention. The lane is not stopped, and Marco's move, asked after, is made in full: he sits at
+    Golf in Am, given Am's and Golf's roles, his reply today's alone."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job

@@ -3,10 +3,10 @@
 A preview draws a picture with the league's own values where a league has them, and invents the
 rest. What another module owns is not image's to fetch: image declares here what it asks, and the
 module implements it, handed to image by the builder as `bot.preview_sources`
-(docs/design/architecture.md, "How modules and core fit together"). A method hands back a worked
-answer, never a row or a service of the module's: image does no arithmetic over what a module
-decides. It may read the points of the cases a module hands it, to choose among them and to set a
-limit it fabricates, but every cell and total it draws is the module's own scoring.
+[ARC-MOD-017]. A method hands back a worked answer, never a row or a service of the module's:
+image does no arithmetic over what a module decides. It may read the points of the cases a module
+hands it, to choose among them and to set a limit it fabricates, but every cell and total it
+draws is the module's own scoring.
 """
 from __future__ import annotations
 

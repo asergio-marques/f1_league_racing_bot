@@ -911,10 +911,10 @@ async def amend_stage_one(db_path: str, round_id: int, division_id: int, session
 
     Through `amend_round_results_on(db, round_id, division_id, sessions, amended_by,
     display_names)`, on a connection opened and committed here: `results.amend.stage_one` runs it
-    in its save. That save waits on nothing but its own connection (architecture.md, "The
-    database"), so the standings names a full tie is settled by are resolved before it and handed
-    in as *display_names*, as the stage approvals hand them to `cascade_recompute_from_round_on`;
-    *bot* is not used, and the stage's log line is the change's, not the save's. The amendment's
+    in its save. That save waits on nothing but its own connection [ARC-DAT-006], so the
+    standings names a full tie is settled by are resolved before it and handed in as
+    *display_names*, as the stage approvals hand them to `cascade_recompute_from_round_on`; *bot*
+    is not used, and the stage's log line is the change's, not the save's. The amendment's
     half-hour runs from *now*: the wall clock where the test hands none, as stage one read it
     before the clock was handed in. The round's pardons are snapshotted through attendance's own
     share of the review."""
@@ -937,11 +937,11 @@ async def revert_amendment(db_path: str, round_id: int,
 
     Through `revert_abandoned_amendment_on`, on a connection opened and committed here: the lapse
     and cancel run it inside their `revert` save. That save waits on nothing but its own connection
-    (architecture.md, "The database"), so the standings names are resolved before it, by a job of
-    their own, and handed in as *display_names*, as the stage approvals hand them to
-    `cascade_recompute_from_round_on`; none handed, a full tie is settled by user id. The
-    round's pardons are put back through *attendance*, attendance's own share of the review
-    where the test hands none."""
+    [ARC-DAT-006], so the standings names are resolved before it, by a job of their own, and
+    handed in as *display_names*, as the stage approvals hand them to
+    `cascade_recompute_from_round_on`; none handed, a full tie is settled by user id. The round's
+    pardons are put back through *attendance*, attendance's own share of the review where the
+    test hands none."""
     from leaguebot.results.services.round_amendment import amendment_writes
 
     async with get_connection(db_path) as db:

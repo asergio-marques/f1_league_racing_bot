@@ -1,12 +1,12 @@
 """What attendance gives core's hooks: its deletes, its leads for a round, its part of a review
 and its refusal of a season's confirmation.
 
-Core declares the hooks and attendance signs up to them in its wiring (architecture.md, "How
-modules and core fit together"). Each delete clears attendance's own rows on the connection core's
-delete was handed and commits nothing; the readers give core attendance's leads for a round, its
-lead times, its section of a season's review and the channel lines the placements review shows,
-and the ids of the messages it holds a record of, for the test-mode purge to leave; and
-`confirmation_refusals` refuses a season confirmed with auto-reserve on and no Reserve role.
+Core declares the hooks and attendance signs up to them in its wiring [ARC-MOD-003]. Each delete
+clears attendance's own rows on the connection core's delete was handed and commits nothing; the
+readers give core attendance's leads for a round, its lead times, its section of a season's review
+and the channel lines the placements review shows, and the ids of the messages it holds a record
+of, for the test-mode purge to leave; and `confirmation_refusals` refuses a season confirmed with
+auto-reserve on and no Reserve role.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     attendance of the round, with the pardons that hang from it, and the round's RSVP embed.
 
     Core hands it the round ids as it deletes the rounds, in the delete's own save, so that the
-    module's rows go with the round or not at all (architecture.md, "The database").
+    module's rows go with the round or not at all [ARC-DAT-019].
     """
     marks = ",".join("?" * len(round_ids))
     await db.execute(
@@ -67,7 +67,7 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
     cascade from the attendance row).
 
     Core hands it the profile ids as it deletes the drivers, in the delete's own save, so that
-    the module's rows go with the drivers or not at all (architecture.md, "The database").
+    the module's rows go with the drivers or not at all [ARC-DAT-019].
     """
     marks = ",".join("?" * len(profile_ids))
     await db.execute(
@@ -81,8 +81,8 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
     committing nothing: their attendance of every round.
 
     Core hands it both profile ids as it merges the drivers, inside the merge's one transaction,
-    before the absorbed profile is deleted (architecture.md, "The database"). The merge's
-    refusals guarantee that the two drivers never held one round between them.
+    before the absorbed profile is deleted [ARC-DAT-019]. The merge's refusals guarantee
+    that the two drivers never held one round between them.
     """
     await db.execute(
         "UPDATE driver_round_attendance SET driver_profile_id = ? WHERE driver_profile_id = ?",
@@ -96,8 +96,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     message id.
 
     Core hands it the pack's connection, so that attendance's rows go with the rest of the pack
-    or not at all (architecture.md, "The database"). Only the ids go: a message already posted
-    stays where it is, and every driver's attendance stays with its round.
+    or not at all [ARC-MOD-006]. Only the ids go: a message already posted stays where it is,
+    and every driver's attendance stays with its round.
     """
     await db.execute("DELETE FROM rsvp_embed_messages")
     await db.execute("UPDATE attendance_division_config SET attendance_message_id = NULL")

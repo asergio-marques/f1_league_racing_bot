@@ -3,8 +3,7 @@
 A task started with `asyncio.ensure_future` and dropped can be collected mid-run, and its
 failure reaches nobody. `start_background` holds each task until it ends and runs its work
 through the job runner, so a failure is logged with its traceback and, where a report is
-given, reported to the log channel (architecture.md, "Background work is started through one
-helper").
+given, reported to the log channel [ARC-TIM-025].
 """
 from __future__ import annotations
 

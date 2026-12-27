@@ -1,10 +1,9 @@
 """The running job's number, and the guard that refuses a post made outside a job.
 
-Every message the bot posts, edits or deletes is a job of a change (`docs/design/architecture.md`,
-"Posting to Discord"). `current_job()` says whether the code running is inside one: the change
-queue's worker sets the number of the job whose `run` or `record` it is carrying out with
-`running_job`, around that call and no other, so the change's check and a job's `still_due`, which
-run outside the job, see none.
+Every message the bot posts, edits or deletes is a job of a change [ARC-PST-003]. `current_job()`
+says whether the code running is inside one: the change queue's worker sets the number of the job
+whose `run` or `record` it is carrying out with `running_job`, around that call and no other, so
+the change's check and a job's `still_due`, which run outside the job, see none.
 
 **Why a context variable.** The worker's task and every coroutine it awaits share the variable, a
 task a step starts copies it, and nothing outside a step can set it: a function that posts needs

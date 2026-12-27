@@ -1,12 +1,11 @@
 """Compose a round's two standings pictures from its classification (040).
 
 A standings picture is drawn by the image module and composed here, by the module that owns the
-classification (docs/design/architecture.md, "How modules and core fit together"):
-:func:`resolve_drawing` turns a championship's persisted standings into the plain
-:class:`StandingsDrawing` image declares, every cell of the season grid decided and nothing
-drawn, and :func:`build_drawings` reads what both championships need (the calendar, the session
-results behind the grid, the seating, the names through core's readers) once and hands the two
-back for ``ImageDrawing.draw_standings`` to place on templates.
+classification [ARC-MOD-014]: :func:`resolve_drawing` turns a championship's persisted
+standings into the plain :class:`StandingsDrawing` image declares, every cell of the season
+grid decided and nothing drawn, and :func:`build_drawings` reads what both championships need
+(the calendar, the session results behind the grid, the seating, the names through core's
+readers) once and hands the two back for ``ImageDrawing.draw_standings`` to place on templates.
 
 **This module renders nothing, and neither does image.** Who is in the driver championship is
 ``results_formatter.driver_is_drawn``, the predicate the textual standings compose by, and a grid

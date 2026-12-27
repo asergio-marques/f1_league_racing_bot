@@ -72,8 +72,8 @@ class RetryCog(commands.Cog):
         bot has logged in, and the loop's first act is ``wait_until_ready``, which raises on a
         bot that never logs in (a built bot a test holds) and leaves a failed task. Not from an
         ``on_ready`` listener either: discord.py reports "ready" again after a network drop, and
-        start-up work does not belong in that handler (architecture.md, "Start-up runs once").
-        ``setup_hook`` runs once per run, after login and before the connection is made.
+        start-up work does not belong in that handler [ARC-TIM-017]. ``setup_hook`` runs once
+        per run, after login and before the connection is made.
         """
         self.retry_loop.start()
 

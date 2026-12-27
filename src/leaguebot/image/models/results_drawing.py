@@ -1,8 +1,8 @@
 """What a results picture draws: one session's classification, every value already decided.
 
 Plain data, declared by the image module and composed by whoever has the classification
-(docs/design/architecture.md, "How modules and core fit together"): the drawing places these
-values on a template and works none of them out. Pure: no Discord, no database, no rasteriser.
+[ARC-MOD-016]: the drawing places these values on a template and works none of them out. Pure:
+no Discord, no database, no rasteriser.
 """
 from __future__ import annotations
 

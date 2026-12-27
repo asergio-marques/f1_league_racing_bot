@@ -30,7 +30,7 @@ changes nothing and says so.
 
 The two rules the cog used to hold, `aspect_blocking_reasons` and `daily_portraits_refusal`, are
 plain functions here, handed the services they read and never reaching through the bot
-(`docs/design/architecture.md`, "Composition").
+[ARC-LAY-035].
 """
 
 from __future__ import annotations
@@ -1217,8 +1217,8 @@ def image_settings(
     """Every image setting, built from the services handed in and the hooks the channels a picture
     posts to are read through and a restyle of the pictures' dates is answered through.
 
-    The services are values, never read through the bot (`docs/design/architecture.md`,
-    "Composition"), so a setting's check and its steps are testable with doubles.
+    The services are values, never read through the bot [ARC-LAY-035], so a setting's
+    check and its steps are testable with doubles.
     """
     return (
         _directory(modules),

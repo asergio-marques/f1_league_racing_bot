@@ -2,11 +2,10 @@
 
 Four of signup's saves move a driver through the state machine and read its refusal as "the
 driver moved on since the change was judged": a correction choice, a correction's lapse, a member
-leaving the server and the window's close. architecture.md, "Errors and failures": a command
-catches only the errors it expects by name. A bare `ValueError` raised inside the call is what
-Python raises for a bug (a stored state no `DriverState` names, `int("x")`), and a catch that took
-it for the state machine's refusal would end the request, or skip the driver, as if nothing were
-wrong.
+leaving the server and the window's close. [ARC-ERR-028]: a command catches only the errors it
+expects by name. A bare `ValueError` raised inside the call is what Python raises for a bug (a
+stored state no `DriverState` names, `int("x")`), and a catch that took it for the state machine's
+refusal would end the request, or skip the driver, as if nothing were wrong.
 
 Each case of the first test raises a bug's `ValueError` inside the transition a catch guards and
 asserts it goes on as a fault, out of the save, rather than being read as the driver having moved

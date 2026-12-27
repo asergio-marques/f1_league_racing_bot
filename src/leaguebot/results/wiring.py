@@ -3,12 +3,12 @@
 It signs results up to the hooks core declares, registers results' switch reader, change types and
 settings, the handlers of its kinds of timed job with the steps `/test-mode advance` runs for them,
 and names the start-up steps it runs: the arming of the amendment sweep and the recoveries. It is
-under the entry point's rules, not a service's (architecture.md, "How the code is laid out"): it
-reads the bot as the builder does, so each function below is handed the bot (or what the builder
-hands results of another module) and reads a service off it when it signs up or, where a lambda
-reads it, when it runs, which the tests that replace a service on the bot after registering rely
-on. It holds no rule of results' and no database code of its own: each start-up step stands for a
-function of results' services, which reads and decides. Nothing imports it but the entry point.
+under the entry point's rules, not a service's [ARC-LAY-021]: it reads the bot as the builder
+does, so each function below is handed the bot (or what the builder hands results of another
+module) and reads a service off it when it signs up or, where a lambda reads it, when it runs,
+which the tests that replace a service on the bot after registering rely on. It holds no rule of
+results' and no database code of its own: each start-up step stands for a function of results'
+services, which reads and decides. Nothing imports it but the entry point.
 """
 from __future__ import annotations
 
@@ -104,8 +104,8 @@ def sign_up_to_cancellation_refused(bot: "LeagueBot") -> None:
 def sign_up_to_rounds_made_final(bot: "LeagueBot") -> None:
     """Sign results' marking of the drivers who raced each round as former drivers up to the hook a
     round's results made final declares, on the closing's connection, inside its save
-    (architecture.md, "How modules and core fit together"). The builder hands it to the two closers
-    that make a round FINAL: results turned off, and a season cancelled."""
+    [ARC-MOD-003]. The builder hands it to the two closers that make a round FINAL: results turned
+    off, and a season cancelled."""
     from leaguebot.results.services.submission import result_submission_service
 
     bot.rounds_made_final.subscribe(result_submission_service.rounds_made_final_on)
@@ -113,9 +113,9 @@ def sign_up_to_rounds_made_final(bot: "LeagueBot") -> None:
 
 def sign_up_to_test_mode_turned_on(bot: "LeagueBot") -> None:
     """Sign results' seeding for a season under test up to the hook test mode turned on declares,
-    on the connection of the save that turns test mode on, given the season's id (architecture.md,
-    "How modules and core fit together"). Results' seeding runs whether or not the results module
-    is on, as the core specification's test mode section says without a condition."""
+    on the connection of the save that turns test mode on, given the season's id [ARC-MOD-003].
+    Results' seeding runs whether or not the results module is on, as the core specification's
+    test mode section says without a condition."""
     from leaguebot.results.services.points import season_points_service
 
     bot.test_mode_turned_on.subscribe(season_points_service.seed_test_configs_on)
@@ -123,8 +123,8 @@ def sign_up_to_test_mode_turned_on(bot: "LeagueBot") -> None:
 
 def sign_up_to_season_approved(bot: "LeagueBot") -> None:
     """Sign results' snapshot of the server's points configurations up to the hook a season's
-    approval is saved through, on the save's connection, given the season's id (architecture.md,
-    "How modules and core fit together"). The snapshot reads results' own switch itself."""
+    approval is saved through, on the save's connection, given the season's id [ARC-MOD-003].
+    The snapshot reads results' own switch itself."""
     from leaguebot.results.services.points import season_points_service
 
     bot.season_approved.subscribe(season_points_service.snapshot_configs_to_season_on)
@@ -226,7 +226,7 @@ def sign_up_to_cancellation_notice_steps(bot: "LeagueBot") -> None:
 def sign_up_to_deletes(bot: "LeagueBot") -> None:
     """Sign results up to the hooks a season, a division, a round or a driver deleted, or a driver
     merged, declares: deleting or re-pointing its own rows, on the delete's connection, inside its
-    save (architecture.md, "The database")."""
+    save [ARC-DAT-019]."""
     from leaguebot.results.services.module import results_purge_service
 
     bot.rounds_deleted.subscribe(results_purge_service.rounds_deleted_on)
@@ -238,8 +238,8 @@ def sign_up_to_deletes(bot: "LeagueBot") -> None:
 
 def sign_up_to_pack(bot: "LeagueBot") -> None:
     """Sign results' clearing of its own rows tied to the server the bot leaves up to the hook the
-    bot packed declares, on the pack's connection, inside its one transaction (architecture.md,
-    "The database"). The subscriber hands back the amendment sweep's job id for the pack to keep."""
+    bot packed declares, on the pack's connection, inside its one transaction [ARC-MOD-006]. The
+    subscriber hands back the amendment sweep's job id for the pack to keep."""
     from leaguebot.results.services.module import results_purge_service
 
     bot.bot_packed.subscribe(results_purge_service.bot_packed_on)

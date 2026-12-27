@@ -12,7 +12,7 @@ line names the picture, for the command to tell the manager alone (Constitution 
 in a channel the drivers read).
 
 The cog chooses the replies and their visibility; the rules are here, so they can be tested with
-no interaction involved (`architecture.md`, "What each part may do").
+no interaction involved [ARC-LAY-023].
 """
 
 from __future__ import annotations

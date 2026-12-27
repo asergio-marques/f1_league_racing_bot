@@ -2,9 +2,9 @@
 read from results' own state alone.
 
 Core's `pending_steps_read` hook asks each module which of the rounds it hands over have steps
-still pending (architecture.md, "How modules and core fit together"). Results answers from its own
-switch, the session results it keeps and the submission changes still in hand on the change queue;
-core hands it the rounds as it reads them, their status among it, and orders what comes back.
+still pending [ARC-MOD-003]. Results answers from its own switch, the session results it keeps and
+the submission changes still in hand on the change queue; core hands it the rounds as it reads
+them, their status among it, and orders what comes back.
 
 A round's result submission (4) is pending while the round is not yet run or is awaiting its
 results, no session's results stand and no submission is already asked of the change queue: it

@@ -4,8 +4,7 @@ It is results' own step of the start-up sweep, `recover_orphaned_submission_chan
 the rows of the open channels and decides, round by round, what each is: a review, put back or left
 to the change queue by :func:`~leaguebot.results.services.submission.review_recovery.recover_review`,
 or a first paste cut short, which is asked of the queue as `results.submission.restart`. The wiring
-only names this function as a step (architecture.md, "A module's wiring"), so it holds neither the
-read nor the rule.
+only names this function as a step [ARC-LAY-022], so it holds neither the read nor the rule.
 """
 
 from __future__ import annotations

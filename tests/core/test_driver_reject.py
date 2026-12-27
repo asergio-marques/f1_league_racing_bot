@@ -448,17 +448,17 @@ async def test_the_driver_role_goes_after_the_rejection_is_saved_and_a_refusal_i
     tmp_path,
 ):
     """The rejection is saved before the driver role is taken, and a role Discord refuses ends its
-    own step rather than stopping the lane (architecture.md, "A job that fails stops its lane").
-    The season is in Placements; Victor and Kevin (105) are both Unassigned and approved, holding
-    the driver role. The league admin runs `/driver reject` of Victor, then of Kevin, before the
-    queue runs; Discord refuses to take any role from Victor (403 Missing Permissions). The queue
-    runs both. Victor's rejection stands, saved before his role was asked of Discord: he is Not
-    Signed Up, his signup no longer approved, and he still holds the driver role. His reply is
-    today's, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&820> could not be taken
-    from <@106>: Discord refused or failed a request from the bot"; his success line carries a
-    "not done:" line in the same words, its mentions written in code as the log channel writes
-    every mention. The lane is not stopped, and Kevin's rejection, asked after, goes through: his
-    success line written, the driver role taken, his reply today's alone. Takes the place of
+    own step rather than stopping the lane [ARC-CHG-026]. The season is in Placements; Victor and
+    Kevin (105) are both Unassigned and approved, holding the driver role. The league admin runs
+    `/driver reject` of Victor, then of Kevin, before the queue runs; Discord refuses to take any
+    role from Victor (403 Missing Permissions). The queue runs both. Victor's rejection stands,
+    saved before his role was asked of Discord: he is Not Signed Up, his signup no longer
+    approved, and he still holds the driver role. His reply is today's, then "⚠️ Done, but on
+    Discord:" and a bullet, "the role <@&820> could not be taken from <@106>: Discord refused or
+    failed a request from the bot"; his success line carries a "not done:" line in the same
+    words, its mentions written in code as the log channel writes every mention. The lane is not
+    stopped, and Kevin's rejection, asked after, goes through: his success line written, the
+    driver role taken, his reply today's alone. Takes the place of
     `test_driver_ongoing_commands.py`'s mocked "rejection whose role cannot be removed"."""
     import discord
 

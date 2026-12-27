@@ -1,9 +1,8 @@
 """What stops a points amendment's approval being published: results' `approval_faults`.
 
 It composes results' own channel faults with attendance's, which it asks through the
-`AttendanceAfterReview` hook it is handed (architecture.md, "Results reaches attendance through a
-protocol, handed in by the builder"), never by importing attendance. Every test runs on
-`tests/support/points_league.py`'s league.
+`AttendanceAfterReview` hook it is handed [ARC-MOD-019], never by importing attendance. Every
+test runs on `tests/support/points_league.py`'s league.
 """
 from __future__ import annotations
 

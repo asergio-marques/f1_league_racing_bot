@@ -1,10 +1,10 @@
 """Each module's commands sit under its own group, and core keeps only its own (#462).
 
 #282 settled that a module's commands, its test tools included, sit under the module's own
-top-level group (`docs/design/architecture.md`, "How the code is laid out"). discord.py binds a
-subcommand to the cog that declares its group, so a module command left under `/division`,
-`/round` or `/test-mode` is written in core's code, and core has to import the module to run it.
-Eight were, and this is the register of where each went.
+top-level group [ARC-LAY-025]. discord.py binds a subcommand to the cog that declares its group,
+so a module command left under `/division`, `/round` or `/test-mode` is written in core's code,
+and core has to import the module to run it. Eight were, and this is the register of where each
+went.
 
 **Only the names change.** A moved command keeps its description and every parameter — its
 name, description, type, whether it is required, the choices it offers and the kinds of channel

@@ -205,7 +205,7 @@ const ARCHITECTURE_SCHEMA = {
         type: 'object',
         required: ['section', 'change', 'keeps', 'evidence'],
         properties: {
-          section: { type: 'string', description: 'the section of architecture.md' },
+          section: { type: 'string', description: 'the rule of architecture.md by its number, as [ARC-DAT-006], or its section where no rule governs the change' },
           change: { type: 'string', description: 'the planned change it governs' },
           keeps: { type: 'boolean' },
           remedy: { type: 'string', description: 'where it does not keep it, what the plan must change' },

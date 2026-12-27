@@ -1,5 +1,4 @@
-"""The entry point's settings and its builder (architecture.md, "Start-up runs once, in one
-function", step 1, and "Services stay attached to the bot, and are built in one place").
+"""The entry point's settings and its builder [ARC-TIM-018, ARC-LAY-034].
 
 The three settings are read once, in `main`, from the environment `load_dotenv` has filled:
 `read_settings` takes a plain mapping, so it is tested without a bot or the process's environment.
@@ -985,7 +984,7 @@ async def test_results_answers_its_submission_lead_while_switched_off(tmp_path):
 async def test_login_starts_the_retry_loop_once(tmp_path, monkeypatch):
     """The bot `build` makes starts the retry loop for undelivered log lines once, from
     `setup_hook` at login, and not before: a log line that fails to post is retried until it is
-    delivered (architecture.md, "Start-up runs once")."""
+    delivered [ARC-LAY-038]."""
     bot = await built_bot(tmp_path, now=_NOW)
     loop = bot.get_cog("RetryCog").retry_loop
     assert not loop.is_running()
@@ -1094,7 +1093,7 @@ _RECOVERIES_OF_THE_STEPS = {
 
 
 #: The steps whose recovery is handed the bot's change queue as well, which a service does not look
-#: up on the bot (architecture.md, "Services stay attached to the bot, and are built in one place").
+#: up on the bot [ARC-LAY-036].
 _RECOVERIES_GIVEN_THE_QUEUE = frozenset(
     {"signup close timer", "wizards", "held signup channels", "orphaned amend channels", "orphaned submission channels",
      "missed round starts",
@@ -1111,11 +1110,11 @@ _RECOVERIES_GIVEN_THE_DATABASE_PATH = frozenset({"missed phases", "missed foreca
 async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     """`build` on paths under `tmp_path` signs core's start-up steps and each module's up to
     `bot.starting`, and the sweep is then run over it with every module on, so the order is read
-    from what start-up runs rather than from the source (architecture.md, "Timed work and
-    restarts"). Core's three come first, the expired review prompts, the hub and then the
-    confirmations left open at the last stop (#750); then each
-    module's, the modules in the core specification's order (signup, results, attendance, weather,
-    image), each module's steps in its own order. Its rules, each within one module:
+    from what start-up runs rather than from the source [ARC-TIM-020]. Core's three come first,
+    the expired review prompts, the hub and then the confirmations left open at the last stop
+    (#750); then each module's, the modules in the core specification's order (signup, results,
+    attendance, weather, image), each module's steps in its own order. Its rules, each within one
+    module:
 
     - **orphaned amend channels before orphaned submission channels** (#345): an amendment open at
       the restart has its unapproved corrections in the database, and a submission channel whose
@@ -1397,11 +1396,11 @@ async def _run_main(tmp_path, monkeypatch, calls: list[str], tree: _Tree,
 async def test_migrations_run_before_the_bot_connects(tmp_path, monkeypatch):
     """`main` swaps in a staged restore, then applies the migrations, then builds the bot, then
     holds its change queue, so that an interaction arriving before the start-up's catch-up has
-    asked its own waits, and only then connects it to Discord (architecture.md, "Start-up runs
-    once, in one function", steps 2 to 4). The bot then reports itself ready: the handler `main`
-    registered runs the start-up, handed the bot's starting hook, its module service, its change
-    queue, its scheduler service, its log channel's `post_log` and no line to post as it comes up,
-    and only after it syncs the slash commands. Takes the place of the planned
+    asked its own waits, and only then connects it to Discord (architecture.md, "Start-up", steps
+    2 to 4). The bot then reports itself ready: the handler `main` registered runs the start-up,
+    handed the bot's starting hook, its module service, its change queue, its scheduler service,
+    its log channel's `post_log` and no line to post as it comes up, and only after it syncs the
+    slash commands. Takes the place of the planned
     `test_main_holds_the_queue_before_the_bot_connects`."""
     calls: list[str] = []
 

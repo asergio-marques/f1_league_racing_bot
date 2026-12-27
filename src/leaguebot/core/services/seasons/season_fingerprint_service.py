@@ -123,9 +123,10 @@ async def take_fingerprint(
     """Fingerprint everything `/season placements-review` reports for *season_id*, read from
     *db_path*. Core's own areas are read here; each module's are asked of it, through
     *fingerprint_areas_read* (`bot.fingerprint_areas_read`), handed the connection held and the
-    season; which modules are on is asked of each switch reader through *module_service*; and
-    *drawing* is the image module's own drawing (`bot.image_drawing`), asked for the league's
-    artwork signature, the one area a database read cannot see.
+    season, and answered whatever the module's switch says; which modules are on is asked of each
+    switch reader through *module_service*; and *drawing* is the image module's own drawing
+    (`bot.image_drawing`), asked for the league's artwork signature, the one area a database read
+    cannot see.
 
     One connection for the lot. A fingerprint that could not be taken is an empty one, and an empty
     fingerprint differs from every fingerprint, another empty one included, so a fault here, a

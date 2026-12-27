@@ -149,8 +149,8 @@ def _words_in_code(tree) -> set[str]:
 
 def test_the_module_service_names_no_module():
     """The framework's switch service knows no module: a module is the key a caller hands
-    `is_enabled`, and the service keeps no reader named for one (architecture.md, "How modules and
-    core fit together"). Its code names none of the five modules' keys, in a name or in a string."""
+    `is_enabled`, and the service keeps no reader named for one [ARC-MOD-011]. Its code names none
+    of the five modules' keys, in a name or in a string."""
     import ast
     import inspect
 

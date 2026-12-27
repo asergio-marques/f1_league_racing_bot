@@ -356,7 +356,7 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
 
 #: Every read of a message id results records, each a table and its columns in full: an id kept
 #: as one value, or as a list of the ids a long post was split into. Written out so that each
-#: table read is plain (architecture.md, "Each table is read and written by its owner alone").
+#: table read is plain [ARC-DAT-009].
 _HELD_READS = (
     "SELECT results_message_id, results_message_ids FROM session_results_posts",
     "SELECT standings_message_id, constructor_standings_message_id, standings_message_ids, "
@@ -469,8 +469,8 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     the round's called-off note.
 
     Core hands it the round ids as it deletes the rounds, in the delete's own save, so that the
-    module's rows go with the round or not at all (architecture.md, "The database"). The messages
-    and channels are not taken down here: the rows are all it deletes.
+    module's rows go with the round or not at all [ARC-DAT-019]. The messages and channels are
+    not taken down here: the rows are all it deletes.
 
     **Not `erase_season_on`'s erasure**, which keeps a verdict banner's record and a held
     resubmission with their rounds: here the rounds themselves are going, and nothing is left to
@@ -528,8 +528,7 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
     naming the driver by their user id, as they always did.
 
     Core hands it the profile ids as it deletes the drivers, in the delete's own save, so that
-    the rows let go of the profile with the drivers' deletion or not at all (architecture.md,
-    "The database").
+    the rows let go of the profile with the drivers' deletion or not at all [ARC-DAT-019].
     """
     marks = ",".join("?" * len(profile_ids))
     await db.execute(
@@ -554,7 +553,7 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
     committing nothing: their race and qualifying results and the standings that name them.
 
     Core hands it both profile ids as it merges the drivers, inside the merge's one transaction,
-    before the absorbed profile is deleted (architecture.md, "The database").
+    before the absorbed profile is deleted [ARC-DAT-019].
     """
     moved = (kept_id, absorbed_id)
     await db.execute(
@@ -577,9 +576,9 @@ async def divisions_raced_on(db: aiosqlite.Connection, accounts: Sequence[str]) 
 
     Signed up to core's `divisions_raced_read`, which `/driver reassign` asks on the connection
     its check and its save hold, handing the accounts the driver has held: core joins what it
-    answers to the divisions the driver holds a seat in (architecture.md, "How modules and core
-    fit together"). A division belongs to one season, so a division both sides of a merge raced in
-    is one person in one season's standings twice.
+    answers to the divisions the driver holds a seat in [ARC-MOD-003]. A division belongs to one
+    season, so a division both sides of a merge raced in is one person in one season's standings
+    twice.
     """
     if not accounts:
         return set()
@@ -612,8 +611,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     Hand the pack the amendment sweep's job id to keep armed.
 
     Core hands it the pack's connection, so that results' rows go with the rest of the pack or
-    not at all (architecture.md, "The database"). Only the ids go: a prompt already posted stays
-    where it is, and every result stays with its round.
+    not at all [ARC-MOD-006]. Only the ids go: a prompt already posted stays where it is, and
+    every result stays with its round.
 
     The sweep is a standing job armed while results is on, and the pack keeps module settings, so
     it keeps the sweep too: `/bot init` on the new server re-arms nothing, and an amendment left
@@ -643,7 +642,8 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     """Delete the result rows of *round_ids* in foreign-key order on *db*, committing nothing.
     Returns (sessions, standings).
 
-    ``penalty_records`` and ``appeal_records`` go first. Each points at a driver's row in
+    ``penalty_records`` and ``appeal_records`` go first, as on every path that removes driver
+    rows that may hold verdicts. Each points at a driver's row in
     ``race_session_results`` or ``qualifying_session_results``, and neither reference carries
     ``ON DELETE CASCADE``. ``PRAGMA foreign_keys`` is ON, so deleting a session's results while
     a verdict still points into them fails the whole transaction. The per-format tables

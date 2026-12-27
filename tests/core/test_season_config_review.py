@@ -934,9 +934,8 @@ async def test_a_faulty_configuration_is_reported_without_a_button(
 async def test_the_review_reports_the_faults_the_builder_hands_it(monkeypatch):
     """Signup is on and a fault stands in the configuration. The review asks the configuration's
     faults of the reader the builder puts on the bot, for season 31 on the manager's server, and
-    reads no module's service on the bot to do it (architecture.md, "Core reaches a module only
-    through hooks"): the review asked of the queue ends in that reader's fault and asks no
-    question to confirm."""
+    reads no module's service on the bot to do it [ARC-MOD-003]: the review asked of the queue
+    ends in that reader's fault and asks no question to confirm."""
     bot = _report_bot(signup=True)
     bot.configuration_faults = AsyncMock(return_value=["The stand-in fault — `/stand-in`."])
     cog = _cog(bot)

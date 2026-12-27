@@ -1,5 +1,5 @@
 """The dependency table between modules: plain data, read wherever a module is switched on or
-off (`docs/design/architecture.md`, "How modules and core fit together").
+off [ARC-MOD-002].
 
 `NEEDS` names modules by their folder under `src/leaguebot/` ("image", not "images"), the same
 names `.importlinter`'s contracts use, so this table and the import rules cannot drift apart

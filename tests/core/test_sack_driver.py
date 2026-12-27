@@ -509,10 +509,10 @@ async def test_sack_on_reads_the_roles_before_it_frees_the_seats(tmp_path):
 # named at the ask by their id. The queue's acknowledgement is its reply. One save, stamped with
 # the queue's clock, sacks the driver (`sack_on`) and writes the `DRIVER_SACK` audit entry and the
 # log channel's line; then a step takes the member's roles, which ends on a fault rather than
-# stopping the lane (architecture.md, "A job that fails stops its lane"), a role Discord refuses
-# being reported in the reply and the line; then the lineup of each division left is posted.
-# These run on `ongoing_league`'s season (see `test_driver_move`'s section of the same name),
-# the league's driver role (820) configured and held by Liam and Marco beside Pro's and Echo's.
+# stopping the lane [ARC-CHG-026], a role Discord refuses being reported in the reply and the
+# line; then the lineup of each division left is posted. These run on `ongoing_league`'s season
+# (see `test_driver_move`'s section of the same name), the league's driver role (820) configured
+# and held by Liam and Marco beside Pro's and Echo's.
 
 
 async def _ongoing_sack(tmp_path):
@@ -643,18 +643,17 @@ async def test_a_driver_sack_and_its_audit_entry_and_line_are_one_save_then_role
 
 async def test_the_roles_go_after_the_sack_is_saved_and_a_refused_one_is_reported(tmp_path):
     """The sack is saved before any role is taken, and a role Discord refuses ends its own step
-    rather than stopping the lane (architecture.md, "A job that fails stops its lane"). The season
-    is ongoing; Liam and Marco sit at Echo in Pro. The league admin runs `/driver sack` of Liam,
-    then of Marco, before the queue runs; Discord refuses to take any role from Liam (403 Missing
-    Permissions). The queue runs both. Liam's sack stands, saved before his roles were asked of
-    Discord: he holds no seat and is at Not Signed Up, and he still holds every role. His reply
-    drops today's claim that every role went, reading "✅ **`Liam`** has been sacked. Season
-    assignments removed.", then "⚠️ Done, but on Discord:" and a bullet naming the roles refused,
-    then the kind of fault in plain words: "the roles <@&801>, <@&811> and <@&820> could not be
-    taken from <@101>: Discord refused or failed a request from the bot"; his success line carries a
-    "not done:" line in the same words, its mentions written in code as the log channel writes every
-    mention. The lane is not stopped, and Marco's sack, asked after, is made in full: his three roles
-    taken, his reply today's alone."""
+    rather than stopping the lane [ARC-CHG-026]. The season is ongoing; Liam and Marco sit at Echo
+    in Pro. The league admin runs `/driver sack` of Liam, then of Marco, before the queue runs;
+    Discord refuses to take any role from Liam (403 Missing Permissions). The queue runs both.
+    Liam's sack stands, saved before his roles were asked of Discord: he holds no seat and is at Not
+    Signed Up, and he still holds every role. His reply drops today's claim that every role went,
+    reading "✅ **`Liam`** has been sacked. Season assignments removed.", then "⚠️ Done, but on
+    Discord:" and a bullet naming the roles refused, then the kind of fault in plain words: "the
+    roles <@&801>, <@&811> and <@&820> could not be taken from <@101>: Discord refused or failed a
+    request from the bot"; his success line carries a "not done:" line in the same words, its
+    mentions written in code as the log channel writes every mention. The lane is not stopped, and
+    Marco's sack, asked after, is made in full: his three roles taken, his reply today's alone."""
     import discord
 
     from tests.core.test_driver_move import _as_logged, _seated

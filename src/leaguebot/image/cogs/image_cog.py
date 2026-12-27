@@ -6,8 +6,7 @@ group declared in `image_group.py`. The cog stays one cog for one group: it hold
 class attribute, each subgroup's class takes its subgroup, declared beneath that group in
 `image_group.py`, and discord.py binds a cog's group to the cog together with every child beneath
 it, so every command runs with this cog's `self`. A cog too large to read in one file is split by
-subgroup rather than into a cog for each, as the architecture's cog bullet gives it
-(`docs/design/architecture.md`).
+subgroup rather than into a cog for each, as [ARC-LAY-024] has it.
 
 Every command here is a league manager's: `@league_manager_only` throughout. Naming a template
 file or an asset directory used to ask for Discord's Administrator permission while the toggles

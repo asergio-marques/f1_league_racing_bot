@@ -1,10 +1,10 @@
 """The role step a driver's change plans for each member (#283, slice S16a).
 
-architecture.md, "A job that fails stops its lane": the roles moved after a driver's or a team's
-change are steps carrying `Step.on_fault`, so a role Discord refuses ends the job, reported in the
-member's reply and the change's line, and the lane goes on. `/driver move`, `sack` and `release`
-plan it now, and the assign, reject, reassign and team commands after them, so it is tested here
-on its own as well as through each command.
+[ARC-CHG-026]: the roles moved after a driver's or a team's change are steps carrying
+`Step.on_fault`, so a role Discord refuses ends the job, reported in the member's reply and the
+change's line, and the lane goes on. `/driver move`, `sack` and `release` plan it now, and the
+assign, reject, reassign and team commands after them, so it is tested here on its own as well as
+through each command.
 """
 from __future__ import annotations
 

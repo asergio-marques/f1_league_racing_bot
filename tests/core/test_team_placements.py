@@ -1,11 +1,11 @@
 """Core's readers of who is placed and seated in a division, read on a connection the caller holds.
 
 Attendance reads its drivers, their seats and their names through these, in place of its own joins
-of core's tables (architecture.md, "The database"). Each is read here over one league: Season 1 is
-active with Pro (11) and Am (12). Driver 1 (account 101) is placed and seated in Pro's Alpha and in
-Am's Bravo; driver 2 (102) is placed in Pro's Alpha on a placement not yet confirmed; driver 3 (103)
-in Pro's reserve team, his test name "Test Three"; driver 4 (104) in Am's reserve team; and driver 5
-(105) holds a seat of Pro's Alpha with no placement row at all.
+of core's tables [ARC-DAT-009]. Each is read here over one league: Season 1 is active with Pro (11)
+and Am (12). Driver 1 (account 101) is placed and seated in Pro's Alpha and in Am's Bravo; driver 2
+(102) is placed in Pro's Alpha on a placement not yet confirmed; driver 3 (103) in Pro's reserve
+team, his test name "Test Three"; driver 4 (104) in Am's reserve team; and driver 5 (105) holds a
+seat of Pro's Alpha with no placement row at all.
 """
 from __future__ import annotations
 

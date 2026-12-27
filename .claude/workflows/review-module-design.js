@@ -144,7 +144,7 @@ const REVIEW_SCHEMA = {
           title: { type: 'string' },
           evidence: EVIDENCE,
           rule: { type: 'string', description: 'the architecture.md, framework.md or core.md rule broken, or the practice where they are silent' },
-          source: { type: 'string', description: 'the section of architecture.md, framework.md or core.md, or the practice\'s primary source' },
+          source: { type: 'string', description: 'the rule of architecture.md by its number, the section of framework.md or core.md, or the practice\'s primary source' },
           defectClass: { type: 'string', description: 'what a league or the maintainer suffers, with issue numbers that instance it' },
           options: {
             type: 'array',

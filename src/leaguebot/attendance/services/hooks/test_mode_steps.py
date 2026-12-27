@@ -2,10 +2,9 @@
 or take down, read from attendance's own state alone.
 
 Core's `pending_steps_read` hook asks each module which of the rounds it hands over have steps
-still pending (architecture.md, "How modules and core fit together"). Attendance answers from its
-own switch and configuration, its own column on `rounds` (`checkin_cleared`), the check-in calls it
-keeps and the check-in changes still in hand on the change queue; core hands it the rounds as it
-reads them and orders what comes back.
+still pending [ARC-MOD-003]. Attendance answers from its own switch and configuration, its own
+column on `rounds` (`checkin_cleared`), the check-in calls it keeps and the check-in changes still
+in hand on the change queue; core hands it the rounds as it reads them and orders what comes back.
 
 Attendance's steps of a round are the check-in call (5) while none is posted and the check-in has
 not been taken down, then, once it stands or is in hand on the change queue, its last notice (6)

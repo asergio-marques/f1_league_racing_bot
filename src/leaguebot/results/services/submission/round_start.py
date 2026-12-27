@@ -2,9 +2,9 @@
 
 A round's results submission is opened by its `results` job at the round's start, and by results'
 start-up catch-up where the start passed while the bot was down. Both come here, through
-`ask_round_start`, so a job run on time and one caught up take one path (architecture.md, "Timed
-work and restarts"): the job is armed with no lateness limit and its handler, this one, decides
-what becomes of one fired late.
+`ask_round_start`, so a job run on time and one caught up take one path [ARC-TIM-002]: the job
+is armed with no lateness limit and its handler, this one, decides what becomes of one fired
+late.
 
 A round moved ahead after it started keeps the job, armed at its new moment, and both paths then
 ask for its lineup to be taken again (`results.submission.lineup`).

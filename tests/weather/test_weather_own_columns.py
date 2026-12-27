@@ -1,9 +1,8 @@
 """Weather's readers of its own columns on core's tables (#283).
 
 `rounds.phase1_done`–`phase3_done` and `divisions.forecast_channel_id` are the weather module's
-own (architecture.md, "Each table is read and written by its owner alone"): weather reads them
-through readers of its own, and core asks weather for them through a hook rather than carrying
-them on its models.
+own [ARC-DAT-010]: weather reads them through readers of its own, and core asks weather for
+them through a hook rather than carrying them on its models.
 """
 from __future__ import annotations
 

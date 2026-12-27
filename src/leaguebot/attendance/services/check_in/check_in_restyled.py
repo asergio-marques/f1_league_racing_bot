@@ -26,9 +26,9 @@ does.
 **A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
 as the image notices do (the call's round, season and division). Where Discord
 refuses to hand over the message or to take the edit is no such failure: it is a post like any
-other, **the job stops the league's lane for a Retry or a Discard** (architecture.md, "Posting to
-Discord"), and the old picture stands meanwhile. A call whose message is gone is passed over (an
-`EDIT` step completes where the message is not found).
+other, **the job stops the league's lane for a Retry or a Discard** [ARC-CHG-023], and the old
+picture stands meanwhile. A call whose message is gone is passed over (an `EDIT` step completes
+where the message is not found).
 
 The jobs are `swap_check_in_picture`, asked by core's change (`dated_pictures`) on the league's
 lane; this module plans them, and defines the step handed back through

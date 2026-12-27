@@ -11,12 +11,11 @@ class RecoveryFailed(Exception):
 
     It is raised once, after the recovery has gone through every round, so a round that fails
     stops none of the others, and the start-up sweep reports the step as one that failed
-    (architecture.md, "The sweep is core's own steps, then each enabled module's turn").
-    `failures` maps the id of each round that failed to the error it failed with, in the order the
-    recovery met them. `rounds_called` names those rounds as core names them, in the same order
-    ("round 3 in **Pro**"; core's `RoundsFailed`), for the sweep's line to the log channel, which
-    names them, and for this message, which the host's log carries; it is empty where the rounds
-    were not named, and the message then names each by its id.
+    [ARC-TIM-022]. `failures` maps the id of each round that failed to the error it failed with,
+    in the order the recovery met them. `rounds_called` names those rounds as core names them, in
+    the same order ("round 3 in **Pro**"; core's `RoundsFailed`), for the sweep's line to the log
+    channel, which names them, and for this message, which the host's log carries; it is empty
+    where the rounds were not named, and the message then names each by its id.
     """
 
     def __init__(

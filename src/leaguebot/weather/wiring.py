@@ -4,11 +4,10 @@ It signs weather up to the hooks core declares, registers weather's switch reade
 settings, the handlers of its kinds of timed job with the steps `/test-mode advance` runs for them,
 and names the steps its start-up runs, each a function of the forecast recovery service handed the
 database's path and the change queue. It is under the entry point's rules, not a
-service's (architecture.md, "How the code is laid out"): it reads the bot as the builder does, so
-each function below is handed the bot and reads a service off it when it signs up or, where a
-lambda reads it, when it runs, which the tests that replace a service on the bot after registering
-rely on. It holds no rule of weather's and no database code of its own. Nothing imports it but the
-entry point.
+service's [ARC-LAY-021]: it reads the bot as the builder does, so each function below is handed
+the bot and reads a service off it when it signs up or, where a lambda reads it, when it runs,
+which the tests that replace a service on the bot after registering rely on. It holds no rule of
+weather's and no database code of its own. Nothing imports it but the entry point.
 """
 from __future__ import annotations
 

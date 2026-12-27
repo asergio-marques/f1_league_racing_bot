@@ -318,9 +318,8 @@ def _handler_records(caplog) -> list[logging.LogRecord]:
 
 async def test_a_failed_event_goes_to_the_host_log_and_the_log_channel(caplog):
     """A listener that raises reaches the one error handler for Discord events, which the
-    builder attaches to the bot (architecture.md, "Errors and failures"): the full error goes to
-    the host's log, and one line, naming the event and the kind of fault, to the log
-    channel."""
+    builder attaches to the bot [ARC-ERR-005]: the full error goes to the host's log, and one
+    line, naming the event and the kind of fault, to the log channel."""
     from leaguebot.__main__ import create_bot
 
     bot = create_bot()

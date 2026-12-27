@@ -3,8 +3,7 @@
 `/module enable signup` asks one change built from the `Setting` below by `setting_change`
 (`framework/services/queue/setting_change.py`, which holds what every settings change does with a value
 already held and with a fault): `module_on("signup")` (`framework/models/change.py`), so core's cog
-names the change without importing signup, as `docs/design/architecture.md`, "How modules and
-core fit together", designs it: weather's switch
+names the change without importing signup, as [ARC-MOD-022] has it: weather's switch
 (`weather/services/module_switch_settings.py`) is the model. Signup's switch-off is
 `signup_off_change.py`'s own change; the switch-on here is its match.
 
@@ -54,8 +53,7 @@ some set and the step not done: it runs again from the start and takes back, on 
 first record.
 
 **The flag is signup's own column on core's table, `server_configs.signup_module_enabled`**
-(architecture.md, "The database"; `OWN_COLUMNS` in `tests/repository/test_architecture_rules.py`),
-as weather's is.
+([ARC-DAT-010]; `OWN_COLUMNS` in `tests/repository/test_architecture_rules.py`), as weather's is.
 
 **The check reads the season's stage again as the change starts,** not only at the ask
 (`module_cog.py`'s stage refusal): the signup module is fixed from a season's configuration being

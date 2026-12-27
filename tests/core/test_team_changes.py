@@ -1368,22 +1368,20 @@ async def _seated_league(tmp_path):
 
 
 async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_path):
-    """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
-    its change, one job for each member. The season is ongoing, so the form offers the role
-    alone. Echo holds Liam, his placement confirmed, and Marco, his new placement not yet
-    confirmed; the test driver Tester is moved into Echo too. Admin submits the "Modify a team"
-    form of Echo with Delta's role, 813. The queue runs it. Echo is mapped to 813, one
-    `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 813), and then the queue moves Liam's
-    roles in a job of its own: 811 taken and 813 given, Discord's audit log told "Team's role
-    changed" for each. Marco, whose placement is unconfirmed, and Tester, a test driver holding no
-    role, are left alone and get no job; Golf's Conor is untouched. The reply names the role
-    as it was and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", and then "1 seated
-    driver(s) moved to the new role.", and the success line counts
-    one seated driver moved and states the role as it was and as it became, "role: Echo
-    (<@&811>) → Delta (<@&813>)". Takes the place of `test_team_modals.py`'s mocked "changing the role
-    moves the drivers seated in the team" and `test_driver_move.py`'s "every confirmed driver of
-    the team has the old role swapped for the new" and "an unconfirmed driver of the team is left
-    alone"."""
+    """[ARC-CHG-026]: the roles of a team's members follow its change, one job for each member. The
+    season is ongoing, so the form offers the role alone. Echo holds Liam, his placement confirmed,
+    and Marco, his new placement not yet confirmed; the test driver Tester is moved into Echo too.
+    Admin submits the "Modify a team" form of Echo with Delta's role, 813. The queue runs it. Echo
+    is mapped to 813, one `TEAM_ROLE_CONFIG` entry records it (Echo, 811 to 813), and then the queue
+    moves Liam's roles in a job of its own: 811 taken and 813 given, Discord's audit log told
+    "Team's role changed" for each. Marco, whose placement is unconfirmed, and Tester, a test driver
+    holding no role, are left alone and get no job; Golf's Conor is untouched. The reply names the
+    role as it was and as it became, "Role: Echo (<@&811>) → Delta (<@&813>)", and then "1 seated
+    driver(s) moved to the new role.", and the success line counts one seated driver moved and
+    states the role as it was and as it became, "role: Echo (<@&811>) → Delta (<@&813>)". Takes the
+    place of `test_team_modals.py`'s mocked "changing the role moves the drivers seated in the team"
+    and `test_driver_move.py`'s "every confirmed driver of the team has the old role swapped for the
+    new" and "an unconfirmed driver of the team is left alone"."""
     import json
 
     from tests.support.change_queue import run_queue, step_rows
@@ -1939,8 +1937,8 @@ async def _reserve_seated_league(tmp_path, *seated: int):
 
 
 async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(tmp_path):
-    """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
-    its change, one job for each member. The season is ongoing, and the Reserve team is mapped to
+    """[ARC-CHG-026]: the roles of a team's members follow its change, one job for each member.
+    The season is ongoing, and the Reserve team is mapped to
     815. Liam sits in Pro's Reserve team and Conor in Am's, each placement confirmed and each
     holding 815; Marco stays at Echo. Admin submits the Reserve team's `/team modify` form with
     816. The queue runs it. The Reserve team is mapped to 816, one `TEAM_ROLE_CONFIG` entry

@@ -32,10 +32,10 @@ fails:
    completion, for the queue to retry.
 5. Then, where test mode was on, the `/driver` and `/signup` swap (`swap_test_mode_commands`), which ends on a
    fault where Discord refuses it, so that the lane carries on and the reply and the line name a
-   restart as the remedy (architecture.md, "A job that fails stops its lane"); the Discord side of
-   the driver pass (`signup_notice` and `close_signup` for each signup closed, `take_driver_role`
-   for each approved driver), `discard_portraits` where the pass deleted a driver, and
-   `discard_backup` where test mode was on.
+   restart as the remedy [ARC-CHG-027]; the Discord side of the driver pass (`signup_notice` and
+   `close_signup` for each signup closed, `take_driver_role` for each approved driver),
+   `discard_portraits` where the pass deleted a driver, and `discard_backup` where test mode was
+   on.
 6. `close` (a save) writes the one line: Success, or Incomplete with what a league admin discarded.
 
 A job a league admin discards is dropped and the rest run on; the reply and the line say what was

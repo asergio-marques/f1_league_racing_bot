@@ -17,16 +17,15 @@ between a season changed while the confirmation waited on the queue and its conf
 imports no module and no cog; the builder hands it the services the faults read, and `ctx.bot` is
 used for the server alone.
 
-**The stage, signup's settings, the audit entry and the line are one job** (`apply`,
-architecture.md, "All or nothing in one step"): saved together or not at all, reading nothing but
-the connection it is handed, so a fault leaves the season in Configuration with nothing kept and
-the queue stops at it to retry. The season moves to Waiting where the signup module is on and test
-mode or not (a season in test mode opens its signup windows as any other, that its fake drivers
-sign up through them), and to Placements otherwise; the
-"configuration confirmed" hook then hands each subscriber the save's connection, the season and the
-queue's clock, each checking its own module's switch, so that signup keeps its settings for the
-season with the stage that fixes them. A retry judges the confirmation again before it saves
-(`judge`), the configuration being open meanwhile.
+**The stage, signup's settings, the audit entry and the line are one job** (`apply`) [ARC-CHG-008]:
+saved together or not at all, reading nothing but the connection it is handed, so a fault leaves
+the season in Configuration with nothing kept and the queue stops at it to retry. The season moves
+to Waiting where the signup module is on and test mode or not (a season in test mode opens its
+signup windows as any other, that its fake drivers sign up through them), and to Placements
+otherwise; the "configuration confirmed" hook then hands each subscriber the save's connection, the
+season and the queue's clock, each checking its own module's switch, so that signup keeps its
+settings for the season with the stage that fixes them. A retry judges the confirmation again
+before it saves (`judge`), the configuration being open meanwhile.
 
 **A discarded save leaves the season in Configuration**, and the manager reviews it again.
 """

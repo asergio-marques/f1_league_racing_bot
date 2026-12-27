@@ -2,8 +2,7 @@
 
 A timed job, the start-up's steps, the retry worker's cycle and the bot's background work have
 no command to reply to, so a fault in one was heard of only in the host's log. `run_job` is where
-such work is run (`docs/design/architecture.md`, "Errors and failures"), and does two things, each
-independent of the other:
+such work is run [ARC-ERR-004], and does two things, each independent of the other:
 
 - **The host's log keeps the traceback**, at ERROR, naming the job.
 - **The log channel gets one line**, through the *report* it is handed, formed by *line*
@@ -19,7 +18,7 @@ it passes any `except Exception`.
 is what the log channel just reported, or whose closing line is told elsewhere.
 
 **Its two catch-alls are the failure path of timed work**, the first place
-`docs/design/architecture.md` allows one, and are named in `CATCH_ALLS_ALLOWED`.
+[ARC-ERR-015], and are named in `CATCH_ALLS_ALLOWED`.
 """
 
 from __future__ import annotations

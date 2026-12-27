@@ -131,8 +131,8 @@ class LeagueBot(commands.Bot):
     #: confirmation on, or nothing where its module is off, handed the season and which
     #: confirmation is judged, and the league's server where the caller has it (None where it
     #: does not). The builder makes it and signs them up, so that core's review,
-    #: approval and configuration check read no module's service (architecture.md, "A hook core
-    #: declares is a list of subscribers"); `read_refusals` gathers what they hand back.
+    #: approval and configuration check read no module's service [ARC-MOD-003]; `read_refusals`
+    #: gathers what they hand back.
     confirmation_refused: AwaitedHook
     #: The faults a module finds in a season's configuration, as lines for a manager to read, or
     #: nothing where it is off: signup signs up the lines for the signup channel and the league's
@@ -148,31 +148,29 @@ class LeagueBot(commands.Bot):
     #: signups, and every picture naming a driver): signup signs up a function handing back, for the
     #: profile ids and the season it is given, a `SignupNames`: the name and username each gave in
     #: their signup. The builder makes it and signs signup up, so that core reads no signup record
-    #: (architecture.md, "A hook core declares is a list of subscribers").
+    #: [ARC-MOD-003].
     driver_names_read: AwaitedHook
     #: A division's channel faults read (the placements review and the confirmations judging each
     #: channel a division posts to): each module signs up a function handing back, by division id,
     #: the lines naming its own channels that are not set or not on the server, nothing where its
     #: module is off, handed the divisions judged (id to name) and the server. The builder makes it
     #: and signs them up in the order a division's lines read (weather, results, attendance), so
-    #: that core reads no module's table (architecture.md, "A hook core declares is a list of
-    #: subscribers").
+    #: that core reads no module's table [ARC-MOD-003].
     division_channel_faults_read: AwaitedHook
     #: The moment a season review gathers its lines (`/season placements-review` and
     #: `/season config-review`): each module signs up a function handing back its own section
     #: of the review, or nothing, as its own switch decides, handed which review is gathered, the
     #: season and the divisions the review shows. The builder makes it and signs them up in the
     #: order the review lays the sections out in, so that core's review reads no module's
-    #: service (architecture.md, "A hook core declares is a list of subscribers");
-    #: `read_review_sections` gathers what they hand back.
+    #: service [ARC-MOD-003]; `read_review_sections` gathers what they hand back.
     review_sections_read: AwaitedHook
     #: The moment the placements review gathers the lines of each division's configuration message
     #: that belong to a module: each module signs up a function handing back, by division id, the
     #: lines naming its channels, handed the season and the divisions the review shows. Results'
     #: and weather's lines come whatever the switch, attendance's only while it is on. The builder
     #: makes it and signs them up in the order the review lays the lines out (results, attendance,
-    #: weather), so that core's review reads no module's table (architecture.md, "A hook core
-    #: declares is a list of subscribers"); `read_division_lines` gathers what they hand back.
+    #: weather), so that core's review reads no module's table [ARC-MOD-003];
+    #: `read_division_lines` gathers what they hand back.
     division_lines_read: AwaitedHook
     #: The moment a channel is being set, which the registry asks of each module so that a channel
     #: does one job: each module signs up a function handing back the uses of the channel its own
@@ -181,8 +179,7 @@ class LeagueBot(commands.Bot):
     #: are free to another setting, and its switch-on claims them again (`kept_channels`). The
     #: builder makes it and signs them up in the order a division's channels read (weather,
     #: results, attendance, signup), and hands it to every command that sets a channel, so that
-    #: core's registry reads no module's table (architecture.md, "A hook core declares is a list
-    #: of subscribers").
+    #: core's registry reads no module's table [ARC-MOD-003].
     channel_uses_read: AwaitedHook
     #: The moment an output is about to be switched to a picture (`/images config toggle`, and the
     #: image module's switch-on judging the outputs already on): each part signs up a function
@@ -191,36 +188,36 @@ class LeagueBot(commands.Bot):
     #: aspects switched on, only while its module is on, and each need counted as for a picture.
     #: Core's answers the lineup and calendar alone. The builder makes it and signs them up in
     #: the order a division's channels read (core's, weather, results, attendance), so that
-    #: core's check reads no module's table (architecture.md, "A hook core declares is a list of
-    #: subscribers"); `picture_channels_check` gathers what they hand back.
+    #: core's check reads no module's table [ARC-MOD-003]; `picture_channels_check` gathers what
+    #: they hand back.
     picture_channels_read: AwaitedHook
     #: The moment the factory reset and `/test-mode purge` gather the channels they clean up:
     #: each module signs up a function handing back, as `DiscordTargets`, every channel it holds
     #: in any season (the database's path is bound as it signs up), whatever its switch: those
     #: its settings name and those it posted to, and apart from them those it created. The
     #: builder makes it and signs them up in the same order, so that core's reset and purge read
-    #: no module's table (architecture.md, "A hook core declares is a list of subscribers").
+    #: no module's table [ARC-MOD-003].
     setting_channels_read: AwaitedHook
     #: The moment `/test-mode purge` gathers the messages it must leave: each part, core first,
     #: signs up a function handing back, as a frozenset of ids, every message it holds a record
     #: of in any season, whatever its module's switch (the database's path is bound as it signs
     #: up), reading its own tables only. The builder makes it and signs them up in the order a
     #: division's channels read (core's, weather, results, attendance, signup), so that core's
-    #: purge reads no module's table (architecture.md, "A hook core declares is a list of
-    #: subscribers"); the purge's preview and its change take the union.
+    #: purge reads no module's table [ARC-MOD-003]; the purge's preview and its change
+    #: take the union.
     held_messages_read: AwaitedHook
     #: The moment a season's fingerprint is taken (a review's post, and every check that compares
     #: the season with its review): each module signs up a function handing back the rows of its
     #: own configuration, by the area each belongs to, whatever its switch, handed the connection
     #: the fingerprint holds open and the season's id. The builder makes it and signs them up in
     #: the order a division's channels read (weather, results, attendance, then signup and
-    #: images), so that core's fingerprint reads no module's table (architecture.md, "A hook core
-    #: declares is a list of subscribers"); `take_fingerprint` digests what they hand back.
+    #: images), so that core's fingerprint reads no module's table [ARC-MOD-003];
+    #: `take_fingerprint` digests what they hand back.
     fingerprint_areas_read: AwaitedHook
     #: The step `/test-mode advance` runs for each kind of a round's job, one for each kind: the
     #: builder makes it and each module signs up its own beside the handler it signs up with the
-    #: scheduler, as the module service holds each module's switch reader (architecture.md, "How
-    #: modules and core fit together"). A kind with none is a fault in the bot's assembly.
+    #: scheduler, as the module service holds each module's switch reader [ARC-MOD-009]. A kind
+    #: with none is a fault in the bot's assembly.
     advance_steps: AdvanceSteps
     #: The swap of `/driver` and `/signup` that a change switching test mode on or off, and
     #: start-up, run: the builder makes it from the (member, test-mode) groups of the cogs of each,
@@ -228,16 +225,14 @@ class LeagueBot(commands.Bot):
     driver_swap: Callable[[LeagueBot], Awaitable[list[discord.app_commands.AppCommand]]]
     #: Every option the hub's panel can carry, one for each key: the builder makes it and signs
     #: each option up on it (core's About, and any module's), so that nothing is registered at
-    #: import (architecture.md, "How modules and core fit together"). The panel, its start-up view
-    #: and a press are handed it.
+    #: import [ARC-MOD-009]. The panel, its start-up view and a press are handed it.
     hub_options: HubOptions
     #: The moment `/test-mode advance` asks which steps of the season's rounds are still pending
     #: and which it passes over: each module signs up a function handing back, as `ModuleSteps`,
     #: its own steps of the rounds it is handed (the active season's, as core reads them), judged
     #: at the moment given, nothing where its module is off. The builder makes it and signs them up
     #: (weather, attendance, results), so that core reads no module's table and orders what
-    #: they hand back by its own step order (architecture.md, "A hook core declares is a list of
-    #: subscribers").
+    #: they hand back by its own step order [ARC-MOD-003].
     pending_steps_read: AwaitedHook
     #: Where each round stands in each module, which `/season status` lays out: each module signs
     #: up a function handing back its own progress of the rounds core hands it, by round, as a
@@ -246,14 +241,13 @@ class LeagueBot(commands.Bot):
     #: status judges at and the jobs the scheduler holds as (round, kind) pairs. The builder makes
     #: it and signs up weather, attendance and results, in the order the status lays their lines
     #: out, so that core lays out the divisions and rounds and reads no module's table
-    #: (architecture.md, "A hook core declares is a list of subscribers").
+    #: [ARC-MOD-003].
     round_progress_read: AwaitedHook
     #: The base role changed (`/bot base-role`), awaited from an `After` step once the queue has
     #: saved it, given the server, the role replaced and the role now set, and handing no
     #: connection: each subscriber opens its own (signup's move of the signup channel's overwrite
     #: from the one role to the other). The builder makes it and signs signup up, so core never
-    #: reaches into the signup module itself (architecture.md, "A hook core declares is a list of
-    #: subscribers").
+    #: reaches into the signup module itself [ARC-MOD-003].
     base_role_changed: AwaitedHook
     #: The moments of a round amended, each module signing up its part: as the amendment is
     #: judged, each module's part of the judgement (`amendment_judged`), asked when the amendment is
@@ -263,8 +257,7 @@ class LeagueBot(commands.Bot):
     #: reads of it, kept in the save's result), then, as the round is armed again, the posts each
     #: module owes (`round_armed`) and the clean-ups due a day after the round
     #: (`round_clean_ups_due`), each handing back the steps it plans. The builder makes them and
-    #: hands them to the amendment and the re-arming of a round (architecture.md, "A hook core
-    #: declares is a list of subscribers").
+    #: hands them to the amendment and the re-arming of a round [ARC-MOD-003].
     amendment_judged: AwaitedHook
     round_amended: AwaitedHook
     round_armed: AwaitedHook
@@ -277,8 +270,7 @@ class LeagueBot(commands.Bot):
     amendment_step_failure: Hook
     #: The moment the bot's in-memory state is cleared (`/bot pack`, `/bot factory-reset`): each
     #: module that holds league state in memory signs its clear up. The builder makes it and
-    #: signs them up, so that core's clear reaches no module and no cog (architecture.md, "A hook
-    #: core declares is a list of subscribers").
+    #: signs them up, so that core's clear reaches no module and no cog [ARC-MOD-003].
     in_memory_state_cleared: Hook
     #: The moments of a cancellation of rounds (a round's, a division's or a season's), each module
     #: signing up its part: what stands in the way (each hands back a refusal or None), the rounds
@@ -286,8 +278,7 @@ class LeagueBot(commands.Bot):
     #: plans), the notices told of a division, inside the save for each division told (each hands
     #: back the steps it plans for its own notice), and the steps a module plans (each hands back
     #: its step definitions by name). The builder makes them and hands them to the three
-    #: cancellations and results' not-held round end (architecture.md, "A hook core declares is a
-    #: list of subscribers").
+    #: cancellations and results' not-held round end [ARC-MOD-003].
     cancellation_refused: AwaitedHook
     rounds_called_off: AwaitedHook
     cancellation_notices: AwaitedHook
@@ -416,7 +407,7 @@ class LeagueBot(commands.Bot):
     #: step definitions by name); the jobs that clear what test mode posted (each hands back the
     #: steps it plans); and the drivers deleted, given their accounts (each hands back how many
     #: things of theirs it removed). The builder makes them and hands them to the season's end
-    #: (architecture.md, "A hook core declares is a list of subscribers").
+    #: [ARC-MOD-003].
     season_end_refused: AwaitedHook
     season_end_closes: Hook
     drivers_returned: AwaitedHook
@@ -426,7 +417,7 @@ class LeagueBot(commands.Bot):
     drivers_deleted: AwaitedHook
     #: A season, a division or a round deleted: each module deletes its own rows on the delete's
     #: connection, given the ids deleted (the rounds', the divisions', then the season's id). The
-    #: builder makes them and hands them to the deletes (architecture.md, "The database").
+    #: builder makes them and hands them to the deletes [ARC-DAT-019].
     rounds_deleted: AwaitedHook
     divisions_deleted: AwaitedHook
     season_deleted: AwaitedHook
@@ -444,16 +435,15 @@ class LeagueBot(commands.Bot):
     #: without importing the cog, which nothing below the cogs may do.
     start_retry_loop: Callable[[], None]
     #: The start-up's steps: core's own, then each module's, signed up by the builder, which
-    #: `start_up` sweeps once, each module in its turn if it is enabled (architecture.md,
-    #: "Start-up runs once, in one function").
+    #: `start_up` sweeps once, each module in its turn if it is enabled [ARC-TIM-017,
+    #: ARC-TIM-020].
     starting: StartingHook
 
     async def setup_hook(self) -> None:
         """Start the retry loop: discord.py runs this once per run, at login, before connecting.
 
         A built bot that never logs in starts no loop and so leaves no failed task; and unlike
-        ``on_ready``, which fires again after a drop, this runs once (architecture.md,
-        "Start-up runs once").
+        ``on_ready``, which fires again after a drop, this runs once [ARC-LAY-038].
         """
         self.start_retry_loop()
 

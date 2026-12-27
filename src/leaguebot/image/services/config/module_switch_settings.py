@@ -4,8 +4,8 @@
 `Setting` below by `setting_change` (`framework/services/queue/setting_change.py`, which holds what every
 settings change does with a value already held and with a fault): `module_on("images")` and
 `module_off("images")` (`framework/models/change.py`), so core's cog names the change without
-importing image. `docs/design/architecture.md`, "How modules and core fit together", designs the
-gap this closes: weather's switch (`weather/services/module_switch_settings.py`) is the model.
+importing image. The switch is a change of the module's own [ARC-MOD-022]: weather's switch
+(`weather/services/module_switch_settings.py`) is the model.
 
 **The switch-on judges the channels the outputs already on post to, before its save**
 (`picture_channels_check`, a step in `Setting.before`): the configuration is kept while the module

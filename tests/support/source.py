@@ -17,7 +17,7 @@ from functools import cache
 from pathlib import Path
 from types import ModuleType
 
-#: The bot, as the one package it is installed as (architecture.md, "How the code is laid out").
+#: The bot, as the one package it is installed as [ARC-LAY-001].
 PACKAGE = Path(__file__).resolve().parents[2] / "src" / "leaguebot"
 
 

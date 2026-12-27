@@ -17,9 +17,8 @@ alone, that the Reserve team holds a role, since a league without reserves has n
 driver (switching it off is always allowed). They are judged here, by the service that writes the
 settings, and not in the command alone: a change ahead on the queue may have moved the other
 setting or cleared the role, or a season may have been confirmed, since the command asked
-("A rule that compares one setting with another", `docs/design/architecture.md`). Settings run
-one at a time on the league lane, so what the check reads as the change starts is what the save
-finds.
+[ARC-DAT-016]. Settings run one at a time on the league lane, so what the check reads as the
+change starts is what the save finds.
 
 **The value held is read in the save,** on the connection that writes, never at the ask: a value
 already held writes nothing and records nothing, and is answered as "Nothing changed".

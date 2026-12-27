@@ -1,8 +1,7 @@
 """`StandingsCommands`: the `/results standings` subgroup, the standings repost and what it keeps.
 
-It is its own subgroup class and file, as the architecture's cog bullet gives it
-(`docs/design/architecture.md`). Its command reads `self.bot` and calls `ResultsCog`'s gates, which
-`ResultsSubgroup` declares for the type checker.
+It is its own subgroup class and file, as [ARC-LAY-024] has it. Its command reads `self.bot` and
+calls `ResultsCog`'s gates, which `ResultsSubgroup` declares for the type checker.
 """
 from __future__ import annotations
 

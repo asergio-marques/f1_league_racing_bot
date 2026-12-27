@@ -2,10 +2,9 @@
 
 A season, division, round or driver deleted, or a driver merged into another, asks each module to
 delete or re-point its own rows, through the hooks core declares and the builder signs each module
-up to (architecture.md, "The database"): `rounds_deleted`, `divisions_deleted`, `season_deleted`,
-`profiles_deleted` and `profiles_merged`. A test that runs a delete hands it the hooks it calls,
-made here by the builder's own `_sign_up_to_deletes`, so that the modules' parts are the bot's and
-not a copy.
+up to [ARC-DAT-019]: `rounds_deleted`, `divisions_deleted`, `season_deleted`, `profiles_deleted`
+and `profiles_merged`. A test that runs a delete hands it the hooks it calls, made here by the
+builder's own `_sign_up_to_deletes`, so that the modules' parts are the bot's and not a copy.
 """
 from __future__ import annotations
 

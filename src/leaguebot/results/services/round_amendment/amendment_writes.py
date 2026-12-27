@@ -469,9 +469,9 @@ async def revert_abandoned_amendment_on(
     The restore is `_restore_from_snapshot_on`'s, and the standings are cascaded again from the
     round in the same save (`standings_service.cascade_recompute_from_round_on`), so the round and
     its championship are put back together or not at all. A save waits on nothing but its own
-    connection (architecture.md, "The database"), so the names a full tie is settled by are not
-    looked up here: the change resolves them before the save, in a job of its own, and hands them
-    in as *display_names*; none handed, the tie is settled by user id.
+    connection [ARC-DAT-006], so the names a full tie is settled by are not looked up here: the
+    change resolves them before the save, in a job of its own, and hands them in as
+    *display_names*; none handed, the tie is settled by user id.
 
     **Nothing is reposted, because nothing was posted** (#345), and the round's pardons come back
     as they were, put back by *attendance* **only while attendance is on**: a league that turned
@@ -842,7 +842,7 @@ async def run_amendment_review_stages(
     # **The pardons only while attendance is on, as attendance's hook says.** The appeal stage
     # writes them back only then, so offering them with the module off let a manager remove one,
     # be told it was removed, and approve a round still carrying it. Results never reads
-    # attendance's switch itself (architecture.md, "Results reaches attendance through one hook").
+    # attendance's switch itself [ARC-MOD-020].
     staged_pardons = await attendance.pardons_to_review(staged_pardons)
 
     state = PenaltyReviewState(
@@ -1184,12 +1184,12 @@ def schedule_amendment_sweep(scheduler: SchedulerService) -> None:
 
     A repeating job, not one timer per amendment, because an amendment is left abandoned by no
     event the bot sees: nobody carried it through. Each run re-reads the amendments' rows and
-    undoes those past their deadline (architecture.md, "Timed work and restarts": a standing job
-    re-reads its rows each time it runs). The scheduler re-arms it itself, so a sweep that raised
-    is not the last, and arms it with no lateness limit, so a run due while the bot was down is
-    made when it is back. Arming it again replaces it, so a restart does not duplicate it.
-    `/bot pack` keeps it (`results_purge_service.bot_packed_on` hands back its id), so it needs no
-    arming on `/bot init`.
+    undoes those past their deadline (a standing job re-reads its rows each time it runs
+    [ARC-TIM-012]). The scheduler re-arms it itself, so a sweep that raised is not the last, and
+    arms it with no lateness limit, so a run due while the bot was down is made when it is back.
+    Arming it again replaces it, so a restart does not duplicate it. `/bot pack` keeps it
+    (`results_purge_service.bot_packed_on` hands back its id), so it needs no arming on `/bot
+    init`.
     """
     scheduler.arm_every(
         AMENDMENT_SWEEP_JOB_ID,

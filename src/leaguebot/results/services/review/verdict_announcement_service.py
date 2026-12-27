@@ -59,9 +59,9 @@ async def team_name_for_entry(db_path: str, *, team_id: int | None) -> str | Non
     team, the team being the one the *result* records. The badge is found by its shorthand, from
     `team_key_for_entry` (#381). Read from core's team readers, as the results picture's teams are.
 
-    A stated exception (architecture.md, "A catch-all error handler"): a name that cannot be read
-    answers None, and the verdict is drawn without the team, because an optional field is not
-    worth a failed picture. The full error goes to the host's log. It reads no switch.
+    A stated exception [ARC-ERR-021]: a name that cannot be read answers None, and the verdict is
+    drawn without the team, because an optional field is not worth a failed picture. The full
+    error goes to the host's log. It reads no switch.
     """
     if team_id is None:
         return None
@@ -78,10 +78,9 @@ async def team_name_for_entry(db_path: str, *, team_id: int | None) -> str | Non
 async def team_key_for_entry(db_path: str, *, team_id: int | None) -> str | None:
     """The shorthand of the team whose car the driver drove, which its badge is found by.
 
-    A stated exception (architecture.md, "A catch-all error handler"): a shorthand that cannot be
-    read answers None, and the verdict is drawn without the team's badge, because an optional
-    field is not worth a failed picture. The full error goes to the host's log. It reads no
-    switch.
+    A stated exception [ARC-ERR-021]: a shorthand that cannot be read answers None, and the
+    verdict is drawn without the team's badge, because an optional field is not worth a failed
+    picture. The full error goes to the host's log. It reads no switch.
     """
     if team_id is None:
         return None

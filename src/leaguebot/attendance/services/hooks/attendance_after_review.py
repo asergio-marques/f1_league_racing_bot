@@ -7,16 +7,15 @@ channel, posting) and never looks another service up on it: the services are the
 handed, and attendance's switch is read from the database, on the connection a writer is
 handed.
 
-**Each method does nothing while attendance is off**, save eight (architecture.md, "How modules
-and core fit together"): `enabled` reports the switch, for the one job of results' own that serves
-attendance alone (the heading over the sanction cards); `sync_hint` reads none;
-`change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles
-[ATT-SAN-039]; and the five reads that write nothing,
+**Each method does nothing while attendance is off**, save eight [ARC-MOD-020]: `enabled` reports
+the switch, for the one job of results' own that serves attendance alone (the heading over the
+sanction cards); `sync_hint` reads none; `change_sanction_roles` acts whatever it says, a sanction
+already saved being owed its roles [ATT-SAN-039]; and the five reads that write nothing,
 `pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round` and
-`recorded_pardons`, have no write to withhold. A writer
-writes on the save it is handed and commits nothing, so a fault in the attendance fails
-the approval whole. An amendment's recalculation rebuilds the amended round's attended flags both
-ways (FR-028); the first pass records upgrade-only (FR-003).
+`recorded_pardons`, have no write to withhold. A writer writes on the save it is handed and
+commits nothing, so a fault in the attendance fails the approval whole. An amendment's
+recalculation rebuilds the amended round's attended flags both ways (FR-028); the first pass
+records upgrade-only (FR-003).
 
 **A sanction is one driver's**, and one that does not apply raises. The candidate carries the
 profile, the Discord user, the sanction and the divisions an autosack reaches; the thresholds

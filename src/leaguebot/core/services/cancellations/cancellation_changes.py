@@ -35,16 +35,16 @@ check and the save). With nothing accepted, the save closes the submission, and 
 is results' own `delete_channel` job, the first after the save, because the channel is where a
 manager pastes.
 
-**The timed work is removed first, then everything the cancellation writes is one save** (`apply`,
-architecture.md, "All or nothing in one step"): the round recorded cancelled with the status it was
-cancelled from, its division finished and the season moved on where that was the last it waited on,
-reading nothing but the connection it is handed. **A round's removal keeps the kinds its modules
-marked as kept** (`RoundJobs.kept_kinds`): the timer of its Phase 1 forecast, of its check-in call
-and of its start fall due at their usual moments, each finds the round called off, and posts its
-module's notice in place of its usual post. The removal goes first so that no other timer of the
-round, a later forecast phase or a check-in deadline, outlives the save; a stop there means the
-scheduler itself failed, and the removal of a division's or a season's rounds lists every round
-before it takes any, so that a stopped removal has taken none. **The save cannot be discarded**: with the timed work off,
+**The timed work is removed first, then everything the cancellation writes is one save** (`apply`)
+[ARC-CHG-008]: the round recorded cancelled with the status it was cancelled from, its division
+finished and the season moved on where that was the last it waited on, reading nothing but the
+connection it is handed. **A round's removal keeps the kinds its modules marked as kept**
+(`RoundJobs.kept_kinds`): the timer of its Phase 1 forecast, of its check-in call and of its start
+fall due at their usual moments, each finds the round called off, and posts its module's notice in
+place of its usual post. The removal goes first so that no other timer of the round, a later
+forecast phase or a check-in deadline, outlives the save; a stop there means the scheduler itself
+failed, and the removal of a division's or a season's rounds lists every round before it takes any,
+so that a stopped removal has taken none. **The save cannot be discarded**: with the timed work off,
 dropping it would leave the rounds neither cancelled nor ever run, so a stopped save can only be
 retried. **A save that refuses arms the timed work again**: the check lies before the removal and
 the save after it, so a session accepted on a round's submission between them, or a round that moved
@@ -57,9 +57,9 @@ the save as a job of its own**, each of which stops the queue where it fails: ea
 notice, the check-in call's take-down, the calendar's repost, and a closing job that writes the one
 line. The wind-down is a change of its own, asked in the save where the division finished. A job is
 planned whether or not its module is on, and drops itself as it runs where it is not; a notice job
-whose channel was never set is done, and named in the reply. A module plans a round's notice at
-once only where the post it replaces is already out, or its moment has already passed, which it
-judges at the *now* the hook is handed; otherwise the module's kept timer posts it.
+whose channel was never set is done, and named in the reply. A module plans a round's notice at once
+only where the post it replaces is already out, or its moment has already passed, which it judges at
+the *now* the hook is handed; otherwise the module's kept timer posts it.
 
 **A division's cancellation is the same change over a whole division** (`division_cancel_change`):
 the timed work of every round of it is removed, read as the job runs; the save cancels the division
@@ -78,8 +78,7 @@ as not held) has only the timers `RoundJobs.kept_kinds` names left; the removal 
 leaves it out, so that a save that refuses has nothing of it to arm again (`_rearm_on` reads what
 the removal took), and `unarm_called_off`, planned first after the save and only where there is
 such a round, removes them: a timer is disarmed after the save that made its work no longer due
-(architecture.md, "Timed work and restarts"), and one that still fires finds its division
-cancelled and drops itself.
+[ARC-TIM-014], and one that still fires finds its division cancelled and drops itself.
 
 **A second cancellation is refused at once, naming the job**: a cancellation of the round or of its
 division in hand refuses a round's, and one of the division a division's, read through
@@ -96,7 +95,7 @@ hand: chiefly because an amended time renumbers the rounds under the cancellatio
 of a round of the division that is queued, running or stopped on the queue refuses a cancellation of
 the division, or of any round of it, naming the job. It is read from the queue, through the
 *amendment_in_hand* the builder hands both change types (the amendment change imports this module,
-so this one cannot import it), never from a flag kept in memory (architecture.md), so a restart
+so this one cannot import it), never from a flag kept in memory [ARC-CHG-005], so a restart
 forgets nothing. Like the second cancellation it is made only as the change is asked for, never as
 it runs: the queue runs one change at a time and leaves nothing overtaking a stopped job, so
 whatever amendment was ahead of this cancellation has finished, its renumbering included, and the
