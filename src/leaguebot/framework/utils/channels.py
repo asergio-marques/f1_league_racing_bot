@@ -1,7 +1,9 @@
-"""channels.py - what the bot's configuration guarantees of a channel it looks up.
+"""channels.py - what the bot's configuration guarantees of a channel it looks up, and whether one
+has been deleted.
 
-The framework owns this because the cast rests on a guarantee of the bot's own configuration, not
-on anything true of channels in general.
+The framework owns the cast because it rests on a guarantee of the bot's own configuration, not
+on anything true of channels in general, and the check for a deleted channel because what a
+server's cache says of an absent channel is the same for every module.
 """
 
 from __future__ import annotations
