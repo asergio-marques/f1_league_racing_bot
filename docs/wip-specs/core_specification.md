@@ -1473,7 +1473,9 @@
 - [COR-TST-042] Test mode shall provide drivers with no Discord account, so that a division may be filled and raced.
 - [COR-TST-043] One is created from a name alone, at Not Signed Up, with no seat, no signup and no nationality. It then signs up, by the wizard answered for it by a league admin or with others by [COR-TST-062], and is placed as any driver is. With the signup module off it is placed straight from Not Signed Up.
 - [COR-TST-044] Its identifier shall be drawn from a range above any a real account can hold. One added singly takes the next above the highest held that no signup was ever made under.
+  - [COR-TST-072] One too large for the bot to hold shall be refused.
 - [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009].
+  - [COR-TST-071] Two shall not share a name.
 - [COR-TST-046] It shall never be granted or lose a Discord role.
 - [COR-TST-047] Every "driver" command shall act on it as on a real driver, in any stage they allow. A command that names it shall refuse text naming no driver, quoting it.
   - [COR-TST-048] "driver reassign" shall refuse it on either side, and a list of placements names it by mention alone.
@@ -1505,6 +1507,7 @@
 - [COR-SAV-001] Four commands shall save the state of the bot and return to it: "test-mode backup save", "backup lock", "backup status" and "backup restore".
 - [COR-SAV-002] Saving shall copy the league's database and the scheduler's together, replacing what was saved before: both or neither, a save that fails leaving the earlier pair.
   - [COR-SAV-003] Where there is no scheduler's database the state holds none, and none is left beside it.
+  - [COR-SAV-030] It shall be refused while the change queue has a job in hand, waiting or stopped, naming it, since a restore brings back no change waiting [COR-SAV-023].
 - [COR-SAV-004] The lock shall be set and unset by the same command, and record who set it and when. A state locked shall refuse to be saved over.
   - [COR-SAV-005] With nothing saved there is nothing to lock.
 - [COR-SAV-006] "test-mode backup status" shall say whether a state is saved, when it was taken, its size, whether it can be read, and whether it is locked, by whom and since when. It records nothing.
