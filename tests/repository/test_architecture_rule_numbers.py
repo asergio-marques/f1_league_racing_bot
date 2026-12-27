@@ -34,26 +34,34 @@ CONTRACT = re.compile(r"`([a-z]+(?:-[a-z]+)+)`")
 #: Another rule of the architecture, whose holder a rule may share.
 ANOTHER_RULE = re.compile(r"\[ARC-[A-Z]{3}-\d{3}\]")
 
-#: A section of the architecture cited by its title: `architecture.md, "The database"`, or
-#: `architecture.md's "The database"`, a quotation mark escaped inside a string or not.
-TITLE = re.compile(r"architecture\.md`?(?:\\?'s|,|:)?\s+\(?\\?\"([^\"\\]+)")
+#: A title, in quotation marks that a string may escape.
+_QUOTED = r"\\?\"([^\"\\]+)\\?\""
 
-#: What starts a line of a wrapped docstring, comment or string and is no part of its text.
-LINE_START = re.compile(r"\s*\n\s*(?:#:?\s+|\* |// |\")?")
+#: Sections of the architecture cited by title: `architecture.md, "The database"`, or
+#: `architecture.md's "The database"`, and any title that leans on the first, as in
+#: `architecture.md, "Start-up", steps 5 to 7, and "The sweep"`.
+CITATION = re.compile(
+    rf"architecture\.md`?(?:\\?'s|,|:)?\s+\(?{_QUOTED}"
+    rf"(?:,?(?: steps? [\d a-z]+,)?(?: and)? {_QUOTED})*"
+)
+
+#: What starts a line of a wrapped docstring or comment and is no part of its text.
+LINE_START = re.compile(r"\s*\n\s*(?:#:?\s+|\* |// )?")
 
 
 def _entries(text: str) -> Iterator[tuple[str, str]]:
-    """Each bullet of *text* that states a rule or says what holds one, as its first line and all
-    its lines joined: a rule with no number is among them, and prose is not."""
+    """Each bullet and paragraph of *text* that states a rule, says what holds one or reads as one,
+    as its first line and all its lines joined. "Shall" is a rule's word: the prose beside the
+    rules gives reasons, and a rule added there with no number would be cited by nobody."""
     entry: list[str] = []
     for line in [*text.splitlines(), ""]:
         bullet = re.match(r"\s*- ", line)
         if entry and (bullet or not line.strip()):
             whole = " ".join(part.strip() for part in entry)
-            if RULE.match(entry[0]) or HELD_BY in whole:
+            if RULE.match(entry[0]) or HELD_BY in whole or re.search(r"\bshall\b", whole):
                 yield entry[0], whole
             entry = []
-        if bullet or entry:
+        if line.strip():
             entry.append(line)
 
 
@@ -66,7 +74,7 @@ def _held(text: str) -> Iterator[tuple[str, str]]:
 
 
 def _unnumbered(text: str) -> list[str]:
-    """The bullets that say what holds them and open with no number."""
+    """The rules that open with no number."""
     return [first.strip() for first, _whole in _entries(text) if not RULE.match(first)]
 
 
@@ -93,7 +101,10 @@ def _missing(text: str, tests: dict[str, frozenset[str]], contracts: frozenset[s
 
 def _titles(text: str) -> list[str]:
     """The titles *text* cites sections of the architecture by."""
-    return [title.rstrip(" .,") for title in TITLE.findall(LINE_START.sub(" ", text))]
+    citations = CITATION.finditer(LINE_START.sub(" ", text))
+    return [
+        title.rstrip(" .,") for each in citations for title in re.findall(_QUOTED, each[0])
+    ]
 
 
 @cache
@@ -160,10 +171,13 @@ def test_a_rule_that_does_not_say_what_holds_it_is_seen():
     assert _silent(text) == [f"{_RULE}-002", f"{_RULE}-003"]
 
 
-def test_a_rule_that_lost_its_number_is_seen():
-    text = f"- One shall.\n  *Held by:* none.\n- [{_RULE}-002] Two shall.\n  *Held by:* none.\n- Prose."
+def test_a_rule_with_no_number_is_seen_whether_or_not_it_says_what_holds_it():
+    text = (
+        f"- One.\n  *Held by:* none.\n- [{_RULE}-002] Two shall.\n  *Held by:* none.\n"
+        "- Three\n  shall.\n\nFour shall.\n\n- Prose.\n\nMore prose.\n"
+    )
 
-    assert _unnumbered(text) == ["- One shall."]
+    assert _unnumbered(text) == ["- One.", "- Three", "Four shall."]
 
 
 @pytest.mark.parametrize(
@@ -203,8 +217,25 @@ def test_a_test_or_contract_that_is_gone_is_seen(held: str, missing: list[str]):
         "as `{file}`'s \"The database\" has it",
         '"as designed ({file}, \\"The database\\")"',
         '`{file}` ("The database")',
+        'designed there ({file},\n    "The database").',
     ],
-    ids=["a docstring", "a comment", "possessive", "escaped in a string", "in brackets"],
+    ids=[
+        "a docstring",
+        "a comment",
+        "possessive",
+        "escaped in a string",
+        "in brackets",
+        "on the next line",
+    ],
 )
 def test_a_title_is_read_however_it_is_cited(text: str):
     assert _titles(text.format(file=ARCHITECTURE.name)) == ["The database"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ['({file}, "Start-up", steps 5 to 7, and "The sweep")', '({file}, "Start-up" and "The sweep")'],
+    ids=["after its steps", "straight after"],
+)
+def test_a_title_that_leans_on_another_is_read(text: str):
+    assert _titles(text.format(file=ARCHITECTURE.name)) == ["Start-up", "The sweep"]
