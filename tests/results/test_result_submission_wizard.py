@@ -797,27 +797,37 @@ async def test_a_refusal_too_long_for_one_message_is_sent_whole(
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")
 
 
-async def test_a_long_refusal_stopped_part_way_posts_only_the_rest_on_a_retry(
-    tmp_path, monkeypatch,
-):
+def _refusals_standing(league: SeasonLeague) -> list[str]:
+    """What stands in the submission channel besides the sessions' prompts, in order."""
+    return [message.content for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+            if not message.content.startswith("📋 Submit **")]
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#1117: a refusal stopped part-way keeps what it sent and posts the rest")
+async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(tmp_path, monkeypatch):
     """The admin pastes the qualifying with twenty-five drivers from outside the division. Discord
-    takes the refusal's first message and refuses its second: the turns of the submission channel
-    stop. Once Discord takes it and a league manager presses Retry, the rest is posted and the
-    qualifying asked for again, the first message not posted a second time."""
+    takes the refusal's first message and refuses its second: the first is taken down at once, and
+    the turns of the submission channel stop with nothing of the refusal standing. Once Discord
+    takes it and a league manager presses Retry, the whole refusal stands once, every mistake in
+    order, and the qualifying is asked for again."""
     league = await _paste_league(tmp_path, monkeypatch)
     sub = league.channel(SUBMISSION_CHANNEL)
+    before = _refusals_standing(league)
     sub.fail_when = lambda content, _kwargs: content.startswith("- ")
 
     await _paste(league, MANY_OUTSIDERS)
 
     assert await stopped_job(league.db_path) is not None
     assert len(_refusal_posts(league)) == 1
+    assert _refusals_standing(league) == before
 
     sub.fail_when = None
     await retry_job(league.bot, lane=f"channel:{SUBMISSION_CHANNEL}")
 
     assert await stopped_job(league.db_path) is None
-    assert [line for post in _refusal_posts(league) for line in post.splitlines()] == [
+    whole = _refusals_standing(league)[len(before):]
+    assert [line for post in whole for line in post.splitlines()] == [
         "❌ Validation failed:", *OUTSIDER_MISTAKES, "Please correct and resubmit.",
     ]
     assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{QUALIFYING}** results")

@@ -166,21 +166,23 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
 LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [
-        None,
-        lambda: http_error(discord.Forbidden, status=403, text="Missing Access"),
-        lambda: OSError("Connection reset by peer"),
-    ],
-    ids=["whole", "refused part-way", "connection lost part-way"],
-)
+NOT_WHOLE = "#1117: a tell stopped part-way keeps what it sent and posts only the rest"
+
+
+@pytest.mark.parametrize("failure", [
+    pytest.param(None, id="whole"),
+    pytest.param(lambda: http_error(discord.Forbidden, status=403, text="Missing Access"),
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_WHOLE), id="refused part-way"),
+    pytest.param(lambda: OSError("Connection reset by peer"),
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_WHOLE),
+                 id="connection lost part-way"),
+])
 async def test_a_long_tell_is_posted_in_parts(env, failure):
     """The bot asks for three lines of a thousand characters each to be told in channel 707, too
     long for one message: they are posted as three messages, in order, each under Discord's limit.
-    Where the second fails once, Discord refusing it or the connection lost, the queue stops at the
-    tell with the first posted; a minute later it is tried again and posts the second and third
-    alone, never the first a second time."""
+    Where the second fails once, Discord refusing it or the connection lost, the first is taken
+    down at once and the queue stops at the tell with nothing standing; a minute later it is tried
+    again and posts all three, which alone stand."""
     parts = LONG.split("\n")
     if failure is not None:
         original = env.channel.send.side_effect
@@ -200,10 +202,11 @@ async def test_a_long_tell_is_posted_in_parts(env, failure):
     if failure is not None:
         assert (await stopped_job(env.db_path))["name"] == "tell"
         assert env.channel.sent == parts[:1]
+        assert env.channel.posted == []
         env.clock.advance(minutes=1)
         await run_queue(env.bot)
 
-    assert env.channel.sent == parts
+    assert [message.content for message in env.channel.posted] == parts
     assert all(len(part) <= 2000 for part in env.channel.sent)
     assert await stopped_job(env.db_path) is None
     assert _states(await change_rows(env.db_path)) == ["DONE"]
