@@ -1,4 +1,4 @@
-"""The `/images test verdict-banner` preview (052).
+"""The `/images test verdict-banner` preview.
 
 Two things distinguish it from every other preview and are pinned here:
 

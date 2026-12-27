@@ -1,8 +1,7 @@
-"""The nine Constitution XIV invariants — T053, T054, T055.
+"""The fill engine, held to Constitution XIV where a plausible one is quietly wrong.
 
-These are the places where a plausible implementation of the fill engine is quietly
-wrong. Each maps to a numbered invariant in
-specs/035-image-module/contracts/render-service.md.
+Recolouring comes first, then the canvas and the crop, then the bounds of a text. The image
+fill and the wrapping of prose follow.
 """
 from __future__ import annotations
 
@@ -48,7 +47,7 @@ def _non_font_notices(result):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# T053 — Invariants 1-3: recolour
+# Recolour
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -98,7 +97,7 @@ def test_recolour_of_an_unknown_field_is_a_problem():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# T054 — Invariants 4-6: canvas and crop
+# Canvas and crop
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -198,7 +197,7 @@ def test_unknown_crop_point_is_a_problem():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# T055 — Invariants 7-9: text bounds
+# Text bounds
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -703,7 +702,7 @@ def test_expected_fields_omitted_means_only_unknown_fields_are_caught():
 
 
 # ---------------------------------------------------------------------------
-# An absent datum drawing the class fallback (Constitution XIV.13, v4.4.0) — T015
+# An absent datum drawing the class fallback (Constitution XIV.13, v4.4.0)
 #
 # The three outcomes of a *sought* asset are unchanged. This is the fourth case: a
 # field whose catalogue declares that having no datum at all is a state worth
@@ -753,7 +752,7 @@ def test_absent_datum_removes_the_field_where_the_class_has_no_fallback(
 ):
     """The declaration is inert without a fallback — and still not fatal, and still quiet.
 
-    "Without a fallback" means **neither tier** since v6.0.0 (047 FR-043), so the packaged
+    "Without a fallback" means **neither tier** since v6.0.0, so the packaged
     directory is put out of view here. With it in view the packaged tyre fallback answers,
     the field is drawn, and this branch is never reached.
     """
@@ -830,11 +829,10 @@ def test_an_undeclared_field_with_an_absent_datum_behaves_as_it_always_did(tmp_p
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 043 — the wrapping contract completed (XIV.5, v4.8.0)
+# Wrapping the prose a person wrote (XIV.5, v4.8.0)
 #
-# specs/043-verdicts-image-generation/contracts/text-wrapping.md. Verdicts is the
-# module's first type to draw prose a person wrote, and these are the clauses the
-# pipeline did not yet hold.
+# A word wider than its box, and the faults of a template that leave a wrapped field
+# no way to be laid out: no line height, or a rectangle that is missing or unusable.
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -932,7 +930,7 @@ def test_wrapped_field_naming_a_missing_rectangle_is_a_problem():
     assert any("nope" in problem for problem in result.unresolved)
 
 
-# ── The packaged tier reaches the fill pipeline (047 FR-044) ──────────────
+# ── The packaged tier reaches the fill pipeline ───────────────────────────
 
 
 def test_the_fill_pipeline_passes_the_packaged_directory(tmp_path, monkeypatch):

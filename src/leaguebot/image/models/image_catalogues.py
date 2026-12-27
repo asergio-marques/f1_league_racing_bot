@@ -654,8 +654,8 @@ class FieldCatalogue:
                 for suffix in self.singleton.mandatory_fields
             )
             # The reserve block's own seats are counted from the template, so they are
-            # checkable with no division in view — which is what makes the singleton the
-            # part of a lineup that a naming command can reject on (research R4).
+            # checkable with no division in view, and the command naming a template can
+            # refuse it for them.
             #
             # Counted, and no longer floored at one: a template declaring no slots
             # declares no reserve block, and demanding `reserve_driver_1_name` of it would
@@ -697,8 +697,9 @@ class FieldCatalogue:
         **This is not the reserve block.** Until v6.0.0 the lineup declared no ``rows``
         and this method fell through to :meth:`singleton_capacity`, which made it *look*
         like the accessor for the reserve seats. Giving the team collection its ordinal
-        rows spec took that fall-through away. Read the reserve through
-        :meth:`singleton_capacity` and never through this (research R1 of 047).
+        :class:`RowSpec` took that fall-through away. Read the reserve through
+        :meth:`singleton_capacity` and never through this: a template of eleven team blocks
+        and six reserve slots would seem to have room for eleven reserves.
         """
         if self.rows is not None:
             return self.rows.capacity_for(root)
@@ -867,8 +868,8 @@ def _with_division_logo(catalogue: FieldCatalogue) -> FieldCatalogue:
 #: The calendar's catalogue — the first image type to be specified.
 #:
 #: Its rounds are a **template-derived** collection: a league draws as many as its season
-#: runs, so the capacity is counted from the file rather than declared here (XIV.12, and
-#: see specs/037-calendar-image-generation/contracts/calendar-catalogue.md).
+#: runs, so the capacity is counted from the file rather than declared here (XIV.12). Its
+#: fields are those of [IMG-CAL-003].
 #:
 #: The three mystery-round literals are not in this catalogue: "Mystery Grand Prix" and the rest
 #: are *values*, and a catalogue classifies fields. They live with `image_constants`, the
@@ -882,8 +883,8 @@ CALENDAR_CATALOGUE = _with_division_logo(FieldCatalogue(
         fields=frozenset(
             {
                 "group",
-                # The two classes a round may be pictured by (044). Both optional: a
-                # template declares either, both, or neither, and chooses per round.
+                # The two classes a round may be pictured by. Both optional: a template
+                # declares either, both, or neither, and chooses per round [IMG-ART-038].
                 "flag",
                 "image",
                 "number",
@@ -923,8 +924,8 @@ CALENDAR_CATALOGUE = _with_division_logo(FieldCatalogue(
 #: **Optional, deliberately.** A league's own template authored before v7.1.0 declares neither
 #: and must go on rendering at full height; making the crop point mandatory would invalidate
 #: every one of them at the moment it was named. The calendar is the exception and keeps its own
-#: mandatory crop point: it has required one since 037, and no template of it exists that does
-#: not declare one.
+#: mandatory crop point [IMG-TPL-055]: it has always required one, so no template of it exists
+#: that does not declare one.
 #:
 #: The crop point is `valueless` for the same reason the calendar's is — geometry the render
 #: reads, never text it writes — so Rule 3's "its value could not be determined" cannot apply.
@@ -941,12 +942,11 @@ FOOTER_GROUP_FIELD = "footer_group"
 #:
 #: * **teams** — an ordinal collection, capacity counted from the *template*, with the
 #:   **seats** nested inside each block as a ceiling bounded by that team's configuration;
-#: * **reserve** — a singleton with a mandatory group, its seats fixed by the *template*.
+#: * **reserve** — a singleton a template may leave out, its seats fixed by the *template*.
 #:
 #: The reserve team's display name ("Reserve") and the driver-name resolution chain are
 #: **values**, not fields, and live with the resolution in
-#: ``image/services/aspects/image_lineup_service.py``. See
-#: specs/038-lineup-image-generation/contracts/lineup-catalogue.md.
+#: ``image/services/aspects/image_lineup_service.py``. The fields are those of [IMG-LIN-006].
 LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=frozenset({"division_name"}),
     optional=frozenset({"season_number", "division_tier", FOOTER_GROUP_FIELD}),
@@ -955,7 +955,7 @@ LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
     # no shipped file could draw a league whose teams it did not know, and every division
     # of a season was forced into one composition to keep a single file serving them all.
     # `team_<x>` is a place in the layout; which team fills it is resolved from the
-    # division at generation and recorded nowhere (XIV.11, 047 FR-001 and FR-006).
+    # division at generation, in the order [IMG-LIN-008] gives, and recorded nowhere (XIV.11).
     rows=RowSpec(
         prefix="team",
         # Counted from the template, contiguous from 1. The division is measured against
@@ -968,10 +968,10 @@ LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
         nested=NestedSpec(
             prefix="driver",
             capacity=None,
-            # A **ceiling**, exactly as the constructors grid's cars are (XIV.12, 047
-            # FR-018). Teams differ in size and one template draws every block, so slots
-            # beyond a team's configured seats are trimmed for that block alone and report
-            # nothing. The fatal test is against the drivers actually seated.
+            # A **ceiling**, exactly as the constructors grid's cars are (XIV.12,
+            # [IMG-TPL-046]). Teams differ in size and one template draws every block, so
+            # slots beyond a team's configured seats are trimmed for that block alone and
+            # report nothing. The fatal test is against the drivers actually seated.
             capacity_per_member=True,
             fields=frozenset({"name", "flag", "image", "group"}),
             mandatory_fields=frozenset({"name"}),
@@ -1057,7 +1057,7 @@ _RESULTS_ROW_ASSETS = {"driver_flag": "flag", "team_image": "team"}
 #: row's ordinal *is* the finishing position drawn upon it, and the position field is filled
 #: from that ordinal with no reconciliation attempted (XIV.11, v4.4.0).
 #:
-#: See specs/039-results-image-generation/contracts/results-catalogue.md.
+#: Its fields are those of [IMG-RES-004] and [IMG-RES-005].
 RESULTS_QUALIFYING_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_RESULTS_MANDATORY,
     optional=_RESULTS_OPTIONAL,
@@ -1209,7 +1209,7 @@ _STANDINGS_CELL_HIGHLIGHT_ASSETS = {
 #: owes that round its number — the image standing in addition to the number and never in
 #: its place.
 #:
-#: The image is the round's **country flag** and never a circuit map (044). A round stands
+#: The image is the round's **country flag** and never a circuit map. A round stands
 #: here as a column heading, at a size no circuit outline survives, and XIV.13 admits a
 #: track-class field on the calendar and the check-in graphic alone.
 #:
@@ -1250,7 +1250,7 @@ def _round_heading_columns() -> RowSpec:
 #: (``columns``) carrying chrome alone. Removing a round therefore reaches two id families,
 #: not one — XIV.12's "one capacity may govern several id families".
 #:
-#: See specs/040-standings-image-generation/contracts/standings-catalogue.md.
+#: Its fields are those of [IMG-STA-003] and [IMG-STA-004].
 STANDINGS_DRIVERS_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_STANDINGS_MANDATORY,
     optional=_STANDINGS_OPTIONAL,
@@ -1383,7 +1383,7 @@ _ATTENDANCE_OPTIONAL = frozenset(
 #: v4.6.0). The floor is raised by ``image_attendance_service.resolve_drawing`` against the
 #: concrete data, as the calendar's is — a statement about the data and not about the template.
 #:
-#: See specs/041-attendance-image-generation/contracts/attendance-catalogues.md.
+#: Its fields are those of [IMG-ATT-003].
 ATTENDANCE_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_ATTENDANCE_MANDATORY,
     optional=_ATTENDANCE_OPTIONAL,
@@ -1481,7 +1481,7 @@ _RSVP_OPTIONAL = frozenset(
 #: declaration and **not** a catalogue edit; nothing in the module can detect the breach, and
 #: the result is a stale picture under a current message that reports nothing.
 #:
-#: See specs/041-attendance-image-generation/contracts/attendance-catalogues.md.
+#: Its fields are those of [IMG-CHK-003].
 RSVP_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_RSVP_MANDATORY,
     optional=_RSVP_OPTIONAL,
@@ -1512,7 +1512,7 @@ def _weather_floors(formats: tuple[str, ...]) -> tuple[int, int]:
     its longest session allows three weather slots, whoever is playing.
 
     Derived from the weather module's own constants at import, never written as literals — a
-    figure copied here would be a second thing to keep true (FR-015).
+    figure copied here would be a second thing to keep true.
     """
     from leaguebot.core.models.round import RoundFormat
     from leaguebot.core.models.session import MAX_SLOTS, SESSIONS_BY_FORMAT

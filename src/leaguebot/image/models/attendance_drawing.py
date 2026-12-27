@@ -130,7 +130,7 @@ class RoundHeading:
     number: str
     track: str | None = None
 
-    #: The country the round is run in — the datum its flag resolves by (044).
+    #: The country the round is run in — the datum its flag resolves by.
     #: ``track`` is retained: it still names the round and decides the mystery case,
     #: it simply stopped being an asset datum when the heading moved to the flag class.
     country: str | None = None

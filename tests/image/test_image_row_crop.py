@@ -1,7 +1,7 @@
 """Shortening a row template to the rows a division actually fills (XIV.2, v7.1.0).
 
 The standings and attendance templates provide fifty rows; a division of twenty drivers was
-drawn on all fifty, thirty of them blank. The calendar had cropped itself since 037, and this
+drawn on all fifty, thirty of them blank. The calendar already cropped itself, and this
 generalises the mechanism to every image type drawn as a list of rows.
 
 The part that needed the constitution amended, and the part most at risk from a refactor:
@@ -466,7 +466,7 @@ def test_every_row_template_declares_a_contiguous_run_of_crop_points(name, rows,
 @pytest.mark.parametrize("name,rows,prefix", sorted(
     (n, r, p) for n, (r, p) in ROW_TEMPLATES.items()))
 def test_the_last_row_s_crop_point_stands_at_the_declared_canvas_height(name, rows, prefix):
-    """FR-026 — otherwise a full-size division is drawn short, and said to be."""
+    """Otherwise a full-size division is drawn short, and said to be [IMG-TPL-064]."""
     root = etree.parse(str(TEMPLATES / name)).getroot()
     point = root.xpath(f'//*[@id="{prefix}_{rows}_vertical_crop_point"]')[0]
     assert length(point.get("y")) == length(root.get("height"))

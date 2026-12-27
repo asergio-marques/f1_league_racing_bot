@@ -67,7 +67,7 @@ _MIN_SIZE = 1.0
 _SHAPE_INSIDE_RE = re.compile(r"url\(\s*#([^)\s]+)\s*\)")
 
 #: Below this the crop removes nothing worth moving a footer for, and the same half-pixel
-#: the off-canvas notice already tolerates (FR-026).
+#: the off-canvas notice already tolerates.
 _CROP_EPSILON = 0.5
 
 #: Elements whose subtree is a **definition** rather than something drawn where it stands. A
@@ -109,7 +109,7 @@ class FillSpec:
     #: True where ``crop`` names the crop point of the **last member the template
     #: declares**, not merely the last the data fills. Only then is the crop point
     #: expected to stand at the declared canvas height, so only then can it be off it
-    #: (FR-026). A division drawn shorter than its template crops higher by design.
+    #: [IMG-TPL-064]. A division drawn shorter than its template crops higher by design.
     crop_is_final: bool = False
 
     #: The band of static chrome standing **beneath** the repeating collection — a caption
@@ -139,7 +139,7 @@ class FillSpec:
     crop_x_is_final: bool = False
 
     #: Fields whose value could not be determined. Each is emptied, or its `_group`
-    #: removed where the template declares one (FR-013, FR-023).
+    #: removed where the template declares one [IMG-TPL-033].
     empty: list[str] = field(default_factory=list)
 
     #: Fields the render deliberately takes off the canvas — by a group removal or by
@@ -150,11 +150,11 @@ class FillSpec:
     off_canvas: set[str] = field(default_factory=set)
 
     #: Rows of data this render has for the image type's repeating collection. Compared
-    #: against the catalogue's declared capacity before anything is drawn (FR-028).
+    #: against the catalogue's declared capacity before anything is drawn [IMG-TPL-043].
     row_count: int | None = None
 
     #: field name -> (asset class, the datum it depicts). Resolved through the slug rule
-    #: and the class's directory rather than by a path the caller built (FR-042).
+    #: and the class's directory rather than by a path the caller built.
     image_data: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     #: asset class -> the configured directory it resolves in.
@@ -253,7 +253,7 @@ def fill(spec: FillSpec) -> FillResult:
     # Where the template wraps the field in `<field>_group`, the whole group leaves, so
     # the label, plate or separator introducing the value goes with it. Where it does
     # not, the field alone is emptied and the chrome around it is stranded — which is
-    # the contrast the group convention exists to let an author avoid (FR-023, FR-024).
+    # the contrast the group convention exists to let an author avoid [IMG-TPL-033].
     for field_id in spec.empty:
         notice = _vacate(index, field_id, spec.image_type, removed_ids)
         if notice is not None:
@@ -282,9 +282,9 @@ def fill(spec: FillSpec) -> FillResult:
             if crop_y is None:
                 unresolved.append(f"crop point `{spec.crop}` declares no y")
             else:
-                # FR-026: a template is expected to put its **last** declared member's
-                # crop point at the declared canvas height, so a division holding as many
-                # members as the template declares is drawn whole. Where it does not, cut
+                # A template is expected to put its **last** declared member's crop point
+                # at the declared canvas height, so a division holding as many members as
+                # the template declares is drawn whole [IMG-TPL-064]. Where it does not, cut
                 # there anyway and say so — the template still draws correctly for every
                 # smaller division, so refusing it would be disproportionate.
                 declared_height = length(root.get("height"))
@@ -418,7 +418,7 @@ def fill(spec: FillSpec) -> FillResult:
 
     # ── 4b. Image fill by asset class and datum ───────────────────────────
     # The datum is resolved through the slug rule inside the class's configured
-    # directory (FR-042). **Four** outcomes since v6.0.0, and the field's
+    # directory. **Four** outcomes since v6.0.0, and the field's
     # mandatory/optional classification bears on none of them:
     #
     #   file found in the configured directory     → drawn
@@ -437,7 +437,7 @@ def fill(spec: FillSpec) -> FillResult:
     # same notice kind — only which file gets drawn, and what the notice says, differ.
     #
     # This is the module's **only** call to `resolve_asset`, which is what makes the
-    # packaged tier reach every asset class of every graphic at once (047 FR-044).
+    # packaged tier reach every asset class of every graphic at once.
     for field_id, (asset_class, datum) in spec.image_data.items():
         element = index.resolve(field_id)
         if element is None:
@@ -1007,10 +1007,10 @@ def _vacate(
 
     The group carries the static chrome that introduces the value — a label, a plate, a
     separator — so removing the group is what stops a heading being left pointing at
-    nothing (FR-023). Without one, only the field can be emptied, and it is the
-    template author's business to have wrapped it (FR-024).
+    nothing [IMG-TPL-033]. Without one, only the field can be emptied, and it is the
+    template author's business to have wrapped it.
 
-    The canvas is never resized either way (FR-026).
+    The canvas is never resized either way [IMG-TPL-036].
     """
     group = index.group_for(field_id)
     if group is not None:

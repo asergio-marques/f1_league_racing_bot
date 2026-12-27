@@ -1,11 +1,11 @@
-"""The nationality-to-country map (044, data-model V-1..V-4).
+"""The nationality-to-country map.
 
 The flag class is keyed on a country so that one directory serves a driver and a
 round alike. These tests are what make that safe: the map must be total over the
 signup wizard's vocabulary, must agree with ``NATIONALITY_LOOKUP``, and must cover
 every country the track registry can present.
 
-V-3 is the important one. It is what stops a British driver drawing
+The last is the important one. It is what stops a British driver drawing
 ``great_britain.svg`` while the British Grand Prix draws ``united_kingdom.svg`` --
 two files for one country, which is the duplication the rekey exists to remove.
 """
@@ -48,11 +48,11 @@ def seeded_track_countries() -> set[str]:
 
 
 # --------------------------------------------------------------------------
-# V-1 Totality
+# Totality
 # --------------------------------------------------------------------------
 
 def test_v1_every_canonical_nationality_has_a_country():
-    """FR-003. A nationality with no country is a defect of the module.
+    """A nationality with no country is a defect of the module.
 
     It must be caught here and never by a fallback drawn at generation, which
     would hide the bug behind a plausible-looking placeholder flag.
@@ -68,7 +68,7 @@ def test_v1_map_introduces_no_nationality_of_its_own():
 
 
 # --------------------------------------------------------------------------
-# V-2 Consistency with the nationality vocabulary
+# Consistency with the nationality vocabulary
 # --------------------------------------------------------------------------
 
 def test_v2_every_country_is_a_known_nationality_key():
@@ -91,7 +91,7 @@ def test_v2_other_is_carried_through_and_is_not_a_country():
 
 
 # --------------------------------------------------------------------------
-# V-3 Track coverage -- the R-001 fault class
+# Track coverage -- one country, one file
 # --------------------------------------------------------------------------
 
 def test_v3_every_seeded_track_country_is_reachable_from_the_map():
@@ -124,16 +124,16 @@ def test_v3_every_seeded_track_country_is_reachable_from_the_map():
 def test_v3_seed_spellings_are_the_ones_the_map_yields(nationality, country):
     """The spellings are the seed's, not the shorter conversational forms.
 
-    ``United Kingdom`` and ``United States of America`` are what migration 029
-    carries; research R-001 settled that the map bends to the data rather than the
-    data to the prose.
+    ``United Kingdom`` and ``United States of America`` are what the schema seeds into
+    ``tracks``. The map bends to the data and not the data to it: any other spelling would
+    have a driver and a round of one country draw two files.
     """
     assert NATIONALITY_COUNTRIES[nationality] == country
     assert country in seeded_track_countries()
 
 
 # --------------------------------------------------------------------------
-# V-4 Slug stability
+# Slug stability
 # --------------------------------------------------------------------------
 
 def test_v4_one_country_yields_one_slug_whichever_path_asked():
@@ -168,7 +168,7 @@ def test_v4_circuits_sharing_a_country_share_one_slug():
 
 
 # --------------------------------------------------------------------------
-# country_for_nationality -- the single resolution point (044, US1)
+# country_for_nationality -- the single resolution point
 # --------------------------------------------------------------------------
 
 def test_helper_maps_a_nationality_to_its_country():
@@ -247,7 +247,7 @@ def test_the_wizard_accepts_every_form_of_palestinian(typed):
 
 
 def test_palestinian_resolves_one_flag_slug():
-    """A driver's flag and a round's would share this file, as V-4 requires of any country."""
+    """A driver's flag and a round's would share this file, as any country's do."""
     from leaguebot.image.utils.country_data import country_for_nationality
 
     assert normalise(country_for_nationality("Palestinian")) == "palestine"

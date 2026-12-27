@@ -1,9 +1,9 @@
-"""Unit tests for SVG loading, canvas reading and style resolution — T046.
+"""Unit tests for SVG loading, canvas reading and style resolution.
 
-The style cascade is needed twice: by the fastest-lap contrast check (FR-026a), and by
-the recolour operation, which Constitution XIV.2 requires be merged into *inline* style
-precisely because a presentation attribute loses to the template's own stylesheet. This
-file pins that ordering down.
+The style cascade is needed twice: by the fastest-lap contrast check, and by the recolour
+operation, which Constitution XIV.2 requires be merged into *inline* style precisely because
+a presentation attribute loses to the template's own stylesheet. This file pins that ordering
+down.
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def test_field_index_maps_every_addressable_element():
     assert set(index) == {"row_1", "driver_1"}
 
 
-# ── T046: the style cascade ───────────────────────────────────────────────
+# ── The style cascade ─────────────────────────────────────────────────────
 
 
 def _doc(body: str):
