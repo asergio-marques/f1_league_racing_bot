@@ -305,10 +305,12 @@
 - [COR-QUE-002] A **change** is what was asked for; a **job** is one step of it. Each job has a number of its own, never reused, and a restored state and a factory reset carry the numbering on.
 - [COR-QUE-003] The jobs stand on **lanes**, each carried out in order, one change at a time.
 - [COR-QUE-004] A change cut off by the bot stopping shall be finished when it starts again, as [COR-RST-003] has it.
+- [COR-QUE-005] "bot pack", "bot factory-reset" and the "test-mode backup" commands are carried out off the queue. Each has rules of its own on what the queue holds meanwhile [COR-PAK-003] [COR-FAC-003] [COR-SAV-014].
 
 ### What the member is told
 - [COR-QUE-006] A member's change shall be acknowledged at once as under way, with the number of its first job, and the acknowledgement updated with the outcome once the change is done.
   - [COR-QUE-007] So shall every button press, a conversation's included, privately.
+- [COR-QUE-008] An acknowledgement can be updated for fourteen minutes, and not once the bot has restarted.
 - [COR-QUE-009] An outcome that comes later shall be recorded in the log channel alone,
   - [COR-QUE-010] save that of a confirmation of placements, which shall then be told in the channel the review was read in [COR-CNF-053].
 - [COR-QUE-011] A change that deletes the channel its acknowledgement stood in shall not try to update it. Its outcome, as well as being recorded, shall be told in the interaction channel as one line naming what was done to what and who pressed, nobody being pinged.
@@ -336,7 +338,9 @@
 ### What stops a lane
 - [COR-QUE-030] A job that fails, whether because Discord failed or for any other reason, shall stop its lane until it is cleared, and nothing behind it on that lane shall run.
   - [COR-QUE-031] A change asked for meanwhile shall be acknowledged, added to the back of the lane, and told at which job the lane is stopped.
+  - [COR-QUE-032] The member whose change stopped shall be told so while their acknowledgement can be updated.
   - [COR-QUE-033] A change the bot asked for whose check refuses it or cannot be made shall stop its lane as a failed job does.
+  - [COR-QUE-034] So shall a member's change whose check cannot be made, one of a league's settings apart.
 - [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, and one that fails shall stop its lane, save:
   - [COR-QUE-036] a line of the log channel [COR-LOG-021];
   - [COR-QUE-037] a reply to a member's command, button or form;
@@ -350,7 +354,10 @@
   - [COR-QUE-043] what such work had changed on Discord is taken back, and what cannot be taken back is told in the reply and the record; and
   - [COR-QUE-044] a fault in work that follows the save leaves the setting saved, and says what was not done.
   - [COR-QUE-045] Posts made again after a setting are a change of the bot's own, and stop the lane as any other, an attendance penalty's recalculation among them [ATT-SET-032].
+  - [COR-QUE-046] Switching the results or the signup module off, and switching test mode, are not settings for this purpose.
 - [COR-QUE-047] The roles that follow a driver or team command's change shall not stop it where Discord refuses to give or take them. The change stands, and its reply and its line in the log channel name each role not given or taken, to be put right by hand.
+  - [COR-QUE-048] So it is with the driver role an approved signup gives [SGN-REV-018].
+  - [COR-QUE-049] The roles given as placements are confirmed, and those taken as a season ends, do stop it.
   - [COR-QUE-050] The roles an attendance sanction moves are the attendance specification's.
 - [COR-QUE-051] The swap of the "driver" and "signup" commands [COR-TST-017] shall not. The reply and the line shall say that they could not be changed and will be put right when the bot next restarts, never that the change is to be run again.
 - [COR-QUE-052] Taking down the buttons of a signup shall not [SGN-END-045]. The answer, the fresh panel or the closing stands, and one line names the driver's channel and says that the buttons could not all be removed and that a press of one is refused.
@@ -360,6 +367,7 @@
 - [COR-QUE-054] A setting that repairs the bot shall run past a stopped job at the head of the league's lane: the four settings of the bot, the hub channel, the signup channel, and each of a division's channels.
   - [COR-QUE-055] The stopped job stays stopped, and every other change still waits behind it. The lane still carries out one change at a time.
   - [COR-QUE-056] Asked while the lane is not stopped, such a setting waits its turn like any other.
+  - [COR-QUE-057] What follows it as a change of its own, such as the hub's panel posted again, waits behind the stop.
 
 ### Clearing a stop
 - [COR-QUE-058] The bot shall try a stopped job again 1, 5, 10, 15, 30 and 60 minutes after it first failed. After the last it shall not try on its own, and a line shall say so.
