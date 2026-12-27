@@ -1033,3 +1033,46 @@ async def test_a_prompt_finding_its_channel_gone_names_a_discarded_table_as_post
     assert told.count("| Penalty review | Incomplete") == 1
     assert told.count("Penalty review opened") == 1
     assert "Penalty review opened | Success" in told
+
+
+# ---------------------------------------------------------------------------
+# What is said to be lost
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", ["reports-approved", "resubmitting", "review-reopening"])
+async def test_nothing_is_said_to_have_been_staged_where_nothing_was_lost(
+    tmp_path, monkeypatch, case,
+):
+    """Round 3's submission channel is deleted by hand where nothing staged goes with it: an
+    approval of its penalties waits ahead of the replacement and applies them; Alex is
+    resubmitting the round, whose press discarded what was staged; or the review is still to be
+    put up again. The log channel is told of the deletion, and not to stage anything again."""
+    from leaguebot.framework.models.change import ChangeOrigin
+    from tests.results.test_report_approval_change import _approve
+
+    if case == "resubmitting":
+        league = await _resubmitting(tmp_path, monkeypatch)
+        await _delete_by_hand(league)
+    else:
+        league = await (
+            review_league(tmp_path, other_division=False)
+            if case == "reports-approved" else _in_review(tmp_path)
+        )
+        holder = await block_queue(league)
+        if case == "reports-approved":
+            await _approve(league)
+            await _delete_by_hand(league)
+        else:
+            await _delete_by_hand(league)
+            await league.bot.change_queue.ask(
+                REVIEW_OPEN,
+                {"round_id": ROUND_ID, "label": "Provisional Results", "publish": False,
+                 "round_number": 3, "division_name": "Pro"},
+                origin=ChangeOrigin.BOT, what="opening the penalty review of round 3 (Pro) again",
+            )
+        await _release(league, holder)
+
+    assert await stopped_job(league.db_path) is None
+    assert league.log().count(f"{DELETED}.") == 1
+    assert STAGED_LOST not in league.log()

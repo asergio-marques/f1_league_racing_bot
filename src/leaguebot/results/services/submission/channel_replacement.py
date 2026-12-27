@@ -169,9 +169,21 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             ),
             **payload,
         }
-        # Read before the record clears the ids: nothing could be staged where no prompt stood.
-        opened = bool(row["in_penalty_review"]) and (
-            row["prompt_message_id"] is not None or row["appeals_prompt_message_id"] is not None
+        # Read before the record clears the ids. Nothing was staged unless the review the round is
+        # in had its own prompt standing: the reports' stays named after their approval, and a
+        # resubmission's swap or Cancel leaves it named until the review's next prompt is up.
+        own_prompt = (
+            "appeals_prompt_message_id" if facts.status is RoundStatus.AWAITING_APPEAL_VERDICTS
+            else "prompt_message_id"
+        )
+        opening = await unfinished_on(db, (
+            review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND,
+            review_open_change.PROMPT_KIND,
+        ))
+        opened = (
+            bool(row["in_penalty_review"]) and row[own_prompt] is not None
+            and not row["resubmitting"]
+            and not any(asked.get("round_id") == round_id for asked in opening)
         )
         return StepResult(
             result={"settled": True, "opened": opened},
