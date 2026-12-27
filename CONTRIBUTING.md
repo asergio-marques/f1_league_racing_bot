@@ -255,9 +255,11 @@ new tags. A clone still holding the old tags drops them with `git fetch --prune 
 
 ### Release candidates
 
-A **minor** release is tested by hand before it is cut, against the end-to-end specs in
-`tests/e2e/`, in a series of **release candidates**. A patch release is not: it is tested by the
-spec of the thing it fixes, and a Critical fix still goes out on its own.
+**Every release, patch, minor or major,** is tested by hand before it is cut, against the
+end-to-end specs in `tests/e2e/`, in a series of **release candidates**. That includes a patch: a
+fix can break something elsewhere. The one exception is a Critical fix released on its own: it is
+tested by the spec of the thing it fixes and by the base spec, `tests/e2e/00-base.md`, and the next
+release's candidates cover it in full.
 
 **What goes into a release.** A release's milestone is named for its version, `0.6.0 issues`,
 and holds everything built towards it. A module is a label (`module-stewarding`), never a
