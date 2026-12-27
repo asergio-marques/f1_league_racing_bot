@@ -274,13 +274,12 @@ async def test_a_round_add_is_judged_again_as_it_starts(tmp_path, monkeypatch, m
 
 
 async def test_a_calendar_guard_that_cannot_run_lets_the_round_through(tmp_path, monkeypatch, caplog):
-    """architecture.md, "A catch-all error handler": a capacity check that cannot run must not
-    block a round. Season #1 is being set up, in Placements, Pro holding its rounds of 14 and 28
-    June. The image module's drawing fails whenever it is asked how many rounds the calendar
-    draws, at the ask and again as the change starts. The manager runs `/round add` for Pro, a
-    mystery round on 21 June at 18:00, and the queue runs it. The round is added all the same, as
-    round 2, with its audit entry and its success line, the reply is today's, and the host's log
-    holds the error in full."""
+    """[ARC-ERR-021]: a capacity check that cannot run must not block a round. Season #1 is being
+    set up, in Placements, Pro holding its rounds of 14 and 28 June. The image module's drawing
+    fails whenever it is asked how many rounds the calendar draws, at the ask and again as the
+    change starts. The manager runs `/round add` for Pro, a mystery round on 21 June at 18:00,
+    and the queue runs it. The round is added all the same, as round 2, with its audit entry and
+    its success line, the reply is today's, and the host's log holds the error in full."""
     import logging
     from unittest.mock import AsyncMock
 

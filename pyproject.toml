@@ -1,6 +1,5 @@
-# The bot as one installed package, `leaguebot` (docs/design/architecture.md, "How the code is
-# laid out"). Install it into the virtualenv after the pinned requirements, and start the bot as a
-# package:
+# The bot as one installed package, `leaguebot` [ARC-LAY-001]. Install it into the virtualenv
+# after the pinned requirements, and start the bot as a package:
 #
 #     pip install -r requirements.txt
 #     pip install -e .

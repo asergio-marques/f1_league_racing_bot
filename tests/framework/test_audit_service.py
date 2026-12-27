@@ -9,8 +9,8 @@ table it does not own.
 new values as JSON, and the time as a UTC ISO timestamp. A reader querying the audit for a
 channel's history must not have to know which command, or which release, wrote the row.
 
-**The time is handed in** (`docs/design/architecture.md`, "The time is always passed in"), so
-the test pins the moment it records rather than reading the wall clock.
+**The time is handed in** [ARC-TIM-027], so the test pins the moment it records rather than
+reading the wall clock.
 """
 from __future__ import annotations
 

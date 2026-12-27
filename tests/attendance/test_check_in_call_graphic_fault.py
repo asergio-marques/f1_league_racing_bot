@@ -1,5 +1,4 @@
-"""A check-in call whose graphic falls back is told as a line of its job (architecture.md, "Errors
-and failures", the sixth place: the drawing of a graphic riding on a post).
+"""A check-in call whose graphic falls back is told as a line of its job [ARC-ERR-020].
 
 The league is `ongoing_league`'s with attendance and images on: Pro's round 4 is three days off,
 past the moment its call falls due and before its deadline, with no call posted for it yet. The

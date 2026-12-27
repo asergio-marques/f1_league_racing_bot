@@ -926,10 +926,10 @@ async def test_a_permissions_failure_does_not_fail_the_command(tmp_path):
 async def test_a_changed_base_role_is_handed_to_the_base_role_changed_hook(tmp_path):
     """The league's base role is 3001 and its signup channel 700; the manager sets it to 3002 and
     the queue runs the change. Core hands the change to the "base role changed" hook the builder
-    makes (architecture.md, "How modules and core fit together"), never reaching signup itself:
-    a subscriber signed up after the builder's is awaited once, after the save, with the league's
-    server, the role replaced and the role now set, and signup's subscriber, which the builder
-    signs up, has moved the signup channel's overwrite from the one to the other."""
+    makes [ARC-MOD-003], never reaching signup itself: a subscriber signed up after the builder's
+    is awaited once, after the save, with the league's server, the role replaced and the role now
+    set, and signup's subscriber, which the builder signs up, has moved the signup channel's
+    overwrite from the one to the other."""
     from tests.support.change_queue import run_queue
 
     db_path = await _make_db(tmp_path)

@@ -1,5 +1,5 @@
-"""The bot's start-up, run once per process: the sweep (architecture.md, "Start-up runs once, in one
-function", steps 5 to 7, and "Timed work and restarts").
+"""The bot's start-up, run once per process: the sweep (architecture.md, "Start-up", steps 5 to 7,
+and "The sweep").
 
 `start_up` is handed the builder's `StartingHook`, the module service, the change queue, the
 scheduler service and the log channel's `post_log`. It starts the scheduler paused, so the job store

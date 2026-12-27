@@ -58,7 +58,7 @@ def test_bot_of_is_the_interactions_client():
 def test_setup_hook_is_the_bot_types_one_behaviour():
     """`LeagueBot` defines `setup_hook` and no other method of its own: it is a type, whose one
     behaviour is starting the retry loop at login (`league_bot.py`'s docstring, "it should not
-    grow another", and architecture.md, "Errors and failures")."""
+    grow another", and [ARC-LAY-038])."""
     own = sorted(name for name, value in vars(LeagueBot).items() if inspect.isfunction(value))
     assert own == ["setup_hook"]
 
@@ -81,9 +81,8 @@ def test_the_leads_hook_is_declared_and_made_by_the_builder():
 def test_no_hook_is_declared_for_a_round_ended_not_held():
     """A round ended not held asks attendance's reading of its check-in through
     `AttendanceAfterReview`, not through a hook core declares and only results calls
-    (architecture.md, "How modules and core fit together"): `LeagueBot` declares no
-    `round_ended_not_held`, the builder makes none, and attendance's wiring signs nothing up to
-    one."""
+    [ARC-MOD-019]: `LeagueBot` declares no `round_ended_not_held`, the builder makes none, and
+    attendance's wiring signs nothing up to one."""
     from leaguebot.attendance import wiring as attendance_wiring
 
     assert "round_ended_not_held" not in _declared()

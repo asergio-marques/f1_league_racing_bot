@@ -6,11 +6,10 @@ after every round, under the occasion's heading and with no message text (see
 ``leaguebot.core.models.classification_occasion.ClassificationOccasion``). Results posts its
 own, one division at a time, each a job of the season's approval or of its completion on the
 change queue, signed up to the hooks core declares for placements confirmed and for a season
-ending (architecture.md, "How modules and core fit together"). Each posting reads the division's
-standings channel and its round as it runs, the first round for the opening and the last round
-with results for the final, and raises where it cannot post, for the queue to stop on. The
-standings channel is read from `division_results_config`, where `/division results-channel`
-keeps it.
+ending [ARC-MOD-003]. Each posting reads the division's standings channel and its round as it
+runs, the first round for the opening and the last round with results for the final, and raises
+where it cannot post, for the queue to stop on. The standings channel is read from
+`division_results_config`, where `/division results-channel` keeps it.
 
 What matters here is which standings are posted for which division, against which round, and
 that a posting raises where it cannot be made; what the standings *say* is covered by
@@ -479,7 +478,7 @@ async def test_a_final_standings_channel_never_set_posts_nothing(db_path):
 # A classification's ids are saved with the mark that its job is done. Where that save fails
 # the messages are already up and no id is recorded, so the job keeps what it sent and the
 # channel it sent it to: the next try takes that copy down before it posts again, and a discard
-# names it for removal by hand (architecture.md, "Every post keeps three things").
+# names it for removal by hand [ARC-PST-005].
 
 _OCCASIONS = [
     pytest.param(ClassificationOccasion.SEASON_OPENING, "opening_standings", "opening standings", id="opening"),

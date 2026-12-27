@@ -1467,11 +1467,11 @@ async def test_a_recomputation_that_reorders_a_round_leaves_its_standings_postin
     db_path,
 ):
     """A round's standings posting is a row keyed by the round, not a column on whichever
-    driver led it (architecture.md, "Posting to Discord"). Round 1 is led by PAST, with 222
-    second, and both championships are posted across several messages. PAST then moves to
-    NOW and 222 is given the win, so the recomputation reorders the round's rows and drops the
-    one under PAST. The posting is still found, every message of it; a repost replaces it in
-    place; and the round holds one posting, nothing left behind."""
+    driver led it [ARC-PST-008]. Round 1 is led by PAST, with 222 second, and both
+    championships are posted across several messages. PAST then moves to NOW and 222 is given
+    the win, so the recomputation reorders the round's rows and drops the one under PAST. The
+    posting is still found, every message of it; a repost replaces it in place; and the round
+    holds one posting, nothing left behind."""
     from leaguebot.results.services.publishing.results_post_service import (
         STANDINGS_CONSTRUCTORS,
         STANDINGS_DRIVERS,

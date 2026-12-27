@@ -1,10 +1,10 @@
 """A refusal is caught by its name, and a fault is never shown to a member as one.
 
-architecture.md, "Errors and failures": a command catches only the errors it expects by name, and
-only to turn them into a refusal the member can act on. A member's refusal is raised as `Refused`;
-a `ValueError` that is not one is what Python raises for a bug (`int("x")`, a bad enum value), and
-a catch that took it for a refusal would answer a fault with its text as if the member had asked
-for something the league does not allow.
+[ARC-ERR-028, ARC-ERR-029]: a command catches only the errors it expects by name, and only to turn
+them into a refusal the member can act on. A member's refusal is raised as `Refused`; a
+`ValueError` that is not one is what Python raises for a bug (`int("x")`, a bad enum value), and a
+catch that took it for a refusal would answer a fault with its text as if the member had asked for
+something the league does not allow.
 
 Each case here raises a bare `ValueError` where a bug would raise it, inside the call a catch
 guards, and asserts it goes on as a fault: raised out of the check or the service, not turned

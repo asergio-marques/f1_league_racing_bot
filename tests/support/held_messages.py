@@ -1,9 +1,9 @@
 """The hook the purge asks each part through for the messages it holds a record of.
 
 A purge must leave every post the bot still relies on, in any season, and each part's message
-columns are its own (architecture.md, "Each table is read and written by its owner alone"), so
-the purge asks every part (core first, then weather, results, attendance and signup) through a
-hook of its own (`held_messages_read`), each handing back the ids of the messages it holds.
+columns are its own [ARC-DAT-009], so the purge asks every part (core first, then weather,
+results, attendance and signup) through a hook of its own (`held_messages_read`), each handing
+back the ids of the messages it holds.
 
 The hook is made here by the builder's own `_sign_up_to_held_messages_read`, so that the parts
 signed up to it are the bot's and not a copy. Each part answers whatever its module's switch, and

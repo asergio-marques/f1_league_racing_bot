@@ -3,7 +3,7 @@
 A standing post is one the bot keeps up to date in place: a calendar, a team lineup, the hub
 panel. The handler posts it and gives back its id for the caller to keep, edits it, and deletes
 the one it replaces, saying each time whom the post may notify and letting whatever Discord raises
-reach the caller unchanged (`docs/design/architecture.md`, "Posting to Discord").
+reach the caller unchanged [ARC-PST-001, ARC-PST-002].
 """
 from __future__ import annotations
 

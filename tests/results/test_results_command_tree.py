@@ -2,10 +2,10 @@
 
 Every group and command under `/results`, with its description, and every option's name,
 description, type, whether it is required and the choices it offers. The cog is composed from
-one class per subgroup (`docs/design/architecture.md`, the cog bullet), and composing it is
-meant to change nothing a league sees: this is the test that says so, written from the tree as
-it stood before the split. It is read off a cog built on a stand-in bot, which is what discord.py
-syncs: the copies it makes for the instance, each bound to that instance. No gateway is needed.
+one class per subgroup [ARC-LAY-024], and composing it is meant to change nothing a league sees:
+this is the test that says so, written from the tree as it stood before the split. It is read off
+a cog built on a stand-in bot, which is what discord.py syncs: the copies it makes for the
+instance, each bound to that instance. No gateway is needed.
 """
 from __future__ import annotations
 

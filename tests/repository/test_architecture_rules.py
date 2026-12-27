@@ -1,7 +1,7 @@
 """The rules of `docs/design/architecture.md`, checked against the source (#282).
 
-The architecture document sets rules that bind every module. Each test below checks one of them,
-so a rule is kept by the build rather than by memory. Which code may *import* which is
+The architecture document sets rules that bind every module, each with a number. Each test below
+checks one of them and cites it, so a rule is kept by the build rather than by memory. Which code may *import* which is
 import-linter's job (`.importlinter`, run by `test_import_contracts.py`). These are the rules an
 import graph cannot see.
 
@@ -32,7 +32,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The bot, as the one package it is installed as (architecture.md, "How the code is laid out").
+#: The bot, as the one package it is installed as [ARC-LAY-001].
 PACKAGE = ROOT / "src" / "leaguebot"
 
 from tests.support.source import package_sources
@@ -170,10 +170,10 @@ KNOWN_DATABASE_CODE_OUTSIDE_SERVICES: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_database_code_lives_only_in_services():
-    """A cog, and the start-up code, open no connection and run no SQL (architecture.md, "The
-    database"). Each call to `execute` and the like, and each connection opened, counts once."""
+    """A cog, and the start-up code, open no connection and run no SQL [ARC-DAT-001]. Each call
+    to `execute` and the like, and each connection opened, counts once."""
     _check(
-        "database code lives only in services",
+        "database code lives only in services [ARC-DAT-001]",
         _database_code_outside_services(),
         KNOWN_DATABASE_CODE_OUTSIDE_SERVICES,
     )
@@ -356,14 +356,14 @@ KNOWN_AWAITS_INSIDE_A_WRITE: dict[tuple[str, str], tuple[int, str]] = {}
 
 
 def test_nothing_else_is_awaited_while_a_write_is_open():
-    """Between a write and its commit, only the connection is awaited (architecture.md, "The
-    database"; #155). SQLite admits one writer at a time, so a call to Discord made while a
-    write is open holds up every other save in the bot until Discord answers, and a second
-    connection that writes would wait on the first until it gave up and failed. SQL the check cannot read, being
-    built elsewhere, counts as a write. A function handed the connection of a save is held to the
-    rule throughout, and so is one given to a step as its save or its record."""
+    """Between a write and its commit, only the connection is awaited [ARC-DAT-006] (#155). SQLite
+    admits one writer at a time, so a call to Discord made while a write is open holds up every
+    other save in the bot until Discord answers, and a second connection that writes would wait on
+    the first until it gave up and failed. SQL the check cannot read, being built elsewhere, counts
+    as a write. A function handed the connection of a save is held to the rule throughout, and so is
+    one given to a step as its save or its record."""
     _check(
-        "nothing is awaited while a write is open",
+        "nothing is awaited while a write is open [ARC-DAT-006]",
         _awaits_inside_a_write(),
         KNOWN_AWAITS_INSIDE_A_WRITE,
     )
@@ -447,11 +447,11 @@ def _own_error_handlers() -> Counter[tuple[str, str]]:
 
 
 def test_no_cog_or_command_handles_its_own_errors():
-    """Every failure of a command, button or form goes to `report_failure` (architecture.md,
-    "Errors and failures"). `LeagueCommandTree.on_error` steps aside for a command or cog with a
-    handler of its own, so one such handler would quietly switch `report_failure` off for
-    everything it covers. The same holds for an `on_error` on a view or form outside the bases."""
-    _check("no cog or command handles its own errors", _own_error_handlers(), {})
+    """Every failure of a command, button or form goes to `report_failure` [ARC-ERR-013].
+    `LeagueCommandTree.on_error` steps aside for a command or cog with a handler of its own, so
+    one such handler would quietly switch `report_failure` off for everything it covers. The same
+    holds for an `on_error` on a view or form outside the bases."""
+    _check("no cog or command handles its own errors [ARC-ERR-013]", _own_error_handlers(), {})
 
 
 # ── 4. A catch-all handler keeps the full error details ─────────────────────────────────────
@@ -494,10 +494,10 @@ KNOWN_CATCH_ALLS_LOSING_DETAILS: dict[tuple[str, str], tuple[int, str]] = {}
 
 def test_a_catch_all_handler_keeps_the_error_details():
     """A catch-all handler raises again or keeps the full error for the host's log
-    (architecture.md, "Errors and failures"): `log.exception`, `exc_info=`, or `report_failure`,
-    which logs it. One that logs only the message leaves nothing to find the fault by."""
+    [ARC-ERR-027]: `log.exception`, `exc_info=`, or `report_failure`, which logs it. One that
+    logs only the message leaves nothing to find the fault by."""
     _check(
-        "a catch-all handler keeps the error details",
+        "a catch-all handler keeps the error details [ARC-ERR-027]",
         _catch_alls_losing_details(),
         KNOWN_CATCH_ALLS_LOSING_DETAILS,
     )
@@ -520,8 +520,8 @@ KNOWN_DROPPED_TASKS: dict[tuple[str, str], tuple[int, str]] = {}
 
 def test_no_background_task_is_started_and_dropped():
     """A task nobody keeps hold of can vanish part-way, and its failure goes unseen, because
-    Python holds only a weak reference to it (architecture.md, "Timed work and restarts")."""
-    _check("no background task is dropped", _dropped_tasks(), KNOWN_DROPPED_TASKS)
+    Python holds only a weak reference to it [ARC-TIM-025]."""
+    _check("no background task is dropped [ARC-TIM-025]", _dropped_tasks(), KNOWN_DROPPED_TASKS)
 
 
 # ── 6. Nothing reaches past the scheduler service ───────────────────────────────────────────
@@ -542,10 +542,10 @@ KNOWN_SCHEDULER_REACHED_AROUND: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_nothing_reaches_past_the_scheduler_service():
-    """Jobs are made, found and removed only through `SchedulerService` (architecture.md, "Timed
-    work and restarts"), so its conventions (job names, no lateness limit) hold for every job."""
+    """Jobs are made, found and removed only through `SchedulerService` [ARC-TIM-004], so its
+    conventions (job names, no lateness limit) hold for every job."""
     _check(
-        "nothing reaches past the scheduler service",
+        "nothing reaches past the scheduler service [ARC-TIM-004]",
         _scheduler_reached_around(),
         KNOWN_SCHEDULER_REACHED_AROUND,
     )
@@ -570,8 +570,8 @@ def _apscheduler_imported() -> Counter[tuple[str, str]]:
 def test_nothing_but_the_scheduler_imports_apscheduler():
     """Core's round jobs and each module's own jobs arm, list and remove them through the
     scheduler's generic calls, and import no APScheduler, so the scheduler alone knows the library
-    and its conventions hold for every job (architecture.md, "Timed work and restarts")."""
-    _check("nothing but the scheduler imports APScheduler", _apscheduler_imported(), {})
+    and its conventions hold for every job [ARC-TIM-005]."""
+    _check("nothing but the scheduler imports APScheduler [ARC-TIM-005]", _apscheduler_imported(), {})
 
 
 # ── 7. No job is armed with a lateness limit ────────────────────────────────────────────────
@@ -601,12 +601,11 @@ KNOWN_JOBS_WITH_A_LATENESS_LIMIT: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_no_job_is_armed_with_a_lateness_limit():
-    """Each `add_job` passes `misfire_grace_time=None` (architecture.md, "Timed work and
-    restarts"). What becomes of a job due while the bot was down is its kind's handler's to
-    decide, never the scheduler's, which its default grace, or any number here, would decide by
-    dropping it."""
+    """Each `add_job` passes `misfire_grace_time=None` [ARC-TIM-006]. What becomes of a job due
+    while the bot was down is its kind's handler's to decide, never the scheduler's, which its
+    default grace, or any number here, would decide by dropping it."""
     _check(
-        "no job is armed with a lateness limit",
+        "no job is armed with a lateness limit [ARC-TIM-006]",
         _jobs_with_a_lateness_limit(),
         KNOWN_JOBS_WITH_A_LATENESS_LIMIT,
     )
@@ -801,13 +800,13 @@ KNOWN_PRIVATE_NAMES_ACROSS_MODULES: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_no_private_name_crosses_a_module():
-    """A name starting with an underscore is used only inside its own module (architecture.md,
-    "How modules and core fit together"; PEP 8). A module is what `classify()` in
-    `tools/coverage_by_module.py` says it is. Here a breach is keyed by the file using the name
-    and the name it uses, and the issue is the pass of the module that owns the name: it either
-    makes the name public or moves the code that needs it."""
+    """A name starting with an underscore is used only inside its own module [ARC-MOD-031] (PEP
+    8). A module is what `classify()` in `tools/coverage_by_module.py` says it is. Here a
+    breach is keyed by the file using the name and the name it uses, and the issue is the pass
+    of the module that owns the name: it either makes the name public or moves the code that
+    needs it."""
     _check(
-        "no private name crosses a module",
+        "no private name crosses a module [ARC-MOD-031]",
         _private_names_across_modules(),
         KNOWN_PRIVATE_NAMES_ACROSS_MODULES,
     )
@@ -918,18 +917,17 @@ def _files_naming_the_log_channel() -> set[str]:
 
 
 def test_only_the_router_writes_the_log_channel():
-    """Every log line goes through `OutputRouter` (architecture.md, "Posting to Discord"), which
-    keeps the rules for log lines in one place: no one is mentioned, a long record is split, and
-    a failed line is retried. A new file naming the log channel is a new writer, until shown
-    otherwise and added above with its reason."""
+    """Every log line goes through `OutputRouter` [ARC-ERR-009], which keeps the rules for log
+    lines in one place: no one is mentioned, a long record is split, and a failed line is
+    retried. A new file naming the log channel is a new writer, until shown otherwise and added
+    above with its reason."""
     assert sorted(_files_naming_the_log_channel()) == sorted(LOG_CHANNEL_NAMED_BY)
 
 
 # ── 10. Posts go through the output handlers ────────────────────────────────────────────────
 
 #: The four output handlers, whose posts the posting check passes over: the log writer (the router),
-#: the notice handler, the standing-post handler and the bot-owned channel handler (architecture.md,
-#: "Posting to Discord").
+#: the notice handler, the standing-post handler and the bot-owned channel handler [ARC-PST-001].
 POSTING_ALLOWED = frozenset({
     "framework/services/posting/output_router.py",
     "framework/services/posting/notice_handler.py",
@@ -1002,13 +1000,12 @@ KNOWN_DIRECT_POSTS: dict[tuple[str, str], tuple[int, str]] = {
 
 def test_posts_go_through_the_output_handlers():
     """A post to a channel goes through the handler for its kind: log line, standing post, notice
-    or bot-owned channel (architecture.md, "Posting to Discord"). A post is a message sent, deleted
-    or edited, a batch of messages deleted, or a channel deleted (`_is_a_post`). The four handlers'
-    own files are passed over (`POSTING_ALLOWED`), as is a post named off the queue
-    (`POSTS_OFF_THE_QUEUE`), which runs outside a job and so cannot go through a handler; every
-    other such call is listed under the pass of the module that makes it, which moves it onto
-    its handler."""
-    _check("posts go through the output handlers", _direct_posts(), KNOWN_DIRECT_POSTS)
+    or bot-owned channel [ARC-PST-001]. A post is a message sent, deleted or edited, a batch of
+    messages deleted, or a channel deleted (`_is_a_post`). The four handlers' own files are passed
+    over (`POSTING_ALLOWED`), as is a post named off the queue (`POSTS_OFF_THE_QUEUE`), which runs
+    outside a job and so cannot go through a handler; every other such call is listed under the
+    pass of the module that makes it, which moves it onto its handler."""
+    _check("posts go through the output handlers [ARC-PST-001]", _direct_posts(), KNOWN_DIRECT_POSTS)
 
 
 def test_the_posting_check_counts_deletes_and_edits_but_not_permission_edits():
@@ -1134,13 +1131,12 @@ def test_no_post_is_made_outside_a_job_but_those_named_off_the_queue():
     and every channel it makes or deletes, is a job of a change on the change queue, but a log
     line, a reply to a member's command or press, the stop notice, the turn-away's note and
     deletion (made at once while an earlier turn waits, a refusal of either lost, not retried),
-    and the posts named in `POSTS_OFF_THE_QUEUE` (architecture.md, "How a change is carried out"
-    and "Posting to Discord"). A function that posts carries `posts_in_a_job`, which raises where
-    it runs outside a job, or is named in `POSTS_OFF_THE_QUEUE` with its reason; no function
-    anywhere posts outside a job, with no list of exceptions left to grow. The router alone is excepted
-    (`JOB_CHECK_ALLOWED`): its log lines, stop notice and turn-away stay off the queue, and it
-    posts nothing else. The other three handlers are not: each of their functions carries
-    `posts_in_a_job`, which this check holds them to."""
+    and the posts named in `POSTS_OFF_THE_QUEUE` [ARC-PST-003, ARC-PST-004]. A function that posts
+    carries `posts_in_a_job`, which raises where it runs outside a job, or is named in
+    `POSTS_OFF_THE_QUEUE` with its reason; no function anywhere posts outside a job, with no list of
+    exceptions left to grow. The router alone is excepted (`JOB_CHECK_ALLOWED`): its log lines, stop
+    notice and turn-away stay off the queue, and it posts nothing else. The other three handlers are
+    not: each of their functions carries `posts_in_a_job`, which this check holds them to."""
     found = _posts_outside_a_job_among(_nodes())
 
     assert not found, sorted(found)
@@ -1293,13 +1289,12 @@ KNOWN_QUEUE_REACHED_THROUGH_THE_BOT: dict[tuple[str, str], tuple[int, str]] = {}
 
 def test_no_service_reaches_the_change_queue_through_the_bot():
     """A service or a helper is handed the change queue by whoever builds or calls it, and never
-    looks it up on the bot (architecture.md, "How modules and core fit together": "Services stay
-    attached to the bot, and are built in one place"; #439 slice 6b, fold-in 6). A cog may read it
-    there, as every command and press asks the queue on the bot. Today's reads are the callbacks
-    of the views and forms in results' services files, listed under results' pass, which moves
-    them (decision 20)."""
+    looks it up on the bot [ARC-LAY-036] (#439 slice 6b, fold-in 6). A cog may read it there, as
+    every command and press asks the queue on the bot. Today's reads are the callbacks of the
+    views and forms in results' services files, listed under results' pass, which moves them
+    (decision 20)."""
     _check(
-        "no service reaches the change queue through the bot",
+        "no service reaches the change queue through the bot [ARC-LAY-036]",
         _queue_reached_through_the_bot_among(_nodes()),
         KNOWN_QUEUE_REACHED_THROUGH_THE_BOT,
     )
@@ -1426,10 +1421,10 @@ def _locals_bound_to_the_bot(nodes) -> dict[tuple[str, str], set[str]]:
 
 
 #: The helpers in core the cogs use, which reach core's services through the bot as a cog does
-#: (architecture.md, "How the code is laid out"), by file and function, what a function nests
-#: included: the tier guards on a command, the autocomplete, the checks that admit an
-#: interaction to the league's server, and the bot's handler of an event's error, which the builder
-#: attaches to the bot as its `on_error`. The lookup check does not count them.
+#: [ARC-LAY-035], by file and function, what a function nests included: the tier guards on a
+#: command, the autocomplete, the checks that admit an interaction to the league's server, and the
+#: bot's handler of an event's error, which the builder attaches to the bot as its `on_error`. The
+#: lookup check does not count them.
 COG_FACING_HELPERS = frozenset({
     ("core/utils/team_autocomplete.py", "team_autocomplete"),
     ("core/utils/channel_guard.py", "_tier_guard"),
@@ -1446,28 +1441,27 @@ LOOKUPS_ALLOWED: dict[tuple[str, str], str] = {
         "the one route from a job or a service to the league's server, which asks the "
         "framework's settings protocol, `league_settings`, to find it: handing the settings "
         "instead to every service that posts would add a parameter to each, for no rule gained "
-        "(architecture.md, \"How the code is laid out\")"
+        "[ARC-LAY-031]"
     ),
     ("framework/utils/interaction_errors.py", "report_failure"): (
         "the one failure path, which a service's view or a change's step calls with the "
         "interaction and which writes the failure's line through the bot's log writer: handing "
         "the router to each caller would add a parameter to each, for no rule gained "
-        "(architecture.md, \"Errors and failures\")"
+        "[ARC-ERR-003]"
     ),
     ("framework/utils/log_lines.py", "record_refusal"): (
         "called only by `refuse`, whose reason it shares: it writes the one line of a refusal "
-        "through the bot's log writer (architecture.md, \"Errors and failures\")"
+        "through the bot's log writer [ARC-ERR-008]"
     ),
     ("framework/utils/log_lines.py", "refuse"): (
         "the one way a command, button or form refuses, which a service's view or a change's "
         "step calls and which writes the refusal's line through the bot's log writer: handing the "
         "router to each caller would add a parameter to each, for no rule gained "
-        "(architecture.md, \"Errors and failures\")"
+        "[ARC-ERR-008]"
     ),
     ("framework/utils/log_lines.py", "record_abandoned"): (
         "records a confirmation cancelled or left to lapse through the bot's log writer, for a "
-        "service's view or a scheduled lapse, which have no router to hand it (architecture.md, "
-        "\"Errors and failures\")"
+        "service's view or a scheduled lapse, which have no router to hand it [ARC-ERR-008]"
     ),
 }
 
@@ -1516,15 +1510,14 @@ KNOWN_SERVICE_LOOKUPS: dict[tuple[str, str], tuple[int, str]] = {
 
 def test_no_service_looks_another_service_up_on_the_bot():
     """A service or a helper is handed the services it needs by whoever builds it, and never looks
-    one up on the bot (architecture.md, "How modules and core fit together": "Services stay
-    attached to the bot, and are built in one place"; #439 slice 6b, folded in at Gate 1). A cog
-    may look a service up there, and so may a helper in core the cogs use, as a cog does; of the
-    helpers a service calls, only those in `LOOKUPS_ALLOWED` may, for good, each with its reason.
-    What is looked up is every service and hook `LeagueBot` declares, and the router. Today's
-    lookups are listed under the pass of the module whose file makes them; a lookup a design pass removes deletes its line
-    in that commit."""
+    one up on the bot [ARC-LAY-035] (#439 slice 6b, folded in at Gate 1). A cog may look a service
+    up there, and so may a helper in core the cogs use, as a cog does; of the helpers a service
+    calls, only those in `LOOKUPS_ALLOWED` may, for good, each with its reason. What is looked up is
+    every service and hook `LeagueBot` declares, and the router. Today's lookups are listed under
+    the pass of the module whose file makes them; a lookup a design pass removes deletes its line in
+    that commit."""
     _check(
-        "no service looks another service up on the bot",
+        "no service looks another service up on the bot [ARC-LAY-035]",
         _service_lookups_among(_nodes()),
         KNOWN_SERVICE_LOOKUPS,
     )
@@ -1696,7 +1689,7 @@ def test_a_listed_lookup_that_is_gone_fails_the_lookup_check():
 
     with pytest.raises(AssertionError, match="Breaches fixed but still listed"):
         _check(
-            "no service looks another service up on the bot",
+            "no service looks another service up on the bot [ARC-LAY-035]",
             _service_lookups_among(nodes),
             {(path, "handler"): (1, PASS["core"])},
         )
@@ -1704,17 +1697,16 @@ def test_a_listed_lookup_that_is_gone_fails_the_lookup_check():
 
 def test_the_lookup_rule_cites_the_architecture_s_rule():
     """The rule names the architecture's rule it holds, so a reader finds why."""
-    assert "Services stay attached to the bot, and are built in one place" in " ".join(
-        (test_no_service_looks_another_service_up_on_the_bot.__doc__ or "").split()
-    )
+    doc = test_no_service_looks_another_service_up_on_the_bot.__doc__ or ""
+    assert "[ARC-LAY-035]" in doc
 
 
 # ── 11. Each table is written by the module that owns it ────────────────────────────────────
 
-#: The module that owns each table the schema declares (architecture.md, "The database"). Core
-#: owns the driver and the team (CLAUDE.md); a module owns the records of its own work, its
-#: settings, and the ids of what it posts. `tests/core/test_schema_rules.py` holds it to the
-#: schema the migrations build.
+#: The module that owns each table the schema declares [ARC-DAT-007]. Core owns the driver and
+#: the team (CLAUDE.md); a module owns the records of its own work, its settings, and the ids
+#: of what it posts. `tests/core/test_schema_rules.py` holds it to the schema the migrations
+#: build.
 TABLE_OWNER: dict[str, str] = {
     # core
     "server_configs": "core", "seasons": "core", "divisions": "core", "rounds": "core",
@@ -1756,8 +1748,8 @@ TABLE_OWNER: dict[str, str] = {
     "driver_portraits": "image", "image_season_config": "image",
 }
 
-#: A module's own columns on a core table, which that module sets itself (architecture.md, "The
-#: database"). A round's status is not among them: results asks core to set it.
+#: A module's own columns on a core table, which that module sets itself [ARC-DAT-010]. A
+#: round's status is not among them: results asks core to set it.
 #: `tests/core/test_schema_rules.py` holds each to the schema the migrations build.
 OWN_COLUMNS: dict[str, dict[str, frozenset[str]]] = {
     "weather": {
@@ -2043,14 +2035,14 @@ def test_the_scan_sees_a_table_named_at_run_time():
 
 def test_each_table_is_written_by_the_module_that_owns_it():
     """Every statement that changes a table lives in the module that owns it, and another module
-    asks that module to make the change (architecture.md, "The database"). A module's own columns
-    on a core table, which the architecture names, are that module's alone: core may not set them
-    either. The entry point owns no table and writes none. SQL written out in upper case is read.
-    A statement whose table or columns are named at run time is counted, unless its function is
-    listed in `TABLES_READ_BY_HAND` or `COLUMNS_READ_BY_HAND` with what it names. A breach is keyed
-    by the writing function, and listed with the issue that will fix it."""
+    asks that module to make the change [ARC-DAT-008]. A module's own columns on a core table,
+    which the architecture names, are that module's alone: core may not set them either. The entry
+    point owns no table and writes none. SQL written out in upper case is read. A statement whose
+    table or columns are named at run time is counted, unless its function is listed in
+    `TABLES_READ_BY_HAND` or `COLUMNS_READ_BY_HAND` with what it names. A breach is keyed by the
+    writing function, and listed with the issue that will fix it."""
     _check(
-        "each table is written by the module that owns it",
+        "each table is written by the module that owns it [ARC-DAT-008]",
         _tables_written_by_another_module(),
         KNOWN_TABLES_WRITTEN_BY_ANOTHER_MODULE,
     )
@@ -2081,15 +2073,14 @@ SAVES_ALLOWED = {
     ("core/services/upkeep/backup_service.py", "_write_empty_database"):
         "writes the scheduler's empty file, not the league's",
     ("core/services/upkeep/pack_service.py", "pack"):
-        "`/bot pack` stays off the queue, refused while any lane holds a job (architecture.md, "
-        "\"Every change goes through one queue\")",
+        "`/bot pack` stays off the queue, refused while any lane holds a job [ARC-CHG-002]",
     ("image/services/portraits/driver_portrait_service.py", "_record"):
         "the portrait register, written around the file it records and committed on its own, off "
         "the queue, so that a fetch cut off between the file and its key leaves the portrait the "
-        "bot's (architecture.md, \"Every change goes through one queue\")",
+        "bot's [ARC-CHG-002]",
     ("image/services/portraits/driver_portrait_service.py", "_disown"):
         "the portrait register, its row removed after the file and committed on its own, off the "
-        "queue (architecture.md, \"Every change goes through one queue\")",
+        "queue [ARC-CHG-002]",
 }
 
 
@@ -2122,12 +2113,12 @@ KNOWN_SAVES_OUTSIDE_A_CHANGE: dict[tuple[str, str], tuple[int, str]] = {
 
 def test_nothing_writes_to_the_database_outside_a_queued_change():
     """A change is carried out on the change queue, which saves each step with its mark, so a
-    stop leaves nothing half-done that a restart cannot finish (architecture.md, "How a change is
-    carried out"). Every commit and script outside it is counted per function, the saves allowed
-    for good excepted (`SAVES_ALLOWED`), and today's listed under the design pass that moves its
-    flow onto the queue; a pass with none has no heading."""
+    stop leaves nothing half-done that a restart cannot finish [ARC-CHG-001]. Every commit and
+    script outside it is counted per function, the saves allowed for good excepted
+    (`SAVES_ALLOWED`), and today's listed under the design pass that moves its flow onto the
+    queue; a pass with none has no heading."""
     _check(
-        "nothing writes to the database outside a queued change",
+        "nothing writes to the database outside a queued change [ARC-CHG-001]",
         _saves_outside_a_change(),
         KNOWN_SAVES_OUTSIDE_A_CHANGE,
     )
@@ -2234,12 +2225,12 @@ def _connection_settings_among(nodes) -> Counter[tuple[str, str]]:
 
 def test_a_lent_connection_carries_only_what_the_database_code_sets():
     """Nothing outside the database code leaves anything on a connection that `get_connection`
-    could lend the next caller (architecture.md, "The database"): no SQL function or authoriser,
-    no `row_factory` or `isolation_level`, no PRAGMA, ATTACH or temporary table. A conversation's
-    save confines its connection through the database code's `never_lend`, which closes it rather
-    than lend it again."""
+    could lend the next caller [ARC-DAT-003]: no SQL function or authoriser, no `row_factory` or
+    `isolation_level`, no PRAGMA, ATTACH or temporary table. A conversation's save confines its
+    connection through the database code's `never_lend`, which closes it rather than lend it
+    again."""
     _check(
-        "a lent connection carries only what the database code sets on it",
+        "a lent connection carries only what the database code sets on it [ARC-DAT-003]",
         _connection_settings_among(_nodes()),
         {},
     )
@@ -2302,8 +2293,8 @@ def _module_of(path: str) -> str:
 #: The functions whose read of a core table names nothing but their module's own columns on it
 #: (`OWN_COLUMNS`) and the keys it joins on, allowed for good, each with the one table its
 #: allowance covers and why: those columns are the module's alone, to read and to set
-#: (architecture.md, "The database"). A function that reads anything else on the table is not
-#: here, and its read of any other table still counts.
+#: [ARC-DAT-010]. A function that reads anything else on the table is not here, and its read
+#: of any other table still counts.
 READS_OF_OWN_COLUMNS: dict[tuple[str, str], tuple[str, str]] = {
     ("weather/services/draw_guard.py", "weather_enabled_on"): (
         "server_configs",
@@ -2434,16 +2425,15 @@ KNOWN_READS_OUTSIDE_THE_OWNER: dict[tuple[str, str], tuple[int, str]] = {}
 
 def test_each_table_is_read_by_the_module_that_owns_it():
     """A table is read by its owner alone, core's tables included, and another module asks the
-    owner (architecture.md, "Each table is read and written by its owner alone"). A string of SQL
-    that names a table after `FROM` or `JOIN` is a read, wherever the string is built. The entry
-    point owns no table, so every read in it counts. The scan sees tables and not columns, so a
-    module's read of its own columns on a core table (`OWN_COLUMNS`) is counted as well, unless
-    its function is named for good in `READS_OF_OWN_COLUMNS`. A table spliced in at run time is a
-    read the scan cannot tell, and counts unless its function was read by hand
-    (`SPLICED_READS_READ_BY_HAND`). A breach is keyed by the reading function, and listed with the
-    issue that will fix it."""
+    owner [ARC-DAT-009]. A string of SQL that names a table after `FROM` or `JOIN` is a read,
+    wherever the string is built. The entry point owns no table, so every read in it counts. The
+    scan sees tables and not columns, so a module's read of its own columns on a core table
+    (`OWN_COLUMNS`) is counted as well, unless its function is named for good in
+    `READS_OF_OWN_COLUMNS`. A table spliced in at run time is a read the scan cannot tell, and
+    counts unless its function was read by hand (`SPLICED_READS_READ_BY_HAND`). A breach is keyed
+    by the reading function, and listed with the issue that will fix it."""
     _check(
-        "each table is read by the module that owns it",
+        "each table is read by the module that owns it [ARC-DAT-009]",
         _reads_outside_the_owner(),
         KNOWN_READS_OUTSIDE_THE_OWNER,
     )
@@ -2495,11 +2485,12 @@ KNOWN_OWN_COLUMNS_OUTSIDE_THE_OWNER: dict[tuple[str, str], tuple[int, str]] = {
 
 def test_a_module_s_own_column_is_read_and_set_by_that_module_alone():
     """A module's own column on a core table is that module's alone, to read and to set
-    (architecture.md, "The database"): the table check sees tables, not columns, so this one
-    counts each such column another module's file names in a string, in SQL or as a row's key,
-    or as an attribute it reads or sets. A breach is keyed by the naming function, and listed with the issue that will fix it."""
+    [ARC-DAT-010]: the table check sees tables, not columns, so this one counts each such column
+    another module's file names in a string, in SQL or as a row's key, or as an attribute it reads
+    or sets. A breach is keyed by the naming function, and listed with the issue that will fix
+    it."""
     _check(
-        "a module's own column is read and set by that module alone",
+        "a module's own column is read and set by that module alone [ARC-DAT-010]",
         _own_columns_outside_the_owner_among(_nodes()),
         KNOWN_OWN_COLUMNS_OUTSIDE_THE_OWNER,
     )
@@ -2697,7 +2688,7 @@ def test_a_listed_read_that_is_gone_fails_the_read_check():
 
     with pytest.raises(AssertionError, match="Breaches fixed but still listed"):
         _check(
-            "each table is read by the module that owns it",
+            "each table is read by the module that owns it [ARC-DAT-009]",
             _reads_outside_the_owner_among(nodes),
             {(path, "handler"): (1, PASS["core"])},
         )
@@ -2706,9 +2697,8 @@ def test_a_listed_read_that_is_gone_fails_the_read_check():
 # ── 15. Core reads no module's service on the bot ───────────────────────────────────────────
 
 
-#: Core and the two layers below the modules (architecture.md, "How the code is laid out"): none of
-#: them reaches a module but through the hooks it subscribes, so none reads a module's service on
-#: the bot.
+#: Core and the two layers below the modules [ARC-LAY-002]: none of them reaches a module but
+#: through the hooks it subscribes, so none reads a module's service on the bot.
 BELOW_THE_MODULES = frozenset({"core", "framework", "utils"})
 
 
@@ -2756,20 +2746,20 @@ KNOWN_MODULE_LOOKUPS_IN_CORE: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_core_reads_no_module_s_service_on_the_bot():
-    """Core reaches a module only through the hooks the module subscribes (architecture.md, "Core
-    reaches a module only through hooks"), and the framework and `utils` reach one no more than core
-    does, so no file of theirs or of core reads on the bot an attribute that
-    `LeagueBot` types from a module's package: ``bot.X``, ``self.bot.X``, ``interaction.client.X``,
-    ``bot_of(…).X``, ``getattr(bot, "X")``, or either through a local bound to the bot. A breach is
-    keyed by the reading function, and listed with the issue that will fix it."""
+    """Core reaches a module only through the hooks the module subscribes [ARC-MOD-003], and the
+    framework and `utils` reach one no more than core does, so no file of theirs or of core reads on
+    the bot an attribute that `LeagueBot` types from a module's package: ``bot.X``, ``self.bot.X``,
+    ``interaction.client.X``, ``bot_of(…).X``, ``getattr(bot, "X")``, or either through a local
+    bound to the bot. A breach is keyed by the reading function, and listed with the issue that will
+    fix it."""
     _check(
-        "core reads no module's service on the bot",
+        "core reads no module's service on the bot [ARC-MOD-001]",
         _module_lookups_in_core_among(_nodes(), _module_attributes_of_the_bot()),
         KNOWN_MODULE_LOOKUPS_IN_CORE,
     )
 
 
-#: The two layers below core (architecture.md, "How the code is laid out").
+#: The two layers below core [ARC-LAY-002].
 BELOW_CORE = frozenset({"framework", "utils"})
 
 
@@ -2792,13 +2782,13 @@ def _core_attributes_of_the_bot() -> frozenset[str]:
 
 
 def test_the_framework_reads_no_service_of_core_s_on_the_bot():
-    """The framework asks and core answers (architecture.md, "How the code is laid out"): what the
-    machinery needs of the league it learns through a protocol of its own, which core's settings
-    service fulfils and the builder hands over, never by reading one of core's services on the bot,
-    which no import contract can see. Nor does `utils`, which knows nothing of the bot. Read as the
-    module check reads a lookup in core (`_module_lookups_in_core_among`)."""
+    """The framework asks and core answers [ARC-LAY-007]: what the machinery needs of the league it
+    learns through a protocol of its own, which core's settings service fulfils and the builder
+    hands over, never by reading one of core's services on the bot, which no import contract can
+    see. Nor does `utils`, which knows nothing of the bot. Read as the module check reads a lookup
+    in core (`_module_lookups_in_core_among`)."""
     _check(
-        "the framework reads no service of core's on the bot",
+        "the framework reads no service of core's on the bot [ARC-LAY-007]",
         _module_lookups_in_core_among(_nodes(), _core_attributes_of_the_bot(), BELOW_CORE),
         {},
     )
@@ -2873,7 +2863,7 @@ def test_a_listed_module_lookup_in_core_that_is_gone_fails_the_check():
 
     with pytest.raises(AssertionError, match="Breaches fixed but still listed"):
         _check(
-            "core reads no module's service on the bot",
+            "core reads no module's service on the bot [ARC-MOD-001]",
             _module_lookups_in_core_among(nodes, frozenset({"wizard_service"})),
             {(path, "handler"): (1, PASS["core"])},
         )
@@ -2946,23 +2936,22 @@ KNOWN_WALL_CLOCK_READS: dict[tuple[str, str], tuple[int, str]] = {}
 
 def test_no_statement_reads_sqlites_clock():
     """A stored time is written from the `now` handed in, never by SQLite's `datetime('now')`
-    (architecture.md, "The time is always passed in"): no string of SQL anywhere in the package
-    names `datetime('now')`, `date('now')`, `CURRENT_TIMESTAMP` and the like. A breach is keyed by
-    the function holding the statement, and listed with the issue that will fix it. That no column
-    of the schema defaults to the clock is checked against the schema the migrations build, in
+    [ARC-TIM-029]: no string of SQL anywhere in the package names `datetime('now')`,
+    `date('now')`, `CURRENT_TIMESTAMP` and the like. A breach is keyed by the function holding the
+    statement, and listed with the issue that will fix it. That no column of the schema defaults
+    to the clock is checked against the schema the migrations build, in
     `tests/core/test_schema_rules.py`."""
     _check(
-        "no statement reads SQLite's clock", _sql_clock_reads_among(_nodes()), KNOWN_SQL_CLOCK_READS
+        "no statement reads SQLite's clock [ARC-TIM-029]", _sql_clock_reads_among(_nodes()), KNOWN_SQL_CLOCK_READS
     )
 
 
 def test_no_service_reads_the_wall_clock():
-    """A service takes a `now` argument rather than reading the clock (architecture.md, "The time
-    is always passed in"): `datetime.now`, `datetime.utcnow`, `date.today` and `time.time` are not
-    read in a `services` file of any module, except the change queue's own default clock
-    (`WALL_CLOCK_ALLOWED`). A breach is keyed by the reading function, and listed with the issue
-    that will fix it."""
-    _check("no service reads the wall clock", _wall_clock_reads_among(_nodes()), KNOWN_WALL_CLOCK_READS)
+    """A service takes a `now` argument rather than reading the clock [ARC-TIM-027]:
+    `datetime.now`, `datetime.utcnow`, `date.today` and `time.time` are not read in a `services`
+    file of any module, except the change queue's own default clock (`WALL_CLOCK_ALLOWED`). A
+    breach is keyed by the reading function, and listed with the issue that will fix it."""
+    _check("no service reads the wall clock [ARC-TIM-027]", _wall_clock_reads_among(_nodes()), KNOWN_WALL_CLOCK_READS)
 
 
 def test_every_clock_allowed_for_good_still_exists():
@@ -3027,7 +3016,7 @@ def test_a_listed_clock_read_that_is_gone_fails_the_clock_checks():
 
     with pytest.raises(AssertionError, match="Breaches fixed but still listed"):
         _check(
-            "no service reads the wall clock",
+            "no service reads the wall clock [ARC-TIM-027]",
             _wall_clock_reads_among(nodes),
             {(path, "handler"): (1, PASS["core"])},
         )
@@ -3038,9 +3027,9 @@ def test_a_listed_clock_read_that_is_gone_fails_the_clock_checks():
 #: The functions whose catch-all is one of the six places and is not recognised by its shape, for
 #: good, and why: the failure paths of place 1, the stated exceptions, place 3's guards around
 #: reporting and writing a log line, and the handlers of the fifth and sixth places, work a
-#: specification gives a fallback for and a graphic's drawing riding on a post (architecture.md, "A
-#: catch-all error handler"). A handler that re-raises, that calls `report_failure`, or that sits
-#: directly in the body of a loop needs no entry.
+#: specification gives a fallback for and a graphic's drawing riding on a post [ARC-ERR-014]. A
+#: handler that re-raises, that calls `report_failure`, or that sits directly in the body of a loop
+#: needs no entry.
 CATCH_ALLS_ALLOWED = {
     ("framework/services/queue/change_queue.py", "ChangeQueue._work_lane"):
         "the lane's worker, a failure path: the error goes to the host's log and the worker pauses",
@@ -3290,17 +3279,16 @@ KNOWN_CATCH_ALLS_OUTSIDE_THE_PLACES: dict[tuple[str, str], tuple[int, str]] = {
 
 
 def test_a_catch_all_handler_sits_in_one_of_the_six_places():
-    """A catch-all handler (`except Exception`) is allowed in six places only (architecture.md,
-    "A catch-all error handler"): on a failure path, where `report_failure` is called; around a
-    list worked item by item, where it sits directly in the loop's body; around reporting a failure;
-    around a clean-up that raises the error again; around work a specification gives a fallback
-    for; and around the drawing of a graphic riding on a post, which falls back to text. The shape
-    tells the first, second and fourth; the failure paths of place 1 the shape does not tell, the
-    stated exceptions, place 3's guards around reporting and writing a log line, and the fifth and
-    sixth places' handlers are named for good in `CATCH_ALLS_ALLOWED`. Any other is a breach,
-    listed with the issue that will fix it."""
+    """A catch-all handler (`except Exception`) is allowed in six places only [ARC-ERR-014]: on a
+    failure path, where `report_failure` is called; around a list worked item by item, where it sits
+    directly in the loop's body; around reporting a failure; around a clean-up that raises the error
+    again; around work a specification gives a fallback for; and around the drawing of a graphic
+    riding on a post, which falls back to text. The shape tells the first, second and fourth; the
+    failure paths of place 1 the shape does not tell, the stated exceptions, place 3's guards around
+    reporting and writing a log line, and the fifth and sixth places' handlers are named for good in
+    `CATCH_ALLS_ALLOWED`. Any other is a breach, listed with the issue that will fix it."""
     _check(
-        "a catch-all sits in one of the six places",
+        "a catch-all sits in one of the six places [ARC-ERR-014]",
         _catch_alls_outside_the_places_among(_nodes()),
         KNOWN_CATCH_ALLS_OUTSIDE_THE_PLACES,
     )
@@ -3413,7 +3401,7 @@ def test_a_listed_catch_all_that_is_gone_fails_the_check():
 
     with pytest.raises(AssertionError, match="Breaches fixed but still listed"):
         _check(
-            "a catch-all sits in one of the six places",
+            "a catch-all sits in one of the six places [ARC-ERR-014]",
             _catch_alls_outside_the_places_among(nodes),
             {(path, "handler"): (1, PASS["core"])},
         )
@@ -3422,7 +3410,7 @@ def test_a_listed_catch_all_that_is_gone_fails_the_check():
 # ── 18. A hook one module joins is signed up in that module's wiring ────────────────────────
 
 #: The entry point: it makes every hook, and signs up in their order the modules of each hook that
-#: several join (architecture.md, "How the code is laid out").
+#: several join [ARC-LAY-018].
 ENTRY_POINT = "__main__.py"
 
 
@@ -3507,7 +3495,7 @@ def _modules_of_the_bot_s_attributes() -> dict[str, str]:
 def test_the_entry_point_signs_up_no_hook_one_module_joins():
     """A hook one module joins is signed up in that module's wiring (`<module>/wiring.py`); the
     entry point signs up only the hooks several modules join, each in the order its subscribers
-    are called (architecture.md, "How the code is laid out")."""
+    are called [ARC-LAY-019]."""
     joined = _sign_ups_among(_nodes(), _modules_of_the_bot_s_attributes())
 
     assert sorted(hook for hook, modules in joined.items() if len(modules) == 1) == []
@@ -3663,11 +3651,11 @@ def _timer_kinds_in_core_among(sources) -> Counter[tuple[str, str]]:
 
 def test_core_names_no_kind_of_a_round_s_timer():
     """Each module hands core the leads it wants set for a round, each with the kind its timer is
-    stored under, and core arms them under its own naming (architecture.md, "Timed work and
-    restarts"), so no file of core names a kind of a round's timer: neither weather's phases and
-    clean-up nor attendance's check-in timers nor results' submission, whether to arm one, to cancel
-    by it, to place its moment or to map test mode's phases."""
-    _check("core names no kind of a round's timer", _timer_kinds_in_core_among(_sources()), {})
+    stored under, and core arms them under its own naming [ARC-TIM-008, ARC-TIM-010], so no file of
+    core names a kind of a round's timer: neither weather's phases and clean-up nor attendance's
+    check-in timers nor results' submission, whether to arm one, to cancel by it, to place its
+    moment or to map test mode's phases."""
+    _check("core names no kind of a round's timer [ARC-TIM-010]", _timer_kinds_in_core_among(_sources()), {})
 
 
 @pytest.mark.parametrize(

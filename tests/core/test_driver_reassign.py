@@ -1009,17 +1009,17 @@ async def test_a_role_discord_refuses_in_a_reassign_is_reported_and_the_queue_go
     tmp_path, monkeypatch,
 ):
     """The reassign is saved before the roles move, and a role Discord refuses ends its own step
-    rather than stopping the lane (architecture.md, "A job that fails stops its lane"). The season
-    is in Placements; Victor (106) and Kevin (105) are Unassigned, holding the driver role. The
-    league manager runs `/driver reassign` of Victor onto 9001, then of Kevin onto 9003, before
-    the queue runs; Discord refuses to take any role from 106 (403 Missing Permissions). The queue
-    runs both. Victor's reassign stands: 9001 is his current account and is given the driver
-    role, which 106 still holds. His reply is today's, then "⚠️ Done, but on Discord:" and a
-    bullet, "the role <@&820> could not be taken from <@106>: Discord refused or failed a request
-    from the bot"; his success line carries a "not done:" line in the same words, its mentions in
-    code. The lane is not stopped, and Kevin's reassign, asked after, goes through, his roles moved
-    and his reply today's alone. Takes the place of `test_driver_cog.py`'s mocked "roles Discord
-    would not move are reported and the reassign stands"."""
+    rather than stopping the lane [ARC-CHG-026]. The season is in Placements; Victor (106) and
+    Kevin (105) are Unassigned, holding the driver role. The league manager runs `/driver reassign`
+    of Victor onto 9001, then of Kevin onto 9003, before the queue runs; Discord refuses to take
+    any role from 106 (403 Missing Permissions). The queue runs both. Victor's reassign stands:
+    9001 is his current account and is given the driver role, which 106 still holds. His reply is
+    today's, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&820> could not be taken
+    from <@106>: Discord refused or failed a request from the bot"; his success line carries a "not
+    done:" line in the same words, its mentions in code. The lane is not stopped, and Kevin's
+    reassign, asked after, goes through, his roles moved and his reply today's alone. Takes the
+    place of `test_driver_cog.py`'s mocked "roles Discord would not move are reported and the
+    reassign stands"."""
     import discord
 
     from tests.core.test_driver_move import _as_logged

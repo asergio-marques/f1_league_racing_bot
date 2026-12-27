@@ -1,8 +1,7 @@
 """Results' reader of who raced a round, read on a connection the caller holds.
 
 Attendance scores a round from who raced it, and asks results through
-`profiles_with_a_result_in_round_on` in place of its own join of results' tables (architecture.md,
-"The database").
+`profiles_with_a_result_in_round_on` in place of its own join of results' tables [ARC-DAT-009].
 """
 from __future__ import annotations
 

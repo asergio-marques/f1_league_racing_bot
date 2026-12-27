@@ -1,5 +1,4 @@
-"""Every kind of delete, against a database holding a row in every table (architecture.md, "The
-database").
+"""Every kind of delete, against a database holding a row in every table [ARC-DAT-019].
 
 A season, division, round or driver deleted takes everything that refers to it, and nothing else;
 a driver merged into another leaves nothing naming the driver absorbed, the driver kept holding
@@ -318,7 +317,7 @@ _TABLE_OF = {
 #: is a row of its own, keyed by the round, and goes with it, as is each of its sessions' results
 #: posting, keyed by the round and the session, and a division's opening and final
 #: classifications' postings, keyed by the division, go with the division and its season
-#: (architecture.md, "Posting to Discord").
+#: [ARC-PST-008].
 _MUST_GO = {
     "round": {"round_standings_posts", "session_results_posts"},
     "division": {"classification_posts"},

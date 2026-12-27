@@ -16,12 +16,12 @@ gate reads the same scope, from `.coveragerc`; the filter here is now belt and b
 than the only thing keeping the suite out of the figure.
 
 **The module is the folder.** The bot is one package, `leaguebot`, with a folder for core and
-one for each module (`docs/design/architecture.md`, "How the code is laid out"), so a file under
-`src/leaguebot/results/` is the results module's, and so on. The package's own top-level files,
-the entry point `__main__.py` and its `__init__.py`, sit above core and the modules and are
-counted with core. A new module needs nothing here: its folder is its bucket.
-Anything under `src/` outside the package lands in `UNASSIGNED` and is printed, rather than being
-swept into `core` where it would quietly distort that module's figure.
+one for each module [ARC-LAY-012], so a file under `src/leaguebot/results/` is the results
+module's, and so on. The package's own top-level files, the entry point `__main__.py` and its
+`__init__.py`, sit above core and the modules and are counted with core. A new module needs
+nothing here: its folder is its bucket. Anything under `src/` outside the package lands in
+`UNASSIGNED` and is printed, rather than being swept into `core` where it would quietly distort
+that module's figure.
 
 **It gates, as well as reporting** (decided 2026-09-16, reversing "reported, never gated").
 `--fail-under N` prints the table and then exits non-zero naming every bucket below *N*. The

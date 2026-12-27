@@ -53,7 +53,7 @@ its start-up at all. A guild missing from the cache is ordinary on a large bot a
 channel is ordinary on any, and neither is a failure. A round whose recovery does fail is recorded
 and the others carried on with; once all are done the recovery raises one error of results' own
 naming each round that failed, which the start-up sweep reports to the log channel in one line
-(architecture.md, "The sweep is core's own steps, then each enabled module's turn").
+[ARC-TIM-022].
 """
 from __future__ import annotations
 

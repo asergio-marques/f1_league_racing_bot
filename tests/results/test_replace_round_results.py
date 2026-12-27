@@ -196,7 +196,7 @@ async def test_a_resubmission_leaves_where_each_table_stands_untouched(tmp_path)
     all in results channel 700. Its results are replaced by a resubmission's qualifying and race:
     the sessions are the new ones, and the record of where each table stands is exactly as it was,
     in every column, so that nothing has to copy it across and a column added to it later cannot
-    be missed (architecture.md, "Every post keeps three things")."""
+    be missed [ARC-PST-008]."""
     db_path = await _make_db(tmp_path, name="replace_posts")
     await _add_a_sprint_race(db_path)
     async with get_connection(db_path) as db:

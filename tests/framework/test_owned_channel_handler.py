@@ -3,7 +3,7 @@
 A bot-owned channel is one the bot creates for a piece of work and deletes when the work is done,
 a round's results submission channel among them. The handler posts in it, saying whom the post may
 notify and giving back the message's id, and deletes the channel whole; whatever Discord raises
-reaches the caller unchanged (`docs/design/architecture.md`, "Posting to Discord").
+reaches the caller unchanged [ARC-PST-001, ARC-PST-002].
 """
 from __future__ import annotations
 

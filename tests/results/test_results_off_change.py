@@ -1029,7 +1029,7 @@ async def test_turning_results_off_removes_the_amendment_sweep(tmp_path):
     armed on the bot's scheduler, as turning results on and each start of the bot arm it. The
     league manager confirms `/module disable results` and the queue carries it out: the switch-off
     is done, and the scheduler holds no amendment sweep, as turning results on had set up
-    (architecture.md, "Each module turns itself on and off")."""
+    [ARC-MOD-026]."""
     from leaguebot.framework.services.jobs.scheduler import SchedulerService
     from leaguebot.results.services.round_amendment.amendment_writes import (
         AMENDMENT_SWEEP_JOB_ID,

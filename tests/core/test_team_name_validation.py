@@ -444,10 +444,10 @@ async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
 
 @pytest.mark.asyncio
 async def test_a_team_name_check_that_cannot_read_the_teams_stands_aside(tmp_path, caplog):
-    """A stated exception (architecture.md, "A catch-all error handler"): the check only keeps
-    a team's names from breaking the naming rules, so where the teams cannot be read it finds
-    nothing wrong, and the review and the approval carry on with the names unchecked. The fault
-    goes to the host's log and nowhere else."""
+    """A stated exception [ARC-ERR-021]: the check only keeps a team's names from breaking the
+    naming rules, so where the teams cannot be read it finds nothing wrong, and the review and
+    the approval carry on with the names unchecked. The fault goes to the host's log and
+    nowhere else."""
     from leaguebot.core.services.seasons import approval_checks
 
     unreadable = TeamService(str(tmp_path))  # a directory, which no connection can open

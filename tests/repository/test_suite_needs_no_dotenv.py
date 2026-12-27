@@ -1,12 +1,12 @@
 """Importing the entry point needs no `.env` and no token.
 
 `src/leaguebot/__main__.py` reads its settings once, in `main`, after `load_dotenv()`
-(architecture.md, "Start-up runs once, in one function", step 1); importing the module, to reach one
-of its recovery sweeps or its builder, reads neither. A development host has a gitignored `.env`
-that would hide a read at import, and a CI runner has none, so a test file importing the entry point
-at module level would then fail at collection and abort the whole run on both jobs. This imports it
-in a fresh interpreter with no token in the environment, `.env` loading refused, and no conftest
-run first — which is what a runner looks like, and what a local run can never show.
+[ARC-TIM-018]; importing the module, to reach one of its recovery sweeps or its builder, reads
+neither. A development host has a gitignored `.env` that would hide a read at import, and a CI
+runner has none, so a test file importing the entry point at module level would then fail at
+collection and abort the whole run on both jobs. This imports it in a fresh interpreter with no
+token in the environment, `.env` loading refused, and no conftest run first — which is what a runner
+looks like, and what a local run can never show.
 """
 from __future__ import annotations
 

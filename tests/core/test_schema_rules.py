@@ -163,9 +163,9 @@ async def test_every_table_the_baseline_creates_is_named_in_src(db_path):
 
 async def test_no_module_table_cascades_from_a_core_table(db_path):
     """A module deletes its own rows when core deletes a season, division or round, on the hook
-    core calls (architecture.md, "The database"): a key from a module's table to a core table
-    takes no action of its own, neither deleting the module's row nor setting its column to NULL.
-    A cascade stays within one owner's tables. Each breach is named as ``table.column -> table``.
+    core calls [ARC-DAT-020]: a key from a module's table to a core table takes no action of its
+    own, neither deleting the module's row nor setting its column to NULL. A cascade stays within
+    one owner's tables. Each breach is named as ``table.column -> table``.
     """
     db = sqlite3.connect(db_path)
     try:
@@ -585,9 +585,9 @@ async def test_a_change_s_steps_go_with_it(db_path):
 # ── Which module owns each table, and the clock in the schema ─────────────────
 #
 # These read the schema `run_migrations` builds, never a migration file's text, so a table or a
-# column a later migration adds, renames or drops is seen as it stands (architecture.md, "The
-# database"). The maps they hold the schema to are the rules file's, which reads source and
-# imports no bot code.
+# column a later migration adds, renames or drops is seen as it stands [ARC-DAT-023]. The
+# maps they hold the schema to are the rules file's, which reads source and imports no bot
+# code.
 
 
 def _built_tables(db: sqlite3.Connection) -> list[str]:
@@ -647,8 +647,7 @@ async def test_every_module_column_is_in_the_schema(db_path):
 
 # Each column keeping the id (or ids) of a message the bot posted, keyed by ``(table, column)``,
 # and the column beside it keeping the channel that message was posted in, so that a channel the
-# league moves afterwards never sends its edit or delete to the wrong one (architecture.md, "Every
-# post keeps three things").
+# league moves afterwards never sends its edit or delete to the wrong one [ARC-PST-007].
 POSTED_IN = {
     ("appeal_records", "announcement_message_id"): "announcement_channel_id",
     ("appeal_records", "announcement_message_ids"): "announcement_channel_id",
@@ -734,10 +733,10 @@ async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_pat
 
 
 async def test_no_column_defaults_to_sqlites_clock(db_path):
-    """A stored time is written from the `now` handed in (architecture.md, "The time is always
-    passed in"), and a column defaulting to SQLite's clock stamps one as `datetime('now')` in a
-    statement does. A breach is keyed by ``("schema", "table.column")`` and listed in the rules
-    file's `KNOWN_CLOCK_DEFAULTS` with the issue that will fix it."""
+    """A stored time is written from the `now` handed in [ARC-TIM-029], and a column defaulting
+    to SQLite's clock stamps one as `datetime('now')` in a statement does. A breach is keyed by
+    ``("schema", "table.column")`` and listed in the rules file's `KNOWN_CLOCK_DEFAULTS` with
+    the issue that will fix it."""
     db = sqlite3.connect(db_path)
     try:
         found = Counter(("schema", column) for column in _clock_defaults(db))

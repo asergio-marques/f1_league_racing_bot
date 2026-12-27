@@ -1940,8 +1940,7 @@ async def test_a_withdrawal_disarms_the_signup_s_24_hours_and_writes_one_withdra
 async def test_a_signup_s_end_looks_the_driver_up_before_its_save_not_in_it(tmp_path, monkeypatch):
     """Kevin presses Cancel Signup and the queue runs. The driver is named by a job of his own
     (`name_driver`) before `end`, with the queue's write lock not held, so the save that ends the
-    signup waits on no second connection (architecture.md, "The database"); the line it writes
-    still names him."""
+    signup waits on no second connection [ARC-DAT-006]; the line it writes still names him."""
     from leaguebot.signup.services import wizard_changes
 
     league = await _mid_signup(tmp_path)

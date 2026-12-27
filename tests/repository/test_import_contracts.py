@@ -49,16 +49,16 @@ def test_the_import_contracts_hold(capsys):
 
 PACKAGE = CONTRACTS.parent / "src" / "leaguebot"
 
-#: The kinds of code a module's folder holds, each in a folder of its own (architecture.md, "How
-#: the code is laid out"). The contracts name code by these folders.
+#: The kinds of code a module's folder holds, each in a folder of its own [ARC-LAY-012]. The
+#: contracts name code by these folders.
 KINDS = frozenset({"cogs", "services", "models", "utils"})
 #: The layers below core and the modules: `utils`, which imports nothing of the bot, and the
-#: framework, which imports nothing of core or of any module (architecture.md, "How the code is laid
-#: out"). Neither is a module: neither has a switch or a wiring.
+#: framework, which imports nothing of core or of any module [ARC-LAY-002]. Neither is a module:
+#: neither has a switch or a wiring.
 LAYERS = frozenset({"utils", "framework"})
 #: A module's part of the builder, one file beside its kind folders and under the entry point's
-#: rules, imported by the entry point alone (architecture.md, "How the code is laid out"). Core has
-#: none: its part is the builder's own.
+#: rules, imported by the entry point alone [ARC-LAY-019, ARC-LAY-020]. Core has none: its part is
+#: the builder's own.
 WIRING = "wiring.py"
 #: The contract that keeps every module's wiring to the entry point.
 WIRING_CONTRACT = "nothing-imports-a-module-s-wiring-but-the-entry-point"
@@ -87,7 +87,7 @@ def _modules() -> set[str]:
 
 
 #: The name of a module's own contract, which states the modules it may use: its row of the
-#: dependency table (architecture.md, "How modules and core fit together").
+#: dependency table [ARC-MOD-002].
 _MODULE_CONTRACT = re.compile(
     r"(?P<module>[a-z]+)-uses-no-other-module(?:-but-(?P<allowed>[a-z-]+))?"
 )
@@ -134,9 +134,8 @@ def test_every_module_is_under_the_rules_between_modules():
 )
 def test_the_layers_below_core_use_no_league_rule(contract, layer, also_forbidden):
     """Each layer's contract forbids exactly core, every module and the entry point, and for `utils`
-    the framework too (architecture.md, "How the code is laid out"). The modules are named by hand,
-    so a module added to the package and left out of a layer's contract would be one the layer could
-    import: it is found here."""
+    the framework too [ARC-LAY-002]. The modules are named by hand, so a module added to the package
+    and left out of a layer's contract would be one the layer could import: it is found here."""
     assert _named(contract, "source_modules") == {layer}
     assert _named(contract, "forbidden_modules") == (
         _modules() | {"core", "__main__"} | also_forbidden
@@ -233,9 +232,8 @@ CORE_SERVICES_LOOSE = frozenset({"__init__.py"})
 def test_core_s_services_sit_in_topic_folders_plumbing_apart_from_league_rules():
     """Core's services are grouped by topic into packages, each a league rule's, so that a later
     review of what core holds can move a whole folder rather than sort its files again
-    (architecture.md, "How the code is laid out"). Core holds no plumbing: every file of core's
-    services is in one of the named folders but the package's own, and every named folder is
-    there."""
+    [ARC-LAY-013]. Core holds no plumbing: every file of core's services is in one of the named
+    folders but the package's own, and every named folder is there."""
     services = PACKAGE / "core" / "services"
     loose = sorted(path.name for path in services.glob("*.py") if path.name not in CORE_SERVICES_LOOSE)
     folders = {path.name for path in services.iterdir() if (path / "__init__.py").is_file()}
@@ -244,16 +242,14 @@ def test_core_s_services_sit_in_topic_folders_plumbing_apart_from_league_rules()
     assert folders == CORE_LEAGUE_RULE_FOLDERS
 
 
-#: The framework's services, by topic (architecture.md, "How the code is laid out"): the change
-#: queue, posting to Discord, the modules' switches, and the scheduler's timers with the start-up
-#: sweep.
+#: The framework's services, by topic [ARC-LAY-013]: the change queue, posting to Discord, the
+#: modules' switches, and the scheduler's timers with the start-up sweep.
 FRAMEWORK_SERVICE_FOLDERS = frozenset({"queue", "posting", "switches", "jobs"})
 
 
 def test_the_framework_s_services_sit_in_its_topic_folders():
     """The framework's services are grouped by topic into packages as core's are, with none loose
-    (architecture.md, "How the code is laid out"). Every named folder is there, none other is, and
-    no file sits outside them."""
+    [ARC-LAY-013]. Every named folder is there, none other is, and no file sits outside them."""
     services = PACKAGE / "framework" / "services"
     loose = sorted(path.name for path in services.glob("*.py") if path.name != "__init__.py")
     folders = {path.name for path in services.iterdir() if (path / "__init__.py").is_file()}
@@ -265,8 +261,8 @@ def test_the_framework_s_services_sit_in_its_topic_folders():
 def test_the_bot_s_type_names_the_services_for_the_type_checker_only():
     """The one permanent exception in `.importlinter` lets the bot's type import every service,
     the modules' among them, because it does so under `TYPE_CHECKING` and nothing runs because of
-    it (architecture.md, "How the code is laid out"). Imported at run time, core would load the
-    modules' code the moment anything imports the bot's type."""
+    it [ARC-LAY-005]. Imported at run time, core would load the modules' code the moment
+    anything imports the bot's type."""
     tree = ast.parse((PACKAGE / "framework" / "utils" / "league_bot.py").read_text(encoding="utf-8"))
     guarded = {
         id(inner)

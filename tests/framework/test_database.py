@@ -185,9 +185,9 @@ _FAILS = "INSERT INTO s4_nowhere (id) VALUES (1);"
 async def test_a_migration_failing_part_way_leaves_nothing_and_no_record(
     tmp_path, monkeypatch, failing
 ) -> None:
-    """A migration file is applied whole or not at all (architecture.md, "A database update is
-    applied whole, or not at all"): a file failing at any statement leaves none of its tables and
-    no record of itself, so the file corrected applies cleanly on the next start."""
+    """A migration file is applied whole or not at all [ARC-DAT-022]: a file failing at any
+    statement leaves none of its tables and no record of itself, so the file corrected applies
+    cleanly on the next start."""
     broken = list(_TWO_TABLES)
     broken[failing] = _FAILS
     db_path = await _migrated_with(tmp_path, monkeypatch, {"002_s4.sql": "\n".join(broken)})

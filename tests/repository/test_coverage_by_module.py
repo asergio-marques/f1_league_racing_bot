@@ -105,7 +105,7 @@ def test_files_named_for_the_wrong_module_are_placed_with_their_owner(path, expe
 
 
 def test_a_file_at_the_top_of_the_package_counts_with_core():
-    """The entry point sits above core and the modules (architecture.md), and is measured with
+    """The entry point sits above core and the modules [ARC-LAY-015], and is measured with
     core, as `bot.py` was before the package."""
     assert cbm.classify("src/leaguebot/__main__.py") == "core"
     assert cbm.classify("src/leaguebot/__init__.py") == "core"
@@ -369,9 +369,9 @@ def test_main_survives_a_report_with_no_production_code(tmp_path, capsys):
 
 def test_every_file_of_the_bot_is_in_a_module_that_exists():
     """The five modules plus core, as `core_specification.md` names them, and the two layers below
-    them, `utils` and the framework (architecture.md, "How the code is laid out"), each measured
-    against the floor as a unit of its own, and nothing else: a file in a folder of the package that
-    is none of them has been put in the wrong place."""
+    them, `utils` and the framework [ARC-LAY-002], each measured against the floor as a unit of its
+    own, and nothing else: a file in a folder of the package that is none of them has been put in
+    the wrong place."""
     modules = {
         cbm.classify(path.relative_to(ROOT).as_posix())
         for path in sorted((ROOT / "src").rglob("*.py"))

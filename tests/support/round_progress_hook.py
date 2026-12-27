@@ -2,9 +2,9 @@
 test of how the builder signs the modules up to it.
 
 Core reads the season's rounds and lays out its divisions and rounds, and asks each module for its
-own progress of each round through the hook core declares for it (architecture.md, "How modules
-and core fit together"): `round_progress_read`. The hook made here is the builder's own, made by
-its `_sign_up_to_round_progress_read`, so that the modules' parts are the bot's and not a copy.
+own progress of each round through the hook core declares for it [ARC-MOD-003]:
+`round_progress_read`. The hook made here is the builder's own, made by its
+`_sign_up_to_round_progress_read`, so that the modules' parts are the bot's and not a copy.
 """
 from __future__ import annotations
 

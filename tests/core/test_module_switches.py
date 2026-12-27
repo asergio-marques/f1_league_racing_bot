@@ -1,11 +1,11 @@
 """The modules' switches as plain data: the dependency table, and the kinds of the changes that
 turn a module on and off.
 
-`docs/design/architecture.md`, "How modules and core fit together", writes the dependency table
-once, in `core/models/`, to be read wherever it matters: by `/module enable`'s refusal of a module
-whose need is off, and by `/module disable`'s cascade and its warning. It starts with one entry,
-attendance needing results. The image module is never an entry, since every module may call it.
-A switch is the module's own change, `module.on:<name>` or `module.off:<name>`.
+The dependency table is written once [ARC-MOD-002], in `core/models/`, to be read wherever it
+matters: by `/module enable`'s refusal of a module whose need is off, and by `/module disable`'s
+cascade and its warning. It starts with one entry, attendance needing results. The image module is
+never an entry, since every module may call it. A switch is the module's own change,
+`module.on:<name>` or `module.off:<name>`.
 
 The command's reading of the table is pinned beside the command's own tests:
 `test_module_enable_disable.py` for the refusal, `test_results_disable_cascade.py` for the

@@ -1,5 +1,5 @@
-"""Core's hook: a list of subscribers, called in the order they signed up (architecture.md, "A hook
-core declares is a list of subscribers").
+"""Core's hook: a list of subscribers, called in the order they signed up (architecture.md,
+"Hooks").
 
 A hook is an object the builder makes, signs each module up to and hands to whoever calls it, never
 a module-level registry, so no test's subscribers outlive the test. `Hook` takes plain subscribers

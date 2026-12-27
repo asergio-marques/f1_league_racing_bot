@@ -1,9 +1,8 @@
 """The one job runner: a timed job or background work that fails reaches the log channel (#453).
 
 A job has no member to answer, so its failure was heard of only in the host's log. `run_job`
-is the one place such work is run (architecture.md, "Errors and failures"): the traceback goes
-to the host's log, one line to the log channel through the report it is handed, and the runner
-never raises.
+is the one place such work is run [ARC-ERR-004]: the traceback goes to the host's log, one
+line to the log channel through the report it is handed, and the runner never raises.
 """
 from __future__ import annotations
 

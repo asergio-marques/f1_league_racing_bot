@@ -1,6 +1,5 @@
 """One of a module's start-up steps run through the real start-up sweep, for the tests that pin
-what the sweep reports when a recovery fails (architecture.md, "The sweep is core's own steps,
-then each enabled module's turn")."""
+what the sweep reports when a recovery fails [ARC-TIM-022]."""
 from __future__ import annotations
 
 import importlib

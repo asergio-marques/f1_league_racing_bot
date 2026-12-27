@@ -13,12 +13,12 @@
 # `allow_indirect_imports` limits a rule to direct imports, so one listed breach is not
 # reported again through every chain that passes through it.
 #
-# The code is one package in three layers (architecture.md, "How the code is laid out"): `utils`,
-# which imports nothing of the bot; the framework, which imports nothing of core or of any module;
-# and core and the modules, each with a folder of its own. The framework, core and each module
-# hold a folder per kind of code. A `*` stands for any one of those three kinds of folder, so
-# `leaguebot.*.services` is every module's services, core's and the framework's. A `**` also takes
-# the topic folders below the services (`leaguebot.core.services.seasons.x`).
+# The code is one package in three layers [ARC-LAY-002]: `utils`, which imports nothing of the
+# bot; the framework, which imports nothing of core or of any module; and core and the modules,
+# each with a folder of its own. The framework, core and each module hold a folder per kind of
+# code. A `*` stands for any one of those three kinds of folder, so `leaguebot.*.services` is
+# every module's services, core's and the framework's. A `**` also takes the topic folders below
+# the services (`leaguebot.core.services.seasons.x`).
 
 [importlinter]
 root_packages =
@@ -73,7 +73,7 @@ forbidden_modules =
 allow_indirect_imports = True
 ignore_imports =
     # Permanent: the bot's type names every service it carries, for the type checker only
-    # (under TYPE_CHECKING). Services stay typed attributes on the bot (architecture.md).
+    # (under TYPE_CHECKING). Services stay typed attributes on the bot [ARC-LAY-005].
     leaguebot.framework.utils.league_bot -> leaguebot.*.services.**
 
 [importlinter:contract:utils-imports-nothing-of-the-bot]
@@ -109,7 +109,7 @@ allow_indirect_imports = True
 ignore_imports =
     # Permanent: the bot's type names every service it carries, core's and the modules', for the
     # type checker only (under TYPE_CHECKING). Services stay typed attributes on the bot
-    # (architecture.md, "How the code is laid out").
+    # [ARC-LAY-005].
     leaguebot.framework.utils.league_bot -> leaguebot.*.services.**
 
 [importlinter:contract:core-uses-no-module]
@@ -125,10 +125,10 @@ forbidden_modules =
     leaguebot.image
 allow_indirect_imports = True
 
-# The dependency table (architecture.md, "How modules and core fit together"): attendance needs
-# results, and every module may ask the image module to draw its posts. No other module uses
-# another. The table itself lives in code, at core/models/module_dependencies.py, where turning
-# a module on or off reads it; test_import_contracts.py holds the contracts below to it.
+# The dependency table [ARC-MOD-002]: attendance needs results, and every module may ask the
+# image module to draw its posts. No other module uses another. The table itself lives in code,
+# at core/models/module_dependencies.py, where turning a module on or off reads it;
+# test_import_contracts.py holds the contracts below to it.
 
 [importlinter:contract:results-uses-no-other-module-but-image]
 name = Results uses no other module but image
@@ -176,7 +176,7 @@ allow_indirect_imports = True
 # The modules that ask image to draw reach it through the one object they are handed, which is image's
 # own and carries every picture's gate, drawing and discard, and through the models image declares for
 # what they hand it to draw. Its render, its configuration and its aspects' services are image's alone
-# (architecture.md, "How modules and core fit together").
+# [ARC-MOD-016].
 [importlinter:contract:results-attendance-and-weather-do-not-reach-image-s-services]
 name = Results, attendance and weather do not reach image's render, configuration or aspects
 type = forbidden
@@ -218,9 +218,9 @@ forbidden_modules =
     leaguebot.__main__
 
 # A module's wiring (`<module>/wiring.py`) is its part of the builder, under the entry point's rules:
-# nothing imports it but the entry point (architecture.md, "How the code is laid out"). A module's
-# kind folders and another's wiring are named as sources, as import-linter passes over an import
-# between a module and what lies within it.
+# nothing imports it but the entry point [ARC-LAY-020]. A module's kind folders and another's
+# wiring are named as sources, as import-linter passes over an import between a module and what
+# lies within it.
 [importlinter:contract:nothing-imports-a-module-s-wiring-but-the-entry-point]
 name = Nothing imports a module's wiring but the entry point
 type = forbidden

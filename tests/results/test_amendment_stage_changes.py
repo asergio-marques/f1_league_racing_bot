@@ -1907,7 +1907,7 @@ async def test_the_report_stage_offers_the_pardons_the_builder_s_hook_gives(monk
     """The amendment's change types are built with an attendance hook. When the job that puts
     round 3's report stage up runs, the review it opens is handed that same hook, so the hook
     says which of the round's pardons the stage may offer; results asks nothing of attendance's
-    switch itself (architecture.md :172-178)."""
+    switch itself [ARC-MOD-020]."""
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 

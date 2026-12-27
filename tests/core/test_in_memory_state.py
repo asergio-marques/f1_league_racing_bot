@@ -3,8 +3,8 @@
 `/bot pack` and `/bot factory-reset` change the database under a running bot. A store in
 memory that survived them would act on a league the database no longer holds, so the clear
 has to reach every one: core's own stores it clears itself, and each module's through the hook
-the builder signs the module up to (architecture.md, "A hook core declares is a list of
-subscribers"). The completeness check below is what keeps that true as stores are added.
+the builder signs the module up to [ARC-MOD-030]. The completeness check below is what
+keeps that true as stores are added.
 """
 from __future__ import annotations
 
