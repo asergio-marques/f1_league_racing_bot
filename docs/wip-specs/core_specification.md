@@ -498,6 +498,7 @@
 - [COR-PAK-005] It shall be refused while the league has a season active. The refusal shall name the season and its stage, and the one command that ends it there: abort in Configuration and Waiting; cancel in Signups and Placements; in the three ongoing states, complete once every round is finished, or cancel; and complete in Pending completion.
   - [COR-PAK-006] A season with no stage, which only a damaged database gives, is told to be ended, with no command named.
 - [COR-PAK-007] The queue shall be judged first, and the season not met until it is clear.
+- [COR-PAK-008] Both shall be judged when the command is given, again as the button is pressed, and again as the pack is carried out.
 - [COR-PAK-009] It shall be allowed while test mode is on.
 
 ### What it does
