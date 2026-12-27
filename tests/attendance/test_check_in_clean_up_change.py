@@ -33,9 +33,11 @@ from tests.support.change_queue import (
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
+    LONG_LAST_NOTICE,
     PRO,
     SeasonLeague,
     attendance_from_the_database,
+    long_check_in_posts,
     ongoing_league,
     round_id,
 )
@@ -135,30 +137,41 @@ async def test_the_day_after_takes_down_the_call_of_a_round_whose_every_session_
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.parametrize("notice", [
+    pytest.param((LAST_NOTICE,), id="one message"),
+    pytest.param(LONG_LAST_NOTICE, marks=pytest.mark.xfail(
+        strict=True, reason="#1117: a call's last notice is recorded as one message alone",
+    ), id="two messages"),
+])
 async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it_for_deletion_by_hand(
-    tmp_path,
+    tmp_path, notice,
 ):
-    """Q9: Discord refuses to delete the last notice (7002). The queue stops at its
-    `delete_message`, the notice still standing. A league admin discards that job: the queue
-    runs on, the log channel's line names message 7002 to be deleted by hand, by its link, the
-    announcement (7003) is deleted, and the round's check-in is marked over."""
+    """Q9: Discord refuses to delete the last notice, which stands in one message (7002) or in two
+    (7002 and 7012, the reserve announcement too then standing in two). The queue stops at its
+    `delete_message`, the notice still standing whole. A league admin discards that job: the queue
+    runs on, the log channel's NOT DELETED line names each message of the notice to be deleted by
+    hand, by its link, the announcement is deleted whole, and the round's check-in is marked
+    over."""
     league = await _league(tmp_path)
-    league.undeletable.add(LAST_NOTICE)
+    standing = await long_check_in_posts(league) if len(notice) > 1 else CALL_MESSAGES
+    league.undeletable.update(notice)
 
     await _ask(league)
     await run_queue(league.bot)
 
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "delete_message"
-    assert LAST_NOTICE in league.channel(CHECK_IN).messages
+    assert set(notice) <= set(league.channel(CHECK_IN).messages)
     told_before = league.log()
 
     await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
     told = league.log()[len(told_before):]
-    assert f"https://discord.test/{CHECK_IN}/{LAST_NOTICE}" in told, told
-    assert ANNOUNCEMENT not in league.channel(CHECK_IN).messages
+    line = told.partition("ATTENDANCE | check-in clean-up | NOT DELETED")[2]
+    for each in notice:
+        assert f"https://discord.test/{CHECK_IN}/{each}" in line, told
+    assert set(standing) & set(league.channel(CHECK_IN).messages) == set(notice)
     assert await _cleared(league)
 
 

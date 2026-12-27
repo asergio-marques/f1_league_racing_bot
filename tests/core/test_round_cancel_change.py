@@ -47,6 +47,8 @@ from tests.support.season_league import (
     AM,
     CALENDAR_MESSAGE,
     CALL_MESSAGES,
+    LONG_ANNOUNCEMENT,
+    LONG_LAST_NOTICE,
     DIVISION_CANCEL_KIND,
     DIVISIONS,
     OPENING_POSTED,
@@ -67,6 +69,7 @@ from tests.support.season_league import (
     cancel_division,
     cancel_round,
     cancellation_changes,
+    long_check_in_posts,
     notes_due,
     notices_handed,
     ongoing_league,
@@ -454,11 +457,18 @@ async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it
     assert "not notified" not in _success_lines(league)[0]
 
 
+#: Marks the cases of `long_check_in_posts`.
+_ONE_ID = pytest.mark.xfail(
+    strict=True, reason="#1117: a call's last notice is recorded as one message alone")
+
+
 @pytest.mark.parametrize("cleared", [
     "retried",
     "discarded",
     _RENAMED,
     "discarded with two left",
+    pytest.param("retried with long notices", marks=_ONE_ID),
+    pytest.param("discarded with long notices", marks=_ONE_ID),
 ])
 async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_the_call_s_record(
     tmp_path, monkeypatch, cleared,
@@ -472,7 +482,12 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
     which core does not know, it is named, and the check-in written, in the same words: core
     reads them from the job's own result, never by its name. Where Discord refuses the call
     (7001) as well, the discard names both: "2 messages could not be deleted and must be removed
-    by hand", with a link to 7001 and to 7002."""
+    by hand", with a link to 7001 and to 7002.
+
+    Where the call's last notice (7002 and 7012) and reserve announcement (7003 and 7013) each
+    stand in two messages, and Discord refuses the last notice's second and the announcement's
+    first, the other three come down at once; retried, all five are gone; discarded, the two are
+    named in the same words."""
     job = "take_down_call"
     if cleared == "discarded under another name":
         from leaguebot.attendance.services.check_in import check_in_clean_up
@@ -483,19 +498,24 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
         )
         job = RENAMED_JOB
     league = await ongoing_league(tmp_path, attendance=True)
+    standing = CALL_MESSAGES
     refused = CALL_MESSAGES[:2] if cleared == "discarded with two left" else CALL_MESSAGES[1:2]
+    if cleared.endswith("with long notices"):
+        standing = await long_check_in_posts(league)
+        refused = (LONG_LAST_NOTICE[1], LONG_ANNOUNCEMENT[0])
     league.undeletable.update(refused)
     interaction = await _asked(league)
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == job
     assert len(await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3)) == 1
+    assert set(standing) & set(league.channel(PRO_CH.checkin).messages) == set(refused)
 
-    if cleared == "retried":
+    if cleared.startswith("retried"):
         league.undeletable.clear()
         await retry_job(league.bot)
         assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
-        assert not set(CALL_MESSAGES) & set(league.channel(PRO_CH.checkin).messages)
+        assert not set(standing) & set(league.channel(PRO_CH.checkin).messages)
         assert "Not notified" not in reply(interaction)
     else:
         await discard_job(league.bot)

@@ -883,6 +883,9 @@ async def post_config_review(league: SeasonLeague) -> Review:
 
 #: Pro's round 3's check-in call: the call, its last notice and its distribution announcement.
 CALL_MESSAGES = (7001, 7002, 7003)
+#: The last notice and the reserve announcement of that call where `long_check_in_posts` has made
+#: each stand in two messages.
+LONG_LAST_NOTICE, LONG_ANNOUNCEMENT = (7002, 7012), (7003, 7013)
 #: The message Pro's calendar was last posted as, in channel 601.
 CALENDAR_MESSAGE = 6001
 #: The channel `open_submission` records a round's results submission in.
@@ -1071,6 +1074,24 @@ async def whole_call_posted(
     for message_id in messages:
         checkin.seed(message_id, "check-in")
         _refusing_delete(league, checkin.messages[message_id])
+
+
+async def long_check_in_posts(league: SeasonLeague) -> tuple[int, ...]:
+    """The last notice and the reserve announcement of Pro's round 3 were each too long for one
+    message: a second message of each (`LONG_LAST_NOTICE`, `LONG_ANNOUNCEMENT`) stands in Pro's
+    check-in channel beside the first, and the call records both. Discord refuses to delete one
+    while its id is in `league.undeletable`. Gives the ids of all five messages of the check-in,
+    the call's first."""
+    checkin = league.channel(DIVISIONS[PRO][3].checkin)
+    for post in (LONG_LAST_NOTICE, LONG_ANNOUNCEMENT):
+        checkin.seed(post[1], "Round 3 check-in, continued")
+        _refusing_delete(league, checkin.messages[post[1]])
+    await league.write(
+        "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ?, distribution_msg_ids = ? "
+        "WHERE round_id = ?",
+        json.dumps(LONG_LAST_NOTICE), json.dumps(LONG_ANNOUNCEMENT), round_id(PRO, 3),
+    )
+    return (CALL_MESSAGES[0], *LONG_LAST_NOTICE, *LONG_ANNOUNCEMENT)
 
 
 #: The first of the drivers `seat_many` seats: an id as long as Discord's own.
