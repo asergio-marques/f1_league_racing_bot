@@ -679,10 +679,10 @@ Every command is run in the bot's usual command channel, with the module on. `se
 | `/results config view` | `scope`, `name`, `session` (optional) | League manager | Shows one configuration, whole or for one session, to you alone |
 | `/results config append` | `name` | League manager | Attaches a configuration to the season. Can be used only until the season's placements are confirmed |
 | `/results config detach` | `name` | League manager | Detaches a configuration from the season. Can be used only until the season's placements are confirmed |
-| `/results reserves toggle` | `division` | League manager | Shows or hides reserves in a division's standings. Only while the season is being raced |
+| `/results reserves toggle` | `division` | League manager | Shows or hides reserves in a division's standings. Refused once every division is done |
 | `/results standings keep` | `rounds` | League manager | Chooses whether the standings channels keep every round's standings or only the latest |
-| `/results standings sync` | `division` | League manager | Posts a division's standings again. Only while the season is being raced |
-| `/results rounds sync` | `division` | League manager | Posts a division's results again. Only while the season is being raced |
+| `/results standings sync` | `division` | League manager | Posts a division's standings again. Refused once every division is done |
+| `/results rounds sync` | `division` | League manager | Posts a division's results again. Refused once every division is done |
 | `/results rounds amend` | `division_name`, `round_number`, `session` (optional) | League admin | Corrects a round that has reached Final Results. Leave `session` out to choose several. `session` is one of the round's own, by the round's names |
 | `/results amend toggle` | — | League manager | Switches amendment mode on or off, to change the points of the season being raced |
 | `/results amend session` | `name`, `session`, `position`, `points` | League manager | Stages what one position is worth. Needs amendment mode on |
