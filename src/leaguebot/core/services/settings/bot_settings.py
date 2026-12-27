@@ -522,6 +522,10 @@ def _league_role_setting(
     role still on the server, and held by every driver, be swept aside while the season stays
     fixed.
 
+    **A role that governs the bot, or a team's, is refused in the same `check`**
+    (`_role_held_refusal`), after the season's lock: the bot grants the driver role, and a replaced
+    base role, to drivers, who would be given the league admin or manager role with it.
+
     **The save reads the role it replaces itself** (`current`, kept in its result as *replaced*),
     never the role the ask saw, for the same reason. `check`'s having passed is `save`'s own proof
     that *current* is gone whenever the season is fixed, since no queued change lands between them
@@ -569,7 +573,8 @@ def _league_role_setting(
             )
             if not replacing_gone:
                 return Verdict.refuse(season_fixed_refusal(command, season_number))
-        return Verdict.go()
+        held = await _role_held_refusal(config, roles, column, int(ctx.payload["value"]))
+        return Verdict.go() if held is None else Verdict.refuse(held)
 
     async def save(db: aiosqlite.Connection, payload: dict[str, Any]) -> Saved:
         value = int(payload["value"])
