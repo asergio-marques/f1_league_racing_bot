@@ -100,8 +100,10 @@
 - [COR-WHO-032] A button the bot offers a driver in their own channel shall ask no role, and shall answer that driver alone. The buttons offered there to a league manager ask the manager's tier.
 - [COR-WHO-033] A button of the hub's panel shall ask nothing. Whoever can see the hub may press it.
 - [COR-WHO-034] A channel the bot opens to the manager role shall be opened to the league admin role on the same terms.
-- [COR-WHO-035] Nobody, a league admin included, shall decide on their own signup [SGN-REV-004], nor give themselves a sanction, a correction, a finding of no further action or an attendance pardon [RES-REV-004]. Nothing else is barred to a member for acting upon themselves.
-- [COR-WHO-036] Changing the manager role or the league admin role shall leave the permissions of every private channel already open, and of the signup channel, as they stand. The league gives the new role its access there, and takes away the old one's, by hand. The command's reply shall say so. A channel opened afterwards is given the roles as they then are.
+- [COR-WHO-035] Nobody, a league admin included, shall decide on their own signup [SGN-REV-004], nor give themselves a sanction, a correction, a finding of no further action or an attendance pardon [RES-REV-004]. Core and the modules built bar nothing else to a member for acting upon themselves.
+- [COR-WHO-036] Changing the manager role or the league admin role shall leave the permissions of every private channel already open, and of the signup channel, as they stand.
+  - [COR-WHO-037] The league gives the new role its access there, and takes away the old one's, by hand, and the command's reply shall say so.
+  - [COR-WHO-038] A channel opened afterwards is given the roles as they then are.
 
 ## The league's roles
 - [COR-ROL-001] Two roles shall describe a member's standing in the league, whichever modules are on:
@@ -119,7 +121,7 @@
   - [COR-ROL-011] a role managed by Discord or a bot;
   - [COR-ROL-012] any role, while the bot lacks the permission to manage roles; and
   - [COR-ROL-013] a role at or above the bot's own highest.
-- [COR-ROL-014] The base role may be any role, `@everyone` included.
+- [COR-ROL-014] The base role may be any role that [COR-ROL-028], [COR-ROL-030] and [COR-ROL-032] do not bar, `@everyone` included.
 - [COR-ROL-015] Either set to the role it already holds shall change nothing, as [COR-LOG-009] has it, and neither the hub's permissions nor the signup channel's shall be set again.
 - [COR-ROL-016] The base role set to another shall set the hub's permissions again [COR-HUB-007], and the signup channel's [SGN-SET-013].
 - [COR-ROL-017] Setting either while it is not fixed shall give the new role to nobody and take the old one from nobody.
@@ -139,8 +141,8 @@
 - [COR-ROL-027] Neither the league admin role nor the manager role shall be `@everyone`, the base role or the driver role.
   - [COR-ROL-028] Neither the base role nor the driver role shall be set to the league admin role or the manager role.
   - [COR-ROL-029] One role may serve as both the league admin role and the manager role.
-  - [COR-ROL-030] A team's role, the Reserve team's included, shall be none of the four, and none of the four a team's role.
-  - [COR-ROL-032] A division's role shall be none of the four, nor a team's role, and none of those a division's role while its season is live.
+  - [COR-ROL-030] A team's role, the Reserve team's included, shall be neither the league admin role, the manager role, the base role nor the driver role, and none of those four a team's role.
+  - [COR-ROL-032] A division's role shall be none of those four, nor a team's role, and none of those a division's role while its season is live.
   - [COR-ROL-031] "bot init", the command of each role, "team add", "team modify", "division add", "division duplicate" and "division amend" shall refuse it, naming what holds the role and changing nothing, as the command is given and again as it is carried out.
 
 ## Channels
@@ -734,7 +736,7 @@
   - [COR-REV-072] once its season is aborted or cancelled; or
   - [COR-REV-060] where the season has changed, by the end of a press.
     - [COR-REV-061] A press refused before the season is compared leaves it as it was.
-- [COR-REV-062] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed or ended shall not be said to have expired.
+- [COR-REV-062] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which and, save where its season has ended, that it must be run again. One closed because the season has changed or ended shall not be said to have expired.
 - [COR-REV-063] One standing when the bot stops shall be taken down as expired when it next starts.
 - [COR-REV-064] An expiry shall be recorded in the log channel. Where an earlier press failed, the line shall say that it may have been partly done.
 - [COR-REV-065] Messages of a review whose deletion a league admin discarded shall be named in the log channel, for deletion by hand.
@@ -753,7 +755,7 @@
 ### What it requires
 - [COR-CNF-002] The first confirmation of a season's placements shall require:
   - [COR-CNF-003] that no signup of the season be unsettled;
-  - [COR-CNF-054] that every division's role be on the server and one the bot can grant [COR-DIV-026];
+  - [COR-CNF-054] that the role of every division not cancelled be on the server and one the bot can grant [COR-DIV-026];
   - [COR-CNF-004] the channels of [COR-CNF-015];
   - [COR-CNF-005] every check of [COR-CFG-010], save those on the league's roles, which the configuration fixed;
   - [COR-CNF-006] every team's names to meet the rules of [COR-TEA-015] once more, each at fault being named;
@@ -942,7 +944,8 @@
 - [COR-DIV-007] A division may be created, copied, renamed, amended or deleted only while its season is in Placements. Each is a league manager's but the deletion, which is a league admin's. None asks first.
 - [COR-DIV-008] "division add" shall create one, taking a name, a role and a tier.
 - [COR-DIV-009] Its name shall be unique within its season, whatever its capitals, and shall hold no role mention, "@everyone" or "@here", no emoji, no Discord markup and no mention of a member. A name that breaks this shall be refused, saying which it holds.
-  - [COR-DIV-027] It shall be trimmed, be at most 32 characters, and be refused where nothing is left of it.
+  - [COR-DIV-027] It shall be at most 32 characters.
+  - [COR-DIV-029] It shall be trimmed, and refused where nothing is left of it.
   - [COR-DIV-028] A number alone shall be refused, being how a tier is named [COR-DIV-006].
 - [COR-DIV-010] Its tier shall be 1 or more, and unique within its season. The tiers may stand with gaps while the season is built, and shall have none when its placements are first confirmed [COR-CNF-008].
 - [COR-DIV-011] It shall start with every team of the league's list, the Reserve team included, each with its seats empty.
@@ -966,7 +969,7 @@
 
 ## Rounds
 - [COR-RND-001] A round shall belong to one division, and state a moment, a format and a track.
-- [COR-RND-002] Its moment shall be kept in UTC. One given with a time zone shall be converted, and one given without read as UTC. Every command that takes one shall read it alike: a date and a time as "2026-06-14T18:00" writes them, a date alone being midnight.
+- [COR-RND-002] Its moment shall be kept in UTC. One given with a time zone shall be converted, save as [COR-RND-038] has it, and one given without read as UTC. Every command that takes one shall read it alike: a date and a time as "2026-06-14T18:00" writes them, a date alone being midnight.
 - [COR-RND-003] A round's number shall never be entered. The rounds of a division are numbered from 1 in the order of their moments, and adding, deleting or re-timing one shall renumber the division.
   - [COR-RND-004] Cancelling a round shall renumber nothing. It keeps its place.
 - [COR-RND-005] Two rounds of one division shall not be at the same moment. Every command that would make them so shall refuse.
@@ -1153,7 +1156,7 @@
 
 ## The calendar
 - [COR-CAL-001] A division's calendar is the list of its rounds, posted in its calendar channel as text or, where that output is on, as a picture [IMG-CAL-001].
-- [COR-CAL-002] As text it shall be one message: a heading naming the division, and a line for each round in the order of their moments, giving its number, its circuit, or "Mystery", and its moment in each reader's own time zone.
+- [COR-CAL-002] As text it shall hold a heading naming the division, and a line for each round in the order of their moments, giving its number, its circuit, or "Mystery", and its moment in each reader's own time zone.
   - [COR-CAL-003] A cancelled round keeps its line, struck through and marked "Cancelled".
   - [COR-CAL-004] It notifies nobody.
 - [COR-CAL-005] A calendar channel shall hold one calendar of the division, each replacing the one before [COR-QUE-079].
@@ -1342,7 +1345,7 @@
   - [COR-PLC-005] It is read from the seats they hold in a season as they stand, never kept and never set.
 
 ### Naming a driver
-- [COR-PLC-006] The "driver" commands shall take a member of the server by Discord's own field.
+- [COR-PLC-006] The "driver" commands shall take a member of the server by Discord's own field, save as [COR-ACC-005] has it.
 - [COR-PLC-007] One whose current account is no longer on the server shall be refused, naming them, save by "driver reassign", "driver reject", "driver unassign", "driver release" and "driver sack" [COR-ACC-003, COR-ACC-005].
 
 ### Placing one
@@ -1478,7 +1481,7 @@
 - [COR-TST-043] One is created from a name alone, at Not Signed Up, with no seat, no signup and no nationality. It then signs up, by the wizard answered for it by a league admin or with others by [COR-TST-062], and is placed as any driver is. With the signup module off it is placed straight from Not Signed Up.
 - [COR-TST-044] Its identifier shall be drawn from a range above any a real account can hold. One added singly takes the next above the highest held that no signup was ever made under.
   - [COR-TST-072] One too large for the bot to hold shall be refused.
-- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009, COR-DIV-027].
+- [COR-TST-045] Its name shall be held to the rules of a division's name [COR-DIV-009, COR-DIV-027, COR-DIV-029].
   - [COR-TST-071] Two shall not share a name.
 - [COR-TST-046] It shall never be granted or lose a Discord role.
 - [COR-TST-047] Every "driver" command shall act on it as on a real driver, in any stage they allow. A command that names it shall refuse text naming no driver, quoting it.
@@ -1511,7 +1514,7 @@
 - [COR-SAV-001] Four commands shall save the state of the bot and return to it: "test-mode backup save", "backup lock", "backup status" and "backup restore".
 - [COR-SAV-002] Saving shall copy the league's database and the scheduler's together, replacing what was saved before: both or neither, a save that fails leaving the earlier pair.
   - [COR-SAV-003] Where there is no scheduler's database the state holds none, and none is left beside it.
-  - [COR-SAV-030] It shall be refused while the change queue has a job in hand, waiting or stopped, naming it, since a restore brings back no change waiting [COR-SAV-023].
+  - [COR-SAV-030] It shall be refused while any lane of the change queue has a job in hand, waiting or stopped, naming it [COR-SAV-023].
 - [COR-SAV-004] The lock shall be set and unset by the same command, and record who set it and when. A state locked shall refuse to be saved over.
   - [COR-SAV-005] With nothing saved there is nothing to lock.
 - [COR-SAV-006] "test-mode backup status" shall say whether a state is saved, when it was taken, its size, whether it can be read, and whether it is locked, by whom and since when. It records nothing.
