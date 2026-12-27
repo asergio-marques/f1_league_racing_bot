@@ -1077,7 +1077,7 @@ Test mode drives the season's scheduled events on demand, without waiting for th
 
 No parameters. Flips test mode on/off; state persists across bot restarts. The acknowledgement names the way it goes (*"⏳ Turning test mode on. …"*), and a second press while the first waits is refused as a repeat rather than flipping it back. A save discarded leaves test mode as it was (*"Nothing was changed: test mode is still **off**. Run `/test-mode toggle` again."*).
 
-**It changes the form of `/driver` and `/signup`.** Turning test mode on shows the [test-mode `/driver`](#driver-commands) and the [test-mode `/signup`](#test-mode-signup) in place of the member ones, and turning it off, or the season ending, shows the member ones again. If Discord refuses the change, test mode is still switched and the reply says the `/driver` and `/signup` commands could not be changed and will be put right when the bot next restarts. Where the change is made, the reply ends by telling you to reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed: a client loaded before the change still offers the old commands, and Discord answers them with `Unknown Integration` without the bot seeing them. A reload clears every reply only you can see, that one included. The same notice ends the reply to completing, aborting or cancelling a test season, which also changes them, and no other season's, and the reply to the owner's `!sync`, which syncs them again. A restart replies to no one, so the reply to `/test-mode backup restore`, which stages the restore until the bot is restarted, says to reload Discord once the bot is back, as [Testing with test mode](docs/how-to/test-mode.md) says.
+**It changes the form of `/driver` and `/signup`.** Turning test mode on shows the [test-mode `/driver`](#driver-commands) and the [test-mode `/signup`](docs/how-to/test-mode.md#turning-it-on) in place of the member ones, and turning it off, or the season ending, shows the member ones again. If Discord refuses the change, test mode is still switched and the reply says the `/driver` and `/signup` commands could not be changed and will be put right when the bot next restarts. Where the change is made, the reply ends by telling you to reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed: a client loaded before the change still offers the old commands, and Discord answers them with `Unknown Integration` without the bot seeing them. A reload clears every reply only you can see, that one included. The same notice ends the reply to completing, aborting or cancelling a test season, which also changes them, and no other season's, and the reply to the owner's `!sync`, which syncs them again. A restart replies to no one, so the reply to `/test-mode backup restore`, which stages the restore until the bot is restarted, says to reload Discord once the bot is back, as [Testing with test mode](docs/how-to/test-mode.md) says.
 
 **Test mode is chosen for a season, in its configuration.** The toggle is refused unless a season is in configuration — start one with `/season setup` first. Confirming the configuration with `/season config-review` fixes test mode for the rest of that season. A season in test mode opens its signup windows as any other does: confirming its configuration, with the signup module on, takes it to waiting, and `/signup open` opens the window. Only fake drivers sign up in it — a real member pressing Sign Up is refused.
 
@@ -1104,7 +1104,7 @@ Manually sets the former-driver flag on a driver profile. Only available when te
 | `user` | String | ✅ | The driver whose flag is being updated: a mention, a fake driver included, offered by name as you type. Text that names no driver, a bare ID among it, is refused, naming what was typed |
 | `value` | Boolean | ✅ | The new value for the former-driver flag (`True` / `False`) |
 
-> **The roster changes in any stage of the season, `sign-up-bulk` apart.** `/test-mode roster add`, `add-bulk`, `remove` and `clear` run whatever the season's stage, while test mode is on. A fake driver is created at Not Signed Up, with no seat: it signs up through [`/signup start`](#signup-start--start-a-fake-drivers-signup), or with others through [`sign-up-bulk`](#test-mode-roster-sign-up-bulk--create-sign-up-and-approve-a-list-at-once), and `/driver assign` (or `/driver assign-bulk` for many) seats it once approved, or, with the signup module off, straight from Not Signed Up.
+> **The roster changes in any stage of the season, `sign-up-bulk` apart.** `/test-mode roster add`, `add-bulk`, `remove` and `clear` run whatever the season's stage, while test mode is on. A fake driver is created at Not Signed Up, with no seat: it signs up through [`/signup start`](docs/how-to/test-mode.md#synthetic-drivers), or with others through [`sign-up-bulk`](#test-mode-roster-sign-up-bulk--create-sign-up-and-approve-a-list-at-once), and `/driver assign` (or `/driver assign-bulk` for many) seats it once approved, or, with the signup module off, straight from Not Signed Up.
 
 #### `/test-mode roster add` — Add a fake driver
 *Access: League admin · Requires test mode active*
@@ -1133,7 +1133,7 @@ The reply counts the drivers created, and where the roster named some already on
 #### `/test-mode roster sign-up-bulk` — Create, sign up and approve a list at once
 *Access: League admin · Requires test mode active, and signups open*
 
-No parameters. Opens a box; paste the list, header row optional, three columns, `ID,Driver name,Nationality`, the nationality blank for none, which leaves one a kept driver already held. Every driver in it is created as `add-bulk` creates one, or, where the server already holds a fake driver of that ID and name at Not Signed Up, left as it stands, and signed up and approved with default answers, and left Unassigned with no seat: Steam, its name as its platform ID, every availability slot, Full-Time Driver, no preferred teams, teammate, lap times or notes. Seat them with `/driver assign-bulk`, or each with `/driver assign`, once signups close, as any approved driver. It is a quick way to build a season's grid, not a way round the signup: to see the wizard, walk a driver through [`/signup start`](#signup-start--start-a-fake-drivers-signup).
+No parameters. Opens a box; paste the list, header row optional, three columns, `ID,Driver name,Nationality`, the nationality blank for none, which leaves one a kept driver already held. Every driver in it is created as `add-bulk` creates one, or, where the server already holds a fake driver of that ID and name at Not Signed Up, left as it stands, and signed up and approved with default answers, and left Unassigned with no seat: Steam, its name as its platform ID, every availability slot, Full-Time Driver, no preferred teams, teammate, lap times or notes. Seat them with `/driver assign-bulk`, or each with `/driver assign`, once signups close, as any approved driver. It is a quick way to build a season's grid, not a way round the signup: to see the wizard, walk a driver through [`/signup start`](docs/how-to/test-mode.md#synthetic-drivers).
 
 It makes no signup channel, wizard or review panel, grants no role and posts nothing. The reply is *"✅ Signed up and approved **N** fake driver(s). Close signups with `/signup close`, then seat each with `/driver assign`."*, one line goes in the log channel, and each created driver's addition, and each driver's signup start and approval, are audited, naming you. The drivers appear in `/signup unassigned list` and the placements review by their test names, and `/test-mode roster list` shows each Unassigned with its nationality, or a dash.
 
@@ -1174,7 +1174,7 @@ Clears the fake drivers seated in the division. It is refused as a whole, naming
 
 > Turning test mode **off** — by the toggle in configuration, or by the season ending, completed, cancelled or aborted — **keeps** every fake driver on the server, across all divisions: each is left at Not Signed Up, as a real driver is, with its history still linked to it, and a completed or cancelled season keeps its seats. A kept fake driver appears in no command, list or picture while test mode is off, and is there as before once it is on again. The seeded points configurations are **not** deleted either — they are ordinary configurations of the server, and `/results config remove` takes them away if you do not want them, once no running season holds them. Turning it **on** creates the Standard and Half Points configurations and attaches them to the current season only where the server holds no points configuration at all, and is refused outright while the server holds real drivers.
 
-> While test mode is on, no real driver may sign up or be placed: the Sign Up button, `/driver assign` and `/driver assign-bulk` refuse them, and only a league admin's [`/signup start`](#signup-start--start-a-fake-drivers-signup) signs a fake driver up. Every `/driver` command acts on a fake driver as on a real one, named by mention (see [Driver Commands](#driver-commands)).
+> While test mode is on, no real driver may sign up or be placed: the Sign Up button, `/driver assign` and `/driver assign-bulk` refuse them, and only a league admin's [`/signup start`](docs/how-to/test-mode.md#synthetic-drivers) signs a fake driver up. Every `/driver` command acts on a fake driver as on a real one, named by mention (see [Driver Commands](#driver-commands)).
 
 See [Testing with test mode](docs/how-to/test-mode.md) for how these fit together.
 
@@ -1548,224 +1548,6 @@ Where the league draws its lineup, each division is a picture, sent in tier orde
 |-----------|------|----------|-------------|
 | `division` | String | — | Division name or tier number; omit to show all divisions |
 | `public` | Boolean | — | Post the lineup visibly in the channel; defaults to ephemeral (only visible to you), where the text lineup gives drivers' names in code |
-
----
-
-### Signup Module Commands
-
-> **Setting the signup module up for the first time?** This section is the reference — every command, in its own right. For the order to do them in, follow [Configuring the signup module](docs/how-to/configuring-the-signup-module.md).
-
-All commands below require the signup module to be enabled (`/module enable signup`), save `/signup config view`, which still answers while the module is off. Most commands also require being invoked from the configured interaction channel.
-
-> **Every completed signup is kept, under its season.** A signup that reaches review is stored as a record of the season and the window it came through, and nothing overwrites it — a driver who signs up again, in a later window or a later season, gains a second record beside the first. A correction amends the signup it was asked of. A former driver's signups are kept whole when they leave.
-
-#### `/signup channel` — Set the signup channel
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `channel` | Channel | ✅ | Channel for signup interactions |
-
-Applies the channel's permission overwrites: `@everyone` cannot view, the league's base role can view but not send, and the manager role and the league admin role can view and send. The bot keeps **Mention @everyone, @here and All Roles** on the channel where it held it there before, so a grant made on the signup channel alone survives the command; it never gives itself the permission. Setting a new signup channel clears **all** overwrites from the previously configured channel, after the new channel's are set. Switching the module off keeps the channel set and hidden, and only takes Send Messages off the manager role and the league admin role; switching it on checks the channel and puts the permissions back (see [`/module enable`](#module-enable--enable-a-bot-module)). The signup channel may not be the interaction channel. Where signups are open, the **Driver Signups Are Open!** message with its Sign Up button is posted in the new channel as well, once its permissions are set, so drivers can sign up in it at once, and the channel is kept with it, so that the close later takes the button down from the channel it was posted in. **No button is posted while a close's "Signups are now closed" notice waits on the queue**, stopped included: signups are closing, so the reply says no button was posted and that Retry on the close's notice in the log channel posts the closed notice in the new channel, where a button beside it would be wrong. A move while signups are open is allowed only once the old channel has gone from the server, so there is no old message to take down. While signups are closed, the **Signups are now closed** notice is posted again in the new channel once its permissions are set, and only then taken down from the channel it stood in, so the new channel always shows the notice or the Sign Up button; a replacement for a channel deleted from the server receives it too, and where no close ever posted one, nothing is posted. If the notice cannot be posted, the reply says it was not carried and still stands in the old channel, where the next `/signup open` takes it down, or, where that channel is gone from the server, that no notice stands to take down; if it is posted but cannot be taken down from the old channel, the reply names the old notice with its link, to delete by hand, and the log channel records the failure. If the stored signup channel has been deleted from the server mid-season, this command replaces it even once the season's configuration is confirmed, and even while the queue is stopped.
-
-**The bot needs View Channel, Send Messages, Manage Channel and Manage Permissions on the new channel**, and, where the base role does not allow anyone to mention it, Mention @everyone, @here and All Roles, so that the message opening signups can ping it. With any missing, the command is refused before anything is changed, in the words every command setting a channel uses, each permission missing named: *"❌ The bot is missing permissions it needs in #channel as the signup channel: Send Messages. Give the bot them there, or pick another channel. Nothing was changed."* Where it is the mention that is missing, the refusal also offers the other way out: *"… Give the bot them there, let anyone mention the base role, or pick another channel. Nothing was changed."* Setting who may see a channel needs both Manage Channels and Manage Roles, which Discord shows on a channel as **Manage Channel** and **Manage Permissions**, and the old signup channel it is to clear is held to those two alone. With either missing there, the command is refused before anything is changed: *"❌ The bot needs **Manage Channel** and **Manage Permissions** on #channel to set who may see it. The signup channel was not changed."* Where the league's server is not to hand, the permissions cannot be judged or set, and the command fails with nothing changed, telling you to run it again; the other commands setting a channel set it there. If Discord refuses a change the bot could not foresee, the new channel stands as the signup channel and the reply names what could not be set, to put right by hand. If the move goes through but the bot cannot clear the old channel's permissions, the new channel stands and the reply and the log line name the old channel, which stays locked until you put it right by hand.
-
-The two roles the module uses are the league's, set by [`/bot base-role` and `/bot driver-role`](#bot-base-role-bot-driver-role--set-the-leagues-two-roles). The channel and both roles must be set before `/signup open` will run, and — while the signup module is enabled — before a season's configuration can be confirmed. Both roles must also still be on the server, and the driver role must be one the bot can grant.
-
-#### `/signup config view` — View current signup configuration
-*Access: League manager*
-
-No parameters. Displays the current signup module configuration as text, with the league's base role and driver role beside it. It is the one signup command that still answers while the module is off, so you can read back what was kept before switching it on again. Under *Questions* it shows the nationality switch, which belongs to the image module and is set with `/images config nationality-toggle`, beside the time type and whether a time image is required.
-
-#### `/signup time-type` — Toggle the time type setting
-*Access: League manager*
-
-No parameters. Cycles the lap time type between Time Trial and Short Qualification.
-
-#### `/signup time-image` — Toggle time image requirement
-*Access: League manager*
-
-No parameters. Toggles whether drivers must attach a screenshot of their lap time.
-
-#### `/signup time-slot add` — Add an availability time slot
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `day` | Choice | ✅ | Day of the week (Monday–Sunday) |
-| `time` | String | ✅ | Time in `HH:MM` 24 h or 12 h format (e.g. `14:30` or `2:30pm`) |
-
-#### `/signup time-slot remove` — Remove an availability time slot
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `slot_id` | Integer | ✅ | The number shown beside the slot in `/signup time-slot list` |
-
-#### `/signup time-slot list` — List all configured availability time slots
-*Access: League manager*
-
-No parameters.
-
-> **The numbers are positions, and they move.** A slot's number is its place in the chronological
-> list, recomputed every time the list is shown. Add a Monday morning slot and everything after it
-> counts up by one; remove one and everything after it counts down. What does **not** move is what
-> your drivers told you: their availability is recorded against the slot itself, so editing the list
-> never changes anyone's answer and the export always marks the times they actually chose. Remove a
-> slot and put it back at the same day and time, and the drivers who chose it are on it again.
-
-> **The time slots are fixed once a season's signups first open.** `add` and `remove` work while no
-> season is active and from the season's setup until `/signup open` first opens its signups, the
-> configuration's confirmation making no difference to them. From then until the season ends both
-> are refused, while signups are closed too: *"❌ The time slots are fixed for Season 3 now that its
-> signups have opened. `/signup time-slot add` is available again once the season has ended."* The
-> season keeps the slots as they stood at that first opening. A configuration may be confirmed with
-> no slot, but signups cannot open until there is one.
->
-> **Every other signup setting is fixed once the season's configuration is confirmed.** The channel,
-> both roles, time type and time image work while no season is active or while the season is in
-> configuration, and are refused from confirmation until that season ends. The season's signups are
-> made under those settings.
-
-#### `/signup open` — Open the signup window
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `track_ids` | String | — | Space- or comma-separated track IDs for required lap times (e.g. `01 03 12`). Omit to require no specific tracks. |
-| `close_time` | String | — | Auto-close instant as an ISO 8601 UTC datetime (e.g. `2026-09-01T20:00:00`). Must be in the future; a value with no timezone is read as UTC. Omit to leave the window open until closed by hand. |
-
-**A window belongs to a season.** It can be opened only while the season is **waiting** for its signup window (its configuration confirmed) or **ongoing** with no placements left to confirm; opening it moves the season to signups, or to ongoing with signups open. Refused in every other state, and with no season at all.
-
-**What drivers type is checked.** Each lap time is written `1:23.456` — a dot and exactly three digits after it (`58.123` and `1:02:03.456` are read too). `1:23:456` or `1:23.4` is refused and the time asked for again; the bot does not guess. A platform ID or note holding a role mention, `@everyone` or `@here` is refused and asked again. Emoji and formatting in those answers are kept. A fake driver's preferred teammate, which is typed, is held to the same. The review panel notifies only the driver whose signup it is, whatever it quotes.
-
-**A driver picks their availability.** The question shows one menu, *Pick your time slots*, above **Cancel Signup**, listing every time slot by its day and time (*Monday 20:00 UTC*) in chronological order, without its number. The driver picks one or more, up to all of them, and the pick is taken as the menu closes. A message typed at the question is refused, asking for a pick, and the question stands. A correction of the availability asks the same way, and a fake driver's is picked from the same menu.
-
-**A driver picks their preferred teammate.** The question shows Discord's member picker above **No Preference** and **Cancel Signup**. Only a member holding the league's base role can be picked, and never the driver themself. A pick of anyone else, or of a member who has left the server, is refused privately, saying why, with one line in the log channel, and the question stands to pick again. The role is judged when the pick's turn on the queue comes, so a member who has lost it by then is refused. An accepted pick is kept as the member's display name and username as they stood, such as *Liam (liam44)*: it pings nobody and still reads after they leave, and is shown in code wherever only managers or the driver can read it. A correction of the teammate asks the same way. A fake driver is no member of the server, so its teammate is typed. While a question answered by buttons or a menu alone stands (platform, availability, full-time or reserve, preferred teams, preferred teammate) the driver cannot type in their channel; a teammate typed all the same, as a server administrator can, is refused, asking for a pick.
-
-**Opening is a change of the change queue.** The command is acknowledged at once, and its reply updated with the outcome.
-
-**Signups are open only once the "signups open" message is up, and the "signups closed" notice stays until then.** The window is recorded open in the step that posts the Sign Up button, and only then is the last close's notice taken down, from the channel it was posted in (`/signup channel` carries it to the new channel when it moves the signup channel while signups are closed), so the channel always shows one or the other, switching the signup module off and on again between the two included. The message is plain text, not an embed, because Discord notifies no mention inside an embed: it ends with the base role's mention and *click below to sign up!*, above the Sign Up button, and so pings the role's holders. A message too long for Discord's 2,000 characters goes in as many messages as it needs, in order, the mention and the button on the last, and a close takes all of them down together. If the bot lacks **View Channel** or **Send Messages** on the channel, the command is refused before anything is posted — *"❌ The bot needs **View Channel** and **Send Messages** on #channel to post the Sign Up button. Signups were not opened."* So it is where the bot cannot ping the base role there, the role not allowing anyone to mention it and the bot lacking Mention @everyone, @here and All Roles: *"❌ The bot cannot ping the base role in #channel, so nobody would be told signups are open: give the bot **Mention @everyone, @here and All Roles** there, or let anyone mention the base role. Signups were not opened."* A post Discord refuses all the same stops the change queue with signups still closed and the closed notice still there; a Discard of that step leaves them closed, and the outcome says so; where Discord refuses one part of a long message, the parts already posted are taken down at once, a retry posts the whole message and first removes any part still standing, and a Discard names those, to delete by hand.
-
-Also refused unless the signup channel, the league's base role and its driver role are all set and at least one availability time slot exists — and while either role has been deleted from the server, or the driver role is one the bot cannot grant. A base role gone would open a channel your members cannot see and ping nobody; a driver role gone or out of the bot's reach would let every approval of the window grant nothing. Every fault is named at once, with the command that puts it right. Under test mode it opens the window as at any other time; only fake drivers sign up in it (see [`/signup start`](#signup-start--start-a-fake-drivers-signup)). Opening with no `track_ids` collects no lap times, so approved drivers have no total to seed on.
-
-#### `/signup close` — Close the signup window
-*Access: League manager*
-
-No parameters. If anyone is mid-signup you are asked to confirm first, and the confirmation lists those drivers, each with a link to their signup channel, in two groups, naming at most ten in each and counting the rest. Drivers still filling in the form are returned to Not Signed Up by the close and would have to start again. Drivers awaiting approval, awaiting a correction parameter, or correcting keep their place and may still be approved, rejected or corrected after the window has closed. Where only the second group is waiting, the confirmation says nobody will lose their signup. Once you confirm, the reply says how many drivers were returned to Not Signed Up.
-
-The confirmation closes in place, with no buttons, and says what became of it: "✅ Confirmed. The outcome follows.", "↩️ Kept. Nothing was done from this confirmation." or, once its five minutes pass, "⏱️ This confirmation lapsed. Nothing was done from it. Run `/signup close` again if it is still needed." Only the manager who ran the command may answer it; anyone else is told "⛔ Not your action." and the press is recorded. Pressing **Keep it**, or letting its five minutes pass, is recorded in the log channel and closes nothing; one left open when the bot stops is recorded as lapsed at the next start. **Closing checks the window again.** If signups have closed since you asked, if they were reopened (a different window), or if a close time still to come has been armed since, **🔒 Close signups** is refused and nothing is closed; in the last case the refusal names the armed time and `/signup close-time cancel`, as the command does.
-
-**A close is a change of the change queue**, whoever or whatever closes the window: this command, its close time, a restart past the close time, a season's end, every division done, or turning the module off. Its steps — returning the drivers, telling them, removing the Sign Up button, and every other part of the message, from the channel it was posted in, posting the "signups closed" message in the present signup channel, moving the season on — are jobs, and the window is recorded closed, and the season moved on, in the step that posts the message, so no window is closed with its season left behind. A step Discord refuses stops the queue until it is retried or discarded, with signups still open if it was the message. **A close that goes wrong in part says which part:** a step a league admin discards is named in the reply and the log line — a driver who could not be returned to Not Signed Up, a driver who could not be told, the Sign Up button not removed, a channel not locked or set for deletion, and the window not closed, in which case the reply says signups were not closed and to run the command again; the details are in the host log. **A close you discard at its closed notice leaves signups open with no Sign Up button** (it was taken down first): run `/signup close` again to close them, which works at once even where the discarded close was the automatic one at its close time, or set a new close time with `/signup close-time add`. Retry, rather than Discard, posts the notice in the signup channel as it stands then, so a channel you set meanwhile gets it. A driver whose closing notice a league admin discarded is named as not told that signups had closed, their channel still locked and set for deletion; one whose channel could not be locked after the notice went out is named as still open to typing until it deletes itself a day on, which you may do by hand sooner; one whose channel could not be set for deletion is named for you to delete the channel by hand. Where the save returning the drivers fails, every driver keeps their signup as it stands and the close tells and locks nobody. A driver the close finds has already moved on is neither counted nor a failure, and is left alone. A driver who could not be returned to Not Signed Up keeps their signup as it stands — their channel and its timers — and is named; nothing is posted in their channel. `/module disable signup` reports the same way, and its line also gives the drivers it returned.
-
-**A close cut off by a stop is finished when the bot starts.** Each driver returned is marked as owed their closing notice in the same save that returns them. If the bot stops before the close has told and locked them all, it finishes the job as it starts, on the change queue, from the first step it had not done: each driver not yet told is told once and their channel closed. A driver who has started a new signup since is left alone. A season whose end, or whose wind-down, is in hand on the change queue is left to it. A notice Discord refuses then stops the queue until it is retried or discarded, as any job does.
-
-**A close nobody ran is recorded too.** At its close time, at a start-up that finds the time passed, when a season ends and when every division is done, the log channel gets one line saying so, naming no member, with the drivers returned and any failed step beneath. Nothing is written where the window was not open or the module is off.
-
-A Sign Up button the close could not delete starts nothing: pressed after signups close, or with the module off, it is refused (*"⛔ Signups are closed."*).
-
-Refused while an auto-close time is armed and still to come. The refusal names the armed time and sends you to `/signup close-time cancel` — clear the timer and the manual close goes through. Closing ahead of the time you set is deliberately two steps. A close time that has already passed does not count: the command closes signups at once.
-
-**Refused while the season's end is in hand.** While `/season complete`, `/season cancel`, `/season abort` or the wind-down once every division is done is on the change queue — waiting, running or stopped — the command is refused at once, before any confirmation, and so is a **🔒 Close signups** pressed once it is: the refusal says the season's end is in hand and closes signups itself, names its job, and tells you to press Retry or Discard on its notice in the log channel if it has stopped. Nothing is closed.
-
-**Closing moves the season on**, however the window closes — by this command, at its close time, or when the bot catches up on a close time that passed while it was stopped. A close the change queue makes as the season ends or winds down leaves the stage to that change's own save. While a season's end or wind-down is in hand on the queue, no close moves the season on (a wind-down counts only once every division is done, so one the bot asks as a division finishes while another still races, and then drops, holds nothing back), and the bot's own close at its close time, or at a start-up past it, is dropped: the season's end closes the window itself. One already begun that has not yet returned its drivers returns none and closes nothing. A season in signups moves to placements. Mid-season, it moves to ongoing with placements to confirm where any signup is still unsettled (a driver Unassigned, awaiting approval or mid-correction), and straight back to ongoing where none is.
-
-#### `/signup cancel` — End a signup that is under way
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `user` | Member (text under test mode) | ✅ | The driver whose signup to end. Under test mode, a mention, offered by name as you type |
-
-Ends a signup a driver is filling in, has sent for review, or is correcting — a driver who stops answering would otherwise hold their place for up to 24 hours, and blocks placements while awaiting review or correcting, unless they withdraw; a signup awaiting review a manager could otherwise end only as a rejection. A form opens with one optional **reason**; submitting it ends the signup at once. Closing the form does nothing and records nothing.
-
-The driver is then Not Signed Up and may press Sign Up again while signups are open. Their timers are dropped, and their signup channel is told the signup was cancelled by you, with the reason where you gave one, and is deleted 24 hours later, as after a rejection. A signup that had reached review is kept with its season. Where the channel is already gone the signup still ends, and nothing is posted. You may cancel your own signup.
-
-**Refused, changing nothing, when:** the driver has no signup under way; the driver is already approved — an Unassigned driver is turned down with [`/driver reject`](#driver-reject--turn-down-a-driver), a placed one is not touched; the signup module is off; or a manager has pressed Reject or Request Changes on the driver's signup and is still to type the reason (run it again once the reason is given or has lapsed). The last is judged when you run the command and when you submit the form, not when the cancellation comes to run: a Reject pressed after you submitted lets the cancellation go ahead, and the reason typed then is refused as having moved on. A cancellation that finds the driver approved, or the module off, by the time it runs is refused and recorded; the manager is told why, and the driver's channel is told nothing.
-
-It is a change of the change queue, its notice a job of the driver's own lane, and it is recorded in the log channel and as an audit entry naming you, the driver and the states the driver left and reached. So is each decision on a signup: Approve, Reject, Request Changes, a manager's choice of the field to correct, and the driver's own withdrawal.
-
-#### The signup review buttons — Approve, Request Changes, Reject
-
-*Access: League manager. A driver who is no league manager is refused, though they can read the channel.*
-
-**Press Reject or Request Changes and type a reason within five minutes.** The press is recorded, and the next message you type in the channel is taken as the reason. If none comes within five minutes you are told that nothing was rejected, or that no changes were requested; the signup still awaits review, the lapse is recorded, and you press the button again. Where the signup moved on meanwhile — the driver withdrew, or another manager decided it — you are told that instead, and that nothing was rejected, or that no changes were requested. A restart drops the wait unrecorded. A reason typed after the signup has moved on — approved by someone else, or withdrawn — is refused (*"⛔ This signup has moved on since you pressed Reject. Nothing was rejected."*) and the driver keeps their state. So is a reason typed after a fresh panel replaced the one you pressed on (*"⛔ This review panel has been replaced by a newer one below. Nothing was changed."*).
-
-**Only the latest review panel acts.** A fresh panel is posted after a correction is submitted or its five minutes lapse, and the earlier one's buttons come off. Where Discord would not take them off, a press of Approve, Request Changes or Reject on the earlier panel is refused and recorded (*"⛔ This review panel has been replaced by a newer one below. Nothing was changed."*): use the buttons on the panel below it. An approval pressed there before the fresh panel landed is refused when its turn comes, in the same words.
-
-**Request Changes asks the driver for one answer again, and what a reserve is not asked stays unasked.** The choice buttons offer the answers their signup asked, so **Preferred Teams** is not among them for a reserve. A **Driver Type** correction that turns a reserve full-time goes on to ask their 1st, 2nd and 3rd preferred team, as a first signup does, and the signup comes back for review after them; until then the driver is still Pending Driver Correction, and the 24 hours start again at that question. A full-time driver corrected to reserve loses their preferred teams, and is asked for them again if corrected back. The same driver type given again asks nothing more and keeps the teams. A reserve's review panel reads *Preferred teams: Not collected*; a full-time driver who chose none reads *No Preference*.
-
-**A correction choice must come in time.** Pressed after its five minutes, after another choice, after the signup was approved or rejected, or on the buttons of an earlier request though a newer one's stand, it is refused (*"⛔ This correction request has ended. Nothing was changed."*). A choice made in time is recorded, and so is the window lapsing, naming you and the driver. Once a choice is made, or the five minutes lapse, the choice buttons come off the message, and so does the earlier review panel's row when a fresh panel is posted after a correction or when the five minutes lapse; where Discord refuses, one line in the log channel says the buttons could not all be removed, the driver is still asked again or the fresh panel still posted, and a press of one left is refused.
-
-**A closing notice the bot cannot post stops the queue, and the channel waits.** Withdrawal, approval, rejection, a manager's cancellation and a wizard left 24 hours each post a closing notice before the channel is held. Where Discord refuses it, the job stops its change until it is retried or discarded, and the channel is neither locked nor set for deletion meanwhile: the driver's own lane stops where a withdrawal, an approval, a rejection or a manager's cancellation asked for the notice, and the league's queue where a close of the window, an expiry or a season's end did. A notice a league admin discards leaves the channel locked and set for deletion without it, and the outcome says so. A wizard left 24 hours without an answer is cancelled and recorded as such; a restart cancels only a signup still under way.
-
-**Approve makes the nationality the signup gave the driver's.** It replaces the one the driver held, and the log's Approved line states it beneath the driver, as *nationality: British (was French)*, or *(was not set)*, only where the approval changed it. A signup that gave none, the nationality switch having been off, leaves the nationality the driver holds, and so does a rejection. The approval's audit entry records the old and the new nationality likewise. The signup keeps its own answer, and a correction requested of it is made before the approval takes it.
-
-**Approve stands even where the driver role cannot be given** — a role missing, the driver gone from the server, Discord refusing. You are told, and the Approved line says so.
-
-**A driver's signup runs on a lane of its own.** Pressing Sign Up first checks that the bot may create the channel and that its category has room, and that no close of the window waits on the queue, and refuses the driver privately, naming the cause (*signups closing*, for a close); the channel is created when the change queue reaches it, deleting the one an earlier signup left standing ahead of it. A creation Discord refuses stops the league's queue until it is retried or discarded. An answer the driver types is marked ⏳ at once, and saved and answered, the next question asked or the refusal given, when its turn comes; an answer typed before the 24 hours ran out counts though it is saved after. A second answer typed while the first waits is not taken: a note in the channel says so, and the message is deleted. Every press of a wizard button is acknowledged privately as under way, and the acknowledgement updated. A job of the driver's that Discord refuses stops that driver's lane alone, until it is retried or discarded; no other signup and no league change waits on it. Those that leave the signup unsettled if lost — posting the review panel, saving a submitted signup, the lapse and the choice of a correction, the timers that end a signup left unanswered, and ending a signup — cannot be discarded, since an unsettled signup stops the season's placements being confirmed: Retry them. Every change of a driver's status, and the signup sent for review, are the league's, asked of the league's lane, and the driver sees only the ⏳ meanwhile. A driver's last answer still waiting when a close of the window runs is overtaken by the close. The five minutes a correction's choices stand run from when the choices appear. A member who leaves the server mid-signup has their signup cancelled and the channel deleted as soon as the queue reaches it, so a stopped queue leaves it standing until it clears. A driver whose signup channel is gone when their review panel is due, on submitting or when a correction's five minutes lapse, has their signup ended the same way, as a job that cannot be discarded: nothing is posted in the missing channel, the log channel names the driver and the channel, and the driver may press Sign Up again while signups are open. If the bot cannot find the league's server, or Discord cannot say whether the channel is gone, the league's queue stops on the job posting the lapse's notice, and that driver's lane alone on the job posting the review panel, until you press Retry. A review panel too long for one message is posted in parts, its buttons on the last, and a driver who withdraws while theirs waits to be posted has it dropped. A signup channel deleted by hand while the signup is under way (pending completion, awaiting approval, or awaiting or making a correction) ends the signup the same way, whether the bot sees it go or finds it gone at a restart, and the log channel says which; a channel deleted after the signup ended changes nothing.
-
-Every refusal is recorded. The wizard's own buttons, availability menu and teammate picker are the driver's: a button answer or a pick (platform, availability, driver type, each preferred team, the teammate, the no-preference shortcuts) is recorded with its answer, a press or pick by anyone else or on a step already answered is refused and recorded, and **Cancel Signup** is recorded as a withdrawal, or refused once the signup has ended: a driver already approved or placed who presses a leftover button is refused, and keeps their state, seat and roles. An answer *typed* into the wizard is a message and records only its refusal. A wizard left 24 hours without an answer is cancelled and recorded as such. A question the driver has answered, by a button or by typing, keeps only its **Cancel Signup** button; where Discord will not take the others, the availability menu and the teammate picker among them, down, the answer stands, one line in the log channel says so, and the next question is asked. When a signup ends, by whatever route, every button and menu the bot left in the driver's channel comes off as the channel is locked: Cancel Signup on each question, the review panel and a correction's choices. Where Discord refuses some, one line in the log channel names the channel, a message found gone is recorded in a line of its own, the closing goes on, and a press of a button left is refused.
-
-**Under test mode, a league admin answers a fake driver's wizard.** The buttons and the availability menu of a fake driver's wizard, and the answers typed in its channel, are any league admin's, each saved as the fake driver's own; anyone else is refused on the buttons and the menu, and ignored in the channel. A real driver's wizard is still its driver's alone, test mode on or off. A fake driver's approval grants it no role and adds no note about one.
-
-#### `/signup start` — Start a fake driver's signup
-*Access: League admin · Requires test mode active · the test-mode `/signup`*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `user` | String | ✅ | The fake driver: a mention, offered by name as you type |
-
-Does for a fake driver what the Sign Up button does for a member: a channel named from the driver's test name plus `-signup`, seen by the interaction and league admin roles, the welcome posted naming the driver, and the driver at Pending Signup Completion. It is audited as a signup's start, naming you, and logged. Refused for a real driver (*"only a fake driver is signed up this way"*), while test mode is off, while signups are closed, and for a fake driver whose signup is under way or approved.
-
-A member's own Sign Up press is audited the same way: an entry for the move from Not Signed Up to Pending Signup Completion.
-
-#### Test-mode `/signup`
-
-With test mode on, the server shows a `/signup` of its own beside the test-mode `/driver`, and the member `/signup` is off the global list; with it off, the reverse. Its `cancel` takes a driver as a mention, with drivers offered by name, and refuses text naming no driver; its `start` is above; every other subcommand acts as the member one. Each is refused while test mode is off.
-
-#### `/signup close-time add` — Arm an auto-close time for the open signup window
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `close_time` | String | ✅ | Auto-close instant as an ISO 8601 UTC datetime (e.g. `2026-09-01T20:00:00`). Must be in the future; a value with no timezone is read as UTC. |
-
-Refused when a close time is already armed and still to come — use `modify` — and when signups are not open. Where the stored close time has already passed, `add` replaces it.
-
-#### `/signup close-time cancel` — Clear the auto-close time
-*Access: League manager*
-
-No parameters. The scheduled closure is cancelled and signups stay open until you run `/signup close`. Refused when no close time is set. It also clears one that has already passed, which is the way to keep signups open past it: the bot still closes them at that time, or at a start-up that finds it passed, unless it is cancelled.
-
-#### `/signup close-time modify` — Replace the armed auto-close time
-*Access: League manager*
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `close_time` | String | ✅ | The new auto-close instant, on the same terms as `add`. |
-
-Refused when nothing is armed and still to come — use `add` — and when signups are not open; a close time that has already passed counts as nothing. A rejected replacement leaves the armed time exactly as it was. Giving the instant already armed changes nothing: you are told so, no audit row is written, and the log records that nothing changed.
-
-> **You can set the close time when you open, or after.** `/signup open close_time:` and `/signup close-time add` arm the same value and hold to the same rule, so use whichever suits. Mistyped the day or the year? `/signup close-time modify` puts it right without touching anything else.
-
-#### `/signup unassigned list` — List the unsettled signups, seeded by lap time
-*Access: League manager*
-
-No parameters. Displays every unsettled signup in an ephemeral reply. Drivers in the Unassigned state come first, ordered by total lap time ascending (fastest first) and numbered by seed. Drivers with no lap time on record appear last among them; ties break on **submission** order — the moment the driver sent their form in, not the moment they were approved, and not moved by a correction they made afterwards.
-
-After them come the drivers still in review — awaiting approval, or correcting an answer — marked with that state instead of a seed. They are listed because placements cannot be confirmed while any of them stands.
-
-A fake driver left Unassigned is listed by its test name, with the answers its signup gave.
-
-Each driver's block carries their platform, driver type, lap total, **availability**, preferred teams (by their full names, as the driver was offered them), preferred teammate and any notes. Each driver's display name and preferred teammate are shown in code, as they are written. Availability names every slot the driver picked, in your own chronological slot order — none are elided, however many they ticked. A driver who picked none shows an em dash, and an answer naming a slot you have since removed reads `Unknown slot`. A driver who named no preferred teammate shows `N/A`.
-
-#### `/signup unassigned export` — Export Unassigned drivers to CSV
-*Access: League manager*
-
-No parameters. Returns `unassigned_drivers.csv` in an ephemeral reply, holding the same drivers in the same order as the list — a driver still in review has a blank `Seed` — with the columns `Seed`, `Display Name`, `Discord User ID`, `Driver Type`, `Lap Total`, one column per configured availability slot (marked `X` where the driver selected it), `Preferred Team 1`–`3`, `Platform` and `Platform ID`. A fake driver left Unassigned is exported under its test name in `Display Name`, every answer it never gave left blank.
-
-> **The preferred teammate and the notes are not exported**, though `/signup unassigned list` displays both. Read them off the list where they bear on how you place someone.
 
 ---
 
