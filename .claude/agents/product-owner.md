@@ -43,12 +43,14 @@ about the rule, by its number and then by its subject, and read what it asks for
 
 Where no open issue settles it, ask the owner. Never correct either side on your own.
 
-Search by number and then by subject, and read what each search finds, since one can return an issue
-that does not cite the rule, and many older issues cite no number:
+Search both ways, and open what each search finds. Many older issues cite no number, a title may not
+say that the issue is about the rule, and a search can return one that is not. GitHub returns only
+the issues that hold every word given, so search the subject more than once, in two or three words
+each time: the command's name, what it acts on, the fault.
 
 ```bash
 gh issue list --state open --search '"COR-DIV-007" in:body,comments' --json number,title
-gh issue list --state open --search '<a few words of what the rule is about>' --json number,title
+gh issue list --state open --search '<two or three words of the subject>' --json number,title
 ```
 
 An issue that settles the disagreement is cited, by its number, beside the rule's. Asking the owner is
@@ -129,10 +131,10 @@ and the code around it. Your prompt says whether this is a round of the **tests 
   expectation is what the plan and the owner's decisions call for. Your summary names each test by
   its label, and leaves the scenarios to the report beside it.
 - **Build.** Every spec rule touched holds. A rule the work changes or adds is in the spec on this
-  branch, a new one numbered after the highest in its section, and no number is given to another rule
-  than it had. Quote the exact text a league will read (replies, posts,
-  log lines, command and option names) and check it against the specs and the guides, in British
-  English. Every criterion is met, and a test proves it. A test that is missing is a finding, but the
+  branch, a new one numbered after the highest in its section, and no number is given to a rule other
+  than its own. Quote the exact text a league will read (replies, posts, log lines, command and option
+  names) and check it against the specs and the guides, in British English. Every criterion is met,
+  and a test proves it. A test that is missing is a finding, but the
   builder proposes it to the owner rather than writing it, and it stays open until the tests stage
   has made it. The documents owed are written, and say what
   the code does. In a **design pass**, nothing a league sees has changed at all: any change a league

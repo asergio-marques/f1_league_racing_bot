@@ -22,7 +22,9 @@ made in conversation** needs the wip-spec, the README too when a league can see 
 owning module's how-to guide when it alters a job a manager does or the order of its steps.
 
 Decisions made in chat are the ones that go missing. When the user answers a question, that
-answer is a project rule from that moment, and the chat log is not where it lives.
+answer is a project rule from that moment, and the chat log is not where it lives. One about work
+that is not being built yet goes into that work's issue, marked "decided" with the date, and into the
+wip-spec with the work.
 
 **But only *functional* decisions reach a wip-spec** (decided 2026-08-27). An engineering
 decision — a journal mode, a timeout, how connections are handled, where a file lives — is
@@ -73,18 +75,23 @@ about the rule, by its number and then by its subject, and read what it asks for
 
 Where no open issue settles it, ask the owner. Never correct either side on your own.
 
+The owner is the bot's maintainer, called the user in the rest of this file and in the skills. Nobody
+else decides a rule.
+
 **Every rule has a permanent number,** such as `[COR-DIV-007]`, and is cited by it.
 
-- A rule is changed or added in the same pull request as the code that follows it.
-- A new rule takes the number after the highest in its section, wherever in the section it stands, so
-  the last line of a section need not hold its highest number.
+- A rule is changed, added or withdrawn on the owner's decision alone, in the same pull request as the
+  code that follows it. That holds too where the bot follows the rule today and somebody wants another.
+- A section is every rule under one prefix, such as `COR-DIV`, and can run over several headings. A new
+  rule takes the number after the highest in its section, wherever in the section it stands.
 - A number once merged is never given to another rule. A rule withdrawn leaves a gap; where it held
   the highest number of its section, its line stays and reads "Withdrawn", so that the next rule added
   does not take its number.
 - Every plan names the rules it touches by number, and says whether each is followed, changed or
   missing, as the `fix-issue` skill describes.
 - `tests/repository/test_spec_rule_numbers.py` fails on a number given to two rules, a rule with
-  none, and a citation of one that does not exist. It cannot see a withdrawn number used again.
+  none, and a citation of one that does not exist or is withdrawn. It cannot see a withdrawn number
+  used again.
 
 ## Spec-kit task generation
 

@@ -32,6 +32,7 @@ Update by **what changed**, not by the fact that something did.
 | Behaviour that was documented and is now different | ✅ | ✅ | ✅ |
 | A changed prerequisite, permission, or order of steps | ✅ | ✅ | ✅ |
 | Bug fix restoring documented behaviour | ❌ | ❌ | ❌ |
+| The bot brought to a rule it did not follow yet | ❌ | where it describes the old behaviour | where it describes the old behaviour |
 | Refactor, rename, test-only change, tidy-up | ❌ | ❌ | ❌ |
 
 "Nothing to add" is a valid outcome for a refactor. It is **not** a valid outcome for a
@@ -42,7 +43,8 @@ change that altered a rule.
 This is the highest-value part of the rule. When the user answers a question — a poll, a
 clarification, a "no, do it this way" — that answer is now a project rule, and the only
 record of it is a chat log nobody will read again. Write it into the wip-spec in the same
-session, in the document's own voice.
+session, in the document's own voice. The one exception is a decision about work not being built yet:
+it goes into that work's issue, marked "decided" with the date, and into the wip-spec with the work.
 
 On 2026-08-12 the user introduced a generic `fallback.svg` per asset directory by answering
 a spec question. It was built, tested and shipped. The wip-spec still said the field is
@@ -197,7 +199,7 @@ answer. Silence is not.
 - The how-to guides are becoming the source of truth on behaviour; a guide restating a
   README rule is intended, not duplication to prune.
 - Specs state decisions, not rationale.
-- A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never by
-  a silent edit.
+- A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never
+  by a silent edit.
 - Verify generated images as PNG, never as SVG in a browser — the rasteriser exposes
   bugs the browser hides.

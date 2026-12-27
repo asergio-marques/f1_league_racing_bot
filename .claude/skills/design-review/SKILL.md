@@ -133,7 +133,8 @@ and has a critic check that everything the design file owes is supported. When i
 - **Prose that disagrees with the code**, from the inventory, is a correction owed. Usually
   the docstring is wrong (#127 found exactly that). Where the prose is a wip-spec's, neither it nor
   the code is corrected here: some rules are ahead of the bot on purpose. Settle it as `CLAUDE.md`,
-  "Specification rules", says.
+  "Specification rules", says. Where that takes the user's answer, the answer goes into an issue of
+  the Phase 9 batch, since a pass changes no rule.
 
 ## Phase 4 — Questions
 

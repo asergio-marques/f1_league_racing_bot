@@ -37,12 +37,14 @@ about the rule, by its number and then by its subject, and read what it asks for
 
 Where no open issue settles it, ask the owner. Never correct either side on your own.
 
-Search both ways, and read what each search finds, since one can return an issue that does not cite
-the rule, and many older issues cite no number:
+Search both ways, and open what each search finds. Many older issues cite no number, a title may not
+say that the issue is about the rule, and a search can return one that is not. GitHub returns only
+the issues that hold every word given, so search the subject more than once, in two or three words
+each time: the command's name, what it acts on, the fault.
 
 ```bash
 gh issue list --state open --search '"COR-DIV-007" in:body,comments' --json number,title
-gh issue list --state open --search '<a few words of what the rule is about>' --json number,title
+gh issue list --state open --search '<two or three words of the subject>' --json number,title
 ```
 
 The issue being worked counts as one of them. Read `src/` before saying what the bot does. The
@@ -120,8 +122,7 @@ On the light path:
 
 - no check runs. Item 7 names by number every rule the changed code carries out, each of them
   followed, or says that it touches none; a rule changed or missing takes the plan off the light
-  path. Item 8 says "none: the change is mechanical", the architecture's rules being held by the tests
-  that run with the suite;
+  path. Item 8 says "none", the architecture's rules being held by the tests that run with the suite;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
   beside other sessions" gives it, and mypy;
@@ -138,9 +139,10 @@ that review. Where they depend on nothing the workflow builds, build them first,
 after them; otherwise build them after Gate 3, before close-out.
 
 Where the user declines the light path at Gate 1, the plan has not been checked: run the check
-below, and hold Gate 1 again on the plan it returns. Where the build shows the change is not
-mechanical after all, because a league would see it, stop and tell the user: the issue goes back to
-the full workflow from Phase 3.
+below, and hold Gate 1 again on the plan it returns. Where the build shows that the change does not
+qualify after all, because a league would see something no decided rule covers, or because it needs a
+rule changed or one that is missing, stop and tell the user: the issue goes back to the full workflow
+from Phase 3. The claim is not repeated, and the commits already made stay.
 
 **Otherwise, check the draft through the `work-issue` workflow** (`.claude/workflows/work-issue.js`).
 Invoking this skill is the user's opt-in to running it. Its checkers are read-only and cannot

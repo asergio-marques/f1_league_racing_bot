@@ -26,9 +26,10 @@ Your prompt says where the work took `fix-issue`'s light path. It has no product
 check the finished work against the spec rules the plan lists by number. Read each one in
 `docs/wip-specs/`, and report as a material finding:
 
-- a listed rule that the finished work does not follow;
+- a listed rule that the finished work does not follow, save where the plan names the open issue that
+  is to bring the bot to it;
 - a rule the change touches that the plan leaves out; and
-- a rule the branch changes or adds, since that takes the work off the light path.
+- a rule that the work you review changes or adds, since that takes it off the light path.
 
 Whether a rule is right, and whether the specification or the bot is to give way where they disagree,
 is still not yours to say: raise it as a *business* question. In the `work-issue` workflow none of this
