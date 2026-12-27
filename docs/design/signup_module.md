@@ -284,7 +284,8 @@ signup specification gives it [SGN-SET-014], and `/signup channel`'s check holds
 channel to all of it: `/signup open` reads the posting part and the ping (`POSTING_NEEDS`,
 `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel needs.
 *Rejected:* an `After` step, which would leave the module on while they are unset, where nothing may
-be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
+be half-set (`architecture.md`, "How modules and core fit
+together"; `Before.undo` in `setting_change`). Tests:
 `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
 `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`,
 `test_a_save_that_faults_after_the_restore_takes_the_permissions_back`,

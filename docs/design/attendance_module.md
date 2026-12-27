@@ -157,8 +157,8 @@ The module's packaged settings are the column defaults of `attendance_config`. T
 writes `INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1) ON CONFLICT(id) DO UPDATE
 SET module_enabled = 1`, naming the flag alone. A first switch-on, with no row, leaves the eight
 values to the schema, and the defaults live in one place; a later one finds the row and raises the
-flag, so a module turned off and on again comes back with the values it was left with (Principle X,
-rule 6). *Rejected:* `INSERT OR REPLACE`, which deletes the stored row and writes the defaults over
+flag, so a module turned off and on again comes back with the values it was left with (`architecture.md`,
+"How modules and core fit together"). *Rejected:* `INSERT OR REPLACE`, which deletes the stored row and writes the defaults over
 the league's settings. `get_config_or_defaults` reads the same defaults off the schema where no row
 is stored, so a read creates no row, and so do `windows_on` and the previews'
 `default_penalties_on`, all three through `config_defaults_on`, the one read of the schema's
@@ -509,7 +509,7 @@ The command's refusals (the specification's "Resynchronising attendance") are th
 ### The answer is judged when it is pressed
 
 A press asks `attendance.check_in.answer`, and **the lock is judged at the moment the press was
-made, never at the moment its turn comes** (Constitution XIII). A driver who pressed in time has
+made, never at the moment its turn comes** [ATT-ANS-014]. A driver who pressed in time has
 answered in time, though the queue reaches the press after the deadline. The check refuses only what
 is not the lock (the round gone, the call taken down, a driver who is not a member), as it is asked
 and again as it starts; the lock is judged once, in the save (`answer_rsvp_on`), against the press,
@@ -709,7 +709,7 @@ only once the new one has landed and is recorded. Pinned by
 ### Pictures and their fallbacks
 
 The call and the sheet may carry a picture the image module draws. A call's or a
-sheet's graphic is tried on the first try alone and text on every later one (Constitution XIV.8), so
+sheet's graphic is tried on the first try alone and text on every later one [ATT-CAL-025, ATT-SHT-056], so
 a stop on a post Discord refused is retried as text.
 
 A graphic that cannot be drawn is not a failure of the post: the call goes out without it and the

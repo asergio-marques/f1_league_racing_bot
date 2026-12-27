@@ -861,7 +861,7 @@ from where it stands, as the results specification has it [RES-OUT-028].
 ### Pictures and their fallbacks
 
 The image module draws (below, "How modules and core fit together"). **A picture is tried on a
-job's first try alone**; a retry posts text (Constitution XIV, rule 8;
+job's first try alone**; a retry posts text ([RES-OUT-029];
 `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text`). Where a picture cannot be
 drawn, the table, the standings or the verdict goes out as text and the job returns the fault as a
 line of the log channel, worded by `picture_fallback_line`, as the image specification asks [IMG-PST-007, IMG-PST-014]. The

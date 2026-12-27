@@ -525,8 +525,10 @@ choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what t
 of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it is and
 not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and writes one
 line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a reply is not
-a job, so the refusal stops no lane. *Rejected:* deleting the panel, and a message beside it, for
-the reasons the constitution's Principle VII, "Buttons", gives.
+a job, so the refusal stops no lane. *Rejected:* deleting the panel, which
+leaves its member no word of what became of it, and a message beside it, which leaves the buttons
+standing: a button that outlives its decision offers what the bot can only refuse, and one a restart
+leaves behind answers nothing.
 
 **One panel is open on one thing** (core specification [COR-PAN-020]). Each panel
 names what it decides, `about`: the act and its target, never the member, so that a newer panel

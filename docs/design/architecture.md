@@ -427,9 +427,18 @@ is the dependency the table forbids and leaves each caller to remember the switc
 next to the code that sets up what turning it off must remove. Kept apart, a switch-off comes to
 miss what setup added, as signup's switch-off came to leave behind the permission its setup gives
 the league admin role on its channel. The `/module` commands in core only handle the command itself,
-the confirmation, and anything the dependency table says must go with it. What turning a module on
-or off must do is set by the constitution's Principle X and by each module's specification, not
-here.
+the confirmation, and anything the dependency table says must go with it. What a league sees of
+a module turned on or off is set by the core specification [COR-MOD-007, COR-MOD-012, COR-MOD-019]
+and by each module's, not here.
+
+**Turning a module on is all or nothing, and turning it off keeps its settings.** A module saved as on
+with a channel or a permission it could not set would look ready and fail later, in the middle of a
+season, so what it has to put back is done first and undone where the save does not follow. The one
+part that may fail after the save is a timed job its own specification arms again later, the league
+being told. A module turned off keeps every setting, so that turning it off to look into a fault costs
+a league nothing. Its timed jobs are removed, or left armed where their handler reads the switch as it
+fires and so does nothing. *Rejected:* modules on by default, which would have a new league answer for
+features it never chose.
 
 A module's switch-on and switch-off are changes of its own, of the kinds `module.on:<name>` and
 `module.off:<name>`, which core's `/module` command asks for by kind. One that only saves the
@@ -659,7 +668,7 @@ would make the file's write wait on a record of it.
   that message is still closed. *Rejected:* a save step after each post to write its id, which
   doubles the jobs a review numbers and stops on, for no gain. Where the post replaces an earlier message, deleting that message is a step of its own,
   after it, reading the old message's id, which the posting step saved beside the new one, so the
-  new post stands before the old one goes (Constitution XIV rule 8). Three windows remain. If the bot
+  new post stands before the old one goes [COR-QUE-078]. Three windows remain. If the bot
   stops after a post is sent but before its id is saved, the step runs again after the restart and
   sends a second copy, and the first copy is left behind. The old and new messages stand
   together between a post and the deletion after it: until the change finishes on restart, if the
@@ -667,9 +676,8 @@ would make the file's write wait on a record of it.
   job may send its message just as the league ends that conversation: the job's save then finds
   the conversation no longer due and records nothing, so the message stands untracked until the
   ended conversation's channel is deleted. That one arises only in a conversation's own channel,
-  which the ending takes down. The design accepts all three. Constitution XIV rule 8 ("at most one such message stands at any
-  moment") is amended with the queue to allow the first two; the third is a conversation's post,
-  which no replacement rule covers, and is accepted by the design alone. A `record` that raises is not a stop of the bot: its save is rolled back, its lane stops at
+  which the ending takes down. The design accepts all three. The third is a
+  conversation's post, which no rule of replacement covers. A `record` that raises is not a stop of the bot: its save is rolled back, its lane stops at
   the job like any failure, and what the step returned is kept on the job (`StepContext.kept`,
   which a step's next try reads, and which the first try finds empty), so the next try removes
   the copy already sent before it posts again. A post of several messages that fails part-way
@@ -727,8 +735,8 @@ switched, closing the open review of a season's points amendment once its stagin
 mode has changed, posting the signup information in the new signup channel where a window is open,
 or carrying the closed notice to it where signups are closed) is work nothing later depends on. The
 redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
-and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
-and the core and attendance specifications' [COR-CAL-012, ATT-CAL-071]. Work the save waits
+and stop the lane as those do. Which posts it touches, and when, is
+the core and attendance specifications' [COR-CAL-012, ATT-CAL-071]. Work the save waits
 on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
@@ -865,7 +873,7 @@ stop nobody yet holds the role to clear.
   COR-QUE-060] holds, with the schedule, who may press each button and the lines written; what
   follows is
   the mechanism. *The bot's own tries:* it runs the job again, by running the owning module's post
-  again, as text where it would have been a picture (Constitution XIV, rule 8), 1, 5, 10, 15, 30 and
+  again, as text where it would have been a picture, 1, 5, 10, 15, 30 and
   60 minutes after the job first failed, so that the last falls at the hour; a try that fails writes
   no line of its own but the last, which says the bot has stopped trying on its own. *Retry,* a
   button a league manager or admin presses at any time but while that job is being tried, and the
@@ -1538,7 +1546,8 @@ The exceptions, each with its reason:
 is a job that fails, and stops its lane (see "How a change is carried out"): the
 queue runs the owning module's post again, as text, on that schedule. The text is then written at
 the moment it is finally sent, and the owning module saves the new message's id as it always does.
-No queue ever holds a picture; the constitution's Principle XIV, rule 8, says why. The old retry
+No queue ever holds a picture: a file kept for a
+later try would have to outlive its job, and could be stale by the time it went out. The old retry
 queue is kept for log lines only.
 
 The stop notice is the one log line that must keep its buttons, so it is not put on that queue,
@@ -1559,8 +1568,10 @@ at a length (a wrong answer quoted back in a refusal). A text nothing bounds, su
 league's own long configuration posted as one message, is a fault waiting for the league that
 writes it.
 
-Which channels exist, and what may go in each, is the constitution's Principle VII and the channel
-registry (`channel_registry_service`).
+Which channels exist, and what may go in each, is for the specifications [COR-CHN-001, COR-CHN-002,
+COR-CHN-004] and the channel registry (`channel_registry_service`). A module that posts names its
+channels there, so that nothing is posted where nobody chose to receive it. A picture goes on the
+message of the part that posts it, and image names no channel.
 
 ---
 
@@ -1688,11 +1699,11 @@ stated exceptions below them:
    (`off_the_loop`, in `image/utils/svg_document.py`, whose worker catches what the function raises
    and nothing parsed may leave the thread with it);
 5. around work a specification gives a fallback for, as a picture that cannot be drawn is posted or
-   shown as text (Constitution XIV): the handler returns the fault as a line of its job, or of the
+   shown as text [IMG-PST-007]: the handler returns the fault as a line of its job, or of the
    posting it hands back, so that the fallback is recorded where the job's lines go, as the season
    review's `draw_and_post` (`core/services/seasons/season_review_changes.py`) does;
 6. around the drawing alone of a graphic that rides on a post, or around reading that graphic's
-   switch, where the post then goes out without it (Constitution XIV.7). It differs from the fifth
+   switch, where the post then goes out without it [IMG-PST-011]. It differs from the fifth
    place in holding no post: the catch holds the drawing, or the reading of its switch, only, so
    that a graphic never prevents the post it rides on. The full error goes to the host's log, and
    the fault is returned as a line of the job that posts, so that the league is told its graphic
@@ -1857,7 +1868,8 @@ The bot serves one league on one Discord server. `framework/utils/league_server.
 its docstring. In short: the server is checked once, where a command, button, form or event first
 arrives, and nowhere after. Below that, nothing in the bot is told which server it is on. The tables
 carry no server id except the one settings row, and the services take none, because the database
-only ever holds the one league. `tests/repository/test_one_league_server.py` and
+only ever holds the one league. A scope that can never differ is a check that can never fail, and
+misleads whoever reads it, so the guard stands at the one place a second server can arrive. `tests/repository/test_one_league_server.py` and
 `test_no_server_id_is_left_outside_server_configs` in `tests/core/test_schema_rules.py` hold this in
 place.
 

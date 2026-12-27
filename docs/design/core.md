@@ -372,6 +372,15 @@ timer. `placement.py` holds the plain data of `seats_committed`, declared as `Te
 `SeatsCommittedPart`, what each module answers with (its audit entries and the lines its log line
 carries).
 
+**A tier is a role the league configures, never a permission of the server** [COR-WHO-006]. A
+permission belongs to the server and is given for reasons that have nothing to do with a league, while
+a tier belongs to the league: a member may run a championship without being trusted to restructure the
+server, and the reverse. *Rejected:* reading Discord's Administrator permission as a tier, which
+confuses the two and refuses the league's own admins the commands meant for them. The five commands
+that repair the settings accept it beside the role, being the only way back in. A factory reset stands
+outside both tiers, since it erases the roles that would grant it, and the server's owner is the one
+member no role makes or unmakes.
+
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices and the nationalities a command's autocomplete offers
 (`team_autocomplete.py`, `nationality_autocomplete.py`, the latter reading `nationality_data.py`
@@ -782,7 +791,7 @@ their own discard. An amendment's `close` plans its post, so a discard of the `c
 the same words, where the save read the division's calendar as posted. A season cancelled for good
 words its own for a discarded post alone, no command posting its calendar again.
 
-**Where a picture falls back to text** (Constitution XIV, rules 7 and 8): the lineup's in
+**Where a picture falls back to text** [COR-CAL-018, COR-LIN-016]: the lineup's in
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,
 and the calendar's in `post_division_calendar`, whose `commanded` parameter tells a posting a member
 asked for from one that was not (`test_an_uncommanded_posting_falls_back_to_the_text`). The lineup's
