@@ -211,6 +211,10 @@ the tests and the settings files that pin them.
   run with the suite, so CI needs no step of its own for them. Each lists today's breaches with the
   issue that fixes them, and fails on a new breach and on a fixed one still listed: fix a breach and
   delete its line in the same commit. `docs/design/architecture.md` says what each rule is and why.
+  **Each of its rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited by it, in the
+  code as in the documents. The numbers are given and withdrawn as "Specification rules" has it. Each
+  rule names the test or import contract that holds it, or says that nothing does; a rule added,
+  or a test renamed, keeps that true (`test_architecture_rule_numbers.py`).
 - **mypy checks all of `src/`, not the tests; nothing is exempt, and nothing may be made so.** Run
   `.venv/bin/mypy` from the repository root before reporting a change to `src/` complete. `mypy.ini`
   has no section but `[mypy]`, no library is skipped, and no `# type: ignore` appears in `src/`
