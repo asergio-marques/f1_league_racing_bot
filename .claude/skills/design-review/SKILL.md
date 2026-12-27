@@ -88,9 +88,7 @@ gh issue develop --list <N>
   landed, the module's part of it is this pass's to finish.
 - **`framework.md`**, for every module, core included: the machinery's design.
 - **`core.md`**, for every module but core.
-- **The module's wip-spec.** A design file cites it and never restates it: by `[REQ-ID]`
-  where the spec has requirement IDs (only the stewarding spec does today), and by section
-  heading otherwise.
+- **The module's wip-spec.** A design file cites its rules, by number, and never restates them.
 - **The issues the pass names as its cases** — #189 for results; #238 for attendance; #127,
   #248 and #427 for signup; #425 for weather; #164 for image; #155 for core. They show the
   classes of defect this pass is meant to catch.
@@ -133,8 +131,9 @@ and has a critic check that everything the design file owes is supported. When i
 - **`suspectedDefects`** are things a league would see. They go into the Phase 9 batch as
   drafted bugs. A design pass changes no rule a league experiences.
 - **Prose that disagrees with the code**, from the inventory, is a correction owed. Usually
-  the docstring is wrong (#127 found exactly that). It is a wip-spec edit only if the spec
-  describes behaviour the code does not have, and then it goes through `close-out`.
+  the docstring is wrong (#127 found exactly that). Where the prose is a wip-spec's, neither it nor
+  the code is corrected here: some rules are ahead of the bot on purpose. Settle it as `CLAUDE.md`,
+  "Specification rules", says.
 
 ## Phase 4 — Questions
 

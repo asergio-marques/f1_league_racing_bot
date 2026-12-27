@@ -53,9 +53,7 @@ report every failure with its line in the file:
    handler, a count — find the code and confirm it. List the claims you checked, not only the
    ones that failed, so the coverage of your check is visible.
 2. **No functional rule is restated.** A rule a league experiences belongs in the wip-spec.
-   The design file cites it: by `[REQ-ID]` where the wip-spec has requirement IDs (only
-   `steward_module_specification.md` does today), and otherwise by the wip-spec's section
-   heading.
+   The design file cites it, by the rule's number, such as `[COR-DIV-007]`.
 3. **Every rejected alternative and every "why" is backed.** Check each against its record
    (a docstring, an issue, a commit, a test, or the owner's decision) yourself. A reason with
    no record behind it is a failure even if it is plausible; the rule is not to reconstruct an
