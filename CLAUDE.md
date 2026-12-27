@@ -76,9 +76,10 @@ Where no open issue settles it, ask the owner. Never correct either side on your
 **Every rule has a permanent number,** such as `[COR-DIV-007]`, and is cited by it.
 
 - A rule is changed or added in the same pull request as the code that follows it.
-- A new number goes after the last of its section, wherever in the section the rule itself stands.
+- A new rule takes the number after the highest in its section, wherever in the section it stands, so
+  the last line of a section need not hold its highest number.
 - A number once merged is never given to another rule. A rule withdrawn leaves a gap; where it held
-  the last number of its section, its line stays and reads "Withdrawn", so that the next rule added
+  the highest number of its section, its line stays and reads "Withdrawn", so that the next rule added
   does not take its number.
 - Every plan names the rules it touches by number, and says whether each is followed, changed or
   missing, as the `fix-issue` skill describes.

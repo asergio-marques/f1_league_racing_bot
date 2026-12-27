@@ -69,7 +69,7 @@ its field table, what is drawn, when it is posted, when it cannot be drawn and i
 that holds for every picture goes in a general section, once, and is cited by its number from the rest.
 
 **Number every rule.** In every spec each rule carries a permanent number, `[COR-<section>-NNN]` in
-core's. A new rule takes the number after the last of its section, wherever it stands in it, and no
+core's. A new rule takes the number after the highest in its section, wherever it stands in it, and no
 number is moved or given to another rule. `CLAUDE.md`, "Specification rules", says what becomes of a
 rule withdrawn.
 

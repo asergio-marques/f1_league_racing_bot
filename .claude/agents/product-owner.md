@@ -129,7 +129,7 @@ and the code around it. Your prompt says whether this is a round of the **tests 
   expectation is what the plan and the owner's decisions call for. Your summary names each test by
   its label, and leaves the scenarios to the report beside it.
 - **Build.** Every spec rule touched holds. A rule the work changes or adds is in the spec on this
-  branch, a new one numbered after the last of its section, and no number is given to another rule
+  branch, a new one numbered after the highest in its section, and no number is given to another rule
   than it had. Quote the exact text a league will read (replies, posts,
   log lines, command and option names) and check it against the specs and the guides, in British
   English. Every criterion is met, and a test proves it. A test that is missing is a finding, but the
