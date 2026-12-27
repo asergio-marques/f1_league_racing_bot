@@ -1,14 +1,9 @@
-"""Posting a results or standings message too long for Discord, and taking it down again.
+"""Taking down a results or standings posting that stands in several messages.
 
-Issue #208. `results_post_service.py` was at 56.1%. This file takes the pair of helpers that
-make a long post work: `_split_content` / `_send_chunked`, which break it up, and
-`_delete_posting`, which takes down exactly the messages a posting recorded.
-
-**A division of twenty with team names and gaps overruns Discord's 2,000 characters**, and a
-message over the limit is rejected outright — the league would get no results at all, on
-exactly the rounds with the most to report. The split therefore has to happen, and it has to
-break on newlines: a standings table cut mid-row is unreadable, and the row it cut is the one
-somebody is looking for.
+Issue #208. A division of twenty with team names and gaps overruns Discord's 2,000 characters, so
+a table can stand in several messages, which the standing-post handler divides
+(`tests/framework/test_long_posts.py`). `_delete_posting` takes down exactly the messages a
+posting recorded.
 
 **Every chunk's id is now stored, and the walk that guessed them is gone** (#345). Only the
 first id was once recorded, and the rest were found again by walking forward over bot-authored
@@ -19,7 +14,7 @@ replacements as it went. `_delete_posting` removes exactly the messages the post
 and a posting whose list was never recorded loses its anchor alone: one message too few rather
 than four too many, and never a message belonging to somebody else.
 
-**Every Discord failure along the way is logged and swallowed.** These helpers run inside the
+**Every Discord failure along the way is logged and swallowed.** The deletion runs inside the
 results posting path, and a message that cannot be deleted must not stop the new one being
 posted — a league would then have neither.
 
@@ -34,15 +29,11 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
-import pytest
 
 from leaguebot.results.services.publishing.results_post_service import (
-    _MSG_MAX,
     _delete_posting as _delete_posting_with,
     _ids_json,
     _parse_ids,
-    _send_chunked,
-    _split_content,
 )
 from tests.support.change_queue import history_channel, in_a_job, post_in
 
@@ -55,137 +46,6 @@ NOW = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
 async def _delete_posting(*args, **kwargs):
     """`_delete_posting` as a table's take-down calls it: a standing post, judged at NOW."""
     return await _delete_posting_with(*args, kind="standing", now=NOW, **kwargs)
-
-
-# ---------------------------------------------------------------------------
-# Splitting
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "short",
-        # Sits on the boundary — `_MSG_MAX` already leaves a margin under Discord's own
-        # limit, so the comparison is `>` and not `>=`.
-        "x" * _MSG_MAX,
-    ],
-    ids=["short", "at-the-limit"],
-)
-def test_a_message_that_fits_is_not_split(text):
-    """Most posts fit. Splitting one that does not need it would cost a second message for
-    nothing."""
-    assert _split_content(text) == [text]
-
-
-def test_a_message_over_the_limit_is_split():
-    text = "\n".join("x" * 100 for _ in range(50))
-
-    chunks = _split_content(text)
-
-    assert len(chunks) > 1
-    assert all(len(c) <= _MSG_MAX for c in chunks)
-
-
-def test_the_split_falls_on_a_line_break():
-    """A standings table cut mid-row is unreadable, and the row it cut is the one somebody
-    is looking for."""
-    lines = [f"{n:02d}. Driver Number {n} — Some Team — +{n}.000" for n in range(200)]
-    text = "\n".join(lines)
-
-    chunks = _split_content(text)
-
-    assert len(chunks) > 1
-    for chunk in chunks:
-        for line in chunk.splitlines():
-            assert line in lines
-
-
-def test_no_line_is_lost_in_the_split():
-    """An off-by-one in the accumulator would drop whichever line sat on a boundary, and
-    a missing driver in a standings table is a result nobody can query."""
-    lines = [f"line {n}" for n in range(500)]
-    text = "\n".join(lines)
-
-    rejoined = "\n".join(_split_content(text))
-
-    for line in lines:
-        assert line in rejoined
-
-
-def test_no_line_is_duplicated_in_the_split():
-    lines = [f"unique-line-{n}" for n in range(500)]
-
-    rejoined = "\n".join(_split_content("\n".join(lines)))
-
-    assert rejoined.count("unique-line-250") == 1
-
-
-def test_a_single_line_too_long_to_split_is_still_returned():
-    """Nothing to break on. Returning an empty list would post nothing at all, which is
-    worse than posting something Discord may trim."""
-    chunks = _split_content("x" * (_MSG_MAX * 2))
-
-    assert chunks
-    assert chunks[0]
-
-
-# ---------------------------------------------------------------------------
-# Sending
-# ---------------------------------------------------------------------------
-
-
-def _channel():
-    channel = MagicMock(spec=discord.TextChannel)
-    sent: list = []
-
-    async def _send(content, *args, **kwargs):
-        message = MagicMock()
-        message.id = 900000 + len(sent)
-        message.content = content
-        sent.append(message)
-        return message
-
-    channel.send = AsyncMock(side_effect=_send)
-    channel._sent = sent
-    return channel
-
-
-async def test_every_message_is_returned_with_the_anchor_first():
-    """All of them, so all of them can be recorded, and the anchor at the head of the list.
-
-    The anchor's id is what is persisted as `results_message_id` and what an older row's
-    deletion works back from; returning the last chunk in its place would leave the heading
-    undeleteable. The rest are returned so that deleting this posting later removes exactly
-    the messages it created, rather than walking forward over whatever follows and taking the
-    next posting down with it (#345).
-    """
-    channel = _channel()
-    text = "\n".join(f"line {n}" for n in range(500))
-
-    with in_a_job():
-        sent = await _send_chunked(channel, text)
-
-    assert len(sent) > 1
-    assert sent == [message.id for message in channel._sent]
-    assert sent[0] == channel._sent[0].id
-    assert "line 0" in channel._sent[0].content
-    assert "line 499" in channel._sent[-1].content
-
-
-async def test_a_short_post_returns_the_one_message_it_sent():
-    """The single-chunk case is a list of one, not a bare message.
-
-    Every caller persists `_ids_json(sent)`, so a lone message that came back unwrapped would
-    be recorded as a list of its attributes rather than of its id.
-    """
-    channel = _channel()
-
-    with in_a_job():
-        sent = await _send_chunked(channel, "short")
-
-    assert sent == [message.id for message in channel._sent]
-    assert len(sent) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -492,23 +352,3 @@ async def test_the_anchor_is_not_deleted_twice_when_the_list_names_it():
         await _delete_posting(channel, 11, [11, 12], label="results message")
 
     assert channel._deleted == [11, 12]
-
-
-async def test_a_posting_that_fails_part_way_takes_its_first_chunks_down():
-    """**A posting is whole or absent** (#345). The chunks already sent are recorded nowhere
-    until the whole posting is, so leaving them stranded the start of a table in the channel
-    with no route by which the bot could ever take it down."""
-    first = MagicMock()
-    first.id = 1
-    first.delete = AsyncMock()
-    channel = MagicMock()
-    channel.send = AsyncMock(side_effect=[first, discord.HTTPException(MagicMock(status=500), "x")])
-    channel.get_partial_message = MagicMock(return_value=first)
-    text = "\n".join(f"line {i:04d} " + "x" * 60 for i in range(60))
-
-    with pytest.raises(discord.HTTPException):
-        with in_a_job():
-            await _send_chunked(channel, text)
-
-    channel.get_partial_message.assert_called_once_with(1)
-    first.delete.assert_awaited_once()
