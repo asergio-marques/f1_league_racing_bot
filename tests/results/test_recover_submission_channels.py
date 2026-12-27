@@ -295,8 +295,6 @@ async def test_a_guild_missing_from_the_cache_still_clears_the_row(tmp_path):
 #: The change that gives a round a fresh submission channel in place of a deleted one.
 REPLACE_KIND = "results.submission.replace_channel"
 
-NOT_REPLACED_AT_START = "#1023: a restart does not replace a deleted submission channel"
-
 
 def _asked_replacement(stub) -> None:
     """Recovery asked one thing alone: the replacement of round 3's channel 700, naming the
@@ -307,7 +305,6 @@ def _asked_replacement(stub) -> None:
     assert [kind for kind, _ in _asked(stub)] == [REPLACE_KIND]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED_AT_START)
 async def test_a_channel_already_gone_still_reopens_the_wizard(tmp_path):
     """Someone deleted it by hand between the crash and the restart, which changes nothing
     about the round needing its results: recovery asks the queue to replace round 3's channel,
@@ -508,7 +505,6 @@ async def test_a_review_whose_guild_is_missing_is_left_intact(tmp_path, round_st
     assert await _rows(db_path, "session_results") == 1
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED_AT_START)
 @pytest.mark.parametrize(
     "round_status",
     ["AWAITING_REPORT_VERDICTS", "AWAITING_APPEAL_VERDICTS"],
@@ -823,7 +819,6 @@ async def test_a_resubmission_announcement_already_gone_does_not_stop_the_recove
     assert await _resubmitting_flag(league.db_path) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED_AT_START)
 async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_out(tmp_path):
     """Alex (id 4242) pressed 🔄 Resubmit Initial Results on round 3 (Pro), and the bot
     restarted part-way through; meanwhile the submission channel was deleted. The resubmission is
@@ -869,7 +864,6 @@ def _standing_prompts(league, channel_id: int) -> list[int]:
             if type(message.view).__name__ == "PenaltyReviewView"]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED_AT_START)
 async def test_a_job_left_stopped_in_a_deleted_channel_never_keeps_the_review_from_coming_back(
     tmp_path,
 ):

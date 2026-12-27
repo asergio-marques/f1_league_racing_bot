@@ -82,9 +82,9 @@ prompt's jobs then take the Cancel button down (`take_down_cancel`, the announce
 ``cancel_message_id``) and **`post_restart_notice`** tells the channel the sessions entered were
 lost and the earlier results stand. The closing line records the lapse, naming who started it
 (``started_by_named``, worked out when the request was made) and the round (``round_label``).
-Where the submission channel is gone (``channel_gone``) there is nowhere to take the button down,
-to post the notice or to put the prompt: the notice completes posting nothing, nothing else is
-opened, and the flag still comes down and the lapse is still recorded [RES-RST-010].
+A channel deleted while the bot was stopped is not this path: recovery has it replaced
+(`channel_replacement`), and the request made after that ends the resubmission in the fresh
+channel [RES-RST-010].
 
 **Two more kinds put a review back after a restart, as the bot.** `results.appeals.open` posts a
 round's appeals prompt again, replacing the old one once the new one stands, and deleting after
@@ -683,9 +683,6 @@ def review_open_change(
         if guild is None:
             return no(_NO_SERVER)
         if as_text_channel(guild.get_channel(int(row["channel_id"]))) is None:
-            if ctx.payload.get("channel_gone"):
-                # A resubmission a restart cut short is still ended, its notice completing.
-                return Verdict.go()
             reason = (
                 f"The submission channel <#{row['channel_id']}> no longer exists or cannot be "
                 f"posted in. Set it right, then retry."
@@ -780,10 +777,7 @@ def review_open_change(
         division = "" if facts is None else f" ({facts.division_name})"
         views = {view.name: view for view in ctx.steps}
         opened = views.get(_OPEN)
-        gone = bool(payload.get("channel_gone"))
-        open_lost = (opened is None and not gone) or (
-            opened is not None and (_discarded(opened.result) or _dropped(opened.result))
-        )
+        open_lost = opened is None or _discarded(opened.result) or _dropped(opened.result)
         prompt = views.get(_POST_REVIEW_PROMPT)
         prompt_lost = prompt is not None and _discarded(prompt.result)
 
@@ -826,8 +820,6 @@ def review_open_change(
     def outcome(ctx: OutcomeContext) -> str:
         done = {view.name: view for view in ctx.steps}
         opened = done.get(_OPEN)
-        if ctx.payload.get("channel_gone"):
-            return "The resubmission was ended. Its submission channel is gone."
         if opened is None or _discarded(opened.result) or _dropped(opened.result):
             return "Nothing was changed. The penalty review is being opened again."
         number = ctx.payload.get("round_number") or ctx.payload["round_id"]
@@ -871,12 +863,6 @@ def review_open_change(
         )
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
-        if payload.get("channel_gone"):
-            return (
-                PlannedStep(_ABANDON),
-                PlannedStep(_POST_RESTART_NOTICE, {"channel_id": int(payload["channel_id"])}),
-                PlannedStep(_CLOSE),
-            )
         if payload.get("returning") == "restart":
             return (
                 PlannedStep(NAMES), PlannedStep(_ABANDON), PlannedStep(_OPEN), PlannedStep(_CLOSE)
