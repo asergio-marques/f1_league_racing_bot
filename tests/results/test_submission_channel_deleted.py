@@ -1076,3 +1076,50 @@ async def test_nothing_is_said_to_have_been_staged_where_nothing_was_lost(
     assert await stopped_job(league.db_path) is None
     assert league.log().count(f"{DELETED}.") == 1
     assert STAGED_LOST not in league.log()
+
+
+@pytest.mark.parametrize("prompt_stopped", [
+    pytest.param(False, id="prompt-standing"), pytest.param(True, id="prompt-stopped"),
+])
+async def test_a_review_replaced_while_another_round_is_amended_comes_back_publishing_nothing(
+    tmp_path, prompt_stopped,
+):
+    """Discord refused the race's table of round 3 and a league admin discarded it; the review's
+    prompt then stands, or Discord refused it and the round's lane stopped. Another round of Pro
+    is being amended when channel 702 is deleted by hand. One prompt stands in the fresh channel,
+    nothing more is posted or redrawn, and the tables are still not recorded as posted
+    [RES-REV-018]. Where the prompt had stopped, the log channel names the discarded table once,
+    with the command that posts it."""
+    league = await _league(tmp_path)
+    if prompt_stopped:
+        league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
+    results = league.channel(RESULTS_CHANNEL)
+    results.send_fails = http_error(status=403, text="Missing Access")
+    await _open(league)
+    await discard_job(league.bot, lane="league")
+    results.send_fails = None
+    by_command: set[str] = set()
+    if prompt_stopped:
+        [asked] = await changes_of(league.db_path, PROMPT_KIND)
+        payload = json.loads(asked["payload"])
+        by_command = set(payload["left"]) - set(payload["left_reposted"])
+        assert by_command
+    await _write(
+        league, "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at, "
+        "status) SELECT 99, division_id, 2, format, scheduled_at, 'FINAL' FROM rounds "
+        "WHERE id = ?", ROUND_ID,
+    )
+    await _write(
+        league, "INSERT INTO round_amend_channels (round_id, channel_id, session_types, "
+        "created_at) VALUES (99, 799, 'FEATURE_RACE', '2026-01-01T00:00:00')",
+    )
+    posted = (list(league.sent_to(RESULTS_CHANNEL)), list(league.sent_to(STANDINGS_CHANNEL)))
+
+    await _delete_by_hand(league)
+
+    assert await stopped_job(league.db_path, "league") is None
+    [made] = league.created
+    assert len(_prompts_in(league, made)) == 1
+    assert (league.sent_to(RESULTS_CHANNEL), league.sent_to(STANDINGS_CHANNEL)) == posted
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    assert all(league.log().count(line) == 1 for line in by_command)

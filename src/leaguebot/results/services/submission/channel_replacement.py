@@ -33,6 +33,11 @@ first: tables it says stand are not posted again; where one was discarded the re
 afresh and its lines naming them are written here; a cancel's line and record are carried, with the
 name of the member who cancelled.
 
+**A review is asked back even while another round of the division is being amended**, publishing
+nothing: the opening drops a publishing request of the bot's while the amendment holds the
+division, which would leave the fresh channel with no prompt. A table discarded before then stays
+unposted, its line naming the commands that post it.
+
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
 no longer names the channel concerned, or the round is over, so a Retry always clears it.
@@ -65,6 +70,9 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.round_amendment.amendment_writes import (
+    open_amendment_in_division_on,
+)
 from leaguebot.results.services.submission import submission_changes
 from leaguebot.results.services.submission.result_submission_service import expected_session_on
 from leaguebot.results.services.submission.submission_steps import (
@@ -258,12 +266,20 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                 "UPDATE round_submission_channels SET results_posted = 1 WHERE round_id = ?",
                 (round_id,),
             )
+        if publish:
+            # Another round's amendment holds the division, and the opening drops a publishing
+            # request of the bot's while it does. The prompt is owed all the same, so it is asked
+            # publishing nothing, the tables and `results_posted` left as they are.
+            amendment = await open_amendment_in_division_on(db, facts.division_id)
+            publish = amendment is None or amendment["round_id"] == round_id
 
         staged = (
             " Anything staged was lost: stage it again." if done.get(SETTLE, {}).get("opened")
             else ""
         )
-        left = [] if discarded is None else discarded["left_reposted"]
+        # The lines naming a discarded table: as posted again with the review, or, where the
+        # review is asked publishing nothing, with the commands that post it.
+        left = [] if discarded is None else discarded["left_reposted" if publish else "left"]
         line = (
             f"⚠️ The submission channel of round {number} ({division}) was deleted.\n"
             f"  A new one was created: <#{channel_id}>. The round's results are kept, and its "
