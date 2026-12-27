@@ -1249,6 +1249,59 @@
 - [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division. Where one cannot be drawn none shall be shown, and that division named.
 - [COR-LIN-022] As text it gives each division's teams, and under each its seats by number with the driver's display name, or "(empty)". Of the Reserve team it gives the seats taken alone.
 
+## Drivers
+- [COR-DRV-001] A driver profile shall be held for the server, not for a season, and belong to one person. A person shall hold at most one.
+- [COR-DRV-002] It shall hold the driver's state, a former-driver flag, their accounts [COR-ACC-001] and their nationality.
+- [COR-DRV-003] A member with no profile shall be treated as Not Signed Up.
+- [COR-DRV-004] It shall be kept where the member leaves the server.
+- [COR-DRV-005] Every change of a driver's state shall be kept.
+
+### Nationality
+- [COR-DRV-006] A driver shall hold one nationality, or none, and every picture shall draw the one they hold now.
+- [COR-DRV-007] While the signup module is on it is the one their approved signup gave [SGN-REV-019].
+- [COR-DRV-008] A merge of two drivers keeps the kept driver's, else the other's.
+- [COR-DRV-009] "driver nationality" shall set any driver's, or clear it where none is given, while the signup module is off. It is a league manager's, takes a value the signup wizard admits, and runs in any stage of the season.
+  - [COR-DRV-010] It shall be refused for a value the bot does not know, naming it; while the signup module is on, saying that the nationality comes from the driver's signup; while the image module's nationality switch is off, naming the switch; and for a member with no profile.
+  - [COR-DRV-011] It shall change nothing else, and draw nothing again. It shall be recorded and audited as any change is.
+
+### The states of a driver
+- [COR-DRV-012] A driver shall stand in one of seven states:
+  - [COR-DRV-013] Not Signed Up: inactive, and able to begin a signup;
+  - [COR-DRV-014] Pending Signup Completion: working through their signup;
+  - [COR-DRV-015] Pending Admin Approval: their signup awaits a league manager;
+  - [COR-DRV-016] Awaiting Correction Parameter: a league manager is choosing which answer is to be given again;
+  - [COR-DRV-017] Pending Driver Correction: the driver has been asked for it;
+  - [COR-DRV-018] Unassigned: approved, and not yet placed; and
+  - [COR-DRV-019] Assigned: placed in at least one team.
+- [COR-DRV-020] These moves and no others shall be made:
+
+| From | To |
+|---|---|
+| Not Signed Up | Pending Signup Completion; with the signup module off, Assigned |
+| Pending Signup Completion | Pending Admin Approval; Not Signed Up |
+| Pending Admin Approval | Awaiting Correction Parameter; Unassigned; Not Signed Up |
+| Awaiting Correction Parameter | Pending Driver Correction; Pending Admin Approval; Not Signed Up |
+| Pending Driver Correction | Pending Admin Approval; Not Signed Up |
+| Unassigned | Assigned; Not Signed Up |
+| Assigned | Unassigned; Not Signed Up |
+
+- [COR-DRV-021] What makes each move of a signup is the signup specification's [SGN-END-048].
+- [COR-DRV-022] With the signup module off no driver is Unassigned: one is placed straight from Not Signed Up, a member with no profile being given one by being placed.
+- [COR-DRV-023] A driver created by test mode shall come into being Not Signed Up, with no seat and no signup, and reach every other state as any driver does.
+- [COR-DRV-024] No driver can be banned. That belongs to the stewarding module, not built.
+
+### The former-driver flag
+- [COR-DRV-025] The flag shall be false by default, and set once a driver has raced a round.
+  - [COR-DRV-026] They have raced it only once it is final, and only by its final results.
+  - [COR-DRV-027] An entry that they did not start does not count.
+  - [COR-DRV-028] An amendment of a final round that leaves a driver no longer having raced it shall clear the flag, unless another final round marks them.
+- [COR-DRV-029] A driver whose flag is true shall never be deleted. Reaching Not Signed Up clears nothing of their profile or their signups, so that the results they raced for remain theirs.
+- [COR-DRV-030] One whose flag is false, and who reaches Not Signed Up by any route, is **pending deletion**.
+  - [COR-DRV-031] They are not deleted at once but by the driver pass [COR-END-037], and may sign up again until then.
+  - [COR-DRV-032] Every portrait the bot obtained for an account of theirs is discarded with them [IMG-POR-033].
+
+### A member who leaves the server
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
