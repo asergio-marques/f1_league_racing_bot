@@ -793,6 +793,28 @@
 ### Telling the outcome
 - [COR-CNF-053] Where the member's own reply can no longer be updated [COR-QUE-008], the channel the review was read in shall be told how the confirmation ended: confirmed, refused as it came to run and why, or discarded before it began. That notice is a job of the queue.
 
+## A season being raced
+- [COR-ONG-001] A signup window opened while a season is raced shall leave the championship as it was: rounds, results, penalties, check-ins, attendance sanctions, sacking, cancelling and the switching off of modules all go on.
+- [COR-ONG-002] So shall the placing of its drivers. A driver whose placement is not yet committed shall stand outside the championship until it is: they shall hold no role, appear in no lineup, results or standings, receive no check-in call and accrue no attendance points. A round run meanwhile is run without them.
+- [COR-ONG-003] What may be done to a season being raced is at [COR-SEA-026] and, of its modules, at [COR-MOD-007].
+
+### "season status"
+- [COR-ONG-004] "season status" shall report the season being raced, from the first confirmation of its placements until it ends. It is a league manager's, private, changes nothing and records nothing. With no season being raced it shall say so.
+- [COR-ONG-005] It shall be headed by the season's number, its stage and its start date.
+- [COR-ONG-006] It shall name each division's next round: the first by date that is not called off, whose moment is still ahead and whose results have not begun. A division with none shall say so, and a cancelled one shall be marked.
+  - [COR-ONG-007] Under test mode it moves on as "test-mode advance" races the rounds.
+- [COR-ONG-008] It shall list every round of each division by its moment, with its number, its track, or "Mystery", and its moment. One called off is listed as called off and carries nothing else.
+- [COR-ONG-009] Under every other round, raced or not, it shall carry one line for each module that is on and has work for the round, giving where the round stands in it and each step in order: run, still to run and when, or passed over.
+  - [COR-ONG-010] A step of a module that is off, or one the league has switched off, is not reported.
+  - [COR-ONG-011] Which step was passed over is each module's to say [WTH-LOG-018, ATT-LOG-004].
+  - [COR-ONG-012] The results line gives the round's stage (not yet open, results to enter, in reports, in appeals or final) and, once its submission has opened, each of its sessions as in, pending or not held.
+  - [COR-ONG-013] With the results module off, the one line of a round is its start.
+- [COR-ONG-014] A step still to run shall be given the time its timer is held for. One with no timer, that the change queue does not hold either, shall be marked as having none, since it will not happen by itself.
+  - [COR-ONG-015] The report shall then end with what puts it right: "round rearm" for the round, or a league admin's "season rearm" for every round, and under test mode "test-mode advance".
+  - [COR-ONG-016] In a cancelled division, a round raced before the cancellation keeps its lines, and none is marked so.
+  - [COR-ONG-017] A start left to "test-mode advance" [COR-TST-039] is marked as run by it, and not as having no timer.
+- [COR-ONG-018] A long report shall be sent in parts, none parting a round from its steps.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
