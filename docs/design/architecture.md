@@ -2661,10 +2661,14 @@ own.
   that opens its connection and one handed it. The log channel's check lists the nine places that
   may name the channel. The posting check passes over the four handler files (`POSTING_ALLOWED`) and
   a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry with no reason or no
-  function; the router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names
-  the two calls that are not posts. The lookup check covers every service and hook `LeagueBot`
-  declares but the change queue and what the bot itself holds; a helper the cogs use may, as a cog
-  does, and so may the bot's handler of an event's error (`on_event_error`), which the builder
+  function. The dividing check refuses a call of a function that divides a text for Discord's limit
+  (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are answered to a member
+  privately, and a handler given each part of a loop as its text, and passes over the two files that
+  divide a text by design (`DIVIDING_ALLOWED`): the log writer's and `long_posts`. The router is
+  exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names the two
+  calls that are not posts. The lookup check covers every service and hook `LeagueBot` declares but
+  the change queue and what the bot itself holds; a helper the cogs use may, as a cog does,
+  and so may the bot's handler of an event's error (`on_event_error`), which the builder
   attaches to the bot as its `on_error`, and the helpers a service calls that are in
   `LOOKUPS_ALLOWED`. The scan of reads covers core's tables too, and sees tables, not columns, so a
   module's read of its own columns on a core table is named for good, `READS_OF_OWN_COLUMNS`; a
@@ -2682,10 +2686,11 @@ own.
   the fourth place's hand-off across a thread, and the fifth and sixth places' handlers. The check
   of timer kinds in core counts a weather phase or a check-in timer anywhere in its code, and
   weather's clean-up or results' submission where it stands as a timer's kind; a docstring is not
-  counted. The job check and the check of cogs handling their own errors are absolute, with no list
-  of breaches left to grow, and the log channel's check holds its nine places for good; every other
-  check lists today's breaches, each under the work that removes it. The check of a save outside a
-  queued change counts each function's `.commit()` and `.executescript()` calls, and a function
+  counted. The job check, the dividing check and the check of cogs handling their own errors are
+  absolute, with no list of breaches left to grow, and the log channel's check holds its nine places
+  for good; every other check lists today's breaches, each under the work that removes it. The
+  check of a save outside a queued change counts each function's `.commit()` and
+  `.executescript()` calls, and a function
   writing on a handed connection commits nothing and is not counted. It allows for good the
   migrations run at start-up (`run_migrations` and `_enable_wal`, the journal mode set on the
   database file itself), the queue's own records, the retry queue for log lines, `/bot pack`, the
