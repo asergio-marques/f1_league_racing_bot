@@ -213,6 +213,8 @@ async def test_a_channel_deleted_in_a_review_is_replaced_with_the_review_in_it(
     access = {getattr(who, "id", None): (allowed.read_messages, allowed.send_messages)
               for who, allowed in fresh.overwrites.items()}
     assert access[MANAGER_ROLE_ID] == access[ADMIN_ROLE_ID] == (True, True)
+    bot_access = fresh.overwrites[league.guild.me]
+    assert (bot_access.read_messages, bot_access.send_messages) == (True, True)
     assert fresh.overwrites[league.guild.default_role].read_messages is False
     [prompt] = _prompts_in(league, made, view)
     other = PENALTY_VIEW if appeals else APPEALS_VIEW
