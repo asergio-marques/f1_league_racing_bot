@@ -897,6 +897,16 @@
   - [COR-END-063] The saved state of test mode shall be kept.
   - [COR-END-064] Where the save is discarded nothing is aborted. The outcome shall say so and invite the command again.
 
+## The archive
+- [COR-ARC-001] A completed season, and one cancelled once it was raced, shall be kept for good with everything belonging to it, never changed and never deleted: its divisions, rounds and their amendments, weather, results, standings, placements, points configurations, signups, signup windows and the configuration they were made under, and its record of changes.
+- [COR-ARC-002] It shall be the source from which season history and statistics are drawn.
+- [COR-ARC-003] A driver has taken part in a division once a placement of theirs in it has been committed, whatever becomes of that placement. One moved, released or sacked was part of every division they held a committed placement in.
+- [COR-ARC-004] Each driver the pass keeps shall have a history entry for every division they took part in of a season that has ended, stating the season's number, the division's name and tier, and their final position, points and gap to the winner.
+  - [COR-ARC-005] One who took part in two divisions of a season has an entry for each.
+  - [COR-ARC-006] The entry shall record whether the division was cancelled.
+  - [COR-ARC-007] A driver created by test mode has them as any other, and keeps them once test mode is off.
+- [COR-ARC-009] A driver the pass deletes leaves no placement and no history entry.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
