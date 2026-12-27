@@ -24,10 +24,12 @@ EXEMPT = {
     ROOT / "tests" / "repository" / "test_check_pr_labels.py",
 }
 
-#: A path into the increments' documents, or the number of a requirement, a task or a user story.
-#: The specifications' own folder, `docs/wip-specs/`, is not such a path.
+#: A path into the increments' documents, the name of one of those documents, or the number of a
+#: requirement, a task or a user story. The specifications' own folder, `docs/wip-specs/`, is not
+#: such a path.
 SPEC_KIT = re.compile(
     r"(?<![-\w])specs/|\b(?:FR|NFR|SC)-\d+[a-z]?\b|\bT0\d\d\b|\bUS\d\b"
+    r"|\bcontracts/|\b(?:quickstart|data-model)\b|\bresearch(?:\.md)? (?:§ ?)?R-?\d"
 )
 
 #: A specification named, or "spec" alone, and then a line's number.
@@ -64,6 +66,9 @@ def test_no_specification_is_cited_by_line_number():
         (SPEC_KIT, "no worse informed (SC-006)", True),
         (SPEC_KIT, "Main view (T010, T011)", True),
         (SPEC_KIT, "as a graphic (US2)", True),
+        (SPEC_KIT, "what contracts/verification.md forbids", True),
+        (SPEC_KIT, "a command can reject on (research R4)", True),
+        (SPEC_KIT, "the other half, in quickstart.md", True),
         (SPEC_KIT, "docs/wip-specs/core_specification.md", False),
         (SPEC_KIT, "1, <@100>, T200, N/A, DNS, N/A", False),
         (SPEC_KIT, "2026-02-01T00:00:00+00:00", False),
