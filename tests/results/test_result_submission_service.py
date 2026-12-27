@@ -460,16 +460,16 @@ _SOUND_QUALIFYING = {
 
 @pytest.mark.parametrize("session_type, rows, pasted, refusal", [
     pytest.param(
-        SessionType.FEATURE_RACE, _SOUND_RACE, (2, 1, 3), "Row 1: position 2 is out of place",
+        SessionType.FEATURE_RACE, _SOUND_RACE, (2, 1, 3), "Line 1: position 2 is out of place",
         id="race-second-place-first",
     ),
     pytest.param(
-        SessionType.FEATURE_RACE, _SOUND_RACE, (1, 3, 2), "Row 2: position 3 is out of place",
+        SessionType.FEATURE_RACE, _SOUND_RACE, (1, 3, 2), "Line 2: position 3 is out of place",
         id="race-last-two-exchanged",
     ),
     pytest.param(
         SessionType.FEATURE_QUALIFYING, _SOUND_QUALIFYING, (2, 1, 3),
-        "Row 1: position 2 is out of place", id="qualifying-second-place-first",
+        "Line 1: position 2 is out of place", id="qualifying-second-place-first",
     ),
 ])
 def test_lines_out_of_order_are_refused_naming_the_first(session_type, rows, pasted, refusal):
@@ -503,7 +503,7 @@ def test_a_total_time_faster_than_the_winner_s_is_refused(total_time):
 
     assert _are_exactly(found, "Row 2: driver <@200> has a Total Time of")
     assert f"`{total_time}`, faster than the winner's `1:30:00.000`" in found[0]
-    assert f"as in `+{total_time}`" in found[0]
+    assert "as in `+5.321`" in found[0]
 
 
 @pytest.mark.parametrize("total_time", ["1:30:00.000", "1:30:00.001"], ids=["equal", "slower"])

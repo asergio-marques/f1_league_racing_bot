@@ -507,7 +507,7 @@ def validate_submission_block(
         for i, row in enumerate(parsed_rows, start=1):
             if row.position != i:
                 errors.append(
-                    f"Row {i}: position {row.position} is out of place. "
+                    f"Line {i}: position {row.position} is out of place. "
                     "The lines must run in order of position, from 1st to last."
                 )
                 break
@@ -618,7 +618,8 @@ def validate_submission_block(
                 errors.append(
                     f"Row {row.position}: driver <@{row.driver_user_id}> has a Total Time of "
                     f"`{row.total_time}`, faster than the winner's `{winners[0].total_time}`. "
-                    f"A gap to the winner is written with a `+`, as in `+{row.total_time}`."
+                    # A fixed example: a full time mistyped is no gap, and echoed as one would be taken.
+                    "A gap to the winner is written with a `+`, as in `+5.321`."
                 )
 
     # Race ordering: positions must respect time-type hierarchy.
