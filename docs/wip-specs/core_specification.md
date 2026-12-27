@@ -1004,8 +1004,11 @@
 - [COR-AMD-004] One asking only for the values the round already holds shall change nothing, offer no confirmation, and be recorded as changing nothing. A round that may not be amended is refused as such, whatever was asked.
 - [COR-AMD-005] One moving a round onto a moment another round of its division holds shall be refused, naming that round.
 - [COR-AMD-006] A mystery round's track shall not be amended unless its format is in the same change.
+  - [COR-AMD-007] A round made a mystery round loses its track, and is refused one given with it.
+  - [COR-AMD-008] One made anything else from a mystery round shall be given a track in the same change.
 
 ### While the season is in Placements
+- [COR-AMD-009] It shall be carried out at once, asking nothing. A moment already past is taken, as when a round is added [COR-RND-027].
 
 ### Once placements have been confirmed
 - [COR-AMD-010] It shall ask first, in a private panel [COR-PAN-018] naming each change and what it costs: which forecasts will be withdrawn or will stand [WTH-AMD-018], and what becomes of the check-in call [ATT-CHG-014].
