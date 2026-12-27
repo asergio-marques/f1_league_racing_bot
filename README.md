@@ -603,7 +603,7 @@ Where the images module is enabled, its configuration has a message of its own, 
 
 Your reply says it is under way, then *✅ Configuration review posted.* once the review is up. With nothing at fault the report ends with a **✅ Confirm configuration** button, governed like the Approve button below: the reviewer or a league admin may press it, it stands for five minutes, and it refuses if the season changed after the report was posted. A press refused for any other reason leaves the review standing, to press again once you have put it right, unless the season has changed meanwhile, which closes it; a press from someone who may not confirm, one made while another is being worked or one made while a confirmation is already in hand leaves it as it was. Every press is answered at once, privately, Discord showing "thinking…" while the checks run. **A press the bot takes in hand is then acknowledged** (*"⏳ Confirming season 3's configuration. …"*), naming its first job, and the review comes down as the change queue accepts it. A second press while a confirmation is waiting, running or stopped is refused, naming no job. The season's move, the signup settings it keeps and the confirmation's own record are saved together or not at all; a fault stops the queue, and if a league admin discards it, nothing has been confirmed and the season is still in configuration — run `/season config-review` again. Every check is made again when you press it, and again at `/season placements-review` — save the league's base role and driver role, which confirming the configuration fixes until the season ends. This review is the only one that reports them; `/season placements-review` does not repeat them. Mid-season, `/season placements-review` repeats only the image checks: the season has settled the rest.
 
-> **Confirming fixes the configuration for the season.** From then until the season ends, the team list, the game edition, test mode and the signup module's settings cannot change.
+> **Confirming fixes the configuration for the season.** From then until the season ends, the team list, the game edition, test mode and the signup module's settings cannot change, save its time slots, which can be added and removed until the season's signups first open.
 
 #### `/division add` — Add a division
 *Access: League manager · Placements only*
@@ -1676,10 +1676,18 @@ No parameters.
 > never changes anyone's answer and the export always marks the times they actually chose. Remove a
 > slot and put it back at the same day and time, and the drivers who chose it are on it again.
 
-> **The signup settings are fixed once a season's configuration is confirmed.** `add` and `remove`,
-> and every other signup setting — the channel, both roles, time type and time image —
-> work while no season is active or while the season is in configuration, and are refused from
-> confirmation until that season ends. The season's signups were made under those settings.
+> **The time slots are fixed once a season's signups first open.** `add` and `remove` work while no
+> season is active and from the season's setup until `/signup open` first opens its signups, the
+> configuration's confirmation making no difference to them. From then until the season ends both
+> are refused, while signups are closed too: *"❌ The time slots are fixed for Season 3 now that its
+> signups have opened. `/signup time-slot add` is available again once the season has ended."* The
+> season keeps the slots as they stood at that first opening. A configuration may be confirmed with
+> no slot, but signups cannot open until there is one.
+>
+> **Every other signup setting is fixed once the season's configuration is confirmed.** The channel,
+> both roles, time type and time image work while no season is active or while the season is in
+> configuration, and are refused from confirmation until that season ends. The season's signups are
+> made under those settings.
 
 #### `/signup open` — Open the signup window
 *Access: League manager*

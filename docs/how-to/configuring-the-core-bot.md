@@ -203,7 +203,7 @@ Five modules, **all off to begin with**. The bot works without any of them, but 
 
 Each module then has its own configuration, which is not covered here. Start from [Slash Commands](../../README.md#slash-commands) in the README and find that module's section.
 
-> **Decide now, not later.** Signup is fixed the moment a season's configuration is confirmed, and none of the other four can be turned *on* once its placements are. Turning `results` or `attendance` off mid-season does real and irreversible damage — `results` deletes the season's championship outright — and each module you turn on adds to what confirming a season demands of you. This step being early is not an accident.
+> **Decide now, not later.** Signup is fixed the moment a season's configuration is confirmed (all but its time slots, which can change until signups first open), and none of the other four can be turned *on* once its placements are. Turning `results` or `attendance` off mid-season does real and irreversible damage — `results` deletes the season's championship outright — and each module you turn on adds to what confirming a season demands of you. This step being early is not an accident.
 
 ---
 
@@ -313,7 +313,7 @@ When it goes through, the season moves on:
 - **With the signup module on**, to **Waiting** — its signup window is yours to open next, in step 7.
 - **With the signup module off**, straight to **Placements** — skip to step 8.
 
-> **Every one of these checks runs again when you confirm placements.** Only the signup settings and the team list are fixed at this point, so a points configuration or a template can still go wrong in between — and the placements review will say so.
+> **Every one of these checks runs again when you confirm placements.** Only the signup settings, save the time slots, and the team list are fixed at this point, so a points configuration or a template can still go wrong in between — and the placements review will say so.
 
 ---
 

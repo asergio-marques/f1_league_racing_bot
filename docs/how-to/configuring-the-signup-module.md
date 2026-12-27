@@ -110,7 +110,7 @@ Whether drivers are asked their nationality is not set here: it is the image mod
 
 That reads all of it back — channel, both roles, whether the window is open, the two settings above, and the nationality switch. It is the only signup command that still works while the module is switched off, which makes it a good way to check what you had before you turn it back on, the channel included: it is still shown while the module is off, though the module is not holding it then.
 
-> **Every driver of a season is asked the same questions.** These settings, like everything in steps 2 to 4, are fixed from the moment the season's configuration is confirmed until it ends, and the bot keeps a copy with the season — so a signup read back a season later still shows what it was asked under.
+> **Every driver of a season is asked the same questions.** These settings, like everything in steps 2 and 3, are fixed from the moment the season's configuration is confirmed until it ends; the time slots of step 4 are fixed a little later, when signups first open. The bot keeps a copy of both with the season — so a signup read back a season later still shows what it was asked under.
 
 ---
 
@@ -130,7 +130,9 @@ Times go in as `20:00` or as `8:00pm`; both work. The list numbers them in day-a
 
 **The numbers move, and that is fine.** They are positions in the list, not permanent labels. Add a Monday morning slot and everything after it counts up by one; delete `#2` and the old `#3` becomes the new `#2`. What your drivers told you does not move with them — their availability is recorded against the slot itself, so editing the list never changes anyone's answer and the export always marks the times they actually chose. Remove a slot and put it back at the same day and time, and the drivers who chose it are on it again.
 
-**The list is fixed once the season's configuration is confirmed.** So is every other setting in this guide — the channel, both roles, time type and time image, and turning the module on or off. The image module's nationality switch is fixed for the same span. They work while no season is active, or while the season is in configuration, and are refused from confirmation until that season ends: the season's signups are made under them. The one exception is a signup channel deleted from the server, which `/signup channel` replaces at any time. Get the list right before you run `/season config-review`.
+**The list is fixed once the season's signups first open.** Until then you can add and remove slots, even after the season's configuration is confirmed, so a slot you forgot can still go in before you run `/signup open`. From that first opening until the season ends the list stays as it is, while signups are closed too.
+
+**Every other setting in this guide is fixed earlier, once the season's configuration is confirmed** — the channel, both roles, time type and time image, and turning the module on or off. The image module's nationality switch is fixed for the same span. They work while no season is active, or while the season is in configuration, and are refused from confirmation until that season ends: the season's signups are made under them. The one exception is a signup channel deleted from the server, which `/signup channel` replaces at any time. Get them right before you run `/season config-review`.
 
 ---
 
@@ -141,7 +143,7 @@ Times go in as `20:00` or as `8:00pm`; both work. The list numbers them in day-a
 /season config-review
 ```
 
-The window opens for a season, so a season has to be started and its configuration confirmed first. That is core setup, covered in [the core guide](configuring-the-core-bot.md#step-6--confirm-the-configuration); what matters here is that confirming it fixes every setting in steps 1 to 4, and that the season then **waits for its signup window**.
+The window opens for a season, so a season has to be started and its configuration confirmed first. That is core setup, covered in [the core guide](configuring-the-core-bot.md#step-6--confirm-the-configuration); what matters here is that confirming it fixes every setting in steps 1 to 3, the time slots staying open to change until step 6, and that the season then **waits for its signup window**.
 
 ---
 
@@ -379,7 +381,7 @@ Worth running through before you confirm the season's configuration, which fixes
 - [ ] The base role and the driver role are both set, and are two different roles — one is who may sign up, the other is who got through
 - [ ] The bot's own role sits above the driver role in your server's role list, so it can grant it
 - [ ] Your teams are added, so the preferred-team question has something to offer
-- [ ] Every slot you might race in is on the list, in UTC, and you are happy with it — because the list is fixed once the season's configuration is confirmed
+- [ ] Every slot you might race in is on the list, in UTC, and you are happy with it — because the list is fixed once the season's signups first open
 - [ ] You have decided about lap times, and have the track IDs to hand if you want them
 - [ ] `/signup config view` shows what you expect
 - [ ] `close_time` is the date you meant, if you are setting one — `/signup close-time modify` moves it later if not
@@ -404,7 +406,8 @@ Worth running through before you confirm the season's configuration, which fixes
 | The preferred-team question offers nothing but "No Preference" | No teams have been added yet |
 | `/signup close` refused, naming an auto-close time | You set a `close_time` that is still to come. Run `/signup close-time cancel`, then `/signup close` again — or `/signup close-time modify` if you only want to move the deadline |
 | Drivers you expected to be dropped by a close are still there | Closing only drops drivers still filling the form in, as the confirmation said. Anyone waiting on you keeps their place — approve or reject them |
-| `/signup time-slot add`, `remove` or another signup setting refused, naming a season | That season's configuration is confirmed, so its signup settings are fixed until it ends |
+| `/signup time-slot add` or `remove` refused, naming a season | That season's signups have opened, so its time slots are fixed until it ends |
+| Another signup setting refused, naming a season | That season's configuration is confirmed, so its signup settings are fixed until it ends |
 | Your channel, time slots and settings came back after re-enabling the module | As intended: disabling keeps them, and takes only Send Messages off the manager role and the league admin role on the channel, which enabling puts back. If the reply says the channel is gone or was taken by another setting, set it again with `/signup channel` |
 | `/module enable signup` refused, saying kept channels are missing permissions the bot needs | The signup channel lacks View Channel, Send Messages, Manage Channel or Manage Permissions for the bot, often through its category, or Mention @everyone, @here and All Roles where your base role does not allow anyone to mention it. Give the bot them there (for the mention, letting anyone mention the base role does as well), delete the channel, or give it to another setting, then enable again; signup stays off meanwhile |
 | The reply or the log says permissions the bot put on the signup channel were left there | Discord would not let the bot take them back, or take Send Messages off the two league roles at switch-off. Run `/module enable signup` again, or remove them on that channel by hand |
