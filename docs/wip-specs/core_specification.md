@@ -1066,6 +1066,7 @@
 
 ### When a division may be cancelled
 - [COR-CAN-009] A division shall not be cancelled while any round of it is awaiting results, awaiting report verdicts or awaiting appeal verdicts. The refusal shall name each such round and what it waits on, and the ways out are those of [COR-END-042].
+- [COR-CAN-010] Nor while a round of that division has its results being amended, naming the round and its channel. An amendment in another division does not hold it up.
 - [COR-CAN-011] Nor once it has finished, holding no round left to call off, nor once it is cancelled.
 - [COR-CAN-012] It shall be refused at once, naming the job, while a cancellation of the same division, or an amendment of a round of it, is waiting, being carried out or stopped.
 - [COR-CAN-013] Its final rounds keep their place and their results.
