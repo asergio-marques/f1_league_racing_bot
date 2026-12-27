@@ -642,6 +642,83 @@
 - [COR-CFG-022] One whose save a league admin discards leaves the season in Configuration, to be reviewed again.
 - [COR-CFG-023] Every check of [COR-CFG-010] that can change in between shall be made again when placements are first confirmed.
 
+## The reviews
+- [COR-REV-001] There are two reviews: "season config-review", run in Configuration alone, and "season placements-review", run in Placements and in Ongoing, placements alone. Each is any league manager's, and shall be refused in any other stage.
+- [COR-REV-002] A review shall post its report publicly in the interaction channel, one message to a subsection, and end with a question and the button that confirms it.
+  - [COR-REV-003] A subsection holding nothing shall not be posted.
+  - [COR-REV-004] One too long for a message shall be divided over as many as it requires.
+- [COR-REV-006] It shall be posted on the change queue, in order, each picture in its division's block, after the lines that introduce it and before the finding that concerns it. A stopped queue holds the whole review.
+  - [COR-REV-007] Where pictures are drawn, a notice that they are being drawn shall go first and be deleted once the last is up.
+- [COR-REV-008] The reviewer's reply shall say that it is under way, and then that it is posted, naming the review and the notices of its pictures [IMG-PST-025].
+
+### The configuration review
+- [COR-REV-010] It shall show, in these messages:
+  - [COR-REV-011] the season, its number and edition, and whether it runs in test mode; the modules [COR-MOD-009]; the base role and the driver role; and the team list, with each team's role;
+  - [COR-REV-012] what each module that is on shows of its configuration: signup, attendance, the points configurations and weather; and
+  - [COR-REV-013] the image outputs, or the nationality switch alone where the image module is off [IMG-REP-016].
+- [COR-REV-014] Every fault that would prevent the configuration being confirmed shall be named at its end, in public.
+
+### The placements review, before the first confirmation
+- [COR-REV-015] It shall show, in this order:
+  - [COR-REV-016] the season and the modules [COR-MOD-009], with any team whose names are at fault;
+  - [COR-REV-017] the signup, attendance, points and weather configurations and the image outputs, in the same words as the configuration review;
+  - [COR-REV-018] each division, highest tier first;
+  - [COR-REV-019] every signup still unsettled, each named with where it stands; and
+  - [COR-REV-020] the question.
+- [COR-REV-021] A division's block shall state its role, its lineup and calendar channels, and the channels of each module that is on, and show its calendar and its lineup as the league will receive them.
+  - [COR-REV-022] A module that is off shall show no channel.
+  - [COR-REV-023] It shall list every team with the drivers seated in it,
+- [COR-REV-025] A calendar shall carry the faults of its division's own dates, posted directly after it whether it is drawn or not.
+  - [COR-REV-026] They shall be reduced to two at most: the last round whose moment has passed, and the last round holding a moment of a module that has passed, where that is a later round.
+  - [COR-REV-027] A round whose moment has passed shall not also be named for the module's moments it missed, nor any earlier round for either.
+- [COR-REV-028] The review shall name every fault for which its confirmation would be refused [COR-CNF-002].
+  - [COR-REV-029] Each is told privately to the reviewer, the unsettled signups being shown in public as well.
+
+### The placements review, mid-season
+- [COR-REV-030] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
+  - [COR-REV-031] Every division's lineup shall be shown the same way: all drawn, where lineups are posted as pictures, each under a heading naming its division, and all as text where they are not.
+  - [COR-REV-032] One that will not draw shall be shown as text and its fault named, and the question asked all the same [COR-CNF-027].
+- [COR-REV-035] It shall show none of the season's configuration, no calendar and no module.
+- [COR-REV-036] Its question shall be withheld where anything of [COR-CNF-014] fails, each fault being told privately to the reviewer.
+
+### The question
+- [COR-REV-037] The question shall be a message of its own, naming the member who ran the review and who may answer it.
+  - [COR-REV-038] It is public, so that a reviewer who may not confirm can put it to a member who may.
+- [COR-REV-039] It shall be withheld altogether where the review found anything that would prevent the confirmation.
+- [COR-REV-041] Its button shall be pressed only by the member who ran the review or by a league admin. A press by any other shall be refused, saying who may confirm.
+- [COR-REV-042] It shall carry no other action. The season is amended by the commands that amend it, and reviewed again.
+- [COR-REV-043] It shall stand for five minutes from its posting, whatever is pressed meanwhile.
+- [COR-REV-044] What this section says of the button holds for both reviews alike.
+
+### A press
+- [COR-REV-045] A press shall be answered at once, privately, Discord showing it as in progress. The refusal, the question of [COR-SAV-026] or the acknowledgement then takes its place.
+- [COR-REV-046] It shall be judged in this order:
+  - [COR-REV-047] who is pressing;
+  - [COR-REV-048] whether the review still stands: one whose five minutes have passed, or that is being taken down, is refused, saying to run it again;
+  - [COR-REV-049] whether another press is being worked;
+  - [COR-REV-050] whether a confirmation of the same season is in hand, waiting, being carried out or stopped, from this review or another;
+  - [COR-REV-051] whether the season has changed [COR-REV-069]; and
+  - [COR-REV-052] what the confirmation requires.
+- [COR-REV-053] A press refused shall confirm nothing and be recorded, even while the queue is stopped.
+- [COR-REV-054] A press that is refused, that is abandoned at the question of [COR-SAV-026], or that fails shall leave the review standing, to be pressed again until its five minutes pass, save as [COR-REV-059] has it.
+- [COR-REV-055] While a press is being worked the review shall not expire. Where its five minutes pass meanwhile, it expires once the press has ended, unless the press confirmed it.
+
+### When it comes down
+- [COR-REV-056] A review shall be deleted, its question and every message of its report alike:
+  - [COR-REV-057] once the queue has accepted the request for the confirmation, whatever then becomes of it;
+  - [COR-REV-058] once its five minutes have passed; or
+  - [COR-REV-059] where the season has changed, by the end of a press.
+    - [COR-REV-060] A press refused before the season is compared leaves it as it was.
+- [COR-REV-061] One that expired or was closed shall have a notice posted in its place, naming the reviewer, saying which, and that it must be run again. One closed because the season has changed shall not be said to have expired.
+- [COR-REV-062] One standing when the bot stops shall be taken down as expired when it next starts.
+- [COR-REV-065] The job that forgets a review taken down may not be discarded [COR-QUE-068].
+
+### The evidence it is confirmed upon
+- [COR-REV-066] The review shall record the state of the season as its report is computed, when the command is given and not when the queue reaches it.
+- [COR-REV-067] The state is the whole of what the report describes: the season and its stage, its divisions, rounds, teams, seats and seated drivers, its unsettled signups, its channels, the modules that are on, whether it runs in test mode, the league's base role and driver role, the team list and each team's role, its points configurations, the configuration of each module, and the template and artwork files its pictures are drawn from.
+  - [COR-REV-068] A portrait the bot obtained itself is no change.
+- [COR-REV-069] The button shall refuse where that state has changed since, and so shall the confirmation when it is carried out. Either shall name the parts that changed, and confirm nothing. The report read is the report confirmed.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
