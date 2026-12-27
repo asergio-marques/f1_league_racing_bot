@@ -65,7 +65,7 @@ from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import ever_asked, unfinished
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
@@ -175,15 +175,19 @@ async def recover_review(
 
     *row* is the round's open submission channel row with its round's ``status``, ``division_id``,
     ``round_number`` and the division's ``division_name``. *guild* is the league's server, or
-    ``None`` where it is not in the cache, in which case a round that is a review is left as it is
+    ``None`` where it is not in the cache (or unavailable, which is read the same), in which case a round that is a review is left as it is
     for the next restart to find.
     """
     round_id = int(row["round_id"])
     channel_id = int(row["channel_id"])
-    # Gone is absence from the cached server; a channel that stands and cannot be posted in is
-    # not gone, and a server missing from the cache says nothing either way.
+    # A server Discord has marked unavailable is cached with no channels, so it is read as one
+    # missing from the cache.
+    if guild is not None and guild.unavailable is True:
+        guild = None
+    # Gone is absence from the server; a channel that stands and cannot be posted in is not
+    # gone, and a server missing from the cache says nothing either way.
     if (
-        guild is not None and guild.get_channel(channel_id) is None
+        guild is not None and channel_gone(guild, channel_id)
         and row["status"] not in (RoundStatus.FINAL.value, RoundStatus.CANCELLED.value)
     ):
         if not await _replacement_in_hand(bot.db_path, round_id, channel_id):

@@ -955,3 +955,40 @@ async def test_an_appeals_prompt_stopped_in_the_deleted_channel_stands_once_in_t
 
     assert await stopped_job(league.db_path) is None
     assert _prompts_in(league, made, APPEALS_VIEW) == [prompt]
+
+
+# ---------------------------------------------------------------------------
+# A channel only absent from the cache
+# ---------------------------------------------------------------------------
+
+
+async def test_a_server_marked_unavailable_has_no_channel_read_as_deleted(tmp_path):
+    """Round 3 is in its appeals review when Discord marks the server unavailable, its cache
+    holding none of the channels. The bot's restart sweep asks for no replacement, and the appeals
+    review put back then stops the queue rather than asking for one: no channel is created and the
+    log channel is told of no deletion."""
+    from leaguebot.framework.models.change import ChangeOrigin
+    from leaguebot.results.services.submission.submission_recovery import (
+        recover_orphaned_submission_channels,
+    )
+
+    league = await _in_review(tmp_path, appeals=True)
+    _gone(league)
+    league.guild.unavailable = True
+
+    await recover_orphaned_submission_channels(league.bot, queue=league.bot.change_queue)
+    await run_queue(league.bot)
+    assert await changes_of(league.db_path, APPEALS_OPEN) == []
+
+    await league.bot.change_queue.ask(
+        APPEALS_OPEN,
+        {"round_id": ROUND_ID, "division_id": DIVISION_ID, "round_number": 3,
+         "division_name": "Pro"},
+        origin=ChangeOrigin.BOT, what="posting the appeals review of round 3 (Pro) again",
+    )
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path, "league") is not None
+    assert await changes_of(league.db_path, KIND) == []
+    assert league.created == []
+    assert DELETED not in league.log()

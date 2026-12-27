@@ -94,7 +94,7 @@ from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import OutcomeContext, Step, StepContext
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.image.models import verdict_banner_drawing
 from leaguebot.results.services.review import verdict_announcement_service as vas
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
@@ -625,7 +625,7 @@ async def _post_appeals_prompt(
     if channel_id is None:
         raise LookupError(f"round {round_id} has no submission channel to post the prompt in")
     guild = await _league_guild(ctx.bot)
-    if guild.get_channel(channel_id) is None:
+    if channel_gone(guild, channel_id):
         return StepResult(result={"channel_deleted": True, "channel_id": channel_id})
     channel = _channel(guild, channel_id, "submission")
     # A try that posted the prompt and failed to save its id left the message standing.

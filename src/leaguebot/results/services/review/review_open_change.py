@@ -141,7 +141,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.framework.services.queue import typed_turns
@@ -331,7 +331,7 @@ async def _post_review_prompt(
     if row is None or row["channel_id"] is None:
         raise LookupError(f"round {round_id} has no submission channel to post the prompt in")
     guild = await _league_guild(ctx.bot)
-    if guild.get_channel(int(row["channel_id"])) is None:
+    if channel_gone(guild, int(row["channel_id"])):
         # Deleted with no deletion heard: nothing to post, and `close` asks for its replacement.
         return StepResult(
             result={"channel_deleted": True, "channel_id": int(row["channel_id"])}
@@ -473,7 +473,7 @@ async def _post_cancel_line_job(ctx: StepContext) -> StepResult:
     """Post the cancel's line, completing where the channel is gone, so that `close` is
     reached."""
     guild = await _league_guild(ctx.bot)
-    if guild.get_channel(int(ctx.step_payload["channel_id"])) is None:
+    if channel_gone(guild, int(ctx.step_payload["channel_id"])):
         return StepResult(result={"gone": True})
     channel = _channel(guild, int(ctx.step_payload["channel_id"]), "submission")
     await send_cancelled_line(channel)

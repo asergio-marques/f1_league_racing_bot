@@ -83,7 +83,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.services.queue.change_types import (
     OutcomeContext, Step, StepContext, drawn_notices_in,
 )
-from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
 from leaguebot.framework.services.posting import standing_posts
@@ -1476,7 +1476,7 @@ async def _post_batch_notice(ctx: StepContext) -> StepResult:
     replacement of a submission channel deleted by hand."""
     guild = await _league_guild(ctx.bot)
     channel_id = int(ctx.step_payload["channel_id"])
-    if guild.get_channel(channel_id) is None:
+    if channel_gone(guild, channel_id):
         return StepResult(result={"gone": True})
     channel = _channel(guild, channel_id, "submission")
     message = await send_notice(

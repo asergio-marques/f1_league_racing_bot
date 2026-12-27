@@ -113,6 +113,7 @@ from leaguebot.core.services.drivers.team_service import (
 )
 from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, kept_line
 from leaguebot.core.services.seasons.season_service import set_round_status_on
+from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.results.services.publishing.standings_redraw import REDRAW_STANDINGS
@@ -198,9 +199,9 @@ def _make_slug(name: str) -> str:
 async def _channel_not_gone(ctx: StepContext) -> bool:
     """Whether the channel a post goes in still stands on the server: a submission channel
     deleted by hand takes its posts with it, and its replacement makes its own. A server missing
-    from the cache says nothing, so the post stays due."""
+    from the cache, or unavailable, says nothing, so the post stays due."""
     guild = await league_guild(ctx.bot)
-    return guild is None or guild.get_channel(int(ctx.step_payload["channel_id"])) is not None
+    return guild is None or not channel_gone(guild, int(ctx.step_payload["channel_id"]))
 
 
 def submission_channel_request(

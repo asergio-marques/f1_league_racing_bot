@@ -25,3 +25,14 @@ def as_text_channel(channel: object) -> discord.TextChannel | None:
     path that posts, and a check would quietly turn each of them into a missing channel.
     """
     return cast("discord.TextChannel | None", channel)
+
+
+def channel_gone(guild: discord.Guild, channel_id: int) -> bool:
+    """Whether the channel *channel_id* has been deleted from *guild*: absent from a server that is
+    available.
+
+    Discord marks a server unavailable during an outage and until it is sent again after a
+    reconnect, and the cache then holds it with no channels at all, so absence from it says
+    nothing. Read ``is not True`` so that the tests' stand-in servers count as available.
+    """
+    return guild.unavailable is not True and guild.get_channel(channel_id) is None
