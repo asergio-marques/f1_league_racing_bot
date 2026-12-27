@@ -373,7 +373,7 @@ async def test_the_round_ending_cancelled_is_struck_through_on_its_calendar_repo
 
 async def test_no_calendar_is_posted_where_none_stood(tmp_path):
     """Pro's calendar was never posted. Round 3 ends cancelled when the admin types CANCELLED for
-    its race, and no calendar is posted (core, Announcing a cancellation)."""
+    its race, and no calendar is posted (core specification [COR-CAL-011])."""
     league = await _league(tmp_path)
     await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
 
@@ -602,7 +602,7 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     """Weather is on, and Discord refuses Pro's forecast note after round 3 ends cancelled. The
     queue stops at the note; a league admin discards it. The results note is still posted, and
     the round's one `ROUND_CANCELLED` line names the forecast channel as not notified, the notice
-    discarded (core, Announcing a cancellation :495)."""
+    discarded (core specification [COR-CAL-023])."""
     league = await _league(tmp_path, weather=True)
     league.channel(FORECAST).send_fails = http_error(discord.Forbidden, status=403,
                                                      text="Missing Access")

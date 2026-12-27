@@ -5,7 +5,7 @@ Approve button. This file holds the change that posts one and the change that ta
 
 **`season.review.post`** is the reviewer's: the whole review is posted by its jobs, in order, so
 that a stopped queue holds it whole and a post Discord refuses stops the queue (core
-specification "Reviewing placements"). Its payload is ``channel_id``, ``season_id``,
+specification [COR-REV-006]). Its payload is ``channel_id``, ``season_id``,
 ``reviewer_id``, ``review`` (the command), ``pictures`` (each ``name``, ``division_id``, ``kind``,
 ``text``, ``after_sections``, how many report sections are posted before it, none meaning none,
 and where the review draws it so, ``include_uncommitted`` or ``season_number``),
@@ -1036,8 +1036,8 @@ async def recover_expired_review_prompts(
 
     Every row that survives to start-up is expired by definition: the bot was down, so the five
     minutes cannot have been served. Each is asked for as a ``season.review.take_down`` ending
-    ``restart``, as the bot, **before the queue starts** (core specification, "What survives a
-    restart"): its jobs delete the question and the report above it, post the notice pinging the
+    ``restart``, as the bot, **before the queue starts** (core specification
+    [COR-RST-009]): its jobs delete the question and the report above it, post the notice pinging the
     reviewer, record the lapse in the log channel and drop the row. Nothing is deleted, posted or
     written here, so a deletion Discord refuses stops the queue with the row standing, rather than
     being lost.

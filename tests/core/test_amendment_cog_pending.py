@@ -605,7 +605,7 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
 
 @pytest.mark.parametrize("stage", ["CONFIGURATION", "WAITING", "SIGNUPS"])
 async def test_a_setup_round_amendment_before_placements_is_refused_and_recorded(tmp_path, stage):
-    """The core specification's "Building a season": a season's calendar is built only while it is
+    """The core specification's [COR-RND-025]: a season's calendar is built only while it is
     in Placements. Season #1 is being set up, in Configuration, Waiting or Signups, and holds no
     division yet. The league manager Admin (4242) runs `/round amend` for Pro's round 1, moving it
     to the Silverstone Circuit. The amendment is refused for the stage before anything it names is

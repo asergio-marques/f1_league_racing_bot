@@ -4,7 +4,7 @@ Issue #216. Nothing tested *when* the flag was set, and the code and the core sp
 disagreed three ways: the flag went up the moment a classification was pasted in, it went up for
 a driver whose only entry was ``DNS``, and nothing but an abandoned amendment ever took it down.
 
-The rule is the core specification's **Leaving the league**: a driver has raced a round only
+The rule is the core specification's [COR-DRV-025, COR-DRV-026]: a driver has raced a round only
 once that round is FINAL and only by its final results, a did-not-start entry does not count,
 and an amendment leaving a driver no longer having raced clears the flag unless another final
 round marks them.

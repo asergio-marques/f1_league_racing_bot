@@ -2945,7 +2945,7 @@ async def test_a_mystery_round_notice_that_will_not_delete_is_named_as_the_myste
     league admin discards it: the season is completed, and the reply and the closing line
     (Incomplete) name it word for word as 'The mystery round notice of round 4 could not be
     deleted: delete it by hand (<the message's link>).' Nothing names a Phase 0 forecast (weather
-    spec, "Mystery rounds"; #287, B9)."""
+    spec [COR-RND-030]; #287, B9)."""
     from tests.support.season_league import _refusing_delete
 
     league = await pending_completion_league(tmp_path, test_mode=True)

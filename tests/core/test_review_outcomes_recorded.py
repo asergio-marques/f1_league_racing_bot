@@ -505,8 +505,8 @@ async def test_a_review_whose_press_failed_says_so_when_it_lapses(
 
 # ── Five minutes from posting, whatever is pressed (#482, F10) ─────────────
 #
-# The core specification's [COR-REV-044]: "The button shall stand for five minutes from
-# the posting of the review that carries it." The five minutes are the review's expiry timer,
+# The button stands for five minutes from the posting of its question (core specification
+# [COR-REV-044]). The five minutes are the review's expiry timer,
 # armed once when its question is posted (C97a): no press, a refused one included, re-arms it, and
 # a press after them is judged by the question's `posted_at`.
 

@@ -314,7 +314,7 @@ _LATER = NOW + timedelta(days=31)
     ),
 ])
 def test_the_changes_are_judged_as_they_are_saved(fmt, track, changes, saved):
-    """A mystery round names no track (core specification, "Mystery rounds"), so an amendment is
+    """A mystery round names no track (core specification [COR-RND-030]), so an amendment is
     judged and saved as `as_saved` derives it from the round and the changes asked. A round
     30 days out, of the format and at the track each case gives, is asked the changes: a normal
     round at Bahrain made a mystery round loses its track; one made a mystery round and named
@@ -343,7 +343,7 @@ def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
 
 def test_a_round_made_a_mystery_round_and_named_a_track_is_refused():
     """A mystery round names no track: its circuit is decided when it is run (core
-    specification, "Mystery rounds"; owner, ruling 1). A NORMAL round 30 days out at Bahrain
+    specification [COR-RND-030]; owner, ruling 1). A NORMAL round 30 days out at Bahrain
     International Circuit is asked, in one change, the MYSTERY format and Silverstone Circuit.
     It is refused with that one reason, telling the manager to leave the track out."""
     rnd = _round(scheduled_at=NOW + timedelta(days=30), track=_BAHRAIN)

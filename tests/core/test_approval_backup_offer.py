@@ -769,9 +769,8 @@ async def test_a_backup_stopped_by_a_fault_is_recorded_and_the_approval_goes_on(
     He gets the standard failure reply saying the backup was not taken and the season is being
     approved anyway, never the fault's own text — a manager cannot act on a traceback, and the
     season is not the thing that went wrong; the approval goes on; and the log gets one failure
-    line naming Alex and the save button. The reply's outcome is the core specification's
-    [COR-SAV-029]: "The manager shall be told that it was
-    not taken and the confirmation shall continue".
+    line naming Alex and the save button. The reply says that it was not taken, and the
+    confirmation goes on (core specification [COR-SAV-029]).
     """
     from leaguebot.core.services.upkeep import backup_service
 

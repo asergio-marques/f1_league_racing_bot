@@ -2686,7 +2686,7 @@ async def test_under_test_mode_with_weather_on_an_amended_round_is_armed_with_it
     """Test mode on, results on, weather on, horizons 5 days, 2 days, 2 hours. Pro's round 3 is
     moved to a hundred and fifty days out, and the amendment goes through. The exception that
     leaves a test season's submissions to `/test-mode advance` holds only with weather off (core
-    specification, "Amending and cancelling a round"): the round is armed again with its forecasts
+    specification [COR-TST-039]): the round is armed again with its forecasts
     and its results submission together, and nothing is run at once."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     await league.set_test_mode(True)
@@ -4007,7 +4007,7 @@ async def test_amend_round_changes_the_field(
     change from the old, each value as JSON: the old track in quotes, or null where there was
     none, and the new one in quotes. Amended to the MYSTERY format alone (a round made a mystery
     round), the round at Bahrain names no track afterwards, as a mystery round names none (core
-    specification, "Mystery rounds"), and its record names the track going from Bahrain
+    specification [COR-RND-030]), and its record names the track going from Bahrain
     International Circuit to null.
     """
     league = await ongoing_league(tmp_path)
@@ -4025,7 +4025,7 @@ async def test_amend_round_changes_the_field(
 
 
 async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared(tmp_path):
-    """A mystery round names no track (core specification, "Mystery rounds"), and each module
+    """A mystery round names no track (core specification [COR-RND-030]), and each module
     judges the amendment as it will be saved. A subscriber recording what it is handed is signed
     up to the bot's `amendment_judged`, after attendance and weather. Am's round 3, 90 days out at
     Bahrain International Circuit in the NORMAL format, is amended to the MYSTERY format alone,
@@ -4054,7 +4054,7 @@ async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleare
 
 
 async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tmp_path):
-    """A mystery round names no track (core specification, "Mystery rounds"; owner, ruling 1),
+    """A mystery round names no track (core specification [COR-RND-030]; owner, ruling 1),
     and the rules are judged again when the amendment is confirmed. Am's round 3, 90 days out at
     Bahrain International Circuit in the NORMAL format, is asked of the change queue straight,
     as its Confirm asks it, the MYSTERY format and Silverstone Circuit together. The queue

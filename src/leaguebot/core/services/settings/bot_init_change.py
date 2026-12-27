@@ -54,8 +54,7 @@ channel it goes to.
 
 **"Already configured" is `check`'s refusal**, judged at the ask and again as the change
 starts, in the league's log channel both times, as any other member's refusal is
-(`docs/wip-specs/core_specification.md` [COR-QUE-014]: "A member's change
-refused when it comes up to run shall be refused as ever, and the lane shall go on"). A second
+(`docs/wip-specs/core_specification.md` [COR-QUE-014]). A second
 `/bot init` queued behind a first that claims the server meets this refusal as it starts, word
 for word as it would at the ask.
 

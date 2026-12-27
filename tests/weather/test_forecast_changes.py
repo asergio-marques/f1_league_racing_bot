@@ -1444,7 +1444,7 @@ async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_pa
 
 
 #: How the log channel names round 3's note where it found no forecast channel set, or a league
-#: admin discarded it, there being no command to reply to (core spec, Announcing a cancellation;
+#: admin discarded it, there being no command to reply to (core spec [COR-CAN-030];
 #: #757), naming the command that sets the channel (owner, #757, 2026-12-07).
 NOTE_UNSET = "**Pro** — forecast channel: no channel is set; set one with `/weather channel`"
 NOTE_DISCARDED = (

@@ -99,8 +99,8 @@ _MYSTERY_NAMES_NO_TRACK = (
 
 
 def test_a_mystery_round_naming_a_track_is_refused():
-    """A mystery round names no track: its circuit is decided when it is run (core specification,
-    "Mystery rounds"). The manager pastes one line, a Mystery round on 14 June 2026 at 18:00 naming
+    """A mystery round names no track: its circuit is decided when it is run (core specification
+    [COR-RND-030]). The manager pastes one line, a Mystery round on 14 June 2026 at 18:00 naming
     track 14. The line is refused, no round is read, and the one fault says why and what to do."""
     rounds, errors = parse_bulk_round_lines("2026-06-14T18:00, Mystery, 14")
 
@@ -242,8 +242,7 @@ def test_the_offset_follows_the_season():
 
 
 def test_a_mystery_round_naming_a_track_in_xml_is_refused():
-    """The XML import holds the same rule as the pasted lines (core specification, "Mystery
-    rounds"). Division Pro holds one round, a Mystery round on 14 June 2026 at 18:00 Lisbon time
+    """The XML import holds the same rule as the pasted lines (core specification [COR-RND-030]). Division Pro holds one round, a Mystery round on 14 June 2026 at 18:00 Lisbon time
     whose <track> is 14. The round is refused, Pro is read holding no round, and the one fault
     names the division and the line the round is on."""
     divisions, errors = parse_round_xml(_xml(_round(fmt="Mystery", track="14")))

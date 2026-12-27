@@ -149,8 +149,8 @@ round anything it has already been given.
    `/round amend division_name:Division 1 round_number:3 scheduled_at:2035-03-15T20:00:00`,
    the moment of the mystery round, now round 2.
 
-   **Expect:** by the core specification, *"Two rounds of one division shall not be scheduled at
-   the same moment. This shall be refused by every command that would create one"*, a refusal
+   **Expect:** two rounds of one division are never at the same moment (core specification
+   [COR-RND-005]), so a refusal
    naming round 2:
    - **Reply:**
      ```
@@ -422,7 +422,7 @@ round's notice's, and the results and standings notes at the round's own time. A
 replaced at once: the call taken down and the check-in notice posted, the forecasts deleted and the
 forecast note posted, and where the round's time has passed, the results and standings notes posted.
 Under test mode the later notices come out through `/test-mode advance` in their turn (core
-specification, "Announcing a cancellation").
+specification [COR-CAN-026]).
 
 ### A round nothing has touched
 

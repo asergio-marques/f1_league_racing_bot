@@ -610,8 +610,7 @@ async def test_a_round_whose_amendment_stopped_across_the_restart_moves_its_star
     the late `results` job find round 3 still not run and ask its opening, once, behind the
     amendment. Once the stopped change is retried the amendment runs first and moves round 3's
     start a day ahead, and the opening is dropped at its check, the start no longer passed: round 3
-    stays not run, no channel is made and the queue does not stop (core specification
-    [COR-AMD-024])."""
+    stays not run, no channel is made and the queue does not stop (core specification [COR-RST-014])."""
     from datetime import timedelta
 
     league = await _league(tmp_path)
@@ -688,7 +687,7 @@ async def test_under_test_mode_a_missed_round_start_is_left_to_the_advance(
 ):
     """Test mode is on, with results on and weather off or on. Round 3's submission is left to
     `/test-mode advance` to open in its turn: with weather off no job is armed for it (core
-    specification, "What confirming placements does": each round's results job is armed "save where
+    specification [COR-CNF-036]: each round's results job is armed "save where
     the results module is on and the weather module off under test mode, whose advance then opens it
     by hand"), and with weather on its job stands but a late firing opens nothing, as the
     amendment's catch-up opens a passed round "at once, outside test mode". Round 3's start fell two
@@ -711,8 +710,7 @@ async def test_under_test_mode_a_missed_round_start_is_left_to_the_advance(
 async def test_under_test_mode_with_weather_on_a_round_start_after_the_restart_opens_on_time(
     tmp_path, monkeypatch,
 ):
-    """Test mode and weather are on, so round 3's `results` job stands (core specification, "What
-    confirming placements does"). Round 3's start is an hour after the bot's clock when the bot comes
+    """Test mode and weather are on, so round 3's `results` job stands (core specification [COR-CNF-036]). Round 3's start is an hour after the bot's clock when the bot comes
     up, and results' catch-up runs and asks nothing. The bot's clock then moves two hours on, past
     round 3's start, and its `results` job fires while the bot is up, an hour after the start: the
     handler holds back only a start that passed while the bot was down. Round 3's opening is asked

@@ -1186,7 +1186,7 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
     a fault in the bot, is raised as it was met, the `RuntimeError` with its own message and no
     "\u274c", for the review's posting to word by its kind. The others read as they do today: the
     image module's reason after "\u274c the lineup:", marked as the league's to correct, or "the
-    lineup could not be drawn" (core specification, season review; [COR-CNF-023])."""
+    lineup could not be drawn" (core specification [COR-REV-030, COR-REV-033])."""
     import asyncio
 
     from leaguebot.core.services.seasons import season_review_changes
