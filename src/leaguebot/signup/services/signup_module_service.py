@@ -486,6 +486,10 @@ class SignupModuleService:
         the tracks it asked times for, and later its close time. A server with no active
         season records none — `/signup open` refuses there, so only a caller outside that
         command reaches this without one.
+
+        The season's first window keeps the time slots as they stand with the season's copy of its
+        configuration (`_keep_slots_on`), since they are fixed from this moment; a later window
+        leaves them as the first kept them.
         """
         await db.execute(
             "UPDATE signup_module_config "
@@ -501,6 +505,8 @@ class SignupModuleService:
         )
         season_id = await self._live_season_id(db)
         if season_id is not None:
+            if not await _season_has_window_on(db, season_id):
+                await _keep_slots_on(db, season_id)
             await db.execute(
                 "INSERT INTO signup_windows (season_id, selected_tracks_json, opened_at) "
                 "VALUES (?, ?, ?)",
@@ -511,6 +517,13 @@ class SignupModuleService:
     async def _live_season_id(db) -> int | None:
         live = await live_season_stage_on(db)
         return None if live is None else live[0]
+
+    async def live_season_has_opened(self) -> bool:
+        """Whether the server's active season has ever opened signups, the window since closed or
+        not. False where there is no active season."""
+        async with get_connection(self._db_path) as db:
+            season_id = await self._live_season_id(db)
+            return season_id is not None and await _season_has_window_on(db, season_id)
 
     async def get_windows(self, season_id: int) -> list[dict]:
         """Every signup window *season_id* opened, oldest first."""
@@ -573,7 +586,8 @@ class SignupModuleService:
         )
 
     async def get_season_config(self, season_id: int) -> dict | None:
-        """The signup configuration *season_id* was confirmed with, or None."""
+        """The signup configuration kept with *season_id*, or None: the settings it was confirmed
+        with, and the time slots as its signups first opened, none until then."""
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
                 "SELECT time_type, time_image_required, slots_json, "
@@ -1203,39 +1217,53 @@ async def signup_enabled_on(db: aiosqlite.Connection) -> bool:
 async def configuration_confirmed_on(
     db: aiosqlite.Connection, season_id: int, now: datetime
 ) -> None:
-    """Keep the signup configuration *season_id* is confirmed with, on *db*, committing nothing:
-    the module's settings and its availability slots, stamped *now*.
+    """Keep the signup settings *season_id* is confirmed with, on *db*, committing nothing: the
+    time type and whether a time image is required, stamped *now*.
 
     Core hands it the season's id and the queue's clock as the season's configuration is
     confirmed, in the confirmation's own save, so that the season moves on with its signup
     settings kept or not at all (architecture.md, "How modules and core fit together"). From that
-    moment the module's settings are fixed until the season ends, so the snapshot is exactly what
-    every signup of the season answered. Called again for the season it replaces the snapshot,
-    never duplicating it. While the signup module is off it keeps nothing, the hook being called
-    whatever the modules' switches say.
+    moment those settings are fixed until the season ends, so the snapshot is exactly what every
+    signup of the season answered. Called again for the season it replaces the snapshot, never
+    duplicating it. While the signup module is off it keeps nothing, the hook being called whatever
+    the modules' switches say.
+
+    The time slots are not kept here: they may change until the season's signups first open, and
+    that opening keeps them (`_keep_slots_on`).
     """
     if not await signup_enabled_on(db):
         return
     settings = await settings_on(db)
+    await db.execute(
+        "INSERT INTO season_signup_config "
+        "(season_id, time_type, time_image_required, captured_at) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(season_id) DO UPDATE SET "
+        "time_type = excluded.time_type, "
+        "time_image_required = excluded.time_image_required, "
+        "captured_at = excluded.captured_at",
+        (season_id, settings.time_type, int(settings.time_image_required), now.isoformat()),
+    )
+
+
+async def _season_has_window_on(db: aiosqlite.Connection, season_id: int) -> bool:
+    """Whether *season_id* has a signup window on record, open or closed, read on *db*."""
+    cursor = await db.execute(
+        "SELECT 1 FROM signup_windows WHERE season_id = ? LIMIT 1", (season_id,)
+    )
+    return await cursor.fetchone() is not None
+
+
+async def _keep_slots_on(db: aiosqlite.Connection, season_id: int) -> None:
+    """Keep the time slots as they stand with *season_id*'s copy of its signup configuration, on
+    *db*, committing nothing. The copy was made as the configuration was confirmed
+    (`configuration_confirmed_on`); a season that holds none is left without one."""
     slots = [
         {"slot_id": slot.slot_id, "day_of_week": slot.day_of_week, "time_hhmm": slot.time_hhmm}
         for slot in await slots_on(db)
     ]
     await db.execute(
-        "INSERT INTO season_signup_config "
-        "(season_id, time_type, time_image_required, slots_json, "
-        "captured_at) VALUES (?, ?, ?, ?, ?) "
-        "ON CONFLICT(season_id) DO UPDATE SET "
-        "time_type = excluded.time_type, "
-        "time_image_required = excluded.time_image_required, "
-        "slots_json = excluded.slots_json, captured_at = excluded.captured_at",
-        (
-            season_id,
-            settings.time_type,
-            int(settings.time_image_required),
-            json.dumps(slots),
-            now.isoformat(),
-        ),
+        "UPDATE season_signup_config SET slots_json = ? WHERE season_id = ?",
+        (json.dumps(slots), season_id),
     )
 
 

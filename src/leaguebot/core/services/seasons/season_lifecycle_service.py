@@ -665,8 +665,9 @@ async def configuration_fixed(db_path: str) -> int | None:
 
     The signup module is enabled, disabled and configured only while the server holds no
     active season, or while its season stands in Configuration. From the confirmation of
-    that configuration to the season's end, it is fixed: its time slots and its questions are
-    what that season's signups were made under.
+    that configuration to the season's end, it is fixed: its questions are what that season's
+    signups are made under. Its time slots alone stay open to change until the season's signups
+    first open, which signup judges itself (`signup_settings.slots_open_to_change`).
 
     The league's base role and driver role are fixed by the same rule, though they are core's
     and not the module's. A driver role changed mid-season would leave every driver holding the old

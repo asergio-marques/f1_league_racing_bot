@@ -229,6 +229,19 @@ async def _every_hour_a_slot(db_path: str) -> None:
         await db.commit()
 
 
+async def _slot_command(league: _League, method: str, name: str, *args: Any) -> Any:
+    """League manager 77 runs `/signup <name>` (`SignupCog.<method>`)."""
+    interaction = member_interaction(league.bot, user=tier_member("manager", member_id=77))
+    interaction.guild = league.guild
+    interaction.command = MagicMock(qualified_name=f"signup {name}")
+    await undecorate(getattr(SignupCog, method))(SignupCog(league.bot), interaction, *args)
+    return interaction
+
+
+async def _slots(league: _League) -> list[str]:
+    return [slot.slot_id for slot in await league.bot.signup_module_service.get_slots()]
+
+
 def _refuse_posts(league: _League) -> None:
     league.signup.send_fails = http_error(discord.Forbidden, status=403,
                                           text="Missing Permissions")
@@ -254,6 +267,55 @@ async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_bu
     assert "\n\n**Time type:** Time Trial\n" in posted.content
     assert updated_reply(interaction).startswith("✅")
     assert await stopped_job(league.db_path) is None
+
+
+async def test_a_season_confirmed_with_no_slot_can_be_given_one_and_open_signups(tmp_path):
+    """Season 1's configuration was confirmed with no time slot, and it waits for its signups.
+    Manager 77 runs `/signup open` and is refused for want of a slot. He adds Friday 21:00, opens
+    again, and signups open, the season keeping that slot with its configuration (#1004)."""
+    league = await _league(tmp_path)
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM signup_availability_slots")
+        await db.execute("INSERT INTO season_signup_config (season_id, time_type, "
+                         "time_image_required, captured_at) "
+                         "SELECT id, 'TIME_TRIAL', 1, '2026-10-01T12:00:00+00:00' FROM seasons")
+        await db.commit()
+
+    refused = await _open(league)
+    await run_queue(league.bot)
+    assert "At least one availability time slot" in str(
+        refused.response.send_message.call_args_list + refused.followup.send.call_args_list)
+    assert league.posts() == []
+
+    friday = MagicMock(value="5")
+    friday.name = "Friday"
+    await _slot_command(league, "time_slot_add", "time-slot add", friday, "21:00")
+    await run_queue(league.bot)
+    await _open(league)
+    await run_queue(league.bot)
+
+    assert (await league.config())["signups_open"]
+    assert await league.stage() == "SIGNUPS"
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute("SELECT slots_json FROM season_signup_config")
+        [kept] = await cursor.fetchall()
+    assert [slot["slot_id"] for slot in json.loads(kept["slots_json"])] == ["Fri_21_00"]
+
+
+async def test_a_slot_removal_asked_behind_an_opening_is_refused_at_its_turn(tmp_path):
+    """Manager 77 runs `/signup open` and, before the queue runs, `/signup time-slot remove 1`,
+    which is taken since signups are not open yet. The opening goes first, so the removal is
+    refused when its turn comes and Monday 19:00, the one slot, stands under the open window."""
+    league = await _league(tmp_path)
+
+    await _open(league)
+    removal = await _slot_command(league, "time_slot_remove", "time-slot remove", 1)
+    assert acknowledgement(removal).startswith("⏳")
+    await run_queue(league.bot)
+
+    assert (await league.config())["signups_open"]
+    assert "now that its signups have opened" in updated_reply(removal)
+    assert await _slots(league) == ["Mon_19_00"]
 
 
 @pytest.mark.parametrize("asked_in", [

@@ -10,8 +10,8 @@ throughout, every name, value and driver, and its conventions.
 
 **Why it ends the season.** The signup module's settings, the league's base and driver roles and
 the team list are fixed from the moment a season's configuration is confirmed until that season
-ends. To show them changing, the spec cancels Season #1 (Part I) and sets up a Season #2, left in
-configuration with test mode on. `/season cancel` keeps the saved backup; completing the season, or
+ends, the time slots from when its signups first open. To show them
+changing, the spec cancels Season #1 (Part I) and sets up a Season #2, left in configuration with test mode on. `/season cancel` keeps the saved backup; completing the season, or
 switching test mode off with `/test-mode toggle`, would delete it, and neither is done here.
 
 **There is no `/bot sync`.** The command that pushes the slash commands to Discord is the prefix
