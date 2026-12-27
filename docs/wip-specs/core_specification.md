@@ -187,6 +187,7 @@
 - [COR-HUB-003] It shall refuse a channel lacking a permission of [COR-CHN-012].
 - [COR-HUB-004] The hub channel shall be visible to holders of the base role, or to every member where the league has set none, and to holders of the manager role and the league admin role. Nobody but the bot shall post in it.
   - [COR-HUB-005] Where the base role is set but no longer on the server the hub shall stay closed to members, and the command setting it shall say so.
+  - [COR-HUB-006] Setting the hub shall replace every permission set on the channel before, those set by hand included.
 - [COR-HUB-007] Changing the base role, the manager role or the league admin role shall set the hub's permissions again.
   - [COR-HUB-008] One of them set to the role it already holds shall not.
 - [COR-HUB-009] A permission Discord refuses once the channel is set shall be reported in the reply and the log channel, and shall not undo the setting.
@@ -199,6 +200,7 @@
   - [COR-HUB-014] One that has been deleted shall be posted again when it is next brought up to date.
   - [COR-HUB-015] Its buttons shall work across a restart.
   - [COR-HUB-016] One Discord refuses shall stop the change queue as any post does, and the setting stands.
+  - [COR-HUB-017] So shall a hub channel no longer on the server, the notice naming "bot hub-channel".
 - [COR-HUB-018] Its options shall be the modules', each offered as its module's specification says, and About. A module that is off offers none.
 - [COR-HUB-019] A press on an option no longer offered shall be refused, seen by the presser alone, and the panel brought up to date.
 
