@@ -554,13 +554,15 @@ def appeals_stage_steps(payload: dict[str, Any]) -> list[PlannedStep]:
 
 def _closing_lines(
     ctx: OutcomeContext, number: Any, division: str, *, open_lost: bool, prompt_lost: bool,
-    left: list[str] | None,
+    left: list[str] | None, channel_deleted: bool = False,
 ) -> tuple[str, ...]:
     """The line the log carries once the review is open (or back): none where the opening was
     discarded, none for a cancel whose prompt was discarded (the review asked for again records
     it once its own prompt stands), the cancel's or the failure's line for a return, else the
     manager's line, `Incomplete` where a table or the prompt was discarded, naming each (*left*,
-    as `_not_done` gives it)."""
+    as `_not_done` gives it). Where the prompt found its channel gone (*channel_deleted*) no
+    prompt stands, so the manager's line does not say the review opened: it names what was
+    discarded and is absent where nothing was, the channel's replacement telling of the rest."""
     returning = ctx.payload.get("returning")
     resubmission = f"the resubmission of round {number}{division}"
     if returning == "restart" and not open_lost:
@@ -590,7 +592,10 @@ def _closing_lines(
         # table, as the approvals' lines name theirs: the review is open, but the league's
         # channels are not as a Success would say.
         left = left or []
-        return (f"{ctx.named} | Penalty review opened | "
+        if channel_deleted and not left:
+            return ()
+        head = "Penalty review" if channel_deleted else "Penalty review opened"
+        return (f"{ctx.named} | {head} | "
                 f"{'Incomplete' if left else 'Success'}\n"
                 f"  round {number}{division}"
                 + "".join(f"\n  {text}" for text in left),)
@@ -1072,11 +1077,14 @@ def review_prompt_change(
         division = "" if facts is None else f" ({facts.division_name})"
         prompt = next((view for view in ctx.steps if view.name == _POST_REVIEW_PROMPT), None)
         prompt_lost = prompt is not None and _discarded(prompt.result)
-        left = list(payload["left_reposted" if prompt_lost else "left"])
+        channel_deleted = prompt is not None and bool((prompt.result or {}).get("channel_deleted"))
+        # Either way the review asked for again posts every table afresh where one was discarded.
+        left = list(payload["left_reposted" if prompt_lost or channel_deleted else "left"])
         if prompt_lost:
             left.append("⚠️ The penalty review prompt was not posted. It is being posted again.")
         lines = _closing_lines(
             ctx, number, division, open_lost=False, prompt_lost=prompt_lost, left=left,
+            channel_deleted=channel_deleted,
         )
         if not prompt_lost:
             return StepResult(

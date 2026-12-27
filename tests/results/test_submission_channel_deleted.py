@@ -992,3 +992,44 @@ async def test_a_server_marked_unavailable_has_no_channel_read_as_deleted(tmp_pa
     assert await changes_of(league.db_path, KIND) == []
     assert league.created == []
     assert DELETED not in league.log()
+
+
+# ---------------------------------------------------------------------------
+# A prompt that finds its channel gone, a table discarded
+# ---------------------------------------------------------------------------
+
+
+async def test_a_prompt_finding_its_channel_gone_names_a_discarded_table_as_posted_again(
+    tmp_path,
+):
+    """After round 3's last paste Discord refuses the race's table, and a league admin discards
+    it. The channel is gone, no deletion heard, when the review's prompt comes to be posted. The
+    log channel names the discarded table once, as posted again with the review and with no
+    command to post it, in a line that does not say the review opened: that is said once, when the
+    review stands in the fresh channel, its tables posted with it [RES-REV-023]."""
+    league = await _league(tmp_path)
+    results = league.channel(RESULTS_CHANNEL)
+    results.send_fails = http_error(status=403, text="Missing Access")
+    holder = await block_queue(league, lane=LANE)
+    await _open(league)
+    await discard_job(league.bot, lane="league")
+    results.send_fails = None
+    [asked] = await changes_of(league.db_path, PROMPT_KIND)
+    payload = json.loads(asked["payload"])
+    again, by_command = payload["left_reposted"], set(payload["left"]) - set(payload["left_reposted"])
+    assert again and by_command
+    _gone(league)
+    before = league.log()
+
+    await _release(league, holder, LANE)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert len(_prompts_in(league, made)) == 1
+    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+    told = league.log()[len(before):]
+    assert all(told.count(line) == 1 for line in again)
+    assert not any(line in told for line in by_command)
+    assert told.count("| Penalty review | Incomplete") == 1
+    assert told.count("Penalty review opened") == 1
+    assert "Penalty review opened | Success" in told
