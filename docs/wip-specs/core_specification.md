@@ -80,10 +80,19 @@
   - [COR-WHO-017] So are moving a driver, and releasing one from a division though no command puts that back.
 - [COR-WHO-018] Where no specification states a tier, the command is a league manager's.
 - [COR-WHO-019] "bot factory-reset" alone shall stand outside both tiers. It shall be the server owner's and nobody else's, whatever roles or permissions they hold.
+- [COR-WHO-020] The owner of the Discord application, whatever their roles, may type `!sync` to send the bot's commands to Discord again. It shall be ignored from anybody else.
 
 ### Where a command is given
 - [COR-WHO-021] A command shall be given in the interaction channel, save the five of [COR-SRV-007] and "bot factory-reset", which run from any channel.
 - [COR-WHO-022] One given in any other channel shall be refused, the member alone seeing it.
+  - [COR-WHO-023] A thread of the interaction channel is another channel.
+- [COR-WHO-024] A command shall be judged in this order: whether the bot is established, whether it is given in the interaction channel, and whether the member holds the tier. Its own refusals come after.
+- [COR-WHO-025] A refusal shall give the role a member needs by its name and mention nobody.
+- [COR-WHO-026] What a command answers shall be seen by the member alone. Only these are shown in the channel:
+  - [COR-WHO-027] a season's review, with its pictures and its question, and the notice put in its place;
+  - [COR-WHO-028] the notice that pictures are being drawn, or that a season's posts are being made;
+  - [COR-WHO-029] the outcome of a change whose own reply can no longer tell it, as [COR-QUE-010] and [COR-QUE-011] have it; and
+  - [COR-WHO-030] what a member asked to be shown there, as "team lineup" may be.
 
 ### Buttons
 - [COR-WHO-031] A tier shall govern the action and not the command alone. A button that offers an action shall ask the tier that action belongs to, which may be higher than that of the command that posted it.
