@@ -1,4 +1,4 @@
-"""The `/images test` command surface (045).
+"""The `/images test` command surface.
 
 Twelve previews under one nested group, each drawn against the league's own division.
 These tests exercise the surface and the shared reply, with Discord stubbed throughout —
@@ -87,7 +87,7 @@ def cog():
     return ImageCog(SimpleNamespace(output_router=SimpleNamespace(post_log=post_log)))
 
 
-# ── T011: the group ───────────────────────────────────────────────────────
+# ── The group ─────────────────────────────────────────────────────────────
 
 
 class TestTheGroup:
@@ -121,7 +121,7 @@ class TestTheGroup:
             assert not hasattr(command, "commands"), command.name
 
 
-# ── T012: division autocomplete ───────────────────────────────────────────
+# ── Division autocomplete ─────────────────────────────────────────────────
 
 
 class TestDivisionAutocomplete:
@@ -239,7 +239,7 @@ class TestDivisionAutocomplete:
         assert elapsed < 3.0, f"took {elapsed:.2f}s — past Discord's budget"
 
 
-# ── T013: the shared reply ────────────────────────────────────────────────
+# ── The shared reply ──────────────────────────────────────────────────────
 
 
 class TestTheReply:
@@ -300,7 +300,7 @@ class TestTheReply:
         assert interaction.followup.files == []
 
     async def test_fabricated_drivers_are_declared(self, cog):
-        """A manager must never mistake invented names for their own roster (FR-018)."""
+        """A manager must never mistake invented names for their own roster [IMG-PRE-029]."""
         interaction = _Interaction()
 
         await cog._send_preview(
@@ -327,7 +327,7 @@ class TestTheReply:
         assert "invented" not in interaction.followup.messages[0]
 
     async def test_a_rejected_directory_is_named_with_its_value_and_reason(self, cog):
-        """FR-037, FR-038 — the manager is told which value was refused, and why."""
+        """The manager is told which value was refused, and why [IMG-PRE-032]."""
         from leaguebot.image.services.preview.image_preview_service import DirectoryFault
 
         interaction = _Interaction()
@@ -399,7 +399,7 @@ class TestTheReply:
         assert len(interaction.followup.files) == 1
 
 
-# ── The twelve, and their parameters (T016, T026, T031) ───────────────────
+# ── The twelve, and their parameters ──────────────────────────────────────
 
 
 class TestTheTwelveCommands:
@@ -414,8 +414,7 @@ class TestTheTwelveCommands:
         "weather-p2": ["division", "round"],
         "weather-p3": ["division", "round"],
         "weather-mystery": ["division", "round"],
-        # A-003 — `verdict` is named as the feature description names it, not after the
-        # aspect: singular, never `verdicts`.
+        # `verdict` is singular [IMG-PRE-002], and not named after the aspect, `verdicts`.
         "verdict": ["division", "round"],
         # The two aspects are independent, so the two previews are two commands. `verdict`
         # draws the cards a review produced and `verdict-banner` the header above them; a
@@ -432,10 +431,7 @@ class TestTheTwelveCommands:
             names = [p.name for p in command.parameters]
             assert names == self.EXPECTED[command.name], command.name
 
-    # 045's `test_every_parameter_is_mandatory` is withdrawn at 046. Both inputs became
-    # optional so that a season-less server can draw with neither, and whether a value is
-    # *required* moved from the platform to resolution — see
-    # `TestBothParametersAreOptional` below, which asserts the inverse.
+    # That every parameter is mandatory is `TestBothParametersAreRequired`'s, below.
 
     def test_the_division_parameter_always_completes(self):
         for command in ImageCog.test.commands:
@@ -450,12 +446,12 @@ def _async(value):
     return _call
 
 
-# ── 046 US1: which season the reply names ─────────────────────────────────
+# ── Which season the reply names ──────────────────────────────────────────
 
 
 class TestTheReplyNamesTheSeason:
-    """FR-004. A manager can always tell which season was drawn, without opening the
-    picture — and is told plainly where that season is not yet approved."""
+    """A manager can always tell which season was drawn, without opening the picture
+    [IMG-PRE-027] — and is told plainly where that season is not yet approved [IMG-PRE-028]."""
 
     async def test_the_header_names_the_season_number(self, cog):
         interaction = _Interaction()
@@ -499,7 +495,7 @@ class TestTheReplyNamesTheSeason:
         assert "pending approval" not in interaction.followup.messages[0]
 
 
-# ── 046 US2: the command surface on a season-less server ──────────────────
+# ── The command surface on a season-less server ───────────────────────────
 
 
 class TestBothParametersAreRequired:
@@ -550,8 +546,8 @@ class TestNoLeagueIsInvented:
         assert "invented" not in interaction.followup.messages[0]
 
     async def test_an_empty_division_still_says_its_drivers_are_invented(self, cog):
-        """FR-018 survives: a real division whose seats are empty draws made-up names,
-        and the manager is told so."""
+        """A real division whose seats are empty draws made-up names [IMG-PRE-013], and the
+        manager is told so [IMG-PRE-029]."""
         interaction = _Interaction()
         await interaction.response.defer()
 
@@ -565,12 +561,12 @@ class TestNoLeagueIsInvented:
         assert "Seat your drivers" in interaction.followup.messages[0]
 
 
-# ── 046 US3: the nationality tally in the reply ───────────────────────────
+# ── The nationality tally in the reply ────────────────────────────────────
 
 
 class TestTheNoNationalityTally:
-    """FR-028. Blank flags because the drivers record no nationality, not because the
-    flag directory is broken — and a maintainer must be able to tell which."""
+    """Blank flags because the drivers record no nationality, not because the flag directory
+    is broken — and a maintainer must be able to tell which [IMG-PRE-030]."""
 
     async def test_the_tally_is_reported(self, cog):
         interaction = _Interaction()

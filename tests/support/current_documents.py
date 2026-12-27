@@ -1,9 +1,9 @@
 """The documents and code a league or a maintainer reads as current.
 
 A guard that forbids a withdrawn command or phrase reads these and no others, so that a new
-kind of current document is added here once and every guard reads it. `specs/` and the
-constitution's sync impact reports are historical records, saying what was true when they were
-written, and are not read.
+kind of current document is added here once and every guard reads it. The constitution's sync
+impact reports are historical records, saying what was true when they were written, and are not
+read.
 """
 from __future__ import annotations
 

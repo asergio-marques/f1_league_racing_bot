@@ -1,8 +1,8 @@
-"""The lineup preview draws the league's own teams and drivers (045, US1).
+"""The lineup preview draws the league's own teams and drivers [IMG-LIN-037].
 
-The lineup is the kind that most needed this change: a lineup template names its fields
-after real teams, so a preview against invented teams could never tell a manager whether
-their template was right. These tests assert the drawing carries the seeded roster.
+The lineup is the kind that most needs it: a lineup template has to hold a league's own
+number of teams and seats, so a preview against invented teams could never tell a manager
+whether their template was right. These tests assert the drawing carries the seeded roster.
 """
 from __future__ import annotations
 
@@ -150,7 +150,7 @@ async def _seed(db_path, *, seat_drivers: bool, teams=("Redline", "Bluewave")):
 
 class TestASeatedDivision:
     async def test_the_drawing_carries_the_leagues_own_team_names(self, bot, db_path):
-        """SC-004 — the reason a lineup template can finally be checked at all."""
+        """The league's real teams are what a lineup template has to be checked against."""
         await _seed(db_path, seat_drivers=True)
         context = await resolve_context(
             bot, "Premier", require_teams=True
@@ -204,7 +204,8 @@ class TestASeatedDivision:
 
 class TestAnUnseatedDivision:
     async def test_every_seat_is_filled_with_an_invented_driver(self, bot, db_path):
-        """FR-018 — a league that has configured teams but seated nobody still gets a picture."""
+        """A league that has configured teams but seated nobody still gets a picture
+        [IMG-PRE-013]."""
         await _seed(db_path, seat_drivers=False)
         context = await resolve_context(
             bot, "Premier", require_teams=True
@@ -272,7 +273,8 @@ class TestItUsesTheLeaguesOwnDirectories:
     async def test_the_spec_is_built_against_the_configured_directories(
         self, bot, db_path
     ):
-        """FR-035, and the faults ride along so the reply can name them (FR-038)."""
+        """The league's own directories [IMG-PRE-006], and the faults ride along so the reply can
+        name them [IMG-PRE-032]."""
         import leaguebot.image.services.aspects.image_lineup_service as lineup_service
 
         await _seed(db_path, seat_drivers=True)

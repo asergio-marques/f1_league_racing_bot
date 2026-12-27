@@ -1,9 +1,9 @@
-"""Fabricated outcomes for the `/images test` previews (045).
+"""Fabricated outcomes for the `/images test` previews.
 
 The fabrications are the part of a preview a reader cannot check by eye — a classification
 looks plausible whether or not every driver appears exactly once. These tests pin the
-invariants the spec states, so that "believable" is a property the code holds rather than
-an impression the picture gives.
+invariants a believable outcome holds to, so that "believable" is a property the code holds
+rather than an impression the picture gives.
 """
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ _SOURCES = ResultsPreviewSources()
 
 
 # ---------------------------------------------------------------------------
-# The prose constants rescued from the withdrawn sample-data module (T002)
+# The prose constants rescued from the withdrawn sample-data module
 # ---------------------------------------------------------------------------
 
 class TestVerdictTextConstants:
-    """FR-032 — the wrapping of a steward's prose is the verdict graphic's whole difficulty."""
+    """The wrapping of a steward's prose [IMG-VER-022] is the verdict graphic's whole difficulty."""
 
     def test_every_constant_carries_text(self):
         from leaguebot.image.services.preview import image_preview_data as data
@@ -45,7 +45,8 @@ class TestVerdictTextConstants:
         assert len(data.VERDICT_TEXT_FULL) < len(data.VERDICT_TEXT_OVER)
 
     def test_the_huge_text_exceeds_the_full_text_by_an_order_of_magnitude(self):
-        """FR-032 — the floor, the cut and the notice are only reachable well past the box."""
+        """A text set below half its size, and the notice of it [IMG-TXT-015], are only reachable
+        well past the box."""
         from leaguebot.image.services.preview import image_preview_data as data
 
         assert len(data.VERDICT_TEXT_HUGE) > len(data.VERDICT_TEXT_FULL) * 10
@@ -261,7 +262,7 @@ class TestStandingsScatter:
                 )
 
     def test_a_small_field_is_not_forced_to_carry_a_disqualification(self):
-        """The spec's own qualifier: none of the cases are fabricated into existence."""
+        """A field too small for a case goes without it [IMG-RES-052, IMG-RES-057]."""
         from leaguebot.results.models.session_result import OutcomeModifier
         from leaguebot.image.services.preview.image_preview_data import fabricate_qualifying_rows, fabricate_race_rows
 
@@ -548,9 +549,10 @@ class TestFabricatedUnseatedDriver:
 # ---------------------------------------------------------------------------
 
 class TestStandingsSubstitution:
-    """A driver absent from one round, a reserve standing in, and a car nobody drove — the
-    spec's three cases, drawn over two *different* regular teams so a stand-in filling the
-    very seat it vacates does not paper over the empty-car case with it.
+    """A driver absent from one round, a reserve standing in, and a car nobody drove
+    [IMG-STA-084, IMG-STA-091, IMG-STA-092], drawn over two *different* regular
+    teams so a stand-in filling the very seat it vacates does not paper over the empty-car case
+    with it.
     """
 
     #: Three regular teams and a reserve: the fixture every test in this class shares.
@@ -675,7 +677,7 @@ class TestStandingsSubstitution:
         assert keys_in_round == {d.key for d in drivers}
 
     def test_a_field_too_small_carries_no_substitution(self):
-        """The spec's own qualifier: nothing is fabricated into existence to reach a case. The
+        """Nothing is fabricated into existence to reach a case [IMG-STA-081]. The
         regular races, and the reserve, who can stand in for nobody, has no row."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_standings_round_results
 
@@ -1206,7 +1208,7 @@ class TestAttendanceFabrication:
 
 
 class TestFabricatedTyreCompounds:
-    """FR-031's reasoning, applied to the tyres: every icon judged in one picture.
+    """Every compound judged in one picture [IMG-RES-054], as every weather icon is.
 
     A preview exists so a manager can see how their template handles what the bot will
     actually draw. The compounds became a closed set the module ships at Constitution

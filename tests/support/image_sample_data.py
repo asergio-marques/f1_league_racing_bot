@@ -1,7 +1,7 @@
 """Fabricated drawings, kept as a test fixture.
 
 Written for the withdrawn `/images test <kind>` command, which drew every type from
-invented data. Feature 045 replaced that command with eleven previews drawn against the
+invented data. That command was replaced with previews drawn against the
 league's own division, so nothing in `src/` uses this any more — but four suites still lean
 on its builders to produce a drawing without seeding a database, which is a perfectly good
 reason for it to exist. It moved here from `src/services/` on 2026-08-18 so that dead
@@ -65,7 +65,7 @@ SAMPLE_CALENDAR_FORMATS = ["NORMAL", "SPRINT", "ENDURANCE", "MYSTERY"]
 
 
 def build_calendar_drawing(root):
-    """The fabricated division `/images test calendar` draws (FR-021).
+    """The fabricated division `/images test calendar` drew.
 
     Holds **one round fewer** than the template declares, so the cut lands at a crop point
     that is *not* the last the template declares and can actually be judged. Where the
@@ -77,7 +77,7 @@ def build_calendar_drawing(root):
     as cancelled, so the overlay drawn over a round called off is on the preview; and dates
     spanning more than one month. A round with **no time** is deliberately absent — a
     round records date and time as one moment by design, so the shape cannot be
-    fabricated (see specs/037-calendar-image-generation/research.md § R5).
+    fabricated.
     """
     from datetime import datetime, timedelta, timezone
     from types import SimpleNamespace
@@ -146,7 +146,7 @@ _SAMPLE_ID_BASE = 100_000
 
 
 def build_lineup_drawing(root, teams):
-    """The fabricated division `/images test lineup` draws (FR-029).
+    """The fabricated division `/images test lineup` drew.
 
     *teams* is the **server's own team configuration** — records carrying ``name``,
     ``max_seats`` and ``is_reserve``. Reading the league's real teams rather than inventing
@@ -234,7 +234,7 @@ def build_lineup_drawing(root, teams):
 
 #: The track `/images test results` draws. Silverstone stands on every server's track list,
 #: so this satisfies [IMG-PRE-004] without the command
-#: reading anything live (FR-036).
+#: reading anything live.
 SAMPLE_RESULTS_TRACK = "British Grand Prix"
 
 
@@ -367,7 +367,7 @@ def build_results_drawing(root, template_key: str, teams):
             (leader_ms + 150_000, None, OutcomeModifier.CLASSIFIED, 0, 0, 0, None),
         ]
         # The fastest-lap bonus is held by the entry that did not finish rather than by the
-        # first-placed one, which the wip-spec asks for expressly: the fabricated points
+        # first-placed one, so that case can be judged: the fabricated points
         # configuration confers it with no limit upon the holder's position, so an entry
         # renumbered to the bottom can still carry it.
         dnf_index = 6
@@ -423,14 +423,14 @@ def build_results_drawing(root, template_key: str, teams):
     )
 
 
-# -- Attendance (041) ------------------------------------------------------
+# -- Attendance ------------------------------------------------------------
 
 #: The five rounds the fabricated division holds, standing after the third -- so a round
 #: already finalised and a round yet to be run are both on the sheet. Round 2 is of the
 #: mystery format, and the last has no image file of its own in any shipped asset set, so the
 #: track fallback and its notice can both be read [IMG-PRE-031].
 #: (circuit, is_mystery, country). The country is what the sheet's round heading resolves
-#: its flag by (044) — the circuit name is retained because it still names the round and
+#: its flag by — the circuit name is retained because it still names the round and
 #: still decides the mystery case. Countries are spelled as ``tracks.country`` spells them.
 SAMPLE_SHEET_ROUNDS = [
     ("Silverstone Circuit", False, "United Kingdom"),
@@ -610,7 +610,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
     )
 
 
-# -- Check-in call (041) ---------------------------------------------------
+# -- Check-in call ---------------------------------------------------------
 
 #: The five cases ``/images test rsvp`` draws, each a round the template must be able to
 #: carry. The dates span more than one month and more than one half
@@ -675,8 +675,8 @@ def build_rsvp_drawing(root, *, case: str = "sprint"):
 #: greatest session count the module can produce (four) and the greatest slot count (four, the
 #: endurance race being the only session that may be drawn so many).
 #:
-#: The phase 3 sequences are chosen so that every case the wip-spec enumerates is visible, so
-#: far as the sessions and slots the templates declare allow (FR-064) — a session of a single
+#: The phase 3 sequences are chosen so that every case a forecast can hold is visible, so
+#: far as the sessions and slots the templates declare allow — a session of a single
 #: slot, a session of one weather throughout, a session whose slots differ, a session at its
 #: type's greatest slot count, and each of the five concrete weathers at least once.
 SAMPLE_WEATHER_SPRINT = (
@@ -802,7 +802,7 @@ def build_weather_drawing(root, template_key: str):
     )
 
 
-# ── Verdicts (043) ────────────────────────────────────────────────────────
+# ── Verdicts ──────────────────────────────────────────────────────────────
 #
 # Seven images from one template: the three kinds of verdict, both signs of a time penalty,
 # and no further action (#138). The free text is fabricated at five lengths, because the wrapping of a steward's
@@ -962,14 +962,14 @@ def build_spec(template_key: str, root, *, teams=None, variant=None) -> FillSpec
     rather than assuming a field catalogue that has not been ratified yet. That keeps
     `/images test` useful against a league's own templates from day one.
 
-    The calendar is the exception: it has a ratified catalogue (037), so it is drawn
+    The calendar is the exception: it has a ratified catalogue, so it is drawn
     through the same resolution the real thing uses rather than from loose sample ids.
     """
     if template_key == "calendar_template":
         from leaguebot.image.services.aspects.image_calendar_service import build_fill_spec
         from leaguebot.framework.utils.paths import resolve_within_project_root
 
-        # The packaged track directory. `/images test` reads no live data (FR-036), and
+        # The packaged track directory. `/images test` reads no live data here, and
         # a preview must still resolve its assets — without a directory every round image
         # would report its asset class unconfigured and the preview would refuse to draw.
         try:

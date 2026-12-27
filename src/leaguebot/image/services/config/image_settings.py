@@ -21,8 +21,8 @@ resolves to, what the fastest-lap colour reads against the plate) reads the temp
 files, which a save must not await: it runs as a step of its own, planned only where the save
 changed something, and may fail without holding up the queue. A setting is saved first and
 advised after, so a fault in the advice leaves it saved and the reply says it could not be checked
-(`NOT_CHECKED`). The fastest-lap colour is stored before it is measured (specification FR-026,
-FR-027): an unmeasurable contrast must never cost the manager their input.
+(`NOT_CHECKED`). The fastest-lap colour is stored before it is measured [IMG-SET-050]:
+an unmeasurable contrast must never cost the manager their input.
 
 **A flip is resolved when it is asked.** The cog reads the state and asks for the state opposite
 the one it read [IMG-SET-003]; a flip found already done when it runs
@@ -284,7 +284,7 @@ async def aspect_blocking_reasons(
         converter_available=converter_available(),
         # The shortfall is passed here too, and must be: this builds its own status list rather
         # than calling `aspect_statuses`, so an aspect could otherwise be switched on while a
-        # template of it wanted a colour no tier had set (051).
+        # template of it wanted a colour no tier had set.
         colour_shortfall=await validity.colour_shortfall(reports),
     )
     for status in statuses:
@@ -368,7 +368,7 @@ def _directory(modules: "ModuleService") -> Setting:
 
 
 def _template_directory(modules: "ModuleService", config: "ImageConfigService") -> Setting:
-    """The template directory: `{"value"}`, validated before it is stored (FR-005).
+    """The template directory: `{"value"}`, validated before it is stored [IMG-SET-027].
 
     This is the one directory with no packaged second tier, so a folder that does not hold every
     template the switched-on outputs need is refused, naming each fault. The survey is the one
@@ -703,9 +703,9 @@ def _fastest_lap_colour(
     """`/images config fastest-lap-colour`: `{"value"}`, the colour in its canonical form.
 
     A malformed value is refused at once by the command, leaving the stored colour untouched
-    (FR-025). The contrast against the background behind the fastest lap is measured after the
+    [IMG-SET-049]. The contrast against the background behind the fastest lap is measured after the
     save, in the `advise` step, so that an unmeasurable contrast never costs the manager
-    their input (FR-026, FR-027).
+    their input.
     """
 
     async def check(_ctx: CheckContext) -> Verdict:

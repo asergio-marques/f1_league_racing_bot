@@ -1,6 +1,6 @@
 """ImageConfigService — CRUD over image_config and image_aspect_toggles.
 
-Configuration retention (FR-004a): disabling the module clears only ``module_enabled``.
+Configuration retention [IMG-MOD-041]: disabling the module clears only ``module_enabled``.
 Nothing in this service deletes a configuration row or resets a toggle, as Principle X rule 6
 asks of every module: a disabled module keeps its configuration. No value here names a Discord
 channel, role or message. ``pfp_daily`` and ``pfp_daily_time`` govern a scheduled job
@@ -87,13 +87,13 @@ class ImageConfigService:
     ) -> ImageConfig | None:
         """The stored configuration with *column* overridden — **not** persisted.
 
-        This is what makes validate-then-store possible (FR-005). The validity engine
+        This is what makes validate-then-store possible. The validity engine
         already takes an ``ImageConfig``, so evaluating a copy reuses it exactly and no
         second code path can drift from what ``/images config view`` reports.
 
         Writing first and rolling back on failure was rejected: a concurrent read could
         observe the bad value, and a crash between write and rollback would leave it
-        stored — the outcome FR-005 exists to prevent.
+        stored.
         """
         if column not in SETTABLE_COLUMNS:
             raise UnknownConfigField(f"`{column}` is not a settable image config field.")
@@ -105,7 +105,7 @@ class ImageConfigService:
         changes: dict[str, Any] = {column: value}
         return dataclasses.replace(current, **changes)
 
-    # ── Per-tier colours (051) ────────────────────────────────────────────
+    # ── Per-tier colours ──────────────────────────────────────────────────
     #
     # A table of their own rather than columns here, because the set of slots is the
     # league's to invent: a slot is whatever its own template marks. Keyed on the

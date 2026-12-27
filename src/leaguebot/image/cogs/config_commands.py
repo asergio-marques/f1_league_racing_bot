@@ -144,7 +144,7 @@ class ConfigCommands(ImageSubgroup):
         """Shared body for the eight asset directories.
 
         A path that escapes the project root is rejected here, at once, at the point of
-        configuration, rather than surfacing as a render failure later (FR-011, FR-016). The
+        configuration, rather than surfacing as a render failure later [IMG-SET-039]. The
         stored value is left unchanged on rejection. What passes is asked of the change queue
         (`image_settings`), which stores it and says whether the folder resolves.
         """
@@ -188,7 +188,7 @@ class ConfigCommands(ImageSubgroup):
     async def _set_template_directory(
         self, interaction: discord.Interaction, directory: str
     ) -> None:
-        """Validate, **then** store (FR-005) — as the sixteen filename commands do.
+        """Validate, **then** store — as the sixteen filename commands do.
 
         This is the one directory with no packaged second tier. Every asset class falls
         back to what the bot ships, so an empty artwork folder still draws; the template
@@ -233,7 +233,7 @@ class ConfigCommands(ImageSubgroup):
     # ── The eight asset directory commands ───────────────────────────────
     #
     # Identical in shape to `template-directory`; only the column differs. Each is
-    # subject to the same project-root containment rejection (FR-016).
+    # subject to the same project-root containment rejection.
 
     @config.command(
         name="track-image-directory",
@@ -378,7 +378,7 @@ class ConfigCommands(ImageSubgroup):
 
         from leaguebot.image.utils.colour import InvalidColour, normalise_hex
 
-        # 1. Reject a malformed value, leaving the stored colour untouched (FR-025).
+        # 1. Reject a malformed value, leaving the stored colour untouched [IMG-SET-049].
         try:
             canonical = normalise_hex(colour)
         except InvalidColour as exc:
@@ -390,7 +390,7 @@ class ConfigCommands(ImageSubgroup):
             return
 
         # 2. Ask the change. The setting stores the colour *before* it measures it: an
-        #    unmeasurable contrast must never cost the manager their input (FR-026, FR-027).
+        #    unmeasurable contrast must never cost the manager their input.
         await self.bot.change_queue.ask(
             FASTEST_LAP_COLOUR,
             {"value": canonical},
@@ -398,7 +398,7 @@ class ConfigCommands(ImageSubgroup):
             what=describe_command(interaction),
         )
 
-    # ── Per-tier colours (051) ────────────────────────────────────────────
+    # ── Per-tier colours ──────────────────────────────────────────────────
 
     @config.command(
         name="per-tier-colour-toggle",
@@ -758,7 +758,7 @@ class ConfigCommands(ImageSubgroup):
         # Named by worked example rather than by token, so the manager picks by
         # appearance. The weekday-carrying format is first and is the default: a season
         # run on the same weekday every second week makes the weekday the part of a date
-        # a driver reads for (FR-023).
+        # a driver reads for.
         style=[
             app_commands.Choice(name="Sun 14 Jun 2026", value="DDD_DD_MON_YYYY"),
             app_commands.Choice(name="14 Jun 2026", value="DD_MON_YYYY"),

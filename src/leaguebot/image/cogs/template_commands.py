@@ -25,7 +25,7 @@ class TemplateCommands(ImageSubgroup):
     ) -> None:
         """Shared body for the sixteen template filename commands.
 
-        Validate, **then** store (FR-005). A configuration that cannot be used is refused
+        Validate, **then** store. A configuration that cannot be used is refused
         at the moment it is named — the one moment the manager is present, holding the
         file, and able to fix it. Nothing is written until every check passes, so a
         rejection leaves the stored value exactly as it stood.

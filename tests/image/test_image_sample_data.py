@@ -2,25 +2,26 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# Weather sample data (042, T022)
+# Weather sample data
 # ---------------------------------------------------------------------------
 
 class TestWeatherSampleData:
-    """Six images across four commands, exercising every case FR-062–FR-065 enumerate."""
+    """One drawing for each of the six weather templates, between them exercising every case a
+    forecast can hold."""
 
     def _drawing(self, key):
         from tests.support.image_sample_data import build_weather_drawing
         return build_weather_drawing(None, key)
 
     def test_the_two_phase_two_rounds_show_all_three_weather_types(self):
-        """FR-063."""
+        """Every session of both rounds carries a type, and each type appears at least once."""
         types = set()
         for key in ("weather_p2_template", "weather_p2_sprint_template"):
             types |= {s.weather_type for s in self._drawing(key).sessions}
         assert types == {"Sunny", "Mixed", "Rain"}
 
     def test_the_two_phase_three_rounds_show_all_five_concrete_weathers(self):
-        """FR-064."""
+        """Each weather appears at least once, so every icon can be judged."""
         labels = set()
         for key in ("weather_p3_template", "weather_p3_sprint_template"):
             for session in self._drawing(key).sessions:
@@ -28,7 +29,7 @@ class TestWeatherSampleData:
         assert labels == {"Clear", "Light Cloud", "Overcast", "Wet", "Very Wet"}
 
     def test_the_sprint_round_holds_four_sessions_and_the_endurance_two(self):
-        """FR-061 — between them the greatest session count the module can produce."""
+        """Between them the greatest session count the module can produce."""
         assert self._drawing("weather_p2_sprint_template").session_count == 4
         assert self._drawing("weather_p2_template").session_count == 2
         assert self._drawing("weather_p3_sprint_template").session_count == 4
@@ -40,7 +41,7 @@ class TestWeatherSampleData:
         assert max(s.slot_count for s in sessions) == 4
 
     def test_the_phase_three_cases_are_all_present(self):
-        """FR-064 — one slot, one weather throughout, differing, and the type's greatest."""
+        """One slot, one weather throughout, differing, and the type's greatest."""
         sessions = self._drawing("weather_p3_sprint_template").sessions
         counts = [s.slot_count for s in sessions]
         assert 1 in counts, "a session of a single slot"
@@ -56,7 +57,7 @@ class TestWeatherSampleData:
         assert sessions[3].slot_count == 3
 
     def test_every_sample_is_drawn_for_the_named_test_division(self):
-        """FR-060."""
+        """Each is made up whole: "Test Division", of tier 1 and season 1, at round 1."""
         for key in (
             "weather_p1_template",
             "weather_p2_template",
@@ -72,7 +73,7 @@ class TestWeatherSampleData:
             assert drawing.round_number == "1"
 
     def test_the_mystery_sample_holds_no_session_and_no_forecast(self):
-        """FR-065."""
+        """A mystery round carries no forecast, and its notice draws none [IMG-WEA-008]."""
         drawing = self._drawing("weather_mystery_template")
         assert drawing.sessions == []
         assert drawing.rain_probability is None
@@ -85,9 +86,7 @@ class TestWeatherSampleData:
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 043 — the seven verdicts `/images test verdicts` draws (T021-T023)
-#
-# specs/043-verdicts-image-generation/contracts/verdicts-posting.md § The test command.
+# The seven sample verdicts, one for each kind of verdict and each shape a sanction takes
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -235,8 +234,8 @@ def test_build_spec_reads_round_and_empties_the_team_for_a_sanction():
 
 # The three tests that stood here asserted on the wiring of the withdrawn
 # `/images test <kind>` command — its `_SAMPLE_VARIANTS` table and the source text of its
-# `needs_tracks` / `needs_teams` guards. That command is replaced by the eleven previews of
-# feature 045, whose refusals are covered against the resolution path itself in
+# `needs_tracks` / `needs_teams` guards. That command is replaced by the previews, whose
+# refusals are covered against the resolution path itself in
 # `tests/image/test_image_preview_service.py` rather than by reading the cog's source.
 #
 # The track guard has no successor: a preview is drawn against a real round, which names a
@@ -246,7 +245,7 @@ def test_build_spec_reads_round_and_empties_the_team_for_a_sanction():
 
 
 def test_every_sample_nationality_maps_to_a_country():
-    """The test renders must resolve country-named flag files (044, T014).
+    """The test renders must resolve country-named flag files [IMG-ART-031].
 
     The fabricated drivers feed nationalities through the drawing services, which
     map them to countries. A nationality added here that the map does not carry
