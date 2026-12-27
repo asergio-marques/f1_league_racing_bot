@@ -229,8 +229,8 @@ CLAUDE.md holds the type-check rules. Beyond them:
 
 ## 10. Testing the shape
 
-- **Architecture rules are tests.** Each rule `architecture.md` settles is pinned by a named
-  test that fails the build, or it is not a rule.
+- **Architecture rules are tests.** Each rule `architecture.md` settles names the test or the
+  import contract that fails where the code breaks it, or says that nothing does.
 - **A service is testable without Discord.** If its test needs a fake bot, the service
   depends on too much.
 - **Tests mirror the package tree** once services are grouped, so a module's tests are found where
