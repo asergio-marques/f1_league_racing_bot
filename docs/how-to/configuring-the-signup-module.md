@@ -2,14 +2,7 @@
 
 Turn the signup module on and your drivers enrol themselves. You post one button; each driver who presses it gets a private channel, works through a short questionnaire, and lands in a queue for you to approve or turn away. What comes out the other end is a list of approved drivers ranked by lap time, ready to be put into teams.
 
-This guide is the **order to do things in**, from switching the module on to a season's placements confirmed and its lineups posted. It sends you to the reference for the fine print:
-
-- **[Signup Module Commands](../../README.md#signup-module-commands)** in the main README — every `/signup` command in full.
-- **[Driver Commands](../../README.md#driver-commands)** — the commands that place an approved driver into a team.
-- **[Team Commands](../../README.md#team-commands)** — the team list the questionnaire offers.
-- **[Module Commands](../../README.md#module-commands)** — turning modules on and off.
-
-You do not need to read those first. Start here.
+This guide is the **order to do things in**, from switching the module on to a season's placements confirmed and its lineups posted. Every `/signup` command is listed at the end, under [Commands](#commands), with its options and who may run it. The commands that put an approved driver into a team are walked through in step 9.
 
 This guide covers the signup module only. Setting the bot up, creating a season and moving it through its stages, adding divisions, adding rounds and naming a division's lineup channel are a job of their own — follow **[Setting up the bot for your league](configuring-the-core-bot.md)** for those. Where signups depend on one of them, it is named and linked, not explained.
 
@@ -197,7 +190,7 @@ You do not have to do anything to keep the window running. Drivers press the but
 
 The bot numbers the questions a driver is asked without a gap, so a driver who skips one sees lower numbers from there on than the table's. The team picks share one number, and so do the lap times. A question asked again for a correction shows no number.
 
-Question 6 offers your team list, so **add your teams before you confirm the season's configuration** — the list is fixed from then until the season ends, and drivers would otherwise be given nothing to choose from. Teams are core setup — see [Team Commands](../../README.md#team-commands).
+Question 6 offers your team list, so **add your teams before you confirm the season's configuration** — the list is fixed from then until the season ends, and drivers would otherwise be given nothing to choose from. Teams are core setup — see [the core guide](configuring-the-core-bot.md#step-3--build-your-team-list).
 
 **Lap times are written exactly.** A driver types each one as `1:23.456` — a dot and exactly three digits after it. `1:23:456` or `1:23.4` is refused and the time asked for again, so a seed is never built on a guess. It is the form your results pastes use too.
 
@@ -418,3 +411,29 @@ Worth running through before you confirm the season's configuration, which fixes
 | A driver cannot sign up, saying they are already approved | They are still Unassigned or placed this season. They sign up again once the season ends |
 | No lineup posted after an assignment | Lineups are posted when placements are confirmed, not when a driver is assigned |
 | Seeds that look meaningless | The window was opened with no tracks, so there are no lap times to sort on |
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, with the module on. `/signup config view` alone still answers while it is off.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/signup channel` | `channel` | League manager | Sets the signup channel and who may see it. Can be changed only until the season's configuration is confirmed, unless the channel has been deleted |
+| `/signup config view` | — | League manager | Shows the module's settings and the league's two roles, to you alone |
+| `/signup time-type` | — | League manager | Switches what the lap times are called, between Time Trial and Short Qualification. Can be changed only until the season's configuration is confirmed |
+| `/signup time-image` | — | League manager | Switches whether each lap time needs a screenshot. Can be changed only until the season's configuration is confirmed |
+| `/signup time-slot add` | `day`, `time` | League manager | Adds a time slot, in UTC. `time` is written `20:00` or `8:00pm`. Can be used only until the season's signups first open |
+| `/signup time-slot remove` | `slot_id` | League manager | Removes a time slot, by the number `/signup time-slot list` shows beside it. Can be used only until the season's signups first open |
+| `/signup time-slot list` | — | League manager | Lists the time slots, numbered in day-and-time order |
+| `/signup open` | `track_ids` (optional), `close_time` (optional) | League manager | Opens signups. `track_ids` are the circuits you want a lap time for, by their numbers, separated by spaces or commas. `close_time` closes signups by itself, and is written `2026-09-01T20:00:00`, in UTC unless it names a time zone |
+| `/signup close` | — | League manager | Closes signups, asking first where anyone is part-way through |
+| `/signup close-time add` | `close_time` | League manager | Sets a close time for signups already open, written as for `/signup open` |
+| `/signup close-time modify` | `close_time` | League manager | Replaces a close time still to come |
+| `/signup close-time cancel` | — | League manager | Clears the close time, so that signups stay open until you close them |
+| `/signup cancel` | `user` | League manager | Ends a driver's signup that is under way, with a reason if you give one |
+| `/signup unassigned list` | — | League manager | Shows every driver still to be settled, fastest first, to you alone |
+| `/signup unassigned export` | — | League manager | Sends you the same drivers as a CSV file |
+
+With test mode on, `/signup start` signs a fake driver up: see [Testing with test mode](test-mode.md#synthetic-drivers). `/module enable signup` and `/module disable signup`, which switch the module on and off, are a league admin's: see [Step 1](#step-1--switch-it-on).

@@ -30,8 +30,12 @@ HEADER = "| Command | Options | Who | What it does |"
 
 #: Which command groups each guide lists.
 GROUPS: dict[str, frozenset[str]] = {
+    "configuring-the-signup-module.md": frozenset({"signup"}),
     "configuring-the-weather-module.md": frozenset({"weather"}),
 }
+
+#: The commands a guide other than their group's lists: those only test mode offers.
+TEST_MODE = frozenset({"signup start"})
 
 #: What the "Who" column says, by the tier of the command's guard and whether it runs anywhere.
 WHO = {
@@ -43,7 +47,11 @@ WHO = {
 
 
 def _owned(guide: str) -> set[str]:
-    return {name for name in COMMANDS if name.split(" ")[0] in GROUPS[guide]}
+    return {
+        name
+        for name in COMMANDS
+        if name.split(" ")[0] in GROUPS[guide] and name not in TEST_MODE
+    }
 
 
 def _rows(guide: str) -> dict[str, tuple[str, str]]:
