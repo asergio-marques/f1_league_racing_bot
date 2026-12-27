@@ -1567,3 +1567,48 @@ async def test_a_long_next_question_left_part_posted_is_removed_before_it_is_pos
     assert await stopped_job(league.db_path, KEVIN_LANE) is None
     standing = [m.content for m in held.messages.values() if "Item" in m.content]
     assert "\n".join(standing) == question
+
+
+async def test_a_long_next_question_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """Kevin types "British", and the next question runs to more than one message. It is posted
+    whole, saving that it was posted fails once, as a fault of the database would, and his lane
+    stops at `show_next`. Retried, the messages of the first try are deleted before the question is
+    posted again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.signup.services.wizard_service import WizardService
+
+    question = "\n".join(f"Item {n:03} " + "x" * 60 for n in range(40))
+    monkeypatch.setattr(
+        WizardService, "_prompt_for_state", staticmethod(lambda *_a, **_k: question))
+    league = await _league(tmp_path)
+    held = league.channel(KEVIN_CHANNEL)
+    queue = league.bot.change_queue
+    change_type = queue._type("signup.answer")
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "show_next": dataclasses.replace(
+            change_type.steps["show_next"], record=_record_fails_once,
+        ),
+    }))
+
+    await _type(league, "British")
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path, KEVIN_LANE))["name"] == "show_next"
+    assert len([m for m in held.messages.values() if "Item" in m.content]) > 1
+
+    await retry_job(league.bot, lane=KEVIN_LANE)
+
+    assert await stopped_job(league.db_path, KEVIN_LANE) is None
+    standing = [m.content for m in held.messages.values() if "Item" in m.content]
+    assert "\n".join(standing) == question

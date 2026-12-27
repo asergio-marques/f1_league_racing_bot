@@ -2237,6 +2237,46 @@ async def test_a_channel_notice_discord_refuses_stops_the_queue_and_once_discard
     assert f"not done: <#{REVIEW_CHANNEL}> was not told how the approval ended" in league.log()
 
 
+async def test_an_approval_s_told_line_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The bot restarts after Approve is pressed, so the review's channel is told how the approval
+    ended. The line is posted, saving that it was posted fails once, as a fault of the database
+    would, and the queue stops at `tell_review_channel`. Retried, the line of the first try is
+    deleted before it is posted again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.core.services.seasons.season_approval_change import KIND
+
+    league = await _league_for(tmp_path, monkeypatch)
+    await _pressed(league)
+    await league.restart()
+    queue = league.bot.change_queue
+    change_type = queue._type(KIND)
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "tell_review_channel": dataclasses.replace(
+            change_type.steps["tell_review_channel"], record=_record_fails_once,
+        ),
+    }))
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "tell_review_channel"
+
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    standing = league.channel(REVIEW_CHANNEL).messages.values()
+    assert sum(CHANNEL_APPROVED in (m.content or "") for m in standing) == 1
+
+
 # ── A refusal at run, told in the channel ───────────────────────────────────────────
 
 
@@ -2301,6 +2341,48 @@ async def test_a_refusal_at_run_after_a_restart_is_told_in_the_channel(tmp_path,
     notices = _late_notices(league)
     assert len(notices) == 1
     assert "⛔ Your season has changed since this review" in notices[0]
+
+
+async def test_a_late_refusal_s_line_posted_but_not_recorded_stands_once_after_a_retry(
+    tmp_path, monkeypatch,
+):
+    """The bot restarts and the season changes while the approval waits, so it is refused as it
+    comes up to run and the review's channel is told why by a change of its own. The line is
+    posted, saving that it was posted fails once, as a fault of the database would, and the queue
+    stops at that change's job. Retried, the line of the first try is deleted before it is posted
+    again, so it stands once."""
+    import dataclasses
+
+    from leaguebot.core.services.seasons.season_approval_change import TELL_KIND
+
+    league = await _league_for(tmp_path, monkeypatch)
+    await _pressed(league)
+    await league.restart()
+    await _edit_round(league)
+    queue = league.bot.change_queue
+    change_type = queue._type(TELL_KIND)
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        "tell_review_channel": dataclasses.replace(
+            change_type.steps["tell_review_channel"], record=_record_fails_once,
+        ),
+    }))
+
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "tell_review_channel"
+
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    standing = league.channel(REVIEW_CHANNEL).messages.values()
+    assert sum((m.content or "").startswith(LATE_REFUSAL_HEAD) for m in standing) == 1
 
 
 async def test_a_stop_between_the_refusal_and_its_notice_posts_the_notice_on_restart(
