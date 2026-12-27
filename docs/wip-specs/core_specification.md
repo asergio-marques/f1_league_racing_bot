@@ -1127,6 +1127,8 @@
 ## The calendar
 - [COR-CAL-001] A division's calendar is the list of its rounds, posted in its calendar channel as text or, where that output is on, as a picture [IMG-CAL-001].
 - [COR-CAL-002] As text it shall be one message: a heading naming the division, and a line for each round in the order of their moments, giving its number, its circuit, or "Mystery", and its moment in each reader's own time zone.
+  - [COR-CAL-003] A cancelled round keeps its line, struck through and marked "Cancelled".
+  - [COR-CAL-004] It notifies nobody.
 - [COR-CAL-005] A calendar channel shall hold one calendar of the division, each replacing the one before [COR-QUE-078].
 - [COR-CAL-006] It shall be posted:
   - [COR-CAL-007] when the season's placements are first confirmed;
@@ -1134,13 +1136,17 @@
   - [COR-CAL-009] when a round of the division is amended; and
   - [COR-CAL-010] when a round of it is cancelled, by itself or with the division or the season, and when one ends cancelled because no session of it was held.
 - [COR-CAL-011] A division whose calendar was never posted is left alone by an amendment and a cancellation.
+- [COR-CAL-012] It shall also be posted again, for each division still being raced that has one posted: where it is a picture, when the zone, the clock or the date format the pictures use changes what it holds; and when the calendar output is switched on or off, or the image module is switched off while that output is on.
+  - [COR-CAL-013] The command that changed the setting shall say so. Where those to post again cannot be found, the setting stays changed, and the reply shall say to run "division calendar-sync" for each division still being raced.
   - [COR-CAL-014] The calendar of a division cancelled or finished keeps its form until it is posted again on demand.
 - [COR-CAL-015] "division calendar-sync" shall post one again on demand, a league manager's, naming the division. A cancelled division's may be, its rounds shown as cancelled.
   - [COR-CAL-016] It shall be refused, in this order: with no season active; before placements are first confirmed; once every division is finished or cancelled; where the division is not found; and where it has no calendar channel, naming the command that sets one.
+  - [COR-CAL-017] Where the picture cannot be drawn it shall post nothing and leave what stands, saying what is wrong.
 - [COR-CAL-018] On every other occasion a picture that cannot be drawn gives way to the text, the log channel recording it, naming the division, the problem and what puts it right:
   - [COR-CAL-019] to correct the calendar template, then run "division calendar-sync" while the season is still being raced;
   - [COR-CAL-020] where the fault is the bot's, or Inkscape is absent, what [IMG-PST-014] says; and
   - [COR-CAL-021] where a season's cancellation posted it, that nothing does and the text stands.
+- [COR-CAL-022] A picture Discord refuses stops the queue, and is tried again as text.
 - [COR-CAL-023] One that a league admin discards leaves the calendar before it standing. It shall be named in the reply, or in the log channel where there is no command to reply to, with "division calendar-sync" as what puts it right.
 
 <!-- Below: the former text, until every section above is in place. -->
