@@ -53,7 +53,7 @@
 ## What the module needs of a season
 - [ATT-MOD-043] While the module is on, confirming a season's placements shall be refused where a division has no check-in channel or no attendance channel set.
 - [ATT-MOD-044] It shall be refused too where either channel is no longer on the server, or is one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires, naming the division and what the bot lacks there.
-- [ATT-MOD-045] While auto-reserve is on, a Reserve team holding no role shall refuse the confirmation of the season's configuration, the placements review and the season's approval. The refusal shall name both ways out: giving the Reserve team a role, or setting auto-reserve to 0.
+- [ATT-MOD-045] Should auto-reserve be on all the same with a Reserve team holding no role, that shall refuse the confirmation of the season's configuration, the placements review and the season's approval. The refusal shall name both ways out: giving the Reserve team a role, or setting auto-reserve to 0.
 - [ATT-MOD-046] The first confirmation of a season's placements shall be refused where a round's call, last notice or deadline has already fallen due, nothing being confirmed.
   - [ATT-MOD-047] One falling exactly at the moment of confirmation counts as passed.
   - [ATT-MOD-048] A cancelled round shall not be considered.
@@ -65,7 +65,7 @@
 ## What the reviews show
 - [ATT-MOD-053] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
 - [ATT-MOD-054] While the module is on, both shall show its three timings, its three penalties and its two limits, saying where the last notice or a limit is off.
-- [ATT-MOD-055] While the module is on, that placements review shall show each division's check-in channel and attendance channel beside its other channels,
+- [ATT-MOD-055] While the module is on, and not while it is off [COR-REV-022], that placements review shall show each division's check-in channel and attendance channel beside its other channels,
   - [ATT-MOD-056] or that it has none.
 - [ATT-MOD-057] The review of placements made again mid-season shall show none of these.
 - [ATT-MOD-058] The module switched on or off, a setting changed or a division's channel changed after a review was made shall count as a change to the season, so that the review can no longer be confirmed [COR-REV-068].
@@ -162,7 +162,7 @@
   - [ATT-SET-047] The reply to setting it to more than 0 shall say so, and shall name auto-reserve as the setting that acts upon one division alone.
 - [ATT-SET-048] Setting auto-sack is a league manager's, although sacking a driver by command is a league admin's.
 - [ATT-SET-049] Auto-reserve shall move a driver from their seat to the Reserve team of the same division. It shall not act upon a driver already in the Reserve team.
-  - [ATT-SET-050] In a league that runs without reserves [COR-TEA-050], a value other than 0 shall be refused.
+  - [ATT-SET-050] In a league that runs without reserves [COR-TEA-050], a value other than 0 shall be refused. Clearing the Reserve team's role is refused in its turn while auto-reserve is on [COR-TEA-047], so that the two never disagree.
 
 ## The check-in call
 
@@ -793,7 +793,7 @@
   - [ATT-TST-024] its last notice shall not be dropped for a deadline that has passed; and
   - [ATT-TST-025] its deadline shall place the reserves on every answer held.
 - [ATT-TST-026] A step already on the queue shall not be offered again.
-- [ATT-TST-027] For a round called off, the step offered shall be its cancellation notice, while it is owed.
+- [ATT-TST-027] For a round called off, the step offered shall be its cancellation notice, while it is owed, and then its taking down a day after the round.
 - [ATT-TST-028] While test mode is on, the bot shall post no call, no last notice and no notice of a cancelled round late when it starts. The command shall post them in their turn.
 
 ### When test mode ends
