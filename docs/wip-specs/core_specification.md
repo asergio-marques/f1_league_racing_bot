@@ -1314,6 +1314,7 @@
 
 ### Naming a driver
 - [COR-PLC-006] The "driver" commands shall take a member of the server by Discord's own field.
+- [COR-PLC-007] One whose current account is no longer on the server shall be refused, "driver reassign" apart [COR-ACC-003].
 
 ### Placing one
 - [COR-PLC-008] "driver assign", a league manager's, shall place a driver, taking the driver, the division and a team of it.
@@ -1348,6 +1349,8 @@
   - [COR-PLC-033] The division's role is taken, and the team's where no other seat of theirs maps to it. The division's lineup is posted again.
 - [COR-PLC-034] "driver sack", a league admin's, shall sack a committed driver while the season is being raced: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
   - [COR-PLC-035] One who is not committed shall not be sacked: they are unassigned or turned down.
+- [COR-PLC-036] None of these commands tells the driver anything.
+- [COR-PLC-037] A driver no longer on the server is passed over as roles are given or taken.
 
 <!-- Below: the former text, until every section above is in place. -->
 
