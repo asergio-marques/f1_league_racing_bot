@@ -207,6 +207,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
     VerdictKind,
+    left_standing,
 )
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
@@ -2191,6 +2192,8 @@ class ChangeQueue:
         the lane goes on. Where the step had
         returned and what failed was the save that marks it (its record raising), *produced* is
         kept on the job as a partial result, so that the next try can remove what this one sent.
+        What a post left standing is kept there too (`_kept_of`), and such a `NotFound` completes
+        nothing: the job stops the queue, so that the messages are not lost with it.
         A hook that raises stops the lane, on the job's own fault.
         """
         if self._already_gone(step, error, produced):
@@ -2220,8 +2223,30 @@ class ChangeQueue:
                 )
         job = await self._name_job(change, row, ctx)
         kept = produced.result if produced is not None and step.kind is not StepKind.SAVE else None
-        await self._stop(change, row, error, job=job, partial=kept)
+        await self._stop(change, row, error, job=job, partial=self._kept_of(error, ctx, kept))
         return False
+
+    @staticmethod
+    def _kept_of(
+        error: Exception, ctx: StepContext, produced: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """What the job *error* stops keeps: the result of a step whose record raised
+        (*produced*), else the one the failure carries, else what the job kept already, from which
+        a try has taken out the messages it removed (`standing_posts.remove_kept`). The messages
+        noted on the failure as left standing are added to its `new`, beside what else it holds,
+        never in its place."""
+        kept = produced
+        if kept is None and isinstance(error, StepFailedOnDiscord):
+            kept = error.result
+        if kept is None:
+            kept = ctx.kept
+        noted = left_standing(error)
+        if not noted:
+            return kept
+        held = dict(kept or {})
+        earlier = held.get("new") or []
+        ids = [*(earlier if isinstance(earlier, list) else [earlier]), *noted["new"]]
+        return {**held, "new": list(dict.fromkeys(ids)), "channel_id": noted["channel_id"]}
 
     @staticmethod
     def _already_gone(step: Step, error: Exception, produced: StepResult | None) -> bool:
@@ -2230,6 +2255,7 @@ class ChangeQueue:
         is complete, not failed."""
         return (
             produced is None
+            and not left_standing(error)
             and isinstance(error, discord.NotFound)
             and step.kind in (StepKind.DELETE, StepKind.EDIT)
         )
@@ -2730,6 +2756,19 @@ class ChangeQueue:
                       change["id"], exc_info=True)
             return ()
 
+    async def _standing_links(self, job: aiosqlite.Row) -> tuple[str, ...]:
+        """A link to each message the job *job* keeps as left standing (`new`, one id or a list,
+        in `channel_id`), for its Discard's line to name."""
+        kept = json.loads(job["result"]) if job["result"] else {}
+        raw, channel_id = kept.get("new"), kept.get("channel_id")
+        if not raw or channel_id is None:
+            return ()
+        server_id = await self._config.get_league_server_id()
+        return tuple(
+            f"https://discord.com/channels/{server_id}/{channel_id}/{message_id}"
+            for message_id in (raw if isinstance(raw, list) else [raw])
+        )
+
     async def _save_discard(
         self,
         interaction: discord.Interaction,
@@ -2749,6 +2788,7 @@ class ChangeQueue:
         """
         member = interaction.user
         presser = interaction_member(interaction)
+        standing = await self._standing_links(job) if started else ()
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
@@ -2767,7 +2807,8 @@ class ChangeQueue:
                     )
                 if cursor.rowcount == 1:
                     line_id = await self._router.queue_log_on(
-                        db, discarded_line(presser, job["id"], name, change["what"])
+                        db,
+                        discarded_line(presser, job["id"], name, change["what"], standing),
                     )
                     if line_id is not None:
                         ids.append(line_id)

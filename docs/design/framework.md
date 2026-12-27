@@ -134,7 +134,9 @@ data is in `framework/models/change.py`: `StepKind` (`SAVE`, `ACT`, `DELETE`, `E
 `StepResult`, `DrawnNotices` (one picture's notices, as a reply lists them), `NoticeBlock` (a
 picture's notices marked as such, so the job that drew it can open them), `DrawnKept` and
 `drawn_kept` (what a post job's earlier tries kept on their stops), `StepFailedOnDiscord`,
-`GuildUnavailable`, the lane names and the keys a job that drew puts on its result
+`GuildUnavailable`, `note_left_standing` and `left_standing` (which note on a failure the messages
+its post left standing, and read them back), the lane names and the keys a job that drew puts on its
+result
 (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
 `DRAWN_LINKED`, `DRAWN_PICTURES`). The engineering decisions that govern the queue are in its module
 docstring, and those that govern a step's kinds, its record and a fault's ending in `change_types`',
@@ -146,6 +148,13 @@ each pinned by a test in
   the save alone, with a fixed lock order. *Rejected:* one worker for every lane, which holds a
   conversation behind the league's Discord calls; and SQLite's own busy wait, which gives up where
   a save is held longer (the module docstring; `test_two_lanes_saves_never_overlap`).
+- **A failed post's job keeps what it left standing.** The messages noted on a failure are added
+  to `new`, beside their `channel_id` and whatever else the job keeps, and a try that removes an
+  earlier one's messages takes them out again, so a Discard's line links each message still standing
+  and none already gone. An edit whose message is gone stops the queue, where it would otherwise
+  complete, while an extra message of it is left standing
+  (`test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept`,
+  `test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing`).
 - **A post's id is saved with its mark** (`Step.record`). *Rejected:* a `SAVE` job after each post
   to write its id, which doubles the jobs a change numbers and stops on (`change_types`' docstring).
 - **A change starts only if it is still queued:** the claim that sets it running is conditioned

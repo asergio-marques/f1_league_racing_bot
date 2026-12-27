@@ -854,12 +854,15 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
     since deleted holds none of them. A message that cannot be removed fails the job again,
     keeping what it still has to remove.
     """
-    ids = [int(i) for i in (kept or {}).get("new") or []]
-    channel_id = (kept or {}).get("channel_id")
+    if kept is None:
+        return
+    ids = [int(i) for i in kept.get("new") or []]
+    channel_id = kept.get("channel_id")
     if not ids or channel_id is None:
         return
     channel = as_text_channel(guild.get_channel(int(channel_id)))
     if channel is None:
+        kept["new"] = []
         return
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
@@ -874,6 +877,7 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
             f"removed",
             result={"new": left, "channel_id": int(channel_id)},
         )) from (failures[0] if failures else None)
+    kept["new"] = []
 
 
 def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:

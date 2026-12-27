@@ -740,8 +740,6 @@ async def test_a_post_that_fails_part_way_removes_what_it_sent_before_its_next_t
     assert standing == set(ids) | {OLD_RESULTS}
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a Discard's log line does not name the messages left standing")
 async def test_a_discarded_part_posted_table_names_its_stranded_messages(tmp_path):
     """The results post, sixty drivers long, sends its first message and Discord refuses the
     second; the message sent cannot be removed, nor on the retry. A league admin discards the job:

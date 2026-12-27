@@ -228,8 +228,6 @@ async def test_discard_by_a_league_admin_drops_the_job_and_the_queue_runs_on(env
     assert audits == [{"actor_id": ADMIN["member_id"], "change_type": "CHANGE_JOB_DISCARDED"}]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a Discard does not name the messages a failed post left standing")
 async def test_a_discarded_post_s_line_names_each_message_it_left_standing(env):
     """A post job fails with two of its messages, 7001 and 7002 in channel 601, still standing
     because Discord would not delete them. A league admin discards it: the log channel's line for

@@ -12,7 +12,7 @@ to them by `tests/core/test_schema_rules.py`.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -310,6 +310,36 @@ class StepFailedOnDiscord(Exception):
                 kept[DRAWN_LINKED] = linked
             self.result = {**(self.result or {}), **kept}
         return self
+
+
+#: The attribute a failure carries the messages its post left standing under.
+_LEFT_STANDING = "_left_standing"
+
+
+def note_left_standing(error: BaseException, channel_id: int, message_ids: Sequence[int]) -> None:
+    """Note on *error* that *message_ids* still stand in *channel_id*: what a post sent before it
+    failed and could not take down. The queue keeps them on the job that stops it, for the next
+    try to remove and for a Discard to name. Nothing is noted where there are none."""
+    if not message_ids:
+        return
+    ids = [*left_standing(error).get("new", ()), *(int(each) for each in message_ids)]
+    setattr(error, _LEFT_STANDING, (int(channel_id), list(dict.fromkeys(ids))))
+
+
+def left_standing(error: BaseException) -> dict[str, Any]:
+    """What was noted on *error* as left standing, as a job keeps it (`new` and `channel_id`), or
+    nothing. A step may raise a failure of its own from the one the post raised, so the failures
+    *error* was raised from are read too."""
+    seen: set[int] = set()
+    found: BaseException | None = error
+    while found is not None and id(found) not in seen:
+        seen.add(id(found))
+        noted = getattr(found, _LEFT_STANDING, None)
+        if noted is not None:
+            channel_id, ids = noted
+            return {"new": list(ids), "channel_id": channel_id}
+        found = found.__cause__ or found.__context__
+    return {}
 
 
 class GuildUnavailable(Exception):

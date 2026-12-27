@@ -245,8 +245,6 @@ def _drawn_stop() -> Any:
     return _api().StepFailedOnDiscord("the calendar could not be posted").carrying((DRAWN,))
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: the queue does not keep what a failed post left standing")
 @pytest.mark.parametrize("earlier_try", [
     pytest.param(False, id="kept by the same failure"),
     pytest.param(True, id="kept by an earlier try"),
@@ -283,8 +281,6 @@ async def test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job
     }
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: the queue does not keep what a failed post left standing")
 async def test_a_try_that_removed_the_earlier_messages_and_failed_again_keeps_none_of_them(env):
     """A post job's first try leaves 7001 standing, and keeps its picture's lines. Its next try
     takes 7001 down, as every posting job begins by doing, and Discord then refuses the post, with
@@ -319,8 +315,6 @@ async def test_a_try_that_removed_the_earlier_messages_and_failed_again_keeps_no
     assert job["result"]["drawn_lines"] == [DRAWN]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: an edit whose message is gone completes, its extra message lost")
 async def test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing(
     env,
 ):

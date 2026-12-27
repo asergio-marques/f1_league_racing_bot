@@ -25,7 +25,6 @@ what a review uses for its tables, its sheet and its lineup, and weather's `dele
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any, overload
 
 import discord
@@ -131,12 +130,15 @@ def delete_replaced_step(name: str = DELETE_REPLACED) -> Step:
     )
 
 
-async def remove_kept(bot: LeagueBot, kept: Mapping[str, Any] | None) -> None:
+async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
     """Delete the messages a post job's last try sent and could not record, before it posts again.
 
     *kept* is the job's kept result: `new`, one id or a list, in `channel_id`. A message already
     gone, or its channel, is as good as removed. One Discord refuses to delete fails the job
     again, keeping what is left in `new`.
+
+    *kept*'s `new` is emptied as the messages come down, and the queue saves it where the try then
+    fails, so that no Discard names a message already gone.
     """
     if not kept:
         return
@@ -148,17 +150,22 @@ async def remove_kept(bot: LeagueBot, kept: Mapping[str, Any] | None) -> None:
     guild = await _guild(bot)
     channel = as_text_channel(guild.get_channel(int(channel_id)))
     if channel is None:
+        kept["new"] = []
         return
+    standing = list(ids)
     left: list[int] = []
     failure: discord.HTTPException | None = None
     for message_id in ids:
         try:
             await delete_standing(channel.get_partial_message(message_id))
         except discord.NotFound:
-            continue
+            pass
         except discord.HTTPException as exc:
             left.append(message_id)
             failure = failure or exc
+            continue
+        standing.remove(message_id)
+        kept["new"] = list(standing)
     if left:
         raise StepFailedOnDiscord(
             f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be removed",
