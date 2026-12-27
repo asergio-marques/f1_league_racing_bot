@@ -488,6 +488,30 @@
   - [COR-RST-028] One that fails stops the lane, its notice calling it "recording that a confirmation opened" or "recording that a confirmation ended". It may be discarded, losing at most one line of the log.
   - [COR-RST-029] The notice of the second shall say that discarding it may make the next start record the confirmation as lapsed, though it was answered, replaced or closed by a change.
 
+## Packing the bot for another server
+- [COR-PAK-001] The bot shall offer two ways to start over: a pack, which readies it to serve the same league from another server, and a factory reset, which returns it to a fresh install.
+- [COR-PAK-002] "bot pack" shall be a league admin's. It shall ask first [COR-PAN-015].
+
+### What stands in its way
+- [COR-PAK-003] It shall be refused while any lane of the change queue holds a job, queued, running or stopped, the note that its own panel is open apart.
+  - [COR-PAK-004] The refusal shall name the job and its lane, and say to let the queue finish or, for a stopped job, to press Retry or Discard on its notice, and pack again.
+- [COR-PAK-005] It shall be refused while the league has a season active. The refusal shall name the season and its stage, and the one command that ends it there: abort in Configuration and Waiting; cancel in Signups and Placements; in the three ongoing states, complete once every round is finished, or cancel; and complete in Pending completion.
+  - [COR-PAK-006] A season with no stage, which only a damaged database gives, is told to be ended, with no command named.
+- [COR-PAK-007] The queue shall be judged first, and the season not met until it is clear.
+- [COR-PAK-009] It shall be allowed while test mode is on.
+
+### What it does
+- [COR-PAK-010] It shall keep what belongs to the league: every driver profile with its accounts, history and portrait, those created by test mode among them; every completed and cancelled season; the team list; the points configurations; test mode; and every module setting that is not a channel or a role.
+- [COR-PAK-011] It shall clear everything tied to the server:
+  - [COR-PAK-012] the four settings, which frees the bot's claim on the server;
+  - [COR-PAK-013] the base role and the driver role, the role of every team, the hub channel and the signup channel;
+  - [COR-PAK-014] every signup under way, every log line still to be delivered, and every panel noted as open;
+  - [COR-PAK-015] the record of which messages the bot posted; and
+  - [COR-PAK-016] every piece of timed work but the daily update of portraits and the results module's sweep of lapsed amendments.
+- [COR-PAK-017] It shall change nothing on Discord. The bot's messages shall stay on the server it leaves, and their buttons shall be refused from then on.
+- [COR-PAK-018] It shall be written to the log channel as it begins, saying that it is under way, and audited with what it clears. Once it is done no log channel remains, so a fault after that point is written to the host's log alone.
+- [COR-PAK-019] The reply shall count what was cleared, say what was kept, say that the messages left behind now refuse, and say to run "bot init" on the new server.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
