@@ -72,6 +72,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     DRAWN_KEYS,
     drawn_kept,
+    left_standing,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import Round, RoundStatus
@@ -881,9 +882,9 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
 
 
 def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:
-    """What a failed send left standing, which `_send_chunked` puts on the failure, as a result."""
-    left = getattr(error, "left_standing", None)
-    return {"new": list(left), "channel_id": channel_id} if left else None
+    """What a failed send left standing, noted on the failure, as a result."""
+    left = left_standing(error).get("new")
+    return {"new": left, "channel_id": channel_id} if left else None
 
 
 def _deletes(

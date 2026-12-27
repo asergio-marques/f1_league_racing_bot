@@ -987,8 +987,6 @@ async def test_standings_that_still_fit_are_edited_in_place_and_nothing_is_delet
 OLD_STANDINGS_SECOND = 8814
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: standings posted afresh over a deleted message forget its others")
 async def test_standings_whose_first_message_was_deleted_by_hand_are_posted_afresh_and_the_rest_deleted(
     tmp_path,
 ):

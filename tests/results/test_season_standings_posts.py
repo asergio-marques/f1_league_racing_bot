@@ -339,8 +339,6 @@ async def test_the_final_standings_record_no_message_id(db_path):
     assert await get_standings_message_id(db_path, division_id, round_id) is None
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#1117: a failed post does not note on its error what it left standing")
 async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try(db_path):
     """Div A's final standings are refused part-way, and message 9201, already sent, could not be
     taken down: the error says that it still stands in the standings channel (900). The job raises

@@ -1204,10 +1204,10 @@ async def test_the_producers_post_without_saving_or_deleting(tmp_path):
     assert {OLD_STANDINGS, continuation} <= set(standings_channel.messages)
     assert await _stored() == stored
 
-    # The stored anchor deleted by hand: sent afresh, nothing handed back.
+    # The stored anchor deleted by hand: sent afresh, what still stands of the old handed back.
     del standings_channel.messages[OLD_STANDINGS]
     tables = await _standings()
-    assert len(tables) == 1 and tables[0].old == [] and tables[0].edited is False
+    assert len(tables) == 1 and tables[0].old == [continuation] and tables[0].edited is False
 
     # A session's results drawn as a picture: handed back with the posting it replaces, as a
     # text table is, for the caller's jobs to save and delete.

@@ -882,22 +882,27 @@ docstring holds the shape:
   tables or to the standings, so that a carry posts and deletes as a sync does
   (`results.channel.carry`, under "What starts each change").
 
-**A table too long for one message is split** (`_split_content`, under Discord's limit, on line
-breaks) and sent through the standing-post handler one chunk after another, with nothing pacing the
-posts but the lane, one job at a time. **Every chunk's id is recorded** [ARC-PST-005], the anchor
+**A table too long for one message is divided by the standing-post handler** [ARC-PST-020], which
+sends its messages one after another, with nothing pacing the posts but the lane, one job at a time.
+**Every message's id is recorded** [ARC-PST-005], the anchor
 first, and a deletion takes down exactly the messages recorded, through the shared bulk delete
 (`framework.md`, "Posting to Discord") with the delete pair of the post's kind (`DELETES`) and no
 fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's
 later chunks by walking forward from its anchor, which cannot tell one posting's continuation from
-the next posting down (`_send_chunked`'s and `_delete_posting`'s docstrings;
-`test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent:** a send
-that fails part-way takes its first chunks down, and what it could not take down travels on the
-failure for the next try to remove first
-(`test_a_posting_that_fails_part_way_takes_its_first_chunks_down`).
+the next posting down (`_delete_posting`'s docstring;
+`test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent**
+[ARC-PST-022]: the handler takes down the messages of a table refused part-way, and what it could
+not take down is noted on the failure for the next try to remove first
+(`test_a_later_message_refused_takes_down_those_already_sent_and_raises_what_discord_raised`,
+`test_a_message_that_cannot_be_taken_down_is_noted_on_the_failure`). Where a picture gave way to
+text, a table of the other championship already sent is noted with it
+(`_produce_standings_sections`).
 
 **The text standings are edited in place** where the new text fits in one message, the job is not
 a fresh repost and the standings channel is still the one they were posted in; a shorter table
-hands back the chunks it no longer fills for deletion (`produce_standings`). Where the channel has
+hands back the messages it no longer fills for deletion (`produce_standings`). A longer text is
+posted afresh, as is one whose message is gone, and either takes down what still stands of the old
+posting [RES-OUT-053]. Where the channel has
 moved they are posted afresh in the present one and the old message is handed back for deletion
 from where it stands, as the results specification has it [RES-OUT-028].
 
@@ -1207,7 +1212,7 @@ Each is stated where it lives and pinned by the test named.
 | The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
 | A session's posting is kept on its own row, never on its `session_results` row, so a resubmission leaves it standing | `set_session_post_on`'s docstring, the baseline's comment on `session_results_posts` | `test_a_resubmission_leaves_where_each_table_stands_untouched` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
-| A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |
+| A posting's messages are the ids recorded; nothing that follows it is deleted | `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted` |
 | The opening re-judges the round as it comes up to run; nothing holds it back | `ask_round_start`, `submission_changes`' docstring | `test_a_round_whose_amendment_stopped_across_the_restart_moves_its_start_ahead_is_not_opened`, `test_the_late_job_and_the_catch_up_both_firing_open_the_round_once` |
 | Under test mode a start that passed before the bot came up is left to the advance | `ask_round_start` | `test_under_test_mode_a_missed_round_start_is_left_to_the_advance` |
 | The amendment sweep is a standing interval job, not a timer per amendment nor one that re-arms itself | `amendment_writes.schedule_amendment_sweep` | `test_the_sweep_is_scheduled_as_a_standing_job`, `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback` |
