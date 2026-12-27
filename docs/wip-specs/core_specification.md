@@ -384,6 +384,7 @@
 
 ### Clearing a stop
 - [COR-QUE-059] The bot shall try a stopped job again 1, 5, 10, 15, 30 and 60 minutes after it first failed. After the last it shall not try on its own, and a line shall say so.
+  - [COR-QUE-088] A notice posted once the bot has stopped trying shall not promise that it will.
 - [COR-QUE-060] A league manager or a league admin may press **Retry** on its notice at any time, the hour having passed or not.
 - [COR-QUE-061] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done.
   - [COR-QUE-062] Where a change's check failed before it started, Discard shall drop the whole change, unless its first job is one that may not be discarded.
@@ -395,6 +396,7 @@
 #### What may not be discarded
 - [COR-QUE-067] A job whose loss could stop a season from being started or completed, or would leave the league no way to put it right, shall not be discarded.
   - [COR-QUE-068] Discard on one shall be refused and recorded, saying what would follow without it, and to put right what stopped it and press Retry. The job stays stopped.
+  - [COR-QUE-087] The notice of its stop, and every line posted of it after, shall say that it cannot be discarded and what would follow without it, and offer Retry alone in its words.
 - [COR-QUE-069] Core's own are these. Each module's specification names its own.
 
 | Job | Without it |
