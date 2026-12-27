@@ -981,7 +981,8 @@ class SignupModuleService:
         """Delete a driver's wizard record on the connection handed; commits nothing.
 
         For a change whose job records the deletion of the driver's channel in the save that
-        marks the job done.
+        marks the job done. A row that names a channel goes only with that channel, a pack
+        excepted, so that a row names a channel only while the channel may stand.
         """
         await db.execute(
             "DELETE FROM signup_wizard_records WHERE discord_user_id = ?",

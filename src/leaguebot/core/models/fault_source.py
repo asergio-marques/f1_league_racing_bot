@@ -26,7 +26,10 @@ class FaultSource(str, Enum):
 
 
 class FaultWords(str):
-    """The words for a picture's fault, marked with where it lies in `source`."""
+    """The words for a picture's fault, marked with where it lies in `source`.
+
+    Formatting or joining one gives a plain string, with the mark gone, which `source_of` then
+    reads as the league's: hand the words on whole, or keep the source beside what is built."""
 
     source: FaultSource
 

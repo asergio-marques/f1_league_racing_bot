@@ -280,7 +280,8 @@ async def _forget_choice(db: aiosqlite.Connection, ctx: StepContext, _result: St
 async def drop_choices_on(db: aiosqlite.Connection, round_id: int) -> None:
     """Delete every `config_choices` row of *round_id* on *db*, committing nothing: the picker
     rows of a submission that is closed or deleted in the save that calls it, so that none
-    outlives its channel. Every save that closes a round's submission calls it."""
+    outlives its channel. Every save that closes or deletes a round's submission, or points it at
+    a replacement channel, calls it."""
     await db.execute("DELETE FROM config_choices WHERE round_id = ?", (round_id,))
 
 

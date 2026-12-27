@@ -47,7 +47,8 @@ async def record_change_on(
     *old_value* and *new_value* are any value JSON can encode, written as JSON with sorted keys.
     *actor_name* is the member as Discord renders them (``str(member)``), kept beside the id so
     the record still reads once they have left the server. *division_id* is the division the
-    change belongs to, None for a change to the server as a whole. *now* is when it was made, and
+    change belongs to, None for a change to the server as a whole. The table has no column for whom
+    the change is about: a change to a driver names the driver in its values. *now* is when it was made, and
     must be aware. Nothing is committed here: the caller commits the change and its record
     together, or rolls both back (see the module docstring).
     """

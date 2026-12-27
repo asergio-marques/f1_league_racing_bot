@@ -335,6 +335,8 @@ class TeamRoleService:
         mapped to a role. With none, no driver is placed in Reserve and nothing lists or
         announces one. A role since deleted from the server still counts: the mapping is what
         the league decided, and a deleted role is something to repair.
+
+        The one place the rule is read: no column or setting holds it, and every caller asks here.
         """
         return await TeamRoleService.team_role_on(db, RESERVE_NAME) is not None
 

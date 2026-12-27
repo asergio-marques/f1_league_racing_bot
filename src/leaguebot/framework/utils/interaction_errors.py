@@ -155,7 +155,10 @@ BOT_FAULT = "the fault is in the bot, and its detail is in the host's log"
 
 
 def describe_fault(error: BaseException) -> str:
-    """The kind of fault *error* is, in plain words, never the exception itself."""
+    """The kind of fault *error* is, in plain words, never the exception itself.
+
+    It does not follow a cause, so an error that gathers several faults reads as an internal
+    fault."""
     if isinstance(error, app_commands.CommandInvokeError):
         error = error.original
     if isinstance(error, sqlite3.Error):

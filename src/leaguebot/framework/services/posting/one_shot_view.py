@@ -123,7 +123,10 @@ async def close_open(
 
 
 class OneShotView(LeagueView):
-    """A private panel offering one decision, closed in place by whatever ends it."""
+    """A private panel offering one decision, closed in place by whatever ends it.
+
+    A subclass holds what it needs under names of its own, and neither reads nor shadows the
+    private ones set here."""
 
     def __init__(
         self,

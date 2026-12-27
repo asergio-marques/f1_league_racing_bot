@@ -123,7 +123,7 @@ async def take_fingerprint(
     """Fingerprint everything `/season placements-review` reports for *season_id*, read from
     *db_path*. Core's own areas are read here; each module's are asked of it, through
     *fingerprint_areas_read* (`bot.fingerprint_areas_read`), handed the connection held and the
-    season; which modules are on is asked of each switch reader through *module_service*; and
+    season, and answered whatever the module's switch says; which modules are on is asked of each switch reader through *module_service*; and
     *drawing* is the image module's own drawing (`bot.image_drawing`), asked for the league's
     artwork signature, the one area a database read cannot see.
 

@@ -156,14 +156,14 @@ core's too: results records it through `record_round_lineup_on`, marks its drive
 
 No link of results' own is there to stop a delete. Results' tables refer to `rounds`, `divisions`,
 `seasons`, `team_instances` and `driver_profiles` with no delete action, and inside results only the
-driver rows (from `session_results`), the configuration's points (from `points_config_store`) and
-an amendment's drafts (from `round_amend_channels`) go by cascade. The verdict records refer to the
-driver rows with no delete action, so every path that removes driver rows removes or re-points
-their verdicts first: the purge deletes them ahead of the sessions (`_delete_rows`), and an
-amendment detaches and re-points them around its rewrite. An amendment that would leave a verdict
-with no row to point at is refused (`AmendmentWouldOrphanVerdictError`). *Rejected:* deleting such a
-verdict, which discards the record of why the driver lost places, and leaving it orphaned, where no
-read could find it again (its docstring).
+driver rows (from `session_results`), the configuration's points (from `points_config_store`) and an
+amendment's drafts (from `round_amend_channels`) go by cascade. The verdict records refer to the
+driver rows with no delete action, so they are seen to first (`_delete_rows`' docstring): the purge
+deletes them ahead of the sessions, and an amendment detaches and re-points them around its rewrite.
+An amendment that would leave a verdict with no row to point at is refused
+(`AmendmentWouldOrphanVerdictError`). *Rejected:* deleting such a verdict, which discards the record
+of why the driver lost places, and leaving it orphaned, where no read could find it again (its
+docstring).
 
 ### Results deletes its own rows
 
@@ -808,19 +808,18 @@ decision"): config remove's confirmation, the points amendment's review (both `A
 the penalty and appeals clear confirmations (`ConfirmOrKeepView`s holding their own league-manager
 check and two asks) and the rounds amend session picker, which offers a choice of sessions and
 Continue and so stays a `OneShotView`. Each is handed the queue and router it needs (the cog's, or
-the review state's `queue` and `router`) and takes neither from `state.bot`. A subclass holds what
-it needs under names of its own and never reads or shadows the base's private ones. The base writes
-a lapse through the router it was handed and notes the panel open and ended through the queue; a
-cancel is recorded by `ConfirmOrKeepView`'s `_record_cancel`, or by the picker's own handler, so a
-lapse is recorded wherever the command that opened it is. No panel keeps a take-down of its own: an
-edit Discord refuses leaves the outcome standing and the base writes one line to the log channel.
-The two clear confirmations, which no command opened, are `named_as_panel`, so the log reads of them
-by the panel's own name. Each names what it is about: the config removal's the configuration, the
-amend review's the season, a clear confirmation's its stage and round, the session picker's the
-round. The picker stops on a Cancel, a lapse and a replacement as on a Continue, with its ticked
-sessions standing, so its command goes on only where Continue set `continued`. *Rejected:* going on
-wherever sessions are ticked and nothing says cancelled, which starts the amendment from a picker a
-newer one replaced.
+the review state's `queue` and `router`) and takes neither from `state.bot`. The base writes a lapse
+through the router it was handed and notes the panel open and ended through the queue; a cancel is
+recorded by `ConfirmOrKeepView`'s `_record_cancel`, or by the picker's own handler, so a lapse is
+recorded wherever the command that opened it is. No panel keeps a take-down of its own: an edit
+Discord refuses leaves the outcome standing and the base writes one line to the log channel. The two
+clear confirmations, which no command opened, are `named_as_panel`, so the log reads of them by the
+panel's own name. Each names what it is about: the config removal's the configuration, the amend
+review's the season, a clear confirmation's its stage and round, the session picker's the round. The
+picker stops on a Cancel, a lapse and a replacement as on a Continue, with its ticked sessions
+standing, so its command goes on only where Continue set `continued`. *Rejected:* going on wherever
+sessions are ticked and nothing says cancelled, which starts the amendment from a picker a newer one
+replaced.
 
 ### Posting and reposting a batch
 
@@ -1184,11 +1183,10 @@ gone completes it, and an edit Discord refuses stops the lane. A press on a pick
 entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
 "Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
 an entry made before the queue took it closes its picker in place, since its buttons would offer a
-choice that can only be refused. Every save that closes or deletes a submission, or points it at a
-replacement channel, calls `drop_choices_on`, and results' purge and the pack delete the rows with
-the submission's, so none outlives its channel or blocks its round's deletion (no cascade
-[ARC-DAT-020]). A first submission's pickers get no start-up take-down: a restart deletes that
-channel and with it the pickers.
+choice that can only be refused. `drop_choices_on`'s docstring says which saves call it, and
+results' purge and the pack delete the rows with the submission's, so none outlives its channel or
+blocks its round's deletion (no cascade [ARC-DAT-020]). A first submission's pickers get no start-up
+take-down: a restart deletes that channel and with it the pickers.
 
 ---
 

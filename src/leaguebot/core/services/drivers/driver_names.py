@@ -104,7 +104,8 @@ async def read_driver_records(
     account they have held: a verdict names the account the result was recorded under, which may be
     one they have since left. Their signup is the one signup hands back through *driver_names_read*
     for *season_id* (their latest where it holds none to it, or where *season_id* is None); their
-    nationality is the profile's, whatever the season.
+    nationality is the profile's, whatever the season, and every reader of it for a picture asks
+    here.
     """
     ids = sorted({str(user_id) for user_id in user_ids})
     if not ids:
