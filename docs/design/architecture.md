@@ -987,10 +987,11 @@ a conversation's own channel, which the ending takes down. The design accepts al
 is a conversation's post, which no rule of replacement covers. A `record` that raises is not a stop
 of the bot: its save is rolled back, its lane stops at the job like any failure, and what the step
 returned is kept on the job (`StepContext.kept`, which a step's next try reads, and which the first
-try finds empty), so the next try removes the copy already sent before it posts again. A post of
-several messages that fails part-way keeps the ids already sent the same way. Scanning the channel
-to spot such a copy is not done: `steward_module.md` §7 rejects scanning a channel as guesswork, and
-that reasoning carries over.
+try finds empty), so the next try removes the copy already sent before it posts again. Where one
+message of a post of several fails, those already sent are taken down at once [ARC-PST-022], and
+only one that could not be deleted is kept on the job, for the next try to remove. Scanning the
+channel to spot a copy left behind is not done: `steward_module.md` §7 rejects scanning a channel
+as guesswork, and that reasoning carries over.
 
 Every part answers `held_messages_read` so that the test-mode purge leaves the post (the core
 specification's [COR-PRG-003]). A guard test holds every column whose name records a message id to a
@@ -2105,8 +2106,8 @@ The four kinds excepted, each with its reason:
 
 Every post keeps three things, whichever handler sends it:
 
-- **Its message id.** The owning module saves the id the handler hands back in the posting step, and
-  asks the handler to delete the message it replaces in the step after, so each table keeps one
+- **Its message ids.** The owning module saves every id the handler hands back in the posting step,
+  and asks the handler to delete the messages it replaces in the step after, so each table keeps one
   writer. A message nobody recorded can never be found again, to be edited or deleted. Its channel
   is kept with it, since the channel a post belongs to can move before the post is next edited,
   replaced or deleted, and a message looked for in another channel is not found there. The schema is
