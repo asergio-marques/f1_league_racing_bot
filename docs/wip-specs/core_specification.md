@@ -1161,6 +1161,7 @@
 - [COR-TEA-001] The server shall hold a list of teams. It ships holding the Reserve team alone, and a league builds its own.
 - [COR-TEA-002] It shall hold at most 20 teams, the Reserve team not counted. Adding another shall be refused, saying so. A list already longer is left as it is.
 - [COR-TEA-003] The teams of a division shall be made from the list when the division is, with the names they hold then, so that a season keeps the names it ran under.
+  - [COR-TEA-004] Every division of a season therefore fields the same teams.
 - [COR-TEA-005] Every team but Reserve shall hold two seats.
 - [COR-TEA-006] Wherever a division's teams or the server's list are shown, they shall stand in alphabetical order of their full names, whatever the capitals, the Reserve team last. The standings and the attendance sheets keep orders of their own.
 
@@ -1169,6 +1170,7 @@
 - [COR-TEA-008] The full name is what is shown wherever a team is named to a league: every post, picture, review and list, and the reply and the log line of every command that acts on a team.
 - [COR-TEA-009] The shorthand is the only way a team is typed, in a command and in a results submission.
   - [COR-TEA-010] A command that takes a team shall offer the shorthands as they are typed, each with its full name beside it and matching either, in the order of [COR-TEA-006], and send the shorthand.
+  - [COR-TEA-011] It is matched whatever its capitals.
   - [COR-TEA-012] It names the team's artwork too [IMG-ART-004].
 - [COR-TEA-013] The role is what the team's drivers are granted and what the team is mentioned by. It never names a team where one is typed.
 - [COR-TEA-014] Where a team is typed, anything that is not a shorthand shall be refused, saying what it is: a role mention, "@everyone", "@here", a mention of a member, or a Discord ID typed out.
@@ -1204,12 +1206,15 @@
   - [COR-TEA-038] A role is written as its name and its mention, as its mention alone where the server no longer has it, as `no role` where the team held none, and alone, with no arrow, where it is the one already held.
   - [COR-TEA-039] What was replaced is what the team held when the change was saved.
   - [COR-TEA-040] Where the shorthand reduces to another filename, the reply shall name the old and the new, so that the league may rename its artwork.
+- [COR-TEA-041] Adding, removing and renaming a team, and changing its role, shall each be audited.
+- [COR-TEA-042] "team list", a league manager's and private, shall show each team by its full name, its shorthand and its role, or that it has none.
 
 ### The Reserve team
 - [COR-TEA-043] The Reserve team shall always exist, in the list and in every division. It shall not be added, renamed or removed, and has no limit of seats.
 - [COR-TEA-044] Its role decides whether the league runs with reserves. It is set and cleared with "team modify", whose form for it holds the role alone, an empty field clearing it.
   - [COR-TEA-045] Once placements have been first confirmed a role it holds may only be replaced. A league whose Reserve team has none may still set one.
   - [COR-TEA-046] Clearing it shall be refused while any driver sits in a Reserve team of the season, a placement not yet committed and a driver created by test mode included, naming each.
+  - [COR-TEA-047] Clearing it shall be refused while the attendance module's auto-reserve is on, saying to set it to 0 first [ATT-SET-050].
   - [COR-TEA-048] These shall be judged again as the change comes up to run.
   - [COR-TEA-049] The reply and the log line give the role it held, an arrow, and the role it holds or `cleared`.
 - [COR-TEA-050] A Reserve team with no role means that the league runs **without reserves**. A role since deleted from the server still counts as held, being something to repair.
