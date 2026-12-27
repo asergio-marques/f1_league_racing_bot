@@ -267,6 +267,7 @@
   - [COR-PAN-016] One that would be refused shall be refused at once, with no panel.
   - [COR-PAN-017] The buttons shall read "🗑️ Cancel round 3", "🗑️ Cancel the division", "🗑️ Cancel the season", "⛔ Abort the season", "📦 Pack" and "💥 Erase everything".
 - [COR-PAN-018] Core's other panels are the amendment of a round, "✏️ Amend round 3"; a restore, "♻️ Restore", which closes reading "♻️ Staging the restore…"; and the clearing of the bot's old posts, "🗑️ Delete the old messages". The modules' specifications name their own.
+- [COR-PAN-019] These ask nothing first: deleting a division or a round, removing a team, sacking a driver, and completing a season.
 
 ### Two panels at once
 - [COR-PAN-020] One panel shall be open on one thing. A new one shall replace an older one on the same thing, whoever opened it.
