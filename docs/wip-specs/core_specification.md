@@ -1424,12 +1424,17 @@
 ### Advancing
 - [COR-TST-026] "test-mode advance" shall run the next event due, at once, in the order the events would have come, without altering the moment any of them is set for.
   - [COR-TST-027] The events are weather's phases and notices, the check-in's call, last notice and deadline, a round's start, and the clean-ups of the day after a round.
+  - [COR-TST-028] Only a season being raced has any.
 - [COR-TST-029] The step is asked of the change queue, and the reply says that it is on the queue, or that it was not due where the queue drops it.
   - [COR-TST-030] With the results module off the reply names a round's start and not its submission.
+  - [COR-TST-031] It is recorded in the log channel, naming the member, the step, the division and the round.
 - [COR-TST-032] A step already run shall be passed over though its timer remains, and the next one due run in its place. It shall never answer that a step already run was not due.
   - [COR-TST-033] A weather step of a round whose race has been run is passed over, and named in the reply every time [WTH-TST-006].
 - [COR-TST-034] A round called off is offered the three events it keeps [COR-CAN-026], each while its notice is still owed, and then the taking down of its notices. The reply names the notice and the channel it goes to.
   - [COR-TST-035] Its own time is not offered where neither a results channel nor a standings channel is set, nor anything of it once its division is cancelled.
+- [COR-TST-036] It shall be refused while a round's submission is open and waiting for its results [RES-TST-005].
+- [COR-TST-037] With nothing left it shall say so.
+- [COR-TST-038] Test mode does not stop the clock. Every timer still runs at its own moment, save as the next two rules have it.
 - [COR-TST-039] With the results module on and the weather module off, no round's start is armed under test mode: "test-mode advance" opens each submission in its turn.
 - [COR-TST-040] A restart under test mode posts no late call, no late last notice and no late notice of a cancelled round, and opens no submission. "test-mode advance" does [ATT-TST-028, RES-TST-004, RES-OUT-048].
 
