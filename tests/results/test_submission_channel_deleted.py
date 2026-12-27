@@ -1132,6 +1132,31 @@ async def test_nothing_is_said_to_have_been_staged_where_nothing_was_lost(
     assert STAGED_LOST not in league.log()
 
 
+async def test_a_prompt_left_in_an_earlier_deleted_channel_does_not_hide_that_staging_was_lost(
+    tmp_path,
+):
+    """After round 3's last paste Discord refuses the review's prompt in channel 702 and the
+    round's lane stops. The channel is deleted by hand and replaced, the review standing in the
+    fresh channel, and the old job is left stopped. The fresh channel is then deleted by hand too:
+    the log channel is told this time that anything staged was lost, the review having opened in
+    the channel just deleted."""
+    league = await _league(tmp_path)
+    league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
+    await _open(league)
+    assert (await stopped_job(league.db_path, LANE))["name"] == "post_review_prompt"
+    await _delete_by_hand(league)
+    [first] = league.created
+    assert len(_prompts_in(league, first)) == 1
+    before = league.log()
+    assert STAGED_LOST not in before
+
+    await _delete_by_hand(league, first)
+
+    assert (await stopped_job(league.db_path, LANE)) is not None
+    assert await stopped_job(league.db_path, "league") is None
+    assert STAGED_LOST in league.log()[len(before):]
+
+
 @pytest.mark.parametrize("prompt_stopped", [
     pytest.param(False, id="prompt-standing"), pytest.param(True, id="prompt-stopped"),
 ])

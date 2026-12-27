@@ -185,14 +185,18 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             "appeals_prompt_message_id" if facts.status is RoundStatus.AWAITING_APPEAL_VERDICTS
             else "prompt_message_id"
         )
-        opening = await unfinished_on(db, (
-            review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND,
-            review_open_change.PROMPT_KIND,
-        ))
+        opening = await unfinished_on(
+            db, (review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND)
+        )
+        # A prompt left in an earlier deleted channel says nothing of the one this one had.
+        prompting = [
+            asked for asked in await unfinished_on(db, (review_open_change.PROMPT_KIND,))
+            if asked.get("channel_id") == deleted
+        ]
         opened = (
             bool(row["in_penalty_review"]) and row[own_prompt] is not None
             and not row["resubmitting"]
-            and not any(asked.get("round_id") == round_id for asked in opening)
+            and not any(asked.get("round_id") == round_id for asked in (*opening, *prompting))
         )
         return StepResult(
             result={"settled": True, "opened": opened},
