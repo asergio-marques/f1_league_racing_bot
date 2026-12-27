@@ -1305,6 +1305,50 @@
   - [COR-DRV-034] A past account leaving changes nothing and is not recorded.
 - [COR-DRV-035] One who comes back is as they were. The bot does not give back the roles Discord took from them as they left.
 
+## Placement into a division and team
+- [COR-PLC-001] A placement shall be **committed** once placements have been confirmed with it standing, or at once where it is a committed driver's further seat [COR-PLC-013]. A driver who holds one is a **committed driver**; one placed or awaiting a place who holds none is an **uncommitted driver**.
+- [COR-PLC-002] No command shall post a lineup or grant a role for a placement that is not committed.
+- [COR-PLC-003] A driver's **principal division** is the division of the highest tier in which they hold a full-time seat. One who is full-time in tier 2 and a reserve in tier 1 has tier 2.
+  - [COR-PLC-004] One who holds reserve seats alone, or none, has no principal division.
+  - [COR-PLC-005] It is read from the seats they hold in a season as they stand, never kept and never set.
+
+### Naming a driver
+- [COR-PLC-006] The "driver" commands shall take a member of the server by Discord's own field.
+
+### Placing one
+- [COR-PLC-008] "driver assign", a league manager's, shall place a driver, taking the driver, the division and a team of it.
+  - [COR-PLC-009] The driver shall be Unassigned or Assigned or, with the signup module off, Not Signed Up or Assigned. They become Assigned.
+  - [COR-PLC-010] The season shall be in Placements, or in Ongoing, placements for a driver who is not committed.
+  - [COR-PLC-011] A driver shall hold at most one seat in a division, and may hold seats in several.
+  - [COR-PLC-012] The team shall have a seat free. The Reserve team always has one, save as [COR-TEA-051] has it.
+- [COR-PLC-013] A committed driver may be given a further seat, in a division where they hold none, in any of the three ongoing states. It is committed at once: the roles of the division and the team are granted and the division's lineup posted, nothing being taken.
+- [COR-PLC-014] One that would carry a division past what its lineup, its attendance sheet or its standings can draw shall be refused, while that output is on and its template can be used. Once placements have been first confirmed it goes through with a warning [COR-CNF-027].
+
+### Placing many
+- [COR-PLC-015] "driver assign-bulk", a league manager's, shall place drivers from a pasted list, one to a line, as the driver's mention, the division and the team. Every line is judged as a single placement is, and where any is refused none is placed.
+  - [COR-PLC-016] A past account stands for its driver's current one, and only the current one need be on the server.
+  - [COR-PLC-017] A line is judged against the lines before it as well: a driver twice in one division, more drivers than a team has seats, and more than a template can draw have the later lines refused.
+  - [COR-PLC-018] The list is judged in three passes, each naming every line it refuses with its number and the reason: the lines that cannot be read; the drivers, divisions and teams not found; and then the seats, the states and the rest.
+  - [COR-PLC-019] Once the lines are read, the whole list is refused once, naming no line, where the season is in no stage drivers are placed in.
+  - [COR-PLC-020] The reply gives how many were placed and how many of them were committed at once.
+  - [COR-PLC-021] The roles of those are granted one job to a driver, and the lineup of each division they touch posted once.
+
+### Taking one out
+- [COR-PLC-022] "driver unassign", a league manager's, shall remove a driver from a division, in Placements or, for a placement not yet committed, in Ongoing, placements.
+  - [COR-PLC-023] One with no other placement returns to Unassigned or, with the signup module off, to Not Signed Up.
+- [COR-PLC-024] "driver reject", a league manager's, shall turn down a driver who is Unassigned, in Placements or in Ongoing, placements. They return to Not Signed Up and lose the driver role.
+  - [COR-PLC-025] With the signup module off it turns down one who holds only uncommitted placements, removing them. No role is taken, none having been granted.
+- [COR-PLC-026] "driver move", a league manager's, shall move a committed driver from their seat in one division to a team of the same division or another, while the season is being raced.
+  - [COR-PLC-027] It shall be refused where they already hold a seat in the division moved into, and for the team they already sit in.
+  - [COR-PLC-028] The team shall have a seat free, as [COR-PLC-012] has it.
+  - [COR-PLC-029] It is one change. The roles of the seat left are taken where no other seat of theirs maps to them, those of the seat taken granted, and the lineup of each division it touches posted once.
+  - [COR-PLC-030] Points scored in a division stay there when a driver leaves it.
+- [COR-PLC-031] "driver release", a league manager's, shall release a committed driver from one division, while they keep every other seat, while the season is being raced.
+  - [COR-PLC-032] It shall be refused for their only committed seat. Sacking or moving applies there.
+  - [COR-PLC-033] The division's role is taken, and the team's where no other seat of theirs maps to it. The division's lineup is posted again.
+- [COR-PLC-034] "driver sack", a league admin's, shall sack a committed driver while the season is being raced: every seat freed, every division role, team role and the driver role taken, and the driver returned to Not Signed Up.
+  - [COR-PLC-035] One who is not committed shall not be sacked: they are unassigned or turned down.
+
 <!-- Below: the former text, until every section above is in place. -->
 
 This document specifies what the bot is before any module is switched on: the league it runs
