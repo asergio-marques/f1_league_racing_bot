@@ -2,13 +2,7 @@
 
 Turn the attendance module on and every round asks your drivers a question days in advance: are you racing? They answer with a button. At a deadline you choose, the answers close, the bot fills the empty seats with whichever reserves put their hand up, and once the results are settled it charges points against everyone who did not answer or did not turn up. Those points accumulate across the season, and if you want them to, they can move a driver to reserve or take them off the grid entirely without you lifting a finger.
 
-This guide is the **order to do things in**, from switching the module on to a season running check-ins on its own. It sends you to the reference for the fine print:
-
-- **[Attendance Module](../../README.md#attendance-module)** in the main README — every configuration command in full.
-- **[Module Commands](../../README.md#module-commands)** — turning modules on and off, and what each one depends on.
-- **[Image Module](../../README.md#image-module)** — the two settings that turn the check-in call and the attendance sheet into pictures, and [Setting up the image module](configuring-the-image-module.md) for the order to do those in.
-
-You do not need to read those first. Start here.
+This guide is the **order to do things in**, from switching the module on to a season running check-ins on its own. Every command is listed at the end, under [Commands](#commands), with its options and who may run it. The settings that turn the check-in call and the attendance sheet into pictures are in [Setting up the image module](configuring-the-image-module.md).
 
 This guide covers the attendance module only. Setting the bot up, creating a season, adding divisions, seating drivers in teams and adding rounds are a job of their own — follow **[Setting up the bot for your league](configuring-the-core-bot.md)** for those. Where attendance depends on one of them, it is named and linked, not explained.
 
@@ -420,3 +414,29 @@ Worth running through before the season is approved.
 | A reserve told they are on standby | Every team that needed one already had one. That is the intended outcome, not a failure |
 | Text where you expected a picture | The sheet worked and the drawing did not. The log channel names the reason |
 | A driver assignment refused with the images module on | The sheet's drawing file has fewer rows than the division now needs. Enlarge it |
+
+---
+
+## Commands
+
+Every command is run in the bot's usual command channel, with the module on.
+
+| Command | Options | Who | What it does |
+|---|---|---|---|
+| `/attendance channel rsvp` | `name`, `channel` | League manager | Sets the channel a division's check-in calls are posted in. `name` is the division's |
+| `/attendance channel attendance` | `name`, `channel` | League manager | Sets the channel a division's attendance sheet is posted in. `name` is the division's |
+| `/attendance config rsvp-notice` | `days` | League manager | Sets how many days before a race the check-in call is posted, at least 1. Can be changed only until the season's placements are confirmed |
+| `/attendance config rsvp-last-notice` | `hours` | League manager | Sets how many hours before a race the drivers who have not answered are reminded; `0` sends no reminder. Can be changed only until the season's placements are confirmed |
+| `/attendance config rsvp-deadline` | `hours` | League manager | Sets how many hours before a race check-in closes; `0` keeps it open until the race starts. Can be changed only until the season's placements are confirmed |
+| `/attendance config no-rsvp-penalty` | `points` | League manager | Sets the points for never answering; `0` charges nothing |
+| `/attendance config absent-penalty` | `points` | League manager | Sets the points for not racing without having accepted, added to the ones for never answering; `0` charges nothing |
+| `/attendance config no-show-penalty` | `points` | League manager | Sets the points for accepting and not racing; `0` charges nothing |
+| `/attendance config autoreserve` | `points` | League manager | Sets the total at which the bot moves a driver to Reserve; `0` switches it off. Refused while auto-sack is on |
+| `/attendance config autosack` | `points` | League manager | Sets the total at which the bot takes a driver out of every seat; `0` switches it off. Refused while auto-reserve is on |
+| `/attendance config show` | — | League manager | Shows all of these settings, to you alone |
+| `/attendance answers` | `division`, `round` | League manager | Shows how each driver answered a round's check-in, and when, to you alone |
+| `/attendance post-check-in` | `division`, `round` | League manager | Posts a round's check-in call by hand, where the bot's own never went out |
+| `/attendance sync` | `division`, `round` | League manager | Recalculates attendance from the round you name on, and applies any sanction still owed |
+| `/attendance test rsvp` | `division` | League admin | Sets drivers' answers in bulk, one `<@driver>, accept` to a line. Only while test mode is on |
+
+`/module enable attendance` and `/module disable attendance`, which switch the module on and off, are a league admin's: see [Step 2](#step-2--switch-attendance-on).
