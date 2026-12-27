@@ -579,9 +579,10 @@ posted (`job_waiting` on `POST_CLOSED`, stopped included), when no button goes u
 so in its result (`HELD_BACK`), as the specification has it [SGN-SET-033]; the old
 message is not taken down, since a move while a window is open is allowed only once the old channel
 is gone from the server, and the message with it; a fault in it leaves the channel saved and the
-reply says what was not posted, the parts already up taken down first (`standing_posts.remove_kept`)
-so that a half-posted message is never left to answer for the window, and where Discord refuses that
-too the reply names the parts left standing (`_post_information`'s docstring, `channel_setting`).
+reply says what was not posted. The handler has by then taken down the parts already up
+[ARC-PST-022], and the step tries once more, through `standing_posts.remove_kept`, any it could not,
+so that a half-posted message is not left to answer for the window; where that fails too, the reply
+names the parts still standing (`_post_information`'s docstring, `channel_setting`).
 Where signups are closed and a closed notice stands in another channel, two more steps follow:
 `CARRY_CLOSED` posts it in the new channel, keeping the new message and channel as the notice's
 record, and `DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a
