@@ -1448,6 +1448,7 @@
 
 ### Advancing
 - [COR-TST-026] "test-mode advance" shall run the next event due, at once, in the order the events would have come, without altering the moment any of them is set for.
+  - [COR-TST-070] A round's start is taken out of that order: once the steps of the round before it are done, ahead of any step left of a round raced later, though that step be due sooner. Where a clean-up's timer stands, the start of a round raced later than the clean-up's own waits for it.
   - [COR-TST-027] The events are weather's phases and notices, the check-in's call, last notice and deadline, a round's start, and the clean-ups of the day after a round.
   - [COR-TST-028] Only a season in one of the three ongoing states or in Pending completion has any, the last its clean-ups alone.
 - [COR-TST-029] The step is asked of the change queue, and the reply says that it is on the queue, or that it was not due where the queue drops it.
