@@ -1026,10 +1026,8 @@ Each is stated where it lives and pinned by the test named.
 | `/attendance`'s subgroups join the group in one file, in the order a league sees them | `attendance_group.py`'s docstring | `test_the_listed_order_holds_whichever_subgroup_s_file_is_imported_first` |
 | The switch-on writes the flag alone: a first one leaves the eight values to the column defaults, a later one keeps the stored row | `module_on_attendance`'s save | `test_re_enabling_attendance_keeps_the_league_s_settings` and `test_enabling_attendance_leaves_the_schema_s_own_defaults` |
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
-| A cross-setting rule is judged by the setting's change as it starts [ARC-DAT-016] |
-`attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and
-its two companions | | The one recompute of the stored copies [ARC-DAT-017] |
-`_recalculate_forward`'s docstring | the six tests of "The stored copies of derived figures" |
+| A cross-setting rule is judged by the setting's change as it starts [ARC-DAT-016] | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
+| The one recompute of the stored copies [ARC-DAT-017] | `_recalculate_forward`'s docstring | the six tests of "The stored copies of derived figures" |
 | A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
 | Every scoring charges a round's drivers by the row's recorded `seat_kind`, never the seats held now | `scored_rows`' docstring | `test_a_recalculation_rescores_a_driver_whatever_their_seat_now` |
 | The deadline places, records and announces against the seats read when it was asked, never at the run | `seats_at_deadline_on`'s docstring | `test_the_deadline_reads_the_seats_as_they_stood_when_it_fell_due` |
@@ -1050,9 +1048,7 @@ its two companions | | The one recompute of the stored copies [ARC-DAT-017] |
 | The earlier call comes down only after the new one is posted and recorded | `check_in_call`'s docstring | `test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it` |
 | A round is owed one call, however many are asked at once | `check_in_call_change`'s docstring | `test_two_calls_posted_at_once_for_one_round_post_one` |
 | `distribute` and `mark_cleared` cannot be discarded | `lost_by_a_discard` and `would_lose_the_answers`, the readers of what a drop would leave | `test_placing_the_reserves_cannot_be_discarded`, `test_marking_the_check_in_over_cannot_be_discarded` |
-| The four timers have no lateness limit, and the handlers judge lateness [ARC-TIM-002, ARC-TIM-006]
-| `check_in_leads`' module docstring |
-`test_each_lead_is_armed_under_the_round_s_id_moment_and_name` |
+| The four timers have no lateness limit, and the handlers judge lateness [ARC-TIM-002, ARC-TIM-006] | `check_in_leads`' module docstring | `test_each_lead_is_armed_under_the_round_s_id_moment_and_name` |
 | A missed last notice is sent late, while the deadline is ahead | `_notice_not_due`'s docstring | `test_a_last_notice_missed_while_the_bot_was_down_is_sent_when_it_is_back` |
 | A last notice asked before its late call posts waits behind the call | `_notice_not_due`'s docstring | `test_a_last_notice_asked_before_the_late_call_posts_is_posted_once_the_call_stands` |
 | Under test mode lateness is judged at the ask only | `left_to_advance`'s docstring | `test_a_timer_fired_on_time_under_test_mode_is_posted_however_late_the_queue_starts_it` |

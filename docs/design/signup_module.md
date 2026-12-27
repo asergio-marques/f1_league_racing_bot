@@ -962,8 +962,8 @@ the failure, and grants nothing. Read as a refusal, the fault would hide behind 
 permissions"; read as a grant, anyone could act on a review (its docstring;
 `test_a_signup_review_refuses_when_the_config_cannot_be_read`).
 
-**The catch-alls** sit in the places [ARC-ERR-014] allows, but for two: the press that asks a
-manager's reason as a change hands any fault to `report_failure` itself (`signup_views`)
+**The catch-alls** sit in the places [ARC-ERR-014] allows, but for the last two here: the press that
+asks a manager's reason as a change hands any fault to `report_failure` itself (`signup_views`)
 [ARC-ERR-015]; the wizards' start-up catch-up asks each driver's ending and lapse in a loop that one
 failure never stops (`recover_gone_channels`, `recover_correction_timeouts`) [ARC-ERR-016]. The
 switch-off's `narrow_overwrites` is one job of a queued change that narrows each role's overwrite in

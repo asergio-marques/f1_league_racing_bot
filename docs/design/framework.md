@@ -459,13 +459,13 @@ The job that deletes a replaced standing post [ARC-CHG-020] is built by `standin
 The jobs that may delete many messages of one channel (a review's and a table's parts, a signup's
 and a season review's messages) go through `bulk_delete.delete_several`. The factory reset batches
 its own (`core.md`), and a job with only a few to delete, such as the check-in's clean-up, deletes
-them one by one. It is handed a handler's single delete and its bulk delete: the notice,
-standing-post and bot-owned channel handlers each give the pair, and the caller passes the one its
-messages need. They go in as few requests as Discord takes where they are young enough and the bot
-already holds Manage Messages there, one by one otherwise. Its docstring holds the trade-offs: age
-judged by the message's id against the queue's clock, Manage Messages used where held and never
-asked for, and a refused batch tried again one by one so that a failure names only what Discord
-refused.
+them one by one. `delete_several` is handed a handler's single delete and its bulk delete: the
+notice, standing-post and bot-owned channel handlers each give the pair, and the caller passes the
+one its messages need. They go in as few requests as Discord takes where they are young enough and
+the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the
+trade-offs: age judged by the message's id against the queue's clock, Manage Messages used where
+held and never asked for, and a refused batch tried again one by one so that a failure names only
+what Discord refused.
 
 The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
 the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), their
