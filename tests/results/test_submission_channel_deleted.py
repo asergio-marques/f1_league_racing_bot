@@ -78,8 +78,6 @@ DELETED = "⚠️ The submission channel of round 3 (Pro) was deleted"
 STAGED_LOST = "Anything staged was lost: stage it again."
 CLEARED = "The sessions entered so far were cleared."
 
-NOT_REPLACED = "#1023: a submission channel deleted by hand is not replaced"
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -236,7 +234,6 @@ async def test_a_channel_deleted_in_a_review_is_replaced_with_the_review_in_it(
     ) in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_review_back(
     tmp_path, monkeypatch,
 ):
@@ -274,7 +271,6 @@ async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_re
     assert "restarted" not in notice
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_REPLACED)
 @pytest.mark.parametrize("job", ["open", "post_review_prompt"])
 async def test_a_discard_after_a_deletion_mid_resubmission_never_says_the_bot_restarted(
     tmp_path, monkeypatch, job,

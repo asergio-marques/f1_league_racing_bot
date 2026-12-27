@@ -79,7 +79,8 @@ posted, the one carrying the buttons last; the ``_id`` names that part alone, an
 whole where a request names no parts. Each part is deleted by a job of its own, earlier parts first,
 and the row is cleared with the last. ``cancelled_by_named``
 names who cancelled, for a request that is not that member's own: the one asked after a deleted
-channel was replaced (`channel_replacement`).
+channel was replaced (`channel_replacement`). ``channel_deleted`` marks a resubmission ended
+because its channel was deleted, which the notice then says.
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -91,7 +92,9 @@ lost and the earlier results stand. The closing line records the lapse, naming w
 (``started_by_named``, worked out when the request was made) and the round (``round_label``).
 A channel deleted while the bot was stopped is not this path: recovery has it replaced
 (`channel_replacement`), and the request made after that ends the resubmission in the fresh
-channel [RES-RST-010].
+channel [RES-RST-010]. So does one deleted while the bot runs [RES-REV-013]. Such a request
+carries ``channel_deleted``: the notice says the channel was deleted, not that the bot restarted,
+and a review asked for again after a Discard carries it on.
 
 **Two more kinds put a review back after a restart, as the bot.** `results.appeals.open` posts a
 round's appeals prompt again, replacing the old one once the new one stands, and deleting after
@@ -211,6 +214,14 @@ RESTART_NOTICE = (
     "⚠️ **The bot restarted during a results resubmission**, and the sessions entered so "
     "far were lost. The earlier results still stand. Press **🔄 Resubmit Initial Results** "
     "again to re-enter them."
+)
+
+#: `RESTART_NOTICE` where it was the submission channel's deletion, not a restart, that cut the
+#: resubmission short.
+DELETED_NOTICE = (
+    "⚠️ **The submission channel was deleted during a results resubmission**, and the sessions "
+    "entered so far were lost. The earlier results still stand. Press "
+    "**🔄 Resubmit Initial Results** again to re-enter them."
 )
 
 #: Where a round may stand for its review to open: before it, or in the report stage already.
@@ -619,7 +630,7 @@ async def _reopening(
     if carry_return:
         for key in (
             "returning", "cancel_message_id", "started_by_named", "cancelled_by_named",
-            "round_label",
+            "round_label", "channel_deleted",
         ):
             if payload.get(key) is not None:
                 again[key] = payload[key]
@@ -903,8 +914,9 @@ def review_open_change(
         await db.execute("DELETE FROM resubmission_drafts WHERE round_id = ?", (round_id,))
         return StepResult(result={"abandoned": True})
 
-    async def describe_abandon(_ctx: StepContext) -> str:
-        return "ending the resubmission a restart cut short"
+    async def describe_abandon(ctx: StepContext) -> str:
+        cause = "the deletion of its channel" if ctx.payload.get("channel_deleted") else "a restart"
+        return f"ending the resubmission {cause} cut short"
 
     notice = post_step(
         _POST_RESTART_NOTICE, describing="telling the channel the resubmission was lost"
@@ -916,9 +928,8 @@ def review_open_change(
         guild = await _league_guild(ctx.bot)
         if as_text_channel(guild.get_channel(int(ctx.step_payload["channel_id"]))) is None:
             return StepResult(result={"posted": False})
-        return await notice.run(
-            replace(ctx, step_payload={**ctx.step_payload, "text": RESTART_NOTICE})
-        )
+        text = DELETED_NOTICE if ctx.payload.get("channel_deleted") else RESTART_NOTICE
+        return await notice.run(replace(ctx, step_payload={**ctx.step_payload, "text": text}))
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         if payload.get("returning") == "restart":

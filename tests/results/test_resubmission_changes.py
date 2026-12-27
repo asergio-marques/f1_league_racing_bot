@@ -450,9 +450,6 @@ async def test_a_refused_cancel_take_down_after_the_swap_stops_the_queue(tmp_pat
     assert (await _row(league))["resubmitting"] == 0
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1023: a restart does not replace a deleted submission channel"
-)
 async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
     tmp_path, monkeypatch,
 ):
