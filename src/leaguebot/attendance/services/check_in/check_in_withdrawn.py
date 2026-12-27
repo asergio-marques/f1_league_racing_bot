@@ -23,13 +23,13 @@ A deletion Discord refuses stops the queue; a league admin's Discard names the c
 deletion by hand, in the withdrawal's line in the log channel, which also carries the check-in of
 each round, read before its call came down (`checkin_record`), as a cancellation's line does.
 
-**The steps run while attendance is off, and that is deliberate** (architecture.md, "Timed work and
-restarts"): the change is the switch-off's last act, telling the league that what attendance leaves
-standing is void, so none of its steps carries the attendance-on guard the take-down has for a
-cancellation (`still_due`, removed here). What guards it instead is its check, which drops it where
-attendance is on again or no season is live. Neither can happen in a season: attendance cannot be
-switched on once the season's placements are confirmed, and the withdrawal is asked in the save
-that switches it off. Pinned by `test_the_withdrawal_s_steps_run_while_attendance_is_off`.
+**The steps run while attendance is off, and that is deliberate** [ARC-MOD-013]: the change is the
+switch-off's last act, telling the league that what attendance leaves standing is void, so none of
+its steps carries the attendance-on guard the take-down has for a cancellation (`still_due`,
+removed here). What guards it instead is its check, which drops it where attendance is on again or
+no season is live. Neither can happen in a season: attendance cannot be switched on once the
+season's placements are confirmed, and the withdrawal is asked in the save that switches it off.
+Pinned by `test_the_withdrawal_s_steps_run_while_attendance_is_off`.
 
 Nothing here touches what attendance keeps: the answers recorded, the attendance sheet standing in
 each division, the settings and both channels of a division.

@@ -2,11 +2,10 @@
 weather's own state alone.
 
 Core's `round_progress_read` hook asks each module for its progress of the rounds core hands it
-(architecture.md, "How modules and core fit together"); core lays the status out and writes each
-step, and weather only says where each step stands. Weather hands back, for each round, the
-heading "Forecasts" with no word of its own for the round, and its steps in order: Phases 1 to 3
-and the clean-up, or a mystery round's notice and the clean-up, keyed by the kind of job each is
-armed under.
+[ARC-MOD-003]; core lays the status out and writes each step, and weather only says where each
+step stands. Weather hands back, for each round, the heading "Forecasts" with no word of its own
+for the round, and its steps in order: Phases 1 to 3 and the clean-up, or a mystery round's
+notice and the clean-up, keyed by the kind of job each is armed under.
 
 A step is done once run. The clean-up is done once nothing of Phases 1 to 3 stands and Phase 3 has
 run or the race has; a mystery round's, once its notice no longer stands and was given or the race

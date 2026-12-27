@@ -4,8 +4,8 @@
 `Setting` below by `setting_change` (`framework/services/queue/setting_change.py`, which holds what every
 settings change does with a value already held and with a fault): `module_on("attendance")` and
 `module_off("attendance")` (`framework/models/change.py`), so core's cog names the change without
-importing attendance. `docs/design/architecture.md`, "How modules and core fit together", designs
-the gap this closes: weather's switch (`weather/services/module_switch_settings.py`) is the model.
+importing attendance. The switch is a change of the module's own [ARC-MOD-022]: weather's switch
+(`weather/services/module_switch_settings.py`) is the model.
 
 **The switch-on is one save.** The flag is raised and the audit entry written together, so a fault
 anywhere in the save leaves none of it: never the module on with nothing configured, and never a

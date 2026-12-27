@@ -1370,9 +1370,8 @@ def panel_change(
             # Judged here, not in a `still_due`: the parts a refused try of a divided panel
             # sent are the driver's answers with no buttons, and go with the panel. Their
             # removal is best effort, so that a step that cannot be discarded still completes
-            # once its panel is not owed (architecture.md, "How a change is carried out"): a
-            # deletion Discord refuses is named for removal by hand, and the parts go anyway
-            # with the held channel.
+            # once its panel is not owed [ARC-CHG-034]: a deletion Discord refuses is named
+            # for removal by hand, and the parts go anyway with the held channel.
             noted: list[str] = []
             try:
                 await standing_posts.remove_kept(ctx.bot, ctx.kept)

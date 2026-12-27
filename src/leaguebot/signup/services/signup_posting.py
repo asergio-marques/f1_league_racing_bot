@@ -1,5 +1,4 @@
-"""The one place signup sends a line into a channel of its own (docs/design/architecture.md,
-"Posting to Discord").
+"""The one place signup sends a line into a channel of its own [ARC-PST-001].
 
 Every post signup makes as a job goes through here, so the module has one posting step to list and
 every post states who it may notify. The posting itself is core's: a line in a driver's signup
@@ -13,7 +12,7 @@ caller gives.
 The edits signup makes to messages it did not just post are decoration, so a refusal of one is
 handed back for the caller to note, never raised: `replace_view` swaps the buttons of one message
 the caller knows by id, and `take_buttons_down` reads a driver's signup channel back and takes the
-buttons off the bot's own messages in it. That read is the exception the architecture states for a
+buttons off the bot's own messages in it. That read is the exception [ARC-CHG-021] states for a
 channel holding one driver's dialogue. Each edit goes through the bot-owned channel handler's
 `edit_in_owned_channel`.
 """

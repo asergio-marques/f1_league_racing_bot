@@ -15,7 +15,7 @@ nobody has been sanctioned in a season not yet approved, so it commits no seat o
 attendance's marks. Judged lazily, at the next scoring, it would let the sheet and the warning
 read the old total until then, and the next approval sack the driver again; set in the save, the
 total, the sheet, the warning and the sanctions agree from the placement on, or not at all
-(architecture.md, "How a change is carried out").
+[ARC-CHG-008].
 
 **What marks a sack, and its answer.** An auto-sack notes ``AUTOSACK`` on the driver's latest
 scored row of the division it was judged in (`attendance_sanctions._record_kind_on`), and a

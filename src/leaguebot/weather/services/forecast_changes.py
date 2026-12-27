@@ -7,7 +7,7 @@ handler without reading the round's format, and the mystery rule is read here, a
 mystery round's phase 1 is its notice (phase 0), and its phases 2 and 3 nothing. The same rule is
 read where weather answers an amendment's arming (`forecast_amendment`, `round_phases.phases_due`),
 for the forecasts' timers of a round armed again and for the phases, or the mystery round's notice,
-the amendment gives at once (architecture.md, "Timed work and restarts"). The change's jobs are:
+the amendment gives at once [ARC-TIM-008]. The change's jobs are:
 
 - `draw_forecast` (a save): the phase is drawn and recorded, its flag set and its calculation line
   written to the log channel, all in the one save (weather specification
@@ -865,9 +865,9 @@ class TimerCallbacks:
 def timer_callbacks(queue: ChangeQueue, db_path: str) -> TimerCallbacks:
     """The callbacks the scheduler fires for weather, each asking *queue* as its timer does.
 
-    Handed the queue rather than reading it off the bot (architecture.md, "How modules and core
-    fit together"). A mystery round's phase 1 timer asks for its notice, by the mystery rule in
-    `ask_forecast`; its phases 2 and 3 ask for nothing.
+    Handed the queue rather than reading it off the bot [ARC-LAY-036]. A mystery round's phase
+    1 timer asks for its notice, by the mystery rule in `ask_forecast`; its phases 2 and 3 ask
+    for nothing.
     """
 
     def _phase(phase: int) -> Callable[[int], Awaitable[None]]:

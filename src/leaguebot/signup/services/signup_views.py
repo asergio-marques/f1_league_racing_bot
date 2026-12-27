@@ -2,8 +2,8 @@
 
 The sign-up button, the wizard's question buttons and menus, the withdrawal button, and
 the admin review's Approve / Request Changes / Reject and correction buttons live here, with the
-helpers and the state they use, so a signup job imports no cog (docs/design/architecture.md, "How
-modules and core fit together"). The cogs register them and the wizard posts them.
+helpers and the state they use, so a signup job imports no cog [ARC-LAY-029]. The cogs register
+them and the wizard posts them.
 
 The heavy state-machine logic is delegated to WizardService.
 
@@ -277,8 +277,7 @@ async def take_reason(
     manager is told, one failure line is written. A fault that escaped would reach the bot's event
     handler (`on_event_error`), which writes a line to the log channel but does not tell the
     manager, so the catch stays. It wraps only that call, hands the error over and returns
-    (architecture.md, "Errors and failures"). A signup that has moved on since the press is a
-    refusal, not a fault.
+    [ARC-ERR-015]. A signup that has moved on since the press is a refusal, not a fault.
     """
     # The kinds are the changes' own, and those modules import this one.
     from leaguebot.signup.services.closing_steps import REASON_KIND

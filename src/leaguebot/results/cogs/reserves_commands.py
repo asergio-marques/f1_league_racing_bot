@@ -1,8 +1,7 @@
 """`ReservesCommands`: the `/results reserves` subgroup, the reserve drivers' visibility toggle.
 
-It is its own subgroup class and file, as the architecture's cog bullet gives it
-(`docs/design/architecture.md`). Its commands read `self.bot` and call `ResultsCog`'s gates, which
-`ResultsSubgroup` declares for the type checker.
+It is its own subgroup class and file, as [ARC-LAY-024] has it. Its commands read `self.bot` and
+call `ResultsCog`'s gates, which `ResultsSubgroup` declares for the type checker.
 """
 from __future__ import annotations
 

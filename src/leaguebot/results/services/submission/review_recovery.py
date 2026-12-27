@@ -170,8 +170,7 @@ async def recover_review(
     the round is no review but a first paste cut short. A failure is raised, not swallowed.
 
     *queue* is the change queue the review is put back through, handed by whoever calls the
-    recovery and never looked up on the bot (architecture.md, "Services stay attached to the bot,
-    and are built in one place").
+    recovery and never looked up on the bot [ARC-LAY-036].
 
     *row* is the round's open submission channel row with its round's ``status``, ``division_id``,
     ``round_number`` and the division's ``division_name``. *guild* is the league's server, or

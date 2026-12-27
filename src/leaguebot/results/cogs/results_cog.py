@@ -6,8 +6,7 @@ one file for each subgroup, under the one `/results` group declared in `results_
 cog stays one cog for one group: it holds `/results` as a class attribute, each subgroup's class
 takes its subgroup from `results_group.py`, where they are declared together, and discord.py binds a cog's group to the cog
 together with every child beneath it, so every command runs with this cog's `self`. A cog too large
-to read in one file is split by subgroup rather than into a cog for each, as the architecture's cog
-bullet gives it (`docs/design/architecture.md`).
+to read in one file is split by subgroup rather than into a cog for each, as [ARC-LAY-024] has it.
 
 What is left here is what the subgroups share: the cog's bot, the listeners of a round's channels
 (the guard on what is typed in them, and the replacement of a submission channel deleted by hand),

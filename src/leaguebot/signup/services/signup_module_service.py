@@ -1223,11 +1223,10 @@ async def configuration_confirmed_on(
 
     Core hands it the season's id and the queue's clock as the season's configuration is
     confirmed, in the confirmation's own save, so that the season moves on with its signup
-    settings kept or not at all (architecture.md, "How modules and core fit together"). From that
-    moment those settings are fixed until the season ends, so the snapshot is exactly what every
-    signup of the season answered. Called again for the season it replaces the snapshot, never
-    duplicating it. While the signup module is off it keeps nothing, the hook being called whatever
-    the modules' switches say.
+    settings kept or not at all [ARC-MOD-006]. From that moment those settings are fixed until the
+    season ends, so the snapshot is exactly what every signup of the season answered. Called again
+    for the season it replaces the snapshot, never duplicating it. While the signup module is off
+    it keeps nothing, the hook being called whatever the modules' switches say.
 
     The time slots are not kept here: they may change until the season's signups first open, and
     that opening keeps them (`_keep_slots_on`).
@@ -1304,8 +1303,8 @@ async def signed_up_on(db: aiosqlite.Connection, accounts: Iterable[str]) -> set
 
     Signed up to core's `signed_up_read`, which the roster's add, add-bulk, sign-up-bulk, remove
     and clear ask on the connection they hold: a fake driver who has signed up is never removed,
-    and no new fake driver takes an ID that holds a signup (architecture.md, "How
-    modules and core fit together"). Accounts are handed as text, as they are kept.
+    and no new fake driver takes an ID that holds a signup [ARC-MOD-003]. Accounts are
+    handed as text, as they are kept.
     """
     held = list(accounts)
     if not held:
@@ -1345,9 +1344,8 @@ async def driver_turned_down_on(db: aiosqlite.Connection, driver_profile_id: int
 
     Core hands it the driver as it turns them down, in the save that does it, so that the signup
     ceases to be approved, and no longer outranks the driver's others, with the turn-down or not at
-    all (architecture.md, "How modules and core fit together"). The signup is kept. While the
-    signup module is off it withdraws nothing, the hook being called whatever the modules'
-    switches say.
+    all [ARC-MOD-006]. The signup is kept. While the signup module is off it withdraws
+    nothing, the hook being called whatever the modules' switches say.
     """
     if not await signup_enabled_on(db):
         return
@@ -1370,17 +1368,16 @@ async def driver_account_changed_on(
     to *new*, on *db*, committing nothing, and hand back the jobs that follow it.
 
     Core hands it the two accounts as it changes them, in the save that does it, so that the
-    wizard record moves with the change or not at all (architecture.md, "How modules and core fit
-    together"). After an approval or a rejection the channel stays open, read-only, for 24 hours,
-    and a reassign cannot happen while a signup is in progress, so any channel the replaced
-    account holds is such a held one. Its record is re-keyed here, an abandoned draft on the new
-    account (a signup never begun) deleted in the same save, which it would otherwise collide
-    with; the job `MOVE_HELD_CHANNEL` then moves the channel's deletion timer, kept at the moment
-    it was already due, and its permissions. Where the new account holds a held channel of its own
-    that one is kept, the replaced account's record is left for the job `DELETE_REPLACED_CHANNEL`
-    to delete with the channel, and nothing is re-keyed: the driver can keep only one. While the
-    signup module is off it moves nothing, the hook being called whatever the modules' switches
-    say.
+    wizard record moves with the change or not at all [ARC-MOD-006]. After an approval or a
+    rejection the channel stays open, read-only, for 24 hours, and a reassign cannot happen while
+    a signup is in progress, so any channel the replaced account holds is such a held one. Its
+    record is re-keyed here, an abandoned draft on the new account (a signup never begun) deleted
+    in the same save, which it would otherwise collide with; the job `MOVE_HELD_CHANNEL` then
+    moves the channel's deletion timer, kept at the moment it was already due, and its
+    permissions. Where the new account holds a held channel of its own that one is kept, the
+    replaced account's record is left for the job `DELETE_REPLACED_CHANNEL` to delete with the
+    channel, and nothing is re-keyed: the driver can keep only one. While the signup module is off
+    it moves nothing, the hook being called whatever the modules' switches say.
     """
     if not await signup_enabled_on(db):
         return ()
@@ -1417,8 +1414,8 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     records, its windows and its configuration.
 
     Core hands it the season id as it deletes the season, in the delete's own save, so that the
-    module's rows go with the season or not at all (architecture.md, "The database"). The records
-    go before the windows they point at.
+    module's rows go with the season or not at all [ARC-DAT-019]. The records go before the
+    windows they point at.
     """
     await db.execute("DELETE FROM signup_records WHERE season_id = ?", (season_id,))
     await db.execute("DELETE FROM signup_windows WHERE season_id = ?", (season_id,))
@@ -1431,10 +1428,10 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     message, each with its channel, in the configuration, if it has one.
 
     Core hands it the pack's connection, so that signup's rows go with the rest of the pack or
-    not at all (architecture.md, "The database"). The module stays enabled with nothing
-    configured, which is the state `/module enable signup` itself leaves it in. It hands back what
-    the reply and the audit entry report: how many wizards it cleared, and the signup channel's
-    id as it stood, None where there was no configuration.
+    not at all [ARC-MOD-006]. The module stays enabled with nothing configured, which is the state
+    `/module enable signup` itself leaves it in. It hands back what the reply and the audit entry
+    report: how many wizards it cleared, and the signup channel's id as it stood, None where there
+    was no configuration.
     """
     row = await (await db.execute("SELECT signup_channel_id FROM signup_module_config")).fetchone()
     wizards = (await db.execute("DELETE FROM signup_wizard_records")).rowcount

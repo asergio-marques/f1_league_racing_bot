@@ -4,9 +4,8 @@
 builds one from the round's context, reading a blank as absent; `heading_text` is the same
 heading as message text, posted wherever the picture is not. Declared here, among image's models,
 so that the results module heads its verdicts through them and the drawing it is handed, and
-never reaches into image's aspect services (architecture.md, "How modules and core fit
-together"). The projection onto the template is
-`leaguebot.image.services.aspects.image_verdict_banner_service`'s.
+never reaches into image's aspect services [ARC-MOD-016]. The projection onto the
+template is `leaguebot.image.services.aspects.image_verdict_banner_service`'s.
 
 Pure: no Discord, no database, no rasteriser.
 """

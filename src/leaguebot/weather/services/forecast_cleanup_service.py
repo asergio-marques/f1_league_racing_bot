@@ -130,8 +130,8 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     and the record of each forecast posted for it.
 
     Core hands it the round ids as it deletes the rounds, in the delete's own save, so that the
-    module's rows go with the round or not at all (architecture.md, "The database"). Only the rows
-    go: a forecast already posted is not taken down here.
+    module's rows go with the round or not at all [ARC-DAT-019]. Only the rows go: a forecast
+    already posted is not taken down here.
     """
     marks = ",".join("?" * len(round_ids))
     await db.execute(
@@ -147,8 +147,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     record of each forecast posted, by which it is edited or deleted.
 
     Core hands it the pack's connection, so that weather's rows go with the rest of the pack or
-    not at all (architecture.md, "The database"). Only the rows go: a forecast already posted
-    stays where it is, and the drawn phases stay with their rounds.
+    not at all [ARC-MOD-006]. Only the rows go: a forecast already posted stays where it is,
+    and the drawn phases stay with their rounds.
     """
     await db.execute("DELETE FROM forecast_messages")
 

@@ -5,8 +5,7 @@ records (`DriverRecord`) and the rounds of the grid (`RoundHeading`) — and `re
 which turns them into the `AttendanceDrawing` the image module projects onto its template
 (`leaguebot.image.services.aspects.image_attendance_service`). Declared here, among image's
 models, so that the attendance module composes its sheet through them and the drawing it is
-handed, and never reaches into image's aspect services (architecture.md, "How modules and core
-fit together").
+handed, and never reaches into image's aspect services [ARC-MOD-016].
 
 **An empty round cell means zero.** Six situations produce one — the round conferred none, its
 attendance is not yet finalised, it is yet to be run, it is recorded as cancelled, the driver

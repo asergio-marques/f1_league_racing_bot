@@ -7,7 +7,7 @@ stays one cog for one group: it holds `/attendance` as a class attribute, each s
 takes its subgroup, declared beneath that group in `attendance_group.py`, and discord.py binds a
 cog's group to the cog together with every child beneath it, so every command runs with this cog's
 `self`. A cog too large to read in one file is split by subgroup rather than into a cog for each,
-as the architecture's cog bullet gives it (`docs/design/architecture.md`).
+as [ARC-LAY-024] has it.
 
 What is left here is what the subgroups share: the cog's bot and the gate their commands call.
 The check-in's buttons are in `check_in_buttons.py`.

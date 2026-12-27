@@ -285,10 +285,10 @@ async def _checkin_attachment(
     to restore (XIV.7). The round's attendance rows are opened afterwards either way.
 
     The full error of each fault goes to the host's log, and a clause saying what was left out is
-    added to *faults*, if given, for the call's job to write as a line (architecture.md, "Errors
-    and failures", place 6). The deadline the graphic draws is worked out here, from the division's
-    configured hours, and handed to the drawing. *then* says what posts the picture next, for the
-    line of a picture not drawn for want of Inkscape.
+    added to *faults*, if given, for the call's job to write as a line [ARC-ERR-020]. The deadline
+    the graphic draws is worked out here, from the division's configured hours, and handed to the
+    drawing. *then* says what posts the picture next, for the line of a picture not drawn for want
+    of Inkscape.
     """
     try:
         deadline_hours = None

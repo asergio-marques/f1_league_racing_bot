@@ -22,9 +22,9 @@ was being drawn, or before the panel closed; as the change runs, a staging alrea
 check when Approve was pressed. One still waiting ahead on the queue is itself refused, the
 approval then being in hand, so the save adds no check of its own for this.
 
-**Everything the approval writes is one job and the posts follow it** (architecture.md, "All or
-nothing in one step"), so that a fault leaves the season as it stood and a job that fails stops the
-queue for its retry, never half an approval.
+**Everything the approval writes is one job and the posts follow it** [ARC-CHG-008], so that a
+fault leaves the season as it stood and a job that fails stops the queue for its retry, never half
+an approval.
 
 **The jobs.** `plan_names` plans one `names` job for each division of the season, which resolves the
 drivers' display names the standings are ordered on, so that the save awaits nothing but its
@@ -51,9 +51,9 @@ to run `/results amend review` again; there is no review to reopen, the panel be
 own. A later job discarded leaves the approval in force, named under `Incomplete`.
 
 Two things outside the queue leave the approval alone while it is in hand, stopped included
-(architecture.md, "How a change is carried out"): the commands that stage points changes
-(`staging_refusal`) and `/results rounds amend` (`review_changes`). The module imports neither
-`review_changes`, whose docstring forbids a change type importing it, nor the cog.
+[ARC-CHG-035]: the commands that stage points changes (`staging_refusal`) and `/results rounds
+amend` (`review_changes`). The module imports neither `review_changes`, whose docstring
+forbids a change type importing it, nor the cog.
 """
 from __future__ import annotations
 
@@ -221,9 +221,9 @@ async def refuse_while_approval_in_hand(
     """Refuse a command that stages points changes where the season's approval is in hand.
 
     While `/results amend review`'s approval is waiting, running or stopped on the queue, nothing
-    outside it may put back or undo what it approves (architecture.md, "How a change is carried
-    out"), so the six staging commands leave the working copy and amendment mode alone, naming the
-    job. True where *interaction* was refused (#439, slice 3).
+    outside it may put back or undo what it approves [ARC-CHG-035], so the six staging commands
+    leave the working copy and amendment mode alone, naming the job. True where *interaction* was
+    refused (#439, slice 3).
     """
     job = await approval_in_hand(db_path, season.id)
     if job is None:

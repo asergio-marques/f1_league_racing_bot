@@ -876,8 +876,8 @@ async def _post_approval_question(
 
     **It takes down nothing.** A question standing is replaced in *state* by the new one, so that
     the old one's buttons refuse; it is left in the channel, for the caller to read before the
-    post and delete by a step of its own after it (`review_confirm_change`, the architecture's
-    order for a replacement), a post Discord refuses leaving the old question as it was.
+    post and delete by a step of its own after it (`review_confirm_change`, [ARC-CHG-020]), a
+    post Discord refuses leaving the old question as it was.
 
     Returns every part's id in the order posted, or None where the channel cannot be reached and
     nothing is posted. A message Discord refuses raises.

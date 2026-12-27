@@ -4,12 +4,12 @@ It signs signup up to the hooks core declares, registers signup's switch reader,
 the handlers of its three timers of a signup, the handler of its kind of timed job with the signup
 close, clears what it holds in memory, and offers the start-up steps that call
 `recover_missed_close`, `recover_wizards` and `recover_held_channels` in the services, and the closure that cancels a
-driver's timers. It is under the entry point's rules, not a service's (architecture.md, "How the
-code is laid out"): it reads the bot as the builder does, so each function below is handed the bot
-and reads a service off it when it signs up or, where a lambda reads it, when it runs, which the
-tests that replace a service on the bot after registering rely on. It holds no rule of signup's
-and no database code: each start-up step only hands the bot and its queue to the service's
-catch-up. Nothing imports it but the entry point.
+driver's timers. It is under the entry point's rules, not a service's [ARC-LAY-021]: it reads the
+bot as the builder does, so each function below is handed the bot and reads a service off it when
+it signs up or, where a lambda reads it, when it runs, which the tests that replace a service on
+the bot after registering rely on. It holds no rule of signup's and no database code: each
+start-up step only hands the bot and its queue to the service's catch-up. Nothing imports it but
+the entry point.
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def sign_up_to_base_role_changed(bot: "LeagueBot") -> None:
 def sign_up_to_configuration_confirmed(bot: "LeagueBot") -> None:
     """Sign signup's keeping of its settings and slots for the season up to the hook a season's
     configuration confirmed declares: on the connection of the confirmation's save, given the
-    season's id and the queue's clock (architecture.md, "How modules and core fit together")."""
+    season's id and the queue's clock [ARC-MOD-003]."""
     from leaguebot.signup.services import signup_module_service
 
     bot.configuration_confirmed.subscribe(signup_module_service.configuration_confirmed_on)

@@ -54,8 +54,8 @@ async def checkin_record(db_path: str, division: Any, round_id: int) -> str:
     *division* is anything with an `id` and a `name`. Read on its own connection and writing
     nothing, so a round that ends cancelled (every session entered as not held) can read the same
     record `/round cancel` writes beneath its line. The round itself is read through core's
-    `season_service.round_by_id` (architecture.md, "How modules and core fit together"), never
-    from `rounds` directly; a round no longer *division*'s gives "".
+    `season_service.round_by_id` [ARC-DAT-009], never from `rounds` directly; a round no
+    longer *division*'s gives "".
 
     Every driver the check-in recorded, grouped by their answer, and — where the reserves had
     already been distributed — who was sent to which team and who stood by. A driver is named as

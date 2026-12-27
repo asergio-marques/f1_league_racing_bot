@@ -13,8 +13,8 @@ restart posts no late notice, a timer's ask of one more than five minutes past i
 left to the advance (`left_to_advance`).
 
 The notice goes through core's notice handler (`send_notice`), stating the mentions it may notify
-(architecture.md, "Posting to Discord"). What the call, the deadline and the clean-up share, the
-round's row among it, is in `check_in_changes`.
+[ARC-PST-001, ARC-PST-009]. What the call, the deadline and the clean-up share, the round's row
+among it, is in `check_in_changes`.
 """
 
 from __future__ import annotations

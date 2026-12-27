@@ -1430,7 +1430,7 @@ async def set_session_post_on(
     The row is the posting's: one for each session of a round, and a new posting replaces the old
     in place. The ids sit on no ``session_results`` row, because a resubmission deletes those rows
     and writes them again: the record stands through it with nothing copying it across
-    (architecture.md, "Every post keeps three things").
+    [ARC-PST-008].
 
     It writes on the connection it is handed, so that the change queue saves a post's ids in the
     save that marks the post done.

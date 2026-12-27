@@ -35,10 +35,10 @@ a past-dated round's call is posted rather than given up. Under test mode a rest
 that fell due while the bot was down (`left_to_advance`).
 
 The call's posts go through core's notice handler (`send_notice`), stating the mentions the post may
-notify where it is sent (architecture.md, "Posting to Discord"); the message ids a post returns
-are saved by the job's record. What the call, the last notice, the deadline and the clean-up share,
-the round's row among it, is in `check_in_changes`; the take-down of a call, which the call's
-failures and its replacement use, is in `check_in_clean_up`.
+notify where it is sent [ARC-PST-001, ARC-PST-009]; the message ids a post returns are saved by the
+job's record. What the call, the last notice, the deadline and the clean-up share, the round's row
+among it, is in `check_in_changes`; the take-down of a call, which the call's failures and its
+replacement use, is in `check_in_clean_up`.
 """
 
 from __future__ import annotations

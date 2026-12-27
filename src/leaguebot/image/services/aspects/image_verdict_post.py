@@ -78,10 +78,10 @@ async def _round_context(db_path: str, round_id: int) -> dict:
     Read exactly as the weather graphic reads them, so the two cannot disagree about what a
     round is called.
 
-    A stated exception (architecture.md, "A catch-all error handler"): a round whose context
-    cannot be read answers nothing, and the verdict is drawn without the round's tier, format
-    and grand prix, because an optional field is not worth a failed picture. The full error goes
-    to the host's log. It reads no switch.
+    A stated exception [ARC-ERR-021]: a round whose context cannot be read answers nothing, and
+    the verdict is drawn without the round's tier, format and grand prix, because an optional
+    field is not worth a failed picture. The full error goes to the host's log. It reads no
+    switch.
     """
     from leaguebot.core.services.rounds.round_context import round_context
 
@@ -110,10 +110,9 @@ async def _driver_nationality(
     The driver is found by any account they have held, as a verdict names the account the
     result was recorded under, which may be one they have since left (issue #243).
 
-    A stated exception (architecture.md, "A catch-all error handler"): a nationality that cannot
-    be read answers None, and the verdict is drawn without the driver's flag, because an optional
-    field is not worth a failed picture. The full error goes to the host's log. It reads no
-    switch.
+    A stated exception [ARC-ERR-021]: a nationality that cannot be read answers None, and the
+    verdict is drawn without the driver's flag, because an optional field is not worth a failed
+    picture. The full error goes to the host's log. It reads no switch.
     """
     try:
         records = await read_driver_records(
@@ -154,9 +153,9 @@ async def _mention_names(
       reader can look up beats the wrong person's name. This is also what an unreadable lookup
       degrades to: a name is not worth a lost verdict, as `_graphic_name` already has it.
 
-    A stated exception (architecture.md, "A catch-all error handler"): names that cannot be read
-    leave the mentions drawn as the ids they address, because an optional field is not worth a
-    failed picture. The full error goes to the host's log. It reads no switch.
+    A stated exception [ARC-ERR-021]: names that cannot be read leave the mentions drawn as the
+    ids they address, because an optional field is not worth a failed picture. The full error
+    goes to the host's log. It reads no switch.
     """
     from leaguebot.image.services.aspects.image_verdict_service import mention_ids
 

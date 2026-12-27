@@ -3,9 +3,8 @@
 `/module enable results` asks one change built from the `Setting` below by `setting_change`
 (`framework/services/queue/setting_change.py`, which holds what every settings change does with a value
 already held and with a fault): `module_on("results")` (`framework/models/change.py`), so core's cog
-names the change without importing results. `docs/design/architecture.md`, "How modules and core
-fit together", designs the gap this closes: weather's switch
-(`weather/services/module_switch_settings.py`) is the model.
+names the change without importing results. The switch is a change of the module's own
+[ARC-MOD-022]: weather's switch (`weather/services/module_switch_settings.py`) is the model.
 
 **The switch-on is one save: the flag and the audit entry.** A fault leaves the module off, so
 the member is told to run the command again rather than being left unsure whether it half-ran.

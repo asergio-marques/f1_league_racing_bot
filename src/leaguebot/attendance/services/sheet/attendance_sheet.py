@@ -623,17 +623,16 @@ async def _sheet_attachment(
 
     Nothing raised here escapes but the grid of rounds failing to be read (`_stop_on_unreadable_grid`)
     and a switch nobody signed up for, which the gate raises (a fault in the bot's assembly,
-    architecture.md, "A catch-all error handler"): a
-    graphic must never prevent, delay or condition the posting it rides on, still less the
-    sanctions enforced beside it (XIV.7), but a sheet drawn with an empty grid would replace the
-    standing one with a wrong one.
+    [ARC-ERR-022]): a graphic must never prevent, delay or condition the posting it rides on,
+    still less the sanctions enforced beside it (XIV.7), but a sheet drawn with an empty grid
+    would replace the standing one with a wrong one.
 
-    **A fault the drawing falls back from is returned as well as logged** (architecture.md,
-    "Errors and failures", place 6): each is appended to *faults*, if given, as a clause the
-    posting turns into a line of its job, so that the league is told its graphic could not be
-    drawn, or drawn without a part, and the full error stays in the host's log. What the image
-    drawing hands back, the render's notices and the fault of a picture that was due and not
-    drawn, is added to *lines*, if given, already worded, for the job to write beside them.
+    **A fault the drawing falls back from is returned as well as logged** [ARC-ERR-020]: each
+    is appended to *faults*, if given, as a clause the posting turns into a line of its job,
+    so that the league is told its graphic could not be drawn, or drawn without a part, and
+    the full error stays in the host's log. What the image drawing hands back, the render's
+    notices and the fault of a picture that was due and not drawn, is added to *lines*, if
+    given, already worded, for the job to write beside them.
 
     *drawing* is the image module's: none draws no picture. *display_names* is the name each driver
     is drawn under, read by the caller, which ordered *sorted_drivers* by it; none, or a driver it

@@ -40,9 +40,9 @@ log = logging.getLogger(__name__)
 class PreviewServices:
     """The services the previews draw through, handed in by the command that asks for one.
 
-    The previews are services and look nothing up on the bot (architecture.md, "How modules
-    and core fit together"), so the cog that asks for a preview names what it needs here, once,
-    and hands the builders this rather than the bot.
+    The previews are services and look nothing up on the bot [ARC-LAY-035], so the cog that
+    asks for a preview names what it needs here, once, and hands the builders this rather than
+    the bot.
     """
 
     db_path: str

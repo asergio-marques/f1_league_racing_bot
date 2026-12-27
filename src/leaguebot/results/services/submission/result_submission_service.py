@@ -666,7 +666,7 @@ class _ConfigSelectView(LeagueView):
                     # A submission's picker: the choice is a change of its own, asked of the
                     # queue with the pasted session's payload, and the picker comes down by the
                     # press's own edit of the message pressed, which is a reply
-                    # (docs/design/architecture.md, "Posting to Discord").
+                    # [ARC-PST-004].
                     queue, kind, asked = self._ask
                     pressed = interaction.created_at
                     payload = {

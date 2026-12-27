@@ -8,7 +8,7 @@ season's record from the confirmation on, as the lock holds it still.
 
 Both functions are subscribers to hooks core declares, handed the connection of the save that
 calls them and committing nothing, so that the record stands or falls with that save
-(architecture.md, "The database").
+[ARC-MOD-006, ARC-DAT-005].
 """
 from __future__ import annotations
 
@@ -50,6 +50,6 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     """Delete the image module's record of *season_id* on *db*, committing nothing.
 
     Core hands it the season id as it deletes the season, in the delete's own save, so that the
-    record goes with the season or not at all (architecture.md, "The database").
+    record goes with the season or not at all [ARC-DAT-019].
     """
     await db.execute("DELETE FROM image_season_config WHERE season_id = ?", (season_id,))

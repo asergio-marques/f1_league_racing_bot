@@ -2,12 +2,11 @@
 attendance's own state alone.
 
 Core's `round_progress_read` hook asks each module for its progress of the rounds core hands it
-(architecture.md, "How modules and core fit together"); core lays the status out and writes each
-step, and attendance only says where each stands. Attendance hands back, for each round, the
-heading "Check-in", the check-in's word (not called yet, open, closed once the deadline has run,
-cleared once it is taken down) and its steps in order: the call, the last notice (left out where
-the league set it to 0), the deadline and the clean-up, keyed by the kind of job each is armed
-under.
+[ARC-MOD-003]; core lays the status out and writes each step, and attendance only says where
+each stands. Attendance hands back, for each round, the heading "Check-in", the check-in's word
+(not called yet, open, closed once the deadline has run, cleared once it is taken down) and its
+steps in order: the call, the last notice (left out where the league set it to 0), the deadline
+and the clean-up, keyed by the kind of job each is armed under.
 
 A step is done once run, and all four are once the check-in is taken down. A step asked of the
 change queue and not yet run is in hand, which counts as holding its timer, though the advance

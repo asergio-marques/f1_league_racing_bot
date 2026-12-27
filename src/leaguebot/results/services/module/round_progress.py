@@ -2,16 +2,15 @@
 own state alone.
 
 Core's `round_progress_read` hook asks each module for its progress of the rounds core hands it
-(architecture.md, "How modules and core fit together"); core lays the status out and writes each
-step, and results only says where each stands. Results hands back, for each round, the heading
-"Results", the round's stage in words (not open yet, results to enter, in reports, in appeals,
-final), its result submission as the one step while the submission is still to open, and from the
-opening on each of the round's sessions by name: in where its results stand, not held where
-entered as not held, pending where not yet entered. Results reads its own `session_results` and
-takes the round's format and stage from the round core hands it; its sessions, their order and
-their names are the ones the results review uses, not core's. A round ended because every
-session was entered as not held reads "not held", and a round the league called off is left to
-core, which lists it as called off.
+[ARC-MOD-003]; core lays the status out and writes each step, and results only says where each
+stands. Results hands back, for each round, the heading "Results", the round's stage in words
+(not open yet, results to enter, in reports, in appeals, final), its result submission as the one
+step while the submission is still to open, and from the opening on each of the round's sessions
+by name: in where its results stand, not held where entered as not held, pending where not yet
+entered. Results reads its own `session_results` and takes the round's format and stage from the
+round core hands it; its sessions, their order and their names are the ones the results review
+uses, not core's. A round ended because every session was entered as not held reads "not held",
+and a round the league called off is left to core, which lists it as called off.
 
 While results is off nothing of its submission is armed, but each round's start still is, and it
 is the round's one way off Not run: results then hands back, for each round, the heading "Round

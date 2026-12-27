@@ -1,9 +1,9 @@
 """What a module hands the weather picture to draw: the words of a forecast, already composed.
 
-The image module draws what a module hands it and imports no other module (architecture.md, "How
-modules and core fit together"), so the forecast's words come from the weather module and are
-never composed here: the phase's description, the likelihood of rain as text, and each session's
-label, drawn weather type and slot labels, in run order. These are plain data.
+The image module draws what a module hands it and imports no other module [ARC-MOD-014], so the
+forecast's words come from the weather module and are never composed here: the phase's
+description, the likelihood of rain as text, and each session's label, drawn weather type and
+slot labels, in run order. These are plain data.
 """
 from __future__ import annotations
 

@@ -3,13 +3,12 @@
 It signs attendance up to the hooks core declares, registers attendance's switch reader, change
 types and settings, the handlers of its kinds of timed job with the steps `/test-mode advance`
 runs for them, and names the recoveries its start-up steps run. It is under the entry point's
-rules, not a service's (architecture.md, "How the code is laid out"): it reads the bot as the
-builder does, so each function below is handed the bot and reads a service off it when it signs up
-or, where a lambda reads it, when it runs, which the tests that replace a service on the bot after
-registering rely on. It holds no rule of attendance's, no database code and no clock of its own:
-the recoveries are services, `check_in_recovery`'s, which it hands the bot and its queue, the
-RSVP recovery the way to build the check-in buttons too, as the call's jobs are. Nothing imports it
-but the entry point.
+rules, not a service's [ARC-LAY-021]: it reads the bot as the builder does, so each function below
+is handed the bot and reads a service off it when it signs up or, where a lambda reads it, when it
+runs, which the tests that replace a service on the bot after registering rely on. It holds no rule
+of attendance's, no database code and no clock of its own: the recoveries are services,
+`check_in_recovery`'s, which it hands the bot and its queue, the RSVP recovery the way to build the
+check-in buttons too, as the call's jobs are. Nothing imports it but the entry point.
 """
 from __future__ import annotations
 

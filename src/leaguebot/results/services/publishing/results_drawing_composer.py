@@ -1,11 +1,10 @@
 """Compose one session's results picture from its classification (039).
 
 A results picture is drawn by the image module and composed here, by the module that owns the
-classification (docs/design/architecture.md, "How modules and core fit together"):
-:func:`resolve_drawing` turns a session's persisted classification into the plain
-:class:`ResultsDrawing` image declares, every value decided and nothing drawn, and
-:func:`build_drawing` reads the names it needs through core's readers and hands it back for
-``ImageDrawing.draw_results`` to place on a template.
+classification [ARC-MOD-014]: :func:`resolve_drawing` turns a session's persisted
+classification into the plain :class:`ResultsDrawing` image declares, every value decided
+and nothing drawn, and :func:`build_drawing` reads the names it needs through core's
+readers and hands it back for ``ImageDrawing.draw_results`` to place on a template.
 
 **This module renders nothing, and neither does image.** Every value the graphic and the textual
 table both draw is produced by ``results_formatter``'s row builders and merely placed, which is

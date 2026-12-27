@@ -1,11 +1,11 @@
 """What a restart does about the forecasts: weather's two start-up steps.
 
 The wiring only names these as steps, in the order they run in weather's turn of the start-up sweep
-(architecture.md, "A module's wiring"), so it holds neither the reads nor the rules. Each is handed
-the database path and the change queue, and judges every moment at the queue's clock
-(`ChangeQueue.now`), the bot's clock, so that a test moving it moves every reading. Each asks the
-queue for what a stop left undone and posts nothing itself; the queue runs what is asked once it
-starts. The sweep passes over a module switched off, so neither reads weather's switch.
+[ARC-LAY-022], so it holds neither the reads nor the rules. Each is handed the database path and
+the change queue, and judges every moment at the queue's clock (`ChangeQueue.now`), the bot's
+clock, so that a test moving it moves every reading. Each asks the queue for what a stop left
+undone and posts nothing itself; the queue runs what is asked once it starts. The sweep passes over
+a module switched off, so neither reads weather's switch.
 
 - `recover_missed_phases`: the phases, and the notice of a mystery round, whose horizon passed
   while the bot was down for a round whose race is still ahead.

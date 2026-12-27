@@ -10,10 +10,10 @@ than make a problem of it, and the fault goes to the command's failure path, who
 one picture ends the preview with none of them sent. Only an error the league can put right comes
 back as a problem, and is shown against its picture in words (`Problem.message`).
 
-What the runner needs, it is handed: it is not a cog and looks no service up (docs/design/architecture.md,
-"How the code is laid out"). The driver names reader is handed in, the render and the log writer as
-callables for the cog to resolve when it draws, and the services the previews draw through as one
-`PreviewServices`, passed on to the resolution that asks them.
+What the runner needs, it is handed: it is not a cog and looks no service up [ARC-LAY-035]. The
+driver names reader is handed in, the render and the log writer as callables for the cog to resolve
+when it draws, and the services the previews draw through as one `PreviewServices`, passed on to the
+resolution that asks them.
 """
 from __future__ import annotations
 

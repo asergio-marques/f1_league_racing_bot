@@ -295,9 +295,9 @@ async def profiles_with_a_result_in_round_on(db: aiosqlite.Connection, round_id:
     read on *db*; empty for a round with none. A result carrying no profile is passed over.
 
     Who raced a round, asked of the owner of the results by a module that scores attendance from
-    it (architecture.md, "The database"), on the connection of the save it is in. Which outcome
-    the result carries is not asked: a driver disqualified or not started raced. It writes
-    nothing and commits nothing.
+    it [ARC-DAT-009], on the connection of the save it is in. Which outcome the result carries
+    is not asked: a driver disqualified or not started raced. It writes nothing and commits
+    nothing.
     """
     cursor = await db.execute(
         """
@@ -941,8 +941,7 @@ async def team_positions_in_round_on(db: aiosqlite.Connection, round_id: int) ->
     reads as its best position.
 
     Where the standings stood going into a later round, asked of the owner of the snapshots by a
-    module that breaks a tie on it (architecture.md, "The database"). It writes nothing and
-    commits nothing.
+    module that breaks a tie on it [ARC-DAT-009]. It writes nothing and commits nothing.
     """
     cursor = await db.execute(
         "SELECT team_instance_id, MIN(standing_position) AS position "

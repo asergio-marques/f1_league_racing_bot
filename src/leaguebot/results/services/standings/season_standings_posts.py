@@ -6,24 +6,23 @@ after every round, under the occasion's heading and with no message text (see
 :class:`leaguebot.core.models.classification_occasion.ClassificationOccasion`). Results posts
 its own, one division at a time, each a job of the season's approval or of its completion on the
 change queue, signed up to the hooks core declares for placements confirmed and for a season
-completed (:func:`placements_confirmed_on`, :func:`season_completed_on`, architecture.md, "How
-modules and core fit together"). The final classification is drawn against the division's last
-round with results, which results reads for itself (:func:`final_round_on`) from its own
-`session_results`, exactly as core used to read it.
+completed (:func:`placements_confirmed_on`, :func:`season_completed_on`, [ARC-MOD-003]). The
+final classification is drawn against the division's last round with results, which results
+reads for itself (:func:`final_round_on`) from its own `session_results`, exactly as core used
+to read it.
 
 **Each posting reads the division's round as it runs** (never the table itself: the opening
 through core's `division_first_round`, the final through the round the completion hands its
-step, architecture.md, "A module reads core's tables only through core's services"), **and
-raises where it cannot post**, for the queue to stop on — except that it returns without posting
-where no standings channel is set, or where no driver is ranked, neither of which is a fault the
-queue should stop on. The standings channel is read from `division_results_config`, where
-`/results channel standings` keeps it. **Each posting's message ids are recorded** against its
-division and occasion in `classification_posts`, with the job's done mark (`record_posted`), so
-that switching results off can take the opening classification down; the final classification's
-are recorded the same way, but its season is complete and the purge never reads one. A table
-already sent when a later one fails is not recorded: it is named on the failure (`result`), and
-the job keeps it: the next try is handed it as *kept* and removes that copy before it posts both
-again.
+step, [ARC-DAT-009]), **and raises where it cannot post**, for the queue to stop on — except
+that it returns without posting where no standings channel is set, or where no driver is ranked,
+neither of which is a fault the queue should stop on. The standings channel is read from
+`division_results_config`, where `/results channel standings` keeps it. **Each posting's message
+ids are recorded** against its division and occasion in `classification_posts`, with the job's
+done mark (`record_posted`), so that switching results off can take the opening classification
+down; the final classification's are recorded the same way, but its season is complete and the
+purge never reads one. A table already sent when a later one fails is not recorded: it is named
+on the failure (`result`), and the job keeps it: the next try is handed it as *kept* and removes
+that copy before it posts both again.
 
 **The opening classification is posted a second way**, by a cancellation that finds no round raced
 (`standings_redraw`, #930), through the same :func:`post_opening`. Under a season's cancellation
@@ -418,8 +417,8 @@ async def final_round_on(db: Any, division_id: int) -> int | None:
     The final classification is drawn against that round, whose classification it *is*: results'
     own read of its `session_results`, exactly as core's read used to be — except that the round
     ids themselves come from core's `division_rounds_on`, read on this same connection, rather
-    than from a join of `rounds` into this query (architecture.md, "The database": a query that
-    would join another owner's table is split at that line, each half asked of its owner).
+    than from a join of `rounds` into this query ([ARC-DAT-009]: a query that would join
+    another owner's table is split at that line, each half asked of its owner).
     """
     for round_id in await division_rounds_on(db, division_id):
         cursor = await db.execute(
@@ -443,8 +442,8 @@ async def season_standing_on(
     who changed account after the last round finished it under the old one. The winner's points
     are the most any driver holds in the latest round with a standing at all. The round ids come
     from core's `division_rounds_on`, newest first, read on this same connection, rather than from
-    a join of `rounds` into these queries (architecture.md, "The database"). No standing is None,
-    and so is a division with no standings.
+    a join of `rounds` into these queries [ARC-DAT-009]. No standing is None, and so is a
+    division with no standings.
     """
     rounds = await division_rounds_on(db, division_id)
     cursor = await db.execute(
@@ -469,8 +468,7 @@ async def season_standing_on(
 
 async def _final_round(db_path: str, division_id: int, round_id: int):
     """The round the final classification is drawn against, read through core's `round_by_id`
-    (never `rounds` itself, architecture.md, "A module reads core's tables only through core's
-    services") as the posting runs."""
+    (never `rounds` itself, [ARC-DAT-009]) as the posting runs."""
     return await round_by_id(db_path, division_id, round_id)
 
 
@@ -585,9 +583,8 @@ def posted_result(
 
 async def record_posted(db: "aiosqlite.Connection", _ctx: StepContext, result: StepResult) -> None:
     """Save a division's classification ids in the save that marks the posting done, committing
-    nothing, so that the ids and the mark stand or fall together (architecture.md, "Every post
-    keeps three things"). A table with no message is a championship a text table replaced: its id
-    is forgotten."""
+    nothing, so that the ids and the mark stand or fall together [ARC-CHG-018]. A table with no
+    message is a championship a text table replaced: its id is forgotten."""
     from leaguebot.results.services.publishing.results_post_service import (
         set_classification_message_id_on,
     )
@@ -684,8 +681,7 @@ def opening_steps(
     """Results' step definition for the opening standings, signed up to
     *placements_confirmed_steps* beside :func:`placements_confirmed_on`. The builder hands in
     *modules*, as it hands cancellation's steps theirs, so that `still_due` reads results'
-    switch without looking the service up on the bot (architecture.md, "How modules and core
-    fit together")."""
+    switch without looking the service up on the bot [ARC-LAY-035]."""
 
     async def run(ctx: StepContext) -> StepResult:
         return await post_opening(ctx, drawing, driver_names_read)
@@ -695,9 +691,9 @@ def opening_steps(
 
     def not_done(view: Any) -> str:
         """The lines a discarded opening standings job leaves for doing by hand, joined by a
-        plain newline: `kept_line`'s caller (`_left`, architecture.md, "How modules and core fit
-        together") splits them apart again, so that a table left standing in part gets its own
-        "not done:" line in the approval's log and its own bullet in the reply."""
+        plain newline: `kept_line`'s caller (`_left`, which names no module [ARC-MOD-004])
+        splits them apart again, so that a table left standing in part gets its own "not done:"
+        line in the approval's log and its own bullet in the reply."""
         line = (
             f"**{view.payload['division_name']}** — its opening standings could not be "
             f"posted. No command posts them again; the first round's results post the "
@@ -727,8 +723,7 @@ def final_steps(
     """Results' step definition for the final standings, signed up to
     *season_completed_steps* beside :func:`season_completed_on`. The builder hands in *modules*,
     as it hands the opening standings' theirs, so that `still_due` reads results' switch
-    without looking the service up on the bot (architecture.md, "How modules and core fit
-    together")."""
+    without looking the service up on the bot [ARC-LAY-035]."""
 
     async def run(ctx: StepContext) -> StepResult:
         guild = await require_guild(ctx.bot)
