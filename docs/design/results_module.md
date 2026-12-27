@@ -751,7 +751,8 @@ results is on (`core.md`, "Start-up"):
    amendment a previous process left open;
 3. **orphaned submission channels** (`recover_orphaned_submission_channels`), which hands each open
    submission to `review_recovery.recover_review`, which asks `results.submission.replace_channel`
-   for one whose channel is gone, and asks `results.submission.restart` for one that is no review;
+   for one whose channel is gone; where that says a submission is no review, the step asks
+   `results.submission.restart`;
 4. **missed round starts** (`recover_missed_round_starts`), which hands each round of the live
    season still to be run whose start has passed, and each started round owed a new lineup
    (`rounds_owed_a_lineup`), to `ask_round_start`.
