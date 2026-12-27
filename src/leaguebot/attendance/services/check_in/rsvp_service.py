@@ -425,7 +425,7 @@ async def recorded_answers_on(
     ``rsvp_status``, read on the handed-in connection `db`.
 
     The call about to be posted draws these (`roster_embed_teams`): an answer kept from an earlier
-    call, or from one taken down, is carried over (attendance spec, a repost), so the call must
+    call, or from one taken down, is carried over [ATT-CAL-023, ATT-CHG-015], so the call must
     show it as the redraw of a press does."""
     cursor = await db.execute(
         "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance "

@@ -94,7 +94,7 @@ WITHDRAWN = "Check-in calls withdrawn"
 SWITCH_OFF_COMMAND = "/module disable attendance"
 
 #: The command it wears where the results switch-off asked it, the one route besides attendance's
-#: own (attendance specification, head): the admin ran this, not attendance's command.
+#: own [ATT-LOG-002]: the admin ran this, not attendance's command.
 CASCADE_COMMAND = "/module disable results"
 
 #: The command that sets a division's check-in channel, named where the note found none set.

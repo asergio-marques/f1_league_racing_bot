@@ -138,7 +138,7 @@ def rsvp_lock(
 ) -> RsvpOutcome | None:
     """The lock that bars an answer given at *now* to a call whose driver holds *found*, else None.
 
-    The lock rules (attendance specification, RSVPing), in the order they are applied, each before
+    The lock rules [ATT-ANS-010], in the order they are applied, each before
     the answer held is compared:
 
     - a full-time driver is locked at the deadline (``LOCKED_AT_DEADLINE``);

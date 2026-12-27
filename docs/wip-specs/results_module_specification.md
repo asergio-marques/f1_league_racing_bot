@@ -290,7 +290,7 @@
   - [RES-CHG-057] Each shall be posted under the state its results have reached. Changing a season's points moves no round to another state.
   - [RES-CHG-058] The attendance sheets, and the sanctions the change sets off, shall be posted in every division before any results and standings, so that the tables show the seats as the sanctions leave them.
 - [RES-CHG-059] Each replacement shall be posted before the old message is deleted. A post that fails shall stop the queue and be tried again, and one a league admin discards shall be named under `Incomplete`, with the sync commands.
-- [RES-CHG-060] Each driver's sanction shall be a job that stops the queue until it is retried or discarded, and never undoes the approval. One discarded shall be named in the reply and in the approval's `Incomplete` line, with the "attendance sync" command, as the attendance specification describes.
+- [RES-CHG-060] Each driver's sanction shall be a job that stops the queue until it is retried or discarded, and never undoes the approval. One discarded shall be named in the reply and in the approval's `Incomplete` line, with the "attendance sync" command, as the attendance specification describes [ATT-SAN-042, ATT-SAN-043].
 - [RES-CHG-061] An approval shall not be recorded as a success before the reposting it claims has been done.
 
 ## Submitting a round's results
@@ -587,7 +587,7 @@
 - [RES-REV-029] A prompt has room for a limited number of the buttons that remove: nineteen on the penalty review's, the penalties' before the pardons', and twenty on the appeals review's. The entries beyond are listed and applied like the rest, and gain a button as others are removed.
 - [RES-REV-030] Neither a prompt nor an approval message shall notify anybody it names.
 - [RES-REV-031] A prompt or an approval message too long for one message shall be sent as many as it needs, nothing being cut, its buttons on the last. All of it shall be kept, redrawn, replaced and taken down together.
-- [RES-REV-032] "Attendance Pardon" stages a pardon, as the attendance specification sets out.
+- [RES-REV-032] "Attendance Pardon" stages a pardon, as the attendance specification sets out [ATT-PAR-011].
   - [RES-REV-033] While the attendance module is off it shall be refused, saying so.
   - [RES-REV-034] Where that module is switched off while pardons are staged, they shall be dropped and the prompt redrawn without them, the review carrying on.
 

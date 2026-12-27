@@ -435,7 +435,7 @@ which image only draws. What a template can hold is a ceiling image reports and 
 for the league, and dates and times are written in one place (`date_formatting`), so that no two
 pictures write them differently. The attendance
 sheet's rows are drawn in the order attendance hands them: the sheet's own order is attendance's
-(the attendance specification, "Updating attendance sheets"), and the picture adds none of its own
+[ATT-SHT-005, ATT-SHT-006], and the picture adds none of its own
 (`attendance_drawing.resolve_drawing`). A resolution kept
 among the models is pure, as the models are, and holds the picture's own rules (the attendance
 sheet's limit plate and marks); the projection onto a template stays in the aspect's service.
@@ -532,8 +532,8 @@ total it draws is the module's own scoring.
 The attendance preview chooses outcomes and attendance scores them: each driver's case per round is
 `image_preview_data.fabricate_attendance_cases`' choice, and the cells and totals come back from
 `attendance_scored`. Which reserve is drawn, and from which round, is the image specification's
-[IMG-ATT-058] (attendance specification, "Updating attendance sheets"); the code's own choice is the
-first driver of the Reserve team, and the other reserves, never distributed, are left out.
+[IMG-ATT-058, ATT-SHT-003]; the code's own choice is the first driver of the Reserve team, and the
+other reserves, never distributed, are left out.
 
 A league that runs without reserves (`core.md`) has its Reserve team left out by the previews' own
 loader (`image_preview_service._load_teams_and_drivers`), before any driver is invented, so that no

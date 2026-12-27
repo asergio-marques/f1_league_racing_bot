@@ -1364,7 +1364,7 @@ async def test_advance_asks_the_step_it_offers_and_those_it_passes_over_of_the_b
 
 
 # ---------------------------------------------------------------------------
-# A past-dated round's check-in, advanced by hand on a real queue (attendance spec :221-222)
+# A past-dated round's check-in, advanced by hand on a real queue [ATT-TST-022, ATT-TST-028]
 # ---------------------------------------------------------------------------
 # Under test mode a restored save's rounds are dated in the past, and a restart posts no late
 # call for them. Advance posts each step in its turn instead, however late the round is: the

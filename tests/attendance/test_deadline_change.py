@@ -12,7 +12,7 @@ test needs reserves, Pro gains a Reserve team holding Rhea (user 105) and Sam (u
 A test asks the deadline of the queue as its timer does, as the bot (`ask_check_in_deadline`),
 and runs the queue. The reserves are placed on the answers as they stood at the deadline (Q7);
 the announcement goes to the division's check-in channel as it stands when the job runs
-(attendance spec :106; decision 13 of the slice) and is recorded with that channel; a refused
+[ATT-RSV-032] and is recorded with that channel; a refused
 lock or announcement stops the queue, and a discarded announcement is named and not posted again
 (Q8).
 """
@@ -541,7 +541,7 @@ async def test_the_deadline_records_the_seat_each_driver_holds_then(
     into a seat not yet committed holds no seat in Pro and is recorded not seated, his row and
     its answers kept; moved into a Reserve-team seat not yet committed, he is neither placed nor
     put on standby and the distribution post does not name him, a placement not yet committed
-    being no seat for the distribution (attendance spec :77). A move after the run changes
+    being no seat for the distribution [ATT-RSV-014]. A move after the run changes
     nothing. A driver placed after the call who never answered is given no row. Every other row keeps the seat it opened with."""
     league = await _league(tmp_path)
     deadline = _deadline(league)
@@ -676,7 +676,7 @@ async def test_a_seat_held_on_a_placement_not_yet_committed_is_a_vacancy_at_the_
     a placement not yet committed, his acceptance given twenty minutes before the deadline while
     he was committed. Rhea, the one reserve and committed, accepted half an hour before it.
 
-    A placement not yet committed is no seat for the distribution (attendance spec :77, core
+    A placement not yet committed is no seat for the distribution ([ATT-RSV-014], core
     spec :383): Marco's seat is empty for the round, so Rhea is placed at Echo, the post names
     her there and no team short, and Marco is neither placed nor on standby, his row recorded as
     holding no seat."""

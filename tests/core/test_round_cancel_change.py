@@ -669,7 +669,7 @@ async def test_a_discarded_check_in_notice_still_has_the_call_taken_down(tmp_pat
     """Discord refuses the check-in notice for Pro's round 3, so the queue stops at it, and a
     league admin discards it. The log channel's stop line names it as "posting the check-in notice
     for **Pro**". The call still comes down whether or not the notice could be posted
-    (attendance spec, Cancellation): messages 7001-7003 are deleted and the call's record is gone,
+    [ATT-CAN-019]: messages 7001-7003 are deleted and the call's record is gone,
     its check-in is still written beneath the success line, and the discarded notice is named."""
     league = await ongoing_league(tmp_path, attendance=True)
     _refused(league, PRO_CH.checkin)

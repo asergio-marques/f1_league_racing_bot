@@ -1233,8 +1233,8 @@ async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_
     sanction, after round 3's reports were approved with attendance on, round 4, the division's
     last round, being already final. No sanction was weighed, so the approval is `Incomplete`, its
     reply and log line naming the sanctions not worked out and the `attendance sync` command that
-    finishes them, never `Success` (attendance specification, "A run of the sanctions that cannot
-    begin at all"). The command names round 3, the round approved, and not round 4, at which a
+    finishes them, never `Success`
+    [ATT-SAN-049, ATT-SAN-048]. The command names round 3, the round approved, and not round 4, at which a
     sync applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
@@ -1320,7 +1320,7 @@ async def test_a_retried_sanction_run_applies_only_what_is_owed(tmp_path):
 async def test_a_sanction_s_roles_are_a_job_of_their_own_between_its_save_and_its_card(tmp_path):
     """Marco is owed an autoreserve in Pro. Alex approves round 3's reports: Marco's sanction is saved
     by one job, his roles are changed by the next (his team's role taken, the Reserve team's
-    given), and only then is his card posted (attendance spec :184)."""
+    given), and only then is his card posted [ATT-SAN-031, ATT-SAN-038]."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     await _approve(league)

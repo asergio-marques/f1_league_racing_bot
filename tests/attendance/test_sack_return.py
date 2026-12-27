@@ -252,7 +252,7 @@ async def test_a_driver_auto_sacked_and_seated_again_has_their_total_set_under_t
 ):
     """The league of the module docstring, the auto-sack limit set to *limit* since Marco was
     sacked. Marco is seated again in Pro as *how* says, at Echo or, for "reserve", in Pro's
-    Reserve team (attendance spec :201, a Reserve seat counting), and the queue runs it: he then
+    Reserve team [ATT-SHT-011], and the queue runs it: he then
     holds a committed seat there.
 
     His total in Pro is set to the lower of 7 and the limit less one: his round-2 row reads that

@@ -1137,7 +1137,7 @@
 - [IMG-ATT-038] A sheet posted as text for want of its picture shall be recorded in the log channel, naming the season, the division and the round, or the occasion, with the problem and what puts it right:
   - [IMG-ATT-039] "attendance sync" while the season is being raced;
   - [IMG-ATT-040] the amendment of the round once the season is in Pending completion; and
-  - [IMG-ATT-041] for an opening or a final sheet, and for one a season's cancellation posted, that nothing does.
+  - [IMG-ATT-041] for an opening or a final sheet, and for one a division's or a season's cancellation posted, that nothing does [ATT-CAN-039].
 - [IMG-ATT-042] Where the rounds or the seats of the division cannot be read, no sheet shall be posted as a picture or as text, the one standing being left until its job is retried.
 - [IMG-ATT-043] Where a division has no driver to list, its sheet shall be posted as text.
 - [IMG-ATT-044] Where the tracks cannot be read, the sheet shall be drawn without the flags of its rounds, and the log channel told.

@@ -503,7 +503,7 @@ async def test_each_round_called_off_has_its_call_taken_down_and_its_check_in_wr
 async def test_a_round_whose_call_was_never_posted_is_neither_taken_down_nor_written(tmp_path):
     """Pro's round 3 has its check-in call standing and round 4 has none. Cancelling Pro takes
     round 3's call down and writes its check-in beneath the line; round 4 gets no take-down job
-    and no check-in written (attendance spec, Cancellation)."""
+    and no check-in written [ATT-CAN-019, ATT-CAN-027]."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _asked(league)
 
