@@ -251,8 +251,8 @@ async def test_a_final_qualifying_result_marks_a_driver(tmp_path):
 async def test_a_driver_who_only_did_not_start_is_not_marked(tmp_path):
     """A DNS entry is not having raced, however final the round.
 
-    The spec is explicit: "A driver whose only entries in a round are did-not-start entries has
-    not raced that round." They were on the entry list and never took the start.
+    An entry they did not start does not count [COR-DRV-027]: they were on the entry list and never
+    took the start.
     """
     db_path = await _make_db(tmp_path)
     await _add_round(db_path, 21, status="FINAL")

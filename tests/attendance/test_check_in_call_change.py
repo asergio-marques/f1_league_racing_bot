@@ -538,8 +538,8 @@ async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_
 
 
 #: How the log channel names round 4's check-in notice where it found no check-in channel set, or
-#: a league admin discarded it, there being no command to reply to (core spec, Announcing a
-#: cancellation; #757), naming the command that sets the channel (owner, #757, 2026-12-07).
+#: a league admin discarded it, there being no command to reply to [COR-CAN-030]
+#: (#757), naming the command that sets the channel (owner, #757, 2026-12-07).
 NOTICE_UNSET = (
     "**Pro** — check-in channel: no channel is set; set one with `/attendance channel rsvp`"
 )

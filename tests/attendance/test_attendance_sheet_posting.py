@@ -466,8 +466,7 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     read the same words, the image module's label for the kind [IMG-SHW-003],
     and the picture's row reads the reserve team
     for the driver in it and Unseated for a driver holding no seat, a placement not yet confirmed
-    being no seat (core spec, "a driver whose placement is not yet committed shall stand outside
-    it")."""
+    being no seat [ATT-SHT-014]."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names

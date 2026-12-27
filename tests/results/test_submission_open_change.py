@@ -687,10 +687,8 @@ async def test_under_test_mode_a_missed_round_start_is_left_to_the_advance(
     tmp_path, monkeypatch, weather: bool,
 ):
     """Test mode is on, with results on and weather off or on. Round 3's submission is left to
-    `/test-mode advance` to open in its turn: with weather off no job is armed for it (core
-    specification [COR-CNF-036]: each round's results job is armed "save where
-    the results module is on and the weather module off under test mode, whose advance then opens it
-    by hand"), and with weather on its job stands but a late firing opens nothing, as the
+    `/test-mode advance` to open in its turn: with weather off no job is armed for it
+    [COR-CNF-036, COR-TST-039], and with weather on its job stands but a late firing opens nothing, as the
     amendment's catch-up opens a passed round "at once, outside test mode". Round 3's start fell two
     hours before the bot's clock. At the restart results' catch-up runs and, with weather on, round
     3's late `results` job fires too: neither asks an opening, round 3 stays not run, and no channel

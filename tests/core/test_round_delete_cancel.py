@@ -397,9 +397,9 @@ async def test_every_round_cancel_refusal_is_recorded(tmp_path, arranged, asked,
 # /round cancel names the division as it is named (#482, F9)
 # ---------------------------------------------------------------------------
 #
-# The division is found without regard to case, so an admin may type `pro` for Pro. The core
-# specification's Divisions: "its name shall be what the bot displays". The reply and the log
-# line name the division as it stands, never as the admin typed it.
+# The division is found without regard to case, so an admin may type `pro` for Pro. What the bot
+# shows names it by its name [COR-DIV-005]: the reply and the log line name the division as it stands,
+# never as the admin typed it.
 
 
 @pytest.mark.parametrize(

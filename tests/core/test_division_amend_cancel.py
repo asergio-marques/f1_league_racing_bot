@@ -989,9 +989,8 @@ async def test_amending_a_division_to_the_values_that_stand_changes_nothing(tmp_
 # ---------------------------------------------------------------------------
 #
 # Rename and amend find the division without regard to case, so a manager may type `pro` for
-# Pro. The core specification's Divisions: "its name shall be what the bot displays". The
-# acknowledgement, the reply and the log line name the division as it stands, never as the
-# manager typed it.
+# Pro. What the bot shows names it by its name [COR-DIV-005]: the acknowledgement, the reply and the
+# log line name the division as it stands, never as the manager typed it.
 
 
 @pytest.mark.parametrize(
@@ -1620,9 +1619,9 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
 # /division cancel names the division as it is named (#482, F9)
 # ---------------------------------------------------------------------------
 #
-# The division is found without regard to case, so a manager may type `pro` for Pro. The core
-# specification's Divisions: "its name shall be what the bot displays". The reply and the log
-# line name the division as it stands, never as the manager typed it, as rename and amend do.
+# The division is found without regard to case, so a manager may type `pro` for Pro. What the bot
+# shows names it by its name [COR-DIV-005]: the reply and the log line name the division as it stands,
+# never as the manager typed it, as rename and amend do.
 
 
 @pytest.mark.parametrize(
