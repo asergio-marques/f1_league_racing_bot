@@ -24,9 +24,10 @@ files, docstrings and tests cite a rule by its number.
 
 *Held by* names the test, or the contract in `.importlinter`, that fails where the code breaks the
 rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a reader
-holds it. A test is named by its file and its function, the file being the one of that name under
-`tests/`. `tests/repository/test_architecture_rule_numbers.py` holds what each rule says of its
-holder, and `test_spec_rule_numbers.py` beside it the numbers and every citation of them.
+holds it. A test is named by its file and its function, the file being under `tests/`, in the folder
+of the part it tests where two share a name. `tests/repository/test_architecture_rule_numbers.py`
+holds what each rule says of its holder, and `test_spec_rule_numbers.py` beside it the numbers and
+every citation of them.
 
 ---
 
@@ -319,8 +320,8 @@ point, which would then hold every module's registrations and grow with each mod
 
 - **Services.** A service may use discord.py: it can post to a channel and build the buttons it
   posts, and a workflow, to which a cog hands a button's press, takes the pressed interaction and
-  answers the member through it. The gates it walks (`approval_checks`, and the stage and in-hand
-  checks) are the ones the change judges again in its own check. Keeping Discord out of the services
+  answers the member through it. The gates it walks are `approval_checks`, and the stage and in-hand
+  checks, which the change judges again in its own check. Keeping Discord out of the services
   entirely would need a separate posting layer, which a bot this size has no use for.
 
 - **Buttons.** A service that reached into a cog for a view would import the cog.
@@ -353,8 +354,8 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-035] A service shall not look another service, the router or a hook up on the bot, save
   through the helpers named for it.
   *Held by:* `test_architecture_rules.py::test_no_service_looks_another_service_up_on_the_bot`.
-- [ARC-LAY-036] A service shall not reach the change queue through the bot.
-  *Held by:* `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
+- [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot. *Held by:*
+  `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
 - [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
   *Held by:* `test_league_bot.py::test_every_attribute_bot_py_attaches_is_declared`.
   - [ARC-LAY-038] Its one behaviour shall be `setup_hook`.
@@ -488,8 +489,8 @@ registering a module object for each module, more machinery than a handful of mo
   - [ARC-MOD-012] Asking for a switch nobody signed up for shall raise `SwitchNotSignedUp`.
     *Held by:* `test_module_service.py::test_a_switch_no_module_signed_up_for_is_an_error_not_off`.
 - [ARC-MOD-013] A module shall check its own switch where its own work starts, the image module's
-  nationality switch alone excepted.
-  *Held by:* for attendance, `test_attendance_module_gate.py`; for the rest, none.
+  nationality switch excepted, and work that [ARC-TIM-023] has a step finish. *Held by:* for
+  attendance, `test_attendance_module_gate.py`; for the rest, none.
 
 A kind of timed job takes its one handler [ARC-TIM-002], and a kind of a round's job its one
 `/test-mode advance` step. Each keyed hook is an object the builder makes and each module's wiring
@@ -539,10 +540,11 @@ module hands back the picture, or none, and the lines saying what the drawing ha
 module that posts keeps the posting and chooses the kind of post (a standing post for a session's
 table and the standings, a notice for a verdict and the batch's heading), and the lines reach the
 log channel as lines of the job that posts. The one drawing the builder hands every other module
-carries each picture's gate, drawing and discard. Image's render and its configuration are image's
-alone, so that the one gate and the fall back to text are the image module's to keep and no module
-reaches round them. The builder joins the parts of `PreviewSources` and hands them in. The image
-module implements the protocol core declares, and the builder hands it in, as results reaches
+carries each picture's gate, drawing and discard. The remedy for a fault names the posting part's
+own command, which image, only drawing, does not know. Image's render and its configuration are
+image's alone, so that the one gate and the fall back to text are the image module's to keep and no
+module reaches round them. The builder joins the parts of `PreviewSources` and hands them in. The
+image module implements the protocol core declares, and the builder hands it in, as results reaches
 attendance [ARC-MOD-019]. Core's own graphics (the calendar, the lineup) are asked for through it,
 with the capacity guards, the artwork signature and the checks that a calendar or a lineup is
 wanted, and both season reviews' image section is asked for through it too, with the faults that
@@ -802,16 +804,16 @@ at the change's first job, as a check that raises does (save in a member's setti
 init`, described below), and the change is checked again at each try; a discard callback that raises
 is logged on the host and the Discard goes ahead without it, Discard being the queue's last way past
 a stop. *Rejected:* planning a step on the refused change, which would leave a refused change with
-jobs to run. A change a timer, an event, or a handler or start step the sweep calls asked for is
-dropped as a job that fires after its work was cancelled does nothing [ARC-TIM-001]. Where its check
-refuses it for another reason (a channel unset, the bot's permission lost), it has nobody to refuse,
-so it stops its lane like a job that fails [ARC-CHG-023], at its first job and with the check's
-reason, and is checked again at each try. So does any change, a member's included, whose check
-raises as it starts, save a member's settings change or `/bot init`: a change type that gives
-`ChangeType.on_check_fault` has such a change ended in one save as a failure and the lane goes on
-[ARC-CHG-024], while a bot's change of the same type still stops its lane. Meanwhile the log channel
-records what failed, as the core specification has it do [COR-QUE-042, COR-QUE-073]. This
-`steward_module.md` §4 designs for a cycle's close, made bot-wide.
+jobs to run. A change a timer, an event, or a handler or start step the sweep calls asked for, whose
+work is no longer due, is dropped for the reason that a job fired after its work was cancelled does
+nothing [ARC-TIM-001]. Where its check refuses it for another reason (a channel unset, the bot's
+permission lost), it has nobody to refuse, so it stops its lane like a job that fails [ARC-CHG-023],
+at its first job and with the check's reason, and is checked again at each try. So does any change,
+a member's included, whose check raises as it starts, save a member's settings change or `/bot
+init`: a change type that gives `ChangeType.on_check_fault` has such a change ended in one save as a
+failure and the lane goes on [ARC-CHG-024], while a bot's change of the same type still stops its
+lane. Meanwhile the log channel records what failed, as the core specification has it do
+[COR-QUE-042, COR-QUE-073]. This `steward_module.md` §4 designs for a cycle's close, made bot-wide.
 
 A check that must refuse a press while the same approval is already in hand reads the queue
 (`unfinished`, or `in_hand` where the refusal names the job it waits on), which give the changes of
@@ -1156,9 +1158,8 @@ plain rule, one change at a time in the order asked.
   setting, save as [ARC-CHG-024] has it: the setting asks for it as a change of the bot's own.
   *Held by:* none.
 - [ARC-CHG-033] A step shall not catch its own fault in order to go on: it shall carry
-  `Step.on_fault`. The steps that set a held signup channel's permissions and take a signup's
-  buttons down are excepted: they catch Discord's refusal, by name.
-  *Held by:* none.
+  `Step.on_fault`. Discord's refusal to change a permission, give a role or take a button down is
+  excepted: a step may catch it by name and return it as a line. *Held by:* none.
 - [ARC-CHG-034] A step shall be marked undiscardable only where a Retry can always clear it, and
   shall then carry no `on_fault`.
   *Held by:* for the second half,
@@ -1331,9 +1332,9 @@ step's own save, so that a fault of the bot's own in that step — a failed armi
 the guild or the new hub's channel gone missing — records no success, while a permission edit
 Discord refuses, which the step reports rather than raises, or a base role gone from the server,
 records a success with that fault named beneath it. *Rejected:* a bespoke change type for each
-command, which forms the line, the audit and the fault answer a score of ways. `/bot init` alone is
-a change type of its own rather than a `Setting`: it claims the server, where a setting writes one
-column of a server already claimed (`core/services/settings/bot_init_change.py`).
+command, which forms the line, the audit and the fault answer a score of ways. `/bot init` is a
+change type of its own because it claims the server, where a setting writes one column of a server
+already claimed (`core/services/settings/bot_init_change.py`).
 
 ---
 
@@ -1409,9 +1410,8 @@ Save first, then post, then record what was posted in a save of its own.
     *Held by:*
     `test_architecture_rules.py::test_a_module_s_own_column_is_read_and_set_by_that_module_alone`.
   - [ARC-DAT-011] A module's design file shall list its tables, its columns on core tables, its
-    stored copies with what recomputes each, its links that are there to stop a delete, and any
-    column kept unread.
-    *Held by:* none.
+    stored copies with what recomputes or writes each, its links that are there to stop a delete,
+    and any column kept unread. *Held by:* none.
 
 A module asks core through core's services, which it may import, and core asks a module through a
 hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
@@ -1451,10 +1451,10 @@ its audit records, its log lines and the changes it asks for), so the mark, the 
 follow-on pass, and an empty `writes` allows those alone. A write the authoriser refuses raises in
 the step, rolls its save back whole and stops the lane at that job, so it never lands; in a league's
 setting, `/bot init`'s save, a role move or the `/driver` and `/signup` swap, whose steps end on a
-fault [ARC-CHG-024], it ends the job instead and the lane goes on. A change type whose `writes` is
-`None`, the default, is not restricted; most league change types leave it so, and a league change
-type may declare the tables it writes and be confined to them likewise, as replacing a round's
-results with its resubmission drafts does.
+fault [ARC-CHG-024 to ARC-CHG-027], it ends the job instead and the lane goes on. A change type
+whose `writes` is `None`, the default, is not restricted; most league change types leave it so, and
+a league change type may declare the tables it writes and be confined to them likewise, as replacing
+a round's results with its resubmission drafts does.
 
 *Rejected:* trusting each step to keep to its tables, which a lane's own tests would never catch
 once the flows are many; and a separate connection for each lane, which SQLite would not make a
@@ -1489,15 +1489,13 @@ must stay shorter than another, or two thresholds that must not overlap, are exa
 
 ### Stored copies
 
-- [ARC-DAT-017] A stored copy of a derived figure shall have one function that recomputes it, on the
-  connection it is handed, with a named test for each caller.
-  *Held by:* none.
+- [ARC-DAT-017] A stored copy of a derived figure shall have one function that recomputes it, in one
+  transaction on the connection it is handed, with a named test for each caller. *Held by:* none.
   - [ARC-DAT-018] A stored copy that cannot be recomputed shall be written with what it copies, in
     one save, with a named test for each writer.
     *Held by:* none.
 
-A running total kept beside the rows it sums is a copy of a derived figure. Its recompute runs in
-one transaction.
+A running total kept beside the rows it sums is a copy of a derived figure.
 
 *Rejected:* a recompute whose steps each open and commit a connection of their own, which a stop
 leaves right up to one round and stale from the next, with nothing a league can run to repeat it
@@ -1522,14 +1520,13 @@ are no function of any other row, so there is no recompute to run. Weather's dra
 Deleting a season, division, round or driver removes what hangs off it, and a list of other modules'
 tables kept by hand in core, not updated when a module added a table, has made a delete fail or
 leave rows behind. For each kind of delete (a season, division, round or driver deleted, and a
-driver merged into another) core declares a hook, and each module signed up deletes or re-points its
-own rows on the connection core's delete is handed, in the same save, before core deletes its own,
-so no link is left pointing at a row that is gone. As a link from a module's table to a core table
-takes no action, nothing a module keeps is removed by the database on core's behalf. A test fills a
-database with one row in every table, fails when a new table is not filled, and runs every kind of
-delete against it. Within one owner's tables, links are changed to delete automatically one at a
-time. A placed driver's link is there to stop their division being deleted (the core specification's
-[COR-DIV-018]).
+driver merged into another) core declares a hook. With each module's rows deleted or re-pointed
+first, on the connection core's delete is handed, no link is left pointing at a row that is gone. As
+a link from a module's table to a core table takes no action, nothing a module keeps is removed by
+the database on core's behalf. A test fills a database with one row in every table, fails when a new
+table is not filled, and runs every kind of delete against it. Within one owner's tables, links are
+changed to delete automatically one at a time. A placed driver's link is there to stop their
+division being deleted (the core specification's [COR-DIV-018]).
 
 *Rejected:* letting the schema delete a module's rows from core's, by a cascade on the module's
 link, which removes them without the module's code taking part. *Rejected:* letting the database
@@ -1710,14 +1707,14 @@ module's window.
 A standing sweep is an interval job that re-reads its rows each time it runs. It is the shape where
 work is not yet due while other work is in hand and must be looked at again later, as results' sweep
 that undoes an abandoned amendment is. Its module arms it at start-up, replacing itself, through the
-scheduler's `arm_every`, with a function of its own, and it is armed with no lateness limit.
+scheduler's `arm_every`, with a function of its own.
 
 A standing job at a time of day is the shape of a refresh that is not tied to any round, as the
 image module's daily portrait refresh is: armed at start-up where its module is on and at the moment
 the module is switched on, and removed when the module is switched off, by functions of its module's
 through the scheduler's `arm_daily` and `remove`. When the bot is packed, the job survives because
 the module's subscriber of `bot_packed` hands back its id, and the pack keeps the ids every part
-hands back, so that core names no module's job. It is armed with no lateness limit, so the scheduler
+hands back, so that core names no module's job. With no lateness limit [ARC-TIM-006], the scheduler
 never skips or runs it on its own account, and its handler judges a run missed for itself, against
 the moment the job was due and the `now` it is handed, and skips it, as the core specification's
 "When the bot stops" has it.
@@ -1744,11 +1741,11 @@ review's, a correction's or an amendment's five minutes running out, a signup le
 day, a held signup channel's 24 hours, the review channel's lock warning taken down after eight
 seconds), a job of its own, after the one whose record saved the row the timer is keyed to, arms a
 one-off timer through the scheduler (`SchedulerService.arm_once`, named from its kind and its row,
-so that arming it again replaces it). It is armed with no lateness limit, so one missed while the
-bot was down fires when it starts. The builder, or the module's wiring it calls, registers each
-kind's callback (`register_timer`). When the timer fires, its callback reads the row again and asks
-its change of the queue, as the bot's, or asks nothing where the work is no longer due; a callback
-that raises goes to the failure path of scheduled jobs, the job runner [ARC-ERR-004].
+so that arming it again replaces it). One missed while the bot was down fires when it starts
+[ARC-TIM-006]. The builder, or the module's wiring it calls, registers each kind's callback
+(`register_timer`). When the timer fires, its callback reads the row again and asks its change of
+the queue, as the bot's, or asks nothing where the work is no longer due; a callback that raises
+goes to the failure path of scheduled jobs, the job runner [ARC-ERR-004].
 
 Which lane a timer's change runs on is the core specification's ([COR-QUE-020], where a
 conversation's own timers run on its lane); the callback asks its change as any request is asked,
@@ -1783,8 +1780,10 @@ A lapse that changes a record a league relies on is a one-off timer that asks a 
 ### Start-up
 
 - [ARC-TIM-017] Start-up shall run once in a process, in the seven steps listed beneath.
-  *Held by:* `test_start_up.py::test_start_up_runs_once_on_a_second_ready`;
-  `test_entry_point.py::test_the_builder_orders_the_start_up_steps`.
+  *Held by:* for running once, `test_start_up.py::test_start_up_runs_once_on_a_second_ready`; for the
+  order of some steps, `test_entry_point.py::test_migrations_run_before_the_bot_connects`,
+  `test_start_up.py::test_the_sweep_releases_held_requests_before_the_queue_starts` and
+  `test_start_up.py::test_no_job_runs_until_start_up_has_ended`.
   - [ARC-TIM-018] Settings shall be read once, in the entry point, never on import. A module's own
     host setting is read when it is used.
     *Held by:* for the import,
@@ -1836,6 +1835,7 @@ source code.
   stopping none of the rest.
   *Held by:*
   `test_start_up.py::test_the_sweep_runs_core_s_steps_then_each_enabled_module_s_in_turn`,
+  `test_entry_point.py::test_the_builder_orders_the_start_up_steps`,
   `test_start_up.py::test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_carry_on`.
   - [ARC-TIM-021] It shall hold no module's rule, and a step shall make a change only by asking it
     of the queue.
@@ -1959,12 +1959,12 @@ from taking a line, it is kept: a line posted on its own (`post_log`) is put on 
 where it cannot be posted, its channel gone, refused or no text channel included, and a line a
 change saves is on that queue before it is sent [ARC-CHG-037]. A waiting line is delivered to the
 log channel as it is when it is tried, so that a channel set again after the old was deleted takes
-the lines that waited for it. Two kinds of line are never queued, each going to the host's log where
-it cannot be posted: the factory reset's closing line, and the retry worker's own lines, so that a
-row stuck while the channel is unreachable cannot queue a warning about itself on every try. The
-stop notice is posted again its own way. `send_log_text`, the retry's own send, raises what Discord
-raises to the retry worker, which counts it. Retrying is the change queue's, except for log lines.
-Each handler is a service in the framework, in a file of its own:
+the lines that waited for it. The two kinds [ARC-PST-012] excepts go to the host's log where they
+cannot be posted: were the retry worker's own lines queued, a row stuck while the channel is
+unreachable would queue a warning about itself on every try. The stop notice is posted again its own
+way. `send_log_text`, the retry's own send, raises what Discord raises to the retry worker, which
+counts it. Retrying is the change queue's, except for log lines. Each handler is a service in the
+framework, in a file of its own:
 
 | Handler | File | Its functions |
 |---|---|---|
@@ -2308,9 +2308,9 @@ it would switch off the one failure path for every command.
 ### Where a catch-all may stand
 
 - [ARC-ERR-014] A catch-all handler shall stand only in one of these places, or as an exception
-  stated beneath, its docstring saying why:
-  *Held by:* `test_architecture_rules.py::test_a_catch_all_handler_sits_in_one_of_the_six_places`,
-  which passes any catch-all standing directly in a loop.
+  stated beneath, whose docstring says why: *Held by:*
+  `test_architecture_rules.py::test_a_catch_all_handler_sits_in_one_of_the_six_places`, which passes
+  any catch-all standing directly in a loop.
   - [ARC-ERR-015] on one of the failure paths above;
     *Held by:* the test of [ARC-ERR-014].
   - [ARC-ERR-016] around one item of a list, where one failing must not stop the rest, never where
@@ -2345,11 +2345,11 @@ A catch-all is `except Exception`. Of the six places:
    the catches of a step and of a check each stop the lane, or, for a step of a league's setting,
    `/bot init`'s save, a role move or the `/driver` and `/signup` swap that gives `Step.on_fault`,
    end the job instead, or, for a member's change of a type that gives `ChangeType.on_check_fault`,
-   end the change, and the lane goes on [ARC-CHG-024], and a hook's catch always leads to the stop.
-   Either way the fault is logged on the host and recorded in the log channel as a failure, once —
-   save a fault in `/bot init`'s save, which writes no line, and a fault in its check while no
-   server holds the league, when there is no log channel to record it in; the host's log holds
-   either alone;
+   end the change, and the lane goes on [ARC-CHG-024 to ARC-CHG-027], and a hook's catch always
+   leads to the stop. Either way the fault is logged on the host and recorded in the log channel as
+   a failure, once — save a fault in `/bot init`'s save, which writes no line, and a fault in its
+   check while no server holds the league, when there is no log channel to record it in; the host's
+   log holds either alone;
 2. **An item of a list** [ARC-ERR-016]: divisions, drivers, posts. Inside a queued change, each item
    is a job: one that fails stops its lane until it is cleared, and a league admin who discards it
    lets the items after it go ahead. Outside one, the failure goes to the failure path of whatever
@@ -2576,9 +2576,10 @@ fault can be taken for it (`pack_service.pack` says so).
 
 The bot serves one league on one Discord server. `framework/utils/league_server.py` explains how, in
 its docstring. Below the check, nothing in the bot is told which server it is on, because the
-database only ever holds the one league. Where a service is handed a server id, it is to write a
-link. A scope that can never differ is a check that can never fail, and misleads whoever reads it,
-so the guard stands at the one place a second server can arrive.
+database only ever holds the one league. Where a service is handed a server id, it is to claim the
+server at `/bot init`, or to write a link. A scope that can never differ is a check that can never
+fail, and misleads whoever reads it, so the guard stands at the one place a second server can
+arrive.
 
 The `!sync` command, which only the bot's owner may use, only refreshes Discord's list of commands
 and touches no league data.
