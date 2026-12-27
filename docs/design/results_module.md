@@ -201,9 +201,9 @@ bot-owned channel handler divides the text [ARC-PST-020], and the buttons sit on
 alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
 the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
 hold a prompt that needs a third. The post's `record` saves every id with its channel
-(`ids_as_text`). Where one message is refused, those already sent are taken down at once, and only
-what Discord would not delete is kept on the job, for the next try to remove
-(`standing_posts.remove_kept`) or for a Discard to name [ARC-PST-022]. A message always comes down,
+(`ids_as_text`). Where one message is refused, those already sent are taken down at once
+[ARC-PST-022], and only what Discord would not delete is kept on the job, for the next try to remove
+(`standing_posts.remove_kept`) or for a Discard to name [COR-CHN-032]. A message always comes down,
 is replaced and is restored whole: the take-downs of an approval, a resubmission, an amendment's
 stage and a restart's old prompt delete every message of it, and a button's press carries only the
 last, so `parts_ending_at` reads the earlier ones from the row.
@@ -217,7 +217,7 @@ the channel, so the prompt's messages stay in order though others may stand betw
 the message with the buttons is the row's, which is what a press on the prompt carries, and a
 staging against a prompt whose last message a redraw moved on from is no longer due. A redraw that
 finds a message gone takes down the extra ones it posted, and stops the queue where it cannot, so
-that none stands unrecorded [COR-QUE-085]. A redraw whose record failed is retried against the
+that none stands unrecorded [COR-CHN-032]. A redraw whose record failed is retried against the
 messages the prompt now stands in, with those it superseded still named in its result for deletion
 (`superseded`). Pinned by
 `test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing`,

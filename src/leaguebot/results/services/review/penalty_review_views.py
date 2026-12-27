@@ -234,7 +234,7 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
     and an edit Discord refuses raises `StepFailedOnDiscord`, for the queue to stop the round's
     lane on and try again. A redraw that fails leaves the state on the messages it had and takes
     down the extra ones it posted; a message gone stops the queue too where an extra one could not
-    be taken down, so that none is left unrecorded [COR-QUE-085].
+    be taken down, so that none is left unrecorded [COR-CHN-032].
     """
     await _take_down_approval(state)
     old = standing_parts(state.prompt_message_ids, state.prompt_message_id)
