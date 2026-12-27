@@ -166,19 +166,19 @@ because the framework and core each hold too many services for a flat folder to 
 framework's are `queue/` (the change queue, its types and records, the stop view, the typed turns,
 the setting change, the audit writers, the standstill), `posting/` (the four handlers for each kind
 of post, the log writer among them, the retry queue, the standing posts, the channel notice, the
-delete of several messages of one channel, the posting of a long text as several), `switches/` (the module service, which holds the keyed
-hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the start-up
-sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
-`cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
-the arming of a round's timed work through the framework's scheduler), `drivers/` (drivers, teams,
-placements, the lineup and the changes to them), `settings/` (which answers the framework's
-questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
-state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
-drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
-output's switch to a picture runs on the channels it posts to, and the redraw of the pictures
-already standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind:
-every check reads a file's kind from the first folder below its part or the framework, so
-`core/services/seasons/season_service.py` is a service of core.
+delete of several messages of one channel, the posting of a long text as several), `switches/` (the
+module service, which holds the keyed hook the modules' switch readers sign up on) and `jobs/` (the
+scheduler's timers and the start-up sweep). Core's are `seasons/` (with the readers of a season's
+confirmation and review), `cancellations/`, `rounds/` (divisions, rounds and their amendments,
+tracks, the calendar post, and the arming of a round's timed work through the framework's
+scheduler), `drivers/` (drivers, teams, placements, the lineup and the changes to them), `settings/`
+(which answers the framework's questions of the league), `test_mode/`, `upkeep/` (backup, pack,
+factory reset and the in-memory state) and `modules/` (the hub and its About option, and what core
+asks of the modules, such as the drawing protocol and the check a switch-on runs on the channels its
+module kept, and the one an output's switch to a picture runs on the channels it posts to, and the
+redraw of the pictures already standing that a restyle of their dates asks, `dated_pictures.py`). A
+folder is not a kind: every check reads a file's kind from the first folder below its part or the
+framework, so `core/services/seasons/season_service.py` is a service of core.
 
 *Rejected:* keeping the services flat, where unrelated topics lie side by side in one folder too
 long to read.
@@ -1964,14 +1964,14 @@ changed later:
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception [ARC-CHG-021] states |
 
-The code that makes a post still builds its own text, pictures and buttons, and saves the message ids
-it is handed back. It hands its text over whole, as one string or as the pieces of one, each a
-passage that stays together: the handler divides it, through `messages_of` (`utils/messages.py`),
-as the core specification's [COR-CHN-031] has it. The caller of the notice, standing-post and
-bot-owned channel handlers states who the post may mention (a required argument, so that no post
-leaves it to Discord's default), and the handler hands back every message posted, or its id, and,
-when asked, edits or deletes a post, deletes several messages of one channel in one request, or
-deletes a bot-owned channel whole.
+The code that makes a post still builds its own text, pictures and buttons, and saves the message
+ids it is handed back. It hands its text over whole, as one string or as the pieces of one, each a
+passage that stays together: the handler divides it, through `messages_of` (`utils/messages.py`), as
+the core specification's [COR-CHN-031] has it. The caller of the notice, standing-post and bot-owned
+channel handlers states who the post may mention (a required argument, so that no post leaves it to
+Discord's default), and the handler hands back every message posted, or its id, and, when asked,
+edits or deletes a post, deletes several messages of one channel in one request, or deletes a
+bot-owned channel whole.
 
 The three handlers post a long text the same way, through
 `framework/services/posting/long_posts.py`. It never calls Discord: each handler hands it its own
@@ -1985,20 +1985,19 @@ caller deletes in the job after [ARC-CHG-020]. *Rejected:* each module dividing 
 which a module has only to forget once for its post to stop the queue where no retry succeeds.
 *Rejected:* `long_posts` calling Discord itself, a fifth way to post. *Rejected:* leaving the
 messages sent until the next try, which leaves half a post standing for as long as the queue is
-stopped. A `NotFound` is raised
-with the rest, so that the queue's own handling of a message already gone, and a caller's reason of
-its own wrapped in `StepFailedOnDiscord`, work as they would for a call made directly. The log
-writer switches a line's mentions off itself and splits a long one. Whatever keeps the log channel
-from taking a line, it is kept: a line posted on its own (`post_log`) is put on the retry queue
-where it cannot be posted, its channel gone, refused or no text channel included, and a line a
-change saves is on that queue before it is sent [ARC-CHG-037]. A waiting line is delivered to the
-log channel as it is when it is tried, so that a channel set again after the old was deleted takes
-the lines that waited for it. The two kinds [ARC-PST-012] excepts go to the host's log where they
-cannot be posted: were the retry worker's own lines queued, a row stuck while the channel is
-unreachable would queue a warning about itself on every try. The stop notice is posted again its own
-way. `send_log_text`, the retry's own send, raises what Discord raises to the retry worker, which
-counts it. Retrying is the change queue's, except for log lines. Each handler is a service in the
-framework, in a file of its own:
+stopped. A `NotFound` is raised with the rest, so that the queue's own handling of a message already
+gone, and a caller's reason of its own wrapped in `StepFailedOnDiscord`, work as they would for a
+call made directly. The log writer switches a line's mentions off itself and splits a long one.
+Whatever keeps the log channel from taking a line, it is kept: a line posted on its own (`post_log`)
+is put on the retry queue where it cannot be posted, its channel gone, refused or no text channel
+included, and a line a change saves is on that queue before it is sent [ARC-CHG-037]. A waiting line
+is delivered to the log channel as it is when it is tried, so that a channel set again after the old
+was deleted takes the lines that waited for it. The two kinds [ARC-PST-012] excepts go to the host's
+log where they cannot be posted: were the retry worker's own lines queued, a row stuck while the
+channel is unreachable would queue a warning about itself on every try. The stop notice is posted
+again its own way. `send_log_text`, the retry's own send, raises what Discord raises to the retry
+worker, which counts it. Retrying is the change queue's, except for log lines. Each handler is a
+service in the framework, in a file of its own:
 
 | Handler | File | Its functions |
 |---|---|---|

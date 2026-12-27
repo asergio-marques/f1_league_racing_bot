@@ -222,13 +222,13 @@ each pinned by a test in
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue starts.
 A message typed into a conversation's channel is answered through `typed_turns`. A line told to a
 channel as a change of its own is `channel.tell` (`channel_tell_change`); a line longer than a
-message holds is posted as several, and where one of them fails those already sent are taken down and
-the retry posts the whole line. It is also
-how the queue tells the interaction channel the outcome of a change that deleted the channel its
-reply, or its message to the member, stood in (`ChangeType.reply_taken_down`; `architecture.md`,
-"One queue"). The press of a change that deleted the channel it stood in is not followed up on:
-where the log channel fails, neither the stop notice nor the delivery of a job's lines falls back on
-a follow-up to the press (`_answerable_in_place`), which could only fail.
+message holds is posted as several, and where one of them fails those already sent are taken down
+and the retry posts the whole line. It is also how the queue tells the interaction channel the
+outcome of a change that deleted the channel its reply, or its message to the member, stood in
+(`ChangeType.reply_taken_down`; `architecture.md`, "One queue"). The press of a change that deleted
+the channel it stood in is not followed up on: where the log channel fails, neither the stop notice
+nor the delivery of a job's lines falls back on a follow-up to the press (`_answerable_in_place`),
+which could only fail.
 
 ### The standstill
 
@@ -495,17 +495,17 @@ what Discord refused.
 
 The posts named here are looked for in the channel they were posted in [ARC-PST-007]. The calendar,
 the lineup and the attendance sheet keep that channel beside the id (`*_message_channel_id`), the
-calendar and the sheet a list of ids, their post jobs hand it back as `old_channel_id` and `replaced` plans the
-delete in `posted_in` of it.
-Weather's forecast (`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a
-round's standings, a classification, the Sign Up button and the closed notice call `posted_in`
-themselves. In results a replaced table or standing goes through `_deletes` from
-`PostedTable.old_channel_id`, while the switch-off's erase (the purge), a resubmission's withdrawals
-and the cancelled change's old tables call `posted_in` on the recorded channel directly; signup
-passes it straight into the payload of its delete. Where none was recorded the delete falls back to
-the present channel, and no constraint pairs an id with its channel; `posted_in`'s docstring holds
-the reasons, and `test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in`
-pins the fallback.
+calendar and the sheet a list of ids, their post jobs hand it back as `old_channel_id` and
+`replaced` plans the delete in `posted_in` of it. Weather's forecast
+(`forecast_messages.channel_id`), a review's sheet and lineup, a results table, a round's standings,
+a classification, the Sign Up button and the closed notice call `posted_in` themselves. In results a
+replaced table or standing goes through `_deletes` from `PostedTable.old_channel_id`, while the
+switch-off's erase (the purge), a resubmission's withdrawals and the cancelled change's old tables
+call `posted_in` on the recorded channel directly; signup passes it straight into the payload of its
+delete. Where none was recorded the delete falls back to the present channel, and no constraint
+pairs an id with its channel; `posted_in`'s docstring holds the reasons, and
+`test_replaced_plans_one_delete_of_the_old_message_in_the_channel_it_was_posted_in` pins the
+fallback.
 
 **The log writer contains its own faults** [ARC-PST-002], in `OutputRouter._read_config`,
 `_try_send` and `_enqueue_if_configured`

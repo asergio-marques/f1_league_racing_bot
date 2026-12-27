@@ -562,8 +562,9 @@ with it).
   (`core.md`, "Posting to Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
   `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
-  distribution's announcement, every message of each, from the channel it was posted in, and forgets the call's row. A
-  deletion Discord refuses stops the lane, and a Discard names the messages for deletion by hand.
+  distribution's announcement, every message of each, from the channel it was posted in, and forgets
+  the call's row. A deletion Discord refuses stops the lane, and a Discard names the messages for
+  deletion by hand.
 
 **Its steps read no switch, and that is deliberate.** The take-down's guard is attendance being on,
 which a cancellation needs; here the change is the switch-off's last act, and with the guard every

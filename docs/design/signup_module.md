@@ -641,8 +641,8 @@ driver's answers do, so the bot-owned channel handler divides it into messages D
 [ARC-PST-020], the buttons on the last; where Discord refuses one, those already sent come down at
 once [ARC-PST-022], and the job keeps only what could not be deleted, for the next try to remove
 before it posts again (`test_the_worst_case_panel_is_posted_in_parts`,
-`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes any still
-standing on a best effort and completes, so the undiscardable job never sticks
+`test_a_divided_panel_retried_posts_its_earlier_parts_once`). A panel no longer owed removes any
+still standing on a best effort and completes, so the undiscardable job never sticks
 (`test_a_dropped_panel_whose_parts_discord_will_not_remove_still_clears`). A refusal quotes at most
 `_QUOTED_AT_MOST` characters of what the driver typed
 (`test_a_long_wrong_answer_is_refused_in_one_message`).
@@ -792,15 +792,15 @@ between them [ARC-PST-020], the Sign Up button on the last message, where a driv
 message Discord refuses after others went up takes those down at once [ARC-PST-022]; the job keeps
 only what Discord would not delete, which its next try removes through `remove_kept` before it posts
 again, and which the specification's rule for a discard names. Every close plans one `delete_button`
-job, which takes every part down from the channel they were posted in (`delete_standing_parts`, one bulk
-request where Discord allows). *Rejected:* the embed with only the ping moved to a line of message
-text above it, which holds a longer text in one message but keeps the Embed Links need. Whether the
-bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
-`channel_uses`), so that the commands and checks the specification names [SGN-SET-019]
-refuse a role that would be shown and not pinged. The need carries the second way out every refusal
-for it offers, `/signup open`'s included, so that core words only what it is handed and the way out
-is worded once; where another permission is missing beside it, the refusal offers it for its own
-permission alone (`other_ways_out`), since it answers nothing else.
+job, which takes every part down from the channel they were posted in (`delete_standing_parts`, one
+bulk request where Discord allows). *Rejected:* the embed with only the ping moved to a line of
+message text above it, which holds a longer text in one message but keeps the Embed Links need.
+Whether the bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
+`channel_uses`), so that the commands and checks the specification names [SGN-SET-019] refuse a role
+that would be shown and not pinged. The need carries the second way out every refusal for it offers,
+`/signup open`'s included, so that core words only what it is handed and the way out is worded once;
+where another permission is missing beside it, the refusal offers it for its own permission alone
+(`other_ways_out`), since it answers nothing else.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
