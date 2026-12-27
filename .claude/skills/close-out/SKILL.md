@@ -66,14 +66,17 @@ The image module spec runs from the general to the particular: the outputs and t
 reviews report, then `## Templates`, `## Text`, `## Artwork`, `## What a picture shows`,
 `## Posting a picture` and `## Previews`, then one `## X image generation` per kind of picture, with
 its field table, what is drawn, when it is posted, when it cannot be drawn and its preview. A rule
-that holds for every picture goes in a general section, once, and is cited by its ID from the rest.
-Every rule carries a permanent ID, `[IMG-<section>-NNN]`: a new rule takes the next free number of its
-section, and no number is reused or moved.
+that holds for every picture goes in a general section, once, and is cited by its number from the rest.
 
-**Edit it when it is wrong.** Building against a wip-spec is licence to correct it, not
-only to report the gap. If implementation showed a rule to be wrong, incomplete, or missing
-a field, fix the document as part of the same task. Keep *open questions* — the ones needing
-a decision rather than a correction — as questions to the user, not as silent edits.
+**Number every rule.** In every spec each rule carries a permanent number, `[COR-<section>-NNN]` in
+core's. A new rule takes the number after the last of its section, wherever it stands in it, and no
+number is moved or given to another rule. `CLAUDE.md`, "Specification rules", says what becomes of a
+rule withdrawn.
+
+**Never correct it to match the bot on your own.** Some rules are ahead of the bot on purpose. Where
+building showed a rule to be wrong, incomplete or missing, `CLAUDE.md`, "Specification rules", says how
+that is settled: by an open issue, the one being worked included, or else by the user. Once it is
+settled, write it into the document as part of the same task.
 
 **Do not duplicate into `specs/`.** Write the rule once, in the wip-spec.
 
@@ -194,6 +197,7 @@ answer. Silence is not.
 - The how-to guides are becoming the source of truth on behaviour; a guide restating a
   README rule is intended, not duplication to prune.
 - Specs state decisions, not rationale.
-- Edit the wip-spec when building against it shows it is wrong.
+- A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never by
+  a silent edit.
 - Verify generated images as PNG, never as SVG in a browser — the rasteriser exposes
   bugs the browser hides.
