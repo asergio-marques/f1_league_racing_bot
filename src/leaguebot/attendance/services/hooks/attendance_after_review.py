@@ -57,6 +57,7 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
 
 if TYPE_CHECKING:
+    from leaguebot.results.services.review.verdict_announcement_service import AnnouncedVerdict
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 _Pardon = TypeVar("_Pardon")
@@ -320,7 +321,7 @@ class AttendanceAfterReview:
 
     async def announce_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any], *, as_text: bool
-    ) -> Callable[[str, str], tuple[str, ...]] | None:
+    ) -> AnnouncedVerdict | None:
         """Announce one candidate's sanction, the card worded by `sanction_card_texts`.
 
         A sack's wording depends on whether the driver was in the Reserve team, which the

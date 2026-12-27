@@ -1137,14 +1137,20 @@ async def _announce_sanction(ctx: StepContext, hook: AttendanceAfterReview) -> S
     # Headed by the approved round's banner, not the round the thresholds were read at.
     try:
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        fallback = await hook.announce_sanction(
+        announced = await hook.announce_sanction(
             int(payload.get("heading_round_id", payload["round_id"])), int(payload["division_id"]),
             payload["candidate"], as_text=ctx.tries > 0,
         )
     except StepFailedOnDiscord as stop:
         raise _carrying_verdict_lines(ctx, stop) from stop.__cause__
-    drawn = _verdict_lines(ctx, fallback)
-    return StepResult(result=drawn.result(), lines=drawn.lines, linked=drawn.linked)
+    drawn = _verdict_lines(ctx, None if announced is None else announced.fallback)
+    posted = (
+        {} if announced is None
+        else {"new": announced.message_ids, "channel_id": announced.channel_id}
+    )
+    return StepResult(
+        result={**posted, **drawn.result()}, lines=drawn.lines, linked=drawn.linked,
+    )
 
 
 async def _describe_lineup(ctx: StepContext) -> str:

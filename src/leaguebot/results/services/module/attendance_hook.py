@@ -23,12 +23,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
-from typing import Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 import aiosqlite
 import discord
 
 from leaguebot.framework.models.change import PlannedStep
+
+if TYPE_CHECKING:
+    from leaguebot.results.services.review.verdict_announcement_service import AnnouncedVerdict
 
 _Pardon = TypeVar("_Pardon")
 
@@ -199,14 +202,15 @@ class AttendanceAfterReview(Protocol):
 
     async def announce_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any], *, as_text: bool
-    ) -> Callable[[str, str], tuple[str, ...]] | None:
+    ) -> AnnouncedVerdict | None:
         """Announce one candidate's sanction in the verdicts channel, beneath the banner of
         *round_id*, which is the round whose verdicts it follows. Raises where it could not
         post.
 
-        Gives the lines the job writes to the log, from the member and the change it ran for: what
-        the card's picture was drawn with and, where it went out as text in its place, why; None
-        where there is nothing to say, and while attendance is off."""
+        Gives every message of the card and its channel, for the job to keep, and the lines the job
+        writes to the log, from the member and the change it ran for: what the card's picture was
+        drawn with and, where it went out as text in its place, why. None while attendance is
+        off."""
 
     async def refresh_lineup(
         self, division_id: int, *, as_text: bool

@@ -2280,3 +2280,62 @@ async def test_an_approval_whose_message_was_replaced_is_refused_as_it_runs(tmp_
     assert await penalty_records(league.db_path) == []
     assert await round_status(league.db_path) == "AWAITING_REPORT_VERDICTS"
     assert updated_reply(interaction) != ""
+
+
+async def test_a_sanction_card_posted_but_not_recorded_stands_once_after_a_retry(tmp_path):
+    """Marco is over the sack line when Alex approves round 3's reports. His sanction's card is
+    posted in the verdicts channel, saving that it was posted fails once, as a fault of the
+    database would, and the queue stops at the card. Retried, one card stands: the first try's is
+    taken down before it is posted again."""
+    import dataclasses
+
+    from leaguebot.results.services.review import verdict_announcement_service
+
+    league = await review_league(tmp_path, attendance=True)
+    league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
+    recorded = league.attendance.announce_sanction
+
+    async def _announce(round_id: int, division_id: int, owed: dict[str, Any], *,
+                        as_text: bool) -> Any:
+        await recorded(round_id, division_id, owed, as_text=as_text)
+        return await verdict_announcement_service.announce_sanction(
+            league.bot, AwaitedHook(), league.db_path, round_id, owed["driver_user_id"],
+            "Marco",
+            *sanction_card_texts(
+                owed["sanction"], f"<@{owed['driver_user_id']}> (Marco)", 10
+            ), drawing=league.bot.image_drawing, as_text=as_text,
+        )
+
+    league.attendance.announce_sanction = _announce
+    queue = league.bot.change_queue
+    change_type = queue._type(KIND)
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps,
+        "announce_sanction": dataclasses.replace(
+            change_type.steps["announce_sanction"], record=_record_fails_once,
+        ),
+    }))
+    _, _, justification = sanction_card_texts("AUTORESERVE", f"<@{MARCO}> (Marco)", 10)
+
+    def cards() -> list[str]:
+        return [message.content
+                for message in league.channel(VERDICTS_CHANNEL).messages.values()
+                if message.content.endswith(justification)]
+
+    await _approve(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) == "announce_sanction"
+    assert len(cards()) == 1
+
+    await retry_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert len(cards()) == 1

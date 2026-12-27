@@ -590,9 +590,10 @@ def _fallback_lines(
 
 
 class AnnouncedVerdict(NamedTuple):
-    """What :func:`announce_verdict` posted: the id of every message, in order, and its channel's,
-    which the job's record saves, and *fallback*, the line the job writes to the log where the verdict's picture
-    went out as text (``None`` where it did not; [RES-VER-021])."""
+    """What :func:`announce_verdict` or :func:`announce_sanction` posted: the id of every message,
+    in order, and its channel's, which the job keeps so that a try that could not save them is
+    cleared before the next, and *fallback*, the line the job writes to the log where the post's
+    picture went out as text (``None`` where it did not; [RES-VER-021])."""
 
     message_ids: list[int]
     channel_id: int
@@ -716,7 +717,7 @@ async def announce_sanction(
     *,
     drawing: ImageDrawing | None,
     as_text: bool = False,
-) -> "Callable[[str, str], tuple[str, ...]] | None":
+) -> AnnouncedVerdict:
     """Post a sanction's card in the round's verdicts channel, raising where it cannot.
 
     The card's three texts are handed in: the sanction is attendance's, and so is its wording,
@@ -731,9 +732,9 @@ async def announce_sanction(
     whose heading was discarded stands beneath none. *as_text*
     leaves the picture out of the card.
 
-    Gives the lines the job writes to the log, as :func:`announce_verdict` does: what the card's
-    picture was drawn with, and where it went out as text the line saying why (``None`` where there
-    is nothing to say; [RES-VER-021]).
+    Gives the id of every message of the card and its channel's, which the job keeps, and the
+    lines the job writes to the log, as :func:`announce_verdict` does: what the card's picture was
+    drawn with, and where it went out as text the line saying why ([RES-VER-021]).
     *drawing* is the image module's.
 
     A division with no verdicts channel set is a failure, not a card skipped: a verdicts
@@ -784,10 +785,11 @@ async def announce_sanction(
         ) from refused.cause
     except discord.HTTPException as exc:
         raise StepFailedOnDiscord(f"the sanction's announcement could not be posted: {exc}") from exc
-    return _fallback_lines(
+    fallback = _fallback_lines(
         sent, ctx["division_name"], ctx["round_number"],
         _sanction_put_right,
     )
+    return AnnouncedVerdict([each.id for each in sent.messages], int(channel.id), fallback)
 
 
 async def announce_verdict(
