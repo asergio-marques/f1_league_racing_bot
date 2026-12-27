@@ -1,13 +1,15 @@
-"""The signup module's settings are fixed once a season's configuration is confirmed.
+"""The signup module's settings are fixed once a season's configuration is confirmed, its time
+slots once the season's signups first open.
 
 Issue #220. The signup module is enabled, disabled and configured only while the server holds
 no active season, or while its season stands in Configuration. Confirming that configuration
-fixes it until the season ends: the time slots, the questions and the roles are what the
-season's signups were made under.
+fixes it until the season ends: the questions and the roles are what the season's signups are
+made under. The time slots alone may change until those signups first open (issue #1004), since a
+configuration may be confirmed with none and signups cannot open without one.
 
 This replaced two narrower guards (issue #126): a slot change refused while the window was
 open, and while any driver awaited placement. Both only ever arise inside a season whose
-configuration is already confirmed, so the one rule covers them.
+signups have already opened, so the one rule covers them.
 
 """
 from __future__ import annotations
@@ -28,12 +30,14 @@ from tests.support.undecorate import undecorate
 
 
 async def _seed(
-    tmp_path, *, unassigned: int, slots=((1, "19:00"), (3, "20:00")), stage: str | None = None
+    tmp_path, *, unassigned: int, slots=((1, "19:00"), (3, "20:00")), stage: str | None = None,
+    opened: bool = False,
 ):
     """The settings league with signup alone on (`settings_league`), signups closed,
     `unassigned` drivers waiting, and `slots` set.
 
-    *stage* seeds an active season in that stage; left unset, the server holds none.
+    *stage* seeds an active season in that stage; left unset, the server holds none. *opened*
+    gives it one signup window, since closed.
     """
     league = await settings_league(tmp_path, modules=("signup",))
     async with get_connection(league.db_path) as db:
@@ -55,6 +59,11 @@ async def _seed(
                 "INSERT INTO seasons (start_date, status, season_number, stage) "
                 "VALUES ('2026-09-17', ?, 3, ?)",
                 (status, stage),
+            )
+        if opened:
+            await db.execute(
+                "INSERT INTO signup_windows (season_id, opened_at, closed_at) "
+                "SELECT id, '2026-09-18T12:00:00+00:00', '2026-09-19T12:00:00+00:00' FROM seasons"
             )
         for i in range(1, unassigned + 1):
             await db.execute(
@@ -97,34 +106,42 @@ async def _slot_labels(db_path):
 
 
 # ---------------------------------------------------------------------------
-# Fixed once the configuration is confirmed
+# The slots fixed once signups have opened, the rest once the configuration is confirmed
 # ---------------------------------------------------------------------------
 
 
-_FIXED_STAGES = ["WAITING", "SIGNUPS", "PLACEMENTS", "ONGOING", "ONGOING_SIGNUPS",
-                 "PENDING_COMPLETION"]
+#: Every stage a season whose signups have opened may stand in.
+_OPENED_STAGES = ["SIGNUPS", "PLACEMENTS", "ONGOING", "ONGOING_SIGNUPS", "PENDING_COMPLETION"]
 
 
-class TestRefusedOnceConfigurationIsConfirmed:
-    @pytest.mark.parametrize("stage", _FIXED_STAGES)
+class TestSlotsRefusedOnceSignupsHaveOpened:
+    @pytest.mark.parametrize("stage", _OPENED_STAGES)
     async def test_slot_add_is_refused(self, tmp_path, stage):
-        league = await _seed(tmp_path, unassigned=0, stage=stage)
+        """Season 3 stands at *stage*, its signups having opened once: a slot is refused, saying
+        what fixed the slots and when they are free again, and none is added."""
+        league = await _seed(tmp_path, unassigned=0, stage=stage, opened=True)
         before = await _slot_labels(league.db_path)
 
         asked = await _add(league)
 
-        assert "fixed for Season 3" in last_said(asked)
+        assert last_said(asked) == (
+            "❌ The time slots are fixed for Season 3 now that its signups have opened. "
+            "`/signup time-slot add` is available again once the season has ended."
+        )
         assert await _slot_labels(league.db_path) == before, "no slot may have been added"
 
     async def test_slot_remove_is_refused(self, tmp_path):
-        league = await _seed(tmp_path, unassigned=0, stage="PLACEMENTS")
+        league = await _seed(tmp_path, unassigned=0, stage="PLACEMENTS", opened=True)
         before = await _slot_labels(league.db_path)
 
         asked = await _remove(league)
 
-        assert "/signup time-slot remove" in last_said(asked)
+        assert "now that its signups have opened" in last_said(asked)
+        assert "`/signup time-slot remove`" in last_said(asked)
         assert await _slot_labels(league.db_path) == before, "no slot may have been removed"
 
+
+class TestRefusedOnceConfigurationIsConfirmed:
     @pytest.mark.parametrize(
         "command, name",
         [
@@ -151,7 +168,7 @@ class TestRefusedOnceConfigurationIsConfirmed:
 
 
 # ---------------------------------------------------------------------------
-# Free with no season, and in configuration
+# Free with no season, in configuration, and, for the slots, until signups first open
 # ---------------------------------------------------------------------------
 
 
@@ -176,3 +193,13 @@ class TestPermittedWhileFree:
         await _add(league)
 
         assert "Friday 21:00 UTC" in await _slot_labels(league.db_path)
+
+    async def test_slots_may_change_after_the_confirmation_until_signups_open(self, tmp_path):
+        """Season 3's configuration is confirmed and it waits for its signups, never yet opened:
+        Friday 21:00 is added, then Monday 19:00, the first in the list, removed."""
+        league = await _seed(tmp_path, unassigned=0, stage="WAITING")
+
+        await _add(league)
+        await _remove(league, slot_id=1)
+
+        assert await _slot_labels(league.db_path) == ["Wednesday 20:00 UTC", "Friday 21:00 UTC"]

@@ -1243,8 +1243,8 @@ def _day(value: int = 5):
     return choice
 
 
-#: Every refusal `/signup channel` makes, and the fixed-configuration refusal it shares with
-#: the signup settings commands: the command's body, its arguments, the setup, the command
+#: Every refusal `/signup channel` makes, the fixed-configuration refusal it shares with the
+#: signup settings commands, and the slot commands' own once signups have opened: the command's body, its arguments, the setup, the command
 #: as the line names it, and a fragment of the reply.
 SIGNUP_CHANNEL_REFUSALS = [
     pytest.param("signup_channel", lambda: (_channel(),), "unconfigured", "/signup channel",
@@ -1260,9 +1260,9 @@ SIGNUP_CHANNEL_REFUSALS = [
                  "fixed for Season 3", id="signup-time-type-fixed"),
     pytest.param("time_image", lambda: (), "fixed", "/signup time-image",
                  "fixed for Season 3", id="signup-time-image-fixed"),
-    pytest.param("time_slot_add", lambda: (_day(), "21:00"), "fixed", "/signup time-slot add",
+    pytest.param("time_slot_add", lambda: (_day(), "21:00"), "opened", "/signup time-slot add",
                  "fixed for Season 3", id="signup-time-slot-add-fixed"),
-    pytest.param("time_slot_remove", lambda: (1,), "fixed", "/signup time-slot remove",
+    pytest.param("time_slot_remove", lambda: (1,), "opened", "/signup time-slot remove",
                  "fixed for Season 3", id="signup-time-slot-remove-fixed"),
 ]
 
@@ -1273,12 +1273,18 @@ async def test_every_signup_channel_refusal_reaches_the_log_channel(
 ):
     """Each refusal answers the manager as before and writes one line in the standard form."""
     league = await _league(tmp_path, configured=setup != "unconfigured")
-    if setup == "fixed":
+    if setup in ("fixed", "opened"):
         async with get_connection(league.db_path) as db:
             await db.execute(
                 "INSERT INTO seasons (start_date, status, season_number, stage) "
-                "VALUES ('2026-09-17', 'SETUP', 3, 'WAITING')"
+                "VALUES ('2026-09-17', 'SETUP', 3, ?)",
+                ("SIGNUPS" if setup == "opened" else "WAITING",),
             )
+            if setup == "opened":
+                await db.execute(
+                    "INSERT INTO signup_windows (season_id, opened_at) "
+                    "SELECT id, '2026-09-18T12:00:00+00:00' FROM seasons"
+                )
             await db.commit()
     arguments = args()
     _discord(league, *(a for a in arguments if isinstance(a, discord.TextChannel)))

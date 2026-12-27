@@ -7,10 +7,11 @@ every settings change does with a fault). The value, its audit entry and its log
 save, stamped by the queue's clock; the command holds no rule of its own.
 
 **The refusals are the check, in the command's order and words,** made at the ask and again as the
-change starts: the module on, the configuration not fixed by a confirmed season, then each
-command's own (the slot limit, the time, a slot already held; no slot, or none of that number).
-They are judged here and not in the command alone because a change ahead on the queue may have
-moved the slots since the command asked.
+change starts: the module on, the setting not fixed by the season (the toggles from its
+configuration's confirmation, the slots from its signups first opening), then each command's own
+(the slot limit, the time, a slot already held; no slot, or none of that number). They are judged
+here and not in the command alone because a change ahead on the queue may have moved the slots, or
+opened signups, since the command asked.
 
 **A slot is removed by its identity, not its rank.** The rank a manager types is the slot's place
 in the list as it stood when they asked, and a removal ahead of theirs renumbers the list: asked
@@ -78,6 +79,14 @@ def fixed_refusal(season_number: int, command: str) -> str:
         f"❌ The signup module's settings are fixed for Season {season_number} now that "
         f"its configuration has been confirmed. `{command}` is available again once the "
         "season has ended, or while a new season is in configuration."
+    )
+
+
+def slots_fixed_refusal(season_number: int, command: str) -> str:
+    """The refusal of a change to the time slots once a season's signups have opened."""
+    return (
+        f"❌ The time slots are fixed for Season {season_number} now that its signups have "
+        f"opened. `{command}` is available again once the season has ended."
     )
 
 
@@ -160,7 +169,8 @@ async def open_to_change(
     *, repairing: Callable[[], Awaitable[bool]] | None = None,
 ) -> str | None:
     """The words refusing a change to the signup settings: the module off, or a season whose
-    confirmed configuration has fixed them. None where it may go ahead.
+    confirmed configuration has fixed them. None where it may go ahead. The time slots are judged
+    by `slots_open_to_change` instead.
 
     A setting that repairs what the league cannot do without passes *repairing*, which says
     whether the change is a repair now: a fixed configuration then does not refuse it."""
@@ -172,11 +182,29 @@ async def open_to_change(
     return None
 
 
+async def slots_open_to_change(
+    modules: "ModuleService", signup: "SignupModuleService", db_path: str, command: str
+) -> str | None:
+    """The words refusing a change to the time slots: the module off, or a season that has
+    opened its signups. None where it may go ahead.
+
+    The slots stay open to change longer than the settings `open_to_change` judges: a season's
+    configuration may be confirmed with none, and signups cannot open without one, so fixing them
+    at the confirmation would leave such a season no way to open signups
+    (`test_a_season_confirmed_with_no_slot_can_be_given_one_and_open_signups`)."""
+    if not await modules.is_enabled(SWITCH_KEY):
+        return NOT_ENABLED
+    season_number = await configuration_fixed(db_path)
+    if season_number is not None and await signup.live_season_has_opened():
+        return slots_fixed_refusal(season_number, command)
+    return None
+
+
 def _slot_add(*, modules: "ModuleService", signup: "SignupModuleService") -> Setting:
     name = "/signup time-slot add"
 
     async def check(ctx: CheckContext) -> Verdict:
-        refusal = await open_to_change(modules, ctx.db_path, name)
+        refusal = await slots_open_to_change(modules, signup, ctx.db_path, name)
         if refusal:
             return Verdict.refuse(refusal)
         slots = await signup.get_slots()
@@ -232,7 +260,7 @@ def _slot_remove(*, modules: "ModuleService", signup: "SignupModuleService") -> 
     name = "/signup time-slot remove"
 
     async def check(ctx: CheckContext) -> Verdict:
-        refusal = await open_to_change(modules, ctx.db_path, name)
+        refusal = await slots_open_to_change(modules, signup, ctx.db_path, name)
         if refusal:
             return Verdict.refuse(refusal)
         slots = await signup.get_slots()
@@ -295,5 +323,6 @@ def signup_settings(
 
 __all__ = [
     "DUPLICATE_SLOT", "KIND_PREFIX", "MAX_SLOTS", "NO_SLOTS", "NOT_ENABLED", "fixed_refusal",
-    "format_slots", "kind_of", "open_to_change", "signup_settings",
+    "format_slots", "kind_of", "open_to_change", "signup_settings", "slots_fixed_refusal",
+    "slots_open_to_change",
 ]
