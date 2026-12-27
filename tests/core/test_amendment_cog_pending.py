@@ -241,7 +241,7 @@ async def test_each_field_of_a_setup_round_is_amended_as_asked(
     round 2 given Silverstone Circuit with its moment restated, 21 June at 18:00, which Am's round
     holds too: neither the round's own moment nor another division's is a clash; or round 3, a
     mystery round, moved to 5 July at 18:00 and nothing else asked, which clears the track it
-    holds, as the core specification's "A mystery round shall name no track". The round holds
+    holds [COR-AMD-008]. The round holds
     what was asked, and nothing else of Pro changes; one audit entry is written; the
     success line names the round and each field changed in words, with the value it replaced:
     `track: Silverstone Circuit (was Hungaroring)`, `format: Mystery (was Normal)`, a cleared track

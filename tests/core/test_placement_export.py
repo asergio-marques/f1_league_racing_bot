@@ -210,7 +210,7 @@ class TestExportRow:
     async def test_seed_ordering_by_total_lap_ms(self, tmp_path):
         """Lower total_lap_ms → lower seed (earlier in list → higher priority). A driver with no
         time on record, though they signed up first, is seeded last, in the export and the list
-        alike (the signup specification: "Drivers with no recorded time shall be seeded last")."""
+        alike [SGN-UNS-019]."""
         from leaguebot.signup.services.signup_module_service import _fmt_ms  # type: ignore
 
         db_path = await _seed(

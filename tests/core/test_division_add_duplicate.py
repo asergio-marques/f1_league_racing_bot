@@ -857,10 +857,9 @@ async def test_duplicate_refuses_a_bad_tier_in_todays_words_and_records_it(tmp_p
 # /division duplicate runs in Placements alone (#482, F4)
 # ---------------------------------------------------------------------------
 #
-# The core specification: "Divisions shall be created and deleted ... only while the season is
-# in Placements". A season being set up but not yet in Placements is refused in today's words,
-# and the refusal is recorded. In Placements it still works: every duplicate test above runs
-# there.
+# A division may be copied only while its season is in Placements [COR-DIV-007]. A season being set
+# up but not yet in Placements is refused in today's words, and the refusal is recorded. In
+# Placements it still works: every duplicate test above runs there.
 
 
 @pytest.mark.parametrize(

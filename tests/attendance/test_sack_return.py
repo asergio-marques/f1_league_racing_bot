@@ -578,7 +578,7 @@ async def test_a_driver_placed_again_but_not_yet_committed_is_owed_no_sanction(t
     The warning on round 3's review names nobody, and once the review's own writes are made
     (round 3 approved and its attendance recorded) no sanction is owed in Pro, so none is tried
     and nothing stops the queue: Marco stands outside the championship until his placement is
-    committed (core specification, Ongoing placements)."""
+    committed [COR-ONG-002]."""
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
     from leaguebot.attendance.services.sanctions.attendance_sanctions import owed_sanctions
 

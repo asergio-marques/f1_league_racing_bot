@@ -1,10 +1,9 @@
 """The weather module produces nothing while it is switched off — issue #113.
 
-`core_specification.md` — "A disabled module shall produce nothing. While a module is disabled
-the bot shall neither compute, record nor post any of that module's output, whatever the path
-arrives at it — a scheduled job, a restart, or a command that amends work arranged while the
-module was still enabled", and "Nothing done while a module was disabled shall be recorded as
-that module's work, so that enabling the module later does not find its work already done."
+A module that is off shall produce nothing, whatever path arrives at it: a timed job, a restart, or a
+command that amends work arranged while it was on [COR-MOD-021]. Nothing done
+meanwhile shall be recorded as that module's work, so that switching it on later does not find its
+work already done [COR-MOD-023].
 
 `/round amend` broke both halves: it re-ran any forecast whose horizon had passed without asking
 whether weather was on, and marked the phase done, so the later enable skipped it for good.

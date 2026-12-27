@@ -40,7 +40,7 @@ from leaguebot.weather.services.weather_config_service import (
 )
 from tests.support.saves import set_deadline
 
-#: The horizons the bot ships with, per the specification's "By default" clauses.
+#: The horizons the bot ships with [WTH-SET-013 to 015].
 PACKAGED_DEFAULTS = (5, 2, 2)
 
 
