@@ -22,6 +22,7 @@ message 8901 standing in submission channel 702, Liam (101) and Marco (102) in i
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
@@ -1029,6 +1030,8 @@ async def test_a_discarded_approval_question_that_was_not_recorded_has_each_mess
 
 #: The account Liam uses now, where he has changed account since round 3.
 LIAM_NOW = 201
+#: How Liam is named where test mode created him: by his test name beside his mention.
+TEST_LIAM = f"<@{LIAM}> (Test Liam)"
 
 
 def _staged(driver: int, what: int | str,
@@ -1120,6 +1123,29 @@ async def _press_remove(league: ReviewLeague, state: Any, label: str, *,
     return interaction
 
 
+async def _name_liam(league: ReviewLeague, named: str) -> None:
+    """Make Liam the driver a refusal names as *named*: under his mention, as the league has him;
+    under `LIAM_NOW`'s, the account he has changed to since the round; or as `TEST_LIAM`, a driver
+    test mode created."""
+    async with get_connection(league.db_path) as db:
+        if named == f"<@{LIAM_NOW}>":
+            await db.execute("UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
+                             (str(LIAM_NOW), LIAM_PROFILE))
+        elif named == TEST_LIAM:
+            await db.execute(
+                "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Liam' "
+                "WHERE id = ?", (LIAM_PROFILE,),
+            )
+        else:
+            assert named == f"<@{LIAM}>"
+        await db.commit()
+
+
+def _logged(named: str) -> str:
+    """A driver's name as the log channel writes it: the mention in code."""
+    return re.sub(r"<@\d+>", r"`\g<0>`", named)
+
+
 def _refusals(league: ReviewLeague) -> list[str]:
     """The log channel's entries recording a refusal, without the rule closing each."""
     return [
@@ -1129,22 +1155,25 @@ def _refusals(league: ReviewLeague) -> list[str]:
 
 
 @pytest.mark.xfail(strict=True, reason="#1032: a removal is not measured against what is taken back")
-@pytest.mark.parametrize("review, seconds, first, session, moved", [
-    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", False, id="penalty-review"),
-    pytest.param({"appeals": True}, (10, -10), "#2 (**-10s**)", "Race", False,
+@pytest.mark.parametrize("review, seconds, first, session, liam", [
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
+                 id="penalty-review"),
+    pytest.param({"appeals": True}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
                  id="appeals-review"),
-    pytest.param({"amendment": True}, (10, -10), "#2 (**-10s**)", "Race", False,
+    pytest.param({"amendment": True}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
                  id="amendment-report-stage"),
-    pytest.param({"amendment": True, "appeals": True}, (10, -10), "#2 (**-10s**)", "Race", False,
-                 id="amendment-appeals-stage"),
-    pytest.param({}, (10, -5, -5), "#3 (**-5s**) and #2 (**-5s**)", "Race", False,
+    pytest.param({"amendment": True, "appeals": True}, (10, -10), "#2 (**-10s**)", "Race",
+                 f"<@{LIAM}>", id="amendment-appeals-stage"),
+    pytest.param({}, (10, -5, -5), "#3 (**-5s**) and #2 (**-5s**)", "Race", f"<@{LIAM}>",
                  id="two-to-remove-first"),
-    pytest.param({"sprint": True}, (10, -10), "#2 (**-10s**)", "Feature Race", False,
+    pytest.param({"sprint": True}, (10, -10), "#2 (**-10s**)", "Feature Race", f"<@{LIAM}>",
                  id="sprint-round"),
-    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", True, id="driver-changed-account"),
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM_NOW}>",
+                 id="driver-changed-account"),
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", TEST_LIAM, id="test-driver"),
 ])
 async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refused(
-    tmp_path, review, seconds, first, session, moved,
+    tmp_path, review, seconds, first, session, liam,
 ):
     """[RES-REV-047] Liam, given no penalty in the game, has +10s staged in round 3's race and then
     -10s, or -5s twice. Alex presses Remove #1, on the +10s. He is refused at the press, told which
@@ -1153,16 +1182,12 @@ async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refu
     change is saved; one line in the log channel names Alex, the button, the reason and Liam. Once
     Alex has removed the sanctions named, Remove #1 goes through. It is so in the penalty review,
     in the appeals review and in both stages of an amendment. Where Liam has changed account since
-    the round, the reply and the log line name him by the account he uses now."""
+    the round, the reply and the log line name him by the account he uses now; where test mode
+    created him, by his test name beside his mention ([COR-TST-051])."""
     league, state = await _review_holding(
         tmp_path, [_staged(LIAM, each) for each in seconds], **review,
     )
-    if moved:
-        async with get_connection(league.db_path) as db:
-            await db.execute("UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
-                             (str(LIAM_NOW), LIAM_PROFILE))
-            await db.commit()
-    liam = f"<@{LIAM_NOW if moved else LIAM}>"
+    await _name_liam(league, liam)
     appeals = bool(review.get("appeals"))
     staged = state.staged_appeals if appeals else state.staged
     before = list(staged)
@@ -1178,7 +1203,7 @@ async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refu
     assert staged == before
     assert [event for event in league.events if event[0] == "edit"] == []
     [line] = _refusals(league)
-    for named in ("`Alex`", "Remove #1", liam, "more time taken back than penalties", session):
+    for named in ("`Alex`", "Remove #1", _logged(liam), "more time taken back than penalties", session):
         assert named in line, (named, line)
     assert len(line.splitlines()) == 1
 
