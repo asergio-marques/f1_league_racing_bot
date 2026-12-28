@@ -36,7 +36,7 @@ from leaguebot.core.models.season import (
     status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
-from leaguebot.core.stores import season_store
+from leaguebot.core.stores import division_store, season_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -251,12 +251,11 @@ class SeasonService:
         season = await cursor.fetchone()
         if season is None:
             raise LookupError("no season is being set up")
-        cursor = await db.execute(
-            "INSERT INTO divisions (season_id, name, mention_role_id, tier) VALUES (?, ?, ?, ?)",
-            (season["id"], name, role_id, tier),
+        division_id = await division_store.insert_division(
+            db, season["id"], name=name, role_id=role_id, tier=tier
         )
         return Division(
-            id=inserted_id(cursor),
+            id=division_id,
             season_id=season["id"],
             name=name,
             mention_role_id=role_id,
@@ -474,7 +473,7 @@ class SeasonService:
             await db.execute(f"DELETE FROM rounds WHERE division_id IN ({ph})", division_ids)
 
         await season_store.delete_season_questions(db, season_id)
-        await db.execute("DELETE FROM divisions WHERE season_id = ?", (season_id,))
+        await division_store.delete_season(db, season_id)
         await season_store.delete_season(db, season_id)
 
     # ------------------------------------------------------------------
@@ -640,7 +639,7 @@ class SeasonService:
         await db.execute(
             "DELETE FROM driver_season_assignments WHERE division_id = ?", (division_id,)
         )
-        await db.execute("DELETE FROM divisions WHERE id = ?", (division_id,))
+        await division_store.delete_division(db, division_id)
 
     async def division_holds_a_placed_driver(self, division_id: int) -> bool:
         """Whether a driver is placed in *division_id*: whether a placement points at a seat of
@@ -881,10 +880,7 @@ async def transition_to_active_on(db: aiosqlite.Connection, season_id: int) -> b
     """
     if not await season_store.activate(db, season_id):
         return False
-    await db.execute(
-        "UPDATE divisions SET status = 'ACTIVE' WHERE season_id = ? AND status = 'SETUP'",
-        (season_id,),
-    )
+    await division_store.activate_season(db, season_id)
     return True
 
 
@@ -1106,10 +1102,7 @@ async def cancel_division_on(
             old_value=round_status, new_value="CANCELLED", now=now, division_id=division_id,
         )
 
-    await db.execute(
-        "UPDATE divisions SET status = 'CANCELLED' WHERE id = ?",
-        (division_id,),
-    )
+    await division_store.cancel(db, division_id)
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="division.status",
         old_value=previous, new_value="CANCELLED", now=now, division_id=division_id,
@@ -1154,12 +1147,7 @@ async def refresh_division_status_on(db: aiosqlite.Connection, division_id: int)
     if row is None or row[0] != 0:
         return False
 
-    cursor = await db.execute(
-        "UPDATE divisions SET status = 'FINISHED' WHERE id = ? AND status = 'ACTIVE'",
-        (division_id,),
-    )
-    moved = cursor.rowcount > 0
-    if not moved:
+    if not await division_store.finish(db, division_id):
         return False
     cursor = await db.execute("SELECT season_id FROM divisions WHERE id = ?", (division_id,))
     season_row = await cursor.fetchone()

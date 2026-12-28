@@ -51,6 +51,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.stores import division_store
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.seasons.season_service import (
     division_amendment_changes_nothing,
@@ -215,7 +216,7 @@ def _rename_save(
             return StepResult(
                 result={"outcome": "unchanged", "division": division.name}, lines=(line,)
             )
-        await db.execute("UPDATE divisions SET name = ? WHERE id = ?", (new_name, division.id))
+        await division_store.rename(db, division.id, new_name)
         before = division_values(division)
         line = (
             f"{ctx.named} | {RENAME} | Success\n"
@@ -341,14 +342,14 @@ def _amend_save(
                 result={"outcome": "unchanged", "division": division.name}, lines=(line,)
             )
         before = division_values(division)
-        after = {
+        after: dict[str, Any] = {
             "name": new_name if new_name is not None else division.name,
             "tier": tier if tier is not None else division.tier,
             "mention_role_id": role_id if role_id is not None else division.mention_role_id,
         }
-        await db.execute(
-            "UPDATE divisions SET name = ?, tier = ?, mention_role_id = ? WHERE id = ?",
-            (after["name"], after["tier"], after["mention_role_id"], division.id),
+        await division_store.amend(
+            db, division.id, name=after["name"], tier=after["tier"],
+            role_id=after["mention_role_id"],
         )
         given = []
         if new_name is not None:

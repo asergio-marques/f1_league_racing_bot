@@ -31,11 +31,12 @@ reply reads "set" or "updated" by it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
+from leaguebot.core.stores import division_store
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.core.services.seasons import approval_checks
 from leaguebot.framework.db.database import sole_row
@@ -64,19 +65,18 @@ _SAVE_STEP = "save"
 
 #: division column → (the channel registry's key for the setting, the command as its line names
 #: it, the label its reply gives the setting, the audit's change type, the statement that reads
-#: the channel it holds, the statement that sets it). The statements are written out, a column
-#: spliced in at run time being a write the architecture's scan cannot read.
-_CHANNELS: dict[str, tuple[str, str, str, str, str, str]] = {
+#: the channel it holds, the store's function that sets it).
+_CHANNELS: dict[str, tuple[str, str, str, str, str, Callable[..., Awaitable[None]]]] = {
     "lineup_channel_id": (
         "lineup", "/division lineup-channel", "Lineup channel", "SIGNUP_LINEUP_CHANNEL_SET",
         "SELECT lineup_channel_id AS channel_id FROM divisions WHERE id = ?",
-        "UPDATE divisions SET lineup_channel_id = ? WHERE id = ?",
+        division_store.set_lineup_channel,
     ),
     "calendar_channel_id": (
         "calendar", "/division calendar-channel", "Calendar channel",
         "DIVISION_CALENDAR_CHANNEL_SET",
         "SELECT calendar_channel_id AS channel_id FROM divisions WHERE id = ?",
-        "UPDATE divisions SET calendar_channel_id = ? WHERE id = ?",
+        division_store.set_calendar_channel,
     ),
 }
 
@@ -133,7 +133,7 @@ def _division_channel(
         division = f"division: {payload['division_name']}"
         if old_value == value:
             return Saved(changed=False, details=(division, channel))
-        await db.execute(write, (value, division_id))
+        await write(db, division_id, value)
         return Saved(
             changed=True,
             audits=(

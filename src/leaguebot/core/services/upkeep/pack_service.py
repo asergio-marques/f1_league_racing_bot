@@ -75,7 +75,7 @@ from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
-from leaguebot.core.stores import league_store, season_store
+from leaguebot.core.stores import division_store, league_store, season_store
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 
@@ -292,9 +292,7 @@ async def pack(
             await league_store.clear_hub(db)
 
             # The message ids the bot keeps to edit its own posts.
-            await db.execute(
-                "UPDATE divisions SET lineup_message_id = NULL, calendar_message_ids = NULL"
-            )
+            await division_store.forget_posts(db)
 
             await league_store.release_claim(db)
 
