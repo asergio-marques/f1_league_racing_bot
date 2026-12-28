@@ -11,8 +11,9 @@ audit entry and its log line are one save, stamped by the queue's clock.
 **The refusals are the check, in the command's order and words,** made at the ask and again as the
 change starts: the module on; for the three timings, no season's placements confirmed; the value
 in range; the configuration there; then the rules that compare a setting with another. Those are
-the timing invariant (`validate_timing_invariant`: the first notice before the last, the last
-before the deadline) and the exclusion of auto-sack and auto-reserve; and last, for auto-reserve
+the timing invariant (`validate_timing_invariant`: the call before the last notice, the last notice
+before the deadline, and the call before the deadline where the last notice is off) and
+the exclusion of auto-sack and auto-reserve; and last, for auto-reserve
 alone, that the Reserve team holds a role, since a league without reserves has nowhere to move a
 driver (switching it off is always allowed). They are judged here, by the service that writes the
 settings, and not in the command alone: a change ahead on the queue may have moved the other

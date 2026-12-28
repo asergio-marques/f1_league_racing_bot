@@ -137,13 +137,37 @@ class TestTimingInvariantNoticeTooSmall:
 
 
 class TestTimingInvariantLastZeroSentinelValid:
-    async def test_timing_invariant_last_zero_sentinel_valid(self):
+    @pytest.mark.parametrize("deadline", [2, 119])
+    async def test_timing_invariant_last_zero_sentinel_valid(self, deadline):
+        """With the last notice off and the call 5 days (120 hours) before the race, a deadline
+        after the call is accepted, up to the hour next to it."""
         from leaguebot.attendance.services.check_in.attendance_config_service import (
             validate_timing_invariant,
         )
-        # last_notice_hours=0 is sentinel (no last-notice ping); deadline check skipped
-        result = validate_timing_invariant(5, 0, 2)
+        result = validate_timing_invariant(5, 0, deadline)
         assert result is None
+
+
+class TestTimingInvariantLastZeroCallNotBeforeDeadlineRejected:
+    @pytest.mark.parametrize(
+        "notice_days, deadline, refusal",
+        [
+            (5, 200, "The check-in call (120 hours before the race) must come before "
+                     "the deadline (200 hours before the race)."),
+            (1, 24, "The check-in call (24 hours before the race) must come before "
+                    "the deadline (24 hours before the race)."),
+        ],
+        ids=["deadline-200-before-call-120", "deadline-24-equals-call-24"],
+    )
+    async def test_with_the_last_notice_off_a_call_not_before_the_deadline_is_rejected(
+        self, notice_days, deadline, refusal
+    ):
+        """With the last notice off (0), the call must still fall strictly before the deadline
+        [ATT-SET-020]: a deadline earlier than the call, or at the same moment, is rejected."""
+        from leaguebot.attendance.services.check_in.attendance_config_service import (
+            validate_timing_invariant,
+        )
+        assert validate_timing_invariant(notice_days, 0, deadline) == refusal
 
 
 class TestTimingInvariantLastNotAboveDeadlineRejected:

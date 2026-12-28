@@ -52,16 +52,23 @@ def validate_timing_invariant(
     Each setting is named in words, with its hours before the race [ATT-SET-019].
 
     Invariants:
-    - notice_days * 24 > last_notice_hours  (always)
-    - last_notice_hours > deadline_hours    (only when last_notice_hours > 0;
-                                             0 is the sentinel meaning "no last notice")
+    - notice_days * 24 > last_notice_hours > deadline_hours
+    - notice_days * 24 > deadline_hours, where last_notice_hours is 0, the sentinel meaning
+      "no last notice" [ATT-SET-020]
     """
+    if last_notice_hours == 0:
+        if notice_days * 24 <= deadline_hours:
+            return (
+                f"The check-in call ({hours_before(notice_days * 24)} the race) must come before "
+                f"the deadline ({hours_before(deadline_hours)} the race)."
+            )
+        return None
     if notice_days * 24 <= last_notice_hours:
         return (
             f"The check-in call ({hours_before(notice_days * 24)} the race) must come before "
             f"the last notice ({hours_before(last_notice_hours)} the race)."
         )
-    if last_notice_hours > 0 and last_notice_hours <= deadline_hours:
+    if last_notice_hours <= deadline_hours:
         return (
             f"The last notice ({hours_before(last_notice_hours)} the race) must come before "
             f"the deadline ({hours_before(deadline_hours)} the race)."

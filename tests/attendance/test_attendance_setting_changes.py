@@ -440,6 +440,15 @@ REFUSALS = [
     ("rsvp-deadline", 30, {}, None,
      "The last notice (24 hours before the race) must come before "
      "the deadline (30 hours before the race)."),
+    ("rsvp-deadline", 200, {"rsvp_last_notice_hours": 0}, None,
+     "The check-in call (120 hours before the race) must come before "
+     "the deadline (200 hours before the race)."),
+    ("rsvp-notice", 1, {"rsvp_last_notice_hours": 0, "rsvp_deadline_hours": 30}, None,
+     "The check-in call (24 hours before the race) must come before "
+     "the deadline (30 hours before the race)."),
+    ("rsvp-last-notice", 0, {"rsvp_deadline_hours": 200}, None,
+     "The check-in call (120 hours before the race) must come before "
+     "the deadline (200 hours before the race)."),
     ("autosack", 8, {"autoreserve_threshold": 5}, None,
      "Cannot set auto-sack while auto-reserve is active."),
     ("autoreserve", 5, {"autosack_threshold": 8}, None,
