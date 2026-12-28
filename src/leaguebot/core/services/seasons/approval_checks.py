@@ -456,9 +456,9 @@ async def team_name_problems(team_service: TeamService, season_id: int | None) -
     names a team.
 
     **Not gated on the image module.** The normalised shorthand is the filename under
-    which every graphic that draws a badge seeks that team's image, and Principle IX
-    governs both names as a structural invariant of teams rather than as an image-module
-    concern.
+    which every graphic that draws a badge seeks that team's image, and
+    both names are held to their rules as an invariant of teams rather than as an image-module
+    concern [COR-CFG-012, COR-TEA-021].
 
     Only a season in SETUP reaches here, so an already-approved season is never
     re-validated.

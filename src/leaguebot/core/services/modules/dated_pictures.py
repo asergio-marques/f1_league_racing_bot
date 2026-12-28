@@ -9,11 +9,12 @@ they own (`calendar_restyled` is core's: the calendars of the divisions still ra
 
 **The redraw is a change of its own, asked after the setting is saved** (`redraw_after`), not a step
 of the setting: a setting never holds up the queue, and a calendar the server refuses must stop the
-league's lane for a Retry or a Discard as every calendar post does (Constitution XIV.8). The setting
-saves and replies as it always has, the reply saying the calendars are being posted again where
-they are, and the change this module defines (`dated_pictures_change`) carries the jobs, on the
-league's lane, as the bot's. **A fault in finding the jobs leaves the setting saved:** the step ends the setting's part,
-the reply says the pictures were not posted again and what puts it right, and no change is asked.
+league's lane for a Retry or a Discard as every calendar post does [COR-CAL-022, COR-CAL-023]. The
+setting saves and replies as it always has, the reply saying the calendars are being posted again
+where they are, and the change this module defines (`dated_pictures_change`) carries the jobs, on
+the league's lane, as the bot's. **A fault in finding the jobs leaves the setting saved:** the step
+ends the setting's part, the reply says the pictures were not posted again and what puts it right,
+and no change is asked.
 
 **Repeatable, never turned away as a repeat:** each ask carries the jobs found as it was made, so
 two restyles in a row post twice, the second reading what the first left.

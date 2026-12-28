@@ -29,11 +29,11 @@ notices" are gathered the same way: from the calendar's repost and from every jo
 `picture_target`.
 
 **A round whose submission stands open is cancelled only while it has accepted nothing**
-(Constitution XII): any `session_results` row, of either status, is data the cancellation would
-lose, and refuses it, at ask, as it runs and in the save as a backstop (`unarm` lies between the
-check and the save). With nothing accepted, the save closes the submission, and deleting its channel
-is results' own `delete_channel` job, the first after the save, because the channel is where a
-manager pastes.
+[COR-CAN-003, RES-SUB-047]: any `session_results` row, of either status, is data the cancellation
+would lose, and refuses it, at ask, as it runs and in the save as a backstop (`unarm` lies between
+the check and the save). With nothing accepted, the save closes the submission, and deleting its
+channel is results' own `delete_channel` job, the first after the save, because the channel is where
+a manager pastes.
 
 **The timed work is removed first, then everything the cancellation writes is one save** (`apply`)
 [ARC-CHG-008]: the round recorded cancelled with the status it was cancelled from, its division
@@ -527,8 +527,8 @@ def _image_notices(ctx: OutcomeContext) -> str:
     `picture_target`, read without naming the module or the job), each linked to the log message
     holding its notices, in the order of the jobs, with the blank line that parts it from the
     reply; "" where none was drawn with a notice. The notices are a line of the posting job's
-    own, in the log channel, so the reply carries them without logging them again (Constitution
-    XIV.4)."""
+    own, in the log channel, so the reply carries them without logging them again
+    [IMG-PST-021, IMG-PST-025, IMG-PST-026]."""
     drawn = drawn_notices_in([
         view for view in ctx.steps
         if view.name == POST_CALENDAR or "picture_target" in view.payload
@@ -1161,7 +1161,7 @@ def division_cancel_change(
     The payload is ``{"division_id", "division_name", "season_number"}``. It is the round's
     cancellation over a whole division: the same jobs, with the timed work of every round
     removed first. A round whose results submission stands open is cancelled with the rest only
-    while that submission has accepted nothing (Constitution XII): any round of the division whose
+    while that submission has accepted nothing: any round of the division whose
     open submission has accepted a session refuses the whole cancellation, at ask, as it runs and in
     the save as a backstop, naming the lowest-numbered such round. In the save the empty submissions
     of the rounds called off are closed, and the deletion of each channel is a job, in round order,
@@ -1456,7 +1456,7 @@ def season_cancel_change(
         if held is not None:
             return Verdict.refuse(held)
 
-        # **Not while a submission holds accepted results** (Constitution XII): a session accepted,
+        # **Not while a submission holds accepted results**: a session accepted,
         # or entered as not held, is data the cancellation would lose, and a round in its review
         # counts.
         standing: list[CancellationRound] = []
@@ -1636,7 +1636,7 @@ def season_cancel_change(
         await drivers_returned.call(db, driver_pass.drivers)
         if test_mode:
             await switch_test_mode_off_on(db)
-        # The season's row is the last thing written (Constitution, the Season Archive). The
+        # The season's row is the last thing written [COR-END-053]. The
         # saved test-mode state is kept: a season cancelled is one abandoned.
         await cancel_season_on(db, season_id)
 

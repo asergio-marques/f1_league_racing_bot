@@ -363,7 +363,7 @@ class DivisionCog(commands.Cog):
         the queue's (`calendar_post_service.calendar_sync_change`), acknowledged and the
         acknowledgement updated with the outcome, the old calendar deleted by a job after the
         new one stands. A **commanded** posting, so a fatal render rejects the change and posts
-        nothing rather than quietly substituting text (Constitution XIV.7): the person at the
+        nothing rather than quietly substituting text [COR-CAL-017, IMG-PST-008]: the person at the
         keyboard is the one able to fix the template, and the outcome says that nothing was
         deleted and the previous calendar still stands.
 

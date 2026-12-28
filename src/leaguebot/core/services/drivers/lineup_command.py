@@ -4,12 +4,12 @@ The command's output is **not** the lineup of record [COR-LIN-018]: nothing is w
 `lineup_message_id` and the lineup channel is untouched, so this draws through the image module's
 `draw_lineup_for_command` and posts nothing. **A division that cannot be drawn refuses the whole
 command rather than falling back to text**: the caller is the one person able to fix the template,
-and text in its place would hide a broken template from them (Constitution XIV.7). The drawing has
-already reported each division's notices to the log channel, opening with the member and the
+and text in its place would hide a broken template from them [COR-LIN-021, IMG-PST-008]. The drawing
+has already reported each division's notices to the log channel, opening with the member and the
 command it is handed and headed with the division, so nothing here reports them a second time;
 what is kept here is each division's notices with the link to that message, labelled as the log
-line names the picture, for the command to tell the manager alone (Constitution XIV.4: no notice
-in a channel the drivers read).
+line names the picture, for the command to tell the manager alone ([COR-LIN-020, IMG-PST-021]: no
+notice in a channel the drivers read).
 
 The cog chooses the replies and their visibility; the rules are here, so they can be tested with
 no interaction involved [ARC-LAY-023].

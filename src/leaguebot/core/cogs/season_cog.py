@@ -223,7 +223,7 @@ class SeasonCog(commands.Cog):
     ) -> list[str]:
         """Compare the calendar template against the season's most demanding division.
 
-        A **warning**, never a refusal (Constitution XIV.9). Season review can only compare
+        A **warning**, never a refusal. Season review can only compare
         against the greatest round count any division holds; which division is actually
         drawn is decided later, and the same divergence is fatal at that moment. Reporting
         it here as a failure would refuse a season that may well draw perfectly.
@@ -252,7 +252,7 @@ class SeasonCog(commands.Cog):
         """Compare the attendance sheet, the standings and the check-in call against the
         season's most demanding data.
 
-        Warnings, never refusals (Constitution XIV.9): the sheet's rounds against the
+        Warnings, never refusals: the sheet's rounds against the
         division holding the most, the standings against the division seating the most
         drivers and the one fielding the most race teams, and the check-in call's sessions
         against the largest number any round of the season is run over. Which division and
@@ -260,7 +260,7 @@ class SeasonCog(commands.Cog):
         at that moment.
 
         The sheet's **rows** are not compared here. They are guarded at the command that would
-        overflow them — a driver assignment — which is the earlier moment XIV.12 requires, and
+        overflow them — a driver assignment — which is the earlier moment [COR-PLC-015], and
         where the change can still be left unapplied.
 
         One check, as `_calendar_capacity_warning` is: a fault in the season's own counts or
@@ -313,7 +313,7 @@ class SeasonCog(commands.Cog):
         *drivers* is the division seating the most, *teams* the one fielding the most race
         teams, and *longest* the one holding the most rounds — each `Held`, from
         `SeasonService.capacity_counts`. The drivers **row** ceiling is also guarded at a
-        driver assignment, which is the earlier moment XIV.12 asks for. This is the
+        driver assignment, which is the earlier moment [COR-PLC-015]. This is the
         season-wide view of the same rule, and the only place the constructors ceiling can
         be caught at all: seating a driver adds no team.
         """

@@ -25,7 +25,7 @@ RESERVE_NAME = "Reserve"
 
 #: The normalised form the Reserve team owns. No configurable team may claim it: the
 #: reserve is a singleton whose name is reserved, and a team normalising to the same word
-#: would seek the same badge file (Constitution IX, XIV.11).
+#: would seek the same badge file [COR-TEA-021].
 _RESERVE_KEY = "reserve"
 
 #: The longest a team's shorthand may be. A shorthand is a short alias typed wherever a team is
@@ -135,9 +135,9 @@ def validate_team_name(
        is another name.
 
     The normalised shorthand is the filename under which every graphic that draws a team
-    badge seeks that team's image (Constitution XIV.13) — the lineup, both results graphics,
+    badge seeks that team's image [IMG-ART-005, COR-TEA-021] — the lineup, both results graphics,
     both standings graphics, the attendance sheet and the verdict. Constraining the datum is
-    the business of the module that owns it (Principle IX); discovering the collision at
+    the business of the module that owns it [COR-TEA-021]; discovering the collision at
     render time is not. These rules bind **whether or not the image module is enabled**: a name
     is cheapest to constrain at the one moment it is set, and a league enabling the module later
     would otherwise hold names it could not correct without losing that team's history.
@@ -420,7 +420,7 @@ class TeamService:
         self._db_path = db_path
 
     # ------------------------------------------------------------------
-    # Normalised-key lookups, for team-name validation (Principle IX)
+    # Normalised-key lookups, for team-name validation [COR-TEA-021, COR-TEA-023]
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -504,8 +504,8 @@ class TeamService:
         if await existing.fetchone():
             raise Refused(f'A default team named "{name}" already exists.')
 
-        # The normalised name must serve as a lineup template's field identifier
-        # (Principle IX). Scope: the server's own team list.
+        # The normalised name must serve as the name of the team's artwork file
+        # [COR-TEA-021, COR-TEA-023]. Scope: the server's own team list.
         full_names = await self._server_full_names(db)
         problem = validate_team_name(
             name, await self._server_keys(db, exclude=name), full_names
@@ -915,11 +915,11 @@ class TeamService:
         """Return team instances with their seats for a division, in `team_order_key`'s order:
         alphabetically by full name ignoring case, the reserve team last.
 
-        A lineup graphic addresses a team by the ordinal of its position in this list (XIV.11),
-        and the lineup posting path and the ``/images test`` preview path read the same order, so
-        the ordinal a team occupies on the graphic is its position in the text beside it
-        [IMG-LIN-008]. The server's list, which a division's teams are copied from, takes the same
-        order and cannot change while a season has divisions, so no lineup already drawn moves.
+        A lineup graphic addresses a team by the ordinal of its position in this list [IMG-LIN-008,
+        COR-TEA-006], and the lineup posting path and the ``/images test`` preview path read the
+        same order, so the ordinal a team occupies on the graphic is its position in the text beside
+        it [IMG-LIN-008]. The server's list, which a division's teams are copied from, takes the
+        same order and cannot change while a season has divisions, so no lineup already drawn moves.
         """
         async with get_connection(self._db_path) as db:
             return await self.division_teams_on(db, division_id, committed_only=committed_only)

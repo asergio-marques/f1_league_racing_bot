@@ -1,5 +1,5 @@
 """TemplateCapacityService — whether the image templates could draw a placement's driver
-(Constitution XIV.12).
+[COR-PLC-014, COR-PLC-015].
 
 The four capacity guards a placement is held to: the reserve block, the attendance sheet's rows,
 the driver standings' rows and whatever an image type declares in code. Each counts the seats the
@@ -169,7 +169,7 @@ class TemplateCapacityService:
         """Refuse a reserve placement that would outgrow the lineup template [COR-PLC-015].
 
         The reserve block is the one lineup collection whose slots the template fixes, so
-        it is the one to which overflow applies. XIV.12 requires overflow to be rejected
+        it is the one to which overflow applies. Overflow is rejected
         at the earliest moment it can be detected, with the change unapplied — which is
         this command, not the render.
 
@@ -200,9 +200,9 @@ class TemplateCapacityService:
 
         The sheet draws every driver of the division, and its rows are counted from the file
         rather than declared as a number — so this reads the configured template exactly as
-        the reserve guard does, and for the same reason: XIV.12 rejects overflow at the
-        earliest moment it can be detected, with the change unapplied. That moment is this
-        command. Discovering it at a posting means the league has already lost its sheet.
+        the reserve guard does, and for the same reason: overflow is rejected at the
+        earliest moment it can be detected, with the change unapplied [COR-PLC-015]. That moment is
+        this command. Discovering it at a posting means the league has already lost its sheet.
 
         **It counts reserves, and that is deliberate — do not make it match the standings
         guard.** The two look alike and measure different things. A reserve holds no row in a
@@ -233,8 +233,9 @@ class TemplateCapacityService:
 
         The standings draw every driver of the division's classification, and their rows are
         counted from the file rather than declared as a number — so this reads the configured
-        template exactly as the reserve and sheet guards do, and for the same reason: XIV.12
-        rejects overflow at the earliest moment it can be detected, with the change unapplied.
+        template exactly as the reserve and sheet guards do, and for the same reason:
+        overflow is rejected at the earliest moment it can be detected, with the change unapplied
+        [COR-PLC-015].
 
         **A reserve is not an entry of a classification.** They stand in for an absent driver
         and add no car to the grid, and ``standings_service`` filters ``ti.is_reserve = 0`` out

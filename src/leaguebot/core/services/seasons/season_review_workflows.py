@@ -749,7 +749,7 @@ async def approve_season(
     # ── Gate 3a: team names can address a lineup template ─────────────────
     #
     # Not gated on the image module: a team name is a structural invariant of teams
-    # (Principle IX), constrained at the one moment it is set so that a league
+    # [COR-TEA-021], constrained at the one moment it is set so that a league
     # enabling the module later is not left with names it cannot correct.
     name_problems = await approval_checks.team_name_problems(team_service, season.id)
     if name_problems:
@@ -767,7 +767,7 @@ async def approve_season(
     # ── Gate 4a: the lineup template against this season ──────────────────
     #
     # Season review holds the data that will actually be drawn, so a divergence here
-    # refuses rather than warns (Constitution XIV.9). A warning would let a league
+    # refuses rather than warns. A warning would let a league
     # approve a season every lineup of which then falls back to text.
     lineup_problems = await approval_checks.lineup_problems(
         season.id,

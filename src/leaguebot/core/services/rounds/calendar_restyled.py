@@ -7,11 +7,11 @@ season that is still racing and whose calendar is posted. A division cancelled o
 calendar in the style it was posted in until `/division calendar-sync` posts it again.
 
 **A restyle redraws only what draws a date, so only where the output is on.** A calendar posted as
-text carries Discord timestamps, which every reader sees in their own zone (Constitution XIV.15), so
-a restyle gives it nothing new and is not posted again where the calendar output is off
-(`ImageDrawing.calendar_wanted`). **A switch of the output is the opposite:** the calendars already
-up are posted again in the form the switch gives them, a picture where it is now on and text where it
-is now off, whatever the zone and the formats.
+text carries Discord timestamps, which every reader sees in their own zone [COR-CAL-002,
+IMG-SHW-018], so a restyle gives it nothing new and is not posted again where the calendar output is
+off (`ImageDrawing.calendar_wanted`). **A switch of the output is the opposite:** the calendars
+already up are posted again in the form the switch gives them, a picture where it is now on and text
+where it is now off, whatever the zone and the formats.
 
 Each job is the one a division's approval plans and carries `only_if_posted`: it posts again only a
 calendar still standing as it runs, and it is not a commanded posting, so a picture that cannot be
