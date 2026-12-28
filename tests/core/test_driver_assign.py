@@ -837,9 +837,6 @@ async def test_a_driver_who_left_the_server_before_the_assignment_runs_is_given_
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: an assignment's reply does not say that the driver has left"
-)
 async def test_a_driver_who_leaves_after_the_assignment_is_judged_is_seated_and_said_to_have_left(
     tmp_path,
 ):

@@ -830,7 +830,6 @@ async def test_a_driver_sack_asked_again_while_it_waits_is_refused_as_a_repeat(t
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: a sack's reply does not say that the driver has left")
 async def test_a_driver_who_left_the_server_before_the_sack_runs_is_still_sacked(tmp_path):
     """Refusing would leave a departed driver holding a seat nobody could free. The season is
     ongoing; Liam sits at Echo in Pro, holding Pro's role, Echo's and the driver role. The

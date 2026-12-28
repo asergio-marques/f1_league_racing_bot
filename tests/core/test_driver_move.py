@@ -794,7 +794,6 @@ async def test_a_driver_who_left_the_server_before_the_move_runs_is_not_moved(tm
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: a move's reply does not say that the driver has left")
 async def test_a_driver_who_leaves_after_the_move_is_judged_is_moved_and_said_to_have_left(
     tmp_path,
 ):
