@@ -34,7 +34,7 @@ every aspect starts off, which holds only then; a later one says the configurati
 left, since an aspect left on is still on and still posts.
 
 **The switch-off is one save: the flag and the audit entry.** It deletes nothing and resets no
-toggle, as Principle X rule 6 asks of every module: a disabled module keeps its configuration
+toggle, as [COR-MOD-012] asks of every module: a disabled module keeps its configuration
 [IMG-MOD-041]. No image config value names a Discord channel, role or message, so nothing the module
 keeps is checked against the server; the channels its outputs post to are core's and other
 modules', judged by the switch-on as above. The daily portrait job that `pfp_daily` arms is
@@ -229,7 +229,7 @@ def module_on_images(
 def module_off_images(*, modules: "ModuleService", scheduler: "SchedulerService") -> Setting:
     """`module.off:images`: the flag lowered and the audit entry written, in one save, and the
     daily portrait job removed after it where the configuration has one. Nothing is deleted
-    (Principle X rule 6: a disabled module keeps its configuration).
+    ([COR-MOD-012]: a disabled module keeps its configuration).
 
     **The check reads Pending completion again as the change starts,** as `results_off_change`'s
     already does: asked before the season reaches it, and run once a change waiting ahead of it

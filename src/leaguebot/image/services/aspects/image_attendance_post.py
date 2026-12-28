@@ -2,7 +2,7 @@
 
 **This module renders and never posts.** ``attendance_sheet.post_attendance_sheet`` owns the
 posting — one send site, the replacement produced and posted before the message it replaces
-is deleted (Constitution XIV.8; the deletion is the change queue's job after the post) — and this
+is deleted ([COR-QUE-079]; the deletion is the change queue's job after the post) — and this
 hands it a file to attach. That is the
 author's ruling of 2026-08-13 made structural: *the image path inherits the ordering* rather
 than carrying a second implementation of it beside the textual one, which would drift, and
@@ -13,7 +13,7 @@ file, and the same send site posts the textual sheet it would have posted anyway
 reported, its notices and the fault of a picture that was due and not drawn, comes back as lines
 for the job that posts the sheet to write, headed by the toggle's name.
 
-**The sheet never gates a sanction** (XIV.7). Nothing in this module is reached before
+**The sheet never gates a sanction** [IMG-PST-011]. Nothing in this module is reached before
 `owed_sanctions` and `apply_sanction_on` have saved the sanctions; the graphic is downstream of every state change it depicts and
 is never a precondition of one.
 """

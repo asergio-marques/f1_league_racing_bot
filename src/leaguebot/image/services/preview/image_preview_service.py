@@ -78,7 +78,7 @@ REASON_MISSING_INPUT = "missing_input"
 #:
 #: These kinds draw a team or a driver and no seat exists to fabricate a driver into, which
 #: is the whole of the reason. It is **not** that a lineup template names its fields after
-#: real teams: that was true until v6.0.0 and is not why the refusal stands.
+#: real teams: that was once true and is not why the refusal stands.
 REASON_NO_SERVER_TEAMS = "no_server_teams"
 
 

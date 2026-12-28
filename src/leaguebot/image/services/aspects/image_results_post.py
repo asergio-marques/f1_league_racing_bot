@@ -9,7 +9,7 @@ raised for the job to say why the text stands.
 
 **The textual path is not reformed by this module.** Where the picture is not drawn, the caller's
 existing body runs untouched. The graphic is an alternative output beside the text,
-never a replacement for it (Constitution XIV.7).
+never a replacement for it [IMG-MOD-009, IMG-PST-007].
 
 The readers of a team's name and shorthand here are the ones the verdict and standings pictures
 share; the results' own are composed by the results module.

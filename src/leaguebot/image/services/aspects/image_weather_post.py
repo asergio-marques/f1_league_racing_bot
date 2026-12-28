@@ -3,7 +3,7 @@
 **This module renders and never posts.** The three phase services and the mystery notice
 service own the posting lifecycle — the chain in which each phase's posting deletes its
 predecessor's message, and the produce-before-destroy ordering that chain must observe
-(Constitution XIV.8) — and this hands them a file to attach.
+[COR-QUE-079, ARC-CHG-020] — and this hands them a file to attach.
 
 That is deliberate, as it is for the attendance sheet: the image path *inherits* the ordering
 rather than carrying a second implementation of it beside the textual one. Two orderings in one
@@ -15,7 +15,7 @@ send site posts the textual forecast it would have posted anyway. What it hands 
 file is the lines saying why a picture that was due was not drawn, which the post job writes to
 the log channel with its own save: this module posts nowhere, the log channel included.
 
-**The graphic gates nothing** (XIV.7). Nothing in this module is reached until the phase has
+**The graphic gates nothing** [IMG-PST-011]. Nothing in this module is reached until the phase has
 computed its draw, persisted its result and written its calculation log. The picture is
 downstream of every state change it depicts and is never a precondition of one.
 """

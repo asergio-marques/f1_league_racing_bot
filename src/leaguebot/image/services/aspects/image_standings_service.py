@@ -2,16 +2,16 @@
 
 Two templates draw one aspect: the driver championship and the constructor championship. They
 share every field but the columns of their rows, and each is its own catalogue entry
-(Constitution XIV.10).
+(`docs/design/image_module.md`, "The template model").
 
 **What this module does not do.** It resolves nothing and composes nothing: the classification,
 its season grid and its movements are composed by the results module, which owns them
 (``standings_drawing_composer``), into the plain :class:`StandingsDrawing` image declares, and
 arrive here finished. It performs no arithmetic over points or positions: the gap to the leader,
 the previous position and the position change are derived in
-``leaguebot.results.services.standings.standings_service.derive_movement``, XIV.7 as amended at
-v4.5.0 admitting them as a derived *presentation* on the condition that the derivation lives with
-the data. A subtraction appearing in this file would break that contract silently.
+``leaguebot.results.services.standings.standings_service.derive_movement``, the
+derivation living with the data (`docs/design/image_module.md`, "Image is asked only to draw"). A
+subtraction appearing in this file would break that contract silently.
 
 The fields the templates may hold are those of [IMG-STA-003], and of [IMG-STA-004] for the drivers'
 and [IMG-STA-005] for the constructors'.
@@ -78,8 +78,8 @@ def _round_ids(declared, ordinal: int) -> list[str]:
     a driver's row, and as ``row_<x>_round_<z>_driver_<w>_*`` on a constructor's car — the
     substring match reaches all three without distinguishing them, since a car id is simply
     a longer ``row_``-prefixed id carrying the same round marker. One capacity decision
-    removes them all (XIV.12) — containment cannot carry the cells, a cell belonging to its
-    row and its round both while a node of an SVG file has one parent (XIV.2).
+    removes them all [IMG-STA-049] — containment cannot carry the cells, a cell belonging to its
+    row and its round both while a node of an SVG file has one parent [IMG-TPL-035].
     """
     round_stem = f"{_ROUND_PREFIX}_{ordinal}"
     ids = {
@@ -270,7 +270,7 @@ def build_fill_spec(
 
     # Rounds of the division in excess of those the template declares are fatal, naming them
     # [IMG-STA-047]. A template declaring **no** round at all is not overflowing: the grid is an
-    # optional unit and such a template draws the classification alone (XIV.3).
+    # optional unit and such a template draws the classification alone [IMG-STA-006].
     if round_capacity and len(drawing.rounds) > round_capacity:
         dropped = ", ".join(heading.number for heading in drawing.rounds[round_capacity:])
         raise StandingsDataError(
@@ -294,7 +294,7 @@ def build_fill_spec(
 
         Every emptying here is of a value the data **determined** to be nothing — the gap of
         the first-placed entry, the previous position of an entry the reference round does
-        not hold — so it is quiet and offends no mandatory field (XIV.3).
+        not hold — so it is quiet and offends no mandatory field [IMG-TPL-027].
         """
         if field_id not in declared:
             return
@@ -325,7 +325,7 @@ def build_fill_spec(
     # run and the final one is about the season rather than about the last round, so a
     # grand prix under `Opening Classification` would simply be untrue. Emptied *quietly*:
     # its absence is what the occasion determined, not a template shortcoming worth a
-    # notice on every posting (XIV.3, XIV.4's configured absence).
+    # notice on every posting [IMG-ART-036, IMG-SET-060].
     if drawing.names_a_race:
         put_optional("race_name", drawing.race_name)
     else:
@@ -335,7 +335,7 @@ def build_fill_spec(
         stem = f"{_ROW_PREFIX}_{entry.ordinal}"
         # The **recorded** position, not the ordinal — see StandingsEntry.position. The two
         # part company exactly when a reserve who raced is filtered out of the drawing, and
-        # the textual standings print the recorded one (XIV.7).
+        # the textual standings print the recorded one [IMG-SHW-002].
         put(f"{stem}_position", entry.position)
         put(f"{stem}_team_name", entry.team_name)
         put(f"{stem}_points", entry.points)
@@ -344,8 +344,8 @@ def build_fill_spec(
 
         if f"{stem}_team_image" in declared:
             # An unseated row asks for no team at all: the catalogue answers an absent datum
-            # with the team folder's fallback and no notice (XIV.13), where a search for a
-            # file named after the word would report one missing.
+            # with the team folder's fallback and no notice [IMG-ART-016, IMG-STA-014], where a
+            # search for a file named after the word would report one missing.
             image_data[f"{stem}_team_image"] = (
                 "team",
                 (entry.team_key or entry.team_name) if entry.seated else "",
@@ -354,7 +354,7 @@ def build_fill_spec(
         # The flag, in its three states. A nationality the league collects but this driver
         # did not state is an ordinary emptied optional and reports as one; a league that
         # switched collection off at its source has configured a graphic with no flags at
-        # all, and that is a legitimate outcome raising nothing (XIV.4).
+        # all, and that is a legitimate outcome raising nothing [IMG-ART-036, IMG-SET-060].
         flag_id = f"{stem}_driver_flag"
         if drawing.is_drivers and flag_id in declared:
             # The switch is read **first**. A driver who stated a nationality before the
@@ -397,7 +397,7 @@ def build_fill_spec(
 
     # The round headings actually drawn — a column heading, so it draws the round's
     # **country flag** and never a circuit map: no circuit outline survives this size
-    # (Constitution XIV.13). The league's nationality-collection switch does not reach
+    # [IMG-ART-038, IMG-STA-022]. The league's nationality-collection switch does not reach
     # it — it stands for the round, not for a driver.
     for heading in drawn_rounds:
         stem = f"{_ROUND_PREFIX}_{heading.ordinal}"
@@ -417,7 +417,7 @@ def build_fill_spec(
 
     # Rounds of the division's calendar beyond those the template declares are trimmed
     # silently, taking the heading and every row's cells of that round with them — one
-    # capacity decision reaching every family the round governs (XIV.12).
+    # capacity decision reaching every family the round governs [IMG-STA-049].
     for ordinal in range(len(drawn_rounds) + 1, round_capacity + 1):
         group_id = f"{_ROUND_PREFIX}_{ordinal}_group"
         bearing = _round_ids(declared, ordinal)
@@ -434,7 +434,7 @@ def build_fill_spec(
 
     # Rows the template declares beyond the classification's entries. Each leaves by its
     # group, which this type makes mandatory, and every field it takes with it is off the
-    # canvas and therefore not unresolved (XIV.3). No error is reported.
+    # canvas and therefore not unresolved [IMG-TPL-033, IMG-TPL-042]. No error is reported.
     for ordinal in range(len(drawn) + 1, capacity + 1):
         group_id = f"{_ROW_PREFIX}_{ordinal}_group"
         off_canvas.update(_row_fields_declared(declared, ordinal))
@@ -460,7 +460,7 @@ def build_fill_spec(
         image_data=image_data,
         catalogue=catalogue,
         # Shorten the canvas to the rows this division actually fills, carrying the
-        # caption band beneath them up with it (XIV.2, v7.1.0). A template declaring no
+        # caption band beneath them up with it [IMG-TPL-053 to 055, 059]. A template declaring no
         # crop point is drawn at its full height, exactly as before.
         **row_crop_fields(declared, drawn=len(drawn), capacity=capacity),
         # Narrow the canvas to the rounds this division actually runs, carrying the
@@ -583,11 +583,11 @@ def _project_movement(
 ) -> None:
     """The three derived columns, and what happens when there is no record.
 
-    A **block group** (XIV.2) wraps the number and the marker, which stand or fall together.
+    A **block group** [IMG-TPL-035] wraps the number and the marker, which stand or fall together.
     Where the record is absent the group leaves whole; where the template declares none, the
     number is emptied and the marker removed one by one. The previous position is emptied in
     either case. None of it raises a notice: these are values the data determined to be
-    absent, not values that could not be determined (XIV.3, XIV.4).
+    absent, not values that could not be determined [IMG-TPL-027, IMG-STA-018].
     """
     group_id = f"{stem}_position_change_group"
     number_id = f"{stem}_position_change"

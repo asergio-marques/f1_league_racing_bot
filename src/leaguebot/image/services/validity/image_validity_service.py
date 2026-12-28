@@ -1,4 +1,4 @@
-"""ImageValidityService — layered template validity (Constitution Principle XIV.9).
+"""ImageValidityService — layered template validity [IMG-TPL-004, IMG-TPL-015].
 
 What makes a template valid is defined in layers, each applied to an image type as far as that
 type's field catalogue allows. This module is the surface the layers plug into.
@@ -133,7 +133,7 @@ class ResolutionLayer:
 
     Three checks, whose failures must be mutually distinguishable: the file resolves
     inside the configured directory, it parses as well-formed SVG, and its root declares
-    a canvas (Constitution XIV.1).
+    a canvas [IMG-TPL-007].
     """
 
     number = LAYER_RESOLUTION
@@ -165,7 +165,7 @@ class ResolutionLayer:
 
 #: The only two image types that may declare a field of the ``track`` class — the two on
 #: which the round is the graphic's subject and a circuit outline has room to read
-#: (Constitution XIV.13). Everywhere else a round is a column heading and draws its flag.
+#: [IMG-ART-038, IMG-TPL-011]. Everywhere else a round is a column heading and draws its flag.
 MAP_BEARING_TEMPLATES = frozenset({"calendar_template", "rsvp_template"})
 
 
@@ -219,7 +219,7 @@ def _class_slots(root, template_key: str) -> dict[str, list[tuple[str, float, bo
 
 
 def stretch_faults_of(root, template_key: str) -> list[str]:
-    """Every slot declaring it stretches whose class is not allowed to (XIV.6).
+    """Every slot declaring it stretches whose class is not allowed to [IMG-ART-022, IMG-ART-023].
 
     Only `marker` may: it draws the standings and attendance marks, which fill the room
     their cell gives them. Every other class is authored to a shape, and a slot saying
@@ -249,7 +249,8 @@ def stretch_faults_of(root, template_key: str) -> list[str]:
 
 
 def class_aspect_faults_of(root, template_key: str) -> list[str]:
-    """Every image slot whose shape disagrees with the others of its class (XIV.6).
+    """Every image slot whose shape disagrees with the others of its class [IMG-ART-019,
+    IMG-ART-020].
 
     One class carries one shape *on the template that draws it*, because a league authors
     one file per datum and the generator never pads: that one file is letterboxed wherever a
@@ -346,7 +347,8 @@ _MAP_FIELD_IDS = re.compile(r"^(track_image|round_\d+_image)$")
 
 
 def map_bearing_faults_of(root, template_key: str) -> list[str]:
-    """Every track-class field declared by a type that may not draw one (XIV.13)."""
+    """Every track-class field declared by a type that may not draw one [IMG-ART-038,
+    IMG-TPL-011]."""
     if template_key in MAP_BEARING_TEMPLATES:
         return []
 
@@ -581,13 +583,13 @@ class CatalogueLayer:
     """Layer 2 — the template carries every field its image type declares mandatory.
 
     ``applies_to`` returns **False** for an image type whose catalogue is empty, so the
-    layer is *skipped* rather than passed. That distinction is what satisfies Constitution
-    XIV.9's "no silent pass": ``evaluate_template`` records depth only for layers that
+    layer is *skipped* rather than passed. That distinction is what keeps a layer from
+    passing in silence [IMG-REP-034]: ``evaluate_template`` records depth only for layers that
     actually ran, so a type whose catalogue is empty still reports depth 1 and
     ``depth_summary`` keeps saying the catalogue check was not applied.
 
     Passing trivially instead would report depth 2 for a template nothing was checked
-    against — precisely the claim XIV.9.4 forbids.
+    against — precisely the claim [IMG-REP-034] forbids.
     """
 
     number = LAYER_CATALOGUE
@@ -616,7 +618,7 @@ class CatalogueLayer:
 
         index = FieldIndex(root)
 
-        # A **sibling's** field is the wrong file in this slot (XIV.3, v4.4.0). Where an
+        # A **sibling's** field is the wrong file in this slot [IMG-TPL-010]. Where an
         # aspect is drawn by more than one image type — qualifying and race results — a
         # template carrying the other's row field would draw one session's columns under
         # another's headings. Checked before the missing-field report, because that is the
@@ -630,7 +632,7 @@ class CatalogueLayer:
                 shown += f", and {len(foreign) - 8} more"
 
             # Name the file the manager has actually supplied. The sibling relation now spans
-            # a whole source module (XIV.3, v4.6.0), so a fixed phrase would tell an
+            # a whole source module [IMG-TPL-010], so a fixed phrase would tell an
             # attendance manager their sheet belongs to "the other kind of results template".
             from leaguebot.image.models.image_catalogues import sibling_owners
             from leaguebot.image.models.image_constants import TEMPLATE_LABELS
@@ -651,23 +653,23 @@ class CatalogueLayer:
                 f"This looks like the wrong file for this slot.",
             )
 
-        # A track-class field on a type that may not draw one (XIV.13). Checked
+        # A track-class field on a type that may not draw one [IMG-ART-038, IMG-TPL-011]. Checked
         # before the aspect, because a slot that should not exist at all is a more useful
         # thing to be told than that its shape is wrong.
         trespass = map_bearing_faults_of(root, ctx.template_key)
         if trespass:
             return LayerResult(False, "; ".join(trespass))
 
-        # A slot claiming to stretch whose class may not (XIV.6). Checked before the shapes
-        # are compared, and not merely for the better message: a stretching slot is passed
-        # over by the comparison, so a template whose portrait slots all stretch would agree
+        # A slot claiming to stretch whose class may not [IMG-ART-022, IMG-ART-023]. Checked before
+        # the shapes are compared, and not merely for the better message: a stretching slot is
+        # passed over by the comparison, so a template whose portrait slots all stretch would agree
         # with itself and pass. The declaration has to be the fault in its own right.
         stretching = stretch_faults_of(root, ctx.template_key)
         if stretching:
             return LayerResult(False, ASPECT_FAULT_PREFIX + "; ".join(stretching))
 
-        # Every slot of a class at the shape its siblings on this template use (XIV.6,
-        # relaxed 2026-09-01). Which shape is the league's to choose; that they agree is not.
+        # Every slot of a class at the shape its siblings on this template use
+        # [IMG-ART-019, IMG-ART-020]. Which shape is the league's to choose; that they agree is not.
         # One file is drawn into all of them and the generator never pads, so a slot out of
         # step letterboxes that file with no artwork able to correct it.
         faults = class_aspect_faults_of(root, ctx.template_key)
@@ -706,7 +708,7 @@ class BoundsLayer:
 
     A field is *bounded* where it declares a box: a ``shape-inside`` naming a rectangle, or a
     ``max-lines`` giving a budget in CSS. The defects that make one unlayable are read off the
-    **template alone** — no division, no round, no classification (Constitution XIV.5, v7.0.0):
+    **template alone** — no division, no round, no classification [IMG-TXT-021 to IMG-TXT-026]:
 
     * a ``max-lines`` that is not a positive whole number, which is no budget at all;
     * the ``shape-inside`` names a rectangle the template does not declare;
@@ -717,7 +719,7 @@ class BoundsLayer:
       ``max-lines``, since a declared budget stands in for the height that would otherwise fix
       it.
 
-    Being structural, each is complete at every one of XIV.9's three moments and refuses at
+    Being structural, each is complete at every one of the three validity moments and refuses at
     each with that moment's severity. The same defects are enforced again in the fill pipeline,
     which is where a template configured before this layer existed is still caught; this layer
     is what moves the telling forward to the moment the file is named.
@@ -1381,7 +1383,7 @@ class ImageValidityService:
 
     @staticmethod
     def depth_summary(reports: dict[str, ValidityReport]) -> str:
-        """State the depth templates were actually checked to (XIV.9, invariants 3 & 4).
+        """State the depth templates were actually checked to [IMG-REP-034].
 
         Read from the reports, not from the layer registry. A layer that is registered but
         skipped — Layer 2 against an image type whose catalogue is empty — has checked

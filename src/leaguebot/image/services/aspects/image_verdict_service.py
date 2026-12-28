@@ -2,7 +2,7 @@
 
 The seventh image type, and the module's simplest: one decision, upon one driver, at one
 round. It declares **no collection at all** — no ordinal, no capacity, no floor — which only
-the weather mystery notice had reached before it (Constitution XIV.10, v4.8.0).
+the weather mystery notice had reached before it [IMG-VER-004, IMG-WEA-008].
 
 One template serves the three kinds of verdict. A post-race penalty, an appeal and an
 attendance sanction the bot enforced itself differ in the value of three fields and in no
@@ -34,9 +34,9 @@ TEMPLATE_KEY = "verdicts_template"
 
 #: The stage each kind draws. Fixed text, and the graphic's own — the textual announcement
 #: carries no stage at all, the penalty and appeal messages being identical in wording. A
-#: graphic may name what kind of posting it is (XIV.7, v4.8.0): that is a self-description
-#: and not a datum about its subject, and a picture read away from the channel that carried
-#: it holds only what is drawn upon it.
+#: graphic may name what kind of posting it is [IMG-VER-007, IMG-VER-008]: that is a
+#: self-description and not a datum about its subject, and a picture read away from the channel that
+#: carried it holds only what is drawn upon it.
 STAGE_LABELS: dict[VerdictKind, str] = {
     VerdictKind.PENALTY: "Post-Race Penalty",
     VerdictKind.APPEAL: "Appeal",
@@ -62,7 +62,7 @@ def stage_label(kind: VerdictKind) -> str:
     return STAGE_LABELS[kind]
 
 
-# ── A mention standing inside a value (XIV.16, v4.8.0) ────────────────────
+# ── A mention standing inside a value [IMG-SHW-013] ───────────────────────
 
 #: A user mention, `<@123>` or `<@!123>`, optionally followed by the parenthesised name the
 #: textual announcement appends after it. The shared form (#362). A role mention addresses no
@@ -149,7 +149,8 @@ class VerdictDrawing:
     team_slug_source: str | None = None
 
     #: False where the league switched nationality collection off at its source. The
-    #: removal is then exactly what the league asked for and raises no notice (XIV.4).
+    #: removal is then exactly what the league asked for and raises no notice [IMG-ART-036,
+    #: IMG-SET-060].
     nationality_collected: bool = True
 
     @property

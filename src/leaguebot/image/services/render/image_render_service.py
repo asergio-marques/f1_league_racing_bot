@@ -1,8 +1,8 @@
 """ImageRenderService — SVG-to-PNG rasterisation and render outcome assembly.
 
-Constitution XIV.4 splits render outcomes in two, and ``RenderOutcome`` carries that split
-explicitly: ``png_paths`` is empty whenever ``problem`` is set, so no caller can receive a
-partial image or mistake a degraded render for a clean one.
+A render's problem and its notices are two outcomes [IMG-PST-007, IMG-PST-019], and
+``RenderOutcome`` carries that split explicitly: ``png_paths`` is empty whenever ``problem`` is set,
+so no caller can receive a partial image or mistake a degraded render for a clean one.
 
 The rasteriser is an external binary (Inkscape) that no package declaration installs. Its
 absence is fatal to the module [IMG-MOD-027] and is reported rather than raised.
@@ -54,7 +54,8 @@ REJECT_COMMAND = "REJECT_COMMAND"
 
 @dataclass
 class PostingDecision:
-    """The render's outcome, resolved against who asked for the posting (XIV.7).
+    """The render's outcome, resolved against who asked for the posting
+    (`docs/design/image_module.md`, "A command whose picture cannot be drawn").
 
     A caller reads ``action`` and does exactly one thing. It never has to re-derive the
     commanded/uncommanded rule for itself, which is what keeps the two behaviours from
@@ -143,8 +144,8 @@ def resolve_configured_directories(
     fault it could not account for. The reason is now logged and carried through.
 
     A configured directory is only rejected for containment or emptiness; a directory that
-    simply does not exist resolves and is returned, its assets falling back as XIV.13
-    requires.
+    simply does not exist resolves and is returned, its assets falling back
+    [IMG-ART-017].
 
     **The division-logo directory is added to whatever *pairs* names** (2026-09-02). Every
     image type may draw one, because every catalogue admits the field and it is a league's own
@@ -307,7 +308,7 @@ def discard_render(*paths: Path | None) -> None:
     Called once a posting attempt is over, **whatever its outcome**. A rendered file is
     read only between ``rasterise`` returning and the send completing; after that nothing
     will ever look at it again, because a transport failure re-posts the textual body and
-    never the picture (XIV.8).
+    never the picture [ARC-PST-013, ARC-PST-014].
 
     Tolerant throughout. Tidying up is not the posting, and a failure to tidy up must
     never reach a league or abort a caller mid-flow.
@@ -350,8 +351,8 @@ def discard_attachment(*files) -> None:
 # ── Rasterisation ─────────────────────────────────────────────────────────
 
 #: Discord's attachment ceiling for a non-boosted server. The canvas is declared by the
-#: template (XIV.1) and so is not something this module controls, which is why exceeding
-#: it is treated as a problem rather than left to fail at upload time.
+#: template [IMG-TPL-002, IMG-TPL-003] and so is not something this module controls, which is why
+#: exceeding it is treated as a problem rather than left to fail at upload time.
 MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
 #: A render that has not finished by now is not going to.
@@ -465,10 +466,10 @@ def _removed_field_ids(index, removed) -> set[str]:
     """*removed*, plus every field name standing inside what it removes.
 
     A removable group is named for the field it wraps and takes its entire subtree off the
-    graphic when the rules empty that field (Constitution XIV.2). Only the group's own id
+    graphic when the rules empty that field [IMG-TPL-033]. Only the group's own id
     reaches ``spec.remove``; its children keep ids of their own and would otherwise still
     be demanded by the mandatory sweep — abandoning the render over a field that is no
-    longer drawn, which XIV.2 says explicitly "is not a failure".
+    longer drawn, which is not a failure [IMG-TPL-034, IMG-TPL-042].
 
     Names are gathered the way :class:`FieldIndex` addresses them: every ``@id``, and an
     ``inkscape:label`` only where the node is a layer. Sweeping in the labels Inkscape
@@ -543,7 +544,7 @@ def _verify_against_data(root, spec, image_type: str) -> Problem | None:
             template_key=image_type,
         )
 
-    # A both-directions divergence check stood here until v6.0.0, for a capacity fixed by
+    # A both-directions divergence check once stood here, for a capacity fixed by
     # the data. No collection is fixed that way any more: a template declaring more than
     # the data hold is correct and its surplus is removed, and a template declaring fewer
     # is caught by the capacity guard above.
@@ -574,12 +575,12 @@ def _verify_against_data(root, spec, image_type: str) -> Problem | None:
     #    be determined" cannot apply to it. Check 2 above still requires it to exist.
     supplied = set(spec.text) | set(spec.images) | set(spec.image_data)
     checkable = mandatory - catalogue.valueless_ids(root)
-    # XIV.3: a field taken off the canvas by a group removal or a vertical crop is not
-    # unresolved. A division holding fewer members than its template declares draws none
-    # of the surplus, and must not be asked for their values.
+    # A field taken off the canvas by a group removal or a vertical crop is not
+    # unresolved [IMG-TPL-033, IMG-TPL-042]. A division holding fewer members than its template
+    # declares draws none of the surplus, and must not be asked for their values.
     #
     # `spec.remove` names the nodes removed, and a removed **group** takes its whole
-    # subtree with it (XIV.2) — but only the group's own id appears in that list. The
+    # subtree with it [IMG-TPL-033] — but only the group's own id appears in that list. The
     # children have to be gathered from the tree, or a mandatory field wrapped in a
     # removed group is still demanded and the render is abandoned over a field that is no
     # longer on the graphic.
@@ -587,7 +588,7 @@ def _verify_against_data(root, spec, image_type: str) -> Problem | None:
     checkable -= _removed_field_ids(index, spec.remove)
     # A value the data determined to be empty is determined. An unoccupied lineup seat is
     # drawn with its name cleared because the template's layout is fixed, and that is the
-    # graphic being correct rather than a value going missing (XIV.3).
+    # graphic being correct rather than a value going missing [IMG-TPL-027].
     checkable -= set(getattr(spec, "empty_quietly", ()))
     undetermined = sorted((checkable - supplied) | (checkable & set(spec.empty)))
     if undetermined:
@@ -629,7 +630,7 @@ def grouped_notice_lines(notices: list[RenderNotice]) -> list[str]:
         # The field id is not part of the key: it is the only thing that differs between
         # twenty otherwise identical marker notices, so keying on it would defeat the
         # grouping entirely. The ids are kept aside rather than discarded — a notice that
-        # stands alone still names its field, which is what XIV.4 requires of it.
+        # stands alone still names its field, as [IMG-PST-023] has it.
         by_kind[kind].setdefault(notice.detail, []).append(notice.field_id or "")
 
     lines: list[str] = []
@@ -779,7 +780,7 @@ def _draw(
         )
 
     notices.extend(result.notices)
-    # Constitution XIV.3: an unresolved field aborts the render. Notices raised
+    # An unresolved field aborts the render [IMG-TPL-024]. Notices raised
     # before the problem are still reported, so an operator sees the whole picture.
     if result.unresolved:
         return _Drawn(
@@ -977,7 +978,7 @@ class ImageRenderService:
         """
         return NoticeBlock(notices_block(subject, grouped_notice_lines(notices)))
 
-    # ── Posting: the commanded / uncommanded split (Constitution XIV.7) ────
+    # ── Posting: the commanded / uncommanded split ─────────────────────────
 
     async def render_for_posting(
         self,
@@ -1011,8 +1012,7 @@ class ImageRenderService:
         """
         if not isinstance(posting_origin, PostingOrigin):
             raise TypeError(
-                "posting_origin must be a PostingOrigin; it is never inferred "
-                "(Constitution XIV.7)."
+                "posting_origin must be a PostingOrigin; it is never inferred."
             )
 
         outcome = await self.render(

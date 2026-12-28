@@ -1,8 +1,8 @@
 """Post the banner that heads a batch of verdicts.
 
-**A banner is static** (Constitution XIV.17), on the same ground the verdict beside it is: it
+**A banner is static** [IMG-PST-004], on the same ground the verdict beside it is: it
 draws a record of the moment a review closed, and a later change of the world does not
-falsify it. It persists nothing, edits nothing and deletes nothing, and XIV.8's
+falsify it. It persists nothing, edits nothing and deletes nothing, and
 delete-and-repost does not arise.
 
 Three rules are this module's own.

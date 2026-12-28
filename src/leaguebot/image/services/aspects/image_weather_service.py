@@ -5,16 +5,17 @@ subject and differ only in which parts of it they carry, so the resolution is pa
 phase rather than split six ways.
 
 Nothing here is computed or formatted. The weather module hands the graphic the words of its
-forecast, composed as the textual forecast composes them (:class:`ForecastValues`, Constitution
-XIV.7), so the picture and the message cannot disagree, and the image module imports nothing of
-the weather module's. A change to how the forecast words any of them reaches the graphic by the
+forecast, composed as the textual forecast composes them (:class:`ForecastValues`,
+[IMG-SHW-003]), so the picture and the message cannot disagree, and the image module imports nothing
+of the weather module's. A change to how the forecast words any of them reaches the graphic by the
 same stroke, with nothing here to change.
 
-Two rules of v4.7.0 shape this module:
+Two rules shape this module:
 
-* the **selecting datum** (XIV.10) — :func:`weather_template_key` is a pure function of the
+* the **selecting datum** [IMG-WEA-004] — :func:`weather_template_key` is a pure function of the
   phase and the round's format, and reads nothing else;
-* **channel markup is not content** (XIV.16) — the summary is handed as a value, unadorned, and
+* **channel markup is not content** (`docs/design/image_module.md`, "Image is asked only to draw") —
+the summary is handed as a value, unadorned, and
   never by stripping the italics out of the forecast message's own rendering.
 
 The fields the templates may hold are those of [IMG-WEA-005], [IMG-WEA-006], [IMG-WEA-007] and
@@ -64,7 +65,8 @@ class WeatherDataError(DrawingRefused):
     """A fatal disagreement between a round and what a weather graphic needs.
 
     Raised before anything is drawn. A posting no command triggered falls back to the textual
-    forecast; a commanded one is rejected and nothing is posted (XIV.7).
+    forecast; a commanded one is rejected and nothing is posted (`docs/design/image_module.md`, "A
+    command whose picture cannot be drawn").
     """
 
 
@@ -78,9 +80,8 @@ def _format_key(round_format: str | None) -> str:
 def weather_template_key(phase: int, round_format: str | None) -> str:
     """The template a phase of a round of *round_format* is drawn from.
 
-    A pure function of its two arguments — Constitution XIV.10 (v4.7.0) requires the catalogue
-    to name the datum selecting among an aspect's slots, and the selection to be a function of
-    that datum alone.
+    A pure function of its two arguments: the format is the datum that selects among an aspect's
+    slots, and the selection is a function of that datum alone.
 
     Three things it deliberately does **not** do [IMG-WEA-004]:
 
@@ -90,7 +91,7 @@ def weather_template_key(phase: int, round_format: str | None) -> str:
     * it does not read any configuration beyond the one naming the six templates;
     * it does not fall back to the other slot when the selected one is unconfigured or
       invalid. Drawing a sprint round's four sessions on a canvas authored for two is the
-      fault XIV.3's sibling test exists to catch, reached by the module's own hand.
+      fault [IMG-TPL-010] exists to catch, reached by the module's own hand.
     """
     key = _format_key(round_format)
     if key == "MYSTERY":
@@ -176,7 +177,7 @@ def resolve_drawing(
 
     *values* is what the weather module composed and handed: the phase's description, the
     likelihood of rain as text, which Phases 2 and 3 carry though neither of their messages does
-    (XIV.7, v4.7.0, admitting a value the text path published in another message of the same
+    ([IMG-WEA-016, WTH-PST-019], the text path having published it in another message of the same
     flow), and, one per session in the order the sessions are run, its label, weather type and
     slots. Phase 1 and the mystery notice take no session.
     """
@@ -246,8 +247,8 @@ def build_fill_spec(
     """Project *drawing* onto *root*, deciding what leaves the canvas beside it.
 
     Raises :class:`WeatherDataError` where the template's sessions or slots cannot be counted
-    — a gap in either numbering, or a declaration below the floor its slot requires (XIV.12,
-    v4.7.0). Both are structural faults of the file and are refused at every validity moment;
+    — a gap in either numbering, or a declaration below the floor its slot requires [IMG-WEA-009 to
+    012]. Both are structural faults of the file and are refused at every validity moment;
     meeting one here means the template was changed since it was named.
     """
     catalogue = catalogue_for(drawing.template_key)
@@ -279,7 +280,7 @@ def build_fill_spec(
 
         A template composing a fixed label around the tier, or a separator between the grand
         prix name and the country, declares the group so that neither is left standing empty
-        under a label naming what is not there (XIV.2).
+        under a label naming what is not there [IMG-TPL-033].
         """
         if field_id not in declared:
             return
@@ -311,8 +312,8 @@ def build_fill_spec(
     put_optional("division_tier", drawing.division_tier)
 
     # The round's **country flag**, resolved from the country by the module's slug rule. A
-    # forecast heads a round rather than picturing it, so it draws no circuit map: XIV.13
-    # admits a track-class field on the calendar and the check-in graphic alone. The
+    # forecast heads a round rather than picturing it, so it draws no circuit map: a
+    # track-class field is drawn on the calendar and the check-in graphic alone [IMG-ART-038]. The
     # mystery notice declares neither.
     if "track_flag" in declared and not drawing.is_mystery:
         if drawing.country_name:

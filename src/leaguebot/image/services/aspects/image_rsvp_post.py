@@ -8,13 +8,14 @@ dates in changes (#829). Not from the button callbacks, not from the reserve dis
 the deadline handler, not from the embed rebuild. Each of those edits the embed in place, and the
 attachment rides through untouched.
 
-Those two call sites are the strongest guard available on Constitution XIV.17. The rule places
-the static obligation on the author and states plainly that the module cannot detect a breach —
+Those two call sites are the strongest guard that the picture stays static [IMG-PST-004]. That
+obligation is the author's, and the module cannot detect a breach of it
+(`docs/design/image_module.md`, "Posting to Discord") —
 a stale picture under a current message reports nothing and looks correct. What the design *can*
 do is make the mistake structurally hard: a future session adding a redraw has to add an import
 to a module that has none, which is visible in review in a way a wrong catalogue entry is not.
 
-**The graphic displaces nothing** (XIV.7). The role mention, the embed, its roster, its status
+**The graphic displaces nothing** [IMG-CHK-002]. The role mention, the embed, its roster, its status
 indicators and its three buttons are composed exactly as the textual flow composes them, with or
 without the ``rsvp`` toggle. The only difference is the presence of a ``file=``.
 
