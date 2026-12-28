@@ -369,11 +369,7 @@ class AttendanceDouble:
 
     async def post_sheet(self, round_id: int, division_id: int, *,
                          as_text: bool, earlier_lines: tuple[str, ...] = (),
-                         sanctioned: Any = None,
                          ) -> dict[str, Any] | None:
-        # *sanctioned* is accepted and ignored until a follow-up removes it: the review no
-        # longer hands it, the sheet marks a sanction from the record, and the review's own
-        # sheet tests, whose fakes refuse it, pin that the call does not carry it.
         if not self.league.attendance_on:
             return None
         self.calls.append(("post_sheet", division_id, as_text))
