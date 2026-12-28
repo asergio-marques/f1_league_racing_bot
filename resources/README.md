@@ -229,11 +229,10 @@ check the name against the division's name before looking anywhere else.
 > Renaming a division changes the file the bot looks for. Rename `Division 1` to `Div 1` and
 > `division_1.svg` stops being drawn, with nothing said. Rename the file to match.
 
-**No shape is imposed on it, and none is checked.** Every other class must draw at one shape
-throughout a template, because one file is drawn into all of its slots. A division logo is one
-file *per division*, so two slots on the same template may be any two shapes and each division
-supplies artwork for both. What you cannot do is declare `preserveAspectRatio="none"` on the
-slot: like every class but `markers`, a logo letterboxes into its box rather than squashing.
+**No shape is imposed on it, and none is checked.** A template holds one division logo, in its
+one `division_logo` slot, and the slot may be any shape you like. What you cannot do is declare
+`preserveAspectRatio="none"` on it: like every class but `markers`, a logo letterboxes into its
+box rather than squashing.
 
 ### `markers/` has two, because its files are not one shape
 

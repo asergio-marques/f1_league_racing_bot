@@ -274,9 +274,9 @@ declaring it of every driver portrait slot would sail past the shape check and d
 in the league squashed.
 
 The shape check ignores `marker` entirely, precisely because it holds both kinds at once. It
-ignores one other class, for an unrelated reason — `division_logo`, added 2026-09-02, whose
-files come one per division rather than one per class, so two slots of it on one template need
-not agree. That class may not stretch: freedom from one shape is not licence to distort.
+ignores one other class, for an unrelated reason — `division_logo`, added 2026-09-02, of which
+a template has one field, so there is no second slot for it to agree with. That class may not
+stretch: freedom from one shape is not licence to distort.
 
 What remains in each file's `<style>` is the **ink**: `.highlight_p1_text` and friends colour
 the result itself, and `.highlight_p1_sup_text` the raised qualifying figure, which sits on the
@@ -382,6 +382,6 @@ decoration a league opts into rather than data the bot went looking for:
 - **Nothing is reported when a division has no logo.** The packaged `fallback.svg` for the
   class has nothing drawn in it, and unlike every other class, drawing it raises no notice at
   all. A misnamed file is therefore silent too.
-- **It is held to no shape.** Two logo slots on one template may be any two shapes, because a
-  league supplies one file per division rather than one per class. It still may not carry
-  `preserveAspectRatio="none"` — see the marker section above for why that stays exclusive.
+- **It is held to no shape.** A template holds one division logo, in its one `division_logo`
+  field, and the slot may be any shape. It still may not carry `preserveAspectRatio="none"` —
+  see the marker section above for why that stays exclusive.

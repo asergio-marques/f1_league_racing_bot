@@ -610,8 +610,7 @@ def test_a_relative_href_draws_exactly_what_a_missing_one_draws(tmp_path):
 #: beside the code and once beside the test that would otherwise catch it.
 SHAPELESS_ASSET_CLASSES = {
     "division_logo": (
-        "one file per division rather than one file per class, so slots of it on the same "
-        "template have no shared file to agree with"
+        "a template has one logo field, so there is no second slot for its shape to agree with"
     ),
 }
 

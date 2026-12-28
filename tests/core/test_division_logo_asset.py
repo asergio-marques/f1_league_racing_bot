@@ -12,9 +12,8 @@ are the sort of thing a later reader would "fix" back:
   fallback there is a gap in the league's asset set. Here the fallback is the ordinary state
   of a league that has drawn no logo, and reporting it would put a notice on every graphic
   they post for an element they never asked for.
-* **The class is held to no shape.** The template decides how large and what proportion, and
-  two slots on the same template may decide differently, because a division supplies its own
-  file for each of them rather than one file serving them all.
+* **The class is held to no shape.** The template decides how large and what proportion. It has
+  one logo field, so there is no second slot for its shape to agree with.
 
 Its ordinary asset behaviour is *not* re-tested here — the two tiers, the slug, the href form
 are `test_asset_resolver`'s subject and this class goes through exactly the same code.

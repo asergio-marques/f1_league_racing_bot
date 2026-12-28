@@ -133,10 +133,10 @@ async def _mention_names(
 ) -> dict[str, str]:
     """The name each mention in *texts* is drawn as, keyed by the id it addresses (#142).
 
-    A graphic cannot carry a live mention, so a `<@id>` a steward wrote into the description
-    or the justification is swapped for a name before it is drawn. The name is **that person's**
-    — the driver the mention addresses — resolved by the module's own reader, called rather
-    than restated, so one driver is one name wherever the module names them.
+    A graphic cannot carry a live mention, so a `<@id>` in the description or the justification,
+    whether a person or the bot wrote it, is swapped for a name before it is drawn. The name is
+    **that person's** — the driver the mention addresses — resolved by the module's own reader,
+    called rather than restated, so one driver is one name wherever the module names them.
 
     Resolving every mention to the penalised driver instead, which is what this replaces, drew
     a justification reading "contact with @Bob at turn 3" as a statement that the penalised
@@ -208,7 +208,7 @@ async def build_drawing(
     rendering the announcement service produced, the session label is the one it used, and the
     name is resolved by the chain every graphic of the module resolves a person by.
 
-    *guild* is the server the verdict is posted to, and is what a mention in a steward's text
+    *guild* is the server the verdict is posted to, and is what a mention in the verdict's texts
     is resolved against. Keyword-only, as everything else here is, and required rather than
     defaulted: a caller that forgets it should say so at the call site and not by quietly
     naming drivers worse. *drawing* is the image module's own, asked through core's reader whether
@@ -224,9 +224,9 @@ async def build_drawing(
     # none for this driver has an ordinary emptied optional field, and is told.
     collected = await read_nationality_collected(db_path, drawing)
 
-    # A mention a person wrote into free text is resolved in place to the name it addresses —
-    # the driver that mention names, and not the driver being sanctioned (#142). The graphic
-    # mentions nobody [IMG-SHW-013].
+    # A mention within a text, whether a person or the bot wrote it, is resolved in place to the
+    # name it addresses — the driver that mention names, and not the driver being sanctioned
+    # (#142). The graphic mentions nobody [IMG-SHW-013].
     names = await _mention_names(
         db_path,
         driver_names_read,
