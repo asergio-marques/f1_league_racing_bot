@@ -4,11 +4,9 @@ Issue #228. `mypy.ini` is read by CI's `python-type-check` job and by `mypy` run
 the repository root. Every line of it is one whose removal a green build would never show: drop
 `warn_unused_ignores` and the silences grow back unnoticed; add a section excusing a module an
 error code, or skipping a library, and the check stops seeing what it was adopted to see. No
-exemption of any kind is allowed (decided 2026-09-23), so the file is pinned here, the way
-`test_coverage_scope.py` pins `.coveragerc`, and for the same reason.
+exemption of any kind is allowed (decided 2026-09-23), so the file is pinned here.
 
-The workflow and `requirements.txt` are read as text, as `test_coverage_scope.py` reads the
-workflow: the risk is deletion, not restructuring.
+The workflow and `requirements.txt` are read as text: the risk is deletion, not restructuring.
 """
 from __future__ import annotations
 
