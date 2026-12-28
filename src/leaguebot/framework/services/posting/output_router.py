@@ -37,10 +37,10 @@ import aiohttp
 import aiosqlite
 import discord
 
-from leaguebot.framework.db.database import inserted_id
 from leaguebot.framework.utils.answering import answering_now
 from leaguebot.framework.utils.background import start_background
 from leaguebot.utils.messages import CODE_SPAN, ROLE_MENTION, USER_MENTION, chunk_message
+from leaguebot.framework.stores import log_line_store
 
 #: Every mention a log line can carry, wrapped whole as code so it names without notifying.
 #: Built from the shared forms, so ``<@!123>`` is wrapped as ``<@123>`` is.
@@ -364,17 +364,9 @@ class OutputRouter:
         if config is None:
             log.error("queue_log_on: the bot is not set up, so there is no log channel")
             return None
-        cursor = await db.execute(
-            "INSERT INTO pending_messages "
-            "(channel_id, content, failure_reason, enqueued_at, retry_count, last_attempted_at) "
-            "VALUES (?, ?, '', ?, 0, NULL)",
-            (
-                config.log_channel_id,
-                self._as_log_line(content),
-                self._now().isoformat(),
-            ),
+        return await log_line_store.keep_line(
+            db, config.log_channel_id, self._as_log_line(content), now=self._now()
         )
-        return inserted_id(cursor)
 
     async def deliver_queued(
         self, ids: "Iterable[int]", *, interaction: "Optional[discord.Interaction]" = None

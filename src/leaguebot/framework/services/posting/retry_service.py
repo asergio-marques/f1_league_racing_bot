@@ -44,6 +44,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.pending_message import PendingMessage
 from leaguebot.framework.utils.background import start_background
 from leaguebot.utils.messages import discord_ts
+from leaguebot.framework.stores import log_line_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -85,14 +86,8 @@ async def enqueue(
 ) -> None:
     """Persist a failed channel message for later retry, enqueued at *now*."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            """
-            INSERT INTO pending_messages
-                (channel_id, content, failure_reason, enqueued_at,
-                 retry_count, last_attempted_at)
-            VALUES (?, ?, ?, ?, 0, NULL)
-            """,
-            (channel_id, content, failure_reason, now.isoformat()),
+        await log_line_store.keep_line(
+            db, channel_id, content, failure_reason=failure_reason, now=now
         )
         await db.commit()
     log.warning(
@@ -117,7 +112,7 @@ async def clear_pending_on(db: aiosqlite.Connection) -> int:
     Written on the caller's connection and transaction, and not committed here: the caller
     commits the deletion with whatever else it clears, or rolls it back with it.
     """
-    return (await db.execute("DELETE FROM pending_messages")).rowcount
+    return await log_line_store.clear_lines(db)
 
 
 def carry_pending_lines_sync(
@@ -146,14 +141,10 @@ def carry_pending_lines_sync(
     writer = sqlite3.connect(str(target))
     try:
         try:
-            writer.execute("DELETE FROM pending_messages")
+            log_line_store.clear_lines_sync(writer)
         except sqlite3.OperationalError:
             return 0
-        writer.executemany(
-            "INSERT INTO pending_messages (id, channel_id, content, failure_reason, enqueued_at, "
-            "retry_count, last_attempted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            rows,
-        )
+        log_line_store.restore_lines_sync(writer, rows)
         writer.commit()
     finally:
         writer.close()
@@ -214,9 +205,7 @@ async def get_pending(db_path: str, entry_id: int) -> PendingMessage | None:
 async def mark_delivered(db_path: str, entry_id: int) -> None:
     """Delete the pending_messages row — message successfully delivered."""
     async with get_connection(db_path) as db:
-        await db.execute(
-            "DELETE FROM pending_messages WHERE id = ?", (entry_id,)
-        )
+        await log_line_store.forget_line(db, entry_id)
         await db.commit()
 
 
@@ -233,16 +222,7 @@ async def mark_failed(
     failed its eventual delivery is recorded (see the module docstring).
     """
     async with get_connection(db_path) as db:
-        await db.execute(
-            """
-            UPDATE pending_messages
-               SET retry_count = retry_count + 1,
-                   last_attempted_at = ?,
-                   failure_reason = COALESCE(?, failure_reason)
-             WHERE id = ?
-            """,
-            (now.isoformat(), reason, entry_id),
-        )
+        await log_line_store.record_failed_try(db, entry_id, reason=reason, now=now)
         await db.commit()
 
 

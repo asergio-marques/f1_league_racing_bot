@@ -367,8 +367,7 @@ code to it.
 | `queued_change_steps` | `change_queue.ChangeQueue` | a change's jobs, their results, their tries and their stop notices |
 | | `queue_records` | every job deleted from a restored database |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
-| `pending_messages` | `output_router.OutputRouter` | a line queued in the save it belongs to |
-| | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
+| `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
 
 ### What a connection is held to
