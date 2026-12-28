@@ -233,8 +233,7 @@ def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) ->
     **The connections the bot keeps idle to lend again are closed first**, once the queues are
     stopped and before anything is waited for (`tests/support/connections.py`). Each idle one keeps
     its thread alive until it is closed, so a test that only gave its connections back would
-    otherwise pay the whole grace period
-    (`test_stop_started_queues_waits_on_no_idle_lent_connection`).
+    otherwise pay the whole grace period.
     """
     deadline = time.monotonic() + THREAD_GRACE_SECONDS
     _stop_queues()

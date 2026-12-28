@@ -344,7 +344,7 @@ def pytest_runtest_call(item):
 
     Only the database threads started during the test's call are waited for: one a fixture opened
     in set-up stays alive until its teardown, and waiting on it would cost every such test the
-    whole grace period (`test_stop_started_queues_waits_on_no_thread_a_fixture_holds`).
+    whole grace period.
 
     The connections the bot keeps idle to lend again are closed here too, before that wait, which
     would otherwise wait on each of their threads (`stop_started_queues`); and where the test
