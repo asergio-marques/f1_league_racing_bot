@@ -560,6 +560,7 @@
   - [IMG-PST-016] a fault in the bot is named by its kind in plain words, saying that it is the bot's, that its detail is in the host's log, and what posts the picture once it is cleared; and
   - [IMG-PST-017] where Inkscape is absent, that the host must install it, and what posts the picture once it has.
   - [IMG-PST-018] The raw message of a program shall never be shown.
+- [IMG-PST-038] What kept a picture from being drawn shall be told in the log channel, to the member who asked for the picture, or by a season's review, and never in a channel drivers read.
 
 ### What a picture had to do without
 - [IMG-PST-019] What a picture was drawn without, or drawn differently for, shall be a **notice**. It shall not keep the picture from being posted.
@@ -1120,7 +1121,7 @@
 - [IMG-WEA-009] The templates of Phases 2 and 3 shall have a place for all that a round of theirs can hold:
   - [IMG-WEA-010] four sessions for a sprint round and, in Phase 3, three slots in each; and
   - [IMG-WEA-011] two sessions for any other and, in Phase 3, four slots in each, as an endurance race needs.
-  - [IMG-WEA-012] One that has fewer, or none, is at fault, the round it could not draw being named.
+  - [IMG-WEA-012] One that has fewer, or none, is at fault, how many it has and how many it needs being given.
 - [IMG-WEA-013] A short qualifying holds at most two slots, a sprint race one, a long race three and a full race four.
   - [IMG-WEA-014] A full qualifying holds at most three.
 
