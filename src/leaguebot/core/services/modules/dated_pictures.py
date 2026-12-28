@@ -30,6 +30,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
+from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
 from leaguebot.framework.models.change import (
     FollowOn,
     PlannedStep,
@@ -141,11 +142,7 @@ def dated_pictures_change(
 
     steps: dict[str, Step] = {
         **calendar_steps(seasons, drawing),
-        **{
-            name: step
-            for defined in picture_dates_restyled_steps.call()
-            for name, step in defined.items()
-        },
+        **steps_of_the_modules(picture_dates_restyled_steps),
     }
     return ChangeType(
         kind=PICTURE_DATES_RESTYLED,

@@ -125,6 +125,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepView,
     drawn_notices_in,
 )
+from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
 from leaguebot.core.services.seasons.season_service import renumber_rounds_on
 from leaguebot.core.utils.formatting import format_round_list
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
@@ -983,7 +984,7 @@ def _round_change(
             describe=named("arming the timed work of round {number} in **{division}** again"),
         ),
         # What each module defines of the amendment, by name: it plans them as the round is armed.
-        **{name: step for defined in amendment_steps.call() for name, step in defined.items()},
+        **steps_of_the_modules(amendment_steps),
         **calendar,
         CLOSE: Step(
             CLOSE, StepKind.ACT, close, still_due=close_due,

@@ -118,6 +118,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
     require_guild,
     run_driver_pass_on,
     season_stage_on,
+    steps_of_the_modules,
     wind_down_not_due_on,
     wind_down_steps,
 )
@@ -850,11 +851,7 @@ def season_complete_change(
         result = await turn_down.run(db, ctx)
         return replace(result, then=(PlannedStep(SETTLE, {"again": True}), *result.then))
 
-    classification_steps = {
-        name: step
-        for defined in season_completed_steps.call()
-        for name, step in defined.items()
-    }
+    classification_steps = steps_of_the_modules(season_completed_steps)
     classification_names = frozenset(classification_steps)
 
     steps: dict[str, Step] = {

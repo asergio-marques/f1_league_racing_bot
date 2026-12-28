@@ -5,20 +5,29 @@ type registers steps core does not name. Two parts handing back one name are mer
 step only where they hand back the same step, as two modules may each hand back the
 `delete_replaced` job; where the two steps differ, the merge refuses as the
 change types are built at start-up, naming the step, rather than letting the later one silently
-run every job of that name under its own rules.
+run every job of that name under its own rules. Each change type that gathers its steps from a hook
+refuses the same way.
 """
 from __future__ import annotations
 
+import inspect
+from collections.abc import Callable
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
+from leaguebot.core.services.drivers.driver_changes import driver_reassign_change
+from leaguebot.core.services.modules.dated_pictures import dated_pictures_change
+from leaguebot.core.services.rounds.round_amend_change import round_amend_change, round_rearm_change
+from leaguebot.core.services.seasons.season_approval_change import season_approval_change
+from leaguebot.core.services.seasons.season_end_changes import season_complete_change
 from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
 from leaguebot.framework.services.posting.standing_posts import (
     DELETE_REPLACED,
     delete_replaced_step,
 )
-from leaguebot.framework.services.queue.change_types import Step, StepKind, StepResult
+from leaguebot.framework.services.queue.change_types import ChangeType, Step, StepKind, StepResult
 from leaguebot.framework.utils.hooks import Hook
 
 
@@ -65,3 +74,32 @@ def test_two_parts_defining_one_step_name_differently_are_refused():
 
     with pytest.raises(ValueError, match="redraw"):
         steps_of_the_modules(hook)
+
+
+#: Change types whose steps core gathers from a hook of the modules' steps, each by its builder and
+#: the name of that hook among the builder's arguments.
+_GATHERED = [
+    pytest.param(round_amend_change, "amendment_steps", id="round-amend"),
+    pytest.param(round_rearm_change, "amendment_steps", id="round-rearm"),
+    pytest.param(driver_reassign_change, "driver_account_changed_steps", id="driver-reassign"),
+    pytest.param(season_complete_change, "season_completed_steps", id="season-complete"),
+    pytest.param(season_approval_change, "placements_confirmed_steps", id="season-approval"),
+    pytest.param(dated_pictures_change, "picture_dates_restyled_steps", id="dated-pictures"),
+]
+
+
+@pytest.mark.parametrize("build, steps_hook", _GATHERED)
+def test_a_change_gathering_two_different_steps_of_one_name_is_refused_as_it_is_built(
+    build: Callable[..., ChangeType], steps_hook: str,
+):
+    """Two modules hand the change's steps hook a step named `redraw` that runs differently. The
+    change type refuses to be built, naming `redraw`, so the bot does not start with the later
+    module's step run in place of the earlier's. Everything else the builder takes is a stand-in."""
+    handed: dict[str, Any] = {name: MagicMock() for name in inspect.signature(build).parameters}
+    handed[steps_hook] = _hook(
+        {"redraw": Step("redraw", StepKind.ACT, _post)},
+        {"redraw": Step("redraw", StepKind.ACT, _post_differently)},
+    )
+
+    with pytest.raises(ValueError, match="two parts define the step 'redraw' differently"):
+        build(**handed)

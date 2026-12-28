@@ -118,7 +118,10 @@ from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.services.drivers.seat_commits import seats_committed_on
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON, role_move_step
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
-from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
+from leaguebot.core.services.seasons.season_lifecycle_service import (
+    season_stage_on,
+    steps_of_the_modules,
+)
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
@@ -1304,11 +1307,7 @@ def driver_reassign_change(
         DISCARD_PORTRAIT: Step(
             DISCARD_PORTRAIT, StepKind.ACT, discard_portrait, describe=describe_discard
         ),
-        **{
-            name: step
-            for defined in driver_account_changed_steps.call()
-            for name, step in defined.items()
-        },
+        **steps_of_the_modules(driver_account_changed_steps),
     }
     return ChangeType(
         kind=DRIVER_REASSIGN,

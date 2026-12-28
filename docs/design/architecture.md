@@ -438,7 +438,8 @@ results [ATT-MOD-007]. Stewarding adds a second [STW-MOD-007].
   - [ARC-MOD-008] A module shall define the steps it hands back to a change of core's. Steps of one
     name shall be one step.
     *Held by:* for the names,
-    `test_hook_step_merge.py::test_two_parts_defining_one_step_name_differently_are_refused`.
+    `test_hook_step_merge.py::test_two_parts_defining_one_step_name_differently_are_refused`
+    and `test_a_change_gathering_two_different_steps_of_one_name_is_refused_as_it_is_built`.
 
 A hook, a list of subscribers or one keyed by kind, is the framework's machinery; a moment that
 concerns the league is core's, which declares its hook on that machinery, and one that concerns the
