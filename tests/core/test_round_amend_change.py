@@ -2687,6 +2687,41 @@ async def test_an_amendment_s_call_whose_record_failed_is_taken_down_and_given_u
     assert row["checkin_cleared"] == 1
 
 
+async def test_an_old_call_left_by_a_discarded_take_down_is_not_given_up_past_its_deadline(
+    tmp_path, reposts,
+):
+    """Attendance on, its deadline two hours before the round. Pro's round 3, its call standing
+    and answered, is brought forward to three hours out. Discord refuses to delete the call
+    (7001), stopping the take-down, and an hour and ten minutes on, past the deadline, a league
+    admin discards it. The old call still stands, so it is left as it is: nothing is posted or
+    given up, its record and answers are kept and the round's check-in is not closed
+    [ATT-CHG-032]."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    answers = await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance WHERE round_id = ?", R3)
+    assert answers
+    await _amended(league, scheduled_at=_at(league, hours=3))
+    league.undeletable.add(CALL_MESSAGES[0])
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "take_down_call"
+
+    league.clock.advance(hours=1, minutes=10)
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _job(league, "post_call"))["result"] == {"left": True}
+    assert reposts.posted == []
+    assert _given_up_lines(league) == []
+    [row] = await league.rows("SELECT message_id FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    assert row["message_id"] == str(CALL_MESSAGES[0])
+    assert await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance WHERE round_id = ?", R3
+    ) == answers
+    [row] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", R3)
+    assert row["checkin_cleared"] == 0
+
+
 async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_and_placements(
     tmp_path, reposts,
 ):

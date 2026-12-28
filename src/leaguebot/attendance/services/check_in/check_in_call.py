@@ -366,10 +366,21 @@ def check_in_steps(
         division = row["division_name"]
         standing = await service.get_embed_message(round_id, division_id)
         if not ctx.payload.get("advanced") and now() >= deadline_of(row):
-            if standing is not None or round_not_owed(row) is not None:
-                return StepResult(result={"left": True})
+            # What the picture said on the first try is handed back all the same: the try that
+            # drew it was refused, and no other will [IMG-PST-028].
+            kept = picture_lines.result()
+            reason = (
+                "a check-in call already stands for the round" if standing is not None
+                else round_not_owed(row)
+            )
+            if reason is not None:
+                log.info("check-in call give-up: round %d: %s — nothing given up", round_id, reason)
+                return StepResult(result={"left": True, **kept}, lines=picture_lines.lines,
+                                  linked=picture_lines.linked)
             log.info("round %d's deadline has passed — its check-in call is given up", round_id)
-            return StepResult(result={"given_up": True}, lines=(given_up_text(row),))
+            return StepResult(result={"given_up": True, **kept},
+                              lines=picture_lines.plus(given_up_text(row)).lines,
+                              linked=picture_lines.linked)
         # An amendment's repost says in its job's payload whether the call it replaces still
         # stands (``replacing``: a discarded take-down left it), and a call it posts again carries
         # the answers given to the one it took down (``repost``).
