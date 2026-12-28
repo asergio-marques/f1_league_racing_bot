@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.signup.stores import signup_wizard_store
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
@@ -35,7 +36,7 @@ async def _remove_slot(db_path, rank):
 async def _delete_wizard(svc, db_path, discord_user_id):
     """Delete the driver's wizard in a save of the test's own, as the channel's deletion does."""
     async with get_connection(db_path) as db:
-        await svc.delete_wizard_on(db, discord_user_id)
+        await signup_wizard_store.delete_wizard(db, discord_user_id)
         await db.commit()
 
 
@@ -598,7 +599,7 @@ async def _wizard_row(db_path, user_id: str) -> dict:
 
 
 async def test_ending_a_wizard_on_the_save_handed_commits_nothing_and_keeps_its_channel(db_path):
-    """`end_wizard_on` writes on the connection it is handed and commits nothing: rolled back,
+    """`end_wizard` writes on the connection it is handed and commits nothing: rolled back,
     the wizard is as it was. Committed by the caller, the wizard is unengaged and keeps its
     signup channel, which the hold and the channel's deletion still read. A driver with no wizard
     is nothing to end."""
@@ -609,15 +610,15 @@ async def test_ending_a_wizard_on_the_save_handed_commits_nothing_and_keeps_its_
     await _save_wizard(svc, db_path, _make_wizard())
 
     async with get_connection(db_path) as db:
-        await svc.end_wizard_on(db, "w1")
+        await signup_wizard_store.end_wizard(db, "w1")
         await db.rollback()
     assert await _wizard_row(db_path, "w1") == {
         "wizard_state": "COLLECTING_NATIONALITY", "signup_channel_id": 777,
     }
 
     async with get_connection(db_path) as db:
-        await svc.end_wizard_on(db, "w1")
-        await svc.end_wizard_on(db, "ghost")
+        await signup_wizard_store.end_wizard(db, "w1")
+        await signup_wizard_store.end_wizard(db, "ghost")
         await db.commit()
     assert await _wizard_row(db_path, "w1") == {
         "wizard_state": "UNENGAGED", "signup_channel_id": 777,
@@ -642,8 +643,8 @@ async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_r
     wizard = _make_wizard()
     await _save_wizard(svc, db_path, wizard)
     async with get_connection(db_path) as db:
-        await svc.set_review_panel_on(db, "w1", 9001)
-        await svc.set_correction_choices_on(db, "w1", "2026-12-01T12:00:00+00:00", 9002)
+        await signup_wizard_store.set_review_panel(db, "w1", 9001)
+        await signup_wizard_store.set_correction_choices(db, "w1", "2026-12-01T12:00:00+00:00", 9002)
         await db.commit()
 
     await _save_wizard(svc, db_path, replace(wizard, draft_answers={"nationality": "fr"}))

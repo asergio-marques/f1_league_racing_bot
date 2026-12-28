@@ -54,6 +54,7 @@ import aiosqlite
 import discord
 
 from leaguebot.signup.models.switch import SWITCH_KEY
+from leaguebot.signup.stores import signup_wizard_store
 from leaguebot.signup.services.driver_naming import mention_or_name
 from leaguebot.framework.models.change import (
     AuditRecord,
@@ -437,7 +438,7 @@ def start_change(
     async def save_wizard(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         made = result.result or {}
         # The start of a signup: any closing notice a past close still owes the driver goes.
-        await signup().save_wizard_row_on(
+        await signup_wizard_store.save_wizard(
             db, discord_user_id=str(ctx.step_payload["user_id"]), wizard_state=made["state"],
             signup_channel_id=int(made["channel_id"]), snapshot_json=made["snapshot"],
             draft_answers=made["draft"], current_lap_track_index=0,
@@ -828,7 +829,7 @@ def end_change(
         prior_state = await drivers().state_of_account_on(db, user_id)
         prior = None if prior_state is None else prior_state.value
         await drivers().transition_on(db, user_id, DriverState.NOT_SIGNED_UP)
-        await signup().end_wizard_on(db, user_id)
+        await signup_wizard_store.end_wizard(db, user_id)
         named = member_named(None, int(user_id))
         fake = False
         for view in ctx.steps:
@@ -1086,7 +1087,7 @@ def channel_delete_change(
         return await delete_signup_channel(ctx, "Signup wizard channel hold expired")
 
     async def forget(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
-        await signup().delete_wizard_on(db, str(ctx.step_payload["user_id"]))
+        await signup_wizard_store.delete_wizard(db, str(ctx.step_payload["user_id"]))
 
     async def describe(ctx: StepContext) -> str:
         return f"deleting the signup channel <#{ctx.step_payload['channel_id']}>"
@@ -1275,7 +1276,7 @@ def member_left_change(
             except InvalidDriverTransition:
                 pass
             if ctx.step_payload.get("channel_id") is None:
-                await signup().delete_wizard_on(db, user_id)
+                await signup_wizard_store.delete_wizard(db, user_id)
         return StepResult(result={}, lines=(
             f"Driver left server: **{as_written(str(named.get('name') or user_id))}** (<@{user_id}>) | "
             f"state: {named.get('state') or 'unknown'}",
@@ -1302,7 +1303,7 @@ def member_left_change(
         return await delete_signup_channel(ctx, "Driver left the server")
 
     async def forget(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
-        await signup().delete_wizard_on(db, str(ctx.step_payload["user_id"]))
+        await signup_wizard_store.delete_wizard(db, str(ctx.step_payload["user_id"]))
 
     async def describe_name(ctx: StepContext) -> str:
         return f"finding the name of <@{ctx.step_payload['user_id']}> for the record"
