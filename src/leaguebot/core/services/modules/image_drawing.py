@@ -253,8 +253,8 @@ class ImageDrawing(Protocol):
         self, division: Any, rounds: Any, tracks: Any, *, season_number: Any = None,
     ) -> CalendarPicture:
         """Draw *division*'s calendar of *rounds*, named against *tracks*. Hands back the
-        picture drawn, or the problem naming why it could not be, and the notices it survived —
-        already reported to the log channel in one message. A refusal the league can put right (a
+        picture drawn, or the problem naming why it could not be, and the notices it survived, for
+        the job that draws it to record among its own lines. A refusal the league can put right (a
         round whose track matches none) comes back as the problem, and the picture says where its
         fault lies. Whatever is raised is a fault in the bot."""
 
@@ -271,8 +271,8 @@ class ImageDrawing(Protocol):
 
     async def draw_lineup(self, guild: Any, division_id: int) -> LineupPicture:
         """Draw *division_id*'s lineup in *guild*, as the lineup of record. Hands back the
-        picture drawn, or the problem naming why it could not be, and the notices it survived
-        — already reported to the log channel in one message. A refusal, even one met before the
+        picture drawn, or the problem naming why it could not be, and the notices it survived, for
+        the job that draws it to record among its own lines. A refusal, even one met before the
         render, comes back as the problem, and the picture says where its fault lies. Whatever is
         raised is a fault in the bot."""
 
