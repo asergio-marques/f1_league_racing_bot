@@ -169,16 +169,9 @@ code to it.
 | `config_choices` | `submission_turn_change` | a picker recorded as it is posted, and the others in its channel dropped |
 | | `submission_steps` | a picker dropped as it is taken down, and a round's pickers as its submission ends |
 | | `results_purge_service` | a deleted round's pickers, and every one dropped by a pack |
-| `session_results` | `result_submission_service` | a session saved, and a round's sessions deleted as a resubmission replaces them |
-| | `amendment_writes` | a session as amended, and as put back |
-| | `submission_changes` (`clear_submission_on`) | a round's sessions deleted as its submission is cleared |
-| | `results_purge_service` | a deleted round's sessions |
+| `session_results` | `session_result_store` | a session as entered, its entry as amended or put back, and a round's sessions deleted as they are replaced, cleared or gone |
 | `session_results_posts` | `results_post_store` | where a session's table stands; the channel of one that recorded none, noted before the setting moves; the postings of sessions not entered again forgotten; and a deleted round's |
-| `qualifying_session_results`, `race_session_results` | `result_submission_service` | the drivers' rows of a session |
-| | `amendment_writes` | an amended session's rows, deleted to be written again, and a session's rows put back as an amendment is undone |
-| | `scoring` | the points a row earns |
-| | `penalty_service` | the penalties applied to a row, its outcome and its finishing position |
-| | `results_purge_service` | a deleted driver's rows unlinked, and a merged driver's handed to the one kept |
+| `qualifying_session_results`, `race_session_results` | `session_result_store` | the drivers' rows of a session, deleted to be written again and put back as they were; the points each earns; a review's disqualifications, times and places; a deleted driver's let go of and a merged driver's handed to the one kept |
 | `penalty_records` | `penalty_service` | a penalty as its review is approved |
 | `appeal_records` | `review_prompts` | an appeal's correction as its review is approved |
 | `penalty_records`, `appeal_records` | `verdict_announcement_service` | where a verdict was announced |

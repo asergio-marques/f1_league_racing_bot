@@ -561,8 +561,7 @@ TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
     ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
         (1, ("penalty_records", "appeal_records")),
     ("results/services/round_amendment/amendment_writes.py", "_restore_from_snapshot_on"):
-        (3, ("qualifying_session_results", "race_session_results",
-             "penalty_records", "appeal_records")),
+        (1, ("penalty_records", "appeal_records")),
 }
 
 

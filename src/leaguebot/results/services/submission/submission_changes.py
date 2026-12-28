@@ -153,6 +153,7 @@ from leaguebot.results.services.submission.submission_steps import (
     post_prompt_step,
     post_step,
 )
+from leaguebot.results.stores import session_result_store
 from leaguebot.results.utils import results_formatter
 
 if TYPE_CHECKING:
@@ -657,7 +658,7 @@ async def clear_submission_on(db: aiosqlite.Connection, round_id: int) -> None:
     its lineup taken again. The restart's clearing and the replacement of a deleted channel both
     call it, inside their save."""
     await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
-    await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
+    await session_result_store.delete_rounds(db, [round_id])
     await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
     await drop_choices_on(db, round_id)
 

@@ -18,6 +18,7 @@ from leaguebot.core.utils.input_validator import (
     parse_penalty_seconds,
     parse_time,
 )
+from leaguebot.results.stores import session_result_store
 
 if TYPE_CHECKING:
     from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
@@ -295,27 +296,15 @@ async def apply_penalties_on(
         if not session_type.is_qualifying:
             for sp in session_penalties:
                 if sp.penalty_type == "DSQ":
-                    await db.execute(
-                        "UPDATE race_session_results SET outcome = 'DSQ' "
-                        "WHERE session_result_id = ? AND driver_user_id = ?",
-                        (session_result_id, sp.driver_user_id),
+                    await session_result_store.disqualify(
+                        db, session_result_id, session_type, sp.driver_user_id
                     )
                 elif sp.penalty_type == "TIME" and sp.penalty_seconds is not None:
                     penalty_ms = sp.penalty_seconds * 1000
-                    if _phase == "APPEAL":
-                        await db.execute(
-                            "UPDATE race_session_results "
-                            "SET appeal_time_penalties_ms = appeal_time_penalties_ms + ? "
-                            "WHERE session_result_id = ? AND driver_user_id = ?",
-                            (penalty_ms, session_result_id, sp.driver_user_id),
-                        )
-                    else:
-                        await db.execute(
-                            "UPDATE race_session_results "
-                            "SET postrace_time_penalties_ms = postrace_time_penalties_ms + ? "
-                            "WHERE session_result_id = ? AND driver_user_id = ?",
-                            (penalty_ms, session_result_id, sp.driver_user_id),
-                        )
+                    await session_result_store.add_time_penalty(
+                        db, session_result_id, sp.driver_user_id, penalty_ms,
+                        on_appeal=_phase == "APPEAL",
+                    )
             # Re-sort race_session_results: CLASSIFIED lead-lap drivers by total time, then the rest
             # in their old order, the disqualified last of all
             rr_cursor = await db.execute(
@@ -353,26 +342,18 @@ async def apply_penalties_on(
             sortable_rsr.sort(key=lambda r: r["total_ms"])
             next_pos = 1
             for item in sortable_rsr:
-                await db.execute(
-                    "UPDATE race_session_results SET finishing_position = ? WHERE id = ?",
-                    (next_pos, item["id"]),
-                )
+                await session_result_store.set_position(db, session_type, item["id"], next_pos)
                 next_pos += 1
             fixed_rsr.sort(key=_after_the_disqualified)
             for item in fixed_rsr:
-                await db.execute(
-                    "UPDATE race_session_results SET finishing_position = ? WHERE id = ?",
-                    (next_pos, item["id"]),
-                )
+                await session_result_store.set_position(db, session_type, item["id"], next_pos)
                 next_pos += 1
         else:
             # Qualifying: apply DSQ, then re-sort positions
             for sp in session_penalties:
                 if sp.penalty_type == "DSQ":
-                    await db.execute(
-                        "UPDATE qualifying_session_results SET outcome = 'DSQ' "
-                        "WHERE session_result_id = ? AND driver_user_id = ?",
-                        (session_result_id, sp.driver_user_id),
+                    await session_result_store.disqualify(
+                        db, session_result_id, session_type, sp.driver_user_id
                     )
             # Re-sort qualifying_session_results: CLASSIFIED by best lap, then the rest in their old
             # order, the disqualified last of all
@@ -401,17 +382,11 @@ async def apply_penalties_on(
             sortable_qsr.sort(key=lambda r: r["lap_ms"])
             next_pos = 1
             for item in sortable_qsr:
-                await db.execute(
-                    "UPDATE qualifying_session_results SET finishing_position = ? WHERE id = ?",
-                    (next_pos, item["id"]),
-                )
+                await session_result_store.set_position(db, session_type, item["id"], next_pos)
                 next_pos += 1
             fixed_qsr.sort(key=_after_the_disqualified)
             for item in fixed_qsr:
-                await db.execute(
-                    "UPDATE qualifying_session_results SET finishing_position = ? WHERE id = ?",
-                    (next_pos, item["id"]),
-                )
+                await session_result_store.set_position(db, session_type, item["id"], next_pos)
                 next_pos += 1
 
     # INSERT one penalty_records row per staged penalty.

@@ -31,6 +31,7 @@ from leaguebot.results.services.submission.result_submission_service import (
     _insert_new_tables_in_tx,
     recompute_former_drivers_for_round,
 )
+from leaguebot.results.stores import session_result_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.jobs.scheduler import SchedulerService
@@ -357,7 +358,6 @@ async def snapshot_before_amendment_on(
             {
                 "session_result_id": header["id"],
                 "session_type": session_type.value,
-                "rows_table": rows_table,
                 "header": dict(header),
                 "driver_rows": driver_rows,
                 "verdicts": verdicts,
@@ -403,22 +403,14 @@ async def _restore_from_snapshot_on(
     from leaguebot.results.services.review.verdict_records import delete_verdicts
 
     for state in snapshot["sessions"]:
-        rows_table: str = state["rows_table"]
+        session_type = SessionType(state["session_type"])
         session_result_id: int = state["session_result_id"]
         # Whatever the amendment left behind goes, in both tables, so the snapshot is
         # written over a clean slate rather than merged into one.
         await delete_verdicts(db, session_result_id=session_result_id)
-        await db.execute(
-            f"DELETE FROM {rows_table} WHERE session_result_id = ?",  # noqa: S608
-            (session_result_id,),
-        )
+        await session_result_store.delete_rows(db, session_result_id, session_type)
         for driver_row in state["driver_rows"]:
-            columns = ", ".join(driver_row)
-            placeholders = ", ".join("?" for _ in driver_row)
-            await db.execute(
-                f"INSERT INTO {rows_table} ({columns}) VALUES ({placeholders})",  # noqa: S608
-                list(driver_row.values()),
-            )
+            await session_result_store.put_back_row(db, session_type, driver_row)
         # The verdicts come back whole, ids included, so anything that referenced one
         # still finds it — and the DSQ marks they alone produce reappear with them.
         for verdict in state["verdicts"]:
@@ -430,16 +422,12 @@ async def _restore_from_snapshot_on(
                 list(verdict_row.values()),
             )
         header = state["header"]
-        await db.execute(
-            "UPDATE session_results SET submitted_by = ?, submitted_at = ?, "
-            "config_name = ?, fl_driver_override = ? WHERE id = ?",
-            (
-                header.get("submitted_by"),
-                header.get("submitted_at"),
-                header.get("config_name"),
-                header.get("fl_driver_override"),
-                session_result_id,
-            ),
+        await session_result_store.set_entry(
+            db, session_result_id,
+            submitted_by=header.get("submitted_by"),
+            submitted_at=header.get("submitted_at"),
+            config_name=header.get("config_name"),
+            fl_driver_override=header.get("fl_driver_override"),
         )
     # The flag follows the results back (#216). Stage one marks nobody now, so in the
     # ordinary case this finds nothing to do; it runs all the same, because the round's
@@ -1018,15 +1006,6 @@ async def _write_amended_session_in_tx(
         return default
 
     session_type = session.session_type
-    await db.execute(
-        """
-        UPDATE session_results
-        SET submitted_by = ?, submitted_at = ?, config_name = ?, fl_driver_override = ?
-        WHERE round_id = ? AND session_type = ?
-        """,
-        (amended_by, submitted_at, session.config_name, session.fl_driver_override,
-         round_id, session_type.value),
-    )
     cursor = await db.execute(
         "SELECT id FROM session_results WHERE round_id = ? AND session_type = ?",
         (round_id, session_type.value),
@@ -1037,6 +1016,10 @@ async def _write_amended_session_in_tx(
             f"No session_results row found for round={round_id} session={session_type.value}"
         )
     session_result_id = row["id"]
+    await session_result_store.set_entry(
+        db, session_result_id, submitted_by=amended_by, submitted_at=submitted_at,
+        config_name=session.config_name, fl_driver_override=session.fl_driver_override,
+    )
     # **A verdict is re-pointed, not deleted** (#345). The driver rows below are deleted and
     # re-inserted, and `penalty_records` / `appeal_records` reference them without
     # `ON DELETE CASCADE` while `PRAGMA foreign_keys` is ON — so the delete was refused outright
@@ -1045,16 +1028,7 @@ async def _write_amended_session_in_tx(
     # stand, so it is read first and applied after the re-insertion.
     verdicts = await _verdicts_by_driver(db, session_result_id, session_type)
     await _detach_verdicts(db, session_type, verdicts)
-    if session_type.is_qualifying:
-        await db.execute(
-            "DELETE FROM qualifying_session_results WHERE session_result_id = ?",
-            (session_result_id,),
-        )
-    else:
-        await db.execute(
-            "DELETE FROM race_session_results WHERE session_result_id = ?",
-            (session_result_id,),
-        )
+    await session_result_store.delete_rows(db, session_result_id, session_type)
     profile_map: dict[int, int | None] = {}
     rows_normalised: list[dict] = []
     for i, dr in enumerate(session.driver_rows, start=1):

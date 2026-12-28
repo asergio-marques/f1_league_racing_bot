@@ -73,6 +73,7 @@ from leaguebot.results.stores import (
     results_post_store,
     results_settings_store,
     season_points_store,
+    session_result_store,
     standings_store,
 )
 from leaguebot.results.stores.results_post_store import (
@@ -511,17 +512,7 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
     Core hands it the profile ids as it deletes the drivers, in the delete's own save, so that
     the rows let go of the profile with the drivers' deletion or not at all [ARC-DAT-019].
     """
-    marks = ",".join("?" * len(profile_ids))
-    await db.execute(
-        "UPDATE race_session_results SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
-    await db.execute(
-        "UPDATE qualifying_session_results SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
+    await session_result_store.let_go_of_drivers(db, profile_ids)
     await standings_store.let_go_of_drivers(db, profile_ids)
 
 
@@ -532,15 +523,7 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
     Core hands it both profile ids as it merges the drivers, inside the merge's one transaction,
     before the absorbed profile is deleted [ARC-DAT-019].
     """
-    moved = (kept_id, absorbed_id)
-    await db.execute(
-        "UPDATE race_session_results SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE qualifying_session_results SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
+    await session_result_store.hand_over(db, kept_id, absorbed_id)
     await standings_store.hand_over(db, kept_id, absorbed_id)
 
 
@@ -657,10 +640,7 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
             f"OR qual_result_id IN ({qual_scope})",
             round_ids + round_ids,
         )
-    await db.execute(
-        f"DELETE FROM session_results WHERE round_id IN ({placeholders})",  # noqa: S608
-        round_ids,
-    )
+    await session_result_store.delete_rounds(db, round_ids)
     await results_post_store.delete_session_posts(db, round_ids)
     await results_post_store.delete_standings_posts(db, round_ids)
     await standings_store.delete_rounds(db, round_ids)
