@@ -896,7 +896,7 @@ specification's ([COR-LOG-014], [COR-QUE-074]). `post_cancellation_notice` and
 **Core's posts off the queue** are among the exceptions of [ARC-PST-004]: `BotCog`'s factory reset;
 the framework's are `framework.md`'s. `/team lineup` answers the member with its picture as a reply
 and records nothing but its notices, which go to the log opening with the member and the command
-(the core specification's [COR-LOG-005]).
+(the core specification's [COR-LIN-018]).
 
 ---
 
