@@ -1,4 +1,4 @@
-"""Resolving a datum to an asset file (Constitution XIV.13).
+"""Resolving a datum to an asset file [IMG-ART-007 to IMG-ART-012].
 
 Pure: no database, no Discord, no configuration lookup. Given a directory and a datum, it
 answers with a path, a fallback, or nothing.
@@ -51,8 +51,8 @@ class AssetResolution:
     slug: str = ""
 
     #: True where a ``FALLBACK`` outcome came from the **packaged** tier rather than the
-    #: configured directory. Diagnostics and tests only: XIV.13 requires the two to report
-    #: the *same* notice, so no caller may branch on this to change what a league is told.
+    #: configured directory. Diagnostics and tests only: the two report the *same* notice
+    #: [IMG-ART-013], so no caller may branch on this to change what a league is told.
     from_packaged: bool = False
 
     @property
@@ -96,15 +96,15 @@ def resolve_asset(
     did or did not appear.
 
     *packaged* is the directory shipped with the module for this asset class, and is the
-    **second fallback tier** (Constitution XIV.13). Four paths and no fifth:
+    **second fallback tier** [IMG-ART-007 to IMG-ART-012]. Four paths and no fifth:
 
     1. the datum's own file in *directory*                     → ``FOUND``
     2. no such file, but *directory* holds a fallback          → ``FALLBACK``
     3. neither, but *packaged* holds a fallback                → ``FALLBACK``, packaged
     4. neither tier holds a fallback                           → ``MISSING``
 
-    *fallback_names* is what "holds a fallback" means, in order, most specific first
-    (v7.5.0). A class whose data are all one shape passes the single ``fallback.svg`` and
+    *fallback_names* is what "holds a fallback" means, in order, most specific
+    first. A class whose data are all one shape passes the single ``fallback.svg`` and
     behaves exactly as before. `marker` passes two, because it draws the square
     position-change arrows and the stretched standings and attendance marks out of one
     folder and no one file can stand in for both; the caller decides which name leads by
@@ -115,7 +115,7 @@ def resolve_asset(
     *packaged* is never drawn: a league that supplied no image must not be handed one it
     did not choose. Only ``fallback.svg`` is read from the packaged tier.
 
-    *closed_set* is the one exception (Constitution XIV.13, v6.1.0): where the datum is the
+    *closed_set* is the one exception [IMG-ART-010, IMG-ART-014]: where the datum is the
     module's **own vocabulary** rather than a value the league chose — the league did not
     choose it and cannot be incomplete against it — path 3 first tries the datum's own file
     in *packaged* before its ``fallback.svg``, so a customised directory missing an entry
@@ -129,7 +129,7 @@ def resolve_asset(
     ``is_closed_set_datum`` by the caller, because a whole class can qualify (marker,
     weather) or an individual reserved slug can (``mystery``, ``other``).
 
-    Omitting *packaged* gives the single-tier behaviour that stood before v6.0.0.
+    Omitting *packaged* gives the league's own directory alone.
     """
     slug = normalise(datum)
 

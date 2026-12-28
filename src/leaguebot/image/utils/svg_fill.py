@@ -1,13 +1,14 @@
-"""The six fill operations of Constitution Principle XIV.2, and no others.
+"""The seven fill operations, and no others (`docs/design/image_module.md`, "The template model").
 
-    Text fill | Image fill | Recolour | Group removal | Vertical crop | Text fit
+    Text fill | Image fill | Recolour | Field or group removal | Vertical crop | Horizontal crop |
+    Text fit
 
 The crop carries a declared footer group up with it, so a graphic drawn shorter than its
-template keeps the band beneath its rows (XIV.2, v7.1.0).
+template keeps the band beneath its rows [IMG-TPL-053 to 055, 059].
 
 ``fill()`` **raises nothing** for a data disagreement — it reports, and the caller
 decides. That is what lets a caller distinguish a render that failed from one that
-merely degraded (XIV.4).
+merely degraded [IMG-PST-007, IMG-PST-019].
 
 Pure: no database, no Discord, no subprocess.
 """
@@ -55,13 +56,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: Half a pixel at a time, per XIV.5.
+#: Half a pixel at a time, as [IMG-TXT-012] has it.
 _SIZE_STEP = 0.5
 
-#: The reduction stops here and nowhere else (XIV.5, v7.0.0). The legibility floor of half the
-#: declared size raises a notice but does not halt the descent, so something has to end it for a
-#: box of no usable width, which no reduction could ever satisfy. One pixel is far below any size
-#: a template would declare, so a field that reaches it is already reported and already wrong.
+#: The reduction stops here and nowhere else [IMG-TXT-015, IMG-TXT-016]. The legibility floor of
+#: half the declared size raises a notice but does not halt the descent, so something has to end it
+#: for a box of no usable width, which no reduction could ever satisfy. One pixel is far below any
+#: size a template would declare, so a field that reaches it is already reported and already wrong.
 _MIN_SIZE = 1.0
 
 _SHAPE_INSIDE_RE = re.compile(r"url\(\s*#([^)\s]+)\s*\)")
@@ -114,7 +115,7 @@ class FillSpec:
 
     #: The band of static chrome standing **beneath** the repeating collection — a caption
     #: naming the graphic, a legend — which the crop carries up with it rather than cutting
-    #: off (Constitution XIV.2, v7.1.0).
+    #: off [IMG-TPL-053 to 055, 059].
     #:
     #: Named rather than found: a crop that guessed which nodes were "the footer" from
     #: their y would carry up whatever happened to sit low on the canvas, and a template
@@ -143,8 +144,8 @@ class FillSpec:
     empty: list[str] = field(default_factory=list)
 
     #: Fields the render deliberately takes off the canvas — by a group removal or by
-    #: falling below the vertical crop. Constitution XIV.3: "A field taken off the canvas
-    #: by a group removal or a vertical crop is **not** unresolved." Without this the
+    #: falling below the vertical crop. A field taken off the canvas so is **not** unresolved
+    #: [IMG-TPL-033, IMG-TPL-042]. Without this the
     #: pre-render check would demand values for members the graphic never draws, and a
     #: division smaller than its template could never render.
     off_canvas: set[str] = field(default_factory=set)
@@ -177,9 +178,9 @@ class FillSpec:
     #: a value that could not be determined. A lineup seat that is configured but
     #: unoccupied is the case: the template's layout is fixed, so the seat is drawn with
     #: its name cleared rather than omitted, and there is nothing wrong. These raise no
-    #: notice and are not read as unresolved, even where the field is mandatory — XIV.3
-    #: makes a mandatory field fatal when its value *cannot be determined*, and this one
-    #: was determined.
+    #: notice and are not read as unresolved, even where the field is mandatory:
+    #: a mandatory field is fatal when its value *cannot be determined*, and this one
+    #: was determined [IMG-TPL-027].
     empty_quietly: list[str] = field(default_factory=list)
 
     #: The image type's field catalogue, when known. Supplying it lets `fill` report a
@@ -418,7 +419,7 @@ def fill(spec: FillSpec) -> FillResult:
 
     # ── 4b. Image fill by asset class and datum ───────────────────────────
     # The datum is resolved through the slug rule inside the class's configured
-    # directory. **Four** outcomes since v6.0.0, and the field's
+    # directory. **Four** outcomes, and the field's
     # mandatory/optional classification bears on none of them:
     #
     #   file found in the configured directory     → drawn
@@ -427,7 +428,7 @@ def fill(spec: FillSpec) -> FillResult:
     #   absent, neither tier has one               → fatal; the generation is abandoned
     #
     # For a datum that is the module's **own vocabulary** rather than a value the league
-    # chose, the third row is itself refined (Constitution XIV.13, v6.1.0): the packaged
+    # chose, the third row is itself refined [IMG-ART-010, IMG-ART-014]: the packaged
     # directory is searched for the datum's own file before its `fallback.svg`, whether or
     # not the league has pointed the class at a directory of its own, because the league
     # never chose that vocabulary and cannot be incomplete against it. `is_closed_set_datum`
@@ -473,7 +474,7 @@ def fill(spec: FillSpec) -> FillResult:
                 )
             continue
 
-        # An **absent datum** on a field whose catalogue declares one (XIV.13, v4.4.0).
+        # An **absent datum** on a field whose catalogue declares one [IMG-ART-016].
         # There is nothing to look an asset up by, and the class's fallback stands for the
         # absence itself rather than for a file that should have existed — so it is drawn,
         # and nothing whatever is reported. A tyre the submission of a session never
@@ -523,7 +524,7 @@ def fill(spec: FillSpec) -> FillResult:
                 # in the packaged directory drew the module's **own correct file** for the
                 # datum — calling that "the fallback was drawn" would send a manager
                 # looking for artwork they were never expected to supply. The notice kind
-                # stays the same on both tiers, which is what XIV.13 requires; only the
+                # stays the same on both tiers, as [IMG-ART-013] has it; only the
                 # sentence differs.
                 detail = (
                     f"the configured `{asset_class}` directory has no image for "
@@ -609,8 +610,8 @@ def fill(spec: FillSpec) -> FillResult:
         if substitution is not None:
             notices.append(substitution)
 
-        # The structural defects of a bounded field (XIV.5, v7.0.0). Each is read off the
-        # template alone, so each is knowable long before a render — the layer of Rule 9
+        # The structural defects of a bounded field [IMG-TXT-021 to IMG-TXT-026]. Each is read off
+        # the template alone, so each is knowable long before a render — the third validity layer
         # checks the same ones against the same template.
         budget = _max_lines(style)
         if budget == _MAX_LINES_INVALID:
@@ -713,7 +714,7 @@ def fill(spec: FillSpec) -> FillResult:
     # rasteriser, which would otherwise re-flow the lines this module has already set.
     _remove_inline_size(root)
 
-    # ── Unresolved fields (XIV.3) ─────────────────────────────────────────
+    # ── Unresolved fields [IMG-TPL-024] ───────────────────────────────────
     # A field the crop took off the canvas is not a field left unfilled, so only ids
     # above the cut are reported.
     if spec.expected_fields is not None:
@@ -726,7 +727,7 @@ def fill(spec: FillSpec) -> FillResult:
                 continue
             unresolved.append(f"field `{field_id}` was not filled")
 
-    # ── Linked images the rasteriser will not find (XIV.14) ───────────────
+    # ── Linked images the rasteriser will not find [IMG-ART-003] ──────────
     unresolved.extend(_unreachable_links(root))
 
     return FillResult(
@@ -839,7 +840,7 @@ def _path_from_file_uri(href: str) -> Path:
 def _descend(element: etree._Element, localname: str) -> etree._Element | None:
     """Resolve a field that is a *layer* down to the element an operation can act on.
 
-    The layer-label fallback (Constitution XIV.2) addresses a field by the label a
+    The layer-label fallback [IMG-TPL-018 to 020] addresses a field by the label a
     manager set on a layer, and a layer is a ``<g>``. A text fill cannot act on a group:
     setting text on it would put a bare text node inside the group, which draws nothing,
     and clearing its children would delete the very ``<text>`` the manager labelled.
@@ -848,8 +849,8 @@ def _descend(element: etree._Element, localname: str) -> etree._Element | None:
     candidate must be present — a layer holding two ``<text>`` nodes does not say which
     is the field, and guessing would fill the wrong one.
 
-    A text fill acts on a ``<text>`` **or a ``<tspan>``**, which is what XIV.2's operation
-    table names, so a field labelled on a tspan is already the element to fill and needs no
+    A text fill acts on a ``<text>`` **or a ``<tspan>``**, as [IMG-TPL-023]
+    has it, so a field labelled on a tspan is already the element to fill and needs no
     descent. Templates authored in a graphical editor carry these: a manager selects the
     styled run inside a line and labels that, not the line.
     """
@@ -875,7 +876,7 @@ def _as_href(value: str) -> str:
     An absolute filesystem path is **not** a URI, and on Windows it is not even close:
     ``C:\\assets\\british.svg`` has a one-letter "scheme" and backslash separators. The
     rasteriser cannot resolve it and silently draws a broken-image icon in its place —
-    a defect invisible in the SVG and obvious only in the PNG (Constitution XIV.14).
+    a defect invisible in the SVG and obvious only in the PNG [IMG-ART-003].
 
     A **relative** path is worse, because it looks as though it works. The rasteriser
     reads the filled SVG out of a temporary directory, so it resolves a relative href
@@ -984,7 +985,7 @@ def _detach(element: etree._Element, removed_ids: set[str]) -> None:
     """Remove *element* and record every id that leaves with it.
 
     Ids inside a removed subtree must be known, because a field the removal took off the
-    canvas is not a field left unfilled (Constitution XIV.3).
+    canvas is not a field left unfilled [IMG-TPL-033, IMG-TPL-042].
     """
     for descendant in element.iter():
         descendant_id = descendant.get("id")
@@ -1021,9 +1022,9 @@ def _vacate(
             return None
         if _descend(element, "image") is not None:
             # An **image** field has nothing to empty, so it is removed rather than cleared
-            # (Constitution XIV.3, v4.4.0). Clearing one would leave the `<image>` pointing
+            # [IMG-TPL-025]. Clearing one would leave the `<image>` pointing
             # at whatever href the template shipped, drawn as a stale picture or as the
-            # broken-image mark Rule 6 exists to prevent.
+            # broken-image mark [IMG-ART-003] exists to prevent.
             _detach(element, removed_ids)
         else:
             _clear_children(element)
@@ -1044,7 +1045,8 @@ def _vacate(
 
 
 def _restyle(element: etree._Element, updates: dict[str, str | None]) -> None:
-    """Merge *updates* into the element's inline ``style`` (XIV.2).
+    """Merge *updates* into the element's inline ``style`` (`docs/design/image_module.md`, "The
+    template model").
 
     Kept as a name here because the recolour operation reads better for it; the merge
     itself lives in :func:`leaguebot.image.utils.svg_document.merge_style`, beside the style resolution it
@@ -1092,7 +1094,7 @@ def _shorten_across_crop(
     delta: float,
     footer: etree._Element | None,
 ) -> None:
-    """Pull the lower end of everything spanning *crop_y* up by *delta* (XIV.2).
+    """Pull the lower end of everything spanning *crop_y* up by *delta* [IMG-TPL-061, IMG-TPL-062].
 
     A rule ruled down a column of rows — the vertical separators of a standings grid or an
     attendance sheet — is authored to stop just short of the footer band, not at the canvas
@@ -1284,7 +1286,7 @@ def _path_rule(
 
 
 def _crop_to(root: etree._Element, crop_y: float) -> None:
-    """Rewrite the root's height and viewBox to *crop_y* (XIV.2).
+    """Rewrite the root's height and viewBox to *crop_y* [IMG-TPL-053 to 055, 059].
 
     Both are rewritten: leaving the viewBox alone would scale the drawing into the
     shorter canvas instead of cutting it.
@@ -1563,7 +1565,7 @@ def _is_italic(style: dict[str, str]) -> bool:
 def _resolve_font(
     style: dict[str, str], field_id: str, image_type: str
 ) -> tuple[ResolvedFont, RenderNotice | None]:
-    # Weight and style select among a family's faces, per XIV.5: a bold field measured
+    # Weight and style select among a family's faces: a bold field measured
     # against the regular face would admit lines the canvas does not hold.
     resolved = resolve_family(
         style.get("font-family"), bold=_is_bold(style), italic=_is_italic(style)
@@ -1595,7 +1597,7 @@ def _line_height_ratio(style: dict[str, str], size: float) -> float | None:
     1.3px collapses the leading to nothing, and every line then "fits".
 
     Returning None where nothing resolves is deliberate and is the rule, not a defensive
-    branch (XIV.5, v4.8.0). A substituted default would silently decide how many lines of
+    branch [IMG-TXT-026]. A substituted default would silently decide how many lines of
     a league's prose are drawn, which is the template's decision; the caller makes the
     absence a problem instead.
     """
@@ -1615,12 +1617,12 @@ def _line_height_ratio(style: dict[str, str], size: float) -> float | None:
 
 
 #: Returned by ``_max_lines`` where a budget is declared but is not a positive whole number.
-#: A structural defect under XIV.5, reported by the caller and never silently defaulted.
+#: A structural defect [IMG-TXT-024], reported by the caller and never silently defaulted.
 _MAX_LINES_INVALID = -1
 
 
 def _max_lines(style: dict[str, str]) -> int | None:
-    """The field's declared line budget, or None where it declares none (XIV.5).
+    """The field's declared line budget, or None where it declares none [IMG-TXT-009, IMG-TXT-024].
 
     Where declared, this **is** the budget, whichever way the box was declared — it supersedes
     the count a rectangle's height would give. Half a line is not a budget and neither is none
@@ -1645,12 +1647,13 @@ def _fit_lines(
     width: float,
     budget_at: "Callable[[float], int]",
 ) -> tuple[list[str], float, bool]:
-    """Break *value* into no more lines than its budget, reducing until it fits (XIV.5).
+    """Break *value* into no more lines than its budget, reducing until it fits [IMG-TXT-001,
+    IMG-TXT-012].
 
     Returns the lines, the size they are set at, and whether that size fell below the legibility
     floor of half *declared_size*.
 
-    **The floor stops nothing** (v7.0.0). It marks the point at which a notice is owed, and the
+    **The floor stops nothing**. It marks the point at which a notice is owed, and the
     reduction carries on past it until the text fits, because the alternative — stopping and
     cutting — draws a value that is wrong rather than one that is small. Only ``_MIN_SIZE`` ends
     the descent, and only to keep a box of no usable width from looping for ever.
@@ -1660,7 +1663,7 @@ def _fit_lines(
 
     Where even ``_MIN_SIZE`` will not bring the value within its budget — 400 characters in a
     120px box, which no font size reaches — the lines are returned **over budget** rather than
-    trimmed to it. Trimming would be cutting, and cutting is exactly what v7.0.0 withdrew, so a
+    trimmed to it. Trimming would be cutting, and a text is never cut [IMG-TXT-001], so a
     field asked to hold the impossible draws it all and says so through the notice the caller
     raises. Only the caller can tell whether that reads as wrapping or as overlap, and neither
     is a thing the module can make good on the league's behalf.
@@ -1707,7 +1710,7 @@ def _set_text(
     budget: int,
     ratio: float | None,
 ) -> RenderNotice | None:
-    """Fill a field whose box is declared in CSS, or which declares none at all (XIV.5).
+    """Fill a field whose box is declared in CSS, or which declares none at all [IMG-TXT-004].
 
     The box is ``inline-size`` wide and ``max-lines`` x ``line-height`` tall, and is centred on
     the field's declared ``y``. A field taking one line therefore lands exactly on the baseline
@@ -1719,7 +1722,7 @@ def _set_text(
     left edge would push them across the card.
     """
     if limit is None:
-        # No box at all: one unbounded line, measured against nothing (XIV.5).
+        # No box at all: one unbounded line, measured against nothing [IMG-TXT-007].
         _clear_children(element)
         element.text = value
         return None
@@ -1783,7 +1786,7 @@ def _remove_shape_inside(element: etree._Element, root: etree._Element) -> None:
 
 
 def _remove_inline_size(root: etree._Element) -> None:
-    """Strip ``inline-size`` from the whole document once every field is laid out (XIV.5).
+    """Strip ``inline-size`` from the whole document once every field is laid out.
 
     Inkscape honours **no cancelling value**. `inline-size:auto` leaves a `<text>` in SVG2
     flowed mode exactly as a real length does, whereupon the rasteriser re-flows the very lines
@@ -1862,10 +1865,11 @@ def _lay_out(
     box_height: float,
     budget: int | None,
 ) -> RenderNotice | None:
-    """Wrap *value* against *rect*, descending by half a pixel until it fits (XIV.5).
+    """Wrap *value* against *rect*, descending by half a pixel until it fits [IMG-TXT-012, 013,
+    018].
 
     The text is never cut. Below **half** the template-declared size a notice is raised, and the
-    reduction carries on past that floor until the value fits (v7.0.0). Where the field declares
+    reduction carries on past that floor until the value fits. Where the field declares
     no ``max-lines``, line height scales with the reduced size and the admissible line count is
     recomputed at the reduced leading — which is what makes reducing buy substantially more room
     than the same line count set smaller.
@@ -1876,7 +1880,8 @@ def _lay_out(
 
     Laid from the **top** of the rectangle rather than centred within it. These are the prose
     fields — a steward's description, a steward's justification — and prose floating in the
-    middle of a box it does not fill reads as a mistake rather than as a design (XIV.5, v7.0.0).
+    middle of a box it does not fill reads as a mistake rather than as a design [IMG-TXT-012, 013,
+    018].
     """
     box_x = length(rect.get("x")) or 0.0
     box_y = length(rect.get("y")) or 0.0
@@ -1885,8 +1890,8 @@ def _lay_out(
 
     def budget_at(size: float) -> int:
         # A rectangle's own budget grows as the leading shrinks, so a field set smaller holds
-        # **more lines** rather than the same number more widely spaced (XIV.5). A declared
-        # `max-lines` is constant instead, and says so by ignoring the size.
+        # **more lines** rather than the same number more widely spaced [IMG-TXT-012, 013, 018]. A
+        # declared `max-lines` is constant instead, and says so by ignoring the size.
         if budget is None:
             return max(1, int(box_height // (size * ratio)))
         return budget
@@ -1905,7 +1910,7 @@ def _lay_out(
 
 
 def _split_word(word: str, resolved: ResolvedFont, size: float, width: float) -> list[str]:
-    """Break a single word too wide for its box into pieces that fit (XIV.5).
+    """Break a single word too wide for its box into pieces that fit [IMG-TXT-010].
 
     Scans forward rather than trimming from the end, so the cost is proportional to the
     word's length and not to its square. A character that will not fit on a line of its

@@ -126,7 +126,7 @@ def format_date_and_time(
     """The date and time of *moment* in *zone*, as a graphic carries them.
 
     A graphic cannot carry a Discord timestamp, which each reader would see in their own
-    zone, so it carries one zone for every reader and says which (Constitution XIV.15).
+    zone, so it carries one zone for every reader and says which [IMG-SHW-017, IMG-SHW-018].
     The abbreviation is appended to the time where the zone answers one.
     """
     local = to_zone(moment, zone)
