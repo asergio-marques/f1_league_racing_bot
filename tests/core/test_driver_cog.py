@@ -147,7 +147,9 @@ async def _assign(cog, interaction, *, division: str = "Division 1", team: str =
 
 
 async def _unassign(cog, interaction, *, division: str = "Division 1"):
-    await undecorate(DriverCog.unassign)(cog, interaction, _member(1, "Driver"), division)
+    await undecorate(DriverCog.unassign)(
+        cog, interaction, user=_member(1, "Driver"), division=division
+    )
 
 
 async def _sack(cog, interaction):

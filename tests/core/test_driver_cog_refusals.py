@@ -201,25 +201,27 @@ _CASES = {
     ),
     "unassign not placing": (
         "driver unassign",
-        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, _driver(), "Pro"),
+        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, user=_driver(), division="Pro"),
         _not_placing,
         "`/driver unassign` is available only while the season is in placements",
     ),
     "unassign archived": (
         "driver unassign",
-        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, _driver(), "Pro"),
+        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, user=_driver(), division="Pro"),
         _archived,
         "This season is archived",
     ),
     "unassign unknown division": (
         "driver unassign",
-        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, _driver(), "Nowhere"),
+        lambda cog, i: undecorate(DriverCog.unassign)(
+            cog, i, user=_driver(), division="Nowhere"
+        ),
         None,
         "Division **Nowhere** not found",
     ),
     "unassign no profile": (
         "driver unassign",
-        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, _driver(), "Pro"),
+        lambda cog, i: undecorate(DriverCog.unassign)(cog, i, user=_driver(), division="Pro"),
         _no_profile,
         "No driver profile found for **`Racer`**",
     ),
@@ -255,19 +257,19 @@ _CASES = {
     ),
     "release not ongoing": (
         "driver release",
-        lambda cog, i: undecorate(DriverCog.release)(cog, i, _driver(), "Pro"),
+        lambda cog, i: undecorate(DriverCog.release)(cog, i, user=_driver(), division="Pro"),
         _not_ongoing,
         "`/driver release` is available only while the season is ongoing",
     ),
     "release unknown division": (
         "driver release",
-        lambda cog, i: undecorate(DriverCog.release)(cog, i, _driver(), "Nowhere"),
+        lambda cog, i: undecorate(DriverCog.release)(cog, i, user=_driver(), division="Nowhere"),
         None,
         "Division **Nowhere** not found",
     ),
     "release no profile": (
         "driver release",
-        lambda cog, i: undecorate(DriverCog.release)(cog, i, _driver(), "Pro"),
+        lambda cog, i: undecorate(DriverCog.release)(cog, i, user=_driver(), division="Pro"),
         _no_profile,
         "No driver profile found for **`Racer`**",
     ),

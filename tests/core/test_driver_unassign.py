@@ -42,7 +42,7 @@ async def _ask_unassign(league, user_id, division="Am"):
     )
     asked.guild = league.guild
     await undecorate(DriverCog.unassign)(
-        DriverCog(league.bot), asked, league._member(user_id), division
+        DriverCog(league.bot), asked, user=league._member(user_id), division=division
     )
     return asked
 

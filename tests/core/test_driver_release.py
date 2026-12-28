@@ -54,7 +54,7 @@ async def _ask_release(league, user_id, division="Am"):
     )
     asked.guild = league.guild
     await undecorate(DriverCog.release)(
-        DriverCog(league.bot), asked, league._member(user_id), division
+        DriverCog(league.bot), asked, user=league._member(user_id), division=division
     )
     return asked
 
@@ -339,7 +339,7 @@ async def test_the_command_is_refused_outside_the_ongoing_stages(stage_name):
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
 
-    await undecorate(DriverCog.release)(cog, interaction, MagicMock(), "Pro")
+    await undecorate(DriverCog.release)(cog, interaction, user=MagicMock(), division="Pro")
 
     assert "only while the season is ongoing" in interaction.followup.send.await_args.args[0]
     assert cog.bot.change_queue.method_calls == []

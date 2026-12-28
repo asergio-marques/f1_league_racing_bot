@@ -92,7 +92,7 @@ async def _move(cog, interaction, from_division="Pro", team="Reserve", to_divisi
 
 
 async def _release(cog, interaction, division="Academy"):
-    await undecorate(DriverCog.release)(cog, interaction, _member(), division)
+    await undecorate(DriverCog.release)(cog, interaction, user=_member(), division=division)
 
 
 # ── /driver move ──────────────────────────────────────────────────────────────────────
