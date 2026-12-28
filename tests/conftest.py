@@ -47,8 +47,7 @@ def _refuse_another_checkouts_bot() -> None:
     and an editable install points the virtualenv at the `src/` of the checkout it was made from.
     A worktree sharing that virtualenv would run every test against the other checkout's code,
     and pass on code that is not its own. The remedy is to put this checkout's `src/` first, as
-    `PYTHONPATH=src`, which Python reads before the install. `test_import_roots.py` holds the same
-    thing as a test; this stops the thousands of others from running first. It runs from
+    `PYTHONPATH=src`, which Python reads before the install [ARC-LAY-001]. It runs from
     `pytest_configure`, where stopping the run prints its reason alone.
     """
     import leaguebot
