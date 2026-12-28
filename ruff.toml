@@ -1,0 +1,21 @@
+# The general rules about the code, checked by ruff (#1157). `python tools/lint` runs it over `src/`,
+# with the import contracts and the bot's own checks; run that rather than ruff alone.
+#
+# **Nothing silences it.** The linter passes `--ignore-noqa`, so no comment in the code excuses a
+# line, and this file excuses no file and no rule. The formatter is not used.
+#
+# Only rules the bot is held to are selected:
+#
+# - `DTZ`: no time is made without its timezone [ARC-TIM-029], and `utcnow` and `utcfromtimestamp`,
+#   which give a time that merely happens to be UTC, are never called.
+# - `RUF006`: a background task is kept hold of [ARC-TIM-025]. `tools/lint/timing.py` checks the same
+#   for a task started through a loop reached as an attribute, which ruff does not see.
+# - `TID251`: the bot is imported as `leaguebot`, never through `src` [ARC-LAY-001].
+
+target-version = "py312"
+
+[lint]
+select = ["DTZ", "RUF006", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"src".msg = "The bot is the installed package `leaguebot`; import it from there [ARC-LAY-001]."
