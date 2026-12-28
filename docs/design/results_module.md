@@ -631,8 +631,8 @@ round's lane and approved on the league lane:
   does [RES-AMD-087] (`amendment_stage_changes`' docstring): its corrected classification can drop
   the penalty given in the game that a sanction took back, and a report can be removed although a
   correction kept for the appeals stage takes it back. *Rejected:* refusing that removal in the
-  report stage: the correction cannot be removed there, so the report could not be taken off without
-  cancelling the amendment.
+  report stage: the correction cannot be removed there, so taking both off would need two
+  amendments, the first to remove the correction.
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
