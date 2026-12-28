@@ -103,7 +103,8 @@ async def _refuse_naming(
 ) -> None:
     """Refuse a press with *reply*, given the driver as the review names one (#706): a driver test
     mode created by its test name beside the mention, a real one by mention alone. The log line's
-    reason names the driver by the mention alone, as every log line of the review does."""
+    reason names the driver by the mention alone, as the review's log lines do, save those of a
+    refusal a change's check gives, which hold the reply and so the test name."""
     named = (await _named_drivers(state, [driver_user_id]))[driver_user_id]
     await refuse(
         interaction, reply(named), what=what,

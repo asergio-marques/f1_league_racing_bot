@@ -217,8 +217,9 @@ async def _named_drivers(
     a mention alone shows as an unknown user (#706). A real driver is named by mention alone.
     Every staged list a penalty or appeals review draws, the approval question's among them, and
     the reply to each press, a refusal among them, name their drivers through here; the attendee list
-    names its own the same way, and a log line keeps the mention alone. Read on one connection,
-    however many.
+    names its own the same way. A log line keeps the mention alone, save that of a refusal a
+    change's check gives (a removal's, or an amendment's approval's [RES-AMD-087]), which holds the
+    reply and so the test name. Read on one connection, however many.
     """
     ids = list(dict.fromkeys(driver_user_ids))
     if not ids:
