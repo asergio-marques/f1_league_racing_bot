@@ -35,8 +35,8 @@ placed; with the signup module off it is for a driver holding only unconfirmed p
 each module signs up to (signup withdraws the approval of their signup), and writes the
 `DRIVER_REJECT` audit entry, shaped as a sack's and naming the driver in its values (the audit
 table has no subject column); the one job after it takes the driver role. It
-is judged again as it starts for the stage, a driver no longer Unassigned, and a driver whose
-current account is not the one asked for and has left the server.
+is judged again as it starts for the stage and a driver no longer Unassigned, never for having
+left the server, a rejection giving no seat.
 
 A reassignment makes another account the driver's current one, for a driver being placed, and is a
 change of its own shape (`driver_reassign_change`): the accounts are named at the ask, by id, and
@@ -1080,32 +1080,6 @@ def driver_unassign_change(
 # ── /driver reject ────────────────────────────────────────────────────────────────────
 
 
-async def _account_gone_refusal(ctx: CheckContext) -> Verdict | None:
-    """The refusal of a driver whose current account is not the one the change was asked for and
-    is not in the server, else None: the driver role could not be taken from a member who is not
-    there, and the command names the account in use."""
-    payload = ctx.payload
-    async with get_connection(ctx.db_path) as db:
-        cursor = await db.execute(
-            "SELECT discord_user_id FROM driver_profiles WHERE id = ?",
-            (int(payload["driver_profile_id"]),),
-        )
-        row = await cursor.fetchone()
-    if row is None or str(row["discord_user_id"]) == str(payload["discord_user_id"]):
-        return None
-    current = int(row["discord_user_id"])
-    guild = await league_guild(ctx.bot)
-    if guild is None or guild.get_member(current) is not None:
-        return None
-    try:
-        await guild.fetch_member(current)
-    except discord.HTTPException:
-        return Verdict.refuse(
-            PAST_ACCOUNT_REFUSAL.format(account=payload["discord_user_id"], current=current)
-        )
-    return None
-
-
 def driver_reject_change(
     *, roles: TeamRoleService, lineups: LineupPoster, placement: PlacementService,
     modules: ModuleService, driver_turned_down: AwaitedHook, now: Callable[[], datetime],
@@ -1128,7 +1102,7 @@ def driver_reject_change(
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database."""
         payload = ctx.payload
-        refused = await profile_refusal(ctx.db_path, payload) or await _account_gone_refusal(ctx)
+        refused = await profile_refusal(ctx.db_path, payload)
         if refused is None:
             refused = await placing_refusal(
                 ctx.db_path, int(payload["season_id"]), REJECT_COMMAND
