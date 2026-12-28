@@ -111,8 +111,7 @@ machinery exists but has nothing to act on yet, say so plainly: a reader who tru
 out to be aspirational stops trusting the rest.
 
 **Keep the "Commands" table in step.** Each guide ends with one, one row a command. A command added,
-withdrawn or given another option changes its row; `tests/repository/test_guide_command_tables.py` fails
-on the command, its options and who may run it, but not on what the row says it does.
+withdrawn, given another option or opened to other members changes its row. No test checks the table.
 
 **Cover the authoring conventions.** Anything a league must do for the bot to work (filenames, template
 ids, asset shapes, fonts) belongs in the image guide or in the two documents under `resources/`.

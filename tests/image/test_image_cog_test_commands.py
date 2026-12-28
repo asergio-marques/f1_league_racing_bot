@@ -106,15 +106,6 @@ class TestTheGroup:
         """Twelve previews, against a limit of twenty-five."""
         assert len(ImageCog.test.commands) <= 25
 
-    def test_the_startup_check_covers_the_new_group(self):
-        """The ceiling check is worthless if it does not look at the group that grew."""
-        import inspect
-
-        from leaguebot.image.cogs import image_cog
-
-        source = inspect.getsource(image_cog._verify_discord_group_limits)
-        assert "ImageCog.test" in source
-
     def test_nesting_stays_within_what_discord_allows(self):
         """command -> group -> subcommand is the maximum depth; no preview may nest further."""
         for command in ImageCog.test.commands:

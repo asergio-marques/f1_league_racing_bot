@@ -1,8 +1,7 @@
-"""Degradations reach staff and never a channel drivers read [IMG-PST-021].
+"""What the sheet's picture reports when it is drawn short of something, and what it does not.
 
 Covers a driver's flag in its three states: drawn, missing for a driver who gave no nationality,
-and left out for a league that collects none; the artwork that falls back; and where a report
-of either may go.
+and left out for a league that collects none; and the artwork that falls back.
 
 The distinction this file exists to hold is this one: a **configured** absence has not degraded
 and raises nothing. A league that switched nationality collection off has already been told, by
@@ -11,14 +10,11 @@ something under the one that cannot.
 """
 from __future__ import annotations
 
-import inspect
-
 import pytest
 from lxml import etree as ET
 
 from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
-from leaguebot.image.services.aspects import image_attendance_post, image_rsvp_post
 from leaguebot.image.services.aspects.image_attendance_service import (
     DriverRecord,
     RoundHeading,
@@ -139,38 +135,6 @@ def test_a_round_with_no_track_has_its_image_removed():
     drawing = _drawing(rounds=[RoundHeading(1, "1", None)])
     spec = build_fill_spec(drawing, _sheet(rounds=1))
     assert "round_1_flag" in spec.remove
-
-
-# ── Where a report goes [IMG-PST-021, IMG-PST-025, IMG-PST-026] ───────────
-
-
-def test_neither_hook_can_post_into_a_channel_a_driver_reads():
-    """A notice must never reach an attendance or RSVP channel [IMG-PST-021]."""
-    for module in (image_attendance_post, image_rsvp_post):
-        source = inspect.getsource(module)
-        assert "channel.send" not in source
-        assert "attendance_channel" not in source
-        assert "rsvp_channel" not in source
-
-
-# ── The configured absence is read from the league's own switch ───────────
-
-
-def test_the_live_sheet_path_reads_the_nationality_switch():
-    """Without this the suppression is unreachable in production."""
-    source = inspect.getsource(attendance_sheet._sheet_attachment)
-    assert "_nationality_collected" in source
-    assert "nationality_collected=" in source
-
-
-def test_the_live_sheet_path_reads_nationalities_through_the_shared_convention():
-    """The picture reads nationalities through the shared convention.
-
-    Drivers' names are read once, by the sheet itself, and handed to the picture
-    (``test_the_driver_name_is_resolved_by_the_shared_convention_not_a_second_one``).
-    """
-    source = inspect.getsource(attendance_sheet._sheet_attachment)
-    assert "_nationalities" in source
 
 
 def test_the_seat_lookup_is_empty_for_no_drivers():

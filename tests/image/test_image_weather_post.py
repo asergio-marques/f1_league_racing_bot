@@ -424,18 +424,6 @@ async def test_attach_forecast_hands_render_for_posting_no_bot(monkeypatch, tmp_
     assert "\n".join(lines).count("fallback used") == 1
 
 
-def test_no_notice_and_no_problem_reaches_a_forecast_channel():
-    """This module posts nowhere: what it reports, it hands back to the post job, whose
-    lines go to the log channel."""
-    import inspect
-
-    import leaguebot.image.services.aspects.image_weather_post as post
-
-    module_source = inspect.getsource(post)
-    for forbidden in ("post_forecast", "forecast_channel_id", "channel.send"):
-        assert forbidden not in module_source, forbidden
-
-
 async def test_a_problem_is_reported_and_the_text_stands_instead(monkeypatch):
     bot = _attach_bot(draws=False, problem="no fallback in that directory")
     result, lines = await _attach(bot, monkeypatch, _drawing("weather_p3_template"), phase=3)

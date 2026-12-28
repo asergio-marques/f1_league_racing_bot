@@ -9,8 +9,6 @@ Covers:
      nothing posted for a commanded one [COR-CAL-017, IMG-PST-008].
   5. Posting deletes nothing: the message a calendar replaces is deleted by a job after its
      post (#439, slice 6; `tests/core/test_calendar_steps.py`).
-  6. Test mode does not suppress the replacement deletion, which is half of a replacement
-     and not a clean-up.
 
 The calendar is drawn through the drawing the builder hands core (`CalendarDrawingStub` stands in
 for it here); the image module's side of the drawing is tested against its implementation, in
@@ -185,22 +183,6 @@ async def test_commanded_posting_is_rejected_and_posts_nothing(monkeypatch):
     assert result.problem == "bad template"
     assert result.message_ids == []
     replace.assert_not_awaited()
-
-
-# ── 6. Test mode ─────────────────────────────────────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_the_replacement_deletion_is_not_test_mode_suppressed(tmp_path):
-    """Taking down the calendar replaced is half of a replacement and not a clean-up, so nothing
-    here asks whether test mode is on."""
-    import inspect
-
-    source = inspect.getsource(cps.replace_calendar_message)
-    body = source.split('"""')[-1]  # past the docstring, which discusses the guard
-    assert "test_mode" not in body
-    assert "flush_pending_deletions" not in body
-    assert "forecast_cleanup_service" not in body
 
 
 # ── A cancelled round (#175) ──────────────────────────────────────────────

@@ -637,15 +637,6 @@ class TestContextCarriesTheCalendar:
         # One heading per round of `context.rounds`, not per round of the division.
         assert len(context.rounds) == 1
 
-    async def test_no_builder_re_queries_the_division_calendar(self):
-        """The only `get_division_rounds` call left is the one in `resolve_context`."""
-        import inspect
-
-        from leaguebot.image.services.preview import image_preview_service
-
-        source = inspect.getsource(image_preview_service)
-        assert source.count("get_division_rounds(") == 1
-
 
 # ── Which season a preview draws ──────────────────────────────────────────
 

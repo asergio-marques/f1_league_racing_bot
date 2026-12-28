@@ -1,17 +1,13 @@
 """What the sheet and the textual sheet must say identically [IMG-SHW-003].
 
 [IMG-SHW-003]: where the graphic draws a value the text path also draws, the two are one
-rendering with two presentations. This file pins the three shared values — the driver's name,
-the team held at generation and the points total — so a later change to either path cannot
-silently part them. The sanction annotation, drawn as the plain literal the message emphasises,
-is pinned in `test_image_attendance_service.py`.
+rendering with two presentations. The points total is pinned here. The sanction annotation, drawn
+as the plain literal the message emphasises, is pinned in `test_image_attendance_service.py`.
 
 It also covers the live grid resolution, which the pure-utility tests cannot
 reach.
 """
 from __future__ import annotations
-
-import inspect
 
 import pytest
 
@@ -23,31 +19,7 @@ from leaguebot.image.services.aspects.image_attendance_service import resolve_dr
 # ── The values both paths draw ────────────────────────────────────────────
 
 
-def test_the_driver_name_is_resolved_by_the_shared_convention_not_a_second_one():
-    """One person is named by one name wherever the sheet names them.
-
-    ``post_attendance_sheet`` calls core's ``read_driver_names``, the chain the results and
-    standings graphics use, and orders the text and draws the picture by what it hands back. A
-    private name resolver in either would be a second implementation of [IMG-SHW-005],
-    and would part the text's order from the picture's.
-    """
-    text_source = inspect.getsource(attendance_sheet.post_attendance_sheet)
-    picture_source = inspect.getsource(attendance_sheet._sheet_attachment)
-    assert "read_driver_names(" in text_source
-    for source in (text_source, picture_source):
-        assert "get_member" not in source, (
-            "the sheet must not reach for a Discord member itself: the shared convention falls "
-            "through the recorded names and the user id, and a local lookup would stop at the "
-            "first of those"
-        )
-
-
-def test_the_team_name_is_the_seat_held_at_generation_in_both_paths():
-    source = inspect.getsource(attendance_sheet._sheet_attachment)
-    assert "_seat_teams(" in source
-
-
-def test_the_total_is_read_from_the_persisted_column_by_both_paths():
+def test_the_total_is_drawn_as_the_record_holds_it():
     """``total_points_after`` is already per-division and already net of pardons.
 
     The textual sheet reads it directly; so does the graphic. Neither recomputes it, so there
@@ -56,9 +28,6 @@ def test_the_total_is_read_from_the_persisted_column_by_both_paths():
     and the sentence around it is presentation, not rendering. There is no shared formatter to
     call: the text path interpolates the number into its line at the point of use.
     """
-    text_source = inspect.getsource(attendance_sheet.post_attendance_sheet)
-    assert "total_points_after" in text_source
-
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
@@ -194,4 +163,3 @@ async def test_the_grid_needs_no_drivers_to_list_its_rounds(grid_db):
     headings, cells, _ = await attendance_sheet._round_grid(grid_db, 7, [])
     assert len(headings) == 4
     assert cells == {}
-

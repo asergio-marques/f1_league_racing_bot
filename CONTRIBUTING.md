@@ -111,20 +111,26 @@ is a real one, so confirm it on a clean tree before writing it off as pre-existi
 
 Every change to production code carries its unit tests with it, in the same change.
 
+**Only how the bot functions is tested.** No test checks a document, a tool, CI, the suite itself or
+the text of the source code. What the bot is built from counts as how it functions: its commands and
+who may run them, the shipped artwork, its fixed lists and the database schema. Rules about the code
+belong to a linter, which is still to come
+([#1157](https://github.com/asergio-marques/f1_league_racing_bot/issues/1157)); the checks it is to
+replace stay until then, and none is added.
+
 **A test must exercise the code it names.** A helper that recomputes production logic in the test
 file is a defect in the test, not a convenience: the copy agrees with itself forever, so it cannot
 fail when the shipped code is wrong and it cannot fail when the shipped code is deleted — while
 still reporting green and counting towards the coverage figure. Call the function. Where it sits
 behind decorators, reach its body with `tests/support/undecorate.py`, which exists for exactly that;
-reimplementing is not the fallback. `tests/repository/test_no_inline_reimplementation.py` refuses
-the least visible form of this, where a test branches on production state and then performs the
-action itself.
+reimplementing is not the fallback. The least visible form of this is a test that branches on
+production state and then performs the action itself.
 
 **A test builds its schema from the migrations.** Call `run_migrations` and seed the rows the test
 needs; never write a `CREATE TABLE` for a table the migrations already declare. A hand-written copy
 has the columns and none of the constraints, defaults or triggers, so a test on it passes on data
-the bot refuses. `tests/repository/test_migration_steps.py` refuses one, and names the few tests
-whose subject is the schema itself.
+the bot refuses. The few exceptions are tests of a database from before the baseline, and of the
+backup, which copies a database whole and reads nothing inside it.
 
 No test may require a live Discord bot. Anything needing a running bot, a real gateway connection
 or a real server belongs to full system testing, done by hand outside this repo.

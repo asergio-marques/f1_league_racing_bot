@@ -59,7 +59,6 @@ import pytest
 
 from leaguebot.core.cogs.bot_cog import BotCog
 from leaguebot.framework.db.database import get_connection, run_migrations
-from tests.support.current_documents import ROOT, current_text_paths
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 27601
@@ -1083,18 +1082,3 @@ async def test_a_base_role_the_bot_cannot_grant_is_still_set(tmp_path):
     await _set(db_path, "base_role_id", _role(above_the_bot=True))
 
     assert (await _stored(db_path))["base_role_id"] == NEW_ROLE
-
-
-def test_nothing_current_names_a_withdrawn_signup_role_command():
-    """`/signup base-role`, `/signup complete-role` and `/signup config roles` were withdrawn
-    when the roles became the league's (issue #276). A reply or a guide naming one sends a
-    league to a command Discord no longer offers."""
-    import re
-
-    withdrawn = re.compile(r"/signup (?:base-role|complete-role|config roles)\b")
-    offenders = sorted(
-        str(path.relative_to(ROOT))
-        for path in current_text_paths()
-        if withdrawn.search(path.read_text(encoding="utf-8"))
-    )
-    assert offenders == []

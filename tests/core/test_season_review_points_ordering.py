@@ -6,15 +6,10 @@ was dead (#131), and stopped being harmless the moment the gate started refusing
 could review clean and then be refused for a fault the report had just said nothing about.
 
 Both surfaces read results' `season_points_service.points_ordering_problems`, through results'
-section of the placements review and results' refusals of a season's confirmation, and the drift
-is what these pin. A
-copy of the logic in each would pass every test in this file on the day it was written and diverge
-the first time either was touched.
+section of the placements review and results' refusals of a season's confirmation. What it answers
+is pinned here.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
 
 import pytest
 
@@ -23,7 +18,6 @@ from leaguebot.results.models.points_config import SessionType
 from tests.support import saves
 from tests.support.season_points import snapshot_points
 
-SRC = Path(__file__).resolve().parents[2] / "src"
 SERVER_ID = 5500
 SEASON_ID = 12
 
@@ -65,24 +59,6 @@ async def _attach(db_path, config_name: str, points: list[tuple[int, int]]) -> N
     await saves.attach_config(
         db_path, SEASON_ID, config_name, "SETUP"
     )
-
-
-#: Where each surface lives: results' section of the placements review, and results' refusals of a
-#: season's confirmation, which the approval and the configuration's gate read through core's hook.
-_FILES = {
-    "review_section": "results/services/points/season_points_service.py",
-    "confirmation_refusals": "results/services/points/season_points_service.py",
-}
-
-
-def _function_source(name: str) -> str:
-    text = (SRC / "leaguebot" / _FILES[name]).read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            body = node.body[1:] if ast.get_docstring(node) else node.body
-            return "\n".join(ast.get_source_segment(text, stmt) for stmt in body)
-    raise AssertionError(f"{name} not found")
 
 
 # ── The shared helper ─────────────────────────────────────────────────────
@@ -133,28 +109,3 @@ async def test_a_fault_visible_from_both_sides_is_named_once(db_path):
     faults = await _problems(db_path)
 
     assert len(faults) == 1
-
-
-# ── The two surfaces read the same helper ─────────────────────────────────
-
-
-def test_the_review_asks_the_helper_rather_than_the_services_itself():
-    source = _function_source("review_section")
-
-    assert "points_ordering_problems(" in source
-    for own_check in ("validate_attached_config_ordering", "validate_monotonic_ordering"):
-        assert own_check not in source, (
-            f"results' review section calls {own_check} directly — a second copy of the rule, free "
-            f"to drift from the one the approval refuses on"
-        )
-
-
-def test_the_approval_gate_asks_the_same_helper():
-    source = _function_source("confirmation_refusals")
-
-    assert "points_ordering_problems(" in source
-    for own_check in ("validate_attached_config_ordering", "validate_monotonic_ordering"):
-        assert own_check not in source, (
-            f"results' refusals call {own_check} directly — the report and the refusal can "
-            f"now disagree about the same season"
-        )

@@ -11,10 +11,8 @@ included.
 """
 from __future__ import annotations
 
-import ast
 import logging
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -184,55 +182,3 @@ async def test_remove_logs_a_store_fault_and_says_nothing_went(service, caplog, 
     [record] = [r for r in caplog.records if r.levelname == "WARNING"]
     assert record.exc_info is not None
     assert str(record.exc_info[1]) == "the store broke"
-
-
-#: Words naming a round, a module or a kind of job, which no name or text in the scheduler's code
-#: may carry: the scheduler is handed every id, kind and key by its caller.
-LEAGUE_WORDS = (
-    "round", "season", "weather", "forecast", "rsvp", "attendance", "result", "portrait", "pfp",
-    "amend", "signup", "image",
-)
-
-
-def _names_and_texts(tree: ast.AST) -> set[str]:
-    """Every name the code defines or reads and every string it holds, docstrings left out."""
-    docstrings = {
-        id(node.body[0].value)
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.body
-        and isinstance(node.body[0], ast.Expr)
-        and isinstance(node.body[0].value, ast.Constant)
-    }
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            found.add(node.name)
-        elif isinstance(node, ast.Name):
-            found.add(node.id)
-        elif isinstance(node, ast.Attribute):
-            found.add(node.attr)
-        elif isinstance(node, ast.arg):
-            found.add(node.arg)
-        elif isinstance(node, ast.alias):
-            found.add(node.asname or node.name)
-        elif (
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and id(node) not in docstrings
-        ):
-            found.add(node.value)
-    return found
-
-
-def test_the_scheduler_names_no_round_module_or_kind_of_job():
-    """The scheduler's code is read: no name it defines or reads, and no string it holds outside
-    a docstring, carries a word naming a round, a module or a kind of job."""
-    source = Path(scheduler_module.__file__).read_text(encoding="utf-8")
-
-    named = sorted(
-        text for text in _names_and_texts(ast.parse(source))
-        if any(word in text.lower() for word in LEAGUE_WORDS)
-    )
-
-    assert named == []

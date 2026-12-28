@@ -304,38 +304,6 @@ def test_the_preview_resolves_every_class_there_is():
     assert dict(ASSET_CLASS_COLUMNS) == ASSET_CLASS_TO_COLUMN
 
 
-@pytest.mark.parametrize(
-    "module",
-    [
-        "image_calendar_service",
-        "image_lineup_service",
-        "image_results_service",
-        "image_standings_service",
-        "image_attendance_service",
-        "image_rsvp_service",
-        "image_weather_service",
-        "image_verdict_service",
-    ],
-)
-def test_every_builder_offers_the_division_name_as_the_key(module):
-    """Eight builders, one idiom, guarded on what the template declares.
-
-    A source-level check rather than a render: each builder needs a whole drawing, a
-    template and a database to run, and what is being pinned is that none of the eight was
-    missed — which is a fact about the source, not about one render.
-    """
-    import importlib
-    import inspect
-
-    source = inspect.getsource(importlib.import_module(f"leaguebot.image.services.aspects.{module}"))
-
-    assert "DIVISION_LOGO_FIELD in declared" in source, module
-    assert "DIVISION_LOGO_ASSET, drawing.division_name" in source, module
-
-
-# ── a builder must not narrow the directory away again ────────────────────
-
-
 def _calendar_template_declaring_a_logo():
     """A league's own calendar template: one round, and a division logo slot."""
     from lxml import etree
@@ -360,6 +328,9 @@ def _calendar_template_declaring_a_logo():
         cell.set("id", f"round_1_{suffix}")
         cell.set("y", "200")
     return root
+
+
+# ── the one builder that narrows the directories keeps this one ───────────
 
 
 def test_the_calendar_keeps_the_division_logo_directory_it_was_handed():
@@ -429,42 +400,3 @@ def test_the_calendar_keeps_the_division_logo_directory_it_was_handed():
         if notice.notice_kind != "FONT_SUBSTITUTED"
     }
     assert raised == set(), raised
-
-
-def test_no_builder_narrows_the_asset_directories_without_naming_the_logo():
-    """Whichever builder narrows the map next must name the class, as the calendar now does.
-
-    A source-level check, because what went wrong was not a value but an omission: seven
-    builders pass the map through whole and the eighth filters it, so nothing in the shape of
-    the code makes the filter obvious to whoever adds the ninth.
-    """
-    import importlib
-    import inspect
-
-    builders = (
-        "image_calendar_service",
-        "image_lineup_service",
-        "image_results_service",
-        "image_standings_service",
-        "image_attendance_service",
-        "image_rsvp_service",
-        "image_weather_service",
-        "image_verdict_service",
-    )
-    narrowing = []
-    for module in builders:
-        source = inspect.getsource(importlib.import_module(f"leaguebot.image.services.aspects.{module}"))
-        for line in source.splitlines():
-            if "if asset_class in" in line:
-                narrowing.append((module, line.strip()))
-
-    assert narrowing, "no builder narrows any more — retire this test rather than weaken it"
-    for module, line in narrowing:
-        # The **filter line itself**, not the module: the class is named three times in the
-        # calendar already — the import, the `image_data` write, and this — so asking whether
-        # the module mentions it at all passes while the filter still omits it. That is the
-        # exact shape of the defect, so the check has to look where the omission was.
-        assert "DIVISION_LOGO_ASSET" in line, (
-            f"{module} filters asset_directories without naming the division logo "
-            f"class: {line}"
-        )

@@ -840,8 +840,8 @@ class ImageRenderService:
         *division_name* is the tier the graphic is being drawn for, and is what per-tier
         colours are resolved against. Omitting it draws the template in the colours it
         was authored in, which is also what happens while the feature is off — so a posting
-        path that does not pass it is not broken, merely uncoloured. That silence is why
-        `test_every_render_call_site_names_the_division` exists.
+        path that does not pass it is not broken, merely uncoloured, and nothing
+        reports it: every posting path is to pass it.
 
         *filename_stem* names the PNG on disk, and through it the attachment a league
         receives — see :mod:`leaguebot.image.utils.image_naming`. It defaults to *image_type*, which is the

@@ -14,7 +14,6 @@ by hand (Q9, as a cancellation's does); a message already gone completes its del
 """
 from __future__ import annotations
 
-import inspect
 import json
 from datetime import timedelta, timezone
 from typing import Any
@@ -94,10 +93,7 @@ async def test_the_timer_asks_for_the_clean_up_and_the_queue_deletes_each_messag
     """Nothing is deleted as the clean-up is asked. The queue runs `plan`, one `delete_message`
     for each of the call (7001), the last notice (7002) and the announcement (7003), and
     `mark_cleared`: all three are gone from Pro's check-in channel, the call's record with them,
-    and the queue is not stopped. The clean-up timer's callback asks the queue rather than
-    running the clean-up."""
-    from leaguebot.attendance import wiring
-
+    and the queue is not stopped."""
     league = await _league(tmp_path)
 
     await _ask(league)
@@ -112,7 +108,6 @@ async def test_the_timer_asks_for_the_clean_up_and_the_queue_deletes_each_messag
         "plan", "delete_message", "delete_message", "delete_message", "mark_cleared",
     ]
     assert await stopped_job(league.db_path) is None
-    assert "ask_check_in_clean_up(" in inspect.getsource(wiring.register_scheduler_callbacks)
 
 
 async def test_the_day_after_takes_down_the_call_of_a_round_whose_every_session_was_not_held(

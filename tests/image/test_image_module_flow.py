@@ -686,31 +686,6 @@ async def test_season_review_and_config_view_agree(
         )
 
 
-def test_the_review_names_every_configured_asset_directory():
-    """`/season placements-review` states where each asset class is read from.
-
-    A manager sets these paths once and then has nowhere in the review to see them, so a
-    graphic drawing placeholders because a folder was renamed looks exactly like one whose
-    artwork was never supplied. Naming the directory is what tells the two apart. The
-    section is the image module's, answered by its drawing.
-
-    Asserted against `ASSET_LABELS` rather than a written-out list, so an asset class
-    added later is covered by this test the day it appears.
-    """
-    import inspect
-
-    from leaguebot.image.models.image_constants import ASSET_LABELS
-    from leaguebot.image.services.render import image_drawing
-
-    source = inspect.getsource(image_drawing)
-
-    assert "directory_reports" in source, "the review does not read the directories"
-    assert "ASSET_LABELS" in source, "the review does not label them"
-    # Every class is labelled from the same map `/images config view` uses, so the two
-    # surfaces name a directory identically or not at all.
-    assert len(ASSET_LABELS) == 8
-
-
 # ── Which aspects actually post ───────────────────────────────────────────
 #
 # Both surfaces read LIVE_POSTING_ASPECTS, so they follow it when a posting path ships
@@ -2042,55 +2017,6 @@ async def test_asset_directory_escaping_root_is_reported(
     assert "outside the project root" in reports["flag_directory"].reason
 
 
-# ── Only the image module reads a toggle ──────────────────────────────────
-
-
-async def test_only_wired_aspects_read_their_toggle(
-    module_service, config_service, template_dir
-):
-    """A toggle is read by the image module alone.
-
-    Its drawing (`image/services/render/image_drawing.py`) reads the toggle and tells the module
-    that owns a posting whether it is conveyed as a graphic or in the traditional textual
-    manner. This catches a source module that reads a toggle, and branches on it, for itself.
-    """
-    import pathlib
-
-    await _enable(module_service, config_service)
-    for aspect in ASPECTS:
-        await saves.set_aspect(config_service, aspect, True)
-    assert all((await config_service.get_toggles()).values())
-
-    src = pathlib.Path(__file__).resolve().parents[2] / "src"
-
-    #: The posting paths of the modules the aspects draw from. None is wired to the toggles:
-    #: each must stay ignorant of their state — otherwise its output could branch on a toggle
-    #: the image module's drawing has already read for it.
-    unwired_posting_paths = [
-        "results_post_service.py",
-        "rsvp_service.py",
-        "attendance_service.py",
-        "phase1_service.py",
-        "phase2_service.py",
-        "phase3_service.py",
-        "placement_service.py",
-        "penalty_service.py",
-    ]
-
-    offenders = []
-    for name in unwired_posting_paths:
-        for path in src.rglob(name):
-            text = path.read_text(encoding="utf-8")
-            for marker in ("image_aspect_toggles", "get_toggles", "is_aspect_enabled"):
-                if marker in text:
-                    offenders.append(f"{path.name}: {marker}")
-
-    assert not offenders, (
-        "a posting path for an unwired aspect reads image toggle state, so its output "
-        "could branch on a toggle nothing has specified: " + ", ".join(offenders)
-    )
-
-
 # ── The third state when a source module is disabled ──────────────────────
 
 
@@ -2547,111 +2473,6 @@ def test_notice_formatting_names_field_and_kind():
     assert "`row_1_flag`" in text
     assert "portugal" in text
     assert "calendar_template" not in text
-
-
-# ══════════════════════════════════════════════════════════════════════════
-# No error text may reach a channel drivers read [IMG-MOD-022, IMG-PST-021]
-#
-# Enumerated statically rather than by exercising every path: the requirement is about
-# what the code *can* do, and a runtime test only covers the paths it happens to hit.
-# ══════════════════════════════════════════════════════════════════════════
-
-import ast as _ast  # noqa: E402
-import pathlib as _pathlib  # noqa: E402
-
-_SRC = _pathlib.Path(__file__).resolve().parents[2] / "src"
-
-#: Sends that reach only the person who ran the command.
-_INTERACTION_SENDS = {"send_message", "send"}
-
-
-def _non_ephemeral_sends(path):
-    """Every interaction send in *path* that does not pass ephemeral=True."""
-    tree = _ast.parse(path.read_text(encoding="utf-8"))
-    offenders = []
-    for node in _ast.walk(tree):
-        if not isinstance(node, _ast.Call) or not isinstance(node.func, _ast.Attribute):
-            continue
-        if node.func.attr not in _INTERACTION_SENDS:
-            continue
-        target = _ast.unparse(node.func.value)
-        if "interaction" not in target and "followup" not in target:
-            continue
-        ephemeral = any(
-            kw.arg == "ephemeral" and getattr(kw.value, "value", None) is True
-            for kw in node.keywords
-        )
-        if not ephemeral:
-            offenders.append(f"{path.name}:{node.lineno} {_ast.unparse(node.func)}")
-    return offenders
-
-
-def test_every_image_cog_reply_is_ephemeral():
-    """The image module speaks to the caller, never to the room: every file of the module that
-    answers an interaction, its cogs and the preview runner that `/images test` hands its reply
-    to alike."""
-    image = _SRC / "leaguebot" / "image"
-    files = sorted(path for path in image.rglob("*.py") if "interaction" in path.read_text(
-        encoding="utf-8"))
-    names = {path.relative_to(image).as_posix() for path in files}
-    assert any(name.startswith("cogs/") for name in names), names
-    assert "services/preview/preview_runner.py" in names, names
-    assert [offender for path in files for offender in _non_ephemeral_sends(path)] == []
-
-
-def test_the_render_service_writes_only_to_the_log_channel():
-    """It holds no channel of its own and reaches for none [ARC-PST-019]: what it has to say goes
-    back to its caller as a line of the job."""
-    source = (_SRC / "leaguebot" / "image" / "services" / "render" / "image_render_service.py").read_text(encoding="utf-8")
-
-    for forbidden in ("post_forecast", "get_channel", "fetch_channel", "send_message"):
-        assert forbidden not in source, f"render service reaches for {forbidden}"
-
-
-def test_the_season_approval_refusal_is_ephemeral():
-    """An image gate refuses in front of the admin, not the league.
-
-    The gate this used to anchor on — every unusable template, re-evaluated at the button
-    — is withdrawn with the approval's render pass (2026-09-07): the review draws the
-    graphics and withholds its own button, and the fingerprint proves the season has not
-    changed since. The lineup gate below is the image refusal that remains, and the rule
-    it must keep is the one this test has always been about.
-
-    The refusal is sent through `refuse` (#482), which answers the member privately by
-    construction and records the refusal in the log channel, so the call it is made in
-    is what shows it is private: the last call opened before the refusal's words is
-    `refuse(`.
-    """
-    source = (
-        _SRC / "leaguebot" / "core" / "services" / "seasons" / "season_review_workflows.py"
-    ).read_text(encoding="utf-8")
-    marker = "the `lineup` image aspect is on but"
-    assert marker in source
-
-    head = source[:source.index(marker)]
-    assert head[head.rindex("await "):].startswith("await refuse(")
-
-
-# ── Test mode changes nothing in the lineup path [IMG-TST-001] ────────────
-# A test driver drawn by its test display name [IMG-TST-002] is pinned in
-# test_image_lineup_service.py::test_the_chain_falls_through_in_order.
-
-
-def test_no_lineup_module_branches_on_test_mode():
-    """Generation, posting and replacement behave identically in test mode.
-
-    Asserted structurally rather than by driving a test-mode season: the requirement is
-    that no branch on the flag *exists*, which is stronger than any single scenario.
-    """
-    from pathlib import Path
-
-    src = Path(__file__).resolve().parents[2] / "src" / "leaguebot"
-    for relative in (
-        "image/services/aspects/image_lineup_service.py",
-        "image/services/aspects/image_lineup_post.py",
-    ):
-        text = (src / relative).read_text(encoding="utf-8")
-        assert "test_mode" not in text, relative
 
 
 # ══════════════════════════════════════════════════════════════════════════

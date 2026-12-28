@@ -92,8 +92,7 @@ class _ReviewPoster:
     its take-down. What the command still says itself is said to the reviewer alone, an ephemeral
     followup that cannot be deleted by id, and the fault reports among them are the reason a
     manager knows what to fix. Every one is handed this rather than the interaction, so the type
-    check sees every send; `tests/core/test_season_review_images.py` holds that nothing in
-    a review sends around it.
+    check sees every send, and nothing in a review sends around it.
     """
 
     def __init__(self, interaction: discord.Interaction) -> None:

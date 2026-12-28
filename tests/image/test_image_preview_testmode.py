@@ -334,23 +334,3 @@ class TestTheNationalityTally:
             "British",
             "Dutch",
         ]
-
-
-# ── Test mode changes what exists, never how it is read ───────────────────
-
-
-class TestTestModeChangesNoReading:
-    """A preview reads the same data in the same way in test mode or out of it [IMG-PRE-017]."""
-
-    async def test_the_preview_reads_no_test_mode_flag_at_all(self):
-        """The strongest form of the rule: the flag is not consulted anywhere.
-
-        A companion case asserting that a season-less server fabricated its league
-        identically either way went with the fabrication itself, withdrawn 2026-09-06:
-        a preview now names its division and round and draws the league's own data.
-        """
-        import inspect
-
-        from leaguebot.image.services.preview import image_preview_service
-
-        assert "test_mode_active" not in inspect.getsource(image_preview_service)

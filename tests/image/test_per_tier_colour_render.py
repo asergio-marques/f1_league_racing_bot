@@ -1,21 +1,12 @@
 """Injecting a tier's palette at render time.
 
-Two things are pinned here and both are silent failures if they break.
-
-**Where the injection happens.** Before the spec builder, not after. Builders read the
-template's computed style — `_highlight_paints` pulls the standings highlight ink straight
-out of the stylesheet — so a palette applied afterwards would leave them reading the
-unpalette'd file, and a league could not drive that ink through a slot at all.
-
-**That every posting path names its tier.** A path that forgets renders in the template's
-own colours, which looks like a design choice rather than a bug, so nothing else would ever
-catch it. That is the same reasoning behind
-`test_no_builder_narrows_the_asset_directories_without_naming_the_logo`.
+**The palette is applied before the spec builder, not after.** That is pinned here, as it would
+fail silently. Builders read the template's computed style — `_highlight_paints` pulls the
+standings highlight ink straight out of the stylesheet — so a palette applied afterwards would leave
+them reading the unpalette'd file, and a league could not drive that ink through a slot at all.
 """
 from __future__ import annotations
 
-import inspect
-import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -29,19 +20,6 @@ TEMPLATE = (
     b'<defs><style>.accent { fill:#3DD6F5 }</style></defs>'
     b'<rect class="accent colour-fill-accent"/></svg>'
 )
-
-#: Every module that renders, and the attribute it must pass as the tier.
-CALL_SITES = {
-    "image/services/aspects/image_attendance_post.py": "drawing.division_name",
-    "image/services/render/image_drawing.py": "drawing.division_name",
-    "image/services/aspects/image_results_post.py": "drawing.division_name",
-    "image/services/aspects/image_rsvp_post.py": "drawing.division_name",
-    "image/services/aspects/image_standings_post.py": "drawing.division_name",
-    "image/services/aspects/image_verdict_post.py": "drawing.division_name",
-    "image/services/aspects/image_verdict_banner_post.py": "drawing.division_name",
-    "image/services/aspects/image_weather_post.py": "drawing.division_name",
-    "image/services/preview/preview_runner.py": "context.division_name",
-}
 
 
 def _service(*, enabled=True, palette=None):
@@ -181,37 +159,3 @@ async def test_a_failing_palette_never_stops_a_graphic_posting(tmp_path, monkeyp
         "the colours of Division 1 could not be applied, so the graphic is drawn in the "
         "template's own colours"
     )
-
-
-# ── Every call site names its tier ────────────────────────────────────────
-
-@pytest.mark.parametrize(
-    "path,expected",
-    [pytest.param(path, expected, id=path) for path, expected in sorted(CALL_SITES.items())],
-)
-def test_every_render_call_site_names_the_division(path, expected):
-    source = (
-        __import__("pathlib").Path(__file__).resolve().parents[2] / "src" / "leaguebot" / path
-    ).read_text(encoding="utf-8")
-    assert f"division_name={expected}," in source
-
-
-def test_render_for_posting_hands_the_tier_on():
-    """Eight of the ten paths reach `render` only through this wrapper."""
-    source = inspect.getsource(ImageRenderService.render_for_posting)
-    assert "division_name: str | None = None" in source
-    assert "division_name=division_name," in source
-
-
-def test_no_posting_path_was_missed():
-    """A new posting path added without a tier is caught here rather than in production."""
-    import pathlib
-
-    src = pathlib.Path(__file__).resolve().parents[2] / "src" / "leaguebot"
-    callers = {
-        str(p.relative_to(src)).replace(os.sep, "/")
-        for p in src.rglob("*.py")
-        if "render_for_posting(" in p.read_text(encoding="utf-8")
-        and p.name != "image_render_service.py"
-    }
-    assert callers <= set(CALL_SITES), f"untracked posting paths: {callers - set(CALL_SITES)}"

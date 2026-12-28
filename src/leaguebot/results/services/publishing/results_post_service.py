@@ -1785,7 +1785,7 @@ async def _channel_faults_for_rows(
     # Asked of results' stated needs, which ask the image module's drawing, handed in, whether a
     # picture could attach a file, rather than read its configuration here: a posting service
     # hands the image module an occasion and acts on what comes back, and does not read its
-    # settings (#187, and the layering `tests/image/test_image_module_flow.py` holds).
+    # settings (#187).
     needs = await channel_needs(drawing)
 
     faults: list[str] = []

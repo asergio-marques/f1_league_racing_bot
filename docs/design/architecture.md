@@ -22,12 +22,10 @@ the highest of its section, wherever in the section it stands. A number is never
 rule, and one withdrawn is dealt with as CLAUDE.md, "Specification rules", has it. The other design
 files, docstrings and tests cite a rule by its number.
 
-*Held by* names the test, or the contract in `.importlinter`, that fails where the code breaks the
-rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a reader
-holds it. A test is named by its file and its function, the file being under `tests/`, in the folder
-of the part it tests where two share a name. `tests/repository/test_architecture_rule_numbers.py`
-holds what each rule says of its holder, and `test_spec_rule_numbers.py` beside it the numbers and
-every citation of them.
+*Held by* names the test, the contract in `.importlinter` or the type check that fails where the code
+breaks the rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a
+reader holds it. A test is named by its file and its function, the file being under `tests/`, in the
+folder of the part it tests where two share a name.
 
 ---
 
@@ -145,8 +143,9 @@ framework, which would put league rules (the roles, test mode) in the layer mean
 Core and each module are a **part**. A part's **cogs** are its commands, and the buttons and forms
 they post; its **services** are its rules and its database code; and its **models** are plain data.
 Which module owns a file is then plain from where it sits. `tests/` has a folder for core, one for
-each module and one for each layer; `tests/repository/` holds the checks on the repository itself
-(these rules, its configuration and its tools), and `tests/support/` the helpers the tests share.
+each module and one for each layer; `tests/repository/` holds the checks that read
+the code rather than run it (these rules among them) and those of the type check's settings and
+stubs, and `tests/support/` the helpers the tests share.
 
 *Rejected:* grouping by layer first (`services/results/`, `cogs/results/` and so on), which spreads
 one module over four folders. *Rejected:* grouping only the services by module. *Rejected:* staying
@@ -357,7 +356,8 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot.
   *Held by:* `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
 - [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
-  *Held by:* `test_league_bot.py::test_every_attribute_bot_py_attaches_is_declared`.
+  *Held by:* the type check, for an attribute set by assignment; for one declared and never attached,
+  `test_entry_point.py::test_build_returns_every_service_complete`.
   - [ARC-LAY-038] Its one behaviour shall be `setup_hook`.
     *Held by:* `test_league_bot.py::test_setup_hook_is_the_bot_types_one_behaviour`.
 
@@ -485,7 +485,7 @@ registering a module object for each module, more machinery than a handful of mo
   *Held by:*
   `test_module_service.py::test_each_switch_is_answered_by_the_reader_its_module_registered`.
   - [ARC-MOD-011] The framework's module service shall name no module.
-    *Held by:* `test_module_service.py::test_the_module_service_names_no_module`.
+    *Held by:* none.
   - [ARC-MOD-012] Asking for a switch nobody signed up for shall raise `SwitchNotSignedUp`.
     *Held by:* `test_module_service.py::test_a_switch_no_module_signed_up_for_is_an_error_not_off`.
 - [ARC-MOD-013] A module shall check its own switch where its own work starts, the image module's
@@ -698,7 +698,7 @@ record. The steps of signup's switch-on are in signup_module.md.
   parts there are.
 - [ARC-MOD-030] Every store of league state in memory shall be cleared by a pack and a factory
   reset, or be named as holding none.
-  *Held by:* `test_in_memory_state.py::test_every_store_is_cleared_or_exempt`.
+  *Held by:* in part, for the stores its tests name: `test_in_memory_state.py`.
 - [ARC-MOD-031] A name that starts with an underscore shall be used only inside its own module.
   *Held by:* `test_architecture_rules.py::test_no_private_name_crosses_a_module`.
   - [ARC-MOD-032] What a module offers the others shall be public, and its docstring shall say what
@@ -1551,8 +1551,7 @@ down how each link should behave, which would never run a delete.
     `run_migrations` docstring.
     *Held by:* none.
 - [ARC-DAT-025] A column nothing reads shall be removed, save one a specification keeps as history.
-  *Held by:* for whole tables,
-  `test_schema_rules.py::test_every_table_the_baseline_creates_is_named_in_src`.
+  *Held by:* none.
 - [ARC-DAT-026] A stored record shall keep the account it was written under, and shall be matched to
   its driver through core's account helpers (`driver_service`), never by comparing the stored
   account.
@@ -1640,8 +1639,9 @@ log says so, and the log channel too where the check gave the verdict a line).
   *Held by:* `test_architecture_rules.py::test_nothing_reaches_past_the_scheduler_service`.
   - [ARC-TIM-005] The scheduler alone shall import APScheduler, and shall name no round, module or
     kind of job.
-    *Held by:* `test_architecture_rules.py::test_nothing_but_the_scheduler_imports_apscheduler`;
-    `test_scheduler_generic_calls.py::test_the_scheduler_names_no_round_module_or_kind_of_job`.
+    *Held by:* for the import,
+    `test_architecture_rules.py::test_nothing_but_the_scheduler_imports_apscheduler`; for the names,
+    none.
   - [ARC-TIM-006] Every job shall be armed with no lateness limit.
     *Held by:* `test_architecture_rules.py::test_no_job_is_armed_with_a_lateness_limit`.
   - [ARC-TIM-007] A job shall be named from its kind and its subject, so that arming it again
@@ -1791,8 +1791,7 @@ A lapse that changes a record a league relies on is a one-off timer that asks a 
   `test_start_up.py::test_no_job_runs_until_start_up_has_ended`.
   - [ARC-TIM-018] Settings shall be read once, in the entry point, never on import. A module's own
     host setting is read when it is used.
-    *Held by:* for the import,
-    `test_suite_needs_no_dotenv.py::test_the_entry_point_imports_with_no_dotenv_and_no_token`.
+    *Held by:* none.
   - [ARC-TIM-019] No command that changes something, or that must read what the catch-up leaves,
     shall act before the catch-up has ended: the queue holds it, or it wears `after_the_catch_up`
     [COR-RST-021].
@@ -1901,9 +1900,7 @@ that would have to agree.
 - [ARC-TIM-030] A command, button or form whose work may outlast the three seconds Discord allows
   shall defer before that work begins.
   *Held by:* in part: for commands,
-  `test_season_setup_defers.py::test_round_add_defers_before_touching_the_database`,
-  `test_season_setup_defers.py::test_every_setup_command_defers_first`,
-  `test_image_cog_defers.py::test_it_defers_before_reading_anything`; for a button,
+  `test_season_setup_defers.py::test_round_add_defers_before_touching_the_database`; for a button,
   `test_review_outcomes_recorded.py::test_a_press_is_deferred_privately_before_its_checks_run`; for
   a form, ahead of the queue's acknowledgement and not of what the form reads before it asks,
   `test_round_import_cog.py::test_the_modal_defers_before_doing_the_work` and
@@ -2617,10 +2614,13 @@ fault can be taken for it (`pack_service.pack` says so).
 
 - [ARC-SRV-001] The server shall be checked once, where a command, button, form or event arrives,
   and nowhere after. `!sync` alone skips the check.
-  *Held by:* for the arrival,
-  `test_one_league_server.py::test_every_event_listener_asks_whether_the_server_is_the_league_s`,
-  `test_one_league_server.py::test_a_press_in_another_server_is_refused`,
-  `test_one_league_server.py::test_a_refused_command_never_runs`; for the rest, none.
+  *Held by:* for a command, a button and a form reaching the check,
+  `test_standstill.py::test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded`
+  and the test of [ARC-PST-017]; for what the check refuses,
+  `test_leftover_press.py::test_a_leftover_press_the_league_would_not_admit_gets_that_refusal`; for
+  an event,
+  `test_one_league_server.py::test_every_event_listener_asks_whether_the_server_is_the_league_s`;
+  for the rest, none.
 - [ARC-SRV-002] No table but the settings row shall carry a server id, and no service shall take one
   to scope its work.
   *Held by:* for the tables,
@@ -2719,10 +2719,8 @@ own.
 - **`tests/core/test_schema_rules.py`** checks the schema the migrations build, and that every
   column a module keeps on a core table is in it.
 
-- **`tests/repository/test_architecture_rule_numbers.py`** checks this file: that every rule says
-  what holds it, that each test and contract named here exists, and that a section cited elsewhere
-  by its title is here. **`test_spec_rule_numbers.py`**, beside it, checks that no number is given
-  twice and that every number cited anywhere is a rule.
+Nothing checks this file. Whoever changes a rule, or renames or deletes a test named here, keeps its
+holder and its number right, as CLAUDE.md has it ("Testing", "Specification rules").
 
 How the checks run, and how to work with the lists of today's breaches they hold, is CLAUDE.md's,
 under "Testing".

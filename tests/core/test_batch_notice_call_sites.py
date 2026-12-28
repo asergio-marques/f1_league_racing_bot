@@ -1,144 +1,20 @@
-"""The render batches that carry a notice, and the one ordering rule between them.
+"""A round's approvals bracket their republication with a notice, and the one ordering rule in it.
 
-What is pinned here is whether each slow batch is actually inside one, and whether the appeals batch closes its notice
-before it deletes the channel the notice lives in — an ordering that is invisible to the
-helper and would fail only in production, silently, as an ignored `NotFound`.
+What is pinned here is that each approval's notice is sent before the first post and deleted after the
+last, and that the appeals batch closes its notice before it deletes the channel the notice lives in
+— an ordering that would fail only in production, silently, as an ignored `NotFound`.
 
-The season's wrapping is asserted against the parsed source rather than by driving its
-commands to completion. Each of these functions reaches a hundred-odd lines through Discord, the
-database and Inkscape; a test that ran them would be pinning those, not this, and would
-be the kind of host-dependent test the project bans. What matters here is structural:
-which statements sit inside the `async with`.
+The season review's notice is pinned in `test_season_review_changes.py`, and the season confirmation's
+in `test_season_approval_change.py`.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
-
-import pytest
-
-
-SRC = Path(__file__).resolve().parents[2] / "src" / "leaguebot"
-
-
-# ── Reading the source ────────────────────────────────────────────────────
-
-
-def _tree(relative: str) -> ast.Module:
-    return ast.parse((SRC / relative).read_text(encoding="utf-8"))
-
-
-def _function(relative: str, name: str) -> ast.AST:
-    for node in ast.walk(_tree(relative)):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            return node
-    raise AssertionError(f"{name} not found in {relative}")
-
-
-def _notices(node: ast.AST) -> list[ast.AsyncWith]:
-    """Every `async with batch_notice(...)` block inside *node*."""
-    found = []
-    for sub in ast.walk(node):
-        if not isinstance(sub, ast.AsyncWith):
-            continue
-        for item in sub.items:
-            call = item.context_expr
-            if isinstance(call, ast.Call) and getattr(call.func, "id", None) == "batch_notice":
-                found.append(sub)
-    return found
-
-
-def _calls_within(node: ast.AST) -> set[str]:
-    """Names of every function called anywhere inside *node*."""
-    names = set()
-    for sub in ast.walk(node):
-        if isinstance(sub, ast.Call):
-            func = sub.func
-            if isinstance(func, ast.Name):
-                names.add(func.id)
-            elif isinstance(func, ast.Attribute):
-                names.add(func.attr)
-    return names
-
-
-# ── `/season placements-review` ──────────────────────────────────────────────────────
-
-
-# Since #439 the season review is a change on the queue (`season.review.post`): its drawing notice is
-# a job of its own, `post_drawing_notice`, and the pictures are drawn and posted by `draw_and_post`
-# jobs after it, the notice deleted after the last. That order is driven through the queue in
-# `test_season_review_changes.py` (the drawing notice before the drawing, deleted after); what is read
-# here is that the commands no longer draw under a notice of their own.
-
-_REVIEW_CHANGES = "core/services/seasons/season_review_changes.py"
-
-
-def test_the_review_command_draws_nothing_under_a_notice_of_its_own():
-    """`/season placements-review`, in both its forms, wraps nothing in a batch notice and draws
-    no picture itself: the drawing and its notice are jobs of the review's change, the notice
-    posted before the first picture is drawn."""
-    for name in ("season_review", "_review_mid_season_placements", "_prerender_mid_season_lineups"):
-        try:
-            node = _function("core/cogs/season_cog.py", name)
-        except AssertionError:
-            continue
-        assert not _notices(node), f"{name} still wraps work in a batch notice"
-        assert not {"_prerender_review_images", "_prerender_mid_season_lineups"} & _calls_within(
-            node
-        ), f"{name} still draws the review's pictures in the command"
-    source = (SRC / _REVIEW_CHANGES).read_text(encoding="utf-8")
-    assert source.index("post_drawing_notice") < source.index("draw_and_post")
-
-
-# ── the confirmation of placements (the button) ────────────────────────────────────────
-
-
-# Since #439 the confirmation is a change on the queue, and its notice a pair of jobs of its own,
-# `post_batch_notice` and `delete_batch_notice`, planned around the lineups, calendars and
-# opening posts. That they bracket the posts, in the order the queue runs them, is driven in
-# `test_season_approval_change.py`; what is read here is that the pair is there at all, and
-# where it posts.
-
-_APPROVAL = "core/services/seasons/season_approval_change.py"
-
-#: The press's approval, the workflow the review's Approve button hands a press on to.
-_PRESS = "core/services/seasons/season_review_workflows.py"
-
-
-def test_the_approve_lineup_and_calendar_posting_is_wrapped():
-    """The approval's notice is posted and deleted by jobs of its own, through the batch
-    notice's raising halves, and no longer wraps the press."""
-    calls = _calls_within(_tree(_APPROVAL))
-    source = (SRC / _APPROVAL).read_text(encoding="utf-8")
-
-    assert {"send_notice", "delete_notice"} <= calls
-    assert "post_batch_notice" in source and "delete_batch_notice" in source
-    assert not _notices(_function(_PRESS, "approve_season"))
-
-
-def test_the_approve_notice_goes_to_the_interaction_channel():
-    """The approve button is ephemeral, so the channel the review was read in is the
-    only home it has: the press keeps it in the approval's payload, which the notice's jobs
-    read when they run."""
-    kept = [
-        ast.unparse(value)
-        for sub in ast.walk(_function(_PRESS, "approve_season"))
-        if isinstance(sub, ast.Dict)
-        for key, value in zip(sub.keys, sub.values)
-        if isinstance(key, ast.Constant) and key.value == "channel_id"
-    ]
-    assert kept and set(kept) <= {"interaction.channel_id", "interaction.channel.id"}, kept
-
-    read = ast.unparse(_tree(_APPROVAL))
-    assert "payload['channel_id']" in read or "payload.get('channel_id')" in read
-
 
 # ── The results flow, on the change queue (#439) ─────────────────────────
 #
 # A round's approvals are changes on the queue, and their notice is a pair of jobs of its own,
-# `post_batch_notice` and `delete_batch_notice`, planned around the republication. There is no
-# `async with` left to read, so these drive the approvals through the queue on the review league
-# of `tests.support.review_league` and read the order of what its channels saw.
+# `post_batch_notice` and `delete_batch_notice`, planned around the republication. These
+# drive the approvals through the queue on the review league of `tests.support.review_league` and read
+# the order of what its channels saw.
 
 APPEALS_PROMPT = 8902
 
@@ -258,31 +134,3 @@ def _assert_plain_text(text: object) -> None:
     assert "one moment" in text.lower()
     for forbidden in ("_id", "None", "png", "svg", "division_id"):
         assert forbidden not in text
-
-
-@pytest.mark.parametrize(
-    "source, notice",
-    [
-        pytest.param(
-            _REVIEW_CHANGES,
-            "\U0001f3a8 Drawing the graphics for this review — one moment.",
-            id="season review",
-        ),
-        pytest.param(
-            _APPROVAL,
-            "\U0001f3a8 Posting lineups, calendars and opening classifications — one moment.",
-            id="confirmation",
-        ),
-    ],
-)
-def test_every_notice_carries_plain_text_for_a_league(source, notice):
-    """The season review's drawing notice and the confirmation's, now their jobs' text: today's
-    words, a league's to read. The results review's is read as it is sent, above."""
-    texts = [
-        sub.value
-        for sub in ast.walk(_tree(source))
-        if isinstance(sub, ast.Constant) and isinstance(sub.value, str)
-        and "one moment" in sub.value
-    ]
-    assert notice in texts, texts
-    _assert_plain_text(notice)

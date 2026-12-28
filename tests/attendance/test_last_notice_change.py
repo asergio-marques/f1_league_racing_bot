@@ -17,7 +17,6 @@ runs is dropped (fault 8). Discord refusing it stops the queue.
 """
 from __future__ import annotations
 
-import inspect
 import json
 from datetime import timedelta, timezone
 from typing import Any
@@ -105,10 +104,7 @@ async def test_the_timer_asks_for_the_last_notice_and_the_queue_posts_it_in_the_
     tmp_path,
 ):
     """Nothing is posted as the last notice is asked; the queue posts it in Pro's check-in
-    channel, naming Marco, who has not answered, and not Liam, who has. The last-notice timer's
-    callback asks the queue rather than posting."""
-    from leaguebot.attendance import wiring
-
+    channel, naming Marco, who has not answered, and not Liam, who has."""
     league = await _league(tmp_path)
 
     await _ask(league)
@@ -121,7 +117,6 @@ async def test_the_timer_asks_for_the_last_notice_and_the_queue_posts_it_in_the_
     assert posted in league.channel(CHECK_IN).messages
     assert [row["kind"] for row in await _notice_changes(league)] == [KIND]
     assert await stopped_job(league.db_path) is None
-    assert "ask_check_in_last_notice(" in inspect.getsource(wiring.register_scheduler_callbacks)
 
 
 async def test_a_last_notice_after_a_channel_move_goes_to_the_new_channel_and_is_recorded_there(

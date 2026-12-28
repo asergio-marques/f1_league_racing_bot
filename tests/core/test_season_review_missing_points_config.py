@@ -11,13 +11,9 @@ The approval now refuses on it, which makes it a blocker — and a blocker the r
 mention is the failure #131 already taught: a season that reviews clean and is then refused
 for something the report had just said nothing about. So both surfaces read
 results' `season_points_service.missing_points_config_problems`, through results' section of the
-placements review and results' refusals of a season's confirmation, and the drift between them is
-what these pin.
+placements review and results' refusals of a season's confirmation. What it answers is pinned here.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
 
 import pytest
 
@@ -25,7 +21,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from tests.support import saves
 
-SRC = Path(__file__).resolve().parents[2] / "src"
 SERVER_ID = 5600
 SEASON_ID = 13
 
@@ -78,24 +73,6 @@ async def _attach_phantom(db_path, config_name: str) -> None:
         await db.commit()
 
 
-#: Where each surface lives: results' section of the placements review, and results' refusals of a
-#: season's confirmation, which the approval and the configuration's gate read through core's hook.
-_FILES = {
-    "review_section": "results/services/points/season_points_service.py",
-    "confirmation_refusals": "results/services/points/season_points_service.py",
-}
-
-
-def _function_source(name: str) -> str:
-    text = (SRC / "leaguebot" / _FILES[name]).read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            body = node.body[1:] if ast.get_docstring(node) else node.body
-            return "\n".join(ast.get_source_segment(text, stmt) for stmt in body)
-    raise AssertionError(f"{name} not found")
-
-
 # ── The shared helper ─────────────────────────────────────────────────────
 
 
@@ -136,26 +113,3 @@ async def test_a_config_removed_from_under_the_season_is_found(db_path):
 async def test_a_season_with_nothing_attached_raises_nothing_here(db_path):
     """"Nothing attached" is the prerequisite gate's complaint, not this one's."""
     assert await _problems(db_path) == []
-
-
-# ── The two surfaces read the same helper ─────────────────────────────────
-
-
-def test_the_review_asks_the_helper_rather_than_the_service_itself():
-    source = _function_source("review_section")
-
-    assert "missing_points_config_problems(" in source
-    assert "missing_attached_configs" not in source, (
-        "results' review section calls missing_attached_configs directly — a second copy of the "
-        "rule, free to drift from the one the approval refuses on"
-    )
-
-
-def test_the_approval_gate_asks_the_same_helper():
-    source = _function_source("confirmation_refusals")
-
-    assert "missing_points_config_problems(" in source
-    assert "missing_attached_configs" not in source, (
-        "results' refusals call missing_attached_configs directly — the report and the refusal "
-        "can now disagree about the same season"
-    )

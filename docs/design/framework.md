@@ -63,9 +63,8 @@ path inside the project (`paths.py`).
 **The retry loop's cog** (`framework/cogs/retry_cog.py`) holds no command.
 
 **`LeagueBot`** (`framework/utils/league_bot.py`) declares every attribute the builder attaches,
-each hook among them, and `test_every_attribute_bot_py_attaches_is_declared` holds the two equal.
-The builder, which joins the framework, core and the modules, is the entry point's (`core.md`, "The
-entry point").
+each hook among them [ARC-LAY-037]. The builder, which joins the framework, core and the modules, is
+the entry point's (`core.md`, "The entry point").
 
 ---
 
@@ -95,9 +94,8 @@ declared beside it.
 `ModuleService` (`framework/services/switches/module_service.py`) is a keyed hook: each module's
 wiring signs up the reader of its own switch (`register_switch`), under its switch key, and the
 service asks it by the key alone (`is_enabled`, or `is_enabled_on` on a connection the caller
-holds). It reads no module's table or column and names no module
-(`test_the_module_service_names_no_module`). A key nobody signed up is a fault in the bot's
-assembly, `SwitchNotSignedUp`, never read as off
+holds). It reads no module's table or column and names no module [ARC-MOD-011]. A key nobody signed
+up is a fault in the bot's assembly, `SwitchNotSignedUp`, never read as off
 (`test_a_switch_no_module_signed_up_for_is_an_error_not_off`). Who asks for which switch, and by
 what name, is `architecture.md`'s [ARC-MOD-010].
 
@@ -280,9 +278,8 @@ the bot still, nothing is to be expected before a restart.
   is not posted twice (the core specification [COR-SAV-022]).
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
-(`core.md`, "Staging stands the bot still, in one function"). The service is pinned in
-`test_standstill.py`, the refusal in `tests/repository/test_one_league_server.py`, and the
-constraints a later reader might tune away here:
+(`core.md`, "Staging stands the bot still, in one function"). The service and the refusal are pinned
+in `test_standstill.py`, and the constraints a later reader might tune away here:
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|

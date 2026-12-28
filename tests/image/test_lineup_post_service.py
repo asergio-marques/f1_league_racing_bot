@@ -1,31 +1,18 @@
-"""Unit tests for the lineup's portraits and what stays out of the lineup.
+"""Unit tests for the lineup's portraits and the order of its teams.
 
 The posting of a lineup is core's: it asks the image module's drawing and posts what comes back,
 and the message it replaces is deleted by a job of the change queue after it (#439), so a failed
 rebuild leaves the league the lineup it had. That is tested in `tests/core/` against a stand-in
 drawing, and the drawing itself, its gate and the portraits a review obtains among it, in
 `tests/image/test_image_drawing_lineup.py`. What stays here is the seated members whose portraits
-are refreshed, the one order the picture and the text take a division's teams in, and the places
-that must not redraw a lineup or ask for missing portraits.
+are refreshed, and the one order the picture and the text take a division's teams in.
 """
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
-SRC = Path(__file__).resolve().parents[2] / "src"
-
-
-# ── The RSVP reserve distribution must not redraw [IMG-LIN-002] ───────────
-
-
-def test_the_attendance_reserve_distribution_does_not_refresh_the_lineup():
-    """It composes one round's grid, not the season's assignment."""
-    source = (SRC / "leaguebot" / "attendance" / "services" / "check_in" / "rsvp_service.py").read_text(encoding="utf-8")
-    assert "_refresh_lineup_post" not in source
 
 
 # ── Portraits are refreshed for the seats about to be drawn ───────────────
@@ -56,12 +43,6 @@ def test_seated_members_is_empty_without_a_guild():
 
     teams = [SimpleNamespace(seats=[SimpleNamespace(discord_user_id="5")])]
     assert seated_members(None, teams) == {}
-
-
-def test_team_lineup_does_not_ask_for_missing_portraits():
-    """Only the placements review may override the league's choice of trigger."""
-    source = (SRC / "leaguebot" / "core" / "cogs" / "team_cog.py").read_text(encoding="utf-8")
-    assert "obtain_missing_portraits" not in source
 
 
 # ── The picture and the text agree on the order of the teams (#909) ───────

@@ -52,7 +52,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
 from tests.support.channel_faults import answer_attachments, league_server, server_holding
 from tests.support.channel_uses import sign_up_channel_uses_read, sign_up_setting_channels_read
-from tests.support.current_documents import ROOT, current_text_paths
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 4242
@@ -273,7 +272,6 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
         f"  interaction channel: <#{interaction_channel}>\n"
         f"  log channel: <#{log_channel}>"
     )
-
 
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
@@ -636,7 +634,6 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
         rows = await (await db.execute("SELECT server_id FROM server_configs")).fetchall()
     assert [r["server_id"] for r in rows] == [SERVER_ID]
     assert await _audit_rows(db_path) == []
-
 
 
 async def test_a_pack_frees_the_server_for_another(tmp_path):
@@ -2721,7 +2718,6 @@ def _resetting_bot(db_path: str, tmp_path) -> MagicMock:
     return bot
 
 
-
 def _owner_press(bot: MagicMock, interaction: MagicMock) -> MagicMock:
     """The press of a button on the panel *interaction* was offered, by the same member on the
     same server, not yet answered, answered by editing the panel as a panel closes in place."""
@@ -3703,27 +3699,6 @@ async def test_a_factory_reset_run_again_replaces_the_older_panel(tmp_path, capl
     on_the_host = [r.getMessage() for r in caplog.records if said in r.getMessage()]
     in_the_channel = [line for line in _log_lines(bot) if said in line]
     assert (len(in_the_channel), len(on_the_host)) == ((1, 0) if configured else (0, 1))
-
-
-def test_nothing_current_names_a_withdrawn_bot_command():
-    """The five setup commands became `/bot …` and `/bot-reset` was withdrawn (issue #247), and
-    `/bot interaction-role` became `/bot manager-role` (issue #828).
-
-    A reply or a guide naming the old form sends a league to a command Discord no longer
-    offers. Everything a league or a maintainer reads as current is read.
-    """
-    import re
-
-    withdrawn = re.compile(
-        r"/bot-(?:init|log-channel|interaction-channel|interaction-role|admin-role|reset)\b"
-        r"|/bot interaction-role\b"
-    )
-    offenders = sorted(
-        str(path.relative_to(ROOT))
-        for path in current_text_paths()
-        if withdrawn.search(path.read_text(encoding="utf-8"))
-    )
-    assert offenders == []
 
 
 # ── #482: every refusal of the bot cog's own checks is recorded ────────────

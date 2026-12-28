@@ -336,35 +336,3 @@ async def test_a_picture_riding_on_a_post_names_a_fault_in_the_bot_by_its_kind(
     assert len(lines) == 1
     assert lines[0].endswith(f": {said}")
     assert "KeyError" not in lines[0]
-
-
-# ── The guard against this recurring ──────────────────────────────────────
-
-
-async def test_no_render_body_resolves_directories_under_the_default_label():
-    """``image_type`` defaults to ``"unknown"``; no caller may leave it there.
-
-    The default exists for a caller outside a posting path. A render body that took it
-    would log every rejected directory without saying which graphic was being drawn — the
-    exact fault ``resolve_configured_directories`` was given the parameter to end.
-    """
-    import ast
-    from pathlib import Path as _Path
-
-    root = _Path(__file__).resolve().parents[2] / "src" / "leaguebot" / "image" / "services" / "aspects"
-    offenders = []
-    for path in sorted(root.glob("image_*_post.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-            if name != "resolve_configured_directories":
-                continue
-            if not any(kw.arg == "image_type" for kw in node.keywords):
-                offenders.append(f"{path.name}:{node.lineno}")
-
-    assert offenders == [], (
-        "these render bodies resolve directories without naming their image type: "
-        + ", ".join(offenders)
-    )

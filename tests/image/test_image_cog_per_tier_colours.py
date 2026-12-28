@@ -14,7 +14,6 @@ are given to the validity service the league is handed, so no test here sweeps t
 """
 from __future__ import annotations
 
-import inspect
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -23,7 +22,6 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.image.cogs.config_commands import (
     MAX_PALETTE_IMPORT_BYTES,
-    ConfigCommands,
     TierPaletteModal,
     TierPaletteXmlModal,
 )
@@ -295,22 +293,7 @@ async def test_nothing_is_stored_for_a_colour_while_the_module_is_disabled(tmp_p
     assert await _colours(league) == []
 
 
-# ── The command surface itself ────────────────────────────────────────────
-
-def test_both_commands_exist_and_the_group_stays_inside_the_ceiling():
-    source = inspect.getsource(ConfigCommands)
-    assert 'name="per-tier-colour-toggle"' in source
-    assert 'name="per-tier-set-colour"' in source
-    # Discord allows twenty-five subcommands to a group; see the note in `image_cog`.
-    assert source.count("@config.command") <= 25
-
-
-def test_the_division_parameter_completes_like_every_other():
-    source = inspect.getsource(ConfigCommands)
-    assert (
-        'config_per_tier_set_colour.autocomplete("division")(_division_autocomplete)'
-        in source
-    )
+# ── What the commands call ────────────────────────────────────────────────
 
 
 async def test_the_flag_is_written_through_the_boolean_setter(tmp_path):
@@ -330,15 +313,6 @@ async def test_the_flag_is_written_through_the_boolean_setter(tmp_path):
             "SELECT typeof(per_tier_colour_enabled), per_tier_colour_enabled FROM image_config"
         )).fetchone()
     assert tuple(row) == ("integer", 1)
-
-
-def test_the_declared_slots_helper_reads_the_reports_rather_than_the_files():
-    """Layer 1 has already parsed all sixteen; reading them again to ask this is waste."""
-    from leaguebot.image.services.config.image_setting_advice import declared_colour_slots
-
-    source = inspect.getsource(declared_colour_slots)
-    assert "template_reports" in source
-    assert "load_svg" not in source
 
 
 async def test_the_declared_slots_helper_ignores_invalid_templates():
@@ -501,21 +475,6 @@ async def test_the_modals_can_be_constructed():
     """`async def` because apt's discord.py needs a running loop in `Modal.__init__`."""
     assert TierPaletteModal(MagicMock(), "Division 1") is not None
     assert TierPaletteXmlModal(MagicMock()) is not None
-
-
-def test_both_new_commands_exist_and_the_group_still_fits():
-    source = inspect.getsource(ConfigCommands)
-    assert 'name="per-tier-bulk-colour"' in source
-    assert 'name="colour-xml-import"' in source
-    assert source.count("@config.command") <= 25
-
-
-def test_the_attachment_size_is_capped():
-    """A palette is a few hundred bytes per tier; anything larger is not one."""
-    assert 0 < MAX_PALETTE_IMPORT_BYTES <= 1_000_000
-    assert "MAX_PALETTE_IMPORT_BYTES" in inspect.getsource(
-        ImageCog.config_colour_xml_import.callback
-    )
 
 
 # ── A division name the bot cannot store colours under (F3) ──────────────

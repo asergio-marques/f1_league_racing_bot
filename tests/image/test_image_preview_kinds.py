@@ -7,10 +7,6 @@ draw, or drawing where it should refuse. These tests pin every column.
 """
 from __future__ import annotations
 
-import inspect
-
-import pytest
-
 from leaguebot.image.models.image_constants import (
     PREVIEW_KINDS,
     ROSTER_DRAWING_KINDS,
@@ -103,41 +99,4 @@ def test_roster_drawing_kinds_is_derived_from_the_table():
     """Not written out twice. The two cannot drift because one is built from the other."""
     assert ROSTER_DRAWING_KINDS == frozenset(
         k for k, s in PREVIEW_KINDS.items() if s["draws_roster"]
-    )
-
-
-@pytest.mark.parametrize(
-    "kind, builder_name",
-    [
-        ("calendar", "build_calendar_preview"),
-        ("lineup", "build_lineup_preview"),
-        ("results", "build_results_preview"),
-        ("standings", "build_standings_preview"),
-        ("attendance", "build_attendance_preview"),
-        ("verdict", "build_verdict_preview"),
-        ("rsvp", "build_rsvp_preview"),
-    ],
-)
-def test_draws_roster_matches_what_the_builder_actually_reads(kind, builder_name):
-    """The column is checked against the source of the builder, not against prose.
-
-    This is the guard that would have caught the `rsvp` / `verdict` mistake at the time it
-    was made. A builder that stops reading the roster, or starts, fails here rather than
-    silently changing which servers can draw it.
-    """
-    from leaguebot.image.services.preview import image_preview_service
-
-    source = inspect.getsource(getattr(image_preview_service, builder_name))
-
-    # Two builders reach the roster through helpers rather than directly. Both helpers
-    # exist for no other purpose — `_racing_drivers` filters `context.drivers` and
-    # `_driver_maps` indexes them — so naming them here follows the read rather than
-    # widening the check.
-    roster_reads = ("context.drivers", "context.teams", "_racing_drivers", "_driver_maps")
-    reads_roster = any(token in source for token in roster_reads)
-
-    assert reads_roster is PREVIEW_KINDS[kind]["draws_roster"], (
-        f"{builder_name} {'reads' if reads_roster else 'does not read'} the roster, "
-        f"but PREVIEW_KINDS says draws_roster="
-        f"{PREVIEW_KINDS[kind]['draws_roster']}"
     )

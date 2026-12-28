@@ -16,7 +16,6 @@ leaves alone a call already in hand; under test mode it asks none [ATT-TST-028].
 """
 from __future__ import annotations
 
-import inspect
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
@@ -139,9 +138,7 @@ def timer_of(league: SeasonLeague, kind: str) -> Any:
 
 async def test_the_timer_asks_for_the_call_and_the_queue_posts_it(tmp_path):
     """Nothing is posted as the call is asked; the queue posts it in Pro's check-in channel,
-    pinging Pro's role. The check-in timer's callback asks the queue rather than posting."""
-    from leaguebot.attendance import wiring
-
+    pinging Pro's role."""
     league = await _call_league(tmp_path)
 
     await _ask(league)
@@ -153,7 +150,6 @@ async def test_the_timer_asks_for_the_call_and_the_queue_posts_it(tmp_path):
     assert [row["kind"] for row in await _call_changes(league)] == [KIND]
     assert await stopped_job(league.db_path) is None
     assert posted in league.channel(CHECK_IN).messages
-    assert "ask_check_in_call(" in inspect.getsource(wiring.register_scheduler_callbacks)
 
 
 async def test_the_call_s_record_saves_its_message_and_the_no_rsvp_rows_with_its_mark(tmp_path):

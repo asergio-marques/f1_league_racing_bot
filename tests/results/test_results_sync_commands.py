@@ -46,6 +46,10 @@ from leaguebot.core.models.season import SeasonStage
 
 from leaguebot.results.cogs.results_cog import ResultsCog
 from leaguebot.framework.db.database import get_connection, run_migrations
+# Loaded before any test patches the status lookups they take by name: the sync commands import them
+# on first use, and one first loaded under a patch would keep the stand-in for every later test.
+from leaguebot.results.services.publishing import rounds_sync_change  # noqa: F401
+from leaguebot.results.services.standings import standings_sync_change  # noqa: F401
 from tests.support.change_queue import MEMBER_ID, change_rows, run_queue
 from tests.support.settings_league import interaction as member_asks
 from tests.support.settings_league import log_lines, said, settings_league

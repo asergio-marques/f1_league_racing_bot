@@ -46,7 +46,6 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
 )
-from tests.support.current_documents import ROOT, current_text_paths
 from tests.support.settings_league import (
     NOW,
     SettingsLeague,
@@ -1389,13 +1388,3 @@ def test_the_signup_config_group_holds_only_view():
     callable, so it raised on every use and never set a channel (#124). It is withdrawn;
     `/signup channel` is the way to set it, and `view` is all the group holds."""
     assert [command.name for command in SignupCog.config_group.commands] == ["view"]
-
-
-def test_nothing_current_offers_the_withdrawn_config_channel():
-    """A guide or reply naming it would send a league to a command Discord no longer offers."""
-    offenders = sorted(
-        str(path.relative_to(ROOT))
-        for path in current_text_paths()
-        if "/signup config channel" in path.read_text(encoding="utf-8")
-    )
-    assert offenders == []

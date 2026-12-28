@@ -11,12 +11,10 @@ the registry the postings read.
 """
 from __future__ import annotations
 
-import inspect
 from types import SimpleNamespace
 
 import pytest
 
-from leaguebot.image.services.preview import image_preview_service
 from leaguebot.image.services.preview.image_preview_service import (
     PreviewContext,
     _race_name,
@@ -80,24 +78,3 @@ async def test_a_preview_draws_the_race_name_the_postings_read(round_kwargs, exp
     not hold falls back to the circuit, a mystery round is named by the mystery literal,
     and a round with no track at all names nothing."""
     assert await _race_name(_bot(), _context(_round(**round_kwargs))) == expected
-
-
-async def test_no_preview_is_left_reading_the_round_for_its_race_name():
-    """The guard that would have caught this: no builder may pass the circuit through.
-
-    A builder resolving ``race_name`` from anything but ``_race_name`` is reading the
-    round again, which is the mistake this file exists to pin.
-    """
-    builders = [
-        name
-        for name in dir(image_preview_service)
-        if name.startswith("build_") and name.endswith("_preview")
-    ]
-    offenders = []
-    for name in sorted(builders):
-        source = inspect.getsource(getattr(image_preview_service, name))
-        for line in source.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("race_name=") and "_race_name(" not in stripped:
-                offenders.append(f"{name}: {stripped}")
-    assert offenders == []

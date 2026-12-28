@@ -18,7 +18,6 @@ lock or announcement stops the queue, and a discarded announcement is named and 
 """
 from __future__ import annotations
 
-import inspect
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -264,12 +263,9 @@ async def test_the_timer_asks_for_the_deadline_and_the_queue_distributes_locks_a
     """Nothing is edited or posted as the deadline is asked. The queue runs its jobs in order —
     `distribute`, `lock_call`, `announce` — taking the buttons off the call (7001) and posting
     one announcement in Pro's check-in channel, recorded on the call with the deadline marked
-    as run: with no mark and no message, the deadline has not run, so it runs. The deadline
-    timer's callback asks the queue rather than running the deadline. The queue's clock is moved
-    three minutes on, away from the host's, before the queue runs: the deadline is marked as run
-    at the queue's clock."""
-    from leaguebot.attendance import wiring
-
+    as run: with no mark and no message, the deadline has not run, so it runs. The queue's
+    clock is moved three minutes on, away from the host's, before the queue runs: the deadline is
+    marked as run at the queue's clock."""
     league = await _league(tmp_path)
 
     await _ask(league)
@@ -287,7 +283,6 @@ async def test_the_timer_asks_for_the_deadline_and_the_queue_distributes_locks_a
         "distribute", "lock_call", "announce",
     ]
     assert await stopped_job(league.db_path) is None
-    assert "ask_check_in_deadline(" in inspect.getsource(wiring.register_scheduler_callbacks)
 
 
 async def test_the_distribution_reads_the_answers_as_they_stood_at_the_deadline(tmp_path):

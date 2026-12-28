@@ -1,9 +1,8 @@
 """The cast of a configured channel to the text channel it is, which the framework owns (#544).
 
 `src/leaguebot/framework/utils/channels.py` holds the reasoning: the cast rests on what the bot's
-configuration guarantees, so it is the bot's machinery rather than a generic helper. What makes it
-true, that a channel is only ever set as a text channel, is pinned in
-`tests/core/test_channel_registry.py`.
+configuration guarantees, that a channel is only ever set as a text channel, so it is the bot's
+machinery rather than a generic helper. Nothing tests that guarantee.
 """
 from __future__ import annotations
 

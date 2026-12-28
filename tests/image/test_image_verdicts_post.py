@@ -176,32 +176,6 @@ async def test_posting_a_verdict_never_edits_or_deletes_anything(channel, stub_i
     assert not hasattr(channel, "deleted")
 
 
-# ── Nothing is persisted ──────────────────────────────────────────────────
-
-
-def test_the_posting_module_persists_no_message_id():
-    """No table records a verdict's message, so there is no state to reconcile."""
-    import inspect
-
-    from leaguebot.image.services.aspects import image_verdict_post
-
-    source = inspect.getsource(image_verdict_post)
-    # SQL statements, not the prose: the module's own docstring explains why
-    # delete-and-repost does not arise for a static type.
-    for writing in ("INSERT INTO", "UPDATE ", "DELETE FROM"):
-        assert writing not in source.upper(), f"the verdict flow must not {writing.strip()}"
-
-
-def test_the_posting_module_never_edits_or_deletes_a_message():
-    import inspect
-
-    from leaguebot.image.services.aspects import image_verdict_post
-
-    source = inspect.getsource(image_verdict_post)
-    assert ".edit(" not in source
-    assert ".delete(" not in source
-
-
 # ── The render never gates, and one failure costs one graphic ─────────────
 
 
@@ -387,33 +361,6 @@ async def test_a_notice_names_the_season_division_round_session_and_driver(
     [subject] = sent.lines
     for named in ("Season 3", "Pro Division", "Round 7", "Feature Race", "Ada Lovelace"):
         assert named in subject
-
-
-def test_an_attendance_pardon_reaches_no_verdict_announcement_and_so_no_graphic():
-    """A pardon is no verdict: it is a logging-channel record, whatever the toggle says.
-
-    Asserted structurally because it is a fact about *where* an announcement is asked from: a
-    pardon changes the points a round conferred and announces nothing. Since #439 (slice 6b) the
-    sanctions' announcement is a change on the queue, asked by `/attendance sync`; the code that
-    writes a round's pardons neither asks it nor posts a verdict.
-    """
-    import inspect
-
-    from leaguebot.attendance.services.hooks import attendance_after_review
-    from leaguebot.attendance.services.scoring import attendance_pardons
-
-    writers = [attendance_pardons._rewrite_round_pardons_on]
-    writers += [
-        member for _, cls in inspect.getmembers(attendance_after_review, inspect.isclass)
-        if cls.__module__ == attendance_after_review.__name__
-        for name, member in inspect.getmembers(cls, inspect.isfunction)
-        if "pardon" in name
-    ]
-    assert len(writers) >= 2, "the pardon writers this rule reads have moved"
-    for writer in writers:
-        source = inspect.getsource(writer).lower()
-        assert "announce" not in source
-        assert "verdict" not in source
 
 
 # ── The verdict graphic does not outlive its announcement ─────────────────

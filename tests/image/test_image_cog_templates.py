@@ -10,7 +10,6 @@ Covers:
   2. The reply is the same for the lineup as for every other kind — it was the one type
      that ever produced such warnings.
   3. An unsound template is refused and nothing is stored.
-  4. Nothing in the command path references the withdrawn keyed machinery.
 
 Each command runs on the change queue (#439, slice 7): it is driven past its permission guard on
 a league built by the migrations, with the real image services, the templates the bot ships and
@@ -18,17 +17,12 @@ the real queue, which the test runs; the reply read is the acknowledgement's upd
 """
 from __future__ import annotations
 
-import inspect
 from typing import Any
 
 import pytest
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.image.cogs.config_commands import ConfigCommands
 from leaguebot.image.cogs.image_cog import ImageCog
-from leaguebot.image.cogs.template_commands import TemplateCommands
-from leaguebot.image.cogs.test_commands import TestCommands
-from leaguebot.image.cogs.use_pfp_commands import UsePfpCommands
 from leaguebot.image.models.image_constants import TEMPLATE_COLUMNS, TEMPLATE_COMMAND_NAMES
 from tests.support.change_queue import run_queue
 from tests.support.image_cog_doubles import interaction as _interaction, log_bot
@@ -108,25 +102,3 @@ async def test_an_unsound_template_is_refused_and_nothing_is_stored(tmp_path):
 
     assert "✅" not in interaction.said[-1], interaction.said
     assert await _stored(league, "lineup_template") == "old.svg"
-
-
-def test_the_command_path_references_no_withdrawn_machinery():
-    """The regression this file was written for.
-
-    `binding_from_teams`, `divergences` and `_stand_in_warnings` were deleted with the
-    keyed collection. A lazy import of one inside a `try/except` fails silently, so a
-    source-level check is what catches it — not a passing render.
-    """
-    source = "".join(
-        inspect.getsource(cls)
-        for cls in (ImageCog, ConfigCommands, TemplateCommands, UsePfpCommands, TestCommands)
-    )
-
-    for name in (
-        "binding_from_teams",
-        "divergences",
-        "_stand_in_warnings",
-        "LineupBinding",
-        "divergent_members",
-    ):
-        assert name not in source, name

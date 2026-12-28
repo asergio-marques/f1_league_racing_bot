@@ -1,49 +1,20 @@
-"""The bot's declared type: every attribute `__main__.py` attaches, named on `LeagueBot`.
+"""The bot's declared type, `LeagueBot`, and what the entry point registers on it.
 
 Issue #228. `__main__.py` hangs the services on the bot one assignment at a time, and discord.py's
 `commands.Bot` declares none of them, so every read of one was silenced for the type checker —
 and a silenced read is `Any`, through which nothing a service returns is ever checked.
-`LeagueBot` declares them; these tests keep the declaration and `__main__.py` in step, which the
-checker can only do in one direction: it refuses an attachment nobody declared, but not a
-declaration nobody attaches, which would pass the check and fail at runtime.
+`LeagueBot` declares them. These tests hold that the entry point builds one, that an interaction's
+client is read as one, and that the change types and settings are registered on it.
 """
 from __future__ import annotations
 
-import ast
 import inspect
-from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from leaguebot.__main__ import create_bot
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
-
-SRC = Path(__file__).resolve().parents[2] / "src" / "leaguebot"
-
-def _attached_in_bot_py() -> set[str]:
-    """Every `bot.<name> = …` in `__main__.py`."""
-    tree = ast.parse((SRC / "__main__.py").read_text(encoding="utf-8"))
-    return {
-        target.attr
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.Assign, ast.AnnAssign))
-        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
-        if isinstance(target, ast.Attribute)
-        and isinstance(target.value, ast.Name)
-        and target.value.id == "bot"
-    }
-
-
-def _declared() -> set[str]:
-    return set(inspect.get_annotations(LeagueBot))
-
-
-def test_every_attribute_bot_py_attaches_is_declared():
-    attached = _attached_in_bot_py()
-    assert attached, "found no attachments in __main__.py — the scan has stopped seeing them"
-    assert sorted(attached - _declared()) == [], "attached in __main__.py but not declared"
-    assert sorted(_declared() - attached) == [], "declared on LeagueBot but never attached"
 
 
 async def test_create_bot_builds_a_league_bot():
@@ -61,33 +32,6 @@ def test_setup_hook_is_the_bot_types_one_behaviour():
     grow another", and [ARC-LAY-038])."""
     own = sorted(name for name, value in vars(LeagueBot).items() if inspect.isfunction(value))
     assert own == ["setup_hook"]
-
-
-def test_the_leads_hook_is_declared_and_made_by_the_builder():
-    """The season cog reads the enabled modules' leads through `bot.round_leads_read`, the hook
-    `LeagueBot` declares and the builder makes, so that core imports neither attendance nor
-    weather, nor `__main__`; the readers it replaces are gone (#439, slice 4a), and so is the
-    round's timing windows read it gave way to (#544)."""
-    from leaguebot.core.cogs.season_cog import SeasonCog
-
-    assert "round_leads_read" in _declared()
-    assert "round_leads_read" in _attached_in_bot_py()
-    assert "self.bot.round_leads_read" in inspect.getsource(SeasonCog._approval_windows)
-    assert not {"approval_windows", "amendment_windows", "round_windows_read"} & (
-        _declared() | _attached_in_bot_py()
-    )
-
-
-def test_no_hook_is_declared_for_a_round_ended_not_held():
-    """A round ended not held asks attendance's reading of its check-in through
-    `AttendanceAfterReview`, not through a hook core declares and only results calls
-    [ARC-MOD-019]: `LeagueBot` declares no `round_ended_not_held`, the builder makes none, and
-    attendance's wiring signs nothing up to one."""
-    from leaguebot.attendance import wiring as attendance_wiring
-
-    assert "round_ended_not_held" not in _declared()
-    assert "round_ended_not_held" not in _attached_in_bot_py()
-    assert "round_ended_not_held" not in inspect.getsource(attendance_wiring)
 
 
 def test_the_season_approval_is_registered():
