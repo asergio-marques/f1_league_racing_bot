@@ -17,7 +17,7 @@ from leaguebot.results.models.points_config import (
     PointsConfigStore,
     SessionType,
 )
-from leaguebot.results.stores import league_points_store
+from leaguebot.results.stores import league_points_store, season_points_store
 from leaguebot.results.utils.points_ordering import ordering_comparison, ordering_violations
 
 log = logging.getLogger(__name__)
@@ -234,11 +234,8 @@ async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
     detached_from = [number for _, number in detaching]
     await league_points_store.delete_config(db, config_id)
     if detaching:
-        marks = ", ".join("?" for _ in detaching)
-        await db.execute(
-            "DELETE FROM season_points_links "  # noqa: S608 -- marks are placeholders only
-            f"WHERE config_name = ? AND season_id IN ({marks})",
-            (config_name, *(season_id for season_id, _ in detaching)),
+        await season_points_store.detach_from(
+            db, [season_id for season_id, _ in detaching], config_name
         )
     return Saved(
         changed=True,

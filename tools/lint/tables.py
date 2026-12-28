@@ -127,7 +127,6 @@ KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
     ("round_amend_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
-    ("season_points_links", f"{PTS}points_config_service.py", "remove_config_on"): (1, "#1162"),
     ("season_amendment_state", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
     ("season_modification_entries", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
     ("season_modification_fl", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),

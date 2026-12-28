@@ -18,6 +18,7 @@ from leaguebot.results.models.points_changed import PointsChanged, ValueChange
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.services.points import points_config_service
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
+from leaguebot.results.stores import season_points_store
 from leaguebot.results.utils.points_ordering import ordering_message, ordering_violations
 
 if TYPE_CHECKING:
@@ -53,11 +54,7 @@ async def attach_config_on(db: aiosqlite.Connection, season_id: int, config_name
     already holds writes nothing and comes back unchanged. That the season is in setup and that
     the name is one the store holds are the setting's check to judge (#132), not this write's.
     """
-    cursor = await db.execute(
-        "INSERT OR IGNORE INTO season_points_links (season_id, config_name) VALUES (?, ?)",
-        (season_id, config_name),
-    )
-    if cursor.rowcount == 0:
+    if not await season_points_store.attach(db, season_id, config_name):
         return Saved(changed=False)
     return Saved(
         changed=True,
@@ -77,11 +74,7 @@ async def detach_config_on(db: aiosqlite.Connection, season_id: int, config_name
     hold writes nothing and comes back unchanged. That the season is in setup is the setting's
     check to judge.
     """
-    cursor = await db.execute(
-        "DELETE FROM season_points_links WHERE season_id = ? AND config_name = ?",
-        (season_id, config_name),
-    )
-    if cursor.rowcount == 0:
+    if not await season_points_store.detach(db, season_id, config_name):
         return Saved(changed=False)
     return Saved(
         changed=True,
@@ -147,25 +140,7 @@ async def snapshot_configs_to_season_on(db: aiosqlite.Connection, season_id: int
         stored = await cursor.fetchone()
         if stored is None:
             raise points_config_service.ConfigNotFoundError(config_name)
-        config_id = stored["id"]
-        await db.execute(
-            """
-            INSERT OR REPLACE INTO season_points_entries
-                (season_id, config_name, session_type, position, points)
-            SELECT ?, ?, session_type, position, points
-            FROM points_config_entries WHERE config_id = ?
-            """,
-            (season_id, config_name, config_id),
-        )
-        await db.execute(
-            """
-            INSERT OR REPLACE INTO season_points_fl
-                (season_id, config_name, session_type, fl_points, fl_position_limit)
-            SELECT ?, ?, session_type, fl_points, fl_position_limit
-            FROM points_config_fl WHERE config_id = ?
-            """,
-            (season_id, config_name, config_id),
-        )
+        await season_points_store.copy_config(db, season_id, config_name, stored["id"])
 
 
 async def validate_monotonic_ordering(db_path: str, season_id: int) -> list[str]:
@@ -641,20 +616,7 @@ async def install_staged_points_on(db: aiosqlite.Connection, season_id: int) -> 
 
     current = await _points_table(db, "season_points_entries", "season_points_fl", season_id)
 
-    await db.execute("DELETE FROM season_points_entries WHERE season_id = ?", (season_id,))
-    await db.execute(
-        "INSERT INTO season_points_entries (season_id, config_name, session_type, position, points) "
-        "SELECT season_id, config_name, session_type, position, points "
-        "FROM season_modification_entries WHERE season_id = ?",
-        (season_id,),
-    )
-    await db.execute("DELETE FROM season_points_fl WHERE season_id = ?", (season_id,))
-    await db.execute(
-        "INSERT INTO season_points_fl (season_id, config_name, session_type, fl_points, "
-        "fl_position_limit) SELECT season_id, config_name, session_type, fl_points, "
-        "fl_position_limit FROM season_modification_fl WHERE season_id = ?",
-        (season_id,),
-    )
+    await season_points_store.take_working_copy(db, season_id)
     await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
     await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
     await db.execute(

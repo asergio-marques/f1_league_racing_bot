@@ -205,10 +205,8 @@ code to it.
 | | `results_purge_service` | a deleted round's, division's or season's notes |
 | `points_config_store` | `league_points_store` | a configuration added and removed |
 | `points_config_entries`, `points_config_fl` | `league_points_store` | what each position pays, and a race session's fastest-lap bonus with its limit |
-| `season_points_links` | `season_points_service` | a configuration attached to a season and detached |
-| | `results_purge_service` | a deleted season's links |
-| `season_points_entries`, `season_points_fl` | `season_points_service` | a season's own copy at its approval, replaced by an approved amendment |
-| | `results_purge_service` | a deleted season's copy |
+| `season_points_links` | `season_points_store` | a configuration attached to a season and detached, one season's or, as the configuration is removed, several's; and a deleted season's links |
+| `season_points_entries`, `season_points_fl` | `season_points_store` | a season's own copy, taken as it is first confirmed, replaced by an approved amendment's working copy, and a deleted season's |
 | `season_amendment_state`, `season_modification_entries`, `season_modification_fl` | `amendment_mode_service` | amendment mode switched on and off, and the working copy staged, changed and reverted |
 | | `results_purge_service` | a deleted season's rows |
 | `division_results_config` | `results_settings_store` | each division's three channels and whether its standings show reserves, each naming its one column, and a deleted division's row |
