@@ -15,7 +15,8 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.server_config import ServerConfig
-from leaguebot.core.services.settings.config_service import RELEASE_CLAIM_SQL, ConfigService
+from leaguebot.core.services.settings.config_service import ConfigService
+from leaguebot.core.stores import league_store
 
 OLD_SERVER = 4242
 NEW_SERVER = 5353
@@ -59,9 +60,9 @@ async def _claim(service: ConfigService, cfg: ServerConfig) -> bool:
 
 
 async def _release(service: ConfigService) -> None:
-    """Free the claim as `/bot pack` does, through the statement it runs in its own save."""
+    """Free the claim as `/bot pack` does, through the function it calls in its own save."""
     async with get_connection(service._db_path) as db:
-        await db.execute(RELEASE_CLAIM_SQL)
+        await league_store.release_claim(db)
         await db.commit()
 
 
@@ -105,7 +106,7 @@ async def test_the_league_server_is_read_on_the_connection_a_save_holds(service)
     that save has written: on its own connection an uncommitted release is seen, where a read on
     another connection still sees the claim the database holds."""
     async with get_connection(service._db_path) as db:
-        await db.execute(RELEASE_CLAIM_SQL)
+        await league_store.release_claim(db)
 
         assert await service.get_league_server_id_on(db) is None
         assert await service.get_league_server_id() == OLD_SERVER
@@ -127,7 +128,7 @@ async def test_the_league_configuration_is_read_on_the_connection_a_save_holds(s
         )
         assert cfg.league_admin_role_id == OLD_SERVER + 4
 
-        await db.execute(RELEASE_CLAIM_SQL)
+        await league_store.release_claim(db)
 
         assert await service.get_server_config_on(db) is None
         assert await service.get_server_config() == cfg

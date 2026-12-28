@@ -178,10 +178,10 @@ from leaguebot.results.services.standings.standings_settings import standings_ke
 from leaguebot.results.services.submission.submission_steps import (
     TAKE_DOWN_CHOICE,
     channel_replacement_request,
-    drop_choices_on,
     post_step,
     take_down_choice_step,
 )
+from leaguebot.results.stores import submission_store
 
 __all__ = [
     "APPEALS_OPEN_KIND", "CLOSE_STALE_KIND", "KIND", "PROMPT_KIND", "appeals_open_change",
@@ -377,20 +377,13 @@ async def _record_prompt(
         posted = bool(ctx.payload.get("publish", True)) and not discarded
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
-        await db.execute(
-            "UPDATE round_submission_channels SET prompt_message_id = NULL, "
-            "prompt_message_ids = NULL, "
-            "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-            (int(posted), int(ctx.payload["round_id"])),
+        await submission_store.record_review_prompt(
+            db, int(ctx.payload["round_id"]), None, None, results_posted=posted
         )
         return
-    await db.execute(
-        "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
-        "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-        (
-            result.result["message_id"], ids_as_text(parts_of(result.result)), int(posted),
-            int(ctx.payload["round_id"]),
-        ),
+    await submission_store.record_review_prompt(
+        db, int(ctx.payload["round_id"]), result.result["message_id"],
+        ids_as_text(parts_of(result.result)), results_posted=posted,
     )
 
 
@@ -605,10 +598,7 @@ async def _reopening(
     already stand."""
     round_id = int(payload["round_id"])
     if prompt_lost and bool(payload.get("publish", True)) and not tables_discarded:
-        await db.execute(
-            "UPDATE round_submission_channels SET results_posted = 1 WHERE round_id = ?",
-            (round_id,),
-        )
+        await submission_store.mark_results_posted(db, round_id)
     stored = await (
         await db.execute(
             "SELECT results_posted FROM round_submission_channels WHERE round_id = ?",
@@ -779,16 +769,9 @@ def review_open_change(
             else:
                 await compute_and_persist_round_on(db, round_id, division_id, display_names(ctx))
         returning = payload.get("returning")
-        await db.execute(
-            "UPDATE round_submission_channels SET in_penalty_review = 1"
-            + (", resubmitting = 0, resubmit_prompt_message_id = NULL" if returning else "")
-            + " WHERE round_id = ?",
-            (round_id,),
-        )
+        await submission_store.open_review(db, round_id)
         if returning:
-            # A resubmission that ends without its swap leaves nothing of its attempt behind, so
-            # the next Resubmit asks for the first session again.
-            await db.execute("DELETE FROM resubmission_drafts WHERE round_id = ?", (round_id,))
+            await submission_store.end_resubmission(db, round_id, replaced=False)
         # The results are in, so the round now waits on report verdicts and can no longer be
         # cancelled: the drivers have reports and appeals to lodge. Written in the save that
         # sets the flag, so the round and its channel never contradict each other.
@@ -902,12 +885,7 @@ def review_open_change(
 
     async def abandon(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         round_id = int(ctx.payload["round_id"])
-        await db.execute(
-            "UPDATE round_submission_channels SET resubmitting = 0, "
-            "resubmit_prompt_message_id = NULL WHERE round_id = ?",
-            (round_id,),
-        )
-        await db.execute("DELETE FROM resubmission_drafts WHERE round_id = ?", (round_id,))
+        await submission_store.end_resubmission(db, round_id, replaced=False)
         return StepResult(result={"abandoned": True})
 
     async def describe_abandon(ctx: StepContext) -> str:
@@ -1034,11 +1012,7 @@ def review_prompt_change(
         only the question the appeals review holds: a staging, a replacement and a restart's
         put-back read the row for the question to delete, and would otherwise take stage one's
         deleted message for it."""
-        await db.execute(
-            "UPDATE round_submission_channels SET approval_message_id = NULL, "
-            "approval_message_ids = NULL WHERE round_id = ?",
-            (int(ctx.payload["round_id"]),),
-        )
+        await submission_store.forget_approval_question(db, int(ctx.payload["round_id"]))
         if not _appeals_prompt_discarded(ctx):
             return StepResult(
                 result={"closed": True},
@@ -1396,11 +1370,7 @@ def close_stale_change() -> ChangeType:
     ) -> None:
         """Mark the row closed with the deletion, so a channel that could not be deleted keeps
         its row for the retry."""
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?",
-            (int(ctx.step_payload["round_id"]),),
-        )
-        await drop_choices_on(db, int(ctx.step_payload["round_id"]))
+        await submission_store.close(db, int(ctx.step_payload["round_id"]))
         await _record_channel_deleted(db, ctx, result)
 
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:

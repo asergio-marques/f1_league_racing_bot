@@ -40,6 +40,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import CHECK_IN_CLEAN_UP, CHECK_IN_DEADLINE
+from leaguebot.attendance.stores import check_in_call_store
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_call import close_check_in_on
@@ -343,7 +344,7 @@ def check_in_deadline_steps(
         saved = result.result
         if "new" not in saved:
             return
-        await service.update_embed_distribution_msg_on(
+        await check_in_call_store.record_announcement(
             db, int(saved["round_id"]), int(saved["division_id"]),
             saved["new"], str(saved["channel_id"]),
         )

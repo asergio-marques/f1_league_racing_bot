@@ -79,6 +79,7 @@ from leaguebot.core.models.round import (
     read_scheduled_at,
     stored_scheduled_at,
 )
+from leaguebot.core.stores import round_store
 from leaguebot.core.services.rounds.amendment_rules_service import (
     AmendmentVerdict,
     as_saved,
@@ -612,17 +613,7 @@ def _round_change(
                 change_type=f"round.{field}", old_value=old, new_value=new, now=stamp,
                 division_id=division_id,
             )
-            # Each field by a statement naming its column, so that nothing is spliced in.
-            if field == "track_name":
-                await db.execute("UPDATE rounds SET track_name = ? WHERE id = ?", (new, round_id))
-            elif field == "format":
-                await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (new, round_id))
-            elif field == "scheduled_at":
-                await db.execute(
-                    "UPDATE rounds SET scheduled_at = ? WHERE id = ?", (new, round_id)
-                )
-            else:
-                raise ValueError(f"Field {field!r} is not amendable")
+            await round_store.set_field(db, round_id, field, new)
             if old != new:
                 changed += changed_field_line(field, old, new)
                 if field in asked:

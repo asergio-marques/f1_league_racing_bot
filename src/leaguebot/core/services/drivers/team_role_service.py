@@ -27,6 +27,7 @@ from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.team import TeamRoleConfig
+from leaguebot.core.stores import seat_store, team_store
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME
 from leaguebot.core.services.settings.config_service import league_role_held_on
 
@@ -303,12 +304,7 @@ class TeamRoleService:
             "SELECT role_id FROM team_role_configs WHERE team_name = ?", (team_name,),
         )
         existing = await cursor.fetchone()
-        await db.execute(
-            "INSERT INTO team_role_configs (team_name, role_id, updated_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(team_name) DO UPDATE SET "
-            "role_id = excluded.role_id, updated_at = excluded.updated_at",
-            (team_name, role_id, now.isoformat()),
-        )
+        await team_store.set_role(db, team_name, role_id, now=now)
         return existing["role_id"] if existing else None
 
     async def delete_team_role_config_on(
@@ -323,7 +319,7 @@ class TeamRoleService:
         row = await cursor.fetchone()
         if row is None:
             return None
-        await db.execute("DELETE FROM team_role_configs WHERE id = ?", (row["id"],))
+        await team_store.delete_role(db, row["id"])
         return row["role_id"]
 
     async def rename_team_role_config_on(
@@ -338,10 +334,7 @@ class TeamRoleService:
         row = await cursor.fetchone()
         if row is None:
             return None
-        await db.execute(
-            "UPDATE team_role_configs SET team_name = ?, updated_at = ? WHERE id = ?",
-            (new_name, now.isoformat(), row["id"]),
-        )
+        await team_store.rekey_role(db, row["id"], new_name, now=now)
         return row["role_id"]
 
     @staticmethod
@@ -378,8 +371,6 @@ class TeamRoleService:
         The drivers already seated in a team follow its role when a league repoints it. A driver
         created by test mode holds no roles and is left out.
         """
-        from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
-
         cursor = await db.execute(
             f"""
             SELECT DISTINCT dp.discord_user_id
@@ -390,7 +381,7 @@ class TeamRoleService:
             JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
             WHERE s.status = 'ACTIVE' AND ti.name = ?
               AND dp.is_test_driver = 0
-              AND {uncommitted_seat_excluded("ts")}
+              AND {seat_store.uncommitted_seat_excluded("ts")}
             ORDER BY dp.discord_user_id
             """,
             (team_name,),

@@ -164,9 +164,7 @@ def sign_up_to_season_end(bot: "LeagueBot") -> None:
     from leaguebot.signup.services import closing_steps
 
     bot.season_end_closes.subscribe(closing_steps.season_end_closes)
-    bot.drivers_returned.subscribe(
-        partial(closing_steps.drivers_returned_on, lambda: bot.signup_module_service)
-    )
+    bot.drivers_returned.subscribe(closing_steps.drivers_returned_on)
     bot.driver_returned_jobs.subscribe(closing_steps.driver_returned_jobs)
 
 

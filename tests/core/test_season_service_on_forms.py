@@ -708,7 +708,7 @@ async def test_raced_rounds_are_closed_on_the_save_handed(tmp_path) -> None:
 async def test_uncommitted_placements_are_discarded_on_the_save_handed(tmp_path) -> None:
     """Driver 1 holds a committed seat, driver 2 one placed but not yet committed. Driver 2's
     placement goes and their seat is freed; driver 1's stands."""
-    from leaguebot.core.services.seasons.season_service import discard_uncommitted_placements_on
+    from leaguebot.core.stores import seat_store
 
     db_path = str(tmp_path / "bot.db")
     season_id, built = await _end_seed(db_path)
@@ -752,7 +752,7 @@ async def test_uncommitted_placements_are_discarded_on_the_save_handed(tmp_path)
         return [row[0] for row in await cur.fetchall()]
 
     async with get_connection(db_path) as db:
-        assert await discard_uncommitted_placements_on(db, season_id) == 1
+        assert await seat_store.discard_uncommitted(db, season_id) == 1
         assert await _held(db) == [1]
         assert await _placed(db) == [1]
         await db.rollback()

@@ -120,7 +120,6 @@ from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
     _clear_round_verdict_records_on,
     _recompute_former_drivers_after_amendment_on,
-    _release_amendment_on,
     _remember_superseded_announcements_on,
 )
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
@@ -138,14 +137,14 @@ from leaguebot.results.services.review.review_posting import (
 from leaguebot.results.services.review.review_confirm_change import (
     STAGING_IN_HAND, approval_wait_refusal, staging_in_hand,
 )
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
 from leaguebot.results.services.review.verdict_announcement_service import (
     _banners_heading_sanctions_on,
     _banners_of_on,
-    _forget_banners_on,
 )
-from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+from leaguebot.results.services.review.verdict_records import select_verdicts
+from leaguebot.results.stores import round_amendment_store, submission_store, verdict_store
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -356,12 +355,7 @@ def amendment_stage_changes(
         # Only an amendment still unclaimed (`expires_at IS NOT NULL`) can be approved: a stage
         # approved after the sweep or Cancel took the amendment writes nothing, and the deadline
         # is kept, never extended.
-        claimed = await db.execute(
-            "UPDATE round_amend_channels SET reports_approved_at = ? "
-            "WHERE round_id = ? AND expires_at IS NOT NULL AND reports_approved_at IS NULL",
-            (when.isoformat(), round_id),
-        )
-        if claimed.rowcount != 1:
+        if not await round_amendment_store.approve_reports(db, round_id, when):
             raise RuntimeError(f"the amendment of round {round_id} is no longer open")
         await _remember_superseded_announcements_on(db, round_id, session_types)
         await _clear_round_verdict_records_on(db, round_id, session_types)
@@ -494,15 +488,9 @@ def amendment_stage_changes(
         await attendance.recalculate_on(db, round_id, division_id)
         # The commitment: from this save nothing reverts the round, and what the rebuild below
         # shows is already in the database.
-        await _release_amendment_on(db, round_id)
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
-        )
-        await drop_choices_on(db, round_id)
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
-            (when.isoformat(), round_id, channel_id),
-        )
+        await round_amendment_store.drop_snapshot(db, round_id)
+        await submission_store.close(db, round_id)
+        await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
         applied = (
             await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""
         )
@@ -727,7 +715,7 @@ def amendment_stage_changes(
     ) -> None:
         if (result.result or {}).get("kept"):
             return
-        await _forget_banners_on(db, [int(ctx.step_payload["message_id"])])
+        await verdict_store.forget_banners(db, [int(ctx.step_payload["message_id"])])
 
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),

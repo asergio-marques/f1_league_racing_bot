@@ -1,7 +1,8 @@
 """Attendance's settings, and the answers and messages of a round's check-in.
 
-`AttendanceService` reads and writes `attendance_config` and `attendance_division_config`, a
-round's rows in `driver_round_attendance` and its check-in messages in `rsvp_embed_messages`.
+`AttendanceService` reads `attendance_config` and `attendance_division_config`, a round's rows in
+`driver_round_attendance` and its check-in messages in `rsvp_embed_messages`, and judges an answer to a
+call. What it decides is written through attendance's stores.
 The rules of timing are here too: `validate_timing_invariant`, and `derive_checkin_deadline`,
 the moment a round's check-in closes, which the image module also reads. What the module hands
 core's hooks is in `attendance_hooks`, the points a round confers in `attendance_scoring`,
@@ -29,6 +30,7 @@ from leaguebot.attendance.models.attendance import (
     RsvpEmbedMessage,
     SeatKind,
 )
+from leaguebot.attendance.stores import attendance_record_store, attendance_settings_store
 from leaguebot.attendance.services.check_in.check_in_withdrawn import check_in_withdrawn_follow_on
 from leaguebot.attendance.services.settings.config_defaults import config_defaults_on
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -274,8 +276,8 @@ class AttendanceService:
         turning Results & Standings off both use it.
         """
         was_on = await attendance_enabled_on(db)
-        await db.execute("UPDATE attendance_config SET module_enabled = 0")
-        await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
+        await attendance_settings_store.switch_off(db)
+        await attendance_settings_store.forget_sheets(db)
         return was_on, (check_in_withdrawn_follow_on() if was_on else None)
 
     # ── Division-level config ──────────────────────────────────────────────
@@ -299,27 +301,7 @@ class AttendanceService:
             ),
         )
 
-    # ── driver_round_attendance CRUD ───────────────────────────────────────
-
-    @staticmethod
-    async def bulk_insert_attendance_rows_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        seats: Mapping[int, SeatKind],
-    ) -> None:
-        """Insert NO_RSVP rows for every driver in *seats*, each recording the seat it maps to
-        (ignore if already exists) on *db*, committing nothing: the call's record writes its rows
-        in the save that marks the posting job done. A row kept from an earlier call keeps the
-        seat it was opened with; the check-in's deadline takes the seat again."""
-        await db.executemany(
-            """
-            INSERT OR IGNORE INTO driver_round_attendance
-                (round_id, division_id, driver_profile_id, seat_kind)
-            VALUES (?, ?, ?, ?)
-            """,
-            [(round_id, division_id, dp_id, kind.value) for dp_id, kind in seats.items()],
-        )
+    # ── The answers to a call, and a round's rows ──────────────────────────
 
     @staticmethod
     async def upsert_rsvp_status_on(
@@ -347,13 +329,13 @@ class AttendanceService:
         **It inserts, and that is the point** (issue #209). This was two bare ``UPDATE``
         statements despite its name, so a driver holding no ``driver_round_attendance`` row
         had their answer discarded in silence while the button handler thanked them for it.
-        Only ``bulk_insert_attendance_rows_on`` creates those rows and only the check-in call's
+        Only ``open_rows`` creates those rows and only the check-in call's
         record calls it, against the roster as it stood when the call was posted — so a driver
         assigned, moved or confirmed into the division afterwards has none, and pressing a
         button was the one way they could ever get one.
 
         The insert belongs here rather than on the paths that place a driver. A press reaches the
-        same write through ``answer_rsvp_on`` (by way of ``_write_answer``), which has established
+        same write through ``answer_rsvp_on`` (by way of ``record_answer``), which has established
         everything the row needs — the driver holds a confirmed placement in this division, the
         round exists, and the answer is inside the lock — so the fact arrives at the press and
         nowhere earlier; the test-mode bulk-set form is this method's caller.
@@ -365,106 +347,15 @@ class AttendanceService:
         A row created here is written carrying the answered status in one statement, never
         created as NO_RSVP and then updated: the intermediate state has no reader, and
         ``accepted_at`` follows the ordinary rule above rather than a special case of it.
-        Every other column takes the same default ``bulk_insert_attendance_rows_on`` gives it, and
+        Every other column takes the same default ``open_rows`` gives it, and
         the seat the row records is the one *is_reserve* names, the seat the driver holds as the
         answer is written: a row this opens is a record of the seat at the press, which the
         check-in's deadline takes again, and an answer to a row already open leaves its kind.
         """
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
-        return await AttendanceService._write_answer(
+        return await attendance_record_store.record_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,
             answered_at=now, judged_against=None, seat_kind=_seat_kind_of(is_reserve),
-        )
-
-    @staticmethod
-    async def _write_answer(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        driver_profile_id: int,
-        status: str,
-        accepted_at: str | None,
-        *,
-        answered_at: datetime,
-        judged_against: datetime | None,
-        seat_kind: SeatKind,
-    ) -> bool:
-        """Write one driver's answer on *db* without committing, and say whether a row holds it.
-
-        The one statement `upsert_rsvp_status_on` and `answer_rsvp_on` share, so the row an answer
-        opens and the `accepted_at` it carries are decided in one place. The caller commits.
-
-        Where the write changed a row, the answer is appended to the row's history
-        (`check_in_answers`) in the same save, so the standing answer and the record of it are
-        never written apart: *answered_at* is the moment it was given, and *judged_against* the
-        lock moment (`lock_moment`) the press was compared with, None for a test-mode form entry,
-        which no lock judges. That moment is a record of the judgement made, not a copy to keep in
-        step with the deadline. A write that changed no row appends nothing.
-
-        *seat_kind* is written where the answer opens the row, the seat the driver holds as it is
-        given; the update of a row already open sets the answer and `accepted_at` alone, so an
-        answer never overwrites the seat a row records. A press that was
-        refused is kept by `_keep_refused_on`, which this does not call.
-        """
-        cursor = await db.execute(
-            """
-            INSERT INTO driver_round_attendance
-                (round_id, division_id, driver_profile_id, rsvp_status, accepted_at, seat_kind)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (round_id, division_id, driver_profile_id) DO UPDATE
-               SET rsvp_status = excluded.rsvp_status,
-                   accepted_at = excluded.accepted_at
-            """,
-            (round_id, division_id, driver_profile_id, status, accepted_at, seat_kind.value),
-        )
-        if cursor.rowcount <= 0:
-            return False
-        await db.execute(
-            """
-            INSERT INTO check_in_answers (attendance_id, answer, answered_at, judged_against)
-            SELECT id, ?, ?, ? FROM driver_round_attendance
-             WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?
-            """,
-            (
-                status,
-                answered_at.isoformat(),
-                judged_against.isoformat() if judged_against is not None else None,
-                round_id, division_id, driver_profile_id,
-            ),
-        )
-        return True
-
-    @staticmethod
-    async def _keep_refused_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        driver_profile_id: int,
-        status: str,
-        *,
-        answered_at: datetime,
-        judged_against: datetime,
-        refused: RsvpOutcome,
-    ) -> None:
-        """Keep a press that was refused in the row's history on *db* without committing, as
-        *refused*: the outcome's name, the lock it met or ``UNCHANGED``.
-
-        The answer the driver holds is not touched; only the record of the press is written, with
-        the moment it was pressed and the lock moment it was judged against, so a manager can see
-        what a driver pressed and why it did not count. A driver holding no attendance row (placed
-        after the call went out, and refused at the lock) has no history to put it in, and nothing
-        is kept: the specification gives that driver no record of the round.
-        """
-        await db.execute(
-            """
-            INSERT INTO check_in_answers (attendance_id, answer, answered_at, refused, judged_against)
-            SELECT id, ?, ?, ?, ? FROM driver_round_attendance
-             WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?
-            """,
-            (
-                status, answered_at.isoformat(), refused.name, judged_against.isoformat(),
-                round_id, division_id, driver_profile_id,
-            ),
         )
 
     @staticmethod
@@ -496,7 +387,7 @@ class AttendanceService:
         is the job's after, so the lock is held for the database alone.
 
         **A press refused here is kept**, a lock and an ``UNCHANGED`` alike, in the history
-        (`_keep_refused_on`) with the moment pressed and the lock moment judged against, whatever
+        (`keep_refused_answer`) with the moment pressed and the lock moment judged against, whatever
         the answer held. This is the one place the lock is judged, and the change's check does not
         judge it before: a press the check refused would never reach here to be kept.
         """
@@ -520,13 +411,13 @@ class AttendanceService:
             RsvpOutcome.UNCHANGED if found == status else None
         )
         if refused is not None:
-            await AttendanceService._keep_refused_on(
+            await attendance_record_store.keep_refused_answer(
                 db, round_id, division_id, driver_profile_id, status,
-                answered_at=now, judged_against=judged, refused=refused,
+                answered_at=now, judged_against=judged, refused=refused.name,
             )
             return RsvpAnswer(refused, found)
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
-        recorded = await AttendanceService._write_answer(
+        recorded = await attendance_record_store.record_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,
             answered_at=now, judged_against=judged, seat_kind=_seat_kind_of(is_reserve),
         )
@@ -572,40 +463,7 @@ class AttendanceService:
             row = await cursor.fetchone()
         return _dra_from_row(row) if row is not None else None
 
-    # ── rsvp_embed_messages CRUD ───────────────────────────────────────────
-
-    @staticmethod
-    async def insert_embed_message_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        message_id: str,
-        channel_id: str,
-        *,
-        posted_at: datetime,
-    ) -> None:
-        """Store (or replace) the RSVP embed message IDs for a (round, division) pair on *db*,
-        committing nothing, the call posted at *posted_at*: the call's record is saved with the
-        mark of the job that posted it. A call replacing one recorded for the pair takes its record
-        in this one statement, its last notice and distribution announcement cleared: they were
-        the earlier call's, and the new one has none yet."""
-        await db.execute(
-            """
-            INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, posted_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(round_id, division_id)
-            DO UPDATE SET message_id = excluded.message_id,
-                          channel_id = excluded.channel_id,
-                          posted_at  = excluded.posted_at,
-                          last_notice_msg_ids = NULL,
-                          last_notice_channel_id = NULL,
-                          distribution_msg_ids = NULL,
-                          distribution_channel_id = NULL,
-                          deadline_run_at = NULL
-            """,
-            (round_id, division_id, message_id, channel_id,
-             posted_at.isoformat()),
-        )
+    # ── The calls standing ─────────────────────────────────────────────────
 
     async def get_embed_message(
         self,
@@ -659,38 +517,6 @@ class AttendanceService:
         if still_open:
             return still_open[0]
         return calls[-1] if calls else None
-
-    @staticmethod
-    async def update_embed_last_notice_msg_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        msg_ids: list[int],
-        channel_id: str | None = None,
-    ) -> None:
-        """Store every message of this round's last-notice ping on *db*, committing nothing:
-        the last notice's record is saved with the mark of the job that posted it."""
-        await db.execute(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ?, last_notice_channel_id = ?"
-            " WHERE round_id = ? AND division_id = ?",
-            (json.dumps(msg_ids), channel_id, round_id, division_id),
-        )
-
-    @staticmethod
-    async def update_embed_distribution_msg_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        msg_ids: list[int],
-        channel_id: str | None = None,
-    ) -> None:
-        """Store every message of the reserve distribution announcement on *db*, committing nothing:
-        the announcement's record is saved with the mark of the job that posted it."""
-        await db.execute(
-            "UPDATE rsvp_embed_messages SET distribution_msg_ids = ?, distribution_channel_id = ?"
-            " WHERE round_id = ? AND division_id = ?",
-            (json.dumps(msg_ids), channel_id, round_id, division_id),
-        )
 
 
 def _seat_kind_of(is_reserve: bool) -> SeatKind:

@@ -7,6 +7,7 @@ import aiosqlite
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier  # DriverSessionResult kept as DTO for compute_points_for_session
+from leaguebot.results.stores import session_result_store
 
 
 async def _recompute_session_points_on(db: aiosqlite.Connection, round_id: int) -> None:
@@ -168,18 +169,12 @@ async def _apply_points_in_tx(
     # Persist to new tables (keyed by session_result_id + driver_user_id)
     if session_type.is_qualifying:
         for row in driver_rows:
-            await db.execute(
-                "UPDATE qualifying_session_results "
-                "SET points_awarded = ? "
-                "WHERE session_result_id = ? AND driver_user_id = ?",
-                (row.points_awarded, session_result_id, row.driver_user_id),
+            await session_result_store.set_qualifying_points(
+                db, session_result_id, row.driver_user_id, row.points_awarded
             )
     else:
         for row in driver_rows:
-            await db.execute(
-                "UPDATE race_session_results "
-                "SET points_awarded = ?, fastest_lap_bonus = ? "
-                "WHERE session_result_id = ? AND driver_user_id = ?",
-                (row.points_awarded, row.fastest_lap_bonus, session_result_id, row.driver_user_id),
+            await session_result_store.set_race_points(
+                db, session_result_id, row.driver_user_id, row.points_awarded, row.fastest_lap_bonus
             )
     return True

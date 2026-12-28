@@ -1,4 +1,5 @@
-"""SignupModuleService — CRUD for signup module tables."""
+"""SignupModuleService — the reads of signup's tables, what a write to them needs decided first, and signup's
+subscribers to core's hooks. The writes are the stores' (`signup/stores/`)."""
 from __future__ import annotations
 
 import json
@@ -11,7 +12,7 @@ import aiosqlite
 import discord
 
 from leaguebot.signup.models.switch import SWITCH_KEY
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.core.models.driver_profile import DriverState
@@ -41,6 +42,12 @@ from leaguebot.signup.models.signup_module import (
     SignupRecord,
     SignupWizardRecord,
     WizardState,
+)
+from leaguebot.signup.stores import (
+    signup_record_store,
+    signup_settings_store,
+    signup_window_store,
+    signup_wizard_store,
 )
 
 if TYPE_CHECKING:
@@ -370,17 +377,8 @@ class SignupModuleService:
         with the module's going off, or the next opening would make a second open window, which
         the schema refuses.
         """
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 0, signup_button_message_id = NULL, "
-            "    signup_button_message_ids = NULL, "
-            "    signup_button_message_channel_id = NULL, close_at = NULL"
-        )
-        await db.execute(
-            "UPDATE signup_windows SET closed_at = ? WHERE closed_at IS NULL",
-            (now.isoformat(),),
-        )
-        await db.execute("UPDATE server_configs SET signup_module_enabled = 0")
+        await signup_window_store.close_window(db, now=now)
+        await signup_settings_store.set_module_enabled(db, False)
 
     async def move_base_role_overwrite(
         self,
@@ -488,30 +486,16 @@ class SignupModuleService:
         command reaches this without one.
 
         The season's first window keeps the time slots as they stand with the season's copy of its
-        configuration (`_keep_slots_on`), since they are fixed from this moment; a later window
+        configuration (`keep_season_slots`), since they are fixed from this moment; a later window
         leaves them as the first kept them.
         """
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 1, signup_button_message_id = ?, selected_tracks_json = ?, "
-            "    signup_button_message_channel_id = ?, signup_button_message_ids = ?, "
-            "    signup_closed_message_id = NULL, "
-            "    signup_closed_message_channel_id = NULL "
-            "",
-            (
-                button_message_id, json.dumps(selected_tracks), channel_id,
-                json.dumps([button_message_id] if message_ids is None else list(message_ids)),
-            ),
-        )
         season_id = await self._live_season_id(db)
-        if season_id is not None:
-            if not await _season_has_window_on(db, season_id):
-                await _keep_slots_on(db, season_id)
-            await db.execute(
-                "INSERT INTO signup_windows (season_id, selected_tracks_json, opened_at) "
-                "VALUES (?, ?, ?)",
-                (season_id, json.dumps(selected_tracks), now.isoformat()),
-            )
+        if season_id is not None and not await _season_has_window_on(db, season_id):
+            await signup_settings_store.keep_season_slots(db, season_id, await slots_on(db))
+        await signup_window_store.open_window(
+            db, season_id=season_id, channel_id=channel_id, selected_tracks=selected_tracks, now=now,
+            message_ids=[button_message_id] if message_ids is None else message_ids,
+        )
 
     @staticmethod
     async def _live_season_id(db) -> int | None:
@@ -556,33 +540,9 @@ class SignupModuleService:
         notice from there, and the open window's record is stamped closed at *now*. The
         configuration is the one record of the notice: a switch-off keeps it, so the next
         opening still finds the notice there."""
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 0, signup_button_message_id = NULL, "
-            "    signup_button_message_ids = NULL, "
-            "    signup_button_message_channel_id = NULL, signup_closed_message_id = ?, "
-            "    signup_closed_message_channel_id = ?, close_at = NULL "
-            "",
-            (closed_msg_id, closed_channel_id if closed_msg_id else None),
-        )
-        # The window record keeps the close time it carried; only its closing is stamped.
-        await db.execute(
-            "UPDATE signup_windows SET closed_at = ? WHERE closed_at IS NULL",
-            (now.isoformat(),),
-        )
-
-    async def set_close_at_on(
-        self, db: aiosqlite.Connection, close_at_iso: str | None
-    ) -> None:
-        """Persist (or clear) the auto-close time on the caller's connection, committing nothing."""
-        await db.execute(
-            "UPDATE signup_module_config SET close_at = ?",
-            (close_at_iso,),
-        )
-        await db.execute(
-            "UPDATE signup_windows SET close_at = ? "
-            "WHERE closed_at IS NULL",
-            (close_at_iso,),
+        await signup_window_store.close_window(db, now=now)
+        await signup_window_store.record_closed_notice(
+            db, closed_msg_id, closed_channel_id if closed_msg_id else None
         )
 
     async def get_season_config(self, season_id: int) -> dict | None:
@@ -609,7 +569,7 @@ class SignupModuleService:
         cfg = await self.get_config()
         return cfg.selected_tracks if cfg else []
 
-    # ── SignupRecord CRUD ─────────────────────────────────────────────
+    # ── The signups submitted ─────────────────────────────────────────
 
     _RECORD_COLUMNS = (
         "id, season_id, window_id, discord_user_id, discord_username, "
@@ -674,31 +634,8 @@ class SignupModuleService:
         the season and window it names or, where it names none, under the server's active
         season and that season's latest window. A stored record is updated in place.
         """
-        fields = (
-            record.discord_username,
-            record.server_display_name,
-            record.nationality,
-            record.platform,
-            record.platform_id,
-            json.dumps(record.availability_slot_ids),
-            record.driver_type,
-            json.dumps(record.preferred_teams),
-            record.preferred_teammate,
-            json.dumps(record.lap_times),
-            record.notes,
-        )
         if record.id is not None and record.id > 0:
-            await db.execute(
-                """
-                UPDATE signup_records SET
-                    discord_username = ?, server_display_name = ?, nationality = ?,
-                    platform = ?, platform_id = ?, availability_slot_ids = ?,
-                    driver_type = ?, preferred_teams = ?, preferred_teammate = ?,
-                    lap_times_json = ?, notes = ?
-                WHERE id = ?
-                """,
-                (*fields, record.id),
-            )
+            await signup_record_store.update_record(db, record)
             return record.id
 
         season_id = record.season_id
@@ -712,18 +649,9 @@ class SignupModuleService:
             )
             row = await cursor.fetchone()
             window_id = row["id"] if row is not None else None
-        cursor = await db.execute(
-            """
-            INSERT INTO signup_records
-                (season_id, window_id, discord_user_id, discord_username,
-                 server_display_name, nationality, platform, platform_id,
-                 availability_slot_ids, driver_type, preferred_teams,
-                 preferred_teammate, lap_times_json, notes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (season_id, window_id, record.discord_user_id, *fields, now.isoformat()),
+        new_id = await signup_record_store.insert_record(
+            db, record, season_id=season_id, window_id=window_id, now=now
         )
-        new_id = inserted_id(cursor)
         record.id, record.season_id, record.window_id = new_id, season_id, window_id
         return new_id
 
@@ -748,7 +676,7 @@ class SignupModuleService:
             window_id=row["window_id"] if "window_id" in row.keys() else None,
         )
 
-    # ── SignupWizardRecord CRUD ────────────────────────────────────────
+    # ── The wizard's rows ──────────────────────────────────────────────
 
     async def get_wizard(
         self, discord_user_id: str
@@ -808,75 +736,13 @@ class SignupModuleService:
             json.dumps(self._snapshot_to_dict(wizard.config_snapshot))
             if wizard.config_snapshot else None
         )
-        await self.save_wizard_row_on(
+        await signup_wizard_store.save_wizard(
             db, discord_user_id=wizard.discord_user_id,
             wizard_state=wizard.wizard_state.value,
             signup_channel_id=wizard.signup_channel_id, snapshot_json=snapshot_json,
             draft_answers=wizard.draft_answers,
             current_lap_track_index=wizard.current_lap_track_index,
             last_activity_at=wizard.last_activity_at,
-        )
-
-    async def save_wizard_row_on(
-        self,
-        db: aiosqlite.Connection,
-        *,
-        discord_user_id: str,
-        wizard_state: str,
-        signup_channel_id: int | None,
-        snapshot_json: str | None,
-        draft_answers: dict[str, Any],
-        current_lap_track_index: int,
-        last_activity_at: str,
-    ) -> None:
-        """Insert or update a driver's wizard row on the connection handed; commits nothing.
-
-        A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. The
-        row's ``review_panel_message_id``, and its ``correction_choices_message_id`` with the
-        ``correction_offered_at`` written beside it, are kept only where the channel is the one
-        they were posted in: a signup that takes the row over in a new channel, while the old one
-        is still held, leaves no panel or correction choices of the old channel to be pressed as
-        the new signup's latest. A row
-        is created at the moment of its first activity, so *last_activity_at* stamps both.
-        What `save_wizard_on` writes, for a change that saves the row in the same save as a job's
-        mark. *snapshot_json* is the configuration as `_snapshot_to_dict` freezes it, already
-        encoded, so that a job which made it can hand it on in its result.
-        """
-        await db.execute(
-            """
-            INSERT INTO signup_wizard_records
-                (discord_user_id, wizard_state, signup_channel_id,
-                 config_snapshot_json, draft_answers_json, current_lap_track_index,
-                 last_activity_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(discord_user_id) DO UPDATE SET
-                wizard_state             = excluded.wizard_state,
-                signup_channel_id        = excluded.signup_channel_id,
-                config_snapshot_json     = excluded.config_snapshot_json,
-                draft_answers_json       = excluded.draft_answers_json,
-                current_lap_track_index  = excluded.current_lap_track_index,
-                last_activity_at         = excluded.last_activity_at,
-                held_until               = NULL,
-                review_panel_message_id  = CASE
-                    WHEN signup_channel_id IS excluded.signup_channel_id
-                    THEN review_panel_message_id END,
-                correction_offered_at    = CASE
-                    WHEN signup_channel_id IS excluded.signup_channel_id
-                    THEN correction_offered_at END,
-                correction_choices_message_id = CASE
-                    WHEN signup_channel_id IS excluded.signup_channel_id
-                    THEN correction_choices_message_id END
-            """,
-            (
-                discord_user_id,
-                wizard_state,
-                signup_channel_id,
-                snapshot_json,
-                json.dumps(draft_answers),
-                current_lap_track_index,
-                last_activity_at,
-                last_activity_at,
-            ),
         )
 
     async def mark_approved_on(
@@ -899,33 +765,16 @@ class SignupModuleService:
         row = await cursor.fetchone()
         if row is None:
             return None
-        await db.execute("UPDATE signup_records SET approved = 1 WHERE id = ?", (row["id"],))
+        await signup_record_store.approve_record(db, row["id"])
         given = row["nationality"]
         if not given:
             return None
         replaced = await set_nationality_on(db, discord_user_id, str(given))
         return None if replaced == given else (replaced, str(given))
 
-    async def set_correction_choices_on(
-        self,
-        db: aiosqlite.Connection,
-        discord_user_id: str,
-        offered_at: str | None,
-        message_id: int | None,
-    ) -> None:
-        """Record the correction choices standing for a driver, on the connection handed: when
-        they were posted and the message carrying them; commits nothing. The five minutes a
-        manager has to choose run from that moment, and a press on the choices of any other
-        message is of an earlier request. Both None clears them, where no choices stand."""
-        await db.execute(
-            "UPDATE signup_wizard_records SET correction_offered_at = ?, "
-            "correction_choices_message_id = ? WHERE discord_user_id = ?",
-            (offered_at, message_id, discord_user_id),
-        )
-
     async def get_review_panel_message_id(self, discord_user_id: str) -> int | None:
         """The message carrying the buttons of the driver's latest review panel, or None where
-        the driver has no wizard row or it records none (`set_review_panel_on`)."""
+        the driver has no wizard row or it records none (`set_review_panel`)."""
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
                 "SELECT review_panel_message_id FROM signup_wizard_records "
@@ -950,57 +799,6 @@ class SignupModuleService:
         if row is None:
             return ReviewPanelRecord(None, None)
         return ReviewPanelRecord(row["signup_channel_id"], row["review_panel_message_id"])
-
-    async def set_review_panel_on(
-        self, db: aiosqlite.Connection, discord_user_id: str, message_id: int
-    ) -> None:
-        """Record the message that carries a driver's latest review panel's buttons, on the
-        connection handed; commits nothing: the save that marks the panel's posting done does.
-        A press on any other review panel of the driver's is the press of a replaced one. The
-        wizard's own saves in the same channel leave it, so it outlives the wizard's end at
-        submission; a save in a new channel clears it (`save_wizard_row_on`)."""
-        await db.execute(
-            "UPDATE signup_wizard_records SET review_panel_message_id = ? "
-            "WHERE discord_user_id = ?",
-            (message_id, discord_user_id),
-        )
-
-    async def set_total_lap_ms_on(
-        self, db: aiosqlite.Connection, discord_user_id: str, total_ms: int | None
-    ) -> None:
-        """Store *total_ms*, the sum of a driver's signup lap times, on their latest signup, on
-        the connection handed; commits nothing. The seeding value a placement is made from."""
-        await db.execute(
-            "UPDATE signup_records SET total_lap_ms = ? WHERE id = ("
-            "  SELECT id FROM signup_records WHERE discord_user_id = ?"
-            "  ORDER BY id DESC LIMIT 1)",
-            (total_ms, discord_user_id),
-        )
-
-    async def delete_wizard_on(self, db: aiosqlite.Connection, discord_user_id: str) -> None:
-        """Delete a driver's wizard record on the connection handed; commits nothing.
-
-        For a change whose job records the deletion of the driver's channel in the save that
-        marks the job done. A row that names a channel goes only with that channel, a pack
-        excepted, so that a row names a channel only while the channel may stand.
-        """
-        await db.execute(
-            "DELETE FROM signup_wizard_records WHERE discord_user_id = ?",
-            (discord_user_id,),
-        )
-
-    async def end_wizard_on(self, db: aiosqlite.Connection, discord_user_id: str) -> None:
-        """Mark a driver's signup over on the connection handed; commits nothing.
-
-        The wizard is unengaged, so a restart's recovery never re-arms or expires it. The signup
-        channel is kept: the channel's deletion still reads it. A driver with no wizard record is
-        nothing to end.
-        """
-        await db.execute(
-            "UPDATE signup_wizard_records SET wizard_state = 'UNENGAGED' "
-            "WHERE discord_user_id = ?",
-            (discord_user_id,),
-        )
 
     async def get_all_active_wizards(self) -> list[SignupWizardRecord]:
         """Return all wizard records not in UNENGAGED state for a server."""
@@ -1229,20 +1027,11 @@ async def configuration_confirmed_on(
     it keeps nothing, the hook being called whatever the modules' switches say.
 
     The time slots are not kept here: they may change until the season's signups first open, and
-    that opening keeps them (`_keep_slots_on`).
+    that opening keeps them (`set_window_open_on`).
     """
     if not await signup_enabled_on(db):
         return
-    settings = await settings_on(db)
-    await db.execute(
-        "INSERT INTO season_signup_config "
-        "(season_id, time_type, time_image_required, captured_at) VALUES (?, ?, ?, ?) "
-        "ON CONFLICT(season_id) DO UPDATE SET "
-        "time_type = excluded.time_type, "
-        "time_image_required = excluded.time_image_required, "
-        "captured_at = excluded.captured_at",
-        (season_id, settings.time_type, int(settings.time_image_required), now.isoformat()),
-    )
+    await signup_settings_store.keep_season_settings(db, season_id, await settings_on(db), now=now)
 
 
 async def _season_has_window_on(db: aiosqlite.Connection, season_id: int) -> bool:
@@ -1251,20 +1040,6 @@ async def _season_has_window_on(db: aiosqlite.Connection, season_id: int) -> boo
         "SELECT 1 FROM signup_windows WHERE season_id = ? LIMIT 1", (season_id,)
     )
     return await cursor.fetchone() is not None
-
-
-async def _keep_slots_on(db: aiosqlite.Connection, season_id: int) -> None:
-    """Keep the time slots as they stand with *season_id*'s copy of its signup configuration, on
-    *db*, committing nothing. The copy was made as the configuration was confirmed
-    (`configuration_confirmed_on`); a season that holds none is left without one."""
-    slots = [
-        {"slot_id": slot.slot_id, "day_of_week": slot.day_of_week, "time_hhmm": slot.time_hhmm}
-        for slot in await slots_on(db)
-    ]
-    await db.execute(
-        "UPDATE season_signup_config SET slots_json = ? WHERE season_id = ?",
-        (json.dumps(slots), season_id),
-    )
 
 
 async def driver_signup_on(
@@ -1279,7 +1054,7 @@ async def driver_signup_on(
     kept under that season are considered.
 
     This is the signup that stands for the driver. `get_record`, `get_record_on`,
-    `mark_approved_on` and `set_total_lap_ms_on` choose differently on purpose: the latest on one
+    `mark_approved_on` and `set_lap_total` choose differently on purpose: the latest on one
     account, the signup under review, which a review, a correction or an approval acts upon.
     """
     if not accounts:
@@ -1352,13 +1127,7 @@ async def driver_turned_down_on(db: aiosqlite.Connection, driver_profile_id: int
     accounts = await accounts_of_profile(db, driver_profile_id)
     if not accounts:
         return
-    await db.execute(
-        "UPDATE signup_records SET approved = 0 WHERE id = ("
-        "  SELECT id FROM signup_records WHERE approved = 1"
-        f"  AND discord_user_id IN ({', '.join('?' * len(accounts))})"
-        "  ORDER BY id DESC LIMIT 1)",
-        accounts,
-    )
+    await signup_record_store.withdraw_approval(db, accounts)
 
 
 async def driver_account_changed_on(
@@ -1396,11 +1165,7 @@ async def driver_account_changed_on(
     theirs = await cursor.fetchone()
     if theirs is not None and theirs["signup_channel_id"] is not None:
         return (PlannedStep(DELETE_REPLACED_CHANNEL, {"user_id": replaced, "channel_id": channel_id}),)
-    await db.execute("DELETE FROM signup_wizard_records WHERE discord_user_id = ?", (new,))
-    await db.execute(
-        "UPDATE signup_wizard_records SET discord_user_id = ? WHERE discord_user_id = ?",
-        (new, replaced),
-    )
+    await signup_wizard_store.rekey_wizard(db, replaced, new)
     return (
         PlannedStep(
             MOVE_HELD_CHANNEL,
@@ -1417,9 +1182,9 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     module's rows go with the season or not at all [ARC-DAT-019]. The records go before the
     windows they point at.
     """
-    await db.execute("DELETE FROM signup_records WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM signup_windows WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_signup_config WHERE season_id = ?", (season_id,))
+    await signup_record_store.delete_season_records(db, season_id)
+    await signup_window_store.delete_season_windows(db, season_id)
+    await signup_settings_store.delete_season_settings(db, season_id)
 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
@@ -1434,13 +1199,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     was no configuration.
     """
     row = await (await db.execute("SELECT signup_channel_id FROM signup_module_config")).fetchone()
-    wizards = (await db.execute("DELETE FROM signup_wizard_records")).rowcount
-    await db.execute(
-        "UPDATE signup_module_config SET signup_channel_id = NULL, "
-        "signup_button_message_id = NULL, signup_button_message_ids = NULL, "
-        "signup_button_message_channel_id = NULL, "
-        "signup_closed_message_id = NULL, signup_closed_message_channel_id = NULL"
-    )
+    wizards = await signup_wizard_store.delete_all_wizards(db)
+    await signup_window_store.forget_channel_and_posts(db)
     return {
         CLEARED_WIZARDS: wizards,
         CLEARED_SIGNUP_CHANNEL_ID: None if row is None else row["signup_channel_id"],
@@ -1456,7 +1216,7 @@ async def clear_signup_channel_on(db: aiosqlite.Connection) -> int | None:
     row = await cursor.fetchone()
     if row is None or row["signup_channel_id"] is None:
         return None
-    await db.execute("UPDATE signup_module_config SET signup_channel_id = NULL")
+    await signup_window_store.set_channel(db, None)
     return int(row["signup_channel_id"])
 
 

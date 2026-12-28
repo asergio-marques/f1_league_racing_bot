@@ -50,6 +50,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons.season_service import live_season, round_facts_on
 from leaguebot.core.utils.season_gate import LIVE_STAGES, stage_refusal
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.stores import round_amendment_store
 from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.results.services.round_amendment.amend_views import AmendCancelView
 from leaguebot.results.services.review.review_changes import division_job_in_hand
@@ -168,9 +169,8 @@ def record_prompt_posted(
     amendment carries it, whether it asks a paste or a choice of configuration."""
 
     async def record(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
-        await db.execute(
-            "UPDATE round_amend_channels SET prompt_posted_at = ? WHERE channel_id = ?",
-            (now().isoformat(), int(ctx.step_payload["channel_id"])),
+        await round_amendment_store.record_prompt_posted(
+            db, int(ctx.step_payload["channel_id"]), now()
         )
 
     return record
@@ -347,17 +347,9 @@ def amend_open_change(
         done: the row of a finished amendment that stood in its place gives way."""
         payload = ctx.step_payload
         round_id = int(payload["round_id"])
-        await db.execute(
-            "DELETE FROM round_amend_channels WHERE round_id = ? AND closed_at IS NOT NULL",
-            (round_id,),
-        )
-        await db.execute(
-            "INSERT INTO round_amend_channels "
-            "(round_id, channel_id, session_types, created_at, started_by) VALUES (?, ?, ?, ?, ?)",
-            (
-                round_id, int(result.result["channel_id"]), json.dumps(payload["session_types"]),
-                now().isoformat(), ctx.actor_id,
-            ),
+        await round_amendment_store.open_amendment(
+            db, round_id, int(result.result["channel_id"]), payload["session_types"], now(),
+            ctx.actor_id,
         )
 
     shared_create = create_channel_step(record_channel)

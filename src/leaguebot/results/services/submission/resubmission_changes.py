@@ -73,6 +73,7 @@ from leaguebot.results.services.submission.submission_steps import (
     post_choice_step,
     post_prompt_step,
 )
+from leaguebot.results.stores import submission_store
 
 KIND = "results.resubmission.start"
 SWAP = "swap"
@@ -212,14 +213,8 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
 
     async def mark(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.step_payload
-        await db.execute(
-            "UPDATE round_submission_channels SET resubmitting = 1, resubmit_started_by = ?, "
-            "resubmission_change = ? WHERE round_id = ?",
-            (int(payload["started_by"]), ctx.change_id, int(payload["round_id"])),
-        )
-        # A resubmission starts from nothing, whatever an earlier attempt left.
-        await db.execute(
-            "DELETE FROM resubmission_drafts WHERE round_id = ?", (int(payload["round_id"]),)
+        await submission_store.begin_resubmission(
+            db, int(payload["round_id"]), int(payload["started_by"]), ctx.change_id
         )
         return StepResult(result={"marked": True}, lines=(_started_line(ctx.named, payload),))
 
@@ -265,10 +260,8 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
         db: aiosqlite.Connection, ctx: StepContext, result: StepResult
     ) -> None:
         """Only the restart sweep reads it, to take the button down."""
-        await db.execute(
-            "UPDATE round_submission_channels SET resubmit_prompt_message_id = ? "
-            "WHERE round_id = ?",
-            (int(result.result["message_id"]), int(ctx.payload["round_id"])),
+        await submission_store.record_resubmission_announcement(
+            db, int(ctx.payload["round_id"]), int(result.result["message_id"])
         )
 
     deletion = posting_steps()[DELETE_MESSAGE]
@@ -345,7 +338,6 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
             db, round_id, int(payload["division_id"]), int(payload["season_id"]), held,
             now=now(),
         )
-        await db.execute("DELETE FROM resubmission_drafts WHERE round_id = ?", (round_id,))
         number = payload["round_number"]
         if payload["all_cancelled"]:
             unplaced = await withdraw_unentered_session_posts_on(db, round_id)

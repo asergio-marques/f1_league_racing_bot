@@ -16,11 +16,11 @@ from __future__ import annotations
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from leaguebot.image.services.config.image_config_service import (
+from leaguebot.image.services.config.image_config_service import ImageConfigService
+from leaguebot.image.stores.image_config_store import (
     FLAG_COLUMNS,
     PFP_FLAG_COLUMNS,
     SETTABLE_COLUMNS,
-    ImageConfigService,
     UnknownConfigField,
 )
 from leaguebot.image.utils.svg_palette import InvalidSlot

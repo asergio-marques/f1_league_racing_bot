@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 import aiosqlite
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.stores import attendance_record_store
 from leaguebot.attendance.services.sanctions import attendance_sanctions
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.attendance.services.scoring.attendance_recompute import _recalculate_forward
@@ -102,13 +103,10 @@ async def _set_total_on(
     limit: the audit entry and the line of the total that moved, None where it did not or where
     there was nothing to set (see the module docstring)."""
     division_id = seat.division_id
-    cursor = await db.execute(
-        "UPDATE driver_round_attendance SET sack_returned_at = ? "
-        "WHERE division_id = ? AND driver_profile_id = ? AND sack_returned_at IS NULL "
-        "AND (sanction IS 'AUTOSACK' OR sanction_also IS 'AUTOSACK')",
-        (now.astimezone(timezone.utc).isoformat(), division_id, seat.profile_id),
-    )
-    if not cursor.rowcount:
+    if not await attendance_record_store.answer_sacks(
+        db, division_id, seat.profile_id,
+        returned_at=now.astimezone(timezone.utc).isoformat(),
+    ):
         return None
     _autoreserve, limit = await attendance_sanctions._thresholds_on(db)
     if limit is None:
@@ -133,12 +131,7 @@ async def _set_total_on(
     last = max([first, *raced])
     capped = [rid for rid, number in number_of.items() if first <= number <= last]
     cap = limit - 1
-    marks = ",".join("?" * len(capped))
-    await db.execute(
-        "UPDATE driver_round_attendance SET total_cap = MIN(COALESCE(total_cap, ?), ?) "
-        f"WHERE division_id = ? AND driver_profile_id = ? AND round_id IN ({marks})",  # noqa: S608
-        (cap, cap, division_id, seat.profile_id, *capped),
-    )
+    await attendance_record_store.cap_totals(db, division_id, seat.profile_id, capped, cap)
     await _recalculate_forward(db_path, latest.round_id, division_id, recompute="none", db=db)
 
     after = (

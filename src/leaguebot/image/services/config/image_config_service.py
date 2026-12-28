@@ -1,4 +1,5 @@
-"""ImageConfigService — CRUD over image_config and image_aspect_toggles.
+"""ImageConfigService — the reads of image_config, image_aspect_toggles and image_tier_colour, and the
+settings' decisions on them, which write through `image_config_store`.
 
 Configuration retention [IMG-MOD-041]: disabling the module clears only ``module_enabled``.
 Nothing in this service deletes a configuration row or resets a toggle, as
@@ -21,28 +22,11 @@ from leaguebot.framework.models.change import AuditRecord
 from leaguebot.framework.services.queue.setting_change import Saved
 from leaguebot.image.models.image_constants import ASPECTS, ASSET_DIRECTORIES, TEMPLATE_COLUMNS
 from leaguebot.image.models.image_module import ImageConfig
+from leaguebot.image.stores import image_config_store
+from leaguebot.image.stores.image_config_store import FLAG_COLUMNS, SETTABLE_COLUMNS, UnknownConfigField
 
 log = logging.getLogger(__name__)
 
-
-#: Columns a slash command may write. Anything outside this set is rejected, so a caller
-#: cannot reach `module_enabled` or `id` through the generic setter.
-SETTABLE_COLUMNS: frozenset[str] = frozenset(
-    {"template_directory"}
-    | set(TEMPLATE_COLUMNS)
-    | set(ASSET_DIRECTORIES)
-    | {"time_zone", "time_format", "date_format", "fastest_lap_colour"}
-    | {"pfp_daily_time"}
-)
-
-#: The three portrait toggles. Booleans, so they are written through `set_flag_on` rather
-#: than the string-valued `set_field_on`, and are deliberately absent from SETTABLE_COLUMNS.
-PFP_FLAG_COLUMNS: frozenset[str] = frozenset({"use_pfp", "pfp_prerender", "pfp_daily"})
-
-#: Every boolean column a command may write, portraits included. Booleans go through
-#: `set_flag_on` for the same reason the portraits always did — `set_field_on` is string-valued —
-#: and are likewise absent from SETTABLE_COLUMNS.
-FLAG_COLUMNS: frozenset[str] = PFP_FLAG_COLUMNS | {"per_tier_colour_enabled", "nationality_accepted"}
 
 #: Ordered column list used to build an ImageConfig from a row.
 _CONFIG_COLUMNS: tuple[str, ...] = (
@@ -53,10 +37,6 @@ _CONFIG_COLUMNS: tuple[str, ...] = (
     + ("time_zone", "time_format", "date_format", "fastest_lap_colour")
     + ("per_tier_colour_enabled", "nationality_accepted")
 )
-
-
-class UnknownConfigField(ValueError):
-    """Raised when a write targets a column outside SETTABLE_COLUMNS."""
 
 
 class ImageConfigService:
@@ -153,22 +133,11 @@ class ImageConfigService:
 # ── Writes on a connection ────────────────────────────────────────────────
 #
 # The settings' saves (`image_settings`, and the module's switch in `module_switch_settings`)
-# write through these, on the connection the change queue hands a step, never committing: the
+# write through these, or straight through the store, on the connection the change queue hands a step, never committing: the
 # value and its audit entry stand or fall together. A setting's writer judges "held" on the
-# connection that writes (a change ahead may have moved the value), keeps its own allow-list, and
+# connection that writes (a change ahead may have moved the value), checks its own allow-list, and
 # returns what `Saved` carries; `create_defaults_on` only creates what is missing, and returns
 # nothing.
-
-
-async def create_config_row_on(db: aiosqlite.Connection) -> None:
-    """Create the config row on *db* where missing, every column at its default, committing nothing.
-
-    The nationality switch is saved whatever the module's state, and a league that has never
-    switched the module on has no row to write it to: its save creates the row first, so the
-    switch stands as the default it reads as and the write has a row to land on. The module's
-    first switch-on is told apart by the output rows, which only it creates.
-    """
-    await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
 
 
 async def create_defaults_on(db: aiosqlite.Connection) -> None:
@@ -177,11 +146,8 @@ async def create_defaults_on(db: aiosqlite.Connection) -> None:
     Called by the switch-on's save (`module_switch_settings.py`), on the save's own connection, so
     that the module stays off until everything the switch-on writes has been written too.
     """
-    await create_config_row_on(db)
-    await db.executemany(
-        "INSERT OR IGNORE INTO image_aspect_toggles (aspect, enabled) VALUES (?, 0)",
-        [(aspect,) for aspect in ASPECTS],
-    )
+    await image_config_store.create_config(db)
+    await image_config_store.create_toggles(db)
 
 
 async def read_config_on(db: aiosqlite.Connection) -> ImageConfig | None:
@@ -226,7 +192,7 @@ async def set_field_on(db: aiosqlite.Connection, column: str, value: str) -> Sav
     old = None if row is None else row[0]
     if row is not None and old == value:
         return Saved(changed=False)
-    await db.execute(f"UPDATE image_config SET {column} = ?", (value,))
+    await image_config_store.set_column(db, column, value)
     return Saved(
         changed=True, audits=(AuditRecord("IMAGE_CONFIG_SET", {column: old}, {column: value}),)
     )
@@ -245,7 +211,7 @@ async def set_flag_on(db: aiosqlite.Connection, column: str, enabled: bool) -> S
     old = None if row is None else bool(row[0])
     if old is not None and old == enabled:
         return Saved(changed=False)
-    await db.execute(f"UPDATE image_config SET {column} = ?", (1 if enabled else 0,))
+    await image_config_store.set_column(db, column, int(enabled))
     return Saved(
         changed=True,
         audits=(AuditRecord("IMAGE_CONFIG_SET", {column: old}, {column: enabled}),),
@@ -266,11 +232,7 @@ async def set_aspect_on(db: aiosqlite.Connection, aspect: str, enabled: bool) ->
     old = False if row is None else bool(row[0])
     if old == enabled:
         return Saved(changed=False)
-    await db.execute(
-        "INSERT INTO image_aspect_toggles (aspect, enabled) VALUES (?, ?) "
-        "ON CONFLICT(aspect) DO UPDATE SET enabled = excluded.enabled",
-        (aspect, int(enabled)),
-    )
+    await image_config_store.set_aspect(db, aspect, enabled)
     return Saved(
         changed=True,
         audits=(
@@ -327,11 +289,7 @@ async def set_tier_colours_on(
     ]
     if not changes:
         return Saved(changed=False)
-    await db.executemany(
-        "INSERT INTO image_tier_colour (division_slug, slot, colour) VALUES (?, ?, ?) "
-        "ON CONFLICT(division_slug, slot) DO UPDATE SET colour = excluded.colour",
-        [(key, canonical, colour) for canonical, colour in changes],
-    )
+    await image_config_store.set_tier_colours(db, key, changes)
     return Saved(
         changed=True,
         audits=tuple(
@@ -358,9 +316,7 @@ async def set_daily_portraits_on(db: aiosqlite.Connection, time_of_day: str) -> 
     old_time = None if row is None else row["pfp_daily_time"]
     if old_flag is True and old_time == time_of_day:
         return Saved(changed=False)
-    await db.execute(
-        "UPDATE image_config SET pfp_daily = 1, pfp_daily_time = ?", (time_of_day,)
-    )
+    await image_config_store.set_daily_portraits(db, time_of_day)
     return Saved(
         changed=True,
         audits=(

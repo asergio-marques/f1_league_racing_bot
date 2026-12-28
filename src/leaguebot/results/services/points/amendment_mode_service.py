@@ -39,6 +39,7 @@ from leaguebot.results.services.points.points_amendment_faults import (
 )
 from leaguebot.results.services.points.season_points_service import staged_points_changes_on
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_season
+from leaguebot.results.stores import points_amendment_store
 from leaguebot.results.utils.points_ordering import (
     ordering_comparison,
     ordering_message,
@@ -95,18 +96,6 @@ async def modification_ordering_warnings_on(
         ordering_comparison(violation)
         for violation in ordering_violations([(r["position"], r["points"]) for r in rows])
     ]
-
-
-_COPY_ENTRIES = """
-    INSERT INTO season_modification_entries (season_id, config_name, session_type, position, points)
-    SELECT season_id, config_name, session_type, position, points
-    FROM season_points_entries WHERE season_id = ?
-"""
-_COPY_FL = """
-    INSERT INTO season_modification_fl (season_id, config_name, session_type, fl_points, fl_position_limit)
-    SELECT season_id, config_name, session_type, fl_points, fl_position_limit
-    FROM season_points_fl WHERE season_id = ?
-"""
 
 
 async def validate_modification_ordering(db_path: str, season_id: int) -> list[str]:
@@ -323,14 +312,6 @@ async def _state_on(db: aiosqlite.Connection, season_id: int) -> tuple[bool, boo
     return bool(row["amendment_active"]), bool(row["modified_flag"])
 
 
-async def _copy_season_points_on(db: aiosqlite.Connection, season_id: int) -> None:
-    """Empty the season's modification store and fill it from the points the season scores on."""
-    await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
-    await db.execute(_COPY_ENTRIES, (season_id,))
-    await db.execute(_COPY_FL, (season_id,))
-
-
 async def set_amendment_mode_on(db: aiosqlite.Connection, season_id: int, active: bool) -> Saved:
     """Turn amendment mode on or off for *season_id* on *db*, committing nothing.
 
@@ -344,20 +325,10 @@ async def set_amendment_mode_on(db: aiosqlite.Connection, season_id: int, active
     if was_active == active:
         return Saved(changed=False)
     if active:
-        await db.execute(
-            "INSERT OR REPLACE INTO season_amendment_state "
-            "(season_id, amendment_active, modified_flag) VALUES (?, 1, 0)",
-            (season_id,),
-        )
-        await _copy_season_points_on(db, season_id)
+        await points_amendment_store.begin(db, season_id)
+        await points_amendment_store.refill(db, season_id)
     else:
-        await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
-        await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
-        await db.execute(
-            "UPDATE season_amendment_state SET amendment_active = 0, modified_flag = 0 "
-            "WHERE season_id = ?",
-            (season_id,),
-        )
+        await points_amendment_store.end(db, season_id)
     return Saved(
         changed=True,
         audits=(AuditRecord(
@@ -406,10 +377,8 @@ async def revert_on(db: aiosqlite.Connection, season_id: int) -> Saved:
     if not modified:
         return Saved(changed=False)
     staged = await _staged_rows_on(db, season_id)
-    await _copy_season_points_on(db, season_id)
-    await db.execute(
-        "UPDATE season_amendment_state SET modified_flag = 0 WHERE season_id = ?", (season_id,)
-    )
+    await points_amendment_store.refill(db, season_id)
+    await points_amendment_store.set_modified(db, season_id, False)
     return Saved(
         changed=True,
         audits=(AuditRecord(
@@ -417,12 +386,6 @@ async def revert_on(db: aiosqlite.Connection, season_id: int) -> Saved:
             {"season_id": season_id, "staged": staged},
             {"season_id": season_id, "staged": []},
         ),),
-    )
-
-
-async def _flag_modified_on(db: aiosqlite.Connection, season_id: int) -> None:
-    await db.execute(
-        "UPDATE season_amendment_state SET modified_flag = 1 WHERE season_id = ?", (season_id,)
     )
 
 
@@ -461,10 +424,8 @@ async def stage_points_on(
         old = None if row is None else row["points"]
         if old == points:
             continue
-        await db.execute(
-            "INSERT OR REPLACE INTO season_modification_entries "
-            "(season_id, config_name, session_type, position, points) VALUES (?, ?, ?, ?, ?)",
-            (season_id, config_name, session_type, position, points),
+        await points_amendment_store.stage_points(
+            db, season_id, config_name, session_type, position, points
         )
         audits.append(AuditRecord(
             "POINTS_AMENDMENT_STAGED",
@@ -472,7 +433,7 @@ async def stage_points_on(
             _staged_position(season_id, config_name, session_type, position, points),
         ))
     if audits:
-        await _flag_modified_on(db, season_id)
+        await points_amendment_store.set_modified(db, season_id, True)
     return Saved(changed=bool(audits), audits=tuple(audits))
 
 
@@ -515,18 +476,12 @@ async def stage_fastest_lap_on(
         held[name] == value for name, value in asked.items() if value is not None
     ):
         return Saved(changed=False)
-    new_points = fl_points if fl_points is not None else (old[0] if existing else 0)
+    new_points = fl_points if fl_points is not None else (existing["fl_points"] if existing else 0)
     new_limit = fl_position_limit if fl_position_limit is not None else old[1]
-    await db.execute(
-        """
-        INSERT INTO season_modification_fl (season_id, config_name, session_type, fl_points, fl_position_limit)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (season_id, config_name, session_type)
-        DO UPDATE SET fl_points = excluded.fl_points, fl_position_limit = excluded.fl_position_limit
-        """,
-        (season_id, config_name, session_type, new_points, new_limit),
+    await points_amendment_store.stage_fastest_lap(
+        db, season_id, config_name, session_type, new_points, new_limit
     )
-    await _flag_modified_on(db, season_id)
+    await points_amendment_store.set_modified(db, season_id, True)
     return Saved(
         changed=True,
         audits=(AuditRecord(

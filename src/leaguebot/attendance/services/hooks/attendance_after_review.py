@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import aiosqlite
 import discord
 
+from leaguebot.attendance.stores import attendance_pardon_store
 from leaguebot.attendance.services.scoring import (
     attendance_pardons,
     attendance_recompute,
@@ -153,12 +154,9 @@ class AttendanceAfterReview:
             return
         await attendance_scoring.record_attendance_from_results_on(db, round_id, division_id)
         for pardon in pardons:
-            await db.execute(
-                "INSERT OR IGNORE INTO attendance_pardons "
-                "(attendance_id, pardon_type, justification, granted_by, granted_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (pardon.attendance_id, pardon.pardon_type, pardon.justification,
-                 pardon.grantor_id, now.isoformat()),
+            await attendance_pardon_store.grant_pardon(
+                db, pardon.attendance_id, pardon.pardon_type, pardon.justification,
+                granted_by=pardon.grantor_id, granted_at=now.isoformat(),
             )
         await attendance_recompute._recalculate_forward(
             self._db_path, round_id, division_id, recompute="none", db=db

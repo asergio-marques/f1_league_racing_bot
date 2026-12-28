@@ -72,6 +72,7 @@ from leaguebot.results.services.review.review_message_parts import (
     ids_from_text,
     standing_parts,
 )
+from leaguebot.results.stores import submission_store
 
 __all__ = ["KIND", "review_stage_change"]
 
@@ -262,22 +263,17 @@ async def _record_redraw(
     a question the review no longer holds (#637)."""
     drawn = result.result or {}
     if drawn.get("persist"):
-        await db.execute(
-            "UPDATE round_submission_channels SET approval_message_id = NULL, "
-            "approval_message_ids = NULL WHERE round_id = ?",
-            (int(ctx.payload["round_id"]),),
-        )
+        await submission_store.forget_approval_question(db, int(ctx.payload["round_id"]))
     parts = [int(part) for part in drawn.get("message_ids") or []]
     if not parts or not drawn.get("persist"):
         return
-    ids, last = (
-        ("appeals_prompt_message_ids", "appeals_prompt_message_id") if drawn.get("appeals")
-        else ("prompt_message_ids", "prompt_message_id")
-    )
-    await db.execute(
-        f"UPDATE round_submission_channels SET {last} = ?, {ids} = ? WHERE round_id = ?",
-        (parts[-1], ids_as_text(parts), int(ctx.payload["round_id"])),
-    )
+    round_id = int(ctx.payload["round_id"])
+    if drawn.get("appeals"):
+        await submission_store.record_appeals_prompt(db, round_id, parts[-1], ids_as_text(parts))
+    else:
+        await submission_store.record_review_prompt(
+            db, round_id, parts[-1], ids_as_text(parts), results_posted=False
+        )
 
 
 async def _describe_stage(ctx: StepContext) -> str:

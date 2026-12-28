@@ -54,6 +54,7 @@ from leaguebot.framework.services.posting.owned_channel_handler import (
 )
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.results.stores import submission_store
 from leaguebot.results.utils.tyre_compound import tyre_compound_list
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.publishing.results_post_service import delete_round_channel
@@ -278,18 +279,7 @@ async def _close_choice(channel: discord.TextChannel, message_id: int, text: str
 
 
 async def _forget_choice(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
-    await db.execute(
-        "DELETE FROM config_choices WHERE message_id = ?", (int(ctx.step_payload["message_id"]),)
-    )
-
-
-async def drop_choices_on(db: aiosqlite.Connection, round_id: int) -> None:
-    """Delete every `config_choices` row of *round_id* on *db*, committing nothing: the picker
-    rows of a submission that is closed or deleted in the save that calls it, so that none
-    outlives its channel. Every save that closes or deletes a round's submission, or points it at
-    a replacement channel, calls it, but for results' purge, which deletes the rows with the
-    submission's itself."""
-    await db.execute("DELETE FROM config_choices WHERE round_id = ?", (round_id,))
+    await submission_store.drop_choice(db, int(ctx.step_payload["message_id"]))
 
 
 async def _choice_still_recorded(ctx: StepContext) -> bool:
@@ -382,7 +372,6 @@ __all__ = [
     "TAKE_DOWN_CHOICE",
     "channel_replacement_request",
     "create_channel_step",
-    "drop_choices_on",
     "post_choice_step",
     "post_prompt_step",
     "post_step",

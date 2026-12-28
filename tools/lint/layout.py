@@ -31,7 +31,7 @@ CONTRACTS = ROOT / ".importlinter"
 
 #: The kinds of code a module's folder holds, each in a folder of its own [ARC-LAY-012]. The contracts
 #: name code by these folders.
-KINDS = frozenset({"cogs", "services", "models", "utils"})
+KINDS = frozenset({"cogs", "services", "stores", "models", "utils"})
 #: The layers below core and the modules: `utils`, which imports nothing of the bot, and the framework,
 #: which imports nothing of core or of any module [ARC-LAY-002]. Neither is a module: neither has a
 #: switch or a wiring.
@@ -149,7 +149,7 @@ def _placed(parts: tuple[str, ...]) -> bool:
     """Whether a file of the package, by the parts of its path, sits where its part or layer places it. A
     module's wiring is the one file a module keeps outside its kind folders; core and the framework keep
     none, and any other file there is out of place. The framework holds its kind folders as a part does,
-    and its database code in `db/`; `utils` holds its helpers directly, one file to a topic, with no
+    and its database code in `db/`; `stores/` holds its files directly; `utils` holds its helpers directly, one file to a topic, with no
     folders, and none named for a kind or the wiring, whose dotted name the contracts'
     `leaguebot.*.<kind>` would take for a kind folder."""
     if len(parts) == 1:
@@ -158,6 +158,8 @@ def _placed(parts: tuple[str, ...]) -> bool:
         return len(parts) == 2 and parts[1].removesuffix(".py") not in KINDS | {"db", "wiring"}
     if len(parts) == 2:
         return parts[1] == "__init__.py" or (parts[1] == WIRING and parts[0] not in {"core"} | LAYERS)
+    if parts[1] == "stores":
+        return len(parts) == 3
     return parts[1] in KINDS or parts[:2] == ("framework", "db")
 
 
@@ -183,6 +185,40 @@ def every_module_has_its_wiring_and_only_the_entry_point_imports_it() -> list[st
     ] + _differs(WIRING_CONTRACT, "forbidden_modules", {"*.wiring"}) + _differs(
         WIRING_CONTRACT, "source_modules", {f"*.{kind}" for kind in KINDS} | {"*.wiring", "*.db"}
     )
+
+
+#: What stands in a dotted name for a store: `leaguebot.<part>.stores`, and the store after it.
+_STORES = re.compile(r"leaguebot\.(?P<part>\w+)\.stores(?:\.\w+)*")
+
+
+@check("stores-used-by-their-services", "ARC-LAY-040", "ARC-LAY-030", "ARC-LAY-032")
+def only_a_part_s_own_services_import_its_stores() -> list[str]:
+    """A store is imported by the services of its own part and by nothing else: not by a cog, a helper, a
+    model, a wiring or the entry point, not by another store, and not by another part, which asks the
+    owner's service [ARC-LAY-040]. An import for the type checker counts. A service names the store it
+    imports, ``from leaguebot.<part>.stores import <store>``, or what it wants of one: the folder imported
+    whole, a plain ``import`` and a relative one are refused, as `awaits-inside-a-save` would not know a
+    call through them for a store's."""
+    found = []
+    for path, tree in all_sources():
+        for node in walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                names = [f"{node.module or ''}.{alias.name}" for alias in node.names]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                match = _STORES.match(name)
+                if isinstance(node, ast.ImportFrom) and node.level and "stores" in name.split("."):
+                    found.append(f"{path}:{node.lineno}: imports a store by a relative import")
+                elif match is None:
+                    continue
+                elif not path.startswith(f"{match['part']}/services/"):
+                    found.append(f"{path}:{node.lineno}: imports `{name}`, a store of {match['part']}'s")
+                elif isinstance(node, ast.Import) or name == f"leaguebot.{match['part']}.stores":
+                    found.append(f"{path}:{node.lineno}: imports `{name}`; name the store, `from leaguebot.{match['part']}.stores import ...`")
+    return found
 
 
 #: The topic folders of each part whose services are grouped [ARC-LAY-013]. Core's each hold a league

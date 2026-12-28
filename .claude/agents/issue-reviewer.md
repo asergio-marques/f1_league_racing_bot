@@ -112,8 +112,8 @@ Check the branch against:
 - **The linter's lists.** The `KNOWN_...` lists in `tools/lint/` and `ignore_imports` in
   `.importlinter` lose only the lines the plan names, and gain none. Its other lists, the owners of
   tables, the stores in memory and the exceptions allowed for good, gain an entry only where the
-  plan names it, an exception with its reason. A file newly named in a design file's "Who writes
-  each table" keeps to [ARC-DAT-028].
+  plan names it, an exception with its reason. A design file's "Who writes each table" names one store
+  for a table [ARC-DAT-027].
 - **CLAUDE.md's other rules** that a diff can break: British English in identifiers and prose, no
   `# type: ignore` in `src/`, a `cast` only where true by construction, `VERSION` untouched, no
   schema change outside the baseline before go-live.

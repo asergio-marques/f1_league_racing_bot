@@ -53,6 +53,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import CHECK_IN_CALL, AttendanceConfig, SeatKind
+from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_changes import (
@@ -249,17 +250,11 @@ async def close_check_in_on(db: aiosqlite.Connection, round_id: int) -> bool:
     is not over is closed: a round further on has had its attendance charged, and a check-in over
     is settled, and clearing either would erase a record a league has acted on. Says whether it
     closed the round; nothing is written for one it left as it stood."""
-    to_run = sorted(ROUND_CANCELLABLE)
-    cursor = await db.execute(
-        "UPDATE rounds SET checkin_cleared = 1 WHERE id = ? AND checkin_cleared = 0 "
-        f"AND status IN ({', '.join('?' for _ in to_run)})",
-        (round_id, *to_run),
-    )
-    if cursor.rowcount != 1:
+    if not await check_in_call_store.give_up_check_in(db, round_id, sorted(ROUND_CANCELLABLE)):
         log.info("check-in call give-up: round %d's results are in or its check-in is over — "
                  "nothing given up", round_id)
         return False
-    await rsvp_service.clear_check_in_answers_on(db, round_id)
+    await attendance_record_store.clear_round(db, round_id)
     return True
 
 
@@ -300,7 +295,7 @@ def check_in_steps(
         call's place while the check-in deadline is ahead (or the ask is advance's); past it the
         round's check-in is closed and nothing is posted, said nowhere."""
         if not advanced and now() >= deadline_of(row):
-            await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (row["id"],))
+            await check_in_call_store.close_check_in(db, row["id"])
             log.info("round %d's deadline has passed — its cancellation notice is not posted",
                      row["id"])
             return StepResult(result={"too_late": True})
@@ -530,7 +525,7 @@ def check_in_steps(
     async def record_call(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         saved = result.result
         round_id, division_id = int(saved["round_id"]), int(saved["division_id"])
-        await service.insert_embed_message_on(
+        await check_in_call_store.record_call(
             db, round_id, division_id, str(saved["new"][0]), str(saved["channel_id"]),
             posted_at=now(),
         )
@@ -540,19 +535,14 @@ def check_in_steps(
         drivers = [int(each) for each in saved["driver_ids"]]
         reserves = {int(each) for each in saved["reserve_ids"]}
         if drivers:
-            await service.bulk_insert_attendance_rows_on(
+            await attendance_record_store.open_rows(
                 db, round_id, division_id,
                 {each: SeatKind.RESERVE if each in reserves else SeatKind.FULL_TIME
                  for each in drivers},
             )
         if saved["replacing"]:
             # The answers carried over are those of drivers the division still holds.
-            marks = ", ".join("?" for _ in drivers)
-            await db.execute(
-                "DELETE FROM driver_round_attendance WHERE round_id = ?"
-                + (f" AND driver_profile_id NOT IN ({marks})" if drivers else ""),
-                (round_id, *drivers),
-            )
+            await attendance_record_store.keep_only(db, round_id, drivers)
 
     async def describe_post(ctx: StepContext) -> str:
         return (

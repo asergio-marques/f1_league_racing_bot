@@ -68,6 +68,25 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.results.stores import (
+    points_amendment_store,
+    results_post_store,
+    results_settings_store,
+    round_amendment_store,
+    season_points_store,
+    session_result_store,
+    standings_store,
+    submission_store,
+    verdict_store,
+)
+from leaguebot.results.stores.results_post_store import (
+    STANDINGS_CHANNEL_COLUMNS,
+    STANDINGS_CONSTRUCTORS,
+    STANDINGS_DRIVERS,
+    STANDINGS_ID_COLUMNS,
+    STANDINGS_IDS_COLUMNS,
+)
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 log = logging.getLogger(__name__)
 
@@ -143,20 +162,13 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
     records are not forgotten here but by the change's closing step, for those taken down, so a
     banner left standing keeps its record.
     """
-    from leaguebot.results.services.publishing.results_post_service import (
-        _STANDINGS_CHANNEL_COLUMNS,
-        _STANDINGS_ID_COLUMNS,
-        _STANDINGS_IDS_COLUMNS,
-        STANDINGS_CONSTRUCTORS,
-        STANDINGS_DRIVERS,
-        _parse_ids,
-    )
+    from leaguebot.results.services.publishing.results_post_service import _parse_ids
     from leaguebot.results.services.review.verdict_announcement_service import (
         _banners_heading_sanctions_on,
         _banners_of_on,
         _parse_chunk_ids,
     )
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     active_rounds = await active_season_rounds_on(db)
     if not active_rounds:
@@ -213,9 +225,9 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
                  _posting_ids(anchor, _parse_ids(posting["results_message_ids"])), round_id)
 
         for championship in (STANDINGS_DRIVERS, STANDINGS_CONSTRUCTORS):
-            anchor_column = _STANDINGS_ID_COLUMNS[championship]
-            list_column = _STANDINGS_IDS_COLUMNS[championship]
-            channel_column = _STANDINGS_CHANNEL_COLUMNS[championship]
+            anchor_column = STANDINGS_ID_COLUMNS[championship]
+            list_column = STANDINGS_IDS_COLUMNS[championship]
+            channel_column = STANDINGS_CHANNEL_COLUMNS[championship]
             cursor = await db.execute(
                 f"""
                 SELECT {anchor_column} AS anchor, {list_column} AS message_ids,
@@ -283,9 +295,9 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
         standings_channel = channels[division_id]
         present = None if standings_channel is None else standings_channel["standings_channel_id"]
         for championship in (STANDINGS_DRIVERS, STANDINGS_CONSTRUCTORS):
-            anchor_column = _STANDINGS_ID_COLUMNS[championship]
-            list_column = _STANDINGS_IDS_COLUMNS[championship]
-            channel_column = _STANDINGS_CHANNEL_COLUMNS[championship]
+            anchor_column = STANDINGS_ID_COLUMNS[championship]
+            list_column = STANDINGS_IDS_COLUMNS[championship]
+            channel_column = STANDINGS_CHANNEL_COLUMNS[championship]
             cursor = await db.execute(
                 f"""
                 SELECT {anchor_column} AS anchor, {list_column} AS message_ids,
@@ -319,26 +331,14 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
         anchor = int(note["message_id"])
         item("called_off", "called-off note", note["channel_id"], anchor, [anchor],
              None if note["round_id"] is None else int(note["round_id"]))
-    await db.execute(
-        f"DELETE FROM called_off_notes WHERE division_id IN ({named})",  # noqa: S608
-        divisions,
-    )
-
-    await db.execute(
-        f"DELETE FROM classification_posts WHERE division_id IN ({named})",  # noqa: S608
-        divisions,
-    )
+    await results_post_store.delete_divisions(db, divisions)
 
     round_ids = [row["round_id"] for row in rounds]
     # **Forgotten with the season** (#345): an amendment's snapshot names a `session_results` row
     # deleted below, which the sweep would then fail to revert and retry every five minutes for
     # ever. Nothing is reverted first: the classification the snapshot holds is being destroyed
     # with the rest of the season, so putting it back would be work undone a moment later.
-    placeholders = ", ".join("?" for _ in round_ids)
-    await db.execute(
-        f"DELETE FROM round_amend_channels WHERE round_id IN ({placeholders})",  # noqa: S608
-        round_ids,
-    )
+    await round_amendment_store.delete_rounds(db, round_ids)
     sessions, standings = await _delete_rows(db, round_ids)
     count = lambda *kinds: sum(1 for entry in items if entry["kind"] in kinds)  # noqa: E731
     return SeasonErase(
@@ -475,19 +475,10 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     resubmission with their rounds: here the rounds themselves are going, and nothing is left to
     hold them.
     """
-    marks = ", ".join("?" for _ in round_ids)
-    await db.execute(
-        f"DELETE FROM round_amend_channels WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
-    await db.execute(
-        f"DELETE FROM resubmission_drafts WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
-    await db.execute(
-        f"DELETE FROM verdict_banner_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
-    await db.execute(
-        f"DELETE FROM called_off_notes WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await round_amendment_store.delete_rounds(db, round_ids)
+    await submission_store.delete_rounds_drafts(db, round_ids)
+    await verdict_store.delete_rounds_banners(db, round_ids)
+    await results_post_store.delete_rounds_notes(db, round_ids)
     await _delete_rows(db, round_ids)
 
 
@@ -495,30 +486,15 @@ async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]
     """Delete results' rows of *division_ids* on *db*, committing nothing: each division's
     results, standings and verdicts channels, the note of the division called off and the postings
     of its opening and final classifications."""
-    marks = ",".join("?" * len(division_ids))
-    await db.execute(
-        f"DELETE FROM called_off_notes WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
-    await db.execute(
-        f"DELETE FROM classification_posts WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
-    await db.execute(
-        f"DELETE FROM division_results_config WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
+    await results_post_store.delete_divisions(db, division_ids)
+    await results_settings_store.delete_divisions(db, division_ids)
 
 
 async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
-    """Delete results' rows of *season_id* on *db*, committing nothing: the season's own copy of
-    the points configuration, its amendment state and the modifications an amendment holds."""
-    await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_amendment_state WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_points_fl WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_points_entries WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_points_links WHERE season_id = ?", (season_id,))
+    """Delete results' rows of *season_id* on *db*, committing nothing: its links to the points
+    configurations, its own copy of them, its amendment state and the modifications an amendment holds."""
+    await points_amendment_store.delete_season(db, season_id)
+    await season_points_store.delete_season(db, season_id)
 
 
 async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) -> None:
@@ -529,22 +505,8 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
     Core hands it the profile ids as it deletes the drivers, in the delete's own save, so that
     the rows let go of the profile with the drivers' deletion or not at all [ARC-DAT-019].
     """
-    marks = ",".join("?" * len(profile_ids))
-    await db.execute(
-        "UPDATE race_session_results SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
-    await db.execute(
-        "UPDATE qualifying_session_results SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
-    await db.execute(
-        "UPDATE driver_standings_snapshots SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
+    await session_result_store.let_go_of_drivers(db, profile_ids)
+    await standings_store.let_go_of_drivers(db, profile_ids)
 
 
 async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id: int) -> None:
@@ -554,19 +516,8 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
     Core hands it both profile ids as it merges the drivers, inside the merge's one transaction,
     before the absorbed profile is deleted [ARC-DAT-019].
     """
-    moved = (kept_id, absorbed_id)
-    await db.execute(
-        "UPDATE race_session_results SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE qualifying_session_results SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE driver_standings_snapshots SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
+    await session_result_store.hand_over(db, kept_id, absorbed_id)
+    await standings_store.hand_over(db, kept_id, absorbed_id)
 
 
 async def divisions_raced_on(db: aiosqlite.Connection, accounts: Sequence[str]) -> set[int]:
@@ -628,12 +579,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
         AMENDMENT_SWEEP_JOB_ID,
     )
 
-    await db.execute(
-        "UPDATE round_submission_channels "
-        "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
-        "resubmit_prompt_message_id = NULL"
-    )
-    await db.execute("DELETE FROM config_choices")
+    await submission_store.forget_server(db)
     return {KEPT_JOB_IDS: frozenset({AMENDMENT_SWEEP_JOB_ID})}
 
 
@@ -649,17 +595,6 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     themselves cascade from ``session_results`` and need no statement of their own.
     """
     placeholders = ", ".join("?" for _ in round_ids)
-    race_scope = f"""
-        SELECT rsr.id FROM race_session_results rsr
-        JOIN session_results sr ON sr.id = rsr.session_result_id
-        WHERE sr.round_id IN ({placeholders})
-    """
-    qual_scope = f"""
-        SELECT qsr.id FROM qualifying_session_results qsr
-        JOIN session_results sr ON sr.id = qsr.session_result_id
-        WHERE sr.round_id IN ({placeholders})
-    """
-
     cursor = await db.execute(
         f"SELECT COUNT(*) FROM session_results WHERE round_id IN ({placeholders})",
         round_ids,
@@ -676,24 +611,11 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     )
     standings = (await sole_row(cursor))[0]
 
-    for table in ("penalty_records", "appeal_records"):
-        await db.execute(
-            f"DELETE FROM {table} WHERE race_result_id IN ({race_scope}) "  # noqa: S608
-            f"OR qual_result_id IN ({qual_scope})",
-            round_ids + round_ids,
-        )
-    for table in (
-        "session_results",
-        "session_results_posts",
-        "round_standings_posts",
-        "driver_standings_snapshots",
-        "team_standings_snapshots",
-        "round_submission_channels",
-        "config_choices",
-    ):
-        await db.execute(
-            f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608
-            round_ids,
-        )
+    await verdict_store.delete_rounds(db, round_ids)
+    await session_result_store.delete_rounds(db, round_ids)
+    await results_post_store.delete_session_posts(db, round_ids)
+    await results_post_store.delete_standings_posts(db, round_ids)
+    await standings_store.delete_rounds(db, round_ids)
+    await submission_store.delete_rounds(db, round_ids)
 
     return sessions, standings

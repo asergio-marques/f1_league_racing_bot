@@ -9,7 +9,7 @@ Covers:
   3. accepted_at timestamp ordering for reserves (first-accepted = highest priority)
   4. Standby classification (reserves beyond available vacancies)
   5. No-op when no accepted reserves
-  6. AttendanceService CRUD round-trips (bulk_insert, upsert, get, embed message)
+  6. AttendanceService CRUD round-trips (open rows, upsert, get, embed message)
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ import pytest
 
 from leaguebot.attendance.models.attendance import SeatKind
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
 from leaguebot.attendance.services.check_in.rsvp_service import (
     reserve_distribution_on,
     write_distribution_on,
@@ -749,12 +750,12 @@ async def _make_attendance_db(tmp_path) -> str:
     return path
 
 
-async def _write(svc, db_path: str, writer: str, *args, **kwargs):
-    """Call the attendance service's *writer* in its `_on` form, on a connection of the test's
+async def _write(owner, db_path: str, writer: str, *args, **kwargs):
+    """Call *writer* of *owner*, the attendance service or one of its stores, on a connection of the test's
     own that it then commits, as a job's save does (#439, slice 6b: the committing forms are
     gone, every check-in write being made in a job's save)."""
     async with get_connection(db_path) as db:
-        result = await getattr(svc, f"{writer}_on")(db, *args, **kwargs)
+        result = await getattr(owner, writer)(db, *args, **kwargs)
         await db.commit()
     return result
 
@@ -767,7 +768,7 @@ class TestAttendanceServiceCrud:
         svc = AttendanceService(db_path)
 
         await _write(
-            svc, db_path, "bulk_insert_attendance_rows",
+            attendance_record_store, db_path, "open_rows",
             round_id=1, division_id=10,
             seats={100: SeatKind.FULL_TIME, 200: SeatKind.FULL_TIME, 300: SeatKind.FULL_TIME},
         )
@@ -782,9 +783,9 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "bulk_insert_attendance_rows", 1, 10,
+        await _write(attendance_record_store, db_path, "open_rows", 1, 10,
                      {100: SeatKind.FULL_TIME, 200: SeatKind.FULL_TIME})
-        await _write(svc, db_path, "bulk_insert_attendance_rows", 1, 10,
+        await _write(attendance_record_store, db_path, "open_rows", 1, 10,
                      {100: SeatKind.FULL_TIME, 200: SeatKind.FULL_TIME})  # idempotent
         rows = await svc.get_attendance_rows(round_id=1, division_id=10)
         assert len(rows) == 2
@@ -795,8 +796,8 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "bulk_insert_attendance_rows", 1, 10, {100: SeatKind.FULL_TIME})
-        await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
+        await _write(attendance_record_store, db_path, "open_rows", 1, 10, {100: SeatKind.FULL_TIME})
+        await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
         row = await svc.get_attendance_row_for_driver(1, 10, 100)
         assert row is not None
         assert row.rsvp_status == "ACCEPTED"
@@ -808,9 +809,9 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "bulk_insert_attendance_rows", 1, 10, {100: SeatKind.FULL_TIME})
-        await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
-        await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
+        await _write(attendance_record_store, db_path, "open_rows", 1, 10, {100: SeatKind.FULL_TIME})
+        await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
+        await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
         row = await svc.get_attendance_row_for_driver(1, 10, 100)
         assert row is not None
         assert row.rsvp_status == "DECLINED"
@@ -818,7 +819,7 @@ class TestAttendanceServiceCrud:
 
     @pytest.mark.asyncio
     async def test_upsert_creates_the_row_when_none_exists(self, tmp_path):
-        """No `bulk_insert_attendance_rows_on` first, which is issue #209 exactly: only
+        """No `open_rows` first, which is issue #209 exactly: only
         the call's record opens those rows, and only for the roster as it stood when the call
         was posted. A driver placed into the division afterwards answers a call with no row of
         their own, and this used to be two bare UPDATEs that discarded the answer in silence."""
@@ -826,7 +827,7 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
+        await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
         row = await svc.get_attendance_row_for_driver(1, 10, 100)
         assert row is not None
         assert row.rsvp_status == "ACCEPTED"
@@ -841,7 +842,7 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
+        await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
         row = await svc.get_attendance_row_for_driver(1, 10, 100)
         assert row is not None
         assert row.rsvp_status == "DECLINED"
@@ -857,8 +858,8 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        inserted = await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
-        updated = await _write(svc, db_path, "upsert_rsvp_status", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
+        inserted = await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "ACCEPTED", now=_NOW, is_reserve=False)
+        updated = await _write(svc, db_path, "upsert_rsvp_status_on", 1, 10, 100, "DECLINED", now=_NOW, is_reserve=False)
         assert (inserted, updated) == (True, True)
 
     @pytest.mark.asyncio
@@ -875,7 +876,7 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "insert_embed_message", 1, 10, "999000111", "555000222", posted_at=_NOW)
+        await _write(check_in_call_store, db_path, "record_call", 1, 10, "999000111", "555000222", posted_at=_NOW)
         em = await svc.get_embed_message(round_id=1, division_id=10)
         assert em is not None
         assert em.message_id == "999000111"
@@ -888,8 +889,8 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "insert_embed_message", 1, 10, "first_msg", "111", posted_at=_NOW)
-        await _write(svc, db_path, "insert_embed_message", 1, 10, "second_msg", "111", posted_at=_NOW)  # upsert
+        await _write(check_in_call_store, db_path, "record_call", 1, 10, "first_msg", "111", posted_at=_NOW)
+        await _write(check_in_call_store, db_path, "record_call", 1, 10, "second_msg", "111", posted_at=_NOW)  # upsert
         em = await svc.get_embed_message(round_id=1, division_id=10)
         assert em is not None
         assert em.message_id == "second_msg"
@@ -908,8 +909,8 @@ class TestAttendanceServiceCrud:
         from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
         svc = AttendanceService(db_path)
 
-        await _write(svc, db_path, "insert_embed_message", 1, 10, "msg_a", "ch1", posted_at=_NOW)
-        await _write(svc, db_path, "insert_embed_message", 2, 10, "msg_b", "ch1", posted_at=_NOW)
+        await _write(check_in_call_store, db_path, "record_call", 1, 10, "msg_a", "ch1", posted_at=_NOW)
+        await _write(check_in_call_store, db_path, "record_call", 2, 10, "msg_b", "ch1", posted_at=_NOW)
         all_msgs = await svc.get_all_embed_messages()
         assert len(all_msgs) == 2
         mids = {m.message_id for m in all_msgs}

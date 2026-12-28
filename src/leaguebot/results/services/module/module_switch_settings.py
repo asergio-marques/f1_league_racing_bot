@@ -65,6 +65,7 @@ from leaguebot.results.services.module.division_channels import (
     set_division_standings_channel,
 )
 from leaguebot.results.services.round_amendment.amendment_writes import schedule_amendment_sweep
+from leaguebot.results.stores import results_settings_store
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -154,12 +155,7 @@ def module_on_results(
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         named, taken, details = found_in(payload)
-        # An upsert, not a replacement: the row also holds the league's standings setting, which
-        # switching results on must find as it stood.
-        await db.execute(
-            "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1) "
-            "ON CONFLICT (id) DO UPDATE SET module_enabled = 1"
-        )
+        await results_settings_store.set_enabled(db, True)
         audits = [
             AuditRecord(
                 change_type="MODULE_ENABLE", old_value={}, new_value={"module": "results"}

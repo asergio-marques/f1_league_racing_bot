@@ -128,6 +128,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import parse_time
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, name_of_member, replaced
+from leaguebot.signup.stores import signup_record_store, signup_wizard_store
 from leaguebot.signup.services.driver_naming import (
     fake_name_of, mention_or_name, name_of_driver, named_in_progress,
 )
@@ -304,7 +305,7 @@ def approve_change(
         wizard = await signup().get_wizard_on(db, user_id)
         record = await signup().get_record_on(db, user_id)
         if record is not None and record.lap_times:
-            await signup().set_total_lap_ms_on(db, user_id, total_lap_ms(record.lap_times))
+            await signup_record_store.set_lap_total(db, user_id, total_lap_ms(record.lap_times))
         prior = await _prior_state(drivers(), db, user_id)
         await drivers().transition_on(db, user_id, DriverState.UNASSIGNED)
         changed = await signup().mark_approved_on(db, user_id)
@@ -511,7 +512,7 @@ def request_changes_change(
             wizard.draft_answers["_correction_reason"] = payload["text"]
         await signup().save_wizard_on(db, wizard)
         # No choices stand until this request's are posted, whatever an earlier one left.
-        await signup().set_correction_choices_on(db, user_id, None, None)
+        await signup_wizard_store.set_correction_choices(db, user_id, None, None)
         named = next(
             (str((view.result or {}).get("named")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -692,7 +693,7 @@ def choices_change(
     async def offered(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         posted = result.result or {}
         if posted.get("at") is not None:
-            await signup().set_correction_choices_on(
+            await signup_wizard_store.set_correction_choices(
                 db, str(ctx.step_payload["user_id"]), posted["at"], posted["new"]
             )
 
@@ -864,7 +865,7 @@ def choose_change(
                 wizard.draft_answers["driver_type"] = record.driver_type
         wizard.last_activity_at = now().isoformat()
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_choices_on(db, user_id, None, None)
+        await signup_wizard_store.set_correction_choices(db, user_id, None, None)
         owner = next(
             (str((view.result or {}).get("owner")) for view in ctx.steps
              if view.name == NAME_DRIVER and view.done),
@@ -1204,7 +1205,7 @@ def lapse_change(
         for key in ("_is_correction", "_correction_reason", "_correction_requested_by"):
             wizard.draft_answers.pop(key, None)
         await signup().save_wizard_on(db, wizard)
-        await signup().set_correction_choices_on(db, user_id, None, None)
+        await signup_wizard_store.set_correction_choices(db, user_id, None, None)
         return StepResult(result={
             "requested_by": requested_by,
             "channel_id": wizard.signup_channel_id,

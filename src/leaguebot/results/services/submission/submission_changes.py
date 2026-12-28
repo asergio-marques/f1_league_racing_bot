@@ -149,10 +149,10 @@ from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
     create_channel_step,
-    drop_choices_on,
     post_prompt_step,
     post_step,
 )
+from leaguebot.results.stores import session_result_store, submission_store
 from leaguebot.results.utils import results_formatter
 
 if TYPE_CHECKING:
@@ -322,12 +322,8 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
         """Replace the round's row (a prior closed submission or an orphan of a restart would hit
         the UNIQUE constraint) with the channel just made, in the save that marks the job done."""
         round_id = int(ctx.payload["round_id"])
-        await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
-        await drop_choices_on(db, round_id)
-        await db.execute(
-            "INSERT INTO round_submission_channels (round_id, channel_id, created_at, closed) "
-            "VALUES (?, ?, ?, 0)",
-            (round_id, int(result.result["channel_id"]), now().isoformat()),
+        await submission_store.open_submission(
+            db, round_id, int(result.result["channel_id"]), now()
         )
 
     shared_create = create_channel_step(record_channel)
@@ -657,9 +653,8 @@ async def clear_submission_on(db: aiosqlite.Connection, round_id: int) -> None:
     its lineup taken again. The restart's clearing and the replacement of a deleted channel both
     call it, inside their save."""
     await keep_in_lineup_on(db, round_id, await _profiles_entered_on(db, round_id))
-    await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
-    await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
-    await drop_choices_on(db, round_id)
+    await session_result_store.delete_rounds(db, [round_id])
+    await submission_store.forget(db, round_id)
 
 
 def submission_restart_change() -> ChangeType:
@@ -1084,11 +1079,7 @@ def submission_close_change() -> ChangeType:
     async def record_closed(
         db: aiosqlite.Connection, ctx: StepContext, _result: StepResult
     ) -> None:
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?",
-            (int(ctx.step_payload["round_id"]),),
-        )
-        await drop_choices_on(db, int(ctx.step_payload["round_id"]))
+        await submission_store.close(db, int(ctx.step_payload["round_id"]))
 
     return ChangeType(
         kind=CLOSE_KIND,

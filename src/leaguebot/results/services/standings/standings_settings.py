@@ -1,6 +1,6 @@
 """The league's standings setting (#721): how many rounds' standings a channel keeps.
 
-`standings_kept_on` reads it and `set_standings_kept_on` writes it, on a connection already open.
+`standings_kept_on` reads it and `set_standings_kept_on` sets it, on a connection already open.
 It is one setting for the league, not a season's, kept when results is switched off. A league
 that never chose keeps every round's standings.
 
@@ -34,6 +34,7 @@ from leaguebot.framework.services.queue.setting_change import SAVE, After, Saved
 from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.results.models.standings_kept import StandingsKept
 from leaguebot.results.models.switch import SWITCH_KEY
+from leaguebot.results.stores import results_settings_store
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -83,13 +84,7 @@ async def set_standings_kept_on(db: "aiosqlite.Connection", kept: StandingsKept)
     current = await standings_kept_on(db)
     if current is kept:
         return Saved(changed=False, result={"kept": kept.value})
-    await db.execute(
-        """
-        INSERT INTO results_module_config (id, standings_kept) VALUES (1, ?)
-        ON CONFLICT (id) DO UPDATE SET standings_kept = excluded.standings_kept
-        """,
-        (kept.value,),
-    )
+    await results_settings_store.set_standings_kept(db, kept)
     return Saved(
         changed=True,
         audits=(

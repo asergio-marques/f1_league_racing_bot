@@ -21,7 +21,7 @@ const MAX_GAPS = 3
 // ---- what #282 asked the architecture to settle, and its six candidates, since settled -----
 
 const SETTLE = [
-  'The layering — cogs, services, db — what each layer may and may not do, which way a dependency may point, and what a service may import',
+  'The layering — cogs, services, stores, db — what each layer may and may not do, which way a dependency may point, and what a service may import',
   'How modules depend on one another, how a dependency is declared, and what enabling or disabling one does to the others',
   'How time-driven work is scheduled, and how a restart recovers what came due while the bot was down',
   'How anything reaches Discord: the output router, the log channel, retries, and what happens to a posting that fails',
@@ -42,7 +42,7 @@ const CANDIDATES = [
 const CONCERNS = [
   {
     key: 'layering',
-    brief: 'The layers and the direction of every dependency: each module\'s folders for cogs, services, utils and models, core\'s db, and the entry point src/leaguebot/__main__.py; SQL outside the services; services importing cogs (TYPE_CHECKING and function-local imports count); what a service may import. Data access as the layer beneath: connection handling in src/leaguebot/framework/db/database.py, transaction length and the write lock held across a network call (#155 — assign_driver and persist_snapshots), tables written by a module that does not own them, a module\'s own columns on a core table included, stored derived copies (#238). The one-league claim structurally: what framework/utils/league_server.py guarantees and why nothing below the command tree scopes by server.',
+    brief: 'The layers and the direction of every dependency: each module\'s folders for cogs, services, stores, utils and models, core\'s db, and the entry point src/leaguebot/__main__.py; SQL outside the services and stores; services importing cogs (TYPE_CHECKING and function-local imports count); what a service may import. Data access as the layer beneath: connection handling in src/leaguebot/framework/db/database.py, transaction length and the write lock held across a network call (#155 — assign_driver and persist_snapshots), tables written by a module that does not own them, a module\'s own columns on a core table included, stored derived copies (#238). The one-league claim structurally: what framework/utils/league_server.py guarantees and why nothing below the command tree scopes by server.',
     candidates: '3 and the one-league part of 6',
   },
   {

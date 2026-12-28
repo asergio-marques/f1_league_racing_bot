@@ -9,13 +9,14 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.driver_profile import (
     DriverProfile, DriverState, InvalidDriverTransition,
 )
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.core.stores import driver_store, seat_store
 
 log = logging.getLogger(__name__)
 
@@ -67,8 +68,8 @@ async def write_transition(
 
     The one place a driver's state is written ([COR-DRV-020]: no code path sets a state
     directly). A caller changing a state as part of a larger write — a sack freeing seats in the
-    same transaction, the driver pass ending a season — calls this rather than issuing the UPDATE
-    itself, so the transition table governs every route alike. Raises InvalidDriverTransition for a
+    same transaction, the driver pass ending a season — calls this rather than
+    `driver_store.set_state` itself, so the transition table governs every route alike. Raises InvalidDriverTransition for a
     transition the table does not allow, having written nothing. Does not commit.
 
     *signup_off* is the one exception to the table: with the signup module off, an approved signup
@@ -83,10 +84,7 @@ async def write_transition(
             f"Transition from {current.value} to {new_state.value} is not allowed. "
             f"Allowed targets: {sorted(s.value for s in allowed) or 'none'}."
         )
-    await db.execute(
-        "UPDATE driver_profiles SET current_state = ? WHERE id = ?",
-        (new_state.value, profile_id),
-    )
+    await driver_store.set_state(db, profile_id, new_state)
 
 
 def _row_to_profile(row) -> DriverProfile:
@@ -142,12 +140,7 @@ async def profile_for_placement_on(db, discord_user_id: str) -> int:
     found = await existing_profile_for_placement_on(db, discord_user_id)
     if found is not None:
         return found
-    cursor = await db.execute(
-        "INSERT INTO driver_profiles (discord_user_id, current_state, former_driver) "
-        "VALUES (?, ?, 0)",
-        (discord_user_id, DriverState.NOT_SIGNED_UP.value),
-    )
-    return inserted_id(cursor)
+    return await driver_store.insert_driver(db, discord_user_id, DriverState.NOT_SIGNED_UP)
 
 
 # ---------------------------------------------------------------------------
@@ -356,10 +349,7 @@ async def set_former_drivers_on(db, former: Mapping[int, bool]) -> None:
     with its own audit entry (`test_mode_former_driver_change`).
     """
     for profile_id, value in sorted(former.items()):
-        await db.execute(
-            "UPDATE driver_profiles SET former_driver = ? WHERE id = ? AND former_driver != ?",
-            (int(value), profile_id, int(value)),
-        )
+        await driver_store.set_former_driver(db, profile_id, value)
 
 
 async def set_nationality_on(db, discord_user_id, nationality: str | None) -> str | None:
@@ -369,8 +359,8 @@ async def set_nationality_on(db, discord_user_id, nationality: str | None) -> st
 
     The nationality is core's, as the driver's, so the approval of a signup that gave it and the
     manager's change of it (`driver_nationality_change`, which passes None to clear it) write it
-    through here. `_merge` is the third writer, in its own save beside the former-driver flag, and
-    writes the profile's column itself. A driver no profile holds is left alone, and None is handed
+    through here. A merge fills the kept driver's where they hold none
+    (`driver_store.fill_nationality`). A driver no profile holds is left alone, and None is handed
     back.
     """
     cursor = await db.execute(
@@ -382,9 +372,7 @@ async def set_nationality_on(db, discord_user_id, nationality: str | None) -> st
     row = await cursor.fetchone()
     if row is None:
         return None
-    await db.execute(
-        "UPDATE driver_profiles SET nationality = ? WHERE id = ?", (nationality, row["id"])
-    )
+    await driver_store.set_nationality(db, row["id"], nationality)
     return None if row["nationality"] is None else str(row["nationality"])
 
 
@@ -502,38 +490,16 @@ async def _merge(
     """
     await profiles_merged.call(db, kept["id"], absorbed["id"])
     moved = (kept["id"], absorbed["id"])
-    await db.execute(
-        "UPDATE driver_division_memberships SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
-    )
-    await db.execute(
-        "UPDATE driver_season_assignments SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE driver_history_entries SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
-    await db.execute(
-        "UPDATE round_lineups SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
-    )
-    await db.execute(
-        "UPDATE driver_accounts SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
-    )
-    await db.execute(
-        "UPDATE driver_profiles SET former_driver = 1 WHERE id = ? AND ? = 1",
-        (kept["id"], int(bool(absorbed["former_driver"]))),
-    )
-    await db.execute(
-        "UPDATE driver_profiles SET nationality = "
-        "(SELECT nationality FROM driver_profiles WHERE id = ?) "
-        "WHERE id = ? AND nationality IS NULL",
-        (absorbed["id"], kept["id"]),
-    )
-    await db.execute("DELETE FROM driver_profiles WHERE id = ?", (absorbed["id"],))
+    await driver_store.hand_over_memberships(db, *moved)
+    await seat_store.hand_over_seats(db, *moved)
+    await seat_store.hand_over_placements(db, *moved)
+    await driver_store.hand_over_history(db, *moved)
+    await seat_store.hand_over_lineups(db, *moved)
+    await driver_store.hand_over_accounts(db, *moved)
+    if absorbed["former_driver"]:
+        await driver_store.set_former_driver(db, kept["id"], True)
+    await driver_store.fill_nationality(db, *moved)
+    await driver_store.delete_drivers(db, [absorbed["id"]])
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="DRIVER_PROFILES_MERGED",
         old_value=absorbed["id"], new_value=kept["id"], now=now,
@@ -719,13 +685,9 @@ class DriverService:
                     f"transition from NOT_SIGNED_UP to {new_state.value} is not allowed. "
                     f"Allowed targets: {sorted(s.value for s in valid) or 'none'}."
                 )
-            cursor = await db.execute(
-                "INSERT INTO driver_profiles (discord_user_id, current_state, former_driver) "
-                "VALUES (?, ?, 0)",
-                (discord_user_id, new_state.value),
-            )
+            profile_id = await driver_store.insert_driver(db, discord_user_id, new_state)
             return DriverProfile(
-                id=inserted_id(cursor), discord_user_id=discord_user_id,
+                id=profile_id, discord_user_id=discord_user_id,
                 current_state=new_state, former_driver=False,
             )
         profile = _row_to_profile(row)
@@ -827,10 +789,7 @@ class DriverService:
                 now=now,
             )
             merged_accounts = judged.owner_accounts
-        await db.execute(
-            "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
-            (str(new_user_id), kept["id"]),
-        )
+        await driver_store.set_current_account(db, kept["id"], str(new_user_id))
         accounts = await accounts_of_profile(db, kept["id"])
         cursor = await db.execute(
             "SELECT id, discord_user_id, current_state, former_driver "

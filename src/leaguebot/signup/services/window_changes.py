@@ -89,6 +89,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 )
 from leaguebot.core.utils.channel_guard import league_role_faults
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.signup.stores import signup_window_store, signup_wizard_store
 from leaguebot.signup.services.channel_uses import POSTING_NEEDS, base_role_of, ping_needs
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
@@ -323,7 +324,7 @@ def window_open_change(
         )
         await advance_on_window_open_on(db)
         if payload["close_at"]:
-            await signup.set_close_at_on(db, str(payload["close_at"]))
+            await signup_window_store.set_close_time(db, str(payload["close_at"]))
 
     async def not_open(_ctx: StepContext) -> bool:
         return not await signup.get_window_state()
@@ -547,7 +548,6 @@ def planned_by_a_season_s_end(
 
 def return_drivers_step(
     *,
-    signup_module_service: Callable[[], "SignupModuleService"],
     returned_by_close: Collection[DriverState],
     name: str = RETURN_DRIVERS,
     plan_after: PlanAfter = planned_by_a_member_s_close,
@@ -592,7 +592,7 @@ def return_drivers_step(
                 await write_transition(db, profile_id, current, DriverState.NOT_SIGNED_UP)
             except InvalidDriverTransition:
                 continue  # the state machine's refusal: the driver moved on since they were read
-            await signup_module_service().end_wizard_on(db, account)
+            await signup_wizard_store.end_wizard(db, account)
             cursor = await db.execute(
                 "SELECT signup_channel_id FROM signup_wizard_records WHERE discord_user_id = ?",
                 (account,),
@@ -642,8 +642,7 @@ def season_end_close_step(
     no closing line of its own (*line_prefix*, the wind-down) names it in a line of its own."""
 
     returning = return_drivers_step(
-        signup_module_service=signup_module_service, returned_by_close=returned_by_close,
-        name=CLOSE_WINDOW, plan_after=planned_by_a_season_s_end,
+        returned_by_close=returned_by_close, name=CLOSE_WINDOW, plan_after=planned_by_a_season_s_end,
         disarm_close_timer=True,
     )
 
@@ -877,9 +876,7 @@ def window_close_change(
         **window_close_steps(signup_module_service=signup_module_service, now=now),
         DISARM_TIMERS: disarm_timers_step(cancel_timers=cancel_timers),
         RETURN_DRIVERS: dataclasses.replace(
-            return_drivers_step(
-                signup_module_service=signup_module_service, returned_by_close=returned_by_close,
-            ),
+            return_drivers_step(returned_by_close=returned_by_close),
             still_due=not_left_to_the_season,
         ),
         CLOSE_LINE: Step(

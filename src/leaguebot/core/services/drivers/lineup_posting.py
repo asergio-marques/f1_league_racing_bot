@@ -48,6 +48,7 @@ from leaguebot.framework.models.change import (
     drawn_kept,
 )
 from leaguebot.core.models.fault_source import FaultSource
+from leaguebot.core.stores import division_store
 from leaguebot.core.services.drivers.division_seating import SeatOccupant, division_seating
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
@@ -472,9 +473,8 @@ async def record_lineup_on(
     if new is None:
         return
     division_id = int(ctx.step_payload.get("division_id") or ctx.payload["division_id"])
-    await db.execute(
-        "UPDATE divisions SET lineup_message_id = ?, lineup_message_channel_id = ? WHERE id = ?",
-        (int(new), result.result.get("channel_id"), division_id),
+    await division_store.record_lineup(
+        db, division_id, int(new), result.result.get("channel_id")
     )
     value: dict[str, Any] = {
         "channel_id": result.result.get("channel_id"),

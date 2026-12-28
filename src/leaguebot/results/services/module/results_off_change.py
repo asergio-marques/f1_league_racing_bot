@@ -82,7 +82,7 @@ from leaguebot.results.services.module.results_purge_service import (
     message_link,
     take_down,
 )
-from leaguebot.results.services.review.verdict_announcement_service import _forget_banners_on
+from leaguebot.results.stores import results_settings_store, verdict_store
 
 __all__ = ["results_off_change", "ALREADY_DISABLED"]
 
@@ -156,12 +156,7 @@ def results_off_change(
         if ctx.actor_id is None or ctx.actor_name is None:
             raise RuntimeError("turning results off is the act of a member, and none is recorded")
         erased = await erase_season_on(db)
-        # An upsert, not a replacement: the row also holds the league's standings setting, which
-        # is kept while results is off.
-        await db.execute(
-            "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 0) "
-            "ON CONFLICT (id) DO UPDATE SET module_enabled = 0"
-        )
+        await results_settings_store.set_enabled(db, False)
         cascaded = False
         attendance_follow_on: FollowOn | None = None
         if ctx.payload.get("cascade_attendance"):
@@ -243,7 +238,7 @@ def results_off_change(
 
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         tally = _tally(ctx)
-        await _forget_banners_on(db, tally["banners_down"])
+        await verdict_store.forget_banners(db, tally["banners_down"])
         lines: tuple[str, ...] = ()
         channels_left = tally["channels_left"]
         if tally["had_messages"] or channels_left:

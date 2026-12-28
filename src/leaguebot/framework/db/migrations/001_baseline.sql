@@ -840,7 +840,7 @@ CREATE TABLE "round_amend_channels" (
     -- The stage's approval is a change on the queue, which keeps nothing in memory, so the row
     -- is what says the report stage is done and the pardons close with it.
     reports_approved_at TEXT,
-    -- prompt_posted_at: when the amendment's first prompt was shown in its channel. The
+    -- prompt_posted_at: when the amendment's latest prompt was shown in its channel. The
     -- amendment's five minutes run from it, not from when the paste was asked for, so a prompt
     -- that waited behind other work on the queue does not use up the manager's time. NULL until
     -- the prompt is up.

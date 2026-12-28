@@ -30,6 +30,7 @@ from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.signup.stores import signup_wizard_store
 from leaguebot.signup.services.closing_steps import DELETE_TIMER, HOLD
 from leaguebot.signup.services.signup_module_service import (
     DELETE_REPLACED_CHANNEL,
@@ -105,7 +106,7 @@ def held_channel_steps(
         return row is not None and row.signup_channel_id == int(ctx.step_payload["channel_id"])
 
     async def forget(db: "aiosqlite.Connection", ctx: StepContext, _result: StepResult) -> None:
-        await signup().delete_wizard_on(db, str(ctx.step_payload["user_id"]))
+        await signup_wizard_store.delete_wizard(db, str(ctx.step_payload["user_id"]))
 
     async def describe_delete(ctx: StepContext) -> str:
         return f"deleting the signup channel <#{ctx.step_payload['channel_id']}>"

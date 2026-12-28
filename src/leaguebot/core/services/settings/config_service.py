@@ -19,16 +19,9 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.server_config import ServerConfig
 from leaguebot.core.utils.channel_guard import is_league_admin, is_league_manager
 from leaguebot.framework.models.league_settings import SettingsRow
+from leaguebot.core.stores import league_store
 
 log = logging.getLogger(__name__)
-
-
-#: Frees the claim: the server and the four settings, leaving the row. Shared with
-#: `pack_service`, which runs it inside its own transaction.
-RELEASE_CLAIM_SQL = (
-    "UPDATE server_configs SET server_id = NULL, manager_role_id = NULL, "
-    "interaction_channel_id = NULL, log_channel_id = NULL, league_admin_role_id = NULL"
-)
 
 
 async def league_server_id_on(db: aiosqlite.Connection) -> int | None:
@@ -158,64 +151,10 @@ class ConfigService:
         row already held.
 
         **It is also the claim.** One bot serves one league, and the league's
-        server is the `server_id` of the one row this table holds. A fresh bot has no row,
-        and the insert writes one only while none exists; a packed bot has a row whose
-        `server_id` is NULL, and the update writes only while it still is. Only the four settings
-        are written there — test mode and the module flags are the league's and came with it. Either
-        way the condition is part of the statement, not a read before it, so two servers racing to
-        `/bot init` cannot both win.
+        server is the `server_id` of the one row this table holds; how two servers racing to
+        `/bot init` cannot both win is `league_store.claim`'s to say.
         """
-        cursor = await db.execute(
-            """
-            UPDATE server_configs
-            SET server_id = ?, manager_role_id = ?, interaction_channel_id = ?,
-                log_channel_id = ?, league_admin_role_id = ?
-            WHERE server_id IS NULL
-            """,
-            (
-                cfg.server_id,
-                cfg.manager_role_id,
-                cfg.interaction_channel_id,
-                cfg.log_channel_id,
-                cfg.league_admin_role_id,
-            ),
-        )
-        if cursor.rowcount > 0:
-            return True
-        cursor = await db.execute(
-            """
-            INSERT INTO server_configs
-                (server_id, manager_role_id, interaction_channel_id,
-                 log_channel_id, league_admin_role_id, test_mode_active)
-            SELECT ?, ?, ?, ?, ?, ?
-            WHERE NOT EXISTS (SELECT 1 FROM server_configs)
-            """,
-            (
-                cfg.server_id,
-                cfg.manager_role_id,
-                cfg.interaction_channel_id,
-                cfg.log_channel_id,
-                cfg.league_admin_role_id,
-                int(cfg.test_mode_active),
-            ),
-        )
-        return cursor.rowcount > 0
-
-    #: The four settings `/bot init` establishes and the four commands beside it repair, the
-    #: league's two roles, which `/bot base-role` and `/bot driver-role` set, and the hub's
-    #: channel and the panel posted there.
-    #: Named here rather than interpolated from the caller so that no command can reach a
-    #: column of its own choosing.
-    _SETTABLE_COLUMNS = {
-        "manager_role_id",
-        "interaction_channel_id",
-        "log_channel_id",
-        "league_admin_role_id",
-        "base_role_id",
-        "driver_role_id",
-        "hub_channel_id",
-        "hub_message_id",
-    }
+        return await league_store.claim(db, cfg)
 
     async def set_core_setting_on(
         self, db: aiosqlite.Connection, column: str, value: int | None
@@ -231,14 +170,7 @@ class ConfigService:
         Returns False where no server is claimed, a packed row included: its settings
         belong to the next server's `/bot init`.
         """
-        if column not in self._SETTABLE_COLUMNS:
-            raise ValueError(f"{column!r} is not a core setting")
-
-        cursor = await db.execute(
-            f"UPDATE server_configs SET {column} = ? WHERE server_id IS NOT NULL",
-            (value,),
-        )
-        return cursor.rowcount > 0
+        return await league_store.set_setting(db, column, value)
 
     # ------------------------------------------------------------------
     # Validation helpers (require a live guild object)

@@ -158,11 +158,11 @@ def _is_a_wall_clock(node: ast.AST) -> bool:
 
 def _wall_clock_reads_among(nodes) -> Counter[tuple[str, str]]:
     """The reads of the wall clock among *nodes*, each ``(file, function, node)``, made in a
-    ``services`` file (any module's) outside the functions allowed for good, counted by file and
+    ``services`` or ``stores`` file (any module's) outside the functions allowed for good, counted by file and
     function. A reference to the clock, as a default argument, counts as a call does."""
     found: Counter[tuple[str, str]] = Counter()
     for path, function, node in nodes:
-        if kind_of(path) == "services" and (path, function) not in WALL_CLOCK_ALLOWED \
+        if kind_of(path) in ("services", "stores") and (path, function) not in WALL_CLOCK_ALLOWED \
                 and _is_a_wall_clock(node):
             found[(path, function)] += 1
     return found
@@ -189,9 +189,9 @@ def no_statement_reads_sqlites_clock() -> list[str]:
 
 @check("wall-clock", "ARC-TIM-027")
 def no_service_reads_the_wall_clock() -> list[str]:
-    """A service takes a `now` argument rather than reading the clock [ARC-TIM-027]:
+    """A service or a store takes a `now` argument rather than reading the clock [ARC-TIM-027]:
     `datetime.now`, `datetime.utcnow`, `date.today` and `time.time` are not read in a `services`
-    file of any module, except the change queue's own default clock (`WALL_CLOCK_ALLOWED`). A
+    or `stores` file of any module, except the change queue's own default clock (`WALL_CLOCK_ALLOWED`). A
     breach is keyed by the reading function, and listed with the issue that will fix it."""
     return compare(_wall_clock_reads_among(all_nodes()), KNOWN_WALL_CLOCK_READS)
 

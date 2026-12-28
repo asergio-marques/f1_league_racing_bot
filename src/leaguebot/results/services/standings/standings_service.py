@@ -1,7 +1,6 @@
 """standings_service.py — Driver and team standings computation and persistence."""
 from __future__ import annotations
 
-import json
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
@@ -16,6 +15,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
+from leaguebot.results.stores import standings_store
 from leaguebot.results.utils.fastest_lap import fastest_lap_holder_id, has_recorded_lap
 
 log = logging.getLogger(__name__)
@@ -661,11 +661,8 @@ async def _drop_superseded_driver_rows(db, driver_snaps: list[DriverStandingsSna
         ]
         if not dropped:
             continue
-        placeholders = ",".join("?" for _ in dropped)
-        await db.execute(
-            f"DELETE FROM driver_standings_snapshots WHERE round_id = ? AND division_id = ? "
-            f"AND driver_user_id IN ({placeholders})",
-            (round_id, division_id, *[r["driver_user_id"] for r in dropped]),
+        await standings_store.drop_accounts(
+            db, round_id, division_id, [r["driver_user_id"] for r in dropped]
         )
 
 
@@ -674,7 +671,7 @@ async def persist_snapshots_on(
     driver_snaps: list[DriverStandingsSnapshot],
     team_snaps: list[TeamStandingsSnapshot],
 ) -> None:
-    """INSERT OR REPLACE all snapshot rows on the connection it is handed, committing nothing."""
+    """Record every snapshot, in place of the one before it, on the connection it is handed, committing nothing."""
     from leaguebot.core.services.drivers.driver_service import resolve_driver_profile_id
 
     await _drop_superseded_driver_rows(db, driver_snaps)
@@ -692,55 +689,9 @@ async def persist_snapshots_on(
             snap_profile_id = await resolve_driver_profile_id(
                 snap.driver_user_id, db
             )
-        await db.execute(
-            """
-            INSERT INTO driver_standings_snapshots
-                (round_id, division_id, driver_user_id, standing_position, total_points,
-                 finish_counts, first_finish_rounds, driver_profile_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(round_id, division_id, driver_user_id)
-            DO UPDATE SET
-                standing_position = excluded.standing_position,
-                total_points = excluded.total_points,
-                finish_counts = excluded.finish_counts,
-                first_finish_rounds = excluded.first_finish_rounds,
-                driver_profile_id = excluded.driver_profile_id
-            """,
-            (
-                snap.round_id,
-                snap.division_id,
-                snap.driver_user_id,
-                snap.standing_position,
-                snap.total_points,
-                json.dumps(snap.finish_counts),
-                json.dumps(snap.first_finish_rounds),
-                snap_profile_id,
-            ),
-        )
+        await standings_store.record_driver(db, snap, snap_profile_id)
     for team_snap in team_snaps:
-        await db.execute(
-            """
-            INSERT INTO team_standings_snapshots
-                (round_id, division_id, team_instance_id, standing_position, total_points,
-                 finish_counts, first_finish_rounds)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(round_id, division_id, team_instance_id)
-            DO UPDATE SET
-                standing_position = excluded.standing_position,
-                total_points = excluded.total_points,
-                finish_counts = excluded.finish_counts,
-                first_finish_rounds = excluded.first_finish_rounds
-            """,
-            (
-                team_snap.round_id,
-                team_snap.division_id,
-                team_snap.team_instance_id,
-                team_snap.standing_position,
-                team_snap.total_points,
-                json.dumps(team_snap.finish_counts),
-                json.dumps(team_snap.first_finish_rounds),
-            ),
-        )
+        await standings_store.record_team(db, team_snap)
 
 
 async def compute_and_persist_round_on(

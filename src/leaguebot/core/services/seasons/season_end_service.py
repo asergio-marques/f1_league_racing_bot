@@ -15,6 +15,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from leaguebot.framework.models.change import StepKind, StepResult
+from leaguebot.core.stores import driver_store
 from leaguebot.core.services.upkeep import backup_service
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.drivers.driver_service import accounts_of_profile
@@ -76,10 +77,9 @@ async def write_driver_history_entries_on(
     - cancelled: whether the driver's division was cancelled
 
     **Idempotent, and deliberately so.** Both ends of a season write the history in the one save
-    that flips the season's own row, last, so a failure rolls the history back with it. `INSERT OR
-    IGNORE` against the unique index `idx_driver_history_unique` is the backstop for an entry
-    already there: do not relax it to a plain INSERT on the grounds that the guard above already
-    returns early, since a second set would double a driver's history.
+    that flips the season's own row, last, so a failure rolls the history back with it.
+    `driver_store.record_history` leaves an entry already there as it stands, against the unique
+    index `idx_driver_history_unique`: the backstop.
 
     *force_cancelled* marks every entry cancelled without consulting the divisions' statuses,
     which `/season cancel` passes.
@@ -119,7 +119,7 @@ async def write_driver_history_entries_on(
         # Cancellation reaches a driver only through their division: cancelling a
         # season cancels each of its divisions first, so the division's status is
         # the whole answer however the cancellation was ordered.
-        cancelled = 1 if (force_cancelled or asgn["division_status"] == "CANCELLED") else 0
+        cancelled = force_cancelled or asgn["division_status"] == "CANCELLED"
 
         # The driver's last standing in the division and the winner's points, asked of the
         # modules under every account the driver has held (a driver who changed account after the
@@ -134,25 +134,11 @@ async def write_driver_history_entries_on(
         final_position, final_points = (standing[0], standing[1]) if standing else (0, 0)
         points_gap = (winner_points or 0) - final_points
 
-        await db.execute(
-            """
-            INSERT OR IGNORE INTO driver_history_entries
-                (discord_user_id, driver_profile_id, season_number,
-                 division_name, division_tier, final_position, final_points,
-                 points_gap_to_winner, cancelled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                asgn["discord_user_id"],
-                driver_profile_id,
-                season_number,
-                div_name,
-                div_tier,
-                final_position,
-                final_points,
-                points_gap,
-                cancelled,
-            ),
+        await driver_store.record_history(
+            db, discord_user_id=asgn["discord_user_id"], driver_profile_id=driver_profile_id,
+            season_number=season_number, division_name=div_name, division_tier=div_tier,
+            final_position=final_position, final_points=final_points, points_gap=points_gap,
+            cancelled=cancelled,
         )
 
     log.info(

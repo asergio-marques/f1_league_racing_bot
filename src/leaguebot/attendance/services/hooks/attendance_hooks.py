@@ -19,6 +19,7 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.stores import attendance_record_store, attendance_settings_store, check_in_call_store
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads
 from leaguebot.attendance.models.attendance import AttendanceWindows
@@ -43,23 +44,14 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     Core hands it the round ids as it deletes the rounds, in the delete's own save, so that the
     module's rows go with the round or not at all [ARC-DAT-019].
     """
-    marks = ",".join("?" * len(round_ids))
-    await db.execute(
-        f"DELETE FROM driver_round_attendance WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
-    await db.execute(
-        f"DELETE FROM rsvp_embed_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await attendance_record_store.delete_rounds(db, round_ids)
+    await check_in_call_store.forget_rounds(db, round_ids)
 
 
 async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]) -> None:
     """Delete attendance's settings of *division_ids* on *db*, committing nothing: the
     division's channels for the RSVP and the attendance sheet."""
-    marks = ",".join("?" * len(division_ids))
-    await db.execute(
-        f"DELETE FROM attendance_division_config WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
+    await attendance_settings_store.delete_divisions(db, division_ids)
 
 
 async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) -> None:
@@ -70,11 +62,7 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
     Core hands it the profile ids as it deletes the drivers, in the delete's own save, so that
     the module's rows go with the drivers or not at all [ARC-DAT-019].
     """
-    marks = ",".join("?" * len(profile_ids))
-    await db.execute(
-        f"DELETE FROM driver_round_attendance WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
+    await attendance_record_store.delete_drivers(db, profile_ids)
 
 
 async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id: int) -> None:
@@ -85,10 +73,7 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
     before the absorbed profile is deleted [ARC-DAT-019]. The merge's refusals guarantee
     that the two drivers never held one round between them.
     """
-    await db.execute(
-        "UPDATE driver_round_attendance SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        (kept_id, absorbed_id),
-    )
+    await attendance_record_store.hand_over(db, kept_id, absorbed_id)
 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> None:
@@ -100,8 +85,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     or not at all [ARC-MOD-006]. Only the ids go: a message already posted stays where it is,
     and every driver's attendance stays with its round.
     """
-    await db.execute("DELETE FROM rsvp_embed_messages")
-    await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
+    await check_in_call_store.forget_all_calls(db)
+    await attendance_settings_store.forget_sheets(db)
 
 
 # ── Row-to-dataclass helpers ───────────────────────────────────────────────

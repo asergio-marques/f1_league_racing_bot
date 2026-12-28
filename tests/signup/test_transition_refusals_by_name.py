@@ -23,6 +23,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.signup.stores import signup_wizard_store
 
 #: The account of the driver each case moves.
 USER_ID = "4242"
@@ -81,10 +82,9 @@ def _with_garbled_state(
 
 
 def _wizard_signup() -> MagicMock:
-    """A signup module service holding a wizard for 4242, whose deletion goes through."""
+    """A signup module service holding a wizard for 4242."""
     signup = MagicMock()
     signup.get_wizard_on = AsyncMock(return_value=MagicMock(draft_answers={}))
-    signup.delete_wizard_on = AsyncMock(return_value=None)
     return signup
 
 
@@ -140,7 +140,6 @@ async def _window_closed(tmp_path, monkeypatch) -> None:
         AsyncMock(side_effect=ValueError("invalid literal for int() with base 10: 'x'")),
     )
     step = window_changes.return_drivers_step(
-        signup_module_service=MagicMock(),
         returned_by_close=[DriverState.PENDING_SIGNUP_COMPLETION],
     )
     await _save(db_path, step, window_changes.CLOSE, {"audit_action": window_changes.AUDIT_CLOSE})
@@ -225,10 +224,11 @@ async def _leaving_after_moving_on(tmp_path, monkeypatch) -> None:
     )
 
     db_path = await _league(tmp_path, DriverState.NOT_SIGNED_UP.value)
-    signup = _wizard_signup()
+    delete_wizard = AsyncMock(return_value=None)
+    monkeypatch.setattr(signup_wizard_store, "delete_wizard", delete_wizard)
     cancel_timers = MagicMock()
     change = member_left_change(
-        signup=lambda: signup, drivers=lambda: DriverService(db_path), cancel_timers=cancel_timers,
+        signup=_wizard_signup, drivers=lambda: DriverService(db_path), cancel_timers=cancel_timers,
     )
     result, states = await _save(db_path, change.steps[LEAVE_JOB], MEMBER_LEFT, {
         "user_id": USER_ID, "channel_id": None,
@@ -238,8 +238,8 @@ async def _leaving_after_moving_on(tmp_path, monkeypatch) -> None:
     assert [(job.name, job.payload["accounts"]) for job in change.plan(
         {"user_id": USER_ID, "channel_id": None}
     ) if job.name == "disarm_timers"] == [("disarm_timers", [USER_ID])]
-    signup.delete_wizard_on.assert_awaited_once()
-    assert signup.delete_wizard_on.await_args.args[1] == USER_ID
+    delete_wizard.assert_awaited_once()
+    assert delete_wizard.await_args.args[1] == USER_ID
     assert len(result.lines) == 1
     assert result.lines[0].startswith("Driver left server:")
 
@@ -273,10 +273,9 @@ async def _close_after_one_moved_on(tmp_path, monkeypatch) -> None:
         await real(db, profile_id, current, new_state, **kwargs)
 
     monkeypatch.setattr(window_changes, "write_transition", write)
-    signup_service = MagicMock()
-    signup_service.end_wizard_on = AsyncMock()
+    end_wizard = AsyncMock()
+    monkeypatch.setattr(signup_wizard_store, "end_wizard", end_wizard)
     step = window_changes.return_drivers_step(
-        signup_module_service=lambda: signup_service,
         returned_by_close=[pending],
     )
     result, states = await _save(
@@ -284,7 +283,7 @@ async def _close_after_one_moved_on(tmp_path, monkeypatch) -> None:
     )
     assert result.result == {"returned": [OTHER_ID]}
     assert states == {USER_ID: pending.value, OTHER_ID: DriverState.NOT_SIGNED_UP.value}
-    assert [call.args[1] for call in signup_service.end_wizard_on.await_args_list] == [OTHER_ID]
+    assert [call.args[1] for call in end_wizard.await_args_list] == [OTHER_ID]
     assert [(job.name, job.payload["accounts"]) for job in result.then[:1]] == [
         ("disarm_timers", [OTHER_ID])
     ]

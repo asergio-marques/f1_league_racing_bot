@@ -13,8 +13,8 @@ them once more on its own connection, ending the change in the same words where 
 since, changing nothing and not stopping the lane.
 
 **One SAVE** sets the flag and writes the `TEST_FORMER_DRIVER_FLAG_SET` audit entry and the log
-line, stamped by the queue's clock. A flag set to the value it already holds is saved, audited and
-answered all the same, as the command always has been.
+line, stamped by the queue's clock. A flag set to the value it already holds is audited and
+answered all the same, the row being left as it is.
 
 **A fault in the save stops the lane**, as a failed job does, for the reason `/division delete`'s
 does: a league admin exists to discard the job and clear the stop, and nothing is saved. The reply
@@ -45,6 +45,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.stores import driver_store
 from leaguebot.core.services.drivers.driver_reference import NO_DRIVER
 from leaguebot.core.services.drivers.driver_service import current_account_of
 from leaguebot.core.services.rounds.round_add_changes import saved_result
@@ -123,10 +124,7 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
             lines=(refusal_line(ctx.named, ctx.what, reply_reason(profile)),),
         )
     old_value = bool(profile["former_driver"])
-    await db.execute(
-        "UPDATE driver_profiles SET former_driver = ? WHERE id = ?",
-        (int(value), profile["id"]),
-    )
+    await driver_store.set_former_driver(db, profile["id"], value)
     held = str(profile["discord_user_id"])
     shown = _words(value)
     line = (

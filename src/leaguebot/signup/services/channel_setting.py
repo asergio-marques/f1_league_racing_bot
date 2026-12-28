@@ -100,6 +100,7 @@ from leaguebot.framework.services.posting.standing_posts import posted_in
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
+from leaguebot.signup.stores import signup_window_store
 from leaguebot.signup.services.channel_uses import base_role_of, channel_needs
 from leaguebot.signup.services.closing_steps import CLOSED_NOTICE, POST_CLOSED
 from leaguebot.signup.services.information_post import post_information
@@ -294,13 +295,8 @@ def _post_information(
         if (result.result or {}).get(HELD_BACK):
             return
         message_ids = [int(each) for each in (result.result or {})["new"]]
-        await db.execute(
-            "UPDATE signup_module_config SET signup_button_message_id = ?, "
-            "signup_button_message_ids = ?, signup_button_message_channel_id = ?",
-            (
-                message_ids[-1], json.dumps(message_ids),
-                int((result.result or {})["channel_id"]),
-            ),
+        await signup_window_store.record_information(
+            db, message_ids, int((result.result or {})["channel_id"])
         )
 
     async def describe(ctx: StepContext) -> str:
@@ -400,10 +396,8 @@ def _carry_closed(signup: "SignupModuleService") -> After:
     async def record(
         db: "aiosqlite.Connection", _ctx: StepContext, result: StepResult
     ) -> None:
-        await db.execute(
-            "UPDATE signup_module_config SET signup_closed_message_id = ?, "
-            "signup_closed_message_channel_id = ?",
-            (int((result.result or {})["new"]), int((result.result or {})["channel_id"])),
+        await signup_window_store.record_closed_notice(
+            db, int((result.result or {})["new"]), int((result.result or {})["channel_id"])
         )
 
     async def describe(ctx: StepContext) -> str:
@@ -558,7 +552,7 @@ def channel_setting(
         old_id = row["signup_channel_id"]
         if old_id == new_id:
             return Saved(changed=False)
-        await db.execute("UPDATE signup_module_config SET signup_channel_id = ?", (new_id,))
+        await signup_window_store.set_channel(db, new_id)
         then = [PlannedStep(SET_PERMISSIONS)]
         if row["signups_open"]:
             then.append(PlannedStep(POST_INFORMATION, {

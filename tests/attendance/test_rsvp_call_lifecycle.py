@@ -1096,7 +1096,7 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
     answer kept in the round's history. Clearing the round's check-in answers on a connection
     deletes both answers, their placements and their history with them (#725). Nothing of it
     outlasts a rollback."""
-    from leaguebot.attendance.services.check_in.rsvp_service import clear_check_in_answers_on
+    from leaguebot.attendance.stores import attendance_record_store
 
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
@@ -1123,7 +1123,7 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
         return (await cursor.fetchone())["n"]
 
     async with get_connection(db_path) as db:
-        await clear_check_in_answers_on(db, ROUND_ID)
+        await attendance_record_store.clear_round(db, ROUND_ID)
         assert await _distributed(db) == {}
         assert await kept(db) == 0
         await db.rollback()

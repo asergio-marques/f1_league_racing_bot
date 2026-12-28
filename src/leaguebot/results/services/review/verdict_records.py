@@ -8,40 +8,15 @@ same join, and it was written out seven times over before this module (#345): th
 superseded announcements, the snapshot and the revert, the rewrite, the hydration of a review,
 and the republish. A copy missed by a change to how a verdict maps to its driver split one of
 those from the others, so the join lives here and each caller names only its columns and scope.
+`verdict_store` deletes by the same scope, and holds the names of the tables and of their links.
 
-Callers pass their own connection, because several read or delete inside a transaction of
-their own.
+Callers pass their own connection, because several read inside a transaction of their own.
 """
 from __future__ import annotations
 
 from typing import Iterable
 
-#: The two tables a verdict is recorded in.
-VERDICT_TABLES: tuple[str, str] = ("penalty_records", "appeal_records")
-
-#: Each verdict points at one driver's result row, through the column naming its table.
-_RESULT_LINKS: tuple[tuple[str, str], ...] = (
-    ("race_result_id", "race_session_results"),
-    ("qual_result_id", "qualifying_session_results"),
-)
-
-
-def _scope(
-    round_id: int | None,
-    session_types: Iterable | None,
-    session_result_id: int | None,
-) -> tuple[str, list]:
-    """The WHERE clause over ``sr`` for one session, or a round narrowed to some session types."""
-    if session_result_id is not None:
-        return "sr.id = ?", [session_result_id]
-    if round_id is None:
-        raise ValueError("a verdict query needs a round or a session")
-    clause, params = "sr.round_id = ?", [round_id]
-    if session_types is not None:
-        values = [getattr(st, "value", st) for st in session_types]
-        clause += f" AND sr.session_type IN ({', '.join('?' for _ in values)})"
-        params += values
-    return clause, params
+from leaguebot.results.stores.verdict_store import RESULT_LINKS, VERDICT_TABLES, verdict_scope
 
 
 async def select_verdicts(
@@ -66,9 +41,9 @@ async def select_verdicts(
     """
     if table not in VERDICT_TABLES:
         raise ValueError(f"not a verdict table: {table}")
-    clause, params = _scope(round_id, session_types, session_result_id)
+    clause, params = verdict_scope(round_id, session_types, session_result_id)
     rows: list[dict] = []
-    for fk_col, result_table in _RESULT_LINKS:
+    for fk_col, result_table in RESULT_LINKS:
         cursor = await db.execute(
             f"""
             SELECT {columns}
@@ -82,30 +57,3 @@ async def select_verdicts(
         )
         rows.extend(dict(row) for row in await cursor.fetchall())
     return rows
-
-
-async def delete_verdicts(
-    db,
-    *,
-    round_id: int | None = None,
-    session_types: Iterable | None = None,
-    session_result_id: int | None = None,
-) -> None:
-    """Delete the verdict records of both tables in scope, as :func:`select_verdicts` scopes them.
-
-    Nothing is committed: the caller's transaction decides that.
-    """
-    clause, params = _scope(round_id, session_types, session_result_id)
-    for table in VERDICT_TABLES:
-        for fk_col, result_table in _RESULT_LINKS:
-            await db.execute(
-                f"""
-                DELETE FROM {table}
-                WHERE {fk_col} IN (
-                    SELECT r.id FROM {result_table} r
-                    JOIN session_results sr ON sr.id = r.session_result_id
-                    WHERE {clause}
-                )
-                """,  # noqa: S608 — every name is a constant above
-                params,
-            )

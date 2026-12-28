@@ -44,24 +44,23 @@ image specification [IMG-SET-063] requires each season to keep whether it accept
 the record is kept though no reader of image's reads it yet: the graphics read the switch itself,
 which equals the season's record from the confirmation on, as the lock below holds it still.
 Removing the table as unread would lose the history the specification requires. A column a command
-may write is in the allow-lists of `image_config_service` (`SETTABLE_COLUMNS` for the text values,
+may write is in the allow-lists of `image_config_store` (`SETTABLE_COLUMNS` for the text values,
 and the flags apart), which a write outside raises on (`UnknownConfigField`), so that a caller
 cannot reach `module_enabled` or `id` through the generic setter (the comment above
 `SETTABLE_COLUMNS`).
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
 code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `image_config` | `image_config_service` | the row created, a text value, a flag, and the daily portraits' time |
-| | `module_switch_settings` | the module's switch, naming only it |
-| `image_aspect_toggles` | `image_config_service` | the nine toggles created, and one switched |
-| `image_tier_colour` | `image_config_service` (`set_tier_colours_on`) | a tier's colours |
-| `image_season_config` | `season_config` | a season's record as its configuration is confirmed, deleted with the season |
-| `driver_portraits` | `driver_portrait_service` (`_record`, `_disown`) | a portrait claimed and recorded, and let go |
+| `image_config` | `image_config_store` | the row created, the module's switch, naming only it, a text value, a flag, and the daily portraits' time |
+| `image_aspect_toggles` | `image_config_store` | the nine toggles created, and one switched |
+| `image_tier_colour` | `image_config_store` | a tier's colours |
+| `image_season_config` | `image_config_store` | a season's record as its configuration is confirmed, deleted with the season |
+| `driver_portraits` | `driver_portrait_store` | a portrait claimed and recorded, and let go |
 
 ### The switch, and what the switch-off keeps
 
@@ -164,7 +163,7 @@ part of the module each serves.
 
 | Package | Holds |
 |---|---|
-| `config/` | the configuration's reads and writes (`image_config_service`), its settings on the queue (`image_settings`) and what a setting says beside its value once saved (`image_setting_advice`), the module's switch (`module_switch_settings`), the season's record of the nationality switch (`season_config`), and the fingerprint's area (`fingerprint_areas`) |
+| `config/` | the configuration's reads, and what its settings decide before they write (`image_config_service`), its settings on the queue (`image_settings`) and what a setting says beside its value once saved (`image_setting_advice`), the module's switch (`module_switch_settings`), the season's record of the nationality switch (`season_config`), and the fingerprint's area (`fingerprint_areas`) |
 | `validity/` | the layered template check (`image_validity_service`) and the roll-up of its reports into each aspect's state (`aspect_status`) |
 | `render/` | the render (`image_render_service`) and the one object every other part of the bot asks to draw (`image_drawing`) |
 | `aspects/` | for each of the nine aspects, its resolution (`image_<aspect>_service`) and, where it has one, its post module (`image_<aspect>_post`): the drawing for a caller, or for the lineup, which `ImageDrawing` draws, the resolution of its seats |
@@ -174,6 +173,12 @@ part of the module each serves.
 `aspect_status` is apart from `image_validity_service` so that the dependency runs one way: it reads
 the reports the validity service makes and never makes one, and the validity service reaches for it
 only when called (`aspect_status`'s module docstring).
+
+### Stores
+
+`image/stores/` holds every write to image's tables. `image_config_store` writes the configuration, the
+outputs switched on, the tiers' colours and what each season keeps; `driver_portrait_store` writes the
+portrait register, on the connection the portrait service opens and commits.
 
 ### Models and utilities
 
@@ -355,7 +360,7 @@ says holds because the job reads the switch as it fires (below).
 
 The switch-on tells its first run by the output rows (`image_aspect_toggles`), which only it
 creates, and not by the configuration row, which the nationality switch's save can create first
-(`create_config_row_on`'s docstring); a league that set the nationality switch before ever enabling
+(`image_config_store.create_config`'s docstring); a league that set the nationality switch before ever enabling
 the module is still told the first-time reply.
 
 Each switch asks the hub's panel to be refreshed once, as a step after it.
@@ -739,7 +744,7 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   (`test_the_nationality_review_lines_state_the_switch_whatever_the_module_s_switch`,
   `tests/image/test_image_drawing_review.py`).
 - **A setting writes a column only through the allow-lists** (`SETTABLE_COLUMNS` for text values,
-  `FLAG_COLUMNS` for flags, `image_config_service`), so the generic setter cannot reach
+  `FLAG_COLUMNS` for flags), which `image_config_store.set_column` holds, so it cannot reach
   `module_enabled` or `id`.
 - **`aspect_attaches_files` does not ask template validity** (above).
 - **A picture's channels are judged as if the output were a picture**, Attach Files among the needs

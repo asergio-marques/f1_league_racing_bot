@@ -34,7 +34,6 @@ from leaguebot.core.models.season import (
     ONGOING_STAGES,
     InvalidStageTransition,
     SeasonStage,
-    status_of_stage,
 )
 from leaguebot.framework.services.queue.audit_service import record_system_change_on
 from leaguebot.framework.services.queue.change_types import (
@@ -45,6 +44,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
+from leaguebot.core.stores import driver_store, season_store, seat_store
 from leaguebot.core.services.seasons.season_service import commit_placements_on
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -78,27 +78,6 @@ WINDOW_OPENS_FROM: dict[SeasonStage, SeasonStage] = {
 #: The stages a signup window stands open in: the ones opening it moves to, so that the two cannot
 #: drift apart.
 SIGNUPS_OPEN_STAGES: frozenset[SeasonStage] = frozenset(WINDOW_OPENS_FROM.values())
-
-
-def uncommitted_seat_excluded(seat_alias: str = "ts") -> str:
-    """SQL predicate: the seat *seat_alias* is not held by an uncommitted driver mid-season.
-
-    A driver placed in Ongoing, placements stands outside the championship until placements
-    are confirmed: no check-in, no attendance, no results, no standings, no lineup. Every reader of
-    the championship that walks the seats adds this predicate.
-
-    Written as the absence of an *uncommitted* placement in a confirmed season, rather than
-    the presence of a committed one, so a seat whose occupant holds no placement row reads as
-    it always did. In a season still in Placements every placement is uncommitted and nothing
-    is being raced, so the predicate leaves those seats alone.
-    """
-    return (
-        "NOT EXISTS (SELECT 1 FROM driver_season_assignments uc "
-        "JOIN seasons ucs ON ucs.id = uc.season_id "
-        f"WHERE uc.team_seat_id = {seat_alias}.id "
-        f"AND uc.driver_profile_id = {seat_alias}.driver_profile_id "
-        "AND uc.committed = 0 AND ucs.status = 'ACTIVE')"
-    )
 
 
 async def live_season_stage(db_path: str) -> tuple[int, SeasonStage] | None:
@@ -159,11 +138,7 @@ async def _move_on(
         raise InvalidStageTransition(
             f"season {season_id} cannot move from {current.value} to {target.value}"
         )
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ?, stage = ? WHERE id = ? AND stage = ?",
-        (status_of_stage(target).value, target.value, season_id, current.value),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.move_stage(db, season_id, target, only_from=(current,)):
         raise InvalidStageTransition(
             f"season {season_id} left {current.value} before it could move to {target.value}"
         )
@@ -277,16 +252,7 @@ async def _turn_down_on(
     """
     from leaguebot.core.services.drivers.driver_service import write_transition
 
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = NULL WHERE id IN ("
-        "  SELECT team_seat_id FROM driver_season_assignments "
-        "  WHERE season_id = ? AND committed = 0 AND team_seat_id IS NOT NULL)",
-        (season_id,),
-    )
-    await db.execute(
-        "DELETE FROM driver_season_assignments WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
+    await seat_store.discard_uncommitted(db, season_id)
     for driver in drivers:
         state = DriverState(driver["current_state"])
         await write_transition(db, driver["id"], state, DriverState.NOT_SIGNED_UP)
@@ -822,18 +788,11 @@ async def delete_driver_profiles(
     )
     accounts = [str(r[0]) for r in await cursor.fetchall()]
     await profiles_deleted.call(db, ids)
-    await db.execute(
-        f"UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id IN ({placeholders})",
-        ids,
-    )
-    await db.execute(
-        f"DELETE FROM driver_season_assignments WHERE driver_profile_id IN ({placeholders})", ids
-    )
+    await seat_store.empty_drivers_seats(db, ids)
+    await seat_store.delete_drivers_placements(db, ids)
     if not keep_history:
-        await db.execute(
-            f"DELETE FROM driver_history_entries WHERE driver_profile_id IN ({placeholders})", ids
-        )
-    await db.execute(f"DELETE FROM driver_profiles WHERE id IN ({placeholders})", ids)
+        await driver_store.delete_history(db, ids)
+    await driver_store.delete_drivers(db, ids)
     return accounts
 
 

@@ -50,9 +50,9 @@ from leaguebot.framework.utils.league_server import CallbackButton, LeagueView
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.submission.paste_reading import ParsedQualifyingRow, ParsedRaceRow, _parse_time_to_ms
 from leaguebot.results.services.points.scoring import _apply_points_in_tx
+from leaguebot.results.stores import session_result_store, submission_store
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 
 log = logging.getLogger(__name__)
@@ -252,15 +252,11 @@ async def close_submissions_on(
     nothing, and give ``(round_id, channel_id)`` for each so that its channel can be deleted.
 
     The channel's deletion is a job of its own after the save (`delete_channel`); this is the
-    save's half of a submission's closing, and it drops the round's picker rows (`config_choices`)
-    with it, so that none outlives its channel.
+    save's half of a submission's closing.
     """
     closed = [(each.round_id, each.channel_id) for each in await open_submissions_on(db, round_ids)]
     for round_id, _channel_id in closed:
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
-        )
-        await drop_choices_on(db, round_id)
+        await submission_store.close(db, round_id)
     return closed
 
 
@@ -515,25 +511,11 @@ async def _save_session_result_in_tx(
             f"Round {round_id} belongs to an archived season — results cannot be submitted."
         )
 
-    cursor = await db.execute(
-        """
-        INSERT INTO session_results
-            (round_id, division_id, session_type, status, config_name,
-             submitted_by, submitted_at, fl_driver_override)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            round_id,
-            division_id,
-            session_type.value,
-            status,
-            config_name,
-            submitted_by,
-            submitted_at,
-            fl_driver_override,
-        ),
+    session_result_id = await session_result_store.insert_session(
+        db, round_id, division_id, session_type, status=status, config_name=config_name,
+        submitted_by=submitted_by, submitted_at=submitted_at,
+        fl_driver_override=fl_driver_override,
     )
-    session_result_id = cursor.lastrowid
     _profile_id_map: dict[int, int | None] = {}
     for row in driver_rows:
         driver_profile_id: int | None = None
@@ -854,24 +836,16 @@ async def _insert_new_tables_in_tx(
     if session_type.is_qualifying:
         for row in rows:
             uid: int = row["driver_user_id"]
-            await db.execute(
-                """
-                INSERT INTO qualifying_session_results
-                    (session_result_id, driver_user_id, team_instance_id, finishing_position,
-                     outcome, tyre, best_lap, points_awarded, driver_profile_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    session_result_id,
-                    uid,
-                    row["team_instance_id"],
-                    row["finishing_position"],
-                    row.get("outcome", OutcomeModifier.CLASSIFIED.value),
-                    row.get("tyre"),
-                    row.get("best_lap"),
-                    row.get("points_awarded", 0),
-                    profile_id_map.get(uid),
-                ),
+            await session_result_store.insert_qualifying_row(
+                db, session_result_id,
+                driver_user_id=uid,
+                driver_profile_id=profile_id_map.get(uid),
+                team_instance_id=row["team_instance_id"],
+                finishing_position=row["finishing_position"],
+                outcome=row.get("outcome", OutcomeModifier.CLASSIFIED.value),
+                tyre=row.get("tyre"),
+                best_lap=row.get("best_lap"),
+                points_awarded=row.get("points_awarded", 0),
             )
     else:
         # Compute base_time_ms: P1 absolute time determines reference
@@ -907,32 +881,19 @@ async def _insert_new_tables_in_tx(
                 delta_ms = _parse_time_to_ms(total_time)
                 base_time_ms = p1_abs_ms + delta_ms - total_penalty_ms
 
-            fl = row.get("fastest_lap")
-            await db.execute(
-                """
-                INSERT INTO race_session_results
-                    (session_result_id, driver_user_id, team_instance_id, finishing_position,
-                     outcome, base_time_ms, laps_behind,
-                     ingame_time_penalties_ms, postrace_time_penalties_ms, appeal_time_penalties_ms,
-                     fastest_lap, fastest_lap_bonus, points_awarded, driver_profile_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    session_result_id,
-                    uid,
-                    row["team_instance_id"],
-                    row["finishing_position"],
-                    outcome_str,
-                    base_time_ms,
-                    laps_behind,
-                    ingame_ms,
-                    0,
-                    0,
-                    fl,
-                    row.get("fastest_lap_bonus", 0),
-                    row.get("points_awarded", 0),
-                    profile_id_map.get(uid),
-                ),
+            await session_result_store.insert_race_row(
+                db, session_result_id,
+                driver_user_id=uid,
+                driver_profile_id=profile_id_map.get(uid),
+                team_instance_id=row["team_instance_id"],
+                finishing_position=row["finishing_position"],
+                outcome=outcome_str,
+                base_time_ms=base_time_ms,
+                laps_behind=laps_behind,
+                ingame_time_penalties_ms=ingame_ms,
+                fastest_lap=row.get("fastest_lap"),
+                fastest_lap_bonus=row.get("fastest_lap_bonus", 0),
+                points_awarded=row.get("points_awarded", 0),
             )
 
 
@@ -962,8 +923,8 @@ async def replace_round_results_on(
 
     A resubmission supersedes the round's results: the ones already submitted stand, published and
     counted, until every session has been entered again (issue #210), so the delete of the old
-    results, the insert of the new, their points and the clearing of the channel's `resubmitting`
-    flag land together or not at all. `results_posted` is cleared with them: the round is still in
+    results, the insert of the new, their points and the end of the resubmission, its flag and its
+    drafts, land together or not at all. `results_posted` is cleared with them: the round is still in
     penalty review, so the new results go out then. Raises `SeasonImmutableError` for an archived
     season, with the old results untouched.
 
@@ -972,7 +933,7 @@ async def replace_round_results_on(
     type takes the old table down once the new one stands, so an amended table replaces the
     original rather than standing beside it [RES-REV-065]. *now* is the time the new sessions are
     recorded as submitted at, the queue's clock handed in by the swap."""
-    await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
+    await session_result_store.delete_rounds(db, [round_id])
     for session in collected:
         session_result_id = await _save_session_result_in_tx(
             db, round_id, division_id, session.session_type, session.status,
@@ -984,11 +945,7 @@ async def replace_round_results_on(
                 db, session_result_id, season_id, session.config_name,
                 session.session_type,
             )
-    await db.execute(
-        "UPDATE round_submission_channels SET resubmitting = 0, results_posted = 0, "
-        "resubmit_prompt_message_id = NULL WHERE round_id = ?",
-        (round_id,),
-    )
+    await submission_store.end_resubmission(db, round_id, replaced=True)
 
 
 async def resubmission_drafts_on(

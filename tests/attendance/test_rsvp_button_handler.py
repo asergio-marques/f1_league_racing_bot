@@ -100,7 +100,7 @@ async def _make_db(
     clock because the handler reads the clock itself.
 
     *call_posted* seeds the `NO_RSVP` rows that posting the check-in call creates —
-    the check-in call's change records the call with `bulk_insert_attendance_rows_on` for the
+    the check-in call's change records the call with `attendance_record_store.open_rows` for the
     whole roster before any button exists to press. Passing False is the driver who has **no**
     such row: placed into the division after the call went out, since nothing outside the
     check-in call's change opens one.

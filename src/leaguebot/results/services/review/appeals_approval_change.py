@@ -93,7 +93,6 @@ from leaguebot.results.services.review.review_state import (
     session_label,
 )
 from leaguebot.results.services.submission.result_submission_service import recompute_former_drivers_for_round
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.review.review_message_parts import parts_ending_at
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
@@ -105,6 +104,7 @@ from leaguebot.results.services.review.review_posting import (
     posting_steps,
 )
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
+from leaguebot.results.stores import round_amendment_store, submission_store
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -201,14 +201,8 @@ def appeals_approval_change(
         # Approving the last round's appeals is what ends a division, and a division ending is
         # what lets `/season complete` run (#154).
         division_done = await season_service.refresh_division_status_on(db, division_id)
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
-        )
-        await drop_choices_on(db, round_id)
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
-            (when.isoformat(), round_id, channel_id),
-        )
+        await submission_store.close(db, round_id)
+        await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
 
         current_of = await current_account_map_for_division(db, division_id)

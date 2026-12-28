@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, TypedDict
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.core.stores import league_store
 from leaguebot.core.services.rounds.active_rounds import ActiveRound, read_active_rounds
 from leaguebot.framework.utils.hooks import AwaitedHook
 
@@ -283,7 +284,7 @@ async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
     save at a season's end and after it at the toggle, and the saved backup's deletion one after
     it. A server not in test mode is left as it is.
     """
-    await db.execute("UPDATE server_configs SET test_mode_active = 0 WHERE test_mode_active")
+    await league_store.turn_test_mode_off(db)
 
 
 async def count_live_real_drivers(db_path: str) -> int:

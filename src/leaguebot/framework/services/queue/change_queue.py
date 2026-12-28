@@ -193,7 +193,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import aiosqlite
 import discord
 
-from leaguebot.framework.db.database import get_connection, inserted_id, never_lend
+from leaguebot.framework.db.database import get_connection, never_lend
 from leaguebot.framework.models.change import (
     ALWAYS_RUN_LANES,
     AuditRecord,
@@ -209,6 +209,7 @@ from leaguebot.framework.models.change import (
     VerdictKind,
     left_standing,
 )
+from leaguebot.framework.stores import queue_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
@@ -827,34 +828,20 @@ class ChangeQueue:
         caller has made that check already, as `ask_after` does before it writes the first of two."""
         if check_repeat and await self._repeats(db, change_type, payload):
             return None
-        key = change_type.key(payload)
-        lane = change_type.lane(payload)
-        cursor = await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-            "actor_name, actor_display, what, lane) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                change_type.kind,
-                key,
-                json.dumps(payload),
-                origin.value,
-                getattr(member, "id", None),
-                None if member is None else str(member),
-                getattr(member, "display_name", None),
-                what,
-                lane,
-            ),
+        change_id = await queue_store.insert_change(
+            db, kind=change_type.kind, dedup_key=change_type.key(payload), payload=payload,
+            origin=origin, actor_id=getattr(member, "id", None),
+            actor_name=None if member is None else str(member),
+            actor_display=getattr(member, "display_name", None), what=what,
+            lane=change_type.lane(payload),
         )
-        change_id = inserted_id(cursor)
         first_job: int | None = None
         for position, planned in enumerate(change_type.opening_steps(payload)):
-            cursor = await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change_id, position, planned.name, json.dumps(planned.payload)),
+            job_id = await queue_store.insert_job(
+                db, change_id, position, planned.name, planned.payload
             )
             if first_job is None:
-                first_job = inserted_id(cursor)
+                first_job = job_id
         return change_id, first_job
 
     async def _repeats(
@@ -1145,10 +1132,7 @@ class ChangeQueue:
             else:
                 await interaction.response.send_message(text, ephemeral=True)
             async with self._writing, get_connection(self._db_path) as db:
-                await db.execute(
-                    "UPDATE queued_changes SET acknowledged_at = ? WHERE id = ?",
-                    (self._clock().isoformat(), change_id),
-                )
+                await queue_store.record_acknowledged(db, change_id, at=self._clock())
                 await db.commit()
         except Exception:  # noqa: BLE001 — the change is saved and goes ahead whatever this does
             log.error(
@@ -1224,10 +1208,7 @@ class ChangeQueue:
             await db.execute("BEGIN IMMEDIATE")
             try:
                 for job_id, line in lines:
-                    await db.execute(
-                        "UPDATE queued_change_steps SET next_try_at = NULL WHERE id = ?",
-                        (job_id,),
-                    )
+                    await queue_store.stop_trying(db, job_id)
                     await self._router.queue_log_on(db, line)
                 await db.commit()
             except BaseException:
@@ -1611,10 +1592,7 @@ class ChangeQueue:
                 # that it cannot post into a conversation the league has taken down. It waits,
                 # as a stop does after a restart, for Retry or Discard.
                 async with self._writing:
-                    await db.execute(
-                        "UPDATE queued_change_steps SET next_try_at = NULL WHERE id = ?",
-                        (job["id"],),
-                    )
+                    await queue_store.stop_trying(db, job["id"])
                     await db.commit()
                 continue
             return change
@@ -1738,18 +1716,9 @@ class ChangeQueue:
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
-                cursor = await db.execute(
-                    "UPDATE queued_changes SET state = 'RUNNING', overtook_a_stop = ? "
-                    "WHERE id = ? AND state = 'QUEUED'",
-                    (int(overtaking), change["id"]),
-                )
-                if cursor.rowcount == 1 and stopped and pending is not None:
-                    await db.execute(
-                        "UPDATE queued_change_steps SET tries = 0, failing_since = NULL, "
-                        "last_failure = NULL, next_try_at = NULL, notice_message_id = NULL, "
-                        "notice_channel_id = NULL WHERE id = ? AND done_at IS NULL",
-                        (pending["id"],),
-                    )
+                started = await queue_store.start_change(db, change["id"], overtaking=overtaking)
+                if started and stopped and pending is not None:
+                    await queue_store.start_tries_afresh(db, pending["id"])
                     line_id = await self._router.queue_log_on(
                         db, went_through_line(pending["id"], change["what"], change["lane"])
                     )
@@ -1759,7 +1728,7 @@ class ChangeQueue:
             except BaseException:
                 await db.rollback()
                 raise
-        if cursor.rowcount != 1:
+        if not started:
             log.warning(
                 "change %s was ended or removed while its check ran, so it did not start",
                 change["id"],
@@ -1908,10 +1877,7 @@ class ChangeQueue:
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
-                cursor = await db.execute(
-                    "UPDATE queued_changes SET state = ? WHERE id = ?", (state.value, change["id"])
-                )
-                if cursor.rowcount == 1:
+                if await queue_store.set_state(db, change["id"], state):
                     for line in lines:
                         line_id = await self._router.queue_log_on(db, line)
                         if line_id is not None:
@@ -2350,25 +2316,16 @@ class ChangeQueue:
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
-                cursor = await db.execute(
-                    "UPDATE queued_change_steps SET tries = ?, failing_since = ?, "
-                    "last_failure = ?, next_try_at = ?, result = COALESCE(?, result) "
-                    "WHERE id = ? AND done_at IS NULL",
-                    (
-                        row["tries"] + 1,
-                        since.isoformat(),
-                        kind,
-                        None if next_try is None else next_try.isoformat(),
-                        json.dumps(partial) if partial else None,
-                        row["id"],
-                    ),
+                recorded = await queue_store.record_failed_try(
+                    db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=kind,
+                    next_try=next_try, partial=partial,
                 )
-                if cursor.rowcount == 1 and line is not None:
+                if recorded and line is not None:
                     line_id = await self._router.queue_log_on(db, line)
                     if line_id is not None:
                         ids.append(line_id)
                 if (
-                    cursor.rowcount == 1
+                    recorded
                     and isinstance(error, StepFailedOnDiscord)
                     and error.record is not None
                 ):
@@ -2448,10 +2405,8 @@ class ChangeQueue:
         """Save where the stop notice of the job *job_id* landed, on the job. Raises where the save
         fails: the caller, `_post_notice`, answers for it."""
         async with self._writing, get_connection(self._db_path) as db:
-            await db.execute(
-                "UPDATE queued_change_steps SET notice_message_id = ?, notice_channel_id = ? "
-                "WHERE id = ? AND done_at IS NULL",
-                (message_id, channel_id, job_id),
+            await queue_store.record_stop_notice(
+                db, job_id, channel_id=channel_id, message_id=message_id
             )
             await db.commit()
 
@@ -2563,13 +2518,8 @@ class ChangeQueue:
             async with self._writing, get_connection(self._db_path) as db:
                 await db.execute("BEGIN IMMEDIATE")
                 try:
-                    cursor = await db.execute(
-                        "UPDATE queued_change_steps SET next_try_at = ? WHERE id = ? "
-                        "AND done_at IS NULL",
-                        (self._clock().isoformat(), job["id"]),
-                    )
                     line_id = None
-                    if cursor.rowcount == 1:
+                    if await queue_store.set_next_try(db, job["id"], at=self._clock()):
                         line_id = await self._router.queue_log_on(
                             db, retried_line(presser, job["id"], name, change["what"])
                         )
@@ -2795,17 +2745,10 @@ class ChangeQueue:
                 if started:
                     kept = json.loads(job["result"]) if job["result"] else {}
                     discarded = {**kept, "discarded": {"by": presser, "at": now.isoformat()}}
-                    cursor = await db.execute(
-                        "UPDATE queued_change_steps SET done_at = ?, result = ? "
-                        "WHERE id = ? AND done_at IS NULL",
-                        (now.isoformat(), json.dumps(discarded), job["id"]),
-                    )
+                    dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                 else:
-                    cursor = await db.execute(
-                        "UPDATE queued_changes SET state = ? WHERE id = ? AND state = 'QUEUED'",
-                        (ChangeState.DISCARDED.value, change["id"]),
-                    )
-                if cursor.rowcount == 1:
+                    dropped = await queue_store.discard_change(db, change["id"])
+                if dropped:
                     line_id = await self._router.queue_log_on(
                         db,
                         discarded_line(presser, job["id"], name, change["what"], standing),
@@ -2830,7 +2773,7 @@ class ChangeQueue:
             except BaseException:
                 await db.rollback()
                 raise
-        return cursor.rowcount == 1
+        return dropped
 
     async def _save_result(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,
@@ -2843,17 +2786,12 @@ class ChangeQueue:
         but the connection is awaited in a save.
 
         Returns the ids of the lines queued, and the id of the one `result.linked` names, or None
-        where the mark updated no row: the change
-        was removed under the worker (by a pack, or a factory reset), so nothing of the step is
-        saved and the host's log says so.
+        where the mark updated no row: the change was removed under the worker (by a factory
+        reset), so nothing of the step is saved and the host's log says so.
         """
-        cursor = await db.execute(
-            "UPDATE queued_change_steps SET done_at = ?, result = ? "
-            "WHERE change_id = ? AND position = ? AND done_at IS NULL",
-            (self._clock().isoformat(), json.dumps(result.result),
-             change["id"], row["position"]),
-        )
-        if cursor.rowcount != 1:
+        if not await queue_store.finish_job(
+            db, change["id"], row["position"], result.result, at=self._clock()
+        ):
             log.warning(
                 "change %s was removed while its step %r ran, so nothing of the step was saved",
                 change["id"], row["name"],
@@ -2888,11 +2826,7 @@ class ChangeQueue:
         db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,
         planned: tuple[PlannedStep, ...],
     ) -> None:
-        """Insert *planned* steps after the step *row*, renumbering the later ones to make room.
-
-        The later steps move one at a time from the last, since a primary key is checked as each
-        row is updated and not once all are.
-        """
+        """Insert *planned* steps after the step *row*, renumbering the later ones to make room."""
         if not planned:
             return
         cursor = await db.execute(
@@ -2900,17 +2834,11 @@ class ChangeQueue:
             "ORDER BY position DESC",
             (change["id"], row["position"]),
         )
-        for later in await cursor.fetchall():
-            await db.execute(
-                "UPDATE queued_change_steps SET position = position + ? "
-                "WHERE change_id = ? AND position = ?",
-                (len(planned), change["id"], later["position"]),
-            )
+        later = [each["position"] for each in await cursor.fetchall()]
+        await queue_store.make_room(db, change["id"], later, len(planned))
         for offset, step in enumerate(planned, start=1):
-            await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change["id"], row["position"] + offset, step.name, json.dumps(step.payload)),
+            await queue_store.insert_job(
+                db, change["id"], row["position"] + offset, step.name, step.payload
             )
 
     async def _ask_on(
@@ -2922,21 +2850,12 @@ class ChangeQueue:
         for is wanted whatever was asked for before.
         """
         change_type = self._type(follow_on.kind)
-        cursor = await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, actor_name, "
-            "actor_display, what, lane) VALUES (?, ?, ?, 'BOT', ?, ?, ?, ?, ?)",
-            (
-                follow_on.kind,
-                change_type.key(follow_on.payload),
-                json.dumps(follow_on.payload),
-                change["actor_id"],
-                change["actor_name"],
-                change["actor_display"],
-                follow_on.what,
-                change_type.lane(follow_on.payload),
-            ),
+        change_id = await queue_store.insert_change(
+            db, kind=follow_on.kind, dedup_key=change_type.key(follow_on.payload),
+            payload=follow_on.payload, origin=ChangeOrigin.BOT, actor_id=change["actor_id"],
+            actor_name=change["actor_name"], actor_display=change["actor_display"],
+            what=follow_on.what, lane=change_type.lane(follow_on.payload),
         )
-        change_id = inserted_id(cursor)
         held = self._held_and_updatable(change)
         if change_type.tell_origin is not None and held is not None:
             self._held[change_id] = _Held(
@@ -2944,11 +2863,7 @@ class ChangeQueue:
                 acknowledged=datetime.fromisoformat(change["acknowledged_at"]),
             )
         for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
-            await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change_id, position, planned.name, json.dumps(planned.payload)),
-            )
+            await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
 
     async def _audit(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, audit: AuditRecord
@@ -3024,9 +2939,7 @@ class ChangeQueue:
                       change["what"], change["id"], exc_info=True)
         line_ids: list[int] = []
         async with self._writing, get_connection(self._db_path) as db:
-            await db.execute(
-                "UPDATE queued_changes SET state = 'DONE' WHERE id = ?", (change["id"],)
-            )
+            await queue_store.set_state(db, change["id"], ChangeState.DONE)
             for line in lines:
                 line_id = await self._router.queue_log_on(db, line)
                 if line_id is not None:

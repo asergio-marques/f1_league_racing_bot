@@ -31,6 +31,8 @@ from leaguebot.results.services.submission.result_submission_service import (
     _insert_new_tables_in_tx,
     recompute_former_drivers_for_round,
 )
+from leaguebot.results.stores import round_amendment_store, session_result_store, verdict_store
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.jobs.scheduler import SchedulerService
@@ -55,16 +57,6 @@ class AmendmentWouldOrphanVerdictError(Exception):
     """
 
 
-#: The two tables whose rows point at a driver's result row, with the column each uses.
-#: ``results_purge_service._delete_rows`` names the same pair for the same reason.
-_VERDICT_TABLES: tuple[str, ...] = ("penalty_records", "appeal_records")
-
-
-def _verdict_fk_column(session_type: SessionType) -> str:
-    """The column of a verdict record that points at *session_type*'s result rows."""
-    return "qual_result_id" if session_type.is_qualifying else "race_result_id"
-
-
 async def _verdicts_by_driver(
     db, session_result_id: int, session_type: SessionType
 ) -> dict[str, dict[int, list[int]]]:
@@ -81,7 +73,7 @@ async def _verdicts_by_driver(
     from leaguebot.results.services.review.verdict_records import select_verdicts
 
     by_table: dict[str, dict[int, list[int]]] = {}
-    for verdict_table in _VERDICT_TABLES:
+    for verdict_table in VERDICT_TABLES:
         per_driver: dict[int, list[int]] = {}
         for row in await select_verdicts(
             db, verdict_table, "v.id AS verdict_id, r.driver_user_id AS driver_user_id",
@@ -106,14 +98,9 @@ async def _detach_verdicts(
     """
     if not verdicts:
         return
-    fk_col = _verdict_fk_column(session_type)
     for verdict_table, per_driver in verdicts.items():
         ids = [vid for vids in per_driver.values() for vid in vids]
-        placeholders = ", ".join("?" for _ in ids)
-        await db.execute(
-            f"UPDATE {verdict_table} SET {fk_col} = NULL WHERE id IN ({placeholders})",  # noqa: S608
-            ids,
-        )
+        await verdict_store.detach(db, verdict_table, session_type, ids)
 
 
 async def _repoint_verdicts(
@@ -150,7 +137,6 @@ async def _repoint_verdicts(
     def _now(driver_user_id: int) -> int:
         return current_of.get(driver_user_id, driver_user_id)
 
-    fk_col = _verdict_fk_column(session_type)
     table = "qualifying_session_results" if session_type.is_qualifying else "race_session_results"
     cursor = await db.execute(
         f"SELECT id, driver_user_id FROM {table} WHERE session_result_id = ?",  # noqa: S608
@@ -175,9 +161,8 @@ async def _repoint_verdicts(
     for verdict_table, per_driver in verdicts.items():
         for driver_user_id, verdict_ids in per_driver.items():
             for verdict_id in verdict_ids:
-                await db.execute(
-                    f"UPDATE {verdict_table} SET {fk_col} = ? WHERE id = ?",  # noqa: S608
-                    (new_row_of[_now(driver_user_id)], verdict_id),
+                await verdict_store.point_at(
+                    db, verdict_table, session_type, verdict_id, new_row_of[_now(driver_user_id)]
                 )
 
 
@@ -202,7 +187,7 @@ async def _remember_superseded_announcements_on(
     Commits nothing: the amendment's report stage saves it with the clearing of the records
     and the writing of the approved set, so a stop between them cannot lose the list.
     """
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     rows: list[dict] = []
     for table in VERDICT_TABLES:
@@ -215,11 +200,7 @@ async def _remember_superseded_announcements_on(
                 where=" AND v.announcement_message_id IS NOT NULL",
             )
         )
-    await db.execute(
-        "UPDATE round_amend_channels SET superseded_announcements = ? "
-        "WHERE round_id = ? AND superseded_announcements IS NULL",
-        (_json.dumps(rows) if rows else None, round_id),
-    )
+    await round_amendment_store.keep_superseded_announcements(db, round_id, rows)
 
 
 async def _clear_round_verdict_records_on(
@@ -244,12 +225,10 @@ async def _clear_round_verdict_records_on(
 
     Commits nothing, so the amendment's report stage clears and rewrites in one save.
     """
-    from leaguebot.results.services.review.verdict_records import delete_verdicts
-
     # Scoped to the sessions given, because those are all an amendment replays: clearing the
     # whole round would drop the decisions of sessions whose reports are never re-approved,
     # losing them outright.
-    await delete_verdicts(db, round_id=round_id, session_types=session_types)
+    await verdict_store.delete_verdicts(db, round_id=round_id, session_types=session_types)
 
 
 #: How long an amendment may sit unapproved before it is reverted (#345).
@@ -321,7 +300,7 @@ async def snapshot_before_amendment_on(
     pardons are asked of *attendance*, which keeps them as its own value that the snapshot holds
     as it is.
     """
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     sessions: list[dict] = []
     for session_type in session_types:
@@ -357,7 +336,6 @@ async def snapshot_before_amendment_on(
             {
                 "session_result_id": header["id"],
                 "session_type": session_type.value,
-                "rows_table": rows_table,
                 "header": dict(header),
                 "driver_rows": driver_rows,
                 "verdicts": verdicts,
@@ -372,10 +350,8 @@ async def snapshot_before_amendment_on(
     pardons = await attendance.pardons_of_on(db, round_id)
 
     expires = (now + timedelta(seconds=AMENDMENT_STAGE_TIMEOUT_SECONDS)).isoformat()
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = ?, expires_at = ? "
-        "WHERE round_id = ?",
-        (_json.dumps({"sessions": sessions, "pardons": pardons}), expires, round_id),
+    await round_amendment_store.record_snapshot(
+        db, round_id, {"sessions": sessions, "pardons": pardons}, expires
     )
 
 
@@ -400,46 +376,26 @@ async def _restore_from_snapshot_on(
 
     snapshot = _json.loads(row["pre_amendment_state"])
 
-    from leaguebot.results.services.review.verdict_records import delete_verdicts
-
     for state in snapshot["sessions"]:
-        rows_table: str = state["rows_table"]
+        session_type = SessionType(state["session_type"])
         session_result_id: int = state["session_result_id"]
         # Whatever the amendment left behind goes, in both tables, so the snapshot is
         # written over a clean slate rather than merged into one.
-        await delete_verdicts(db, session_result_id=session_result_id)
-        await db.execute(
-            f"DELETE FROM {rows_table} WHERE session_result_id = ?",  # noqa: S608
-            (session_result_id,),
-        )
+        await verdict_store.delete_verdicts(db, session_result_id=session_result_id)
+        await session_result_store.delete_rows(db, session_result_id, session_type)
         for driver_row in state["driver_rows"]:
-            columns = ", ".join(driver_row)
-            placeholders = ", ".join("?" for _ in driver_row)
-            await db.execute(
-                f"INSERT INTO {rows_table} ({columns}) VALUES ({placeholders})",  # noqa: S608
-                list(driver_row.values()),
-            )
+            await session_result_store.put_back_row(db, session_type, driver_row)
         # The verdicts come back whole, ids included, so anything that referenced one
         # still finds it — and the DSQ marks they alone produce reappear with them.
         for verdict in state["verdicts"]:
-            verdict_row = verdict["row"]
-            columns = ", ".join(verdict_row)
-            placeholders = ", ".join("?" for _ in verdict_row)
-            await db.execute(
-                f"INSERT INTO {verdict['table']} ({columns}) VALUES ({placeholders})",  # noqa: S608
-                list(verdict_row.values()),
-            )
+            await verdict_store.put_back(db, verdict["table"], verdict["row"])
         header = state["header"]
-        await db.execute(
-            "UPDATE session_results SET submitted_by = ?, submitted_at = ?, "
-            "config_name = ?, fl_driver_override = ? WHERE id = ?",
-            (
-                header.get("submitted_by"),
-                header.get("submitted_at"),
-                header.get("config_name"),
-                header.get("fl_driver_override"),
-                session_result_id,
-            ),
+        await session_result_store.set_entry(
+            db, session_result_id,
+            submitted_by=header.get("submitted_by"),
+            submitted_at=header.get("submitted_at"),
+            config_name=header.get("config_name"),
+            fl_driver_override=header.get("fl_driver_override"),
         )
     # The flag follows the results back (#216). Stage one marks nobody now, so in the
     # ordinary case this finds nothing to do; it runs all the same, because the round's
@@ -451,11 +407,7 @@ async def _restore_from_snapshot_on(
     )
     if "pardons" in snapshot:
         await attendance.put_back_pardons_on(db, round_id, snapshot["pardons"])
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = NULL, expires_at = NULL "
-        "WHERE round_id = ?",
-        (round_id,),
-    )
+    await round_amendment_store.drop_snapshot(db, round_id)
     return True
 
 
@@ -539,12 +491,8 @@ async def _claim_amendment_on(db: aiosqlite.Connection, round_id: int) -> str | 
     ).fetchone()
     if row is None or row["expires_at"] is None:
         return None
-    cursor = await db.execute(
-        "UPDATE round_amend_channels SET expires_at = NULL "
-        "WHERE round_id = ? AND expires_at = ?",
-        (round_id, row["expires_at"]),
-    )
-    return row["expires_at"] if cursor.rowcount == 1 else None
+    claimed = await round_amendment_store.claim(db, round_id, row["expires_at"])
+    return row["expires_at"] if claimed else None
 
 
 async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection, round_id: int) -> None:
@@ -556,7 +504,7 @@ async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection,
     struck out is in no result to be found by, and their flag would stand for ever on a round
     they are no longer in. Commits nothing.
 
-    Must run before :func:`_release_amendment_on`, which drops the snapshot this reads.
+    Must run before `round_amendment_store.drop_snapshot`, which drops the snapshot this reads.
     """
     cursor = await db.execute(
         "SELECT pre_amendment_state FROM round_amend_channels WHERE round_id = ?", (round_id,)
@@ -566,21 +514,6 @@ async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection,
     if row is not None and row["pre_amendment_state"]:
         profiles_before = _json.loads(row["pre_amendment_state"]).get("profiles_before", [])
     await recompute_former_drivers_for_round(db, round_id, also_consider=profiles_before)
-
-
-async def _release_amendment_on(db: aiosqlite.Connection, round_id: int) -> None:
-    """Drop the snapshot and the deadline: the amendment is committed and can no longer revert.
-
-    Done by the appeal stage's save, together with everything the rebuild shows, so that a stop
-    after it leaves no standings or attendance owed. With the snapshot gone, a restart part-way
-    through the rebuild would otherwise have reverted the round from under channels already
-    showing the amendment. Commits nothing.
-    """
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = NULL, expires_at = NULL "
-        "WHERE round_id = ?",
-        (round_id,),
-    )
 
 
 async def _open_amendments_among_on(
@@ -958,10 +891,7 @@ async def amend_round_results_on(
         if snapshot_row is not None and snapshot_row["pre_amendment_state"]:
             snapshot = _json.loads(snapshot_row["pre_amendment_state"])
             snapshot["profiles_before"] = profiles_before
-            await db.execute(
-                "UPDATE round_amend_channels SET pre_amendment_state = ? WHERE round_id = ?",
-                (_json.dumps(snapshot), round_id),
-            )
+            await round_amendment_store.replace_snapshot(db, round_id, snapshot)
 
     # Apply points from the config so points_awarded / fastest_lap_bonus are populated
     # before standings computation. (ParsedRaceRow / ParsedQualifyingRow carry no pts.)
@@ -1018,15 +948,6 @@ async def _write_amended_session_in_tx(
         return default
 
     session_type = session.session_type
-    await db.execute(
-        """
-        UPDATE session_results
-        SET submitted_by = ?, submitted_at = ?, config_name = ?, fl_driver_override = ?
-        WHERE round_id = ? AND session_type = ?
-        """,
-        (amended_by, submitted_at, session.config_name, session.fl_driver_override,
-         round_id, session_type.value),
-    )
     cursor = await db.execute(
         "SELECT id FROM session_results WHERE round_id = ? AND session_type = ?",
         (round_id, session_type.value),
@@ -1037,6 +958,10 @@ async def _write_amended_session_in_tx(
             f"No session_results row found for round={round_id} session={session_type.value}"
         )
     session_result_id = row["id"]
+    await session_result_store.set_entry(
+        db, session_result_id, submitted_by=amended_by, submitted_at=submitted_at,
+        config_name=session.config_name, fl_driver_override=session.fl_driver_override,
+    )
     # **A verdict is re-pointed, not deleted** (#345). The driver rows below are deleted and
     # re-inserted, and `penalty_records` / `appeal_records` reference them without
     # `ON DELETE CASCADE` while `PRAGMA foreign_keys` is ON — so the delete was refused outright
@@ -1045,16 +970,7 @@ async def _write_amended_session_in_tx(
     # stand, so it is read first and applied after the re-insertion.
     verdicts = await _verdicts_by_driver(db, session_result_id, session_type)
     await _detach_verdicts(db, session_type, verdicts)
-    if session_type.is_qualifying:
-        await db.execute(
-            "DELETE FROM qualifying_session_results WHERE session_result_id = ?",
-            (session_result_id,),
-        )
-    else:
-        await db.execute(
-            "DELETE FROM race_session_results WHERE session_result_id = ?",
-            (session_result_id,),
-        )
+    await session_result_store.delete_rows(db, session_result_id, session_type)
     profile_map: dict[int, int | None] = {}
     rows_normalised: list[dict] = []
     for i, dr in enumerate(session.driver_rows, start=1):

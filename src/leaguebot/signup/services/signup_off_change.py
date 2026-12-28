@@ -327,9 +327,7 @@ def signup_off_change(
     steps: dict[str, Step] = {
         **closing_steps(now=now, arm_once=arm_once),
         **window_close_steps(signup_module_service=signup_module_service, now=now),
-        RETURN_DRIVERS: return_drivers_step(
-            signup_module_service=signup_module_service, returned_by_close=returned_by_close,
-        ),
+        RETURN_DRIVERS: return_drivers_step(returned_by_close=returned_by_close),
         SWITCH_OFF: Step(SWITCH_OFF, StepKind.SAVE, switch_off, describe=describe_switch_off),
         DISARM_TIMERS: disarm_timers_step(
             cancel_timers=cancel_timers, cancel_close_timer=cancel_close_timer

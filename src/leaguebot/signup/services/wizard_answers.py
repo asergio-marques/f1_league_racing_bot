@@ -93,6 +93,7 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import abandoned_line, refusal_line
 from leaguebot.utils.messages import as_written
 from leaguebot.framework.utils.member_names import member_named
+from leaguebot.signup.stores import signup_wizard_store
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import (
     ConfigSnapshot,
@@ -1411,7 +1412,7 @@ def panel_change(
         replaced one."""
         panel_message_id = (result.result or {}).get("panel_message_id")
         if panel_message_id is not None:
-            await signup().set_review_panel_on(
+            await signup_wizard_store.set_review_panel(
                 db, str(ctx.step_payload["user_id"]), int(panel_message_id)
             )
 

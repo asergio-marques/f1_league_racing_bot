@@ -67,9 +67,7 @@ async def _banner(db_path, round_id: int, message_id: int, channel=VERDICTS_CHAN
         await db.commit()
 
 async def test_a_sanction_card_marks_exactly_its_banner(tmp_path):
-    from leaguebot.results.services.review.verdict_announcement_service import (
-        _mark_banner_over_sanction_on,
-    )
+    from leaguebot.results.stores import verdict_store
 
     db_path, _ = await _seed(tmp_path, "banner_marked", rounds=(1, 2))
     for round_id, message_id in ((1, 6001), (1, 6003), (2, 6004)):
@@ -78,7 +76,7 @@ async def test_a_sanction_card_marks_exactly_its_banner(tmp_path):
     # The card's job marks its banner in its own save (#439, slice 6b), so the form that
     # committed by itself is gone.
     async with get_connection(db_path) as db:
-        await _mark_banner_over_sanction_on(db, 6003)
+        await verdict_store.mark_banner_over_sanction(db, 6003)
         await db.commit()
 
     async with get_connection(db_path) as db:

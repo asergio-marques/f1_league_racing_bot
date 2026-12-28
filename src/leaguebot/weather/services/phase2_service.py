@@ -19,6 +19,7 @@ import aiosqlite
 
 from leaguebot.core.services.seasons.season_service import round_called_on, sessions_of_round_on
 from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
+from leaguebot.weather.stores import weather_draw_store
 from leaguebot.weather.services.draw_guard import round_if_due
 from leaguebot.weather.utils.math_utils import compute_ir, compute_im, compute_is, build_slot_pool
 from leaguebot.weather.utils.message_builder import phase_log_message
@@ -94,16 +95,8 @@ async def draw_phase2_on(
     }
 
     for draw in slot_draws:
-        await db.execute(
-            "UPDATE sessions SET phase2_slot_type = ? WHERE id = ?",
-            (draw["slot"], draw["session_id"]),
-        )
-    await db.execute(
-        "INSERT INTO phase_results (round_id, phase_number, payload, status, created_at) "
-        "VALUES (?, 2, ?, ?, ?)",
-        (round_id, json.dumps(payload), PhaseResultStatus.ACTIVE.value, now.isoformat()),
-    )
-    await db.execute("UPDATE rounds SET phase2_done = 1 WHERE id = ?", (round_id,))
+        await weather_draw_store.set_slot_type(db, draw["session_id"], draw["slot"])
+    await weather_draw_store.record_draw(db, round_id, 2, payload, now=now)
     log.info("Phase 2 drawn for round %s", round_id)
     called = await round_called_on(db, round_id)
     return Drawn(

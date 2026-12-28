@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from leaguebot.image.services.config.image_config_service import nationality_accepted, read_config_on
+from leaguebot.image.stores import image_config_store
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -35,14 +36,8 @@ async def configuration_confirmed_on(
     this one checks none. Called again for the season it replaces the record, never duplicating it.
     """
     config = await read_config_on(db)
-    accepted = nationality_accepted(config)
-    await db.execute(
-        "INSERT INTO image_season_config (season_id, nationality_accepted, captured_at) "
-        "VALUES (?, ?, ?) "
-        "ON CONFLICT(season_id) DO UPDATE SET "
-        "nationality_accepted = excluded.nationality_accepted, "
-        "captured_at = excluded.captured_at",
-        (season_id, int(accepted), now.isoformat()),
+    await image_config_store.keep_season(
+        db, season_id, nationality_accepted=nationality_accepted(config), now=now
     )
 
 
@@ -52,4 +47,4 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     Core hands it the season id as it deletes the season, in the delete's own save, so that the
     record goes with the season or not at all [ARC-DAT-019].
     """
-    await db.execute("DELETE FROM image_season_config WHERE season_id = ?", (season_id,))
+    await image_config_store.delete_season(db, season_id)

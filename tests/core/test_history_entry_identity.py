@@ -50,7 +50,7 @@ async def test_an_entry_outlives_the_profile_it_belonged_to(db_path):
 
 
 async def test_a_test_driver_created_again_holds_the_history_of_its_identifier(db_path):
-    from leaguebot.core.services.test_mode.test_roster_service import _reattach_history
+    from leaguebot.core.stores import driver_store
 
     async with get_connection(db_path) as db:
         await db.execute("DELETE FROM driver_profiles WHERE id = 1")
@@ -58,17 +58,17 @@ async def test_a_test_driver_created_again_holds_the_history_of_its_identifier(d
             "INSERT INTO driver_profiles (id, discord_user_id, current_state, "
             "is_test_driver) VALUES (2, '9000000000000000001', 'ASSIGNED', 1)"
         )
-        await _reattach_history(db, "9000000000000000001", 2)
+        await driver_store.reattach_history(db, "9000000000000000001", 2)
         await db.commit()
         cursor = await db.execute("SELECT driver_profile_id FROM driver_history_entries")
         assert [r[0] for r in await cursor.fetchall()] == [2]
 
 
 async def test_history_held_by_a_living_profile_is_not_taken(db_path):
-    from leaguebot.core.services.test_mode.test_roster_service import _reattach_history
+    from leaguebot.core.stores import driver_store
 
     async with get_connection(db_path) as db:
-        await _reattach_history(db, "9000000000000000001", 99)
+        await driver_store.reattach_history(db, "9000000000000000001", 99)
         cursor = await db.execute("SELECT driver_profile_id FROM driver_history_entries")
         assert [r[0] for r in await cursor.fetchall()] == [1]
 

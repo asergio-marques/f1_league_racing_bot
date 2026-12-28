@@ -21,10 +21,10 @@ from lint.source import (
     module_of,
     sql_text,
 )
-from lint.tables import DESIGN_FILES, KNOWN_WRITES, OWN_COLUMNS, TABLE_OWNER, writer_name, writers_named
+from lint.tables import DESIGN_FILES, OWN_COLUMNS, TABLE_OWNER, writers_named
 
 
-# ── Database code lives only in services ────────────────────────────────────────────────────────
+# ── Database code lives only in services and stores ─────────────────────────────────────────────
 
 
 #: The calls that run SQL, whatever they are called on.
@@ -48,7 +48,7 @@ def _database_code_outside_services() -> Counter[tuple[str, str]]:
     for path, function, node in all_nodes():
         if kind_of(path) in ("services", "db") or not isinstance(node, ast.Call):
             continue
-        if call_name(node) in SQL_CALLS or opens_a_connection(node):
+        if (call_name(node) in SQL_CALLS and kind_of(path) != "stores") or opens_a_connection(node):
             found[(path, function)] += 1
     return found
 
@@ -56,10 +56,11 @@ def _database_code_outside_services() -> Counter[tuple[str, str]]:
 KNOWN_DATABASE_CODE_OUTSIDE_SERVICES: dict[tuple[str, str], tuple[int, str]] = {}
 
 
-@check("database-code-in-services", "ARC-DAT-001", "ARC-LAY-022")
+@check("database-code-in-services", "ARC-DAT-001", "ARC-DAT-029", "ARC-LAY-022")
 def database_code_lives_only_in_services() -> list[str]:
-    """A cog, and the start-up code, open no connection and run no SQL [ARC-DAT-001]. Each call
-    to `execute` and the like, and each connection opened, counts once."""
+    """A cog, and the start-up code, open no connection and run no SQL [ARC-DAT-001], and a store, which
+    runs SQL on the connection it is handed, opens none [ARC-DAT-029]. Each call to `execute` and the
+    like, and each connection opened, counts once."""
     return compare(
         _database_code_outside_services(),
         KNOWN_DATABASE_CODE_OUTSIDE_SERVICES,
@@ -185,6 +186,31 @@ def _step_functions(nodes: list[tuple[str, str, ast.AST]]) -> set[tuple[str, str
     return named
 
 
+@cache
+def _store_names() -> dict[str, frozenset[str]]:
+    """The names each file imports from a part's ``stores`` folder: a store, or a function of one. No other
+    form of import reaches one (`stores-used-by-their-services`)."""
+    return {
+        path: frozenset(
+            alias.asname or alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and re.match(r"leaguebot\.\w+\.stores\b", node.module or "")
+            for alias in node.names
+        )
+        for path, tree in all_sources()
+    }
+
+
+def _calls_a_store(path: str, awaited: ast.AST) -> bool:
+    """Whether *awaited*, in the file *path*, is a call of a store's function, which writes on the connection
+    it is given."""
+    if not isinstance(awaited, ast.Call):
+        return False
+    func = awaited.func
+    name = func.value if isinstance(func, ast.Attribute) else func
+    return isinstance(name, ast.Name) and name.id in _store_names()[path]
+
+
 def _awaits_inside_a_write(nodes=None) -> Counter[tuple[str, str]]:
     """Each await, by file and function, that is not the open connection's while a save is open: in
     an `async with` that opens a connection, between a write and its commit; and in a function
@@ -213,6 +239,8 @@ def _awaits_inside_a_write(nodes=None) -> Counter[tuple[str, str]]:
                 elif on_connection and name in SQL_CALLS:
                     text = sql_text(call.args[0]) if call.args else None
                     writing = writing or text is None or bool(_WRITE.match(text))
+                elif _calls_a_store(path, call) and _on_the_connection(call, connection):
+                    writing = True
                 elif writing and not _on_the_connection(call, connection):
                     found[(path, function)] += 1
     steps = _step_functions(nodes)
@@ -241,7 +269,7 @@ def nothing_else_is_awaited_while_a_write_is_open() -> list[str]:
     admits one writer at a time, so a call to Discord made while a write is open holds up every
     other save in the bot until Discord answers, and a second connection that writes would wait on
     the first until it gave up and failed. SQL the check cannot read, being built elsewhere, counts
-    as a write. A function handed the connection of a save is held to the rule throughout, and so is
+    as a write, and so does a call of a store's function. A function handed the connection of a save is held to the rule throughout, and so is
     one given to a step as its save or its record."""
     return compare(
         _awaits_inside_a_write(),
@@ -505,8 +533,8 @@ def _writes_refused(sql: str, module: str) -> list[tuple[str, bool]]:
 #: read by hand and found to set none of a module's: how many such statements, and where their
 #: columns come from. The count is held exactly, so a statement added later is read by hand too.
 COLUMNS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
-    ("core/services/settings/config_service.py", "ConfigService.set_core_setting_on"):
-        (1, "sets only a column named in `_SETTABLE_COLUMNS`, none of them a module's"),
+    ("core/stores/league_store.py", "set_setting"):
+        (1, "sets only a column named in `SETTABLE_COLUMNS`, none of them a module's"),
 }
 
 
@@ -522,21 +550,18 @@ _SPLICED_WRITE = re.compile(
 #: their own module owns: how many such statements, and the tables they name, which count as written
 #: there. The count is held exactly, so a statement added later is read by hand too.
 TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
-    ("results/services/module/results_purge_service.py", "_delete_rows"):
-        (2, ("penalty_records", "appeal_records", "session_results", "session_results_posts",
-         "round_standings_posts", "driver_standings_snapshots", "team_standings_snapshots",
-         "round_submission_channels", "config_choices")),
-    ("results/services/review/verdict_announcement_service.py", "_record_announcement_on"):
+    ("results/stores/verdict_store.py", "record_announcement"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/review/verdict_records.py", "delete_verdicts"):
+    ("results/stores/verdict_store.py", "detach"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_detach_verdicts"):
+    ("results/stores/verdict_store.py", "point_at"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
+    ("results/stores/verdict_store.py", "put_back"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_restore_from_snapshot_on"):
-        (3, ("qualifying_session_results", "race_session_results",
-             "penalty_records", "appeal_records")),
+    ("results/stores/verdict_store.py", "delete_verdicts"):
+        (1, ("penalty_records", "appeal_records")),
+    ("results/stores/verdict_store.py", "delete_rounds"):
+        (1, ("penalty_records", "appeal_records")),
 }
 
 
@@ -614,27 +639,17 @@ def what_was_read_by_hand_is_still_what_it_was() -> list[str]:
     ]
 
 
-# ── Within its owner, a table is written by the files its design file names ──────────────────────
+# ── A table is written by one store, which its owner's design file names ─────────────────────────
 
 
 @cache
-def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
-    """Every write in the package, as ``(what is written, file, function)``, to its writer, ``(file,
-    class)``, the class empty for a function outside one, and how many statements write it. A statement is
-    where its text stands: one kept in a constant is its file's, whoever runs it. What is written is the table, or, where the file
-    is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
+def _writes() -> set[tuple[str, str, str]]:
+    """Every write in the package, as ``(what is written, file, function)``. A statement is where its text
+    stands: one kept in a constant is its file's, whoever runs it. What is written is the table, or, where the
+    file is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
     an owner is passed over."""
-    classes = {
-        (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
-    }
     docstrings = docstrings_among(all_nodes())
-    found: dict[tuple[str, str, str], tuple[tuple[str, str], int]] = {}
-
-    def write(what: str, path: str, function: str) -> None:
-        name = function.split(".")[0]
-        _writer, count = found.get((what, path, function), (None, 0))
-        found[(what, path, function)] = ((path, name if (path, name) in classes else ""), count + 1)
-
+    found: set[tuple[str, str, str]] = set()
     for path, function, node in all_nodes():
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
             continue
@@ -643,53 +658,54 @@ def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
             if table not in TABLE_OWNER:
                 continue
             if TABLE_OWNER[table] == module_of(path):
-                write(table, path, function)
+                found.add((table, path, function))
             else:
                 for column in _columns_set(node.value[match.end():]) or ():
-                    write(f"{table}.{column}", path, function)
+                    found.add((f"{table}.{column}", path, function))
     for (path, function), (_count, tables) in TABLES_READ_BY_HAND.items():
-        for table in tables:
-            write(table, path, function)
+        found.update((table, path, function) for table in tables)
     return found
 
 
 @check("table-writers", "ARC-DAT-027", "ARC-DAT-011")
-def each_table_is_written_by_the_files_its_design_file_names() -> list[str]:
-    """Within its owner, a table is written only by the files the owner's design file names for it under
-    "Who writes each table", and only by the class where it names one; a module's own column on a core table
-    is named so in that module's file. A write from anywhere else is a breach, and so are a file named that
-    no longer writes the table and a table the section leaves out. Today's breaches are in `KNOWN_WRITES`,
-    each under the issue that will move the write to the file that looks after the row."""
+def each_table_is_written_by_the_store_its_design_file_names() -> list[str]:
+    """A table is written by one store at most, which the owner's design file names for it under "Who writes
+    each table"; a module's own column on a core table is named so in that module's file. A write from
+    anywhere else is a breach, and so are a write in a class of a store, which is a file of plain functions, a
+    file named that is no store, several named for one table, a store named that no longer writes the table, and
+    a table the section leaves out."""
     named, found = {}, []
     for owner in DESIGN_FILES:
-        writers, faults = writers_named(owner)
-        named[owner] = writers
+        named[owner], faults = writers_named(owner)
         found += faults
-    writing: set[tuple[str, str, str]] = set()
-    for (what, path, function), ((_path, cls), count) in sorted(_writes().items()):
-        if (what, path, function) in KNOWN_WRITES:
-            listed, issue = KNOWN_WRITES[(what, path, function)]
-            if count != listed:
-                found.append(f"KNOWN_WRITES: {path} :: {function} writes `{what}` {count} times, {listed} listed ({issue})")
-            continue
-        writing.add((what, path, cls))
+        found += [
+            f"docs/design/{DESIGN_FILES[owner]} names {' and '.join(f'`{path}`' for path in sorted(files))} "
+            f"for `{what}`; one store alone may write it"
+            for what, files in sorted(named[owner].items())
+            if len(files) > 1 or any(kind_of(path) != "stores" for path in files)
+        ]
+    for what, path, function in sorted(_writes()):
         owner = module_of(path)
-        if (path, cls) not in named.get(owner, {}).get(what, ()):
+        if path not in named.get(owner, {}).get(what, ()):
             found.append(
                 f"{path} :: {function} writes `{what}`; docs/design/{DESIGN_FILES.get(owner, '?')} does not name "
-                f"{writer_name(path, cls)} for it"
+                f"`{path}` for it"
             )
-    for owner, writers in named.items():
-        found += [
-            f"docs/design/{DESIGN_FILES[owner]} names {writer_name(path, cls)} for `{what}`, which it does not write"
-            for what, files in sorted(writers.items())
-            for path, cls in sorted(files)
-            if (what, path, cls) not in writing
-        ]
+    classes = {
+        (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
+    }
+    found += [
+        f"{path} :: {function} writes `{what}` from a class; a store is a file of plain functions"
+        for what, path, function in sorted(_writes())
+        if kind_of(path) == "stores" and (path, function.split(".")[0]) in classes
+    ]
+    writing = {(what, path) for what, path, _function in _writes()}
     return found + [
-        f"KNOWN_WRITES: {path} :: {function} no longer writes `{what}` ({issue}); delete its line"
-        for (what, path, function), (_count, issue) in sorted(KNOWN_WRITES.items())
-        if (what, path, function) not in _writes()
+        f"docs/design/{DESIGN_FILES[owner]} names `{path}` for `{what}`, which it does not write"
+        for owner, writers in named.items()
+        for what, files in sorted(writers.items())
+        for path in sorted(files)
+        if (what, path) not in writing
     ]
 
 
@@ -777,8 +793,6 @@ SPLICED_READS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
         (2, "results' own live and staged points tables, handed by its callers"),
     ("results/services/review/review_posting.py", "withdraw_round_standings_on"):
         (1, "results' own standings snapshots"),
-    ("results/services/review/verdict_records.py", "delete_verdicts"):
-        (1, "the session result tables, results' own"),
     ("results/services/review/verdict_records.py", "select_verdicts"):
         (2, "`VERDICT_TABLES` and the session result tables, results' own"),
     ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
@@ -787,6 +801,8 @@ SPLICED_READS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
         (1, "results' own session result tables"),
     ("results/services/standings/standings_service.py", "previous_standing_positions"):
         (1, "results' own standings snapshots"),
+    ("results/stores/verdict_store.py", "delete_verdicts"):
+        (1, "the session result tables, results' own"),
 }
 
 
@@ -886,7 +902,7 @@ SPLICED_SOURCES: tuple[tuple[str, str], ...] = (
     ("core/services/settings/channel_registry_service.py", "SERVER_SOURCES"),
     ("core/services/settings/channel_registry_service.py", "DIVISION_SOURCES"),
     ("core/services/upkeep/factory_reset_service.py", "_OTHER_SOURCES"),
-    ("results/services/review/verdict_records.py", "VERDICT_TABLES"),
+    ("results/stores/verdict_store.py", "VERDICT_TABLES"),
 )
 
 

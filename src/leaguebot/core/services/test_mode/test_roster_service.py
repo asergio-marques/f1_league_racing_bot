@@ -40,8 +40,9 @@ from typing import Any, TypedDict
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.driver_profile import DriverState
+from leaguebot.core.stores import driver_store
 from leaguebot.core.services.drivers.driver_names import read_driver_records
 from leaguebot.core.services.drivers.driver_service import SIGNUP_IN_PROGRESS
 from leaguebot.framework.services.switches.module_service import ModuleService
@@ -114,20 +115,6 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
     while str(candidate) in await signed_up_among(db, signed_up_read, [str(candidate)]):
         candidate += 1
     return candidate
-
-
-async def _reattach_history(db, discord_user_id: str, profile_id: int) -> None:
-    """Give a driver created by test mode the history an earlier one of the same identifier left.
-
-    A database from before test mode kept its drivers when it ended holds history entries of
-    drivers it deleted then, kept unlinked. A driver created again under the same identifier holds
-    that history as their own.
-    """
-    await db.execute(
-        "UPDATE driver_history_entries SET driver_profile_id = ? "
-        "WHERE discord_user_id = ? AND driver_profile_id IS NULL",
-        (profile_id, discord_user_id),
-    )
 
 
 async def _get_active_season_id_on(db: aiosqlite.Connection) -> int | None:
@@ -204,14 +191,8 @@ async def _insert_driver_on(db: aiosqlite.Connection, discord_user_id: int, name
     """Write the fake driver *name* under *discord_user_id*, at Not Signed Up, and return its
     profile id."""
     uid_str = str(discord_user_id)
-    profile_cursor = await db.execute(
-        "INSERT INTO driver_profiles "
-        "(discord_user_id, current_state, former_driver, is_test_driver, test_display_name) "
-        "VALUES (?, ?, 0, 1, ?)",
-        (uid_str, DriverState.NOT_SIGNED_UP.value, name),
-    )
-    profile_id: int = inserted_id(profile_cursor)
-    await _reattach_history(db, uid_str, profile_id)
+    profile_id = await driver_store.insert_test_driver(db, uid_str, name)
+    await driver_store.reattach_history(db, uid_str, profile_id)
     return profile_id
 
 

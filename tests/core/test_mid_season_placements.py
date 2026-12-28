@@ -394,10 +394,10 @@ async def test_confirming_a_season_no_longer_placing_confirms_nothing(db_path):
 
 
 async def test_cancelling_discards_the_uncommitted_placements_and_frees_their_seats(db_path):
-    from leaguebot.core.services.seasons.season_service import discard_uncommitted_placements_on
+    from leaguebot.core.stores import seat_store
 
     async with get_connection(db_path) as db:
-        assert await discard_uncommitted_placements_on(db, 1) == 1
+        assert await seat_store.discard_uncommitted(db, 1) == 1
         await db.commit()
 
     async with get_connection(db_path) as db:

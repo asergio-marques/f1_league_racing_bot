@@ -92,59 +92,6 @@ _HEADING_ROW = ("Table", "Written by", "What it writes")
 
 _CODE = re.compile(r"`([^`]+)`")
 
-SUB = "results/services/submission/"
-REV = "results/services/review/"
-AMD = "results/services/round_amendment/"
-PTS = "results/services/points/"
-
-#: Today's writes from a file the design does not name, by what is written, the file and the function: how
-#: many statements, and the issue that will move each into the one place its table is written. The list can
-#: only get shorter.
-KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("divisions", "core/services/rounds/division_edit_changes.py", "_rename_save.save"): (1, "#1162"),
-    ("divisions", "core/services/rounds/division_edit_changes.py", "_amend_save.save"): (1, "#1162"),
-    ("rounds", "core/services/rounds/round_amend_change.py", "_round_change.apply"): (3, "#1162"),
-    ("rounds", "core/services/rounds/setup_round_amend_change.py", "_save.save"): (1, "#1162"),
-    ("team_seats", "core/services/seasons/season_lifecycle_service.py", "_turn_down_on"): (1, "#1162"),
-    ("team_seats", "core/services/seasons/season_service.py", "discard_uncommitted_placements_on"): (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_lifecycle_service.py", "_turn_down_on"): (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_service.py", "discard_uncommitted_placements_on"):
-        (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_service.py", "commit_placements_on"): (1, "#1162"),
-    ("driver_profiles", "core/services/test_mode/test_mode_former_driver_change.py", "_save"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}result_submission_service.py", "close_submissions_on"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}result_submission_service.py", "replace_round_results_on"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}resubmission_changes.py", "resubmission_start_change.mark"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}channel_replacement.py", "channel_replacement_change.ask_review"):
-        (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "_reopening"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "close_stale_change.record_closed"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
-    ("round_submission_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_appeals"):
-        (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_end_changes.py", "amend_cancel_change.revert"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_end_changes.py", "amend_lapse_change.revert"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_turn_change.py", "turn_steps.end_amendment"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_reports"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_appeals"): (1, "#1162"),
-    ("round_amend_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
-    ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
-    ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
-    ("season_points_links", f"{PTS}points_config_service.py", "remove_config_on"): (1, "#1162"),
-    ("season_amendment_state", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
-    ("season_modification_entries", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
-    ("season_modification_fl", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
-}
-
-
-def writer_name(path: str, cls: str) -> str:
-    """How a design file names a writer: its file's name, and its class where it is one."""
-    stem = path.rsplit("/", 1)[-1].removesuffix(".py")
-    return f"`{stem}.{cls}`" if cls else f"`{stem}`"
-
-
 def _section(owner: str) -> list[tuple[str, ...]] | None:
     """The rows of *owner*'s "Who writes each table", its heading row and rule aside; None where the design
     file has no such section or its table is of another form."""
@@ -155,10 +102,10 @@ def _section(owner: str) -> list[tuple[str, ...]] | None:
     return rows[2:] if heading and rows and rows[0] == _HEADING_ROW else None
 
 
-def writers_named(owner: str) -> tuple[dict[str, set[tuple[str, str]]], list[str]]:
+def writers_named(owner: str) -> tuple[dict[str, set[str]], list[str]]:
     """What *owner*'s design file says of who writes each table: each table, or own column on a core table, as
-    ``table.column``, to its writers, ``(file, class)``; and a line for each thing it says that names nothing,
-    and each table of *owner*'s and own column it leaves out.
+    ``table.column``, to the files named; and a line for each thing it says that names nothing, and each table of
+    *owner*'s and own column it leaves out.
 
     A cell names what it holds in backticks; what stands in brackets after a writer, its functions, is for the
     reader. A row whose first cell is empty goes on with the table above it."""
@@ -172,18 +119,17 @@ def writers_named(owner: str) -> tuple[dict[str, set[tuple[str, str]]], list[str
     wanted = {table for table, its_owner in TABLE_OWNER.items() if its_owner == owner} | {
         f"{table}.{column}" for table, columns in OWN_COLUMNS.get(owner, {}).items() for column in columns
     }
-    named: dict[str, set[tuple[str, str]]] = {}
+    named: dict[str, set[str]] = {}
     faults: list[str] = []
     written: list[str] = []
     for row in rows:
         written = _CODE.findall(row[0]) or written
         writers = set()
         for name in _CODE.findall(re.sub(r"\([^()]*\)", "", row[1])):
-            stem, _dot, cls = name.partition(".")
-            if len(files.get(stem, [])) == 1:
-                writers.add((files[stem][0], cls))
+            if len(files.get(name, [])) == 1:
+                writers.add(files[name][0])
             else:
-                faults.append(f"{where} names `{name}`, which is {'no' if stem not in files else 'more than one'} file of {owner}")
+                faults.append(f"{where} names `{name}`, which is {'no' if name not in files else 'more than one'} file of {owner}")
         for what in written:
             named.setdefault(what, set()).update(writers)
     faults += [f"{where} says nothing of who writes `{what}`" for what in sorted(wanted - set(named))]

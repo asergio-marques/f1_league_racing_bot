@@ -23,7 +23,6 @@ one the next replacement deletes.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +56,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepView,
     drawn_notices_of,
 )
+from leaguebot.core.stores import division_store
 from leaguebot.core.services.modules.image_drawing import (
     CalendarPicture, ImageDrawing, picture_remedy,
 )
@@ -609,11 +609,8 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         new = result.result.get("new")
         if new:
-            await db.execute(
-                "UPDATE divisions SET calendar_message_ids = ?, calendar_message_channel_id = ? "
-                "WHERE id = ?",
-                (json.dumps(new), result.result.get("channel_id"),
-                 int(value_of(ctx, "division_id"))),
+            await division_store.record_calendar(
+                db, int(value_of(ctx, "division_id")), new, result.result.get("channel_id")
             )
 
     async def describe(ctx: StepContext) -> str:

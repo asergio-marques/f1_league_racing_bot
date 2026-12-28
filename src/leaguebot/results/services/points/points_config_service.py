@@ -17,6 +17,7 @@ from leaguebot.results.models.points_config import (
     PointsConfigStore,
     SessionType,
 )
+from leaguebot.results.stores import league_points_store, season_points_store
 from leaguebot.results.utils.points_ordering import ordering_comparison, ordering_violations
 
 log = logging.getLogger(__name__)
@@ -100,10 +101,7 @@ async def create_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
     first, so this is the write's own guard behind it.
     """
     try:
-        await db.execute(
-            "INSERT INTO points_config_store (config_name) VALUES (?)",
-            (config_name,),
-        )
+        await league_points_store.insert_config(db, config_name)
     except aiosqlite.IntegrityError:
         raise ConfigAlreadyExistsError(config_name)
     return Saved(
@@ -234,13 +232,10 @@ async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
         }
     detaching = await setup_seasons_linking_on(db, config_name)
     detached_from = [number for _, number in detaching]
-    await db.execute("DELETE FROM points_config_store WHERE id = ?", (config_id,))
+    await league_points_store.delete_config(db, config_id)
     if detaching:
-        marks = ", ".join("?" for _ in detaching)
-        await db.execute(
-            "DELETE FROM season_points_links "  # noqa: S608 -- marks are placeholders only
-            f"WHERE config_name = ? AND season_id IN ({marks})",
-            (config_name, *(season_id for season_id, _ in detaching)),
+        await season_points_store.detach_from(
+            db, [season_id for season_id, _ in detaching], config_name
         )
     return Saved(
         changed=True,
@@ -355,18 +350,9 @@ async def config_fastest_lap_on(
         held[name] == value for name, value in asked.items() if value is not None
     ):
         return Saved(changed=False)
-    new_points = fl_points if fl_points is not None else (old[0] if existing else 0)
+    new_points = fl_points if fl_points is not None else (existing["fl_points"] if existing else 0)
     new_limit = fl_position_limit if fl_position_limit is not None else old[1]
-    await db.execute(
-        """
-        INSERT INTO points_config_fl (config_id, session_type, fl_points, fl_position_limit)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(config_id, session_type)
-        DO UPDATE SET fl_points = excluded.fl_points,
-                      fl_position_limit = excluded.fl_position_limit
-        """,
-        (config_id, session_type.value, new_points, new_limit),
-    )
+    await league_points_store.set_fastest_lap(db, config_id, session_type, new_points, new_limit)
     return Saved(
         changed=True,
         audits=(AuditRecord(
@@ -526,19 +512,11 @@ async def _write_position(
     position: int,
     points: int,
 ) -> AuditRecord | None:
-    """Upsert one position's points; the audit entry for it where the points changed."""
+    """Set one position's points; the audit entry for it where the points changed."""
     old = await _position_points(db, config_id, session_type, position)
     if old == points:
         return None
-    await db.execute(
-        """
-        INSERT INTO points_config_entries (config_id, session_type, position, points)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(config_id, session_type, position)
-        DO UPDATE SET points = excluded.points
-        """,
-        (config_id, session_type.value, position, points),
-    )
+    await league_points_store.set_points(db, config_id, session_type, position, points)
     return AuditRecord(
         "POINTS_CONFIG_SESSION_SET",
         _position_value(config_name, session_type, position, old),
@@ -615,17 +593,7 @@ async def xml_import_config_on(
         held[session_type.value] = [fl_pts, fl_limit]
         if old_fl == (fl_pts, fl_limit):
             continue
-        await db.execute(
-            """
-            INSERT INTO points_config_fl (config_id, session_type, fl_points, fl_position_limit)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(config_id, session_type)
-            DO UPDATE SET
-                fl_points = excluded.fl_points,
-                fl_position_limit = excluded.fl_position_limit
-            """,
-            (config_id, session_type.value, fl_pts, fl_limit),
-        )
+        await league_points_store.set_fastest_lap(db, config_id, session_type, fl_pts, fl_limit)
         audits.append(AuditRecord(
             "POINTS_CONFIG_FL_SET",
             _fastest_lap_value(config_name, session_type, old_fl[0], old_fl[1]),

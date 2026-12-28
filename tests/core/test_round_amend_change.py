@@ -325,8 +325,8 @@ def _real_call(league: Any, monkeypatch: Any) -> None:
     """Attendance's own call poster, drawing no picture (the image module's check-in graphic
     gives none) and reading the division's check-in channel as it stands. The call's record —
     its message and the round's NO_RSVP rows — is written by the call's own job in its save
-    (#439, slice 6b, C28): the attendance service's writers on a handed connection (its `_on`
-    forms) are attendance's own, and its committing writers are left as the league's doubles."""
+    (#439, slice 6b, C28), through attendance's stores. The attendance service's forms on a handed
+    connection are attendance's own too, and the rest are left as the league's doubles."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     monkeypatch.setattr(
@@ -340,8 +340,7 @@ def _real_call(league: Any, monkeypatch: Any) -> None:
 
 
 def _attendance_as_it_is(league: Any, monkeypatch: Any) -> None:
-    """`_real_call`, the attendance service's committing writers made real as well, so that the
-    call's record is written whichever of them the code that posts it uses."""
+    """`_real_call`, everything else of the attendance service made real as well."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     _real_call(league, monkeypatch)
@@ -3314,16 +3313,19 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     brought forward to three days out, so its call is taken down and posted again. The call posted
     again is recorded by the job that posted it, its message the one standing in Pro's check-in
     channel and the round's attendance rows kept, and the job is done with its record in one save:
-    the attendance service's writers on a handed connection each write once, on the same save
+    attendance's stores each write once, on the same save
     (slice 6's A21, deferred until now)."""
+    from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
+
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
-    attendance = league.bot.attendance_service
     writers = {}
-    for name in ("insert_embed_message_on", "bulk_insert_attendance_rows_on"):
-        writers[name] = AsyncMock(wraps=getattr(attendance, name))
-        monkeypatch.setattr(attendance, name, writers[name])
+    for owner, name in (
+        (check_in_call_store, "record_call"), (attendance_record_store, "open_rows"),
+    ):
+        writers[name] = AsyncMock(wraps=getattr(owner, name))
+        monkeypatch.setattr(owner, name, writers[name])
     await _amended(league, scheduled_at=_at(league, days=3))
 
     await run_queue(league.bot)
@@ -3338,7 +3340,7 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     assert len(await league.rows(
         "SELECT * FROM driver_round_attendance WHERE round_id = ?", R3
     )) == 2
-    embed, rows = writers["insert_embed_message_on"], writers["bulk_insert_attendance_rows_on"]
+    embed, rows = writers["record_call"], writers["open_rows"]
     embed.assert_awaited_once()
     rows.assert_awaited_once()
     assert embed.await_args.args[0] is rows.await_args.args[0]

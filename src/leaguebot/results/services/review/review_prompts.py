@@ -16,6 +16,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
+from leaguebot.results.stores import verdict_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -187,30 +188,21 @@ async def _insert_appeal_records_on(
     for sp, pr in zip(staged_appeals, applied_pr):
         race_result_id = pr.get("race_result_id")
         qual_result_id = pr.get("qual_result_id")
-        cursor = await db.execute(
-            """
-            INSERT INTO appeal_records (
-                race_result_id, qual_result_id,
-                status, penalty_type, time_seconds,
-                description, justification, submitted_by, submitted_at,
-                announcement_channel_id
-            ) VALUES (?, ?, 'UPHELD', ?, ?, ?, ?, ?, ?, NULL)
-            """,
-            (
-                race_result_id,
-                qual_result_id,
-                sp.penalty_type,
-                sp.penalty_seconds,
-                sp.description,
-                sp.justification,
-                # An appeal read back from the round keeps its own author and time (#345).
-                sp.decided_by or str(actor_id),
-                sp.decided_at or now_str,
-            ),
+        # An appeal read back from the round keeps its own author and time (#345).
+        record_id = await verdict_store.record_appeal(
+            db,
+            race_result_id=race_result_id,
+            qual_result_id=qual_result_id,
+            penalty_type=sp.penalty_type,
+            time_seconds=sp.penalty_seconds,
+            description=sp.description,
+            justification=sp.justification,
+            submitted_by=sp.decided_by or str(actor_id),
+            submitted_at=sp.decided_at or now_str,
         )
         records.append(
             {
-                "id": cursor.lastrowid,
+                "id": record_id,
                 "race_result_id": race_result_id,
                 "qual_result_id": qual_result_id,
                 "driver_user_id": sp.driver_user_id,

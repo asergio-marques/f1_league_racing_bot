@@ -11,7 +11,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id, sole_row
+from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.core.models.cancellation import SCOPE_ROUND, CancellationNotices
 from leaguebot.core.models.division import Division, DivisionStatus
 from leaguebot.framework.models.refusal import Refused
@@ -33,9 +33,9 @@ from leaguebot.core.models.season import (
     SeasonStage,
     SeasonStatus,
     stages_leading_to,
-    status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
+from leaguebot.core.stores import division_store, round_store, season_store, seat_store, team_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -227,18 +227,11 @@ class SeasonService:
         return it: numbered one above the highest the league has committed, read on *db* itself,
         so that the number and the row are one save's. Commits nothing."""
         season_number = await self.previous_season_number_on(db) + 1
-        cursor = await db.execute(
-            "INSERT INTO seasons (start_date, status, season_number, game_edition, stage) "
-            "VALUES (?, 'SETUP', ?, ?, ?)",
-            (
-                start_date.isoformat(),
-                season_number,
-                game_edition,
-                SeasonStage.CONFIGURATION.value,
-            ),
+        season_id = await season_store.insert_season(
+            db, start_date=start_date, season_number=season_number, game_edition=game_edition
         )
         return Season(
-            id=inserted_id(cursor),
+            id=season_id,
             start_date=start_date,
             status=SeasonStatus.SETUP,
             season_number=season_number,
@@ -257,12 +250,11 @@ class SeasonService:
         season = await cursor.fetchone()
         if season is None:
             raise LookupError("no season is being set up")
-        cursor = await db.execute(
-            "INSERT INTO divisions (season_id, name, mention_role_id, tier) VALUES (?, ?, ?, ?)",
-            (season["id"], name, role_id, tier),
+        division_id = await division_store.insert_division(
+            db, season["id"], name=name, role_id=role_id, tier=tier
         )
         return Division(
-            id=inserted_id(cursor),
+            id=division_id,
             season_id=season["id"],
             name=name,
             mention_role_id=role_id,
@@ -459,29 +451,19 @@ class SeasonService:
         await season_deleted.call(db, season_id)
 
         if round_ids:
-            ph = ",".join("?" * len(round_ids))
-            await db.execute(f"DELETE FROM sessions WHERE round_id IN ({ph})", round_ids)
+            await round_store.delete_sessions(db, round_ids)
 
         # ── Driver/team children ────────────────────────────────────────
         if division_ids:
-            ph = ",".join("?" * len(division_ids))
-
-            await db.execute(f"DELETE FROM driver_season_assignments WHERE division_id IN ({ph})", division_ids)
-
+            await seat_store.delete_division_placements(db, division_ids)
             # team_seats → team_instances → divisions
-            cursor = await db.execute(
-                f"SELECT id FROM team_instances WHERE division_id IN ({ph})", division_ids
-            )
-            team_instance_ids = [r[0] for r in await cursor.fetchall()]
-            if team_instance_ids:
-                tiph = ",".join("?" * len(team_instance_ids))
-                await db.execute(f"DELETE FROM team_seats WHERE team_instance_id IN ({tiph})", team_instance_ids)
-            await db.execute(f"DELETE FROM team_instances WHERE division_id IN ({ph})", division_ids)
-            await db.execute(f"DELETE FROM rounds WHERE division_id IN ({ph})", division_ids)
+            await seat_store.delete_division_seats(db, division_ids)
+            await team_store.delete_divisions(db, division_ids)
+            await round_store.delete_divisions(db, division_ids)
 
-        await db.execute("DELETE FROM season_review_prompts WHERE season_id = ?", (season_id,))
-        await db.execute("DELETE FROM divisions WHERE season_id = ?", (season_id,))
-        await db.execute("DELETE FROM seasons WHERE id = ?", (season_id,))
+        await season_store.delete_season_questions(db, season_id)
+        await division_store.delete_season(db, season_id)
+        await season_store.delete_season(db, season_id)
 
     # ------------------------------------------------------------------
     # Division
@@ -631,22 +613,15 @@ class SeasonService:
         await divisions_deleted.call(db, [division_id])
 
         if round_ids:
-            ph = ",".join("?" * len(round_ids))
-            await db.execute(f"DELETE FROM sessions WHERE round_id IN ({ph})", round_ids)
-            await db.execute("DELETE FROM rounds WHERE division_id = ?", (division_id,))
+            await round_store.delete_sessions(db, round_ids)
+            await round_store.delete_divisions(db, [division_id])
 
         # team_seats → team_instances: no cascade, must be deleted manually
-        await db.execute(
-            "DELETE FROM team_seats WHERE team_instance_id IN "
-            "(SELECT id FROM team_instances WHERE division_id = ?)",
-            (division_id,),
-        )
-        await db.execute("DELETE FROM team_instances WHERE division_id = ?", (division_id,))
+        await seat_store.delete_division_seats(db, [division_id])
+        await team_store.delete_divisions(db, [division_id])
         # driver_season_assignments.division_id has no cascade
-        await db.execute(
-            "DELETE FROM driver_season_assignments WHERE division_id = ?", (division_id,)
-        )
-        await db.execute("DELETE FROM divisions WHERE id = ?", (division_id,))
+        await seat_store.delete_division_placements(db, [division_id])
+        await division_store.delete_division(db, division_id)
 
     async def division_holds_a_placed_driver(self, division_id: int) -> bool:
         """Whether a driver is placed in *division_id*: whether a placement points at a seat of
@@ -682,16 +657,9 @@ class SeasonService:
         source_rounds = await self.get_division_rounds_on(db, source_id)
         division = await self.add_division_on(db, name=name, role_id=role_id, tier=tier)
         for rnd in source_rounds:
-            await db.execute(
-                "INSERT INTO rounds (division_id, round_number, format, track_name, scheduled_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (
-                    division.id,
-                    rnd.round_number,
-                    rnd.format.value,
-                    rnd.track_name,
-                    stored_scheduled_at(rnd.scheduled_at + offset),
-                ),
+            await round_store.insert_round(
+                db, division.id, number=rnd.round_number, fmt=rnd.format,
+                track_name=rnd.track_name, scheduled_at=rnd.scheduled_at + offset,
             )
         await renumber_rounds_on(db, division.id)
         return division
@@ -735,12 +703,9 @@ class SeasonService:
         """Insert a round into *division_id* on *db*, a connection the caller holds, and return
         its id. Commits nothing, and leaves the division's numbering to `renumber_rounds_on`:
         the round is numbered 0 until the caller renumbers."""
-        cursor = await db.execute(
-            "INSERT INTO rounds (division_id, round_number, format, track_name, scheduled_at) "
-            "VALUES (?, 0, ?, ?, ?)",
-            (division_id, fmt.value, track_name, stored_scheduled_at(scheduled_at)),
+        return await round_store.insert_round(
+            db, division_id, fmt=fmt, track_name=track_name, scheduled_at=scheduled_at
         )
-        return inserted_id(cursor)
 
     @staticmethod
     async def delete_round_on(
@@ -764,8 +729,8 @@ class SeasonService:
         division_id: int = row[0]
 
         await rounds_deleted.call(db, [round_id])
-        await db.execute("DELETE FROM sessions WHERE round_id = ?", (round_id,))
-        await db.execute("DELETE FROM rounds WHERE id = ?", (round_id,))
+        await round_store.delete_sessions(db, [round_id])
+        await round_store.delete_rounds(db, [round_id])
         await renumber_rounds_on(db, division_id)
 
     # ------------------------------------------------------------------
@@ -825,10 +790,7 @@ async def renumber_rounds_on(db: aiosqlite.Connection, division_id: int) -> None
     )
     rows = await cursor.fetchall()
     for i, row in enumerate(rows, start=1):
-        await db.execute(
-            "UPDATE rounds SET round_number = ? WHERE id = ?",
-            (i, row[0]),
-        )
+        await round_store.set_number(db, row[0], i)
 
 
 async def create_sessions_for_round_on(
@@ -848,13 +810,10 @@ async def create_sessions_for_round_on(
     """
     session_types: list[SessionType] = SESSIONS_BY_FORMAT.get(fmt, [])
     sessions: list[Session] = []
-    await db.execute("DELETE FROM sessions WHERE round_id = ?", (round_id,))
+    await round_store.delete_sessions(db, [round_id])
     for st in session_types:
-        cursor = await db.execute(
-            "INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
-            (round_id, st.value),
-        )
-        sessions.append(Session(id=inserted_id(cursor), round_id=round_id, session_type=st))
+        session_id = await round_store.insert_session(db, round_id, st)
+        sessions.append(Session(id=session_id, round_id=round_id, session_type=st))
     return sessions
 
 
@@ -865,12 +824,7 @@ async def commit_placements_on(db: aiosqlite.Connection, season_id: int) -> int:
     holds the save. A committed placement is part of the championship: it holds its roles, stands in
     its lineup, is called to check-in and scored in results and standings.
     """
-    cursor = await db.execute(
-        "UPDATE driver_season_assignments SET committed = 1 "
-        "WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
-    return cursor.rowcount
+    return await seat_store.commit_placements(db, season_id)
 
 
 async def transition_to_active_on(db: aiosqlite.Connection, season_id: int) -> bool:
@@ -885,16 +839,9 @@ async def transition_to_active_on(db: aiosqlite.Connection, season_id: int) -> b
     division is left alone: a division called off during setup does not start racing because the
     season did.
     """
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ? WHERE id = ? AND status = 'SETUP' AND stage = 'PLACEMENTS'",
-        (SeasonStatus.ACTIVE.value, season_id),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.activate(db, season_id):
         return False
-    await db.execute(
-        "UPDATE divisions SET status = 'ACTIVE' WHERE season_id = ? AND status = 'SETUP'",
-        (season_id,),
-    )
+    await division_store.activate_season(db, season_id)
     return True
 
 
@@ -915,23 +862,15 @@ async def set_round_status_on(
     two closers of core's that make a round FINAL hand the rounds to the hook a round made final
     calls (`rounds_made_final`), in the same save.
 
-    The write is guarded, as every write of a round's status here is, so that a stale caller cannot
-    drag a round backwards. With *only_from* the round must stand in one of those states
+    The write is guarded, as every write of a round's status here is but those made on rounds just
+    read on *db*, so that a stale caller cannot drag a round backwards. With *only_from* the round must stand in one of those states
     (``ROUND_CANCELLABLE`` for a review opening, which a resubmission must not drag back from
     appeals); without it the round must not be terminal, since a settled round is never reopened. A
     round that fails the guard is left as it is and ``False`` is returned.
     """
     if only_from is None:
-        guard = f"status NOT IN ({_TERMINAL_SQL})"
-        params: tuple = (status.value, round_id)
-    else:
-        allowed = sorted(only_from)
-        guard = f"status IN ({', '.join('?' for _ in allowed)})"
-        params = (status.value, round_id, *allowed)
-    cursor = await db.execute(
-        f"UPDATE rounds SET status = ? WHERE id = ? AND {guard}", params
-    )
-    return cursor.rowcount > 0
+        only_from = [each.value for each in RoundStatus if each.value not in ROUND_TERMINAL]
+    return await round_store.set_status(db, round_id, status, only_from=list(only_from))
 
 
 async def cancel_round_on(
@@ -973,11 +912,9 @@ async def cancel_round_on(
     previous: str = row["status"]
     division_id: int = row["division_id"]
 
-    cursor = await db.execute(
-        f"UPDATE rounds SET status = 'CANCELLED' WHERE id = ? AND status IN ({_CANCELLABLE_SQL})",
-        (round_id,),
-    )
-    if cursor.rowcount == 0:
+    if not await round_store.set_status(
+        db, round_id, RoundStatus.CANCELLED, only_from=ROUND_CANCELLABLE
+    ):
         return None
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
@@ -1014,7 +951,7 @@ async def end_round_not_held_on(
     completed. It is not a round called off: ``rounds.not_held`` is set, and is the one thing that
     tells the two apart, for the check-in call and the forecasts of such a round come down a day
     after its start as any raced round's do, where a round called off keeps them (attendance and
-    weather read the column; this is the only writer of it).
+    weather read the column, which `round_store.end_not_held` alone writes).
 
     Only a round awaiting its results (a first submission) or its report verdicts (a
     resubmission) is moved; the write is guarded on that status, so a round that moved on since
@@ -1039,12 +976,7 @@ async def end_round_not_held_on(
         return None
     previous: str = row["status"]
     division_id: int = row["division_id"]
-    cursor = await db.execute(
-        "UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ? "
-        "AND status IN ('AWAITING_RESULTS', 'AWAITING_REPORT_VERDICTS')",
-        (round_id,),
-    )
-    if cursor.rowcount == 0:
+    if not await round_store.end_not_held(db, round_id):
         return None
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
@@ -1108,18 +1040,13 @@ async def cancel_division_on(
     unraced = [(r["id"], r["status"]) for r in await cursor.fetchall()]
 
     for round_id, round_status in unraced:
-        await db.execute(
-            "UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", (round_id,)
-        )
+        await round_store.set_status(db, round_id, RoundStatus.CANCELLED, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=round_status, new_value="CANCELLED", now=now, division_id=division_id,
         )
 
-    await db.execute(
-        "UPDATE divisions SET status = 'CANCELLED' WHERE id = ?",
-        (division_id,),
-    )
+    await division_store.cancel(db, division_id)
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="division.status",
         old_value=previous, new_value="CANCELLED", now=now, division_id=division_id,
@@ -1164,12 +1091,7 @@ async def refresh_division_status_on(db: aiosqlite.Connection, division_id: int)
     if row is None or row[0] != 0:
         return False
 
-    cursor = await db.execute(
-        "UPDATE divisions SET status = 'FINISHED' WHERE id = ? AND status = 'ACTIVE'",
-        (division_id,),
-    )
-    moved = cursor.rowcount > 0
-    if not moved:
+    if not await division_store.finish(db, division_id):
         return False
     cursor = await db.execute("SELECT season_id FROM divisions WHERE id = ?", (division_id,))
     season_row = await cursor.fetchone()
@@ -1238,10 +1160,7 @@ async def end_rounds_awaiting_results_on(
     rows = [dict(r) for r in await cursor.fetchall()]
 
     for row in rows:
-        await db.execute(
-            "UPDATE rounds SET status = ? WHERE id = ?",
-            (RoundStatus.FINAL.value, row["id"]),
-        )
+        await round_store.set_status(db, row["id"], RoundStatus.FINAL, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=row["status"], new_value=RoundStatus.FINAL.value, now=now,
@@ -1822,13 +1741,9 @@ async def _end_season_on(
     rather than give a result a caller may ignore, so that the save holding the season's history
     and driver pass is undone whole and never stands without the season's end.
     """
-    stages = sorted(stage.value for stage in stages_leading_to(target))
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ?, stage = ? "
-        f"WHERE id = ? AND stage IN ({','.join('?' for _ in stages)})",
-        (status_of_stage(target).value, target.value, season_id, *stages),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.move_stage(
+        db, season_id, target, only_from=stages_leading_to(target)
+    ):
         raise InvalidStageTransition(
             f"season {season_id} does not stand where it can move to {target.value}"
         )
@@ -1981,10 +1896,7 @@ async def close_raced_rounds_on(
     rows = [dict(r) for r in await cursor.fetchall()]
 
     for row in rows:
-        await db.execute(
-            "UPDATE rounds SET status = ? WHERE id = ?",
-            (RoundStatus.FINAL.value, row["id"]),
-        )
+        await round_store.set_status(db, row["id"], RoundStatus.FINAL, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=row["status"], new_value=RoundStatus.FINAL.value, now=now,
@@ -1993,22 +1905,3 @@ async def close_raced_rounds_on(
     if rows:
         await rounds_made_final.call(db, [row["id"] for row in rows])
     return [row["id"] for row in rows]
-
-
-async def discard_uncommitted_placements_on(db: aiosqlite.Connection, season_id: int) -> int:
-    """Delete every placement of *season_id* not yet committed, freeing its seat, on *db*.
-
-    Cancelling a season discards them: the drivers placed stood outside the championship and earn no
-    history of it. Committing nothing. Gives how many were discarded.
-    """
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = NULL WHERE id IN ("
-        "  SELECT team_seat_id FROM driver_season_assignments "
-        "  WHERE season_id = ? AND committed = 0 AND team_seat_id IS NOT NULL)",
-        (season_id,),
-    )
-    cursor = await db.execute(
-        "DELETE FROM driver_season_assignments WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
-    return cursor.rowcount

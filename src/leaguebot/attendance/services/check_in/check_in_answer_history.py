@@ -1,7 +1,7 @@
 """How each driver answered a round's check-in, and when: what a manager looks a round up by (#725).
 
 Every press of a check-in call's buttons is kept in `check_in_answers` (attendance's own table,
-written by `AttendanceService`): its answer, the moment it was pressed, and, where the press was
+written by `attendance_record_store`): its answer, the moment it was pressed, and, where the press was
 refused, the reason and the lock moment it was judged against (listed only for a press the lock
 barred). `answer_history` reads them on its
 own connection and writes nothing, so looking a round up leaves no record, as a view

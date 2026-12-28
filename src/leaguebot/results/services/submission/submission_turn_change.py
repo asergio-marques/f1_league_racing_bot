@@ -61,7 +61,6 @@ typed before the cancellation is answered, and nothing saved, when its turn come
 from __future__ import annotations
 
 import dataclasses
-import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -109,6 +108,7 @@ from leaguebot.results.services.submission.submission_steps import (
     post_step,
     take_down_choice_step,
 )
+from leaguebot.results.stores import submission_store
 from leaguebot.results.utils import mistake_list, results_formatter
 from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 
@@ -240,7 +240,7 @@ async def _take_down_other_pickers(
     asked, each a job of this lane."""
     pressed = payload.get("choice_message_id")
     if pressed is not None:
-        await db.execute("DELETE FROM config_choices WHERE message_id = ?", (int(pressed),))
+        await submission_store.drop_choice(db, int(pressed))
     others = await (
         await db.execute(
             "SELECT message_id, channel_id FROM config_choices "
@@ -728,15 +728,9 @@ def turn_steps(
             # it. A second press of one picker never gets here, the view refusing it, and a press on
             # another picker of the session is refused by the change's check.
             return StepResult(result={"saved": False})
-        await db.execute(
-            "INSERT OR REPLACE INTO resubmission_drafts "
-            "(round_id, session_type, status, rows_json, config_name, submitted_by) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                round_id, session.value, str(payload["status"]),
-                json.dumps({"rows": payload["rows"], "fl_override": payload["fl_override"]}),
-                payload["config_name"], int(payload["submitted_by"]),
-            ),
+        await submission_store.save_draft(
+            db, round_id, session, str(payload["status"]), payload["rows"], payload["fl_override"],
+            payload["config_name"], int(payload["submitted_by"]),
         )
         lines = tuple(
             line for line in (payload.get("accepted_line"), payload.get("choice_line")) if line
@@ -816,17 +810,10 @@ def turn_steps(
         """Save the picker with its post, so that entering its session, or the end of the
         resubmission it stands in, can take it down."""
         payload = ctx.step_payload
-        await db.execute(
-            "INSERT OR REPLACE INTO config_choices "
-            "(message_id, channel_id, round_id, session_type, resubmission, resubmission_change) "
-            "VALUES (?, ?, ?, ?, ?, "
-            "(SELECT resubmission_change FROM round_submission_channels "
-            "WHERE round_id = ? AND ?))",
-            (
-                int(result.result["message_id"]), int(payload["channel_id"]),
-                int(payload["settle"]["round_id"]), str(payload["settle"]["session_type"]),
-                int(resubmission), int(payload["settle"]["round_id"]), int(resubmission),
-            ),
+        await submission_store.record_choice(
+            db, int(result.result["message_id"]), int(payload["channel_id"]),
+            int(payload["settle"]["round_id"]), str(payload["settle"]["session_type"]),
+            resubmission=bool(resubmission),
         )
 
     async def choice_view(ctx: StepContext) -> discord.ui.View:

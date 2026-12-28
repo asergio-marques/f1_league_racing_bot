@@ -66,8 +66,8 @@ name alone, which two members can share.
 signup and weather keep theirs; `core.md`, "The modules' own columns on core's tables", says how
 core keeps off it. One function reads it, `signup_module_service.signup_enabled_on`, the switch
 reader signup registers with `ModuleService` (`register_switch`) and the one read
-`READS_OF_OWN_COLUMNS` allows. It is written by the switch-on (`module_switch_settings`) and the
-switch-off (`signup_off_change`), and nothing else.
+`READS_OF_OWN_COLUMNS` allows. `signup_settings_store.set_module_enabled` writes it, for the switch-on
+(`module_switch_settings`) and the switch-off (`signup_off_change`), and nothing else.
 
 The league's base role and driver role are core's (`server_configs.base_role_id`,
 `driver_role_id`), read by signup through core's configuration service and never written by it.
@@ -80,7 +80,7 @@ profile. The signup that stands for a driver is chosen across every account core
 (`driver_signup_on`, through core's `accounts_of_profile`), in `SIGNUP_PRECEDENCE_SQL`'s order, as
 the specification has it [SGN-DAT-011, SGN-DAT-015]. The review, a correction and an approval act instead on
 the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_on`,
-`set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
+`signup_record_store.set_lap_total`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
 approval also makes the signup's nationality the driver's, the one writer of that copy outside core
 (`core.md`, "The driver profile and its accounts"); the specification says what
 that approval does with the answer [SGN-REV-019, SGN-REV-020].
@@ -123,9 +123,9 @@ by name and read as the driver having moved on). **The wizard's state is signup'
 | any, once the signup has ended | `UNENGAGED`, the row kept while its channel is held, `held_until` the end of the hold |
 
 The wizard is `UNENGAGED` while it waits on a manager, so a restart's sweep never expires a signup
-in review (`end_wizard_on`'s docstring), and the driver's status, not the wizard, is what tells a
+in review (`signup_wizard_store.end_wizard`'s docstring), and the driver's status, not the wizard, is what tells a
 driver awaiting a correction choice (`recover_correction_timeouts`' docstring). A row's next save as
-a wizard clears `held_until` (`save_wizard_row_on`), so a signup that begins again is no longer held.
+a wizard clears `held_until` (`save_wizard`), so a signup that begins again is no longer held.
 A row that names a channel is deleted only with that channel, a pack excepted: by the record of
 the job that deletes the channel (`channel_delete_change`, `member_left_change`,
 `DELETE_REPLACED_CHANNEL`), so the row names a channel only while the channel may stand. Two
@@ -185,31 +185,24 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
 code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `signup_module_config` | `module_switch_settings` | a bare row, inserted only where none stands |
-| | `channel_setting` | the channel; the Sign Up button's id, and every part's, where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
-| | `signup_module_service.SignupModuleService` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
-| | `signup_module_service.SignupModuleService` (`switch_off_on`) | the window's state cleared by the switch-off, the row and its channel kept |
-| | `signup_module_service` (`bot_packed_on`, `clear_signup_channel_on`) | the ids of Discord objects cleared by a pack; the kept channel another setting took, cleared at a switch-on |
-| `signup_module_settings` | `signup_settings` | the two settings |
-| `signup_availability_slots` | `signup_settings` | a slot added or removed |
-| `signup_windows` | `signup_module_service.SignupModuleService` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included |
-| | `signup_module_service` (`season_deleted_on`) | a season's windows deleted |
-| `signup_wizard_records` | `signup_module_service.SignupModuleService` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
-| | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
-| | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`) | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |
-| `signup_records` | `signup_module_service.SignupModuleService` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum |
-| | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
-| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `_keep_slots_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
-| `server_configs.signup_module_enabled` | `module_switch_settings` | raised at the switch-on |
-| | `signup_module_service.SignupModuleService` (`switch_off_on`) | lowered at the switch-off |
+| `signup_module_config` | `signup_window_store` | a bare row, inserted only where none stands; the channel, set, or cleared at a switch-on where another setting took it; the window opened, its close time, and its state cleared as it closes, by a close or by the switch-off alike (`close_window`); where the information message and the closed notice stand, the switch-off leaving the notice's; every Discord id cleared by a pack |
+| `signup_module_settings` | `signup_settings_store` | the two settings |
+| `signup_availability_slots` | `signup_settings_store` | a slot added or removed |
+| `signup_windows` | `signup_window_store` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included; a season's windows deleted |
+| `signup_wizard_records` | `signup_wizard_store` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard`), `review_panel_message_id` (written by `post_panel` in its job's own save); `held_until`, in the record of the job that arms the deletion; the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |
+| `signup_records` | `signup_record_store` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum; the approval withdrawn as the driver is turned down; a season's records deleted |
+| `season_signup_config` | `signup_settings_store` | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
+| `server_configs.signup_module_enabled` | `signup_settings_store` | raised at the switch-on, lowered at the switch-off |
 
-Most writers are `SignupModuleService`'s `*_on` methods [ARC-DAT-005], called by the topic file
-whose change saves; a setting writes its own row in its `Setting`'s save. Every time a writer stores
+A store is called by the topic file whose change saves, on the connection it was handed
+[ARC-DAT-005]. Where a write needs something read or decided first (the season a window or a signup
+belongs to, which signup an approval marks), `SignupModuleService`'s `*_on` methods and signup's
+subscribers do that and then call the store. Every moment a store records
 is handed in, from the queue's clock (`now=lambda: bot.change_queue.now()` in `wiring.py`)
 [ARC-TIM-028, ARC-TIM-029].
 
@@ -343,7 +336,7 @@ below).
 ## How the code is laid out
 
 Answers to `architecture.md`, "How the code is laid out". Signup's code sits in `signup/cogs/`,
-`signup/services/` and `signup/models/`, beside `signup/wiring.py`.
+`signup/services/`, `signup/stores/` and `signup/models/`, beside `signup/wiring.py`.
 
 ### Services, by topic
 
@@ -351,7 +344,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 
 | Topic | Files | Holds |
 |---|---|---|
-| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
+| The service | `signup_module_service` | `SignupModuleService`, the reads of the module's tables and what a write needs decided first, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
 | Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the four `/signup` settings that are not the channel or the close time, `open_to_change`, the refusal the two toggles share with the channel, and `slots_open_to_change`, the two slot commands'; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
@@ -363,7 +356,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | Seams with core | `signup_prerequisites`, `held_channel_moves`, `channel_uses`, `fingerprint_areas` | what a season's confirmation and configuration lack; the held channel's move to a new account; the channels signup holds; signup's area of a season's fingerprint |
 
 **Two service classes, the rest functions.** `SignupModuleService` carries the database path and the
-reads and writes of the module's own rows; `WizardService` carries the signup service, for finding a
+reads of the module's own rows; `WizardService` carries the signup service, for finding a
 wizard by its channel; the channel's making and the wizard's words are static methods of it, which
 use nothing it carries. `LeagueBot` holds the two as `signup_module_service` and `wizard_service`.
 Every change type is a factory the builder calls with what it needs, the services mostly handed as
@@ -376,6 +369,17 @@ registered apart: `PickTeammateView` extends it, carrying its two buttons under 
 registration serves both forms (its docstring). The availability view is registered with no slots:
 a pick carries the ids of what was ticked, so one registration answers any league's menu posted
 before a restart (`PickAvailabilityView`'s docstring).
+
+### Stores
+
+`signup/stores/` holds every write to signup's tables, one file to a group of them:
+
+| Store | Looks after |
+|---|---|
+| `signup_window_store` | the signup channel, the window's state and its messages, and the record of each window |
+| `signup_settings_store` | the module's switch, the question settings and time slots, and the copy a season keeps of them |
+| `signup_record_store` | the signups drivers submitted |
+| `signup_wizard_store` | the wizard's rows, and which posts in a signup channel may still be pressed |
 
 ### The cogs
 
@@ -779,7 +783,7 @@ tell a press apart, not to take buttons down: a fresh panel still reads the chan
 (`post_panel`), because earlier panels and earlier correction choices whose buttons stayed through a
 refusal by Discord keep no id. The latest choices' id is kept for the same purpose, to tell a press
 apart and not to find buttons. Each id belongs to the channel it was posted in: a signup that takes
-the row over in a new channel (`save_wizard_row_on`) clears it, the choices' time with theirs. For
+the row over in a new channel (`signup_wizard_store.save_wizard`) clears it, the choices' time with theirs. For
 the panel, the pressed message's channel is also compared with the row's `signup_channel_id`, as a
 second ground, so that a panel in the old channel is told apart while the new panel is not yet
 recorded. The two grounds are judged apart and each stands only where both its sides are known: the

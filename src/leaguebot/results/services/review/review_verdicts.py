@@ -107,6 +107,7 @@ from leaguebot.results.services.publishing.results_post_service import amend_aga
 from leaguebot.results.services.review.review_posting import (
     _AMEND, _channel, _deletes, _league_guild,
 )
+from leaguebot.results.stores import submission_store, verdict_store
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -185,17 +186,16 @@ def verdict_steps(
         return run
 
     async def record_heading(db: Any, ctx: StepContext, result: StepResult) -> None:
-        await vas._record_banner_on(
+        await verdict_store.record_banner(
             db, int(ctx.step_payload["round_id"]), result.result["channel_id"],
-            int(result.result["message_id"]), now=now(),
+            int(result.result["message_id"]), now(),
         )
 
     async def record_verdict(db: Any, ctx: StepContext, result: StepResult) -> None:
         payload = ctx.step_payload
-        first, *rest = [int(each) for each in result.result["new"]]
-        await vas._record_announcement_on(
+        await verdict_store.record_announcement(
             db, payload["table"], int(payload["record"]["id"]),
-            first, result.result["channel_id"], later_ids=rest,
+            [int(each) for each in result.result["new"]], result.result["channel_id"],
         )
 
     async def record_lineup(db: Any, ctx: StepContext, result: StepResult) -> None:
@@ -217,7 +217,7 @@ def verdict_steps(
             return
         banners = await vas._banners_of_on(db, round_id)
         if banners:
-            await vas._mark_banner_over_sanction_on(db, banners[-1][1])
+            await verdict_store.mark_banner_over_sanction(db, banners[-1][1])
 
     async def record_sheet(db: Any, ctx: StepContext, result: StepResult) -> None:
         await attendance.record_sheet_on(
@@ -582,13 +582,9 @@ def appeals_prompt_step(
     async def record(db: Any, ctx: StepContext, result: StepResult) -> None:
         if result.result.get("channel_deleted"):
             return
-        await db.execute(
-            "UPDATE round_submission_channels SET appeals_prompt_message_id = ?, "
-            "appeals_prompt_message_ids = ? WHERE round_id = ?",
-            (
-                int(result.result["message_id"]), ids_as_text(parts_of(result.result)),
-                int(ctx.step_payload["round_id"]),
-            ),
+        await submission_store.record_appeals_prompt(
+            db, int(ctx.step_payload["round_id"]), int(result.result["message_id"]),
+            ids_as_text(parts_of(result.result)),
         )
 
     return Step(

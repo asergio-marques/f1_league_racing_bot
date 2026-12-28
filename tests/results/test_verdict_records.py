@@ -1,8 +1,8 @@
 """The one join every reader of a round's verdicts goes through (#345).
 
 A verdict record stores neither its driver nor its session, only a reference to the driver's row
-in whichever result table its session writes to. `select_verdicts` and `delete_verdicts` hold
-that join once, for the seven readers that each wrote it out before. What they must get right is
+in whichever result table its session writes to. `select_verdicts` and `verdict_store`'s
+`delete_verdicts` hold that join, for the seven readers that each wrote it out before. What they must get right is
 the scope: a round, a round narrowed to some sessions, or one session — and both result tables
 either way, since a qualifying verdict points at a qualifying row.
 """
@@ -14,7 +14,8 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
-from leaguebot.results.services.review.verdict_records import delete_verdicts, select_verdicts
+from leaguebot.results.services.review.verdict_records import select_verdicts
+from leaguebot.results.stores import verdict_store
 from tests.support.teams import seed_team_instances
 
 ROUND_ID = 21
@@ -122,11 +123,13 @@ async def test_a_condition_of_the_callers_own_narrows_it_further(tmp_path):
     assert [row["anchor"] for row in rows] == ["5001"]
 
 
-async def test_only_a_verdict_table_is_read(tmp_path):
+async def test_only_a_verdict_table_is_read_or_written(tmp_path):
     db_path, _ = await _db(tmp_path)
     async with get_connection(db_path) as db:
         with pytest.raises(ValueError):
             await select_verdicts(db, "driver_profiles", "*", round_id=ROUND_ID)
+        with pytest.raises(ValueError, match="not a verdict table"):
+            await verdict_store.put_back(db, "driver_profiles", {"id": 1})
 
 
 async def test_a_query_with_no_scope_is_refused(tmp_path):
@@ -134,13 +137,13 @@ async def test_a_query_with_no_scope_is_refused(tmp_path):
     db_path, _ = await _db(tmp_path)
     async with get_connection(db_path) as db:
         with pytest.raises(ValueError):
-            await delete_verdicts(db)
+            await verdict_store.delete_verdicts(db)
 
 
 async def test_deleting_a_rounds_sessions_leaves_the_rest(tmp_path):
     db_path, _ = await _db(tmp_path)
     async with get_connection(db_path) as db:
-        await delete_verdicts(db, round_id=ROUND_ID, session_types=[SessionType.FEATURE_RACE])
+        await verdict_store.delete_verdicts(db, round_id=ROUND_ID, session_types=[SessionType.FEATURE_RACE])
         await db.commit()
 
     for table in ("penalty_records", "appeal_records"):
@@ -151,7 +154,7 @@ async def test_deleting_a_rounds_sessions_leaves_the_rest(tmp_path):
 async def test_deleting_one_session_leaves_the_rest(tmp_path):
     db_path, sessions = await _db(tmp_path)
     async with get_connection(db_path) as db:
-        await delete_verdicts(db, session_result_id=sessions["quali"])
+        await verdict_store.delete_verdicts(db, session_result_id=sessions["quali"])
         await db.commit()
 
     assert await _drivers(db_path, "appeal_records", round_id=ROUND_ID) == [(101, "FEATURE_RACE")]

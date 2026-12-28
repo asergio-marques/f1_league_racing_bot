@@ -60,6 +60,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.signup.stores import signup_wizard_store
 from leaguebot.signup.services.driver_naming import fake_name_of, mention_or_name, named_in_progress
 from leaguebot.signup.services.signup_posting import (
     delete_standing_parts,
@@ -271,17 +272,6 @@ async def wizard_channel(db_path: str, user_id: str) -> int | None:
     return None if row is None or row["signup_channel_id"] is None else int(row["signup_channel_id"])
 
 
-async def hold_until_on(db: aiosqlite.Connection, user_id: str, until: datetime) -> None:
-    """Record on the connection handed, committing nothing, that the hold on *user_id*'s signup
-    channel runs out at *until* (``held_until`` of their wizard's row). The channel's deletion is
-    due from then and not before, whether its timer survived a restart or not; the row's next
-    save as a wizard clears it."""
-    await db.execute(
-        "UPDATE signup_wizard_records SET held_until = ? WHERE discord_user_id = ?",
-        (until.isoformat(), user_id),
-    )
-
-
 def season_end_driver_steps(
     *,
     now: Callable[[], datetime],
@@ -428,7 +418,7 @@ def closing_steps(
         deletion is due from then whatever becomes of the timer."""
         until = (result.result or {}).get("held_until")
         if until is not None:
-            await hold_until_on(db, str(ctx.step_payload["user_id"]), datetime.fromisoformat(until))
+            await signup_wizard_store.hold_until(db, str(ctx.step_payload["user_id"]), datetime.fromisoformat(until))
 
     async def describe_notice(ctx: StepContext) -> str:
         who = await mention_or_name(ctx.db_path, ctx.step_payload["user_id"])
@@ -474,19 +464,16 @@ def driver_returned_jobs(driver: Mapping[str, Any], *, notice: str) -> tuple[Pla
 
 
 async def drivers_returned_on(
-    signup_module_service: Callable[[], "SignupModuleService"],
-    db: aiosqlite.Connection,
-    drivers: Sequence[Mapping[str, Any]],
+    db: aiosqlite.Connection, drivers: Sequence[Mapping[str, Any]]
 ) -> None:
     """Mark over the signup wizard of each of *drivers* a season's end returns to Not Signed Up
     whose signup was in progress or in review, on the save's connection, committing nothing, so
     that a restart finds no wizard still engaged for a signup that has ended and tells nobody it
     expired. *drivers* are mappings of ``user_id`` and ``state``. Subscribed to core's
-    `drivers_returned`; *signup_module_service* is a getter, so that it is the service the bot
-    holds when the save runs."""
+    `drivers_returned`."""
     for driver in drivers:
         if driver["state"] in _SIGNUP_IN_PROGRESS:
-            await signup_module_service().end_wizard_on(db, str(driver["user_id"]))
+            await signup_wizard_store.end_wizard(db, str(driver["user_id"]))
 
 
 def season_end_closes(*, cause: str, season_number: int | None = None) -> tuple[PlannedStep, ...]:

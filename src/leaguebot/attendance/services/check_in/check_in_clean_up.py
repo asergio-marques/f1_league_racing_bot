@@ -19,7 +19,7 @@ or a season's cancellation takes down with it the call of a round it does not ca
 ended as not held), whose clean-up it has removed the timer of: that job is marked `raced`, writes
 no check-in to the log and, once through, marks the round's check-in over. The call's
 record is forgotten by the job's own record, in the save that marks the job done
-(`forget_check_in_call_on`), never where the messages are deleted.
+(`check_in_call_store.forget_call`), never where the messages are deleted.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.models.attendance import CHECK_IN_CLEAN_UP, RsvpEmbedMessage
+from leaguebot.attendance.stores import check_in_call_store
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_changes import (
     DELETE_MESSAGE,
@@ -78,15 +79,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-#: The columns a check-in message is recorded in, each with the one naming the channel it was posted
-#: in, so that a message deleted is forgotten by the column that held it.
-_MESSAGE_COLUMNS = {
-    "message_id": "channel_id",
-    "last_notice_msg_ids": "last_notice_channel_id",
-    "distribution_msg_ids": "distribution_channel_id",
-}
-
-
 _MESSAGE_WHAT = {
     "message_id": "check-in call",
     "last_notice_msg_ids": "last check-in notice",
@@ -106,16 +98,9 @@ async def _forget_message(db: aiosqlite.Connection, payload: dict[str, Any]) -> 
     discarded, on *db* and committing nothing: the call's deletion drops the call's record, the
     others clear their ids and channel from it. *payload*'s `recorded` is the column's value as
     the plan read it, so that a post made since is not forgotten with it."""
-    column = str(payload["column"])
-    where = "round_id = ? AND division_id = ? AND " + column + " = ?"
-    args = (int(payload["round_id"]), int(payload["division_id"]), str(payload["recorded"]))
-    if column == "message_id":
-        await db.execute("DELETE FROM rsvp_embed_messages WHERE " + where, args)  # noqa: S608
-        return
-    await db.execute(  # noqa: S608 — the column is one of the three above
-        f"UPDATE rsvp_embed_messages SET {column} = NULL, {_MESSAGE_COLUMNS[column]} = NULL "
-        f"WHERE {where}",
-        args,
+    await check_in_call_store.forget_message(
+        db, int(payload["round_id"]), int(payload["division_id"]),
+        str(payload["column"]), str(payload["recorded"]),
     )
 
 
@@ -166,7 +151,7 @@ def check_in_clean_up_steps() -> dict[str, Step]:
         }
         deletes: list[PlannedStep] = []
         if call is not None:
-            for column, channel_column in _MESSAGE_COLUMNS.items():
+            for column, channel_column in check_in_call_store.MESSAGE_COLUMNS.items():
                 if call[column] is None:
                     continue
                 # The call's column holds one id, the others a list of every message of the post.
@@ -214,7 +199,7 @@ def check_in_clean_up_steps() -> dict[str, Step]:
                 # channel where it kept none.
                 where, _them = standing_posts.left_behind(view)
                 left.append(f"{where} ({view.payload.get('what', 'message')})")
-        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (round_id,))
+        await check_in_call_store.close_check_in(db, round_id)
         lines: tuple[str, ...] = ()
         if left:
             lines = (
@@ -324,7 +309,7 @@ def check_in_deletes(
     plural, naming the round by its number and division as the league knows it, and linking each),
     `from` the last Discord failure (none where a
     channel is gone), and leaves the call's record for the next try, which reads the ids again.
-    The record is not forgotten here but by the job's record (`forget_check_in_call_on`), in the
+    The record is not forgotten here but by the job's record (`check_in_call_store.forget_call`), in the
     save that marks the job done. The answers are not touched: a repost carries them over.
     """
 
@@ -379,17 +364,6 @@ def check_in_deletes(
     return deletes
 
 
-async def forget_check_in_call_on(
-    db: aiosqlite.Connection, round_id: int, division_id: int
-) -> None:
-    """Drop *round_id*'s check-in call record on *db*, committing nothing: the call, and with it
-    the record of its last notice and announcement, which cannot be taken down from it again."""
-    await db.execute(
-        "DELETE FROM rsvp_embed_messages WHERE round_id = ? AND division_id = ?",
-        (round_id, division_id),
-    )
-
-
 async def forget_vanished_call(
     ctx: StepContext,
     service: AttendanceService,
@@ -410,7 +384,7 @@ async def forget_vanished_call(
         undeleted = [str(each) for each in result.get("links") or result.get("undeleted", [])]
 
     async def forget(db: aiosqlite.Connection) -> None:
-        await forget_check_in_call_on(db, round_id, division_id)
+        await check_in_call_store.forget_call(db, round_id, division_id)
         if undeleted:
             await router.queue_log_on(
                 db,
@@ -558,9 +532,11 @@ def take_down_steps(
         and mark a raced round's check-in over."""
         round_id = int(ctx.step_payload["round_id"])
         if result.result.get("taken_down"):
-            await forget_check_in_call_on(db, round_id, int(ctx.step_payload["division_id"]))
+            await check_in_call_store.forget_call(
+                db, round_id, int(ctx.step_payload["division_id"])
+            )
         if ctx.step_payload.get("raced"):
-            await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (round_id,))
+            await check_in_call_store.close_check_in(db, round_id)
 
     async def attendance_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

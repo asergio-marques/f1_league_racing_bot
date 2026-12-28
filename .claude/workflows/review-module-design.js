@@ -73,7 +73,7 @@ const ASPECT_GROUPS = [
 const CONCERNS = [
   {
     key: 'layout-and-data',
-    brief: 'Against architecture.md\'s "How the code is laid out" and "The database": what each of the module\'s files may do (database code only in services, a cog calling one service, buttons beside what posts them, models as plain data, private names kept inside the module); its tables and their writers (each table written by one module; its columns on core\'s tables; a link that stops a delete); where its rules sit (schema, enum, trigger or service); a save that waits on anything but its own connection (#155); stored derived copies and what recomputes them (#238).',
+    brief: 'Against architecture.md\'s "How the code is laid out" and "The database": what each of the module\'s files may do (database code only in services and stores, every write in a store, a cog calling one service, buttons beside what posts them, models as plain data, private names kept inside the module); its tables and their writers (each table written by one store; its columns on core\'s tables; a link that stops a delete); where its rules sit (schema, enum, trigger or service); a save that waits on anything but its own connection (#155); stored derived copies and what recomputes them (#238).',
   },
   {
     key: 'boundaries-and-changes',

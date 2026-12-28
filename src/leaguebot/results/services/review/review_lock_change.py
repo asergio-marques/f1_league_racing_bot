@@ -47,6 +47,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.results.services.review.review_prompts import channel_in_penalty_review_on
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, delete_message_step
 from leaguebot.results.services.submission.submission_steps import post_step
+from leaguebot.results.stores import submission_store
 from leaguebot.utils.messages import as_written
 
 KIND = "results.review.lock"
@@ -100,23 +101,16 @@ async def _check_go(_ctx: CheckContext) -> Verdict:
 
 
 async def _record_warning(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-    await db.execute(
-        "INSERT OR REPLACE INTO review_lock_warnings (message_id, channel_id, due_at) "
-        "VALUES (?, ?, ?)",
-        (
-            int(result.result["message_id"]),
-            int(ctx.step_payload["channel_id"]),
-            str(result.result["due_at"]),
-        ),
+    await submission_store.record_lock_warning(
+        db, int(result.result["message_id"]), int(ctx.step_payload["channel_id"]),
+        str(result.result["due_at"]),
     )
 
 
 async def _record_warning_cleared(
     db: aiosqlite.Connection, ctx: StepContext, _result: StepResult
 ) -> None:
-    await db.execute(
-        "DELETE FROM review_lock_warnings WHERE message_id = ?", (int(ctx.step_payload["message_id"]),)
-    )
+    await submission_store.drop_lock_warning(db, int(ctx.step_payload["message_id"]))
 
 
 def lock_change(*, now: Callable[[], datetime], arm_once: Callable[[str, int, datetime], None]) -> ChangeType:

@@ -1291,12 +1291,12 @@ async def test_a_discarded_return_of_the_drivers_says_the_button_was_left_standi
     the reply and the line say so, the module goes off, the season stays in Configuration, and the
     window is not said to be closed. The configuration kept through the switch-off reads the
     window closed, with no Sign Up button and no close time, so signup comes back on closed."""
-    from leaguebot.signup.services.signup_module_service import SignupModuleService
+    from leaguebot.signup.stores import signup_wizard_store
     from tests.support.change_queue import discard_job
 
     league = await _league(tmp_path, SIGNING_UP, open_window=True)
     monkeypatch.setattr(
-        SignupModuleService, "end_wizard_on", AsyncMock(side_effect=RuntimeError("the save failed"))
+        signup_wizard_store, "end_wizard", AsyncMock(side_effect=RuntimeError("the save failed"))
     )
     interaction = await _switch_off(league)
     await run_queue(league.bot)

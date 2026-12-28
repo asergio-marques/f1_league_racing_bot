@@ -17,6 +17,10 @@ class WeatherPipelineConfig:
     phase_3_hours: int = 2
 
 
+#: The three deadline columns, in the order the phases fire; the only columns a write may name.
+DEADLINE_COLUMNS = ("phase_1_days", "phase_2_days", "phase_3_hours")
+
+
 @dataclass(frozen=True)
 class WeatherWindows:
     """The three forecast phase horizons, as `weather_pipeline_config` stores them."""

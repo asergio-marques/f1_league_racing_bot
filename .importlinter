@@ -28,6 +28,7 @@ name = Nothing below the cogs imports a cog
 type = forbidden
 source_modules =
     leaguebot.*.services
+    leaguebot.*.stores
     leaguebot.*.utils
     leaguebot.*.models
     leaguebot.*.db
@@ -35,6 +36,17 @@ forbidden_modules =
     leaguebot.*.cogs
 allow_indirect_imports = True
 ignore_imports =
+
+# That only the services of its own part use a store is `tools/lint/layout.py`'s to hold, as a contract
+# cannot say "of its own part" [ARC-LAY-040].
+[importlinter:contract:a-store-uses-no-service]
+name = A store uses no service
+type = forbidden
+source_modules =
+    leaguebot.*.stores
+forbidden_modules =
+    leaguebot.*.services
+allow_indirect_imports = True
 
 [importlinter:contract:models-use-no-discord-and-no-database]
 name = Models use no Discord and no database
@@ -57,6 +69,7 @@ source_modules =
 forbidden_modules =
     leaguebot.*.cogs
     leaguebot.*.services
+    leaguebot.*.stores
     leaguebot.*.utils
     leaguebot.*.models
     leaguebot.__main__
@@ -239,6 +252,7 @@ type = forbidden
 source_modules =
     leaguebot.*.cogs
     leaguebot.*.services
+    leaguebot.*.stores
     leaguebot.*.utils
     leaguebot.*.models
     leaguebot.*.wiring

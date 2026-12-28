@@ -68,6 +68,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.stores import league_store
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.seasons.season_end_changes import (
     BACKUP_KEPT,
@@ -180,7 +181,7 @@ def _save(
                 ),
                 then=(PlannedStep(SWAP_TEST_MODE_COMMANDS), *flush, PlannedStep(DISCARD_BACKUP)),
             )
-        await db.execute("UPDATE server_configs SET test_mode_active = 1")
+        await league_store.turn_test_mode_on(db)
         live = await live_season_stage_on(db)
         parts: list[TestModePart] = (
             await test_mode_turned_on.call(db, live[0]) if live is not None else []

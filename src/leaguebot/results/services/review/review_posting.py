@@ -104,7 +104,6 @@ from leaguebot.results.services.standings.season_standings_posts import (
     with_nothing_to_put_right,
 )
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_drawing_composer import points_cell_map
 from leaguebot.results.services.publishing.results_post_service import (
     AMEND_COMMAND,
@@ -116,9 +115,6 @@ from leaguebot.results.services.publishing.results_post_service import (
     _label_from_status,
     _parse_ids,
     _sr_from_row,
-    _STANDINGS_CHANNEL_COLUMNS,
-    _STANDINGS_ID_COLUMNS,
-    _STANDINGS_IDS_COLUMNS,
     delete_round_channel,
     driver_standings_for_display,
     load_driver_rows,
@@ -127,9 +123,19 @@ from leaguebot.results.services.publishing.results_post_service import (
     produce_session_results,
     produce_standings,
     set_classification_message_id_on,
-    set_session_post_on,
     set_standings_message_id_on,
     standings_display_names,
+)
+from leaguebot.results.stores import (
+    results_post_store,
+    round_amendment_store,
+    standings_store,
+    submission_store,
+)
+from leaguebot.results.stores.results_post_store import (
+    STANDINGS_CHANNEL_COLUMNS,
+    STANDINGS_ID_COLUMNS,
+    STANDINGS_IDS_COLUMNS,
 )
 
 if TYPE_CHECKING:
@@ -175,12 +181,7 @@ async def clear_approval_on_the_row(
     row names one of the messages as its ``approval_message_id`` (#637)."""
     payload = ctx.step_payload
     ids = [int(i) for i in payload.get("message_ids") or [payload["message_id"]]]
-    await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL, "
-        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id IN (%s)"
-        % ", ".join("?" * len(ids)),
-        (int(payload["round_id"]), *ids),
-    )
+    await submission_store.forget_approval_question_in(db, int(payload["round_id"]), ids)
 
 
 def delete_message_step(
@@ -601,22 +602,21 @@ async def withdraw_round_standings_on(
         "SELECT * FROM round_standings_posts WHERE round_id = ?", (round_id,)
     )).fetchone()
     if posted_row is not None:
-        for championship, anchor_column in _STANDINGS_ID_COLUMNS.items():
+        for championship, anchor_column in STANDINGS_ID_COLUMNS.items():
             if not posted_row[anchor_column]:
                 continue
             anchor = int(posted_row[anchor_column])
-            posted = _parse_ids(posted_row[_STANDINGS_IDS_COLUMNS[championship]]) or [anchor]
+            posted = _parse_ids(posted_row[STANDINGS_IDS_COLUMNS[championship]]) or [anchor]
             channel = standing_posts.posted_in(
-                posted_row[_STANDINGS_CHANNEL_COLUMNS[championship]], present
+                posted_row[STANDINGS_CHANNEL_COLUMNS[championship]], present
             )
             if channel is None:
                 continue
             for message_id in (anchor, *posted):
                 if (channel, message_id) not in posts:
                     posts.append((channel, message_id))
-    await db.execute("DELETE FROM round_standings_posts WHERE round_id = ?", (round_id,))
-    await db.execute("DELETE FROM driver_standings_snapshots WHERE round_id = ?", (round_id,))
-    await db.execute("DELETE FROM team_standings_snapshots WHERE round_id = ?", (round_id,))
+    await results_post_store.delete_standings_posts(db, [round_id])
+    await standings_store.delete_rounds(db, [round_id])
     return True, posts
 
 
@@ -1095,7 +1095,7 @@ async def _record_session_post(
     ).fetchone()
     if session is None:
         return
-    await set_session_post_on(
+    await results_post_store.record_session_post(
         db, session["round_id"], session["division_id"], session["session_type"], new,
         result.result["channel_id"],
     )
@@ -1236,11 +1236,11 @@ def _standing_messages(
 ) -> bool:
     """Add to *into* every message *row* records for *championship*, in the channel it was posted
     in, and say whether it recorded any."""
-    anchor = row[_STANDINGS_ID_COLUMNS[championship]]
+    anchor = row[STANDINGS_ID_COLUMNS[championship]]
     if not anchor:
         return False
-    posted = _parse_ids(row[_STANDINGS_IDS_COLUMNS[championship]]) or [int(anchor)]
-    channel = standing_posts.posted_in(row[_STANDINGS_CHANNEL_COLUMNS[championship]], present)
+    posted = _parse_ids(row[STANDINGS_IDS_COLUMNS[championship]]) or [int(anchor)]
+    channel = standing_posts.posted_in(row[STANDINGS_CHANNEL_COLUMNS[championship]], present)
     for message_id in dict.fromkeys((int(anchor), *posted)):
         into.messages.append((channel, message_id, what))
     return True
@@ -1279,11 +1279,11 @@ async def _superseded_standings(
         }
     for row in rows:
         what = f"round {numbers.get(int(row['round_id']), '?')}'s standings"
-        for championship in _STANDINGS_ID_COLUMNS:
+        for championship in STANDINGS_ID_COLUMNS:
             if _standing_messages(row, championship, present, what, found):
                 found.rounds.append((int(row["round_id"]), championship))
     if opening is not None:
-        for championship in _STANDINGS_ID_COLUMNS:
+        for championship in STANDINGS_ID_COLUMNS:
             if _standing_messages(opening, championship, present, "opening classification", found):
                 found.opening.append(championship)
     return found
@@ -1571,9 +1571,8 @@ async def _record_channel_deleted(
     scoped by the channel as well as the round, since a fresh amendment of the round may by now
     hold its own record."""
     payload = ctx.step_payload
-    await db.execute(
-        "DELETE FROM round_amend_channels WHERE round_id = ? AND channel_id = ?",
-        (int(payload["round_id"]), int(payload["channel_id"])),
+    await round_amendment_store.delete_in_channel(
+        db, int(payload["round_id"]), int(payload["channel_id"])
     )
 
 
@@ -1587,11 +1586,9 @@ async def _record_submission_channel_gone(
     as the amendment record's forgetting is."""
     await _record_channel_deleted(db, ctx, result)
     payload = ctx.step_payload
-    await db.execute(
-        "DELETE FROM round_submission_channels WHERE round_id = ? AND channel_id = ?",
-        (int(payload["round_id"]), int(payload["channel_id"])),
+    await submission_store.forget_in_channel(
+        db, int(payload["round_id"]), int(payload["channel_id"])
     )
-    await drop_choices_on(db, int(payload["round_id"]))
 
 
 def cancellation_delete_step() -> Step:

@@ -22,6 +22,7 @@ from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.audit_service import record_change_on
+from leaguebot.core.stores import seat_store
 from leaguebot.core.services.drivers.driver_service import write_transition
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.team_service import team_order_key
@@ -297,12 +298,7 @@ class PlacementService:
             (division_id, team_name),
         )
         ti_id = (await cursor.fetchone())["id"]
-        cursor = await db.execute(
-            "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
-            "VALUES (?, ?, NULL)",
-            (ti_id, next_seat),
-        )
-        return cursor.lastrowid, is_reserve
+        return await seat_store.open_seat(db, ti_id, next_seat), is_reserve
 
     # ------------------------------------------------------------------
     # Move driver
@@ -417,27 +413,15 @@ class PlacementService:
         )
         divisions = {r["id"]: r for r in await cursor.fetchall()}
 
-        await db.execute(
-            "UPDATE team_seats SET driver_profile_id = NULL WHERE id = ?",
-            (source["team_seat_id"],),
-        )
-        await db.execute(
-            "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?",
-            (driver_profile_id, new_seat_id),
-        )
+        await seat_store.empty_seat(db, source["team_seat_id"])
+        await seat_store.fill_seat(db, new_seat_id, driver_profile_id)
         if from_division_id == to_division_id:
-            await db.execute(
-                "UPDATE driver_season_assignments SET team_seat_id = ? WHERE id = ?",
-                (new_seat_id, source["id"]),
-            )
+            await seat_store.move_placement(db, source["id"], new_seat_id)
         else:
             # A placement in the division left goes with the seat; the points already
             # scored there stay in that division's results, which is where they count.
-            await db.execute(
-                "UPDATE driver_season_assignments "
-                "SET division_id = ?, team_seat_id = ? "
-                "WHERE id = ?",
-                (to_division_id, new_seat_id, source["id"]),
+            await seat_store.move_placement(
+                db, source["id"], new_seat_id, division_id=to_division_id
             )
         audit = {
             "old_value": {"division": divisions[from_division_id]["name"],
@@ -828,15 +812,10 @@ class PlacementService:
         div_name = division["name"]
 
         was_unassigned = current_state == DriverState.UNASSIGNED
-        await db.execute(
-            "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?",
-            (driver_profile_id, seat_id),
-        )
-        await db.execute(
-            "INSERT INTO driver_season_assignments "
-            "(driver_profile_id, season_id, division_id, team_seat_id, committed) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (driver_profile_id, season_id, division_id, seat_id, 1 if confirmed else 0),
+        await seat_store.fill_seat(db, seat_id, driver_profile_id)
+        await seat_store.insert_placement(
+            db, driver_profile_id=driver_profile_id, season_id=season_id, division_id=division_id,
+            seat_id=seat_id, committed=bool(confirmed),
         )
         if current_state != DriverState.ASSIGNED:
             await write_transition(
@@ -1064,10 +1043,8 @@ class PlacementService:
 
         # Atomically: free the seat, delete the assignment, update the state if needed.
         if seat_id is not None:
-            await db.execute(
-                "UPDATE team_seats SET driver_profile_id = NULL WHERE id = ?", (seat_id,)
-            )
-        await db.execute("DELETE FROM driver_season_assignments WHERE id = ?", (asgn_id,))
+            await seat_store.empty_seat(db, seat_id)
+        await seat_store.delete_placement(db, asgn_id)
         left_as = DriverState.NOT_SIGNED_UP if signup_off else DriverState.UNASSIGNED
         if not has_remaining:
             await write_transition(
@@ -1138,17 +1115,7 @@ class PlacementService:
         `can_reject_on` and writes the driver's state and the audit entry. An unconfirmed
         placement stands outside the championship: it holds no role and no lineup entry, so
         nothing is owed to Discord."""
-        await db.execute(
-            "UPDATE team_seats SET driver_profile_id = NULL WHERE id IN ("
-            "SELECT team_seat_id FROM driver_season_assignments "
-            "WHERE driver_profile_id = ? AND season_id = ? AND committed = 0)",
-            (driver_profile_id, season_id),
-        )
-        await db.execute(
-            "DELETE FROM driver_season_assignments "
-            "WHERE driver_profile_id = ? AND season_id = ? AND committed = 0",
-            (driver_profile_id, season_id),
-        )
+        await seat_store.discard_drivers_uncommitted(db, driver_profile_id, season_id)
 
     # ------------------------------------------------------------------
     # Revoke all placement roles
@@ -1346,18 +1313,8 @@ class PlacementService:
 
         # The seats of this season alone: a former driver's seats in a completed season
         # are the archive, which a sack never changes.
-        await db.execute(
-            "UPDATE team_seats SET driver_profile_id = NULL "
-            "WHERE driver_profile_id = ? AND team_instance_id IN ("
-            "    SELECT ti.id FROM team_instances ti "
-            "    JOIN divisions d ON d.id = ti.division_id WHERE d.season_id = ?)",
-            (driver_profile_id, season_id),
-        )
-        await db.execute(
-            "DELETE FROM driver_season_assignments "
-            "WHERE driver_profile_id = ? AND season_id = ?",
-            (driver_profile_id, season_id),
-        )
+        await seat_store.empty_season_seats(db, driver_profile_id, season_id)
+        await seat_store.delete_season_placements(db, driver_profile_id, season_id)
         await write_transition(db, driver_profile_id, current_state, DriverState.NOT_SIGNED_UP)
         return SackSaved(
             divisions=list(division_ids),
