@@ -235,9 +235,9 @@ def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) ->
     its thread alive until it is closed, so a test that only gave its connections back would
     otherwise pay the whole grace period.
     """
-    deadline = time.monotonic() + THREAD_GRACE_SECONDS
     _stop_queues()
     close_lent_connections()
+    deadline = time.monotonic() + THREAD_GRACE_SECONDS  # from here: a slow stop takes none of it
     _finish_background_work(started_before, deadline)
     _wait_for_database_threads(started_before, deadline)
     return len(_database_threads(started_before))
