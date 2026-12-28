@@ -1141,8 +1141,8 @@ async def test_render_raises_notices_without_failing(
     db_path, module_service, config_service, template_dir, monkeypatch, tmp_path,
     scratch_slot,
 ):
-    """A substituted font and a truncated field are notices, not problems [IMG-PST-007,
-    IMG-PST-019]."""
+    """A substituted font and a field set below half its size are notices, not problems
+    [IMG-PST-007, IMG-PST-019]."""
     monkeypatch.setattr("leaguebot.framework.utils.paths.PROJECT_ROOT", template_dir, raising=False)
     await _enable(module_service, config_service)
     await saves.set_field(config_service, "template_directory", "templates")
