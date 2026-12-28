@@ -11,10 +11,19 @@ from lint.bot import (
     bot_attributes,
     files_by_module_name,
     locals_bound_to_the_bot,
+    reaches_the_bot,
     visible,
 )
 from lint.report import check, compare, outlived
-from lint.source import all_nodes, all_sources, functions_among, kind_of, module_of
+from lint.source import (
+    all_nodes,
+    all_sources,
+    call_name,
+    functions_among,
+    kind_of,
+    module_of,
+    walk,
+)
 
 
 # ── No service reaches the change queue through the bot ─────────────────────────────────────────
@@ -293,3 +302,43 @@ def the_framework_reads_no_service_of_core_s_on_the_bot() -> list[str]:
         _module_lookups_in_core_among(all_nodes(), _core_attributes_of_the_bot(), BELOW_CORE),
         {},
     )
+
+
+# ── Every attribute attached to the bot is declared on it ───────────────────────────────────────
+
+#: The attributes set on the bot by name that `LeagueBot` does not declare, and why.
+SET_BY_NAME_ALLOWED = {
+    "on_error": "discord.py's own method, replaced by the one handler of a listener's failure: the type check "
+    "reads an assignment to it as one to a method",
+}
+
+
+@check("attributes-set-by-name", "ARC-LAY-037")
+def every_attribute_set_on_the_bot_by_name_is_declared() -> list[str]:
+    """The type check refuses an assignment to an attribute `LeagueBot` does not declare, and does not see one
+    set with `setattr`, so this reads those: the bot reached as any other check reaches it, and the attribute
+    declared on `LeagueBot`, or named in `SET_BY_NAME_ALLOWED` with its reason. One whose name is worked out
+    at run time cannot be read, and is refused."""
+    declared = {
+        node.target.id
+        for cls in walk(dict(all_sources())[LEAGUE_BOT])
+        if isinstance(cls, ast.ClassDef) and cls.name == "LeagueBot"
+        for node in cls.body
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+    }
+    nodes = all_nodes()
+    bound = locals_bound_to_the_bot(nodes)
+    found, used = [], set()
+    for path, function, node in nodes:
+        if not (isinstance(node, ast.Call) and call_name(node) == "setattr" and len(node.args) == 3):
+            continue
+        held, name = node.args[0], node.args[1]
+        if not reaches_the_bot(held) and not (
+            isinstance(held, ast.Name) and held.id in visible(bound, path, function)
+        ):
+            continue
+        attribute = name.value if isinstance(name, ast.Constant) else None
+        used.add(attribute)
+        if attribute not in declared and attribute not in SET_BY_NAME_ALLOWED:
+            found.append(f"{path} :: {function} sets `{ast.unparse(name)}` on the bot, which LeagueBot does not declare")
+    return found + outlived("SET_BY_NAME_ALLOWED", SET_BY_NAME_ALLOWED, used - {None})
