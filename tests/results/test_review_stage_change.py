@@ -1315,6 +1315,34 @@ async def test_a_removal_is_measured_again_when_its_turn_comes(tmp_path):
         assert named in line, (named, line)
 
 
+async def test_a_removal_is_measured_on_the_list_as_it_stood_when_pressed(tmp_path, monkeypatch):
+    """[RES-REV-047] Liam has +10s then -10s staged. Alex presses Remove #1 while the queue takes
+    the -10s off, as a Remove #2 pressed just before it would: the press is still answered, on the
+    two entries it was pressed against, and Remove #1 pressed again goes through."""
+    from leaguebot.results.services.review import review_state
+
+    league, state = await _review_holding(tmp_path, [_staged(LIAM, 10), _staged(LIAM, -10)])
+    named_drivers = review_state._named_drivers
+
+    async def the_sanction_is_removed_meanwhile(review: Any, drivers: Any) -> Any:
+        del review.staged[1:]
+        return await named_drivers(review, drivers)
+
+    monkeypatch.setattr(review_state, "_named_drivers", the_sanction_is_removed_meanwhile)
+
+    refused = await _press_remove(league, state, "Remove #1")
+
+    assert acknowledgement(refused) == (
+        f"❌ Removing this **+10s** would leave <@{LIAM}> with more time taken back than penalties "
+        "in the **Race**. Remove #2 (**-10s**) first."
+    )
+    monkeypatch.setattr(review_state, "_named_drivers", named_drivers)
+    removed = await _press_remove(league, state, "Remove #1")
+    await run_queue(league.bot)
+    assert "Removed" in updated_reply(removed)
+    assert state.staged == []
+
+
 async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_path):
     """[COR-QUE-014], [RES-REV-045] The other order: Liam has +10s staged in round 3's penalty
     review, whose lane is stopped at another job. Alex presses Remove #1 on it, then stages -10s

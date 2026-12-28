@@ -162,7 +162,9 @@ async def _removal_refusal(state: PenaltyReviewState, name: str, place: int) -> 
     pardon, a disqualification, no further action or a negative sanction is never refused."""
     if name == PARDONS:
         return None
-    staged: list[StagedPenalty] = _list_of(state, name)
+    # A copy: the press's check runs beside the queue's worker, which may change the live list
+    # during either read below. The check at the change's turn measures the list again.
+    staged: list[StagedPenalty] = list(_list_of(state, name))
     removed = staged[place]
     seconds = removed.penalty_seconds
     if removed.penalty_type != "TIME" or seconds is None or seconds < 0:
