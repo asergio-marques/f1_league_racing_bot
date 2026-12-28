@@ -219,7 +219,9 @@ specification lets a restart lose. A form or a press hands the review it stands 
 it there when it runs; a restart finds none, and the staging is then no longer due, as one staged
 against a prompt a restart replaced is (`review_stage_change`'s docstring;
 `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from the
-database and the queue. A submission channel deleted by hand loses it too: the review is put up
+database and the queue, and a staging's check reads the review held in memory too, to measure a
+removal or a negative sanction against what is staged ("The two stages of a round's review"). A
+submission channel deleted by hand loses it too: the review is put up
 afresh in the new channel ("A submission channel deleted by hand"). Once Approve is pressed, what is
 staged travels in the approval's payload, so a stop loses none of it. `clear_held_reviews` empties
 the store on `/bot pack` and `/bot factory-reset` (`in_memory_state_cleared`;
@@ -287,7 +289,7 @@ file.
 | Folder | Services | Chiefly writes, through the stores |
 |---|---|---|
 | `submission/` | `submission_changes` (a round's opening, a postponed round's new lineup, the restart of a first paste cut short, a round whose every session is cancelled, and the closing of its channel), `submission_turn_change` (each paste a turn, for a submission and a resubmission, and the configuration's choice), `submission_steps` (the channel made and the lines posted in a dialogue), `resubmission_changes` (the resubmission started and its swap), `channel_replacement` (a submission channel deleted by hand replaced), `result_submission_service` (the submission's state, a session's save, the swap of a round's results, the configuration picker, the cancellation refusal and the round called off), `paste_reading` (a paste read and judged, by the lineup its round started with), `round_start` (what a round's start asks, and the submission's lead, which it answers on the leads read and on `round_armed`), `submission_recovery` and `review_recovery` (what a restart does to an open submission) | `round_submission_channels`, `resubmission_drafts`, `session_results` and the driver rows |
-| `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the reviews held in memory, above), `review_driver_choices` (the drivers a review form offers, their order, and a typed name matched against them), `penalty_service` (a penalty validated and applied), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records read, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings`, and `session_results_posts` as a table is posted |
+| `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the reviews held in memory, above), `review_driver_choices` (the drivers a review form offers, their order, and a typed name matched against them), `penalty_service` (a penalty validated and applied, and the time taken back measured against the penalties), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records read, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings`, and `session_results_posts` as a table is posted |
 | `round_amendment/` | `amend_changes` (the amendment opened), `amend_turn_change` (each paste a turn, stage one recorded, the channel closed), `amend_end_changes` (the cancel, the lapse, the lapse's timer and the restart's recovery), `amendment_stage_changes` (the two stages approved), `amendment_writes` (the snapshot, the rewrite, the revert, the holds and the sweep), `amend_views` (Cancel Amendment) | `round_amend_channels`, `amend_drafts` |
 | `points/` | `points_config_service` (the league's configurations), `points_settings` (`/results config` and the reserves toggle as settings), `points_paste` (a points table pasted at once), `season_points_service` (attaching, the season's copy, validation, the staged changes and their install, and test mode's seeding, which sits beside `attach_config_on` because it attaches through it), `amendment_mode_service` and `amendment_settings` (the amendment mode and its settings), `points_amendment_change` (its approval), `points_amendment_faults` (what stops its publication), `scoring` (points applied to a session's rows) | the points tables, the season's copy and the modification store |
 | `standings/` | `standings_service` (standings computed, the snapshots and the cascade), `season_standings_posts` (the opening and final classifications, the opening one's posting shared with a cancellation's repost, and the season's history reads), `standings_sync_change`, `standings_settings` (the standings setting: its reader, its save and its `Setting`), `standings_kept_apply` (a division's standings channel put right once the setting is switched) | the snapshots, `results_module_config`'s `standings_kept` |
@@ -620,6 +622,17 @@ round's lane and approved on the league lane:
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
   tied to it by a token: the clear leads to the approval question, not to the approval, as the
   penalty review's does [RES-REV-116].
+- **No more time is taken back than the penalties a driver has** [RES-REV-045, RES-REV-047]. The
+  form measures a negative sanction as it is submitted, and the staging change's check asks again as
+  its turn comes, of the sanction and of a time penalty's removal, on the list the stage works on
+  (`penalty_service`'s `seconds_carried_on`, `staged_seconds` and `to_remove_first`;
+  `review_stage_change`'s docstring). A round's own approval does not ask: its classification cannot
+  change under the review, and every change to the list has been measured. An amendment's approval
+  does [RES-AMD-087] (`amendment_stage_changes`' docstring): its corrected classification can drop
+  the penalty given in the game that a sanction took back, and a report can be removed although a
+  correction kept for the appeals stage takes it back. *Rejected:* refusing that removal in the
+  report stage: the correction cannot be removed there, so the report could not be taken off without
+  cancelling the amendment.
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
   stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
@@ -1213,7 +1226,10 @@ dropping it would leave). The results specification says what each discard leave
 are raised inside a save and caught by name there: `StagedPointsNotApprovable`, which refuses a
 points amendment's save having written nothing (`points_amendment_change`'s docstring), and
 `AmendmentWouldOrphanVerdictError`, which rolls stage one back to its savepoint and ends the
-amendment as a refused paste does (`amend_stage_one_change`'s docstring).
+amendment as a refused paste does (`amend_stage_one_change`'s docstring). A removal or a negative
+sanction that would leave more time taken back than penalties, and an amendment's stage holding one,
+are refused by their change's check, so nothing is saved and no lane stops [RES-REV-047,
+RES-AMD-087].
 
 **The stated exceptions** of results' are `architecture.md`'s, each with its docstring:
 `amend_end_changes._names_step` (an amendment's lapse and cancel go ahead with no names),
@@ -1301,6 +1317,8 @@ Each is stated where it lives and pinned by the test named.
 | Amendments are recovered before submissions, and missed starts after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps` |
 | A failed recovery stops none of the other rounds and is reported once | `recover_orphaned_submission_channels`, `RecoveryFailed` | `test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are` |
 | A staging against a prompt a restart replaced is no longer due, and stages nothing | `review_stage_change`'s docstring | `test_a_staging_against_a_replaced_prompt_is_not_due` |
+| A removal is measured, and a negative sanction measured again, as the staging's turn comes, on the list the stage works on alone [RES-REV-045, RES-REV-047] | `review_stage_change`'s docstring | `test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refused`, `test_a_removal_is_measured_again_when_its_turn_comes`, `test_a_negative_sanction_is_measured_again_when_its_turn_comes` |
+| An amendment's stage is measured as it is approved, whether or not anything in it was touched [RES-AMD-087] | `amendment_stage_changes`' docstring | `test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_penalties` |
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A deleted channel's replacement judges the round's stage as it runs | `channel_replacement`'s docstring | `test_a_reports_approval_waiting_ahead_finishes_and_its_appeals_stand_in_the_fresh_channel`, `test_an_appeals_approval_waiting_ahead_ends_the_round_and_no_channel_is_created` |
 | A change on the lane of a channel the row no longer names refuses no Approve and keeps no restart from putting the review back | `staging_in_hand`'s and `review_recovery`'s docstrings | `test_a_staging_stopped_in_the_deleted_channel_does_not_refuse_approve_in_the_fresh_one`, `test_a_job_left_stopped_in_a_deleted_channel_never_keeps_the_review_from_coming_back` |
