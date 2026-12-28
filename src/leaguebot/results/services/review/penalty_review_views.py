@@ -34,7 +34,11 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import (
     accounts_of_in_division, current_account_map_for_division, driver_test_names_on,
 )
-from leaguebot.results.services.review.penalty_service import validate_penalty_input
+from leaguebot.results.services.review.penalty_service import (
+    seconds_carried_on,
+    staged_seconds,
+    validate_penalty_input,
+)
 from leaguebot.core.utils.input_validator import STEWARD_TEXT
 from leaguebot.framework.utils.interaction_errors import describe_form
 from leaguebot.framework.utils.league_server import (
@@ -403,7 +407,9 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                     appeal_ms = rsr_row["appeal_time_penalties_ms"] or 0
                     if base_ms is not None:
                         current_time_ms = base_ms + ingame_ms + postrace_ms + appeal_ms
-                    current_time_penalty_s = (ingame_ms + postrace_ms + appeal_ms) // 1000
+                    current_time_penalty_s = await seconds_carried_on(
+                        db, self.state.round_id, session_type, driver_user_id
+                    )
         else:
             async with get_connection(self.state.db_path) as db:
                 cursor = await db.execute(
@@ -437,15 +443,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         staging_list = (
             self.state.staged_appeals if self.use_appeals_staging else self.state.staged
         )
-        staged_adjustment = sum(
-            sp.penalty_seconds
-            for sp in staging_list
-            if sp.driver_user_id == driver_user_id
-            and sp.session_type == session_type
-            and sp.penalty_type == "TIME"
-            and sp.penalty_seconds is not None
-        )
-        current_time_penalty_s += staged_adjustment
+        current_time_penalty_s += staged_seconds(staging_list, driver_user_id, session_type)
 
         # Validate the penalty value
         result = validate_penalty_input(
