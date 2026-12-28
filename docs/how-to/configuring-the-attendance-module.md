@@ -337,6 +337,8 @@ The most damaging of the three, and the quietest. A round whose check-in call ne
 
 The call is a job of the change queue, so a call Discord refuses, or whose check-in channel is unset or gone, **stops the queue**, and the stop notice says what is left for the round: press Retry once the cause is put right, or Discard and post it by hand as below. You also find out from the log channel, which gets an `ATTENDANCE | check-in call | NOT POSTED` entry at the moment it fails, naming the division, the round and the reason.
 
+**Put it right before the round's check-in deadline.** Once the deadline has passed, Retry posts no call, and neither does the bot's own next try: nobody could answer it, and every driver would be recorded as not having answered. The round's check-in is closed instead, any answers kept from an earlier call are cleared, the round counts nothing against anyone, and the log channel says so.
+
 **Find the cause before you post anything.** The entry says what went wrong, and it is nearly always one of two things: the division's check-in channel has been deleted, renamed or had the bot's permissions changed, or Discord refused the message. Posting the call again before you have fixed that just fails a second time.
 
 1. **Read the reason** in the log entry. A connection to Discord that failed is reported like a refusal. Where the post timed out, the entry says the call may have landed all the same: look in the check-in channel first, and if the call is there, delete it before you post again.
