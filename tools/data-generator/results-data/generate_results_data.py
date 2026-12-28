@@ -89,6 +89,10 @@ TENTATIVE = "TENTATIVE"
 DECLINED = "DECLINED"
 NO_RSVP = "NO_RSVP"
 
+#: A driver as the check-in files name them: a mention and nothing besides, which is what the
+#: bot's own form takes.
+USER_MENTION_RE = re.compile(r"<@!?([0-9]+)>")
+
 # ─── Round shape ─────────────────────────────────────────────────────────────
 
 #: The sessions of each round type, in the order the bot asks for them. A normal round
@@ -379,12 +383,17 @@ def read_check_in(path):
             continue
         parts = [part.strip() for part in line.split(",", 1)]
         if len(parts) != 2:
-            raise ValueError(f"{path.name} line {number}: expected 'ID, status' - got '{line}'.")
-        raw_id, token = parts
-        try:
-            driver_id = int(raw_id)
-        except ValueError:
-            raise ValueError(f"{path.name} line {number}: '{raw_id}' is not a numeric driver ID.")
+            raise ValueError(
+                f"{path.name} line {number}: expected '<@ID>, status' - got '{line}'."
+            )
+        driver, token = parts
+        mention = USER_MENTION_RE.fullmatch(driver)
+        if mention is None:
+            raise ValueError(
+                f"{path.name} line {number}: '{driver}' is not a mention, as '<@ID>'. "
+                f"Generate the file again with:\n    {CHECK_IN_COMMAND}"
+            )
+        driver_id = int(mention.group(1))
         status = STATUS_TOKENS.get(token.casefold())
         if status is None:
             raise ValueError(

@@ -11,8 +11,8 @@ this script:
   - <slug>_initial.txt  — the first check-in: who responded, and how
   - <slug>_changed.txt  — the revisions only, one line per driver who changed their mind
 
-Both files are strictly "<ID>, <status>", one driver per line, because that is all the
-bulk-set modal will parse - no header, no comments, no mention tags. A driver who never
+Both files are strictly "<@ID>, <status>", one driver per line, because that is all the
+bulk-set modal will parse - the driver as a mention, no header, no comments. A driver who never
 checked in is simply absent from the initial file; there is no token for NO_RSVP.
 
 Nothing here touches the database or needs a running bot. Paste a division's initial
@@ -84,7 +84,7 @@ DECLINE = "decline"
 #: not look like a league checking in for a round.
 STATUS_WEIGHTS = [65, 25, 10]
 
-LINE_TEMPLATE = "{driver_id}, {status}"
+LINE_TEMPLATE = "<@{driver_id}>, {status}"
 
 
 # ─── Roster ──────────────────────────────────────────────────────────────────
