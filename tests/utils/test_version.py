@@ -7,8 +7,6 @@ and from git otherwise.
   date as ISO 8601 with its offset, and nothing else.
 - **Git is asked only where the file names no version**, and a missing or failing git
   reads as unknown rather than raising.
-- **The repository's own `VERSION` keeps its placeholders**, marked for GitHub to fill in.
-  Writing a value into it would be right for one commit and wrong for every later one.
 
 Git is always stubbed, so no test depends on the host having git, a checkout or any tag.
 """
