@@ -189,12 +189,8 @@ code to it.
 | | `results_purge_service` | a deleted round's verdicts |
 | `verdict_banner_messages` | `verdict_announcement_service` | a banner recorded, marked as heading a sanction, and forgotten |
 | | `results_purge_service` | a deleted round's banners |
-| `driver_standings_snapshots` | `standings_service` | a round's standings, and the rows they supersede deleted |
-| | `review_posting` (`withdraw_round_standings_on`) | a round's standings withdrawn |
-| | `results_purge_service` | a deleted round's rows, a deleted driver's unlinked, and a merged driver's handed to the one kept |
-| `team_standings_snapshots` | `standings_service` | a round's standings |
-| | `review_posting` (`withdraw_round_standings_on`) | a round's standings withdrawn |
-| | `results_purge_service` | a deleted round's rows |
+| `driver_standings_snapshots` | `standings_store` | a round's standings, the places of an account its driver has left dropped, a round's deleted as they are withdrawn or the round goes, a deleted driver's let go of and a merged driver's handed to the one kept |
+| `team_standings_snapshots` | `standings_store` | a round's standings, and a round's deleted |
 | `round_standings_posts` | `results_post_service` | where a round's standings stand |
 | | `channel_move` | the channel a post stands in, noted before the setting moves |
 | | `review_posting` (`withdraw_round_standings_on`) | a round's row withdrawn |

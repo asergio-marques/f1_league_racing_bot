@@ -551,9 +551,8 @@ _SPLICED_WRITE = re.compile(
 #: there. The count is held exactly, so a statement added later is read by hand too.
 TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
     ("results/services/module/results_purge_service.py", "_delete_rows"):
-        (2, ("penalty_records", "appeal_records", "session_results", "session_results_posts",
-         "round_standings_posts", "driver_standings_snapshots", "team_standings_snapshots",
-         "round_submission_channels", "config_choices")),
+        (3, ("penalty_records", "appeal_records", "session_results", "session_results_posts",
+         "round_standings_posts", "round_submission_channels", "config_choices")),
     ("results/services/review/verdict_announcement_service.py", "_record_announcement_on"):
         (1, ("penalty_records", "appeal_records")),
     ("results/services/review/verdict_records.py", "delete_verdicts"):

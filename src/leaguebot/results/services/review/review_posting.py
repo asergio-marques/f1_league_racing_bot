@@ -131,6 +131,7 @@ from leaguebot.results.services.publishing.results_post_service import (
     set_standings_message_id_on,
     standings_display_names,
 )
+from leaguebot.results.stores import standings_store
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -615,8 +616,7 @@ async def withdraw_round_standings_on(
                 if (channel, message_id) not in posts:
                     posts.append((channel, message_id))
     await db.execute("DELETE FROM round_standings_posts WHERE round_id = ?", (round_id,))
-    await db.execute("DELETE FROM driver_standings_snapshots WHERE round_id = ?", (round_id,))
-    await db.execute("DELETE FROM team_standings_snapshots WHERE round_id = ?", (round_id,))
+    await standings_store.delete_rounds(db, [round_id])
     return True, posts
 
 

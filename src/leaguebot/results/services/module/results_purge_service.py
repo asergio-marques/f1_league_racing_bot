@@ -68,7 +68,12 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.results.stores import points_amendment_store, results_settings_store, season_points_store
+from leaguebot.results.stores import (
+    points_amendment_store,
+    results_settings_store,
+    season_points_store,
+    standings_store,
+)
 
 log = logging.getLogger(__name__)
 
@@ -534,11 +539,7 @@ async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) 
         f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
         profile_ids,
     )
-    await db.execute(
-        "UPDATE driver_standings_snapshots SET driver_profile_id = NULL "
-        f"WHERE driver_profile_id IN ({marks})",  # noqa: S608
-        profile_ids,
-    )
+    await standings_store.let_go_of_drivers(db, profile_ids)
 
 
 async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id: int) -> None:
@@ -557,10 +558,7 @@ async def profiles_merged_on(db: aiosqlite.Connection, kept_id: int, absorbed_id
         "UPDATE qualifying_session_results SET driver_profile_id = ? WHERE driver_profile_id = ?",
         moved,
     )
-    await db.execute(
-        "UPDATE driver_standings_snapshots SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
+    await standings_store.hand_over(db, kept_id, absorbed_id)
 
 
 async def divisions_raced_on(db: aiosqlite.Connection, accounts: Sequence[str]) -> set[int]:
@@ -680,11 +678,13 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
         "session_results",
         "session_results_posts",
         "round_standings_posts",
-        "driver_standings_snapshots",
-        "team_standings_snapshots",
-        "round_submission_channels",
-        "config_choices",
     ):
+        await db.execute(
+            f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608
+            round_ids,
+        )
+    await standings_store.delete_rounds(db, round_ids)
+    for table in ("round_submission_channels", "config_choices"):
         await db.execute(
             f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608
             round_ids,
