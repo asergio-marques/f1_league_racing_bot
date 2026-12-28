@@ -3,8 +3,8 @@
 It lives in ``utils`` rather than in the standings service because the table formatter, a
 util, needs it too and may not import a service.
 
-``fastest_lap_setter`` is the comparison itself: the lowest parsed lap time over the rows it
-is given. ``fastest_lap_holder_id`` is **scoring's** rule, which feeds the bonus: the stored
+``fastest_lap_sharers`` is the comparison itself: the drivers who share the lowest parsed lap
+time, which a paste's refusal names. ``fastest_lap_setter`` reads the one holder from it. ``fastest_lap_holder_id`` is **scoring's** rule, which feeds the bonus: the stored
 ``FL:`` override if there is one, else the lowest lap over every row, a disqualified driver's
 included, so a disqualification forfeits the bonus rather than passing it on.
 ``track_fastest_lap_holder_id`` is **the posted results'** rule: it passes over the rows of
@@ -12,7 +12,7 @@ a disqualified driver and a non-starter, so the next fastest lap is named.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 from leaguebot.core.utils.input_validator import parse_time
@@ -35,28 +35,39 @@ def has_recorded_lap(lap: str | None) -> bool:
     return parse_time(lap) is not None
 
 
+def fastest_lap_sharers(laps: Iterable[tuple[int, str | None]]) -> dict[int, str]:
+    """The drivers who share the lowest recorded lap, each with that lap as written.
+
+    *laps* are (driver, Fastest Lap) pairs, each lap read by the paste's own time reader
+    (:func:`leaguebot.core.utils.input_validator.parse_time`); a cell it cannot read is no lap.
+    A driver is given once, however many pairs carry the lap, in the order first seen. Empty
+    where no lap was recorded.
+    """
+    best_ms: int | None = None
+    sharers: dict[int, str] = {}
+    for driver_user_id, lap in laps:
+        t = parse_time(lap)
+        if lap is None or t is None:
+            continue
+        if best_ms is None or t < best_ms:
+            best_ms = t
+            sharers = {driver_user_id: lap}
+        elif t == best_ms:
+            sharers.setdefault(driver_user_id, lap)
+    return sharers
+
+
 def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
     """Return the driver_user_id of the driver who set the fastest lap, or None.
 
-    Compares the raw ``fastest_lap`` strings, each read by the paste's own time reader
-    (:func:`leaguebot.core.utils.input_validator.parse_time`); a cell it cannot read is no lap.
+    Compares the raw ``fastest_lap`` strings (:func:`fastest_lap_sharers`).
     Lower time wins, and a tie goes to the earlier row. **The caller gives the rows in the order
     they were submitted**, which runs from 1st to last, so a shared lap goes to the driver placed
     highest [RES-PAS-054]. Ordered by the positions held now, a penalty would hand the lap to
     another driver, and no sanction changes who holds it [RES-SCO-016].
     """
-    best_ms: int | None = None
-    best_driver: int | None = None
-
-    for row in rows:
-        if not has_recorded_lap(row.fastest_lap):
-            continue
-        t = parse_time(row.fastest_lap)
-        if t is not None and (best_ms is None or t < best_ms):
-            best_ms = t
-            best_driver = row.driver_user_id
-
-    return best_driver
+    sharers = fastest_lap_sharers((row.driver_user_id, row.fastest_lap) for row in rows)
+    return next(iter(sharers), None)
 
 
 def fastest_lap_holder_id(rows: Sequence[LapRow], override: int | None) -> int | None:

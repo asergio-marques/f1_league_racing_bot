@@ -907,9 +907,6 @@ def test_extract_fl_override_empty_list():
         ),
     ],
 )
-@pytest.mark.xfail(
-    strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
-)
 def test_a_shared_fastest_lap_names_every_driver_who_shares_it(lines, drivers):
     """A race paste with no `FL:` line; 109 is an old account of driver 100. Where two or three
     drivers share the fastest lap, a disqualified one included, the mistake names each of them and

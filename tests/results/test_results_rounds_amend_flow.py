@@ -560,9 +560,6 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
         f"session Race failed validation: <@{MARCO}> and <@{LIAM}> share the fastest lap, "
         '1:20.000. Add a line "FL: @Driver", the first or the last, saying whose it is.',
         id="fastest-lap-shared-and-no-fl-line",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
-        ),
     ),
 ])
 async def test_an_amendment_paste_refused_over_its_fl_line_is_rejected(

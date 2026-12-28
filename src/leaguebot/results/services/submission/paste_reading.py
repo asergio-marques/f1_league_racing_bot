@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
-from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.results.utils.fastest_lap import fastest_lap_sharers, has_recorded_lap
 from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.core.services.drivers.team_service import TeamService, resolve_team_reference
 from leaguebot.utils.messages import USER_MENTION
@@ -372,6 +372,32 @@ def fl_override_fault(
     if not any(has_recorded_lap(row.fastest_lap) for row in theirs):
         return FL_NO_RECORDED_LAP
     return None
+
+
+def shared_fastest_lap_fault(lines: list[str], current_of: Mapping[int, int]) -> str | None:
+    """The mistake of a race paste with no `FL:` line whose fastest lap drivers share, or None.
+
+    Only the `FL:` line says whose such a lap is, so the paste is refused without one
+    [RES-PAS-052, RES-PAS-054]; a caller asks this only where no line was given or refused.
+    *lines* are the paste's, read as `fl_override_fault` reads them, each driver moved onto their
+    current account by *current_of*. Every row is compared, whatever its outcome, as scoring
+    compares it. Nothing is said until every line can be read, an unread one perhaps holding a
+    faster lap.
+    """
+    read = [_validate_race_row_wizard(line) for line in lines if line.strip()]
+    rows = [row for row in read if isinstance(row, ParsedRaceRow)]
+    if len(rows) != len(read):
+        return None
+    sharers = fastest_lap_sharers(
+        (current_of.get(row.driver_user_id, row.driver_user_id), row.fastest_lap) for row in rows
+    )
+    if len(sharers) < 2:
+        return None
+    *others, last = [f"<@{driver}>" for driver in sharers]
+    return (
+        f"{', '.join(others)} and {last} share the fastest lap, {next(iter(sharers.values()))}. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.'
+    )
 
 
 _Row = TypeVar("_Row", ParsedQualifyingRow, ParsedRaceRow)

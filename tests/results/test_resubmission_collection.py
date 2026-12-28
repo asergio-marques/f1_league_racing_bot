@@ -238,9 +238,6 @@ async def test_a_resubmission_s_long_refusal_gives_every_mistake_and_asks_again(
         'Add a line "FL: @Driver", the first or the last, saying whose it is.\n'
         "Please correct and resubmit.",
         id="fastest lap shared and no line",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
-        ),
     ),
 ])
 async def test_a_race_refused_over_its_fl_line_is_asked_for_again(

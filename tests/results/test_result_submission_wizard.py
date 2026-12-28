@@ -693,9 +693,6 @@ async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race
     assert [r["fl_driver_override"] for r in rows] == [102]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
-)
 async def test_a_shared_fastest_lap_with_no_fl_line_is_refused(tmp_path, monkeypatch):
     """The admin pastes the qualifying, then a race in which Liam and Marco share the fastest lap,
     with no `FL:` line and no other mistake. The race is refused, naming both drivers and the lap
@@ -927,9 +924,6 @@ async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(
         ["driver <@999> held no confirmed seat",
          "<@999> and <@102> share the fastest lap, 1:20.000."],
         id="fastest lap shared, no line",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
-        ),
     ),
     pytest.param(
         f"FL: <@101>\n{SHARED_LAP_PASTE}\nFL: <@102>",
