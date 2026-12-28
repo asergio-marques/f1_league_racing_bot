@@ -20,7 +20,7 @@ disagree about what the code does, the code wins, and the file is corrected at c
 
 Answers to `architecture.md`, "How the code is laid out", which sets the three layers [ARC-LAY-002].
 The framework's code sits in `framework/cogs/`, `framework/db/`, `framework/models/`,
-`framework/services/` and `framework/utils/`.
+`framework/services/`, `framework/stores/` and `framework/utils/`.
 
 ### Services, and what each owns
 
@@ -65,6 +65,26 @@ path inside the project (`paths.py`).
 **`LeagueBot`** (`framework/utils/league_bot.py`) declares every attribute the builder attaches,
 each hook among them [ARC-LAY-037]. The builder, which joins the framework, core and the modules, is
 the entry point's (`core.md`, "The entry point").
+
+### Stores
+
+`framework/stores/` holds every write to the framework's tables:
+
+| Store | Looks after |
+|---|---|
+| `queue_store` | the changes asked for and their jobs, and the numbering of the jobs, which SQLite keeps |
+| `audit_store` | the record of what was changed |
+| `log_line_store` | the log channel's lines waiting for delivery |
+| `open_confirmation_store` | the confirmations left open |
+
+The queue decides what is written and in which save, and opens, commits and rolls back every one of its
+own; the store says whether there was a row to take the write, by which the queue knows that a change was
+removed under it. Core asks through the framework's services and never the stores [ARC-LAY-040], so a pack
+and a restore reach these tables through a service function each.
+
+**A store function whose name ends in `_sync` writes in a database being put in place before the bot has
+started** (a restored state, or a fresh one at a factory reset), on a plain `sqlite3` connection its
+service opened: no event loop is running for the usual one.
 
 ---
 
@@ -342,7 +362,7 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reads and writes them
+The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
 only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
 `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
 `schema_migrations` is the migrations' own record, written by `run_migrations` alone.
@@ -357,7 +377,7 @@ only through the framework's services (`queue_records`, `audit_service`, `retry_
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
 code to it.
 
 | Table | Written by | What it writes |
@@ -584,8 +604,8 @@ holds none of a module's text.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and `confirmation.end`
-as it closes, each one job of the league's lane that writes or deletes a row of
-`open_confirmations`, asked in the background as the bot's own with no interaction, so that no
+as it closes, each one job of the league's lane that has a row of
+`open_confirmations` written or deleted, asked in the background as the bot's own with no interaction, so that no
 acknowledgement lands on the panel (the core specification [COR-RST-027]). The end is asked once the
 open's ask has returned and the press is answered. At the next start `confirmation.lapsed_at_start`,
 asked by a core start-up step inside the sweep, writes one lapse line for each row in its own save
