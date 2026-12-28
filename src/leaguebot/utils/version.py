@@ -25,8 +25,7 @@ not running. `bot.running_version` and `bot.running_version_date` hold them for 
 the process.
 
 **Nobody writes a value into `VERSION`.** The placeholders are the mechanism; a hard-coded
-value would be right for one commit and wrong for every one after it. Pinned by
-`test_the_repository_file_holds_the_placeholders`.
+value would be right for one commit and wrong for every one after it.
 """
 from __future__ import annotations
 

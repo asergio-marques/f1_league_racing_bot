@@ -6,10 +6,9 @@ press acted on after a factory reset, a signup's timer firing into a wizard that
 commands call `clear_in_memory_state`. It clears core's own stores itself, and each module's through
 the bot's hook for the moment, which the builder signs the module's clear up to.
 
-**The list is complete by test, not by care.** `tests/core/test_in_memory_state.py` finds
-every mutable store a module or an instance of `src/` sets up empty, and fails on one that is
-neither cleared here or through the hook nor named in its own exemptions with the reason it
-holds no league state. A cache added later cannot slip past unnoticed.
+**The list is complete by care, not by test.** A store of league state added to a module or an
+instance is cleared here or through the hook in the same change [ARC-MOD-030]: nothing else would
+notice that one had been missed.
 """
 
 from __future__ import annotations

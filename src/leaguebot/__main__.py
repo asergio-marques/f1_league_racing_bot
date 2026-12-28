@@ -90,8 +90,8 @@ def read_settings(environ: Mapping[str, str]) -> Settings:
     An unset or empty ``SCHEDULER_DB_PATH`` is resolved here, once, to the job store beside the
     database, so nothing downstream decides it again. A missing ``BOT_TOKEN`` raises
     :class:`MissingBotToken`. Called by :func:`main` after ``load_dotenv()`` and by nothing at import
-    (``tests/repository/test_suite_needs_no_dotenv.py``). INKSCAPE, a module's own host setting, is
-    not one of these: the image module reads it when it renders.
+    [ARC-TIM-018]. INKSCAPE, a module's own host setting, is not one of these: the image module
+    reads it when it renders.
     """
     from leaguebot.framework.services.jobs.scheduler import default_jobstore_path
 

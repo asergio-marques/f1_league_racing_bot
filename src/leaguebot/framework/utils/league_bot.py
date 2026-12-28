@@ -12,8 +12,8 @@ model does not have would reach `main` unseen.
 in `__main__.py` to its declaration. Its one behaviour is `setup_hook`, which starts the retry
 loop once per run, at login; it should not grow another. It is a type, and the services it names
 are still built and attached by `__main__.py`, in the order that file explains. An attribute is
-declared here before `__main__.py` attaches it —
-`tests/framework/test_league_bot.py` holds the two lists equal, in both directions.
+declared here before `__main__.py` attaches it, and one no longer attached is no longer declared
+[ARC-LAY-037].
 
 **`bot_of` is where a `discord.Client` becomes the league's bot.** An interaction knows only
 that its client is some `discord.Client`, and the one this bot is handed is always the
