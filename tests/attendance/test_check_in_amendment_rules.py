@@ -69,20 +69,23 @@ def test_a_delay_is_allowed_however_close_the_round_stood():
 
     The check-in is judged on the amended moment alone, a week out, with the default windows:
     the round's earlier moment is no input, so however close it stood, and however many of its
-    windows had passed, nothing of it is judged. The check-in refuses nothing, and every one of
-    its windows is ahead again and armed afresh.
+    windows had passed, nothing of it is judged. The check-in refuses nothing and warns of nothing,
+    its call being ahead again, and it is reopened.
     """
     judgement = _judged(NOW + timedelta(days=7))
     assert not judgement.part.refusals
+    assert not judgement.part.warnings
+    assert judgement.part.kept == {"reopened": True}
     assert all(w.rearm for w in judgement.windows.values())
 
 
 def test_bringing_a_round_inside_its_check_in_deadline_is_refused():
     """A round brought to an hour away, its deadline two hours before it, an hour ago: a check-in
     that opens and closes in the same instant asks a question nobody can answer, so it is refused
-    naming the check-in deadline."""
+    naming the check-in deadline, and its check-in is not reopened."""
     judgement = _judged(NOW + timedelta(hours=1))
     assert any("check-in deadline" in r for r in judgement.part.refusals)
+    assert judgement.part.kept == {"reopened": False}
 
 
 def test_a_deadline_falling_exactly_now_counts_as_passed():
@@ -176,26 +179,3 @@ def test_a_disabled_last_notice_carries_no_window():
     it: a round 30 days out carries no last-notice window."""
     windows = AttendanceWindows(notice_days=5, last_notice_hours=0, deadline_hours=2)
     assert "last_notice" not in _judged(NOW + timedelta(days=30), windows=windows).windows
-
-
-# ---------------------------------------------------------------------------
-# What the judgement tells the save to do
-# ---------------------------------------------------------------------------
-
-
-def test_a_round_moved_well_out_has_its_check_in_called_again():
-    """The amended moment 30 days out, the default windows (the round's earlier moment is not
-    judged): its call is posted again, and its check-in does not stay closed."""
-    judgement = _judged(NOW + timedelta(days=30))
-    assert judgement.recall
-    assert not judgement.stays_closed
-
-
-def test_a_round_nudged_within_its_closed_check_in_stays_closed():
-    """The amended moment an hour away, the default windows: the same input as
-    `test_bringing_a_round_inside_its_check_in_deadline_is_refused`, here asserting what the save
-    is told. Its deadline has passed under that moment, so its check-in stays closed and no call
-    is posted again. The round's earlier moment is not judged."""
-    judgement = _judged(NOW + timedelta(hours=1))
-    assert judgement.stays_closed
-    assert not judgement.recall

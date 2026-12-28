@@ -54,28 +54,6 @@ class CheckInJudgement:
     part: AmendmentPart
     windows: dict[str, CheckInWindow] = field(default_factory=dict)
 
-    @property
-    def recall(self) -> bool:
-        """Whether the check-in call is to be posted again, carrying what changed.
-
-        True where the call is still to come under the new arrangement: either it never went out
-        and is now armed, or it did and the round has moved far enough that it would not have. A
-        call already due is posted at once or posted again by the arming, which the judgement
-        warns of, and is not counted here.
-        """
-        call = self.windows.get("call")
-        return call is not None and call.rearm
-
-    @property
-    def stays_closed(self) -> bool:
-        """Whether the round's check-in is beyond recall, its deadline having passed either way.
-
-        Nothing is posted afresh for such a round and no answer may be changed: the deadline
-        computed from its new moment has gone by, so there is no window left to reopen.
-        """
-        deadline = self.windows.get("deadline")
-        return deadline is not None and deadline.stands
-
 
 def judge_check_in(
     *,
