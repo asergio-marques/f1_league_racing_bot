@@ -28,7 +28,7 @@ import check_pr_labels as cpl  # noqa: E402
 BUG = {"bug", "High", "module-results"}
 FEATURE = {"feature-request", "Medium", "module-results"}
 SRC = ["src/services/results_service.py", "tests/unit/test_results.py"]
-TESTS_ONLY = ["tests/unit/test_results.py", "docs/wip-specs/results_module_specification.md"]
+TESTS_ONLY = ["tests/unit/test_results.py", "docs/specs/results_module_specification.md"]
 
 
 def test_a_well_labelled_pr_passes():
@@ -121,7 +121,7 @@ def test_what_a_league_sees(path):
     "path",
     [
         "tests/unit/test_x.py",
-        "docs/wip-specs/core_specification.md",
+        "docs/specs/core_specification.md",
         "docs/design/steward_module.md",
         # The one guide under docs/how-to/ that is for maintainers, not a league.
         "docs/how-to/test-mode.md",

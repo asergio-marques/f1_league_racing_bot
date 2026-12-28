@@ -20,7 +20,7 @@ import pytest
 from tests.support.current_documents import ROOT, current_text_paths
 
 #: The specifications, whose every line is a rule and carries a number.
-SPECIFICATIONS = sorted((ROOT / "docs" / "wip-specs").glob("*.md"))
+SPECIFICATIONS = sorted((ROOT / "docs" / "specs").glob("*.md"))
 
 #: Every document that numbers its rules in this form. One that keeps prose beside its rules joins
 #: here and not above, so that its numbers count while its prose needs none. What else the

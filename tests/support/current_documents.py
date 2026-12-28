@@ -19,7 +19,7 @@ def current_text_paths() -> list[pathlib.Path]:
             ROOT / "README.md",
             ROOT / "docs" / "constitution.md",
             *(ROOT / "docs" / "how-to").glob("*.md"),
-            *(ROOT / "docs" / "wip-specs").glob("*.md"),
+            *(ROOT / "docs" / "specs").glob("*.md"),
             *(ROOT / "docs" / "design").glob("*.md"),
             *(ROOT / "tests" / "e2e").glob("*.md"),
         ]
