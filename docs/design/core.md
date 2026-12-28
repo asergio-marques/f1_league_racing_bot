@@ -21,7 +21,7 @@ Answers to `architecture.md`, "The database".
 
 ### Core's tables
 
-Core owns seventeen tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Core owns seventeen tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
 declared in `framework/db/migrations/001_baseline.sql`. The framework's five (the queue's two, the
 record's, the log lines' and the open confirmations') and the migrations' own record are
 `framework.md`'s ("The database"); core asks of them as below.
@@ -150,7 +150,7 @@ code to it.
 ### The modules' own columns on core's tables
 
 These columns are the modules' own [ARC-DAT-010], and `OWN_COLUMNS` in
-`tests/repository/test_architecture_rules.py` lists them:
+`tools/lint/tables.py` lists them:
 
 | Table | Column | Module |
 |---|---|---|

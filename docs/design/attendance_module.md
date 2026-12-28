@@ -21,7 +21,7 @@ Answers to `architecture.md`, "The database".
 
 ### Attendance's tables
 
-Attendance owns six tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Attendance owns six tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
 declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot
 runs, on a connection the change queue or a core hook hands in.
 

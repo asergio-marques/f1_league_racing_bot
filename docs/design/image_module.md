@@ -19,7 +19,7 @@ Answers to `architecture.md`, "The database".
 
 ### Image's tables
 
-Image owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Image owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
 declared in `framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |

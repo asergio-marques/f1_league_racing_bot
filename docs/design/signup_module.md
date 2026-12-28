@@ -23,7 +23,7 @@ Answers to `architecture.md`, "The database".
 
 ### Signup's tables
 
-Signup owns seven tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Signup owns seven tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
 declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot
 runs, on a connection the change queue or a core hook hands in.
 
@@ -907,7 +907,7 @@ reaches the caller's own failure path. The placements review and the approval ju
 alone, since confirming the configuration already judged the roles and fixed them
 (`signup_prerequisites`' module docstring). Core's season checks neither import signup (the
 `core-uses-no-module` contract) nor name its tables (`TABLE_OWNER` in
-`tests/repository/test_architecture_rules.py`). Pinned by
+`tools/lint/tables.py`). Pinned by
 `test_the_signup_module_lacks_only_its_channel_while_it_is_on` and
 `test_the_builder_signs_signup_up_to_a_confirmation_refused_after_results`.
 

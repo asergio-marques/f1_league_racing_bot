@@ -18,7 +18,7 @@ Answers to `architecture.md`, "The database".
 
 ### Weather's tables
 
-Weather owns three tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Weather owns three tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
 declared in `framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |
@@ -60,7 +60,7 @@ none of them: what each means for a round is weather's rule.
 | `server_configs.weather_module_enabled` | the module's switch |
 
 Weather reads its own columns on core's tables only through functions of its own, each named in
-`READS_OF_OWN_COLUMNS` (`tests/repository/test_architecture_rules.py`), and a round, a division, a
+`READS_OF_OWN_COLUMNS` (`tools/lint/database.py`), and a round, a division, a
 season, a track or a round's sessions through core's readers (`round_facts_on`, `division_on`,
 `get_track_by_name`, `sessions_of_round_on`). No weather service writes a core table's column that
 is not its own. Weather hands the image module the forecast's words, composed, to draw the graphic

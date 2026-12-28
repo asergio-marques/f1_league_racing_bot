@@ -21,7 +21,7 @@ Answers to `architecture.md`, "The database".
 
 ### Results' tables
 
-Results owns twenty-nine tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
+Results owns twenty-nine tables (`TABLE_OWNER` in `tools/lint/tables.py`),
 all declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written on a
 connection the change queue or a core hook hands in: nothing in `results/` commits.
 
@@ -218,8 +218,7 @@ code to it.
 
 ### Results' own columns on core's tables
 
-None. `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` in `tests/repository/test_architecture_rules.py` name
-no column of results'. Results keeps its switch in its own settings table, as every module does but
+None. The linter's `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` name no column of results'. Results keeps its switch in its own settings table, as every module does but
 weather and signup. A round's status is core's: results moves it through core's writers
 (`set_round_status_on`, `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's
 tables through core's readers (`season_service.round_facts_on` among them). A round's lineup is

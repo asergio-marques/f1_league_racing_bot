@@ -308,7 +308,7 @@ lives.
 
 ## 6. Views, forms and custom ids
 
-Everything derives from `LeagueView` and `LeagueModal`; `tests/repository/test_one_league_server.py`
+Everything derives from `LeagueView` and `LeagueModal`; the linter (`tools/lint/interactions.py`)
 will fail otherwise, and a persistent view answering its custom id on a server the league has left
 is what those bases exist to refuse.
 

@@ -342,7 +342,7 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`).
+The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`).
 Core reads and writes them only through the framework's services (`queue_records`, `audit_service`,
 `retry_service`, `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s
 ("Core's tables"). `schema_migrations` is the migrations' own record, written by `run_migrations`
