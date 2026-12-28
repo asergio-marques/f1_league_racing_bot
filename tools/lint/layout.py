@@ -191,7 +191,7 @@ def every_module_has_its_wiring_and_only_the_entry_point_imports_it() -> list[st
 _STORES = re.compile(r"leaguebot\.(?P<part>\w+)\.stores(?:\.\w+)*")
 
 
-@check("stores-used-by-their-services", "ARC-LAY-040")
+@check("stores-used-by-their-services", "ARC-LAY-040", "ARC-LAY-030", "ARC-LAY-032")
 def only_a_part_s_own_services_import_its_stores() -> list[str]:
     """A store is imported by the services of its own part and by nothing else: not by a cog, a helper, a
     model, a wiring or the entry point, not by another store, and not by another part, which asks the

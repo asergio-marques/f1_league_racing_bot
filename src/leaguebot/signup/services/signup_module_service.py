@@ -1,4 +1,5 @@
-"""SignupModuleService — CRUD for signup module tables."""
+"""SignupModuleService — the reads of signup's tables, what a write to them needs decided first, and signup's
+subscribers to core's hooks. The writes are the stores' (`signup/stores/`)."""
 from __future__ import annotations
 
 import json
@@ -568,7 +569,7 @@ class SignupModuleService:
         cfg = await self.get_config()
         return cfg.selected_tracks if cfg else []
 
-    # ── SignupRecord CRUD ─────────────────────────────────────────────
+    # ── The signups submitted ─────────────────────────────────────────
 
     _RECORD_COLUMNS = (
         "id, season_id, window_id, discord_user_id, discord_username, "
@@ -675,7 +676,7 @@ class SignupModuleService:
             window_id=row["window_id"] if "window_id" in row.keys() else None,
         )
 
-    # ── SignupWizardRecord CRUD ────────────────────────────────────────
+    # ── The wizard's rows ──────────────────────────────────────────────
 
     async def get_wizard(
         self, discord_user_id: str

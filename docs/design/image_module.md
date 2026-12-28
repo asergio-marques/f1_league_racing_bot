@@ -52,8 +52,7 @@ cannot reach `module_enabled` or `id` through the generic setter (the comment ab
 ### Who writes each table
 
 The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
-code to it. Whether a value is held already, and the audit entry of a change, are decided by the service
-that calls the store.
+code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|

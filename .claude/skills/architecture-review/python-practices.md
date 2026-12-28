@@ -123,6 +123,9 @@ Every practice names its primary source. Cite that source in a finding, not this
   beneath them, own it. A cog never does. *Source:* cosmicpython ch. 2 "Repository Pattern" —
   and weigh the cost: a repository per table is a layer of ceremony, which at this size may
   not pay. Confining SQL to services is the principle. Repositories are one way to hold it.
+  **Settled here:** reads stay in the services, and every write is in a store beneath them, a file of
+  plain functions for a group of tables that belong together [ARC-DAT-001, ARC-DAT-027, ARC-LAY-039,
+  ARC-LAY-040].
 - **Every table has one owning module that writes it.** Other modules read it through the owner's
   service, or through a read model the owner publishes. A table written by two modules has two
   sets of invariants and no single keeper. **Settled here:** a module's own columns on a core

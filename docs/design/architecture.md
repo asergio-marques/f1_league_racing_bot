@@ -265,7 +265,8 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-039] A store shall import no service and no cog.
   *Held by:* `.importlinter`, `a-store-uses-no-service` and
   `nothing-below-the-cogs-imports-a-cog`.
-  - [ARC-LAY-040] Only the services of a store's own part shall import it.
+  - [ARC-LAY-040] A store shall be imported only by the services of the part it belongs to, or of the
+    framework where it is the framework's.
     *Held by:* the linter's `stores-used-by-their-services`.
 - [ARC-LAY-029] Buttons shall live beside the code that posts them: with the cog where a command
   does, with the service where a service does.
@@ -325,12 +326,11 @@ point, which would then hold every module's registrations and grow with each mod
   entirely would need a separate posting layer, which a bot this size has no use for.
 
 - **Stores.** A store is a file of plain functions, each named for what it does to the rows
-  (`close_submission`) and given the connection to do it on. It decides nothing: whether a value is
+  (`close_window`) and given the connection to do it on. It decides nothing: whether a value is
   already held, what the audit record says and what the member is told are its service's, which reads
   what it needs first and hands it over. So a store needs nothing of a service, and the import runs one
   way. A store hands back what only the write can tell, such as the id of a new row or how many rows
-  went. It is held to the rules on the clock and the change queue as a service is. A service function
-  that would only pass a write on is not written: its callers call the store.
+  went. It is held to the rules on the clock and the change queue as a service is.
 
   Only the services of its own part use a store, so another part still asks the owner's service
   [ARC-DAT-008], and image's stores are no way round the drawing it hands out [ARC-MOD-016].
@@ -1424,7 +1424,8 @@ Save first, then post, then record what was posted in a save of its own.
   - [ARC-DAT-008] Its owner alone shall write it.
     *Held by:* the linter's `tables-written-by-their-owner`.
   - [ARC-DAT-027] A table, and a module's own column on a core table, shall be written by one store at
-    most, which its owner's design file names for it.
+    most: the one named for it in the design file of the table's owner or, for such a column, of the
+    module.
     *Held by:* the linter's `table-writers`, which lists the parts yet to move their writes into
     stores, and today's breaches in them, and names the issue for each.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
@@ -1442,8 +1443,9 @@ A table's writer is the store whose own SQL changes it, and a store looks after 
 belong together. Each design file names them under "Who writes each table", in one form: the table, its
 store, and what is written; a column a module keeps on a core table is written `table.column`, in that
 module's file. A table nobody writes, seeded by the baseline, says so. The linter reads that section and
-holds the code to it, so the list lives in one place. A file that wants a row changed calls the store's
-function for it, so that what a value such as "closed" means is written once.
+holds the code to it, so the list lives in one place. A service of the owner's that wants a row
+changed calls the store's function for it, and any other code asks such a service, so that what a value
+such as "closed" means is written once.
 
 *Rejected:* holding a table to its module alone, which lets any file of the module change any of its
 rows, so that a change to what a row means has to be found and made in each. *Rejected:* several files
@@ -1510,7 +1512,7 @@ second writer.
     or refuse a row that contradicts itself.
     *Held by:* none.
 - [ARC-DAT-016] A rule that compares one setting with another shall be judged by the service that
-  writes the setting.
+  saves the setting.
   *Held by:* none.
 
 - A rule about identity or reference is a key or a unique index: a round belongs to one division;
@@ -2708,20 +2710,19 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
 - **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
   the design files [ARC-DAT-027]; `STILL_SPREAD` lists the parts whose writes are yet to move into
   stores, and `KNOWN_WRITES` today's breaches in them. The check of stores in memory, which are no
-  stores of the database's, covers a container set up empty at the top of a file, in a
-  class's body or on `self`, a name rebound through
-  `global` and a function whose answers are kept, and passes over a lock or an event, which holds
-  nothing. It does not see an attribute that starts as anything else, such as `None`, and is given
-  its value later. The check of unread columns names those a specification keeps, `KEPT_UNREAD`.
-  What a check passes over, it names for good with a reason. The check of awaits mid-save reads a
-  function that opens its connection and one handed it. The log channel's check lists the nine
-  places that may name the channel. The posting check passes over the four handler files
-  (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry
-  with no reason or no function. The dividing check refuses a call of a function that divides a text
-  for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are
-  answered to a member privately, and a handler given each part of a loop as its text, and passes
-  over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's and
-  `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
+  stores of the database's, covers a container set up empty at the top of a file, in a class's body
+  or on `self`, a name rebound through `global` and a function whose answers are kept, and passes
+  over a lock or an event, which holds nothing. It does not see an attribute that starts as anything
+  else, such as `None`, and is given its value later. The check of unread columns names those a
+  specification keeps, `KEPT_UNREAD`. What a check passes over, it names for good with a reason. The
+  check of awaits mid-save reads a function that opens its connection and one handed it. The log
+  channel's check lists the nine places that may name the channel. The posting check passes over the
+  four handler files (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails
+  too on an entry with no reason or no function. The dividing check refuses a call of a function
+  that divides a text for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless
+  its parts are answered to a member privately, and a handler given each part of a loop as its text,
+  and passes over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's
+  and `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
   names the two calls that are not posts. The lookup check covers every service and hook `LeagueBot`
   declares but the change queue and what the bot itself holds; a helper the cogs use may, as a cog
   does, and so may the bot's handler of an event's error (`on_event_error`), which the builder

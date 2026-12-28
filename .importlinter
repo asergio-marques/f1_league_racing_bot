@@ -69,6 +69,7 @@ source_modules =
 forbidden_modules =
     leaguebot.*.cogs
     leaguebot.*.services
+    leaguebot.*.stores
     leaguebot.*.utils
     leaguebot.*.models
     leaguebot.__main__

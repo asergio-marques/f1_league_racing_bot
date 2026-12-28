@@ -133,7 +133,7 @@ class ImageConfigService:
 # ── Writes on a connection ────────────────────────────────────────────────
 #
 # The settings' saves (`image_settings`, and the module's switch in `module_switch_settings`)
-# write through these, on the connection the change queue hands a step, never committing: the
+# write through these, or straight through the store, on the connection the change queue hands a step, never committing: the
 # value and its audit entry stand or fall together. A setting's writer judges "held" on the
 # connection that writes (a change ahead may have moved the value), checks its own allow-list, and
 # returns what `Saved` carries; `create_defaults_on` only creates what is missing, and returns

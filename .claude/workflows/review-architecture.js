@@ -21,7 +21,7 @@ const MAX_GAPS = 3
 // ---- what #282 asked the architecture to settle, and its six candidates, since settled -----
 
 const SETTLE = [
-  'The layering — cogs, services, db — what each layer may and may not do, which way a dependency may point, and what a service may import',
+  'The layering — cogs, services, stores, db — what each layer may and may not do, which way a dependency may point, and what a service may import',
   'How modules depend on one another, how a dependency is declared, and what enabling or disabling one does to the others',
   'How time-driven work is scheduled, and how a restart recovers what came due while the bot was down',
   'How anything reaches Discord: the output router, the log channel, retries, and what happens to a posting that fails',

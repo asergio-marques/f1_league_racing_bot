@@ -201,8 +201,8 @@ code to it.
 
 A store is called by the topic file whose change saves, on the connection it was handed
 [ARC-DAT-005]. Where a write needs something read or decided first (the season a window or a signup
-belongs to, whose nationality an approval sets), `SignupModuleService`'s `*_on` methods and signup's
-subscribers do that and then call the store. Every time a store writes
+belongs to, which signup an approval marks), `SignupModuleService`'s `*_on` methods and signup's
+subscribers do that and then call the store. Every moment a store records
 is handed in, from the queue's clock (`now=lambda: bot.change_queue.now()` in `wiring.py`)
 [ARC-TIM-028, ARC-TIM-029].
 

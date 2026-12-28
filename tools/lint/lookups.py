@@ -58,7 +58,7 @@ KNOWN_QUEUE_REACHED_THROUGH_THE_BOT: dict[tuple[str, str], tuple[int, str]] = {}
 
 @check("queue-handed-to-services", "ARC-LAY-036")
 def no_service_reaches_the_change_queue_through_the_bot() -> list[str]:
-    """A service or a helper is handed the change queue by whoever builds or calls it, and never
+    """A service, a store or a helper is handed the change queue by whoever builds or calls it, and never
     looks it up on the bot [ARC-LAY-036] (#439 slice 6b, fold-in 6). A cog may read it there, as
     every command and press asks the queue on the bot. Today's reads are the callbacks of the
     views and forms in results' services files, listed under results' pass, which moves them
@@ -186,7 +186,7 @@ KNOWN_SERVICE_LOOKUPS: dict[tuple[str, str], tuple[int, str]] = {
 
 @check("services-handed-to-services", "ARC-LAY-035", "ARC-LAY-021")
 def no_service_looks_another_service_up_on_the_bot() -> list[str]:
-    """A service or a helper is handed the services it needs by whoever builds it, and never looks
+    """A service, a store or a helper is handed the services it needs by whoever builds it, and never looks
     one up on the bot [ARC-LAY-035] (#439 slice 6b, folded in at Gate 1). A cog may look a service
     up there, and so may a helper in core the cogs use, as a cog does; of the helpers a service
     calls, only those in `LOOKUPS_ALLOWED` may, for good, each with its reason. What is looked up is
