@@ -191,13 +191,37 @@ async def test_the_sync_command_leaves_the_driver_the_flag_calls_for(tmp_path, t
     ]
 
 
-async def test_a_sync_discord_refuses_gets_the_warning_and_no_reload_notice(tmp_path):
-    """The owner sends `!sync` and Discord refuses the sync. The one reply is the warning that the
-    commands could not be synced, which does not tell the owner to reload Discord, nothing having
-    changed, and the failure is posted to the log channel."""
+@pytest.mark.parametrize(
+    "claimed, recorded",
+    [
+        pytest.param(True, "the log channel", id="a server claimed"),
+        pytest.param(
+            False,
+            "the bot host's log",
+            id="no server claimed",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#552: the warning names a log channel that does not exist"
+            ),
+        ),
+    ],
+)
+async def test_a_sync_discord_refuses_gets_the_warning_and_no_reload_notice(
+    tmp_path, claimed, recorded
+):
+    """The owner sends `!sync` and Discord refuses the sync, the bot serving the league's server
+    or, as after a pack, none. The one reply is the warning that the commands could not be synced,
+    which does not tell the owner to reload Discord, nothing having changed, and which names where
+    the failure is: the log channel, or the bot host's log where no server is claimed. The failure
+    is handed to the log writer."""
+    from leaguebot.core.stores import league_store
+    from leaguebot.framework.db.database import get_connection
     from tests.support.change_queue import http_error
 
     bot, guild = await _ready_bot(tmp_path, test_mode=True)
+    if not claimed:
+        async with get_connection(bot.db_path) as db:
+            await league_store.release_claim(db)
+            await db.commit()
     bot.tree.sync = AsyncMock(side_effect=http_error())
     ctx = MagicMock(guild=guild, send=AsyncMock())
     ctx.message.delete = AsyncMock()
@@ -205,8 +229,7 @@ async def test_a_sync_discord_refuses_gets_the_warning_and_no_reload_notice(tmp_
     await bot.get_command("sync").callback(ctx)
 
     [reply] = [each.args[0] for each in ctx.send.await_args_list]
-    assert reply.startswith("⚠️ The commands could not be synced")
-    assert RELOAD not in reply
+    assert reply == f"⚠️ The commands could not be synced; the failure is in {recorded}."
     bot.output_router.post_log.assert_awaited_once()
 
 
