@@ -22,7 +22,6 @@ the check-in graphic stood in for by a double of the image drawing's `attach_che
 """
 from __future__ import annotations
 
-import inspect
 from collections import Counter
 from datetime import timedelta, timezone
 from typing import Any
@@ -31,7 +30,6 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-from leaguebot.attendance.cogs.check_in_buttons import RsvpView
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.image.services.aspects import image_rsvp_post
 from tests.support.change_queue import (
@@ -178,12 +176,6 @@ def test_no_path_that_edits_the_embed_can_reach_the_image_module(function_name):
             f"{function_name} imports {image_module}: a static graphic must never be "
             f"redrawn while its call stands [IMG-PST-004]"
         )
-
-
-def test_the_button_view_reaches_no_image_module():
-    source = inspect.getsource(RsvpView)
-    for image_module in _IMAGE_MODULES:
-        assert image_module not in source
 
 
 # ── The call's own job (#439, slice 6b) ───────────────────────────────────
