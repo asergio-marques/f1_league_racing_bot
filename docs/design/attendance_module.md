@@ -56,41 +56,39 @@ services (`READS_OF_OWN_COLUMNS`).
 
 ### Who writes each table
 
-A table is written by its owner alone; inside the owner, the writing is spread across the topic
-files, each writing what its topic changes. The table names each table's writers and what they
-write.
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it. The writing is spread across the topic files, each writing what its topic changes.
 
 | Table | Written by | What it writes |
 |---|---|---|
 | `attendance_config` | `module_switch_settings` | the switch-on: the row created naming only the flag, or, where one is stored, only the flag raised (below) |
 | | `attendance_settings` | one column for each of the eight settings, in the setting's save |
-| | `attendance_config_service` (`switch_off_on`) | the flag lowered, the settings kept; it gives back, with whether the module was on, the withdrawal's follow-on (below) |
+| | `attendance_config_service.AttendanceService` (`switch_off_on`) | the flag lowered, the settings kept; it gives back, with whether the module was on, the withdrawal's follow-on (below) |
 | `attendance_division_config` | `division_channels` | each channel, by an upsert naming its one column, so setting one never blanks the other |
 | | `attendance_sheet` (`record_sheet_on`) | the live sheet's message ids and the channel it was posted in |
-| | `attendance_config_service` (`switch_off_on`) | every row's sheet message id cleared, the channels kept, so a returning module posts a sheet afresh and keeps its channels |
+| | `attendance_config_service.AttendanceService` (`switch_off_on`) | every row's sheet message id cleared, the channels kept, so a returning module posts a sheet afresh and keeps its channels |
 | | `attendance_hooks` | a deleted division's row; every sheet id cleared when the bot is packed |
-| `driver_round_attendance` | `attendance_config_service` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`), each with the seat its driver holds, and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open |
+| `driver_round_attendance` | `attendance_config_service.AttendanceService` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`), each with the seat its driver holds, and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open |
 | | `rsvp_service` | the reserves' placement and, for every row of the round's call, `seat_kind` again (`retake_seats_on`), both made at the deadline in one save, the placement cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
 | | `check_in_call` | the answers of drivers the division no longer holds, deleted when a call replaces one |
 | | `attendance_scoring` | `attended`, `points_awarded` and `total_points_after`, the total held to the row's `total_cap` where one is set |
-| | `sack_return` (`seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
-| | `attendance_sanctions` (`apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
+| | `sack_return` (`_set_total_on`, for `seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
+| | `attendance_sanctions` (`_record_kind_on`, for `apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
-| `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the lists of ids of the last notice and the distribution |
+| `rsvp_embed_messages` | `attendance_config_service.AttendanceService` | the call's row, and the lists of ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
-| | `check_in_clean_up` | a message forgotten as it comes down, a row deleted with its call |
-| | `check_in_withdrawn` (the take-down job it reuses from `check_in_clean_up`) | a row deleted with its call, as a switch-off withdraws it; the answers and `rounds.checkin_cleared` are left as they stand |
+| | `check_in_clean_up` | a message forgotten as it comes down; a row deleted with its call, as well where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand |
 | | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
-| `check_in_answers` | `attendance_config_service` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
-| | `attendance_config_service` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
+| `check_in_answers` | `attendance_config_service.AttendanceService` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
+| | `attendance_config_service.AttendanceService` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
 | `attendance_pardons` | `attendance_pardons` | a round's pardons held, rewritten and put back by an amendment |
-| | `attendance_after_review` | the pardons of a round's first approval |
-| `rounds.checkin_cleared` | `check_in_call`, `check_in_clean_up` | raised when the check-in is closed |
+| | `attendance_after_review.AttendanceAfterReview` | the pardons of a round's first approval |
+| `rounds.checkin_cleared` | `check_in_call`, `check_in_clean_up`, `cancellation_notice` | raised when the check-in is closed, its call taken down, or the notice of a round called off given |
 | | `rsvp_service` | lowered when an amended round reopens its check-in |
 
 The files are the topics the module's work falls into, and a writer sits in the file whose topic it
-is, not beside every table it touches: [ARC-DAT-008] asks that the owning module write its table,
-not that a single file do.
+is, not beside every table it touches: each records on a row what its own topic works out, so
+[ARC-DAT-027] names several files for one table.
 
 ### The stored copies of derived figures
 
