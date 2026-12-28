@@ -862,8 +862,8 @@ async def set_round_status_on(
     two closers of core's that make a round FINAL hand the rounds to the hook a round made final
     calls (`rounds_made_final`), in the same save.
 
-    The write is guarded, as every write of a round's status here is, so that a stale caller cannot
-    drag a round backwards. With *only_from* the round must stand in one of those states
+    The write is guarded, as every write of a round's status here is but those made on rounds just
+    read on *db*, so that a stale caller cannot drag a round backwards. With *only_from* the round must stand in one of those states
     (``ROUND_CANCELLABLE`` for a review opening, which a resubmission must not drag back from
     appeals); without it the round must not be terminal, since a settled round is never reopened. A
     round that fails the guard is left as it is and ``False`` is returned.

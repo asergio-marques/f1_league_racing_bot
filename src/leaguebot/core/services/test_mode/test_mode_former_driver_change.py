@@ -13,8 +13,8 @@ them once more on its own connection, ending the change in the same words where 
 since, changing nothing and not stopping the lane.
 
 **One SAVE** sets the flag and writes the `TEST_FORMER_DRIVER_FLAG_SET` audit entry and the log
-line, stamped by the queue's clock. A flag set to the value it already holds is saved, audited and
-answered all the same, as the command always has been.
+line, stamped by the queue's clock. A flag set to the value it already holds is audited and
+answered all the same, the row being left as it is.
 
 **A fault in the save stops the lane**, as a failed job does, for the reason `/division delete`'s
 does: a league admin exists to discard the job and clear the stop, and nothing is saved. The reply

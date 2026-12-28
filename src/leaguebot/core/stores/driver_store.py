@@ -79,8 +79,8 @@ async def set_current_account(
 
 
 async def delete_drivers(db: aiosqlite.Connection, driver_profile_ids: Sequence[int]) -> None:
-    """Delete the profiles of *driver_profile_ids*, and by the schema's links their accounts and memberships;
-    their history, where it is kept, lets go of them."""
+    """Delete the profiles of *driver_profile_ids*, and by the schema's links their accounts, their
+    memberships and their places in rounds' lineups; their history, where it is kept, lets go of them."""
     marks = ",".join("?" for _ in driver_profile_ids)
     await db.execute(
         f"DELETE FROM driver_profiles WHERE id IN ({marks})", tuple(driver_profile_ids)
@@ -103,7 +103,8 @@ async def record_history(
     points_gap: int,
     cancelled: bool,
 ) -> None:
-    """Record how a driver ended a division of a season; an entry already there stands."""
+    """Record how a driver ended a division of a season; an entry already there stands. Do not relax it to a
+    plain INSERT: a second set would double a driver's history."""
     await db.execute(
         """
         INSERT OR IGNORE INTO driver_history_entries

@@ -68,8 +68,8 @@ async def write_transition(
 
     The one place a driver's state is written ([COR-DRV-020]: no code path sets a state
     directly). A caller changing a state as part of a larger write — a sack freeing seats in the
-    same transaction, the driver pass ending a season — calls this rather than issuing the UPDATE
-    itself, so the transition table governs every route alike. Raises InvalidDriverTransition for a
+    same transaction, the driver pass ending a season — calls this rather than
+    `driver_store.set_state` itself, so the transition table governs every route alike. Raises InvalidDriverTransition for a
     transition the table does not allow, having written nothing. Does not commit.
 
     *signup_off* is the one exception to the table: with the signup module off, an approved signup

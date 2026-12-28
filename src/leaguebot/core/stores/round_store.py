@@ -1,5 +1,5 @@
-"""Every write to the rounds of a division (`rounds`) and to their sessions (`sessions`). The columns weather and
-attendance keep on both are their own stores'.
+"""Every write to the rounds of a division (`rounds`) and to their sessions (`sessions`). The columns weather
+keeps on both, and attendance on `rounds`, are their own stores'.
 """
 from __future__ import annotations
 

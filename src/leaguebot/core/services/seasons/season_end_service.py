@@ -77,10 +77,9 @@ async def write_driver_history_entries_on(
     - cancelled: whether the driver's division was cancelled
 
     **Idempotent, and deliberately so.** Both ends of a season write the history in the one save
-    that flips the season's own row, last, so a failure rolls the history back with it. `INSERT OR
-    IGNORE` against the unique index `idx_driver_history_unique` is the backstop for an entry
-    already there: do not relax it to a plain INSERT on the grounds that the guard above already
-    returns early, since a second set would double a driver's history.
+    that flips the season's own row, last, so a failure rolls the history back with it.
+    `driver_store.record_history` leaves an entry already there as it stands, against the unique
+    index `idx_driver_history_unique`: the backstop.
 
     *force_cancelled* marks every entry cancelled without consulting the divisions' statuses,
     which `/season cancel` passes.

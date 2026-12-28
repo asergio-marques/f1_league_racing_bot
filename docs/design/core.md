@@ -112,7 +112,7 @@ code to it.
 | `default_teams` | `team_store` | a team added to the list, changed and removed |
 | `team_role_configs` | `team_store` | a team's role set, re-keyed to its new name and removed; every row deleted by a pack |
 | `team_instances` | `team_store` | a division's copy of each team, deleted with the division or season |
-| `team_seats` | `seat_store` | the seats of a division's copy of a team, and a Reserve seat opened; who holds a seat; a merged driver's seats handed to the one kept, and a deleted driver's emptied; the seat of a placement discarded; deleted with the division or season |
+| `team_seats` | `seat_store` | the seats of a division's copy of a team, and a Reserve seat opened; who holds a seat; a merged driver's seats handed to the one kept; a deleted driver's, and that of a placement discarded, emptied; deleted with the division or season |
 | `driver_profiles` | `driver_store` | a driver created, test mode's among them; their state, nationality, former-driver flag and current account; two drivers merged; a driver deleted, as a season ends or from test mode's roster |
 | `driver_accounts` | `driver_store` | a merged driver's accounts handed to the one kept; every other row is the triggers' |
 | `driver_history_entries` | `driver_store` | an entry for each division a driver took part in, as a season ends; a merged driver's entries handed to the one kept, a deleted driver's deleted, and those of a test driver added again handed back to them |
@@ -197,10 +197,10 @@ against it; `test_a_merge_leaves_nothing_naming_the_driver_absorbed` does the sa
 ## How the code is laid out
 
 Answers to `architecture.md`, "How the code is laid out". Core's code sits in `core/cogs/`,
-`core/services/`, `core/stores/`, `core/models/` and `core/utils/`. The machinery it runs on, the database code, the
-change queue, posting, the module switches, the retry loop's cog, the bot's type, the hook types and
-the failure paths, is the framework's (`framework/`), whose design is `framework.md`'s; this file
-names it only where core's own code rests on it.
+`core/services/`, `core/stores/`, `core/models/` and `core/utils/`. The machinery it runs on, the
+database code, the change queue, posting, the module switches, the retry loop's cog, the bot's type,
+the hook types and the failure paths, is the framework's (`framework/`), whose design is
+`framework.md`'s; this file names it only where core's own code rests on it.
 
 ### Services, and what each owns
 
@@ -412,7 +412,8 @@ rendering of a date for a graphic is the image module's.
 
 ### Stores
 
-`core/stores/` holds every write to core's tables, one file to a group of them:
+`core/stores/` holds every write to core's tables but for the modules' own columns on them, one file to a
+group of tables:
 
 | Store | Looks after |
 |---|---|
@@ -425,16 +426,19 @@ rendering of a date for a graphic is the image module's.
 | `driver_store` | the drivers, their accounts, their memberships and their history |
 
 A round's lineup is `seat_store`'s because it is taken from the seats, leaving out one held on a
-placement not yet committed. That condition, `uncommitted_seat_excluded`, is written once, there, and every
-reader that walks the seats takes it from there.
+placement not yet committed. That condition, `uncommitted_seat_excluded`, stands there, and the readers in
+`team_service` and `team_role_service` that count such a seat as empty take it from there.
+`division_seating`, which finds who sits through the placements rather than the seats, states it in its own
+join.
 
 **`round_store.set_status` is told from which states a round may move.** A caller that has just read the
 round on the same connection may hand it None, for any. `set_round_status_on`, which the modules call, never
 does: called with no states it hands over every state that is not settled, so that a settled round is never
 opened again.
 
-**The order of the writes in a save is the service's**, since the links above stop a delete made too
-early: the stores say what each write means, not when it is made.
+**The order in which a save calls the stores is the service's**, since a link stops a delete made too
+early ("Links, and what stops a delete"). A store function that writes two tables keeps its own order:
+discarding a placement empties the seat first, the placement being how the seat is found.
 
 ### The entry point
 
@@ -1076,7 +1080,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
 | A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
 | An amendment's calendar is planned by its `close`, where the save was made, and after the arming: a calendar Discord refuses cannot stop the round's timed work being armed, and the calendar still follows the save where the arming is dropped | `round_amend_change`'s `close` docstring | `test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_round_already_armed`, `test_an_amendment_s_calendar_is_posted_though_its_round_s_results_came_in_before_the_arming`, `test_an_amendment_not_saved_lists_the_notices_of_the_call_it_posted` |
-| `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `league_store.claim` and `release_claim` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
+| `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `league_store.claim`'s docstring; `config_service`'s module docstring for the one row | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
 | One live season, held by the schema rather than each reader | `idx_seasons_one_live`; `tests/core/test_one_live_season_per_server.py`'s docstring | `test_a_second_live_season_is_refused` |
 | A placed driver's seat stops a division's delete | `delete_division_on` | `test_a_division_with_a_driver_placed_in_it_is_not_deleted` |
 | A reassign judges every refusal on its save's connection before it writes | `DriverService.reassign_judged_on`, `driver_changes`' docstring | `test_a_failed_driver_reassign_changes_nothing`, `test_a_refusal_found_inside_the_save_ends_the_reassign_and_the_lane_goes_on` |
@@ -1167,12 +1171,13 @@ What a driver is, their states and their accounts, are the core specification's 
 
 **One writer of a driver's state.** `ALLOWED_TRANSITIONS`
 (`core/services/drivers/driver_service.py`) is the table, and `write_transition` is the one function
-that judges a move and writes it, through `driver_store.set_state`, which nothing else calls: it raises `InvalidDriverTransition` for a move the table does
-not allow, having written nothing, and commits nothing. Every caller changing a state inside a
-larger write calls it rather than the update (its docstring). `DriverService.transition_on` creates
-a profile where none exists and the table allows the move from Not Signed Up; no transition deletes
-one. `write_transition` takes one keyword, `signup_off`, which widens one move and no other: Not
-Signed Up to Assigned. Nothing else of the table bends for a switch.
+that judges a move and writes it, through `driver_store.set_state`, which nothing else calls: it
+raises `InvalidDriverTransition` for a move the table does not allow, having written nothing, and
+commits nothing. Every caller changing a state inside a larger write calls it rather than the store
+(its docstring). `DriverService.transition_on` creates a profile where none exists and the table
+allows the move from Not Signed Up; no transition deletes one. `write_transition` takes one keyword,
+`signup_off`, which widens one move and no other: Not Signed Up to Assigned. Nothing else of the
+table bends for a switch.
 
 **A league without signups places a driver from Not Signed Up.** What such a league sees is the core
 specification's ("The states of a driver", "Placement into a division and team", "The league's
@@ -1412,21 +1417,21 @@ connection it holds, at the ask, as the change starts and in the save.
 fake driver at Not Signed Up with no seat, flagged as a test driver, with a synthetic id above any
 real Discord id; the signup, or with the signup module off `/driver assign` or `/driver assign-bulk`
 alone, then moves it through the state machine, and its docstring says why the insert bypasses
-`write_transition`. The insert is `driver_store.insert_test_driver`, followed by the history an earlier
-driver of the same identifier left (`reattach_history`). Only the roster's remove and clear delete one, through `delete_driver_profiles`,
-keeping its history; no way out of test mode does, so a fake driver outlives the test season that
-made it, at Not Signed Up with no live seat. A kept fake driver is hidden from a real league by
-construction: the readers of a season and of a state pass it by, it holds no seat in the live
-season and sits at Not Signed Up; a reader keyed by a Discord account cannot reach it, no member
-holding its id; and the commands that name one are test-mode commands (the roster's, the test-mode
-`/signup` and `/driver`, `/test-mode set-former-driver` and `/attendance test rsvp`), each refused
-while test mode is off, and any driver autocomplete among them offering none.
-`switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's case included.
-*Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a filter is a second
-place to forget, and a reader that lacked it would show a fake driver in a real league's list, where
-construction leaves nothing to forget. A fake driver always has its row,
-so the test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it
-(core specification [COR-TST-016]).
+`write_transition`. The insert is `driver_store.insert_test_driver`, followed by the history an
+earlier driver of the same identifier left (`reattach_history`). Only the roster's remove and clear
+delete one, through `delete_driver_profiles`, keeping its history; no way out of test mode does, so
+a fake driver outlives the test season that made it, at Not Signed Up with no live seat. A kept fake
+driver is hidden from a real league by construction: the readers of a season and of a state pass it
+by, it holds no seat in the live season and sits at Not Signed Up; a reader keyed by a Discord
+account cannot reach it, no member holding its id; and the commands that name one are test-mode
+commands (the roster's, the test-mode `/signup` and `/driver`, `/test-mode set-former-driver` and
+`/attendance test rsvp`), each refused while test mode is off, and any driver autocomplete among
+them offering none. `switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's
+case included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a
+filter is a second place to forget, and a reader that lacked it would show a fake driver in a real
+league's list, where construction leaves nothing to forget. A fake driver always has its row, so the
+test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it (core
+specification [COR-TST-016]).
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
 the steps passed over at one `now`, for the reason its docstring gives. Each module hands back its

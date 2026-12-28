@@ -1,8 +1,9 @@
 """Every write to who sits where: the seats of a division's teams (`team_seats`), the placements that fill them
 (`driver_season_assignments`), and the lineup each round keeps of them (`round_lineups`).
 
-A seat names its driver and a placement names its seat, so what moves a driver writes both; which goes first is
-the caller's, a link stopping the one that would leave the other pointing at nothing.
+A seat names its driver and a placement names its seat, so what moves a driver writes both. A seat cannot be
+deleted while a placement names it, so which of the two is deleted first is the caller's to choose; the two
+functions that discard a placement empty its seat first, the placement being how the seat is found.
 """
 from __future__ import annotations
 
@@ -214,8 +215,9 @@ def uncommitted_seat_excluded(seat_alias: str = "ts") -> str:
     """SQL predicate: the seat *seat_alias* is not held by an uncommitted driver mid-season.
 
     A driver placed in Ongoing, placements stands outside the championship until placements
-    are confirmed: no check-in, no attendance, no results, no standings, no lineup. Every reader of
-    the championship that walks the seats adds this predicate.
+    are confirmed: no check-in, no attendance, no results, no standings, no lineup. A reader of the
+    championship that walks the seats adds this predicate; `division_seating`, which reads them through the
+    placements, states the same in its join.
 
     Written as the absence of an *uncommitted* placement in a confirmed season, rather than
     the presence of a committed one, so a seat whose occupant holds no placement row reads as
