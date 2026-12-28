@@ -23,7 +23,9 @@ is dropped, and a stop is not left behind it. A removal is measured there too [R
 off a time penalty is refused where the driver would be left with more time taken back than
 penalties in that session, on the list the stage works on alone. A correction an amendment keeps for
 its appeals stage cannot be removed in its report stage, and is measured when the appeals stage is
-approved.
+approved. A negative sanction is measured again, against the list as it then stands, in the form's
+words [RES-REV-045]: the penalty the form measured it against may have been removed by a press ahead
+of it on the lane.
 
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
@@ -70,7 +72,9 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.review.penalty_service import (
     StagedPenalty,
     seconds_carried_on,
+    staged_seconds,
     to_remove_first,
+    validate_penalty_input,
 )
 from leaguebot.results.services.review import review_state, appeals_review_views, penalty_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
@@ -176,6 +180,25 @@ async def _removal_refusal(state: PenaltyReviewState, name: str, place: int) -> 
         f"more time taken back than penalties in the **{session}**. "
         f"Remove {review_state._entries_named(staged, first)} first."
     )
+
+
+async def _sanction_refusal(
+    state: PenaltyReviewState, penalty: StagedPenalty, *, appeals: bool
+) -> str | None:
+    """Why a negative sanction can no longer be staged, in the form's own words, or None where it
+    can [RES-REV-045]; None for anything but a negative time penalty."""
+    seconds = penalty.penalty_seconds
+    if penalty.penalty_type != "TIME" or seconds is None or seconds >= 0:
+        return None
+    driver, session_type = penalty.driver_user_id, penalty.session_type
+    async with get_connection(state.db_path) as db:
+        carried = await seconds_carried_on(db, state.round_id, session_type, driver)
+    staged = state.staged_appeals if appeals else state.staged
+    result = validate_penalty_input(
+        driver, session_type, str(seconds),
+        current_time_penalty_s=carried + staged_seconds(staged, driver, session_type),
+    )
+    return f"\u274c {result}" if isinstance(result, str) else None
 
 
 async def approval_on_the_row(db_path: str, round_id: int) -> int | None:
@@ -349,7 +372,14 @@ def review_stage_change() -> ChangeType:
         if refusal is not None:
             return Verdict.refuse(refusal)
         item = ctx.payload["item"]
-        if item["op"] == REMOVE:
+        if item["op"] == PENALTY:
+            refusal = await _sanction_refusal(
+                state, StagedPenalty.from_payload(item["penalty"]),
+                appeals=bool(ctx.payload.get("appeals")),
+            )
+            if refusal is not None:
+                return Verdict.refuse(refusal)
+        elif item["op"] == REMOVE:
             place = _place_of(state, item)
             if place is None:
                 return Verdict.refuse(NO_LONGER_THERE)

@@ -476,7 +476,10 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
             appeals=self.use_appeals_staging,
             doing=f"Staging a {action.lower()} in the {review} review",
             reply=f"\u2705 Staged {action}: {named} | {sl} | **{pl}**",
-            what=describe_form(self),
+            # The request's name in the lines of it refused, stopped, retried or discarded names
+            # the driver, whom the form's own refusals leave as "the driver"; `log_what`, the
+            # staging's line, names them in its detail.
+            what=f"{describe_form(self)} for <@{shown_user_id}>",
             log_what=describe_form(self),
             log_detail=[
                 f"review: {review} review of round {self.state.round_number} "
