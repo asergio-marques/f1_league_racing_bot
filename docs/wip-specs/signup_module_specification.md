@@ -1,11 +1,8 @@
 # Signup module
 - [SGN-MOD-001] The signup module governs how a person becomes a driver of a league: the channel they sign up in, the questions the wizard asks, and the approval that admits them.
 - [SGN-MOD-002] What a driver *is* — the driver profile, its states, the former-driver rule, a driver's accounts, and placement into a division and team — is specified in [the core specification](core_specification.md), a driver existing whether or not this module is enabled.
-- [SGN-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
-- [SGN-MOD-004] The module shall be switched on by "module enable signup" and switched off by "module disable signup", each a league admin's command, taking the name of the module and nothing else.
-- [SGN-MOD-005] Switching on a module already on, and switching off one already off, shall be refused.
 - [SGN-MOD-006] The module shall be switched on, switched off and configured only while the server holds no active season, or while its active season is in Configuration. Confirming the season's configuration fixes all of it until that season ends, with the exceptions below.
   - [SGN-MOD-007] A setting asked for after that shall be refused, naming the season and saying when the setting is available again.
   - [SGN-MOD-008] A signup channel no longer on the server may be replaced at any time, as set out under The signup channel.
@@ -15,8 +12,6 @@
 ### Switching on
 - [SGN-MOD-010] Switching the module on again shall check the channel it kept and put the bot's permissions back on it before the module comes on, so that nothing is left half set [COR-MOD-019].
   - [SGN-MOD-011] The kept channel shall be checked first:
-    - [SGN-MOD-012] one no longer on the server shall be named;
-    - [SGN-MOD-013] one another setting has taken meanwhile shall be cleared from the module and named;
     - [SGN-MOD-014] one on which the bot lacks a permission the module needs shall stop the switching on, the module staying off, naming what is lacking and the ways out.
   - [SGN-MOD-015] The bot's permissions shall then be set as they are when the channel is set, with the league's base role as it then stands. What a league set on the channel by hand beside them shall stand.
   - [SGN-MOD-016] Where setting them fails part-way, or the module cannot be saved afterwards, what was set shall be taken back, the module shall stay off, and the league admin shall be told to switch it on again.

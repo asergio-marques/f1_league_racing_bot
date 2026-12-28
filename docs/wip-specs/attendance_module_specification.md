@@ -1,22 +1,13 @@
 # Attendance module
 - [ATT-MOD-001] The attendance module asks the drivers of a division, before each round, whether they will race it. It places reserves in the seats left open, charges attendance points to those who did not answer or did not race, and moves to Reserve or sacks a driver whose points reach the league's limit.
 - [ATT-MOD-002] Seasons, divisions, rounds, teams, seats, drivers, reserves, the change queue, the log channel and test mode are specified in [the core specification](core_specification.md); results, penalty reviews, amendments and verdicts in [the results module specification](results_module_specification.md); and the pictures a call, a sheet or an announcement may be posted as in [the image module specification](image_module_specification.md). This document cites them and does not restate them.
-- [ATT-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
-- [ATT-MOD-004] The module shall be switched on by "module enable attendance" and switched off by "module disable attendance", each a league admin's command.
-- [ATT-MOD-005] The module shall be off until a league admin first switches it on.
-- [ATT-MOD-006] When the module may be switched on is set out in the core specification [COR-MOD-007].
-- [ATT-MOD-007] It shall not be switched on while the results module is off. The refusal shall name the results module.
-- [ATT-MOD-008] Switching on the module when it is already on, and switching it off when it is already off, shall be refused.
-- [ATT-MOD-009] When it may be switched off is set out there too [COR-MOD-007].
-- [ATT-MOD-010] Each refusal shall be judged when the command is given and again as the change queue carries it out.
+- [ATT-MOD-007] The module shall not be switched on while the results module is off. The refusal shall name the results module.
 
 ### Switching on
 - [ATT-MOD-011] The first time the module is switched on, it shall start from the default values of [ATT-SET-013]. Every later time it shall find its settings and each division's channels as they were left.
 - [ATT-MOD-012] Switching it on shall check the check-in channel and the attendance channel it kept for each division [COR-MOD-013]:
-  - [ATT-MOD-013] one no longer on the server shall be named, for the league to set again;
-  - [ATT-MOD-014] one another setting has taken meanwhile shall be cleared from the module and named, for the league to set again; and
   - [ATT-MOD-015] one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires shall keep the module off, the reply naming what the bot lacks there.
 
 ### Switching off
@@ -55,7 +46,6 @@
 - [ATT-MOD-044] It shall be refused too where either channel is no longer on the server, or is one the bot cannot use as [ATT-SET-008] or [ATT-SET-009] requires, naming the division and what the bot lacks there.
 - [ATT-MOD-045] Should auto-reserve be on all the same with a Reserve team holding no role, that shall refuse the confirmation of the season's configuration, the placements review and the season's approval. The refusal shall name both ways out: giving the Reserve team a role, or setting auto-reserve to 0.
 - [ATT-MOD-046] The first confirmation of a season's placements shall be refused where a round's call, last notice or deadline has already fallen due, nothing being confirmed.
-  - [ATT-MOD-047] One falling exactly at the moment of confirmation counts as passed.
   - [ATT-MOD-048] A cancelled round shall not be considered.
   - [ATT-MOD-049] What the refusal names is core's [COR-CNF-020].
   - [ATT-MOD-050] The league's remedy is to move the round or to shorten the notice. The bot shall neither post the call late nor confirm the placements without it.
@@ -63,8 +53,7 @@
 - [ATT-MOD-052] The review and the confirmation shall judge it by the same rule, and the confirmation shall judge it afresh.
 
 ## What the reviews show
-- [ATT-MOD-053] The configuration review, and the placements review made before the season's first confirmation, shall each show whether the module is on.
-- [ATT-MOD-054] While the module is on, both shall show its three timings, its three penalties and its two limits, saying where the last notice or a limit is off.
+- [ATT-MOD-054] While the module is on, the configuration review, and the placements review made before the season's first confirmation, shall each show its three timings, its three penalties and its two limits, saying where the last notice or a limit is off.
 - [ATT-MOD-055] While the module is on, and not while it is off [COR-REV-022], that placements review shall show each division's check-in channel and attendance channel beside its other channels,
   - [ATT-MOD-056] or that it has none.
 - [ATT-MOD-057] The review of placements made again mid-season shall show none of these.
@@ -85,8 +74,7 @@
 - [ATT-CON-012] Sanction - The move to Reserve or the sack a limit brings.
 - [ATT-CON-013] Subject round - The round a change concerns, as [ATT-SAN-010] has it.
 - [ATT-CON-014] A division's last round - Its highest-numbered round that is not cancelled, as [ATT-SAN-016] has it.
-- [ATT-CON-015] Called off - Of a round, cancelled by a command. A round that ended cancelled because every session of it was entered as not held was not called off.
-- [ATT-CON-016] "Job", "stop", "Retry" and "Discard" are to be understood as the core specification has them [COR-QUE-002, COR-QUE-018, COR-QUE-030, COR-QUE-060, COR-QUE-061].
+- [ATT-CON-016] Withdrawn
 
 ## Configuring the module
 - [ATT-SET-001] Every command of this section is a league manager's.
