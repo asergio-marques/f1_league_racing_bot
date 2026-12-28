@@ -526,6 +526,30 @@ async def test_post_check_in_whose_deadline_passed_while_queued_is_refused_when_
     assert await _call_states(league) == ["REFUSED"]
 
 
+async def test_post_check_in_stopped_and_retried_past_its_deadline_says_it_was_not_posted(tmp_path):
+    """Round 4 starts in 2 hours 10 minutes, so its check-in closes in ten. Discord refuses the
+    call the manager posts, and the queue stops at it. Eleven minutes on Discord would take it and
+    Retry is pressed: the acknowledgement is updated to say the call was not posted, and nothing
+    is posted or recorded [ATT-CAL-044, ATT-CAL-067]."""
+    league = await _queue_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=2, minutes=10))
+    league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                     text="Missing Permissions")
+
+    interaction = await _post_check_in(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is not None
+    league.clock.advance(minutes=11)
+    league.channel(CHECK_IN).send_fails = None
+    await retry_job(league.bot)
+
+    assert _outcome(interaction).startswith(
+        "⛔ The check-in call for round 4 of **Pro** was not posted")
+    assert _sent(league) == []
+    assert await _call_record(league) == []
+    assert await stopped_job(league.db_path) is None
+
+
 async def test_post_check_in_while_the_queue_is_stopped_says_so(tmp_path):
     """The queue is stopped at another job: the manager's acknowledgement says the queue is
     stopped at that job and the call runs once it is cleared, and nothing is posted meanwhile."""

@@ -420,6 +420,80 @@ async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tm
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == ["give_up"]
 
 
+async def _an_answer_kept(league: SeasonLeague) -> None:
+    """Liam's answer to an earlier call of round 4 is kept, no call standing."""
+    await league.write(
+        "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+        "rsvp_status, seat_kind) VALUES (?, ?, ?, 'ACCEPTED', 'FULL_TIME')",
+        ROUND_4, PRO, profile_id(LIAM),
+    )
+
+
+@pytest.mark.parametrize("tried_by", ["a manager pressing Retry", "the bot's own next try"])
+async def test_a_stopped_call_tried_again_past_its_deadline_is_given_up(tmp_path, tried_by):
+    """Round 4 is three hours off, its deadline an hour away, and Liam's answer to an earlier call
+    is kept. Discord refuses the call and the queue stops. An hour and ten minutes on, past the
+    deadline, Discord would take it and the job is tried again: no call is posted, nobody is
+    recorded as not having answered, Liam's answer is cleared, the round's check-in is closed, the
+    log channel is told once that the round counts nothing against anyone, and the queue runs on
+    [ATT-CAL-042, ATT-CAL-043, ATT-CAL-044]."""
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=3))
+    await _an_answer_kept(league)
+    league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                     text="Missing Permissions")
+    await _ask(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_call"
+    assert COUNTS_NOTHING_GIVEN_UP not in league.log()
+
+    league.clock.advance(hours=1, minutes=10)
+    league.channel(CHECK_IN).send_fails = None
+    if tried_by == "a manager pressing Retry":
+        await retry_job(league.bot)
+    else:
+        await run_queue(league.bot)
+
+    assert _sent(league) == []
+    assert await _call_record(league) == []
+    assert await _answers(league) == {}
+    assert await _checkin_cleared(league) == 1
+    assert league.log().count(
+        "the round's check-in deadline passed before its call could be posted") == 1
+    assert COUNTS_NOTHING_GIVEN_UP in league.log()
+    assert await stopped_job(league.db_path) is None
+    assert [change["state"] for change in await _call_changes(league)] == ["DONE"]
+
+
+async def test_a_call_whose_record_failed_is_taken_down_and_given_up_past_its_deadline(tmp_path):
+    """Round 4 is three hours off, its deadline an hour away. The call is posted but its record
+    cannot be saved, so the queue stops with the message standing. On Retry past the deadline the
+    copy is deleted and no other is posted: the call is given up, and no answers are opened."""
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=3))
+    await league.write(
+        "CREATE TRIGGER refuse_round_4_call BEFORE INSERT ON rsvp_embed_messages "
+        f"WHEN NEW.round_id = {ROUND_4} BEGIN SELECT RAISE(ABORT, 'record refused'); END"
+    )
+    await _ask(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is not None
+    [copy] = _sent(league)
+
+    await league.write("DROP TRIGGER refuse_round_4_call")
+    league.clock.advance(hours=1, minutes=10)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("delete", CHECK_IN, copy) in league.events
+    assert _sent(league) == [copy]
+    assert await _call_record(league) == []
+    assert await _answers(league) == {}
+    assert await _checkin_cleared(league) == 1
+    assert COUNTS_NOTHING_GIVEN_UP in league.log()
+
+
 @pytest.mark.parametrize("why", [
     "division cancelled", "attendance off", "called off, attendance off",
     "called off, season completed",

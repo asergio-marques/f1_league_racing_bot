@@ -1390,15 +1390,20 @@ async def _ask_as_advance(league, phase_number: int, round_id: int, round_number
         await undecorate(_Cog.advance)(cog, _interaction())
 
 
-async def test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up(tmp_path):
+@pytest.mark.parametrize("refused_first", [False, True])
+async def test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up(
+    tmp_path, refused_first,
+):
     """Round 4 was raced an hour ago, so its check-in deadline passed three hours ago and no call
     was ever posted for it. With test mode on, the maintainer advances its call (5) and the queue
     runs: the call is posted in
     Pro's check-in channel and recorded, the round's check-in is left open, and no line says the
-    call was given up."""
+    call was given up. With *refused_first*, Discord refuses its first try, the queue stops, and
+    the retry posts it all the same: no try of an advanced call is judged by the clock."""
     from datetime import timedelta as delta
 
     from tests.attendance.test_check_in_call_change import (
+        CHECK_IN,
         ROUND_4,
         _answers,
         _call_league,
@@ -1406,19 +1411,25 @@ async def test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up(tm
         _round_4_in,
         _sent,
     )
-    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.change_queue import http_error, retry_job, run_queue, stopped_job
 
     league = await _call_league(tmp_path)
     await _round_4_in(league, delta(hours=-1))
 
+    if refused_first:
+        league.channel(CHECK_IN).send_fails = http_error(status=500, text="Internal Server Error")
     await _ask_as_advance(league, 5, ROUND_4, 4)
     await run_queue(league.bot)
+    if refused_first:
+        assert await stopped_job(league.db_path) is not None
+        league.channel(CHECK_IN).send_fails = None
+        await retry_job(league.bot)
 
     assert len(_sent(league)) == 1
     assert len(await _call_record(league)) == 1
     [round_] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", ROUND_4)
     assert round_["checkin_cleared"] == 0
-    assert "could not be posted" not in league.log()
+    assert "deadline passed before its call could be posted" not in league.log()
     assert "counts nothing against anyone" not in league.log()
     assert await stopped_job(league.db_path) is None
     assert set((await _answers(league)).values()) == {"NO_RSVP"}
