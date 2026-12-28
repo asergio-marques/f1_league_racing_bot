@@ -82,7 +82,7 @@ async def test_the_mystery_datum_is_the_calendar_service_s_literal():
 
 
 async def test_the_mystery_flag_resolves_to_the_module_s_own_file(tmp_path):
-    """The closed-set rule (XIV.13): a league's flag directory need not carry one.
+    """The closed-set rule [IMG-SHW-022, IMG-ART-005]: a league's flag directory need not carry one.
 
     This is what makes substituting the datum sufficient — no league is asked to draw a
     mystery flag of its own, and one that has not still gets the right picture.

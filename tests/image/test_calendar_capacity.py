@@ -4,8 +4,8 @@ hold, and the review's longest calendar (#208, #283).
 The same overflow is reported two ways at two moments, and the difference is the whole point
 of having both. **Adding a round that outgrows the template is refused outright**, with the
 round not added: `/round add` knows exactly which division it is touching, so the comparison is
-certain and Constitution XIV.12 requires overflow to be rejected at the earliest moment it can
-be detected. **Season review can only warn** (Constitution XIV.9): it compares against the
+certain and [COR-RND-031] has overflow rejected at the earliest moment it can
+be detected. **Season review can only warn**: it compares against the
 greatest round count any division holds, but which division is actually drawn is decided later.
 Core asks the one question or the other, and words the refusal or the warning around the
 answer; `tests/core/test_season_review_capacity.py` pins core's side, its counting, and that a
@@ -96,7 +96,7 @@ async def _ask(drawing, question: str, held: int):
 QUESTIONS = pytest.mark.parametrize("question", ["round", "review"])
 
 
-# ── The round a division would hold (XIV.12) ──────────────────────────────
+# ── The round a division would hold [COR-RND-031] ─────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -120,7 +120,7 @@ async def test_a_round_past_capacity_is_refused(tmp_path):
     )
 
 
-# ── The review's longest calendar (XIV.9) ─────────────────────────────────
+# ── The review's longest calendar ─────────────────────────────────────────
 
 
 @pytest.mark.parametrize("images", [True, False], ids=["module-on", "module-off"])

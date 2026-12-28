@@ -181,7 +181,7 @@ def test_crop_is_final_only_when_the_division_fills_the_template():
 
 
 def test_rounds_beyond_the_division_are_never_treated_as_unresolved():
-    """XIV.3 — a field taken off the canvas by the crop is not unresolved."""
+    """[IMG-TPL-033, IMG-TPL-042]: a field taken off the canvas by the crop is not unresolved."""
     spec = build_fill_spec(_draw([_round(1)]), _template(3))
     assert "round_2_number" in spec.off_canvas
     assert "round_3_date" in spec.off_canvas

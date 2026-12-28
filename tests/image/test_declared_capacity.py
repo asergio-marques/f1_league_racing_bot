@@ -1,5 +1,5 @@
 """The image module's answer to core's declared-capacity question: does every template whose rows
-the catalogue fixes in code draw that many drivers? (XIV.12, #283)
+the catalogue fixes in code draw that many drivers? ([COR-PLC-015], #283)
 
 Core counts every driver the season's division would hold and asks; the image module reads the
 capacities its catalogues declare, while the images module is on, and hands back the problem

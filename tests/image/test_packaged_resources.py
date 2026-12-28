@@ -77,7 +77,7 @@ def test_a_packaged_asset_carries_no_text(filename):
 
 @pytest.mark.parametrize("filename", [FALLBACK_ASSET_NAME, MYSTERY_ASSET_NAME])
 def test_a_packaged_asset_is_plain_svg(filename):
-    """XIV.6 — no clipPath, gradient or filter.
+    """No clipPath, gradient or filter.
 
     Checked against parsed *elements*, never against the raw text: these files carry
     a comment naming the very constructs they must not use, and a substring test
@@ -183,7 +183,7 @@ def test_the_packaged_templates_declare_the_expected_slots(template, field_id, a
 
 
 def test_the_two_map_bearing_templates_are_exactly_the_calendar_and_the_check_in():
-    """XIV.13 — every other type draws the country flag and nothing else."""
+    """[IMG-ART-038]: every other type draws the country flag and nothing else."""
     bearing = {
         path.stem
         for path in _template_paths()
@@ -584,7 +584,7 @@ def test_a_heading_title_is_drawn_on_one_line(template):
 # --------------------------------------------------------------------------
 #
 # The artwork itself cannot match: the flag class is authored at 3:2 and the track class at
-# 1:1, and the two deliberately differ (XIV.6). What a reader sees side by side is the frame,
+# 1:1, and the two deliberately differ [IMG-ART-027]. What a reader sees side by side is the frame,
 # and a shorter frame beside a taller one reads as a mistake rather than as two shapes. The
 # frame is the plate where a template draws one, and the image itself where it does not.
 #

@@ -85,7 +85,7 @@ def _records(*specs):
 
 
 def test_a_division_holding_no_driver_is_fatal_and_names_the_division():
-    """XIV.12's floor, raised against the data before any template is in view.
+    """The floor [IMG-ATT-020], raised against the data before any template is in view.
 
     A template declaring one row is perfectly valid; the division is what is at fault, so
     the template goes unnamed.
@@ -133,7 +133,7 @@ def test_rows_are_drawn_in_the_order_they_are_handed():
 
 
 def test_the_sheet_draws_no_position_even_though_it_is_ordered():
-    """XIV.11 (v4.6.0): a numbered row would publish a ranking never computed."""
+    """[IMG-TPL-052, IMG-ATT-007]: a numbered row would publish a ranking never computed."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=3,
@@ -275,7 +275,8 @@ def test_the_one_configured_limit_is_drawn(autoreserve, autosack, label, value):
 
 
 def test_a_disabled_functionality_removes_its_block_whole_and_reports_nothing():
-    """A configured absence: the graphic draws what the league configured (XIV.4)."""
+    """A configured absence: the graphic draws what the league configured [IMG-ART-036,
+    IMG-SET-060]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
@@ -487,7 +488,8 @@ def test_a_recorded_nationality_resolves_a_flag():
 
 
 def test_nationality_switched_off_at_its_source_reports_nothing():
-    """A league that switched collection off has configured a sheet with no flags (XIV.4)."""
+    """A league that switched collection off has configured a sheet with no flags [IMG-ART-036,
+    IMG-SET-060]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
@@ -536,7 +538,7 @@ def test_every_round_the_division_holds_is_drawn_run_or_not():
 
 
 def test_a_round_the_template_declares_beyond_the_calendar_takes_its_cells_with_it():
-    """One capacity governs both id families (XIV.12); containment cannot carry the cells."""
+    """One capacity governs both id families [IMG-ATT-019]; containment cannot carry the cells."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,

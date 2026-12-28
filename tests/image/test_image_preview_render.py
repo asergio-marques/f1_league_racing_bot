@@ -1,6 +1,6 @@
 """Every preview reaches a PNG.
 
-Rule XIV.14: a generated image is verified as a PNG, never as the filled SVG in a browser —
+A generated image is verified as a PNG, never as the filled SVG in a browser —
 the two disagree on exactly the things worth checking. These tests take each kind through
 the whole pipeline and assert a raster comes out with real dimensions.
 
@@ -243,7 +243,7 @@ KINDS = {
 @requires_rasteriser
 @pytest.mark.parametrize("kind", sorted(KINDS))
 async def test_every_preview_reaches_a_png(bot, league, kind, tmp_path):
-    """Rule XIV.14 — the check is against the raster, never the SVG.
+    """The check is against the raster, never the SVG.
 
     The standings case is also the regression coverage for the round grid: both
     championships, round columns included, reach a picture. The templates declare a session

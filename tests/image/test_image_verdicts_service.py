@@ -1,6 +1,6 @@
 """Verdict resolution.
 
-Written against Constitution XIV.7 and XIV.16. Pure: no Discord, no database, no rasteriser.
+Written against [IMG-SHW-001 to 004, 013]. Pure: no Discord, no database, no rasteriser.
 """
 from __future__ import annotations
 
@@ -69,13 +69,13 @@ def test_only_an_attendance_sanction_names_no_session_and_no_team():
 
 
 def test_one_template_serves_all_three_kinds():
-    """They differ in the value of two fields, not in any field (XIV.10, v4.8.0)."""
+    """They differ in the value of two fields, not in any field [IMG-VER-001]."""
     assert {_drawing(kind=kind).template_key for kind in VerdictKind} == {
         "verdicts_template"
     }
 
 
-# ── A mention inside free text (XIV.16, v4.8.0) ───────────────────────────
+# ── A mention inside free text [IMG-SHW-013] ──────────────────────────────
 
 
 NAMES = {"123": "Ada Lovelace", "456": "Grace Hopper", "789": "Pro Division"}

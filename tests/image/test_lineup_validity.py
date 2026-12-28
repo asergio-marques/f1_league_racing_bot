@@ -1,8 +1,8 @@
 """Unit tests for the lineup's verification moments.
 
-Constitution XIV.9: **stand-ins warn, the real data refuses.** The lineup used to exercise
-both halves, being the one type whose fields were named after a league's own teams. Since
-v6.0.0 it exercises neither: every field of it is verifiable against the **template alone**,
+**Stand-ins warn, the real data refuses.** The lineup used to exercise
+both halves, being the one type whose fields were named after a league's own teams. It
+now exercises neither: every field of it is verifiable against the **template alone**,
 so there is no moment at which it can only be compared with a stand-in, and no divergence of
 it is ever a warning.
 

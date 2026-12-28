@@ -1,7 +1,7 @@
 """Unit tests for SVG loading, canvas reading and style resolution.
 
 The style cascade is needed twice: by the fastest-lap contrast check, and by the recolour
-operation, which Constitution XIV.2 requires be merged into *inline* style precisely because
+operation, which is merged into *inline* style precisely because
 a presentation attribute loses to the template's own stylesheet. This file pins that ordering
 down.
 """
@@ -26,7 +26,7 @@ from leaguebot.image.utils.svg_document import (
 )
 
 
-# ── Canvas (Constitution XIV.1) ───────────────────────────────────────────
+# ── Canvas [IMG-TPL-002, IMG-TPL-003] ─────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -188,7 +188,7 @@ def test_stylesheet_rule_by_element_name_is_resolved():
 
 
 def test_stylesheet_beats_presentation_attribute():
-    """This is *why* Constitution XIV.2 requires a recolour be written inline."""
+    """This is *why* a recolour is written inline."""
     root = _doc('<style>#plate { fill: #333333; }</style><rect id="plate" fill="#111111"/>')
     element = FieldIndex(root).resolve("plate")
     assert computed_style(element, stylesheet(root))["fill"] == "#333333"

@@ -1,10 +1,10 @@
 """The weather posting path.
 
-Written against Constitution XIV.4, XIV.7 and XIV.8.
+Written against [IMG-PST-001, IMG-PST-007, IMG-PST-009, IMG-MOD-009].
 
-**Produce before destroy** (XIV.8) is what stops a failed phase 3 render leaving a division
-with no forecast two hours before its race. The forecast's post and the deletion of the one it
-supersedes are now two jobs of the change queue (#439), so the ordering is pinned where those
+**Produce before destroy** [COR-QUE-079, ARC-CHG-020] is what stops a failed phase 3 render leaving
+a division with no forecast two hours before its race. The forecast's post and the deletion of the
+one it supersedes are now two jobs of the change queue (#439), so the ordering is pinned where those
 jobs are, in ``tests/weather/test_forecast_changes.py``, and no longer by reading this path's
 source.
 """
@@ -162,7 +162,7 @@ async def test_an_invalid_template_falls_back_to_text(monkeypatch):
 
 
 async def test_enablement_is_asked_per_template_not_per_aspect(monkeypatch, tmp_path):
-    """One of six being invalid must not stop the other five (XIV.4).
+    """One of six being invalid must not stop the other five [IMG-PST-009].
 
     A league whose sprint phase 3 file is too small still gets a picture for every round that
     is not a sprint.

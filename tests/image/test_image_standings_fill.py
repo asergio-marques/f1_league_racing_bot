@@ -1,12 +1,12 @@
 """Unit tests for the standings projection onto a template.
 
 Covers `build_fill_spec` for the classification:
-  1. Rows filled to the entry count; the position from the ordinal (XIV.11).
-  2. Unused rows removed whole, their fields off the canvas (XIV.3, XIV.12).
+  1. Rows filled to the entry count; the position from the ordinal [IMG-STA-012].
+  2. Unused rows removed whole, their fields off the canvas [IMG-TPL-042].
   3. The movement block: removed whole where the record is absent, and emptied field by
      field where the template declares no group — neither raising a notice [IMG-STA-018].
   4. Assets: team image, flag and marker.
-  5. The flag's three states, one of which reports nothing at all ([IMG-ART-036], XIV.4).
+  5. The flag's three states, one of which reports nothing at all [IMG-ART-036, IMG-SET-060].
 """
 from __future__ import annotations
 
@@ -254,7 +254,7 @@ def test_the_position_is_the_one_the_standings_recorded():
 
 
 def test_a_recorded_position_that_outruns_its_row_is_still_the_one_drawn():
-    """XIV.7: the graphic may not disagree with the table about a value both draw.
+    """[IMG-SHW-003]: the graphic may not disagree with the table about a value both draw.
 
     With the reserves toggle off, a reserve who raced holds a standing position but is not
     drawn — so the recorded positions run 1, 2, 4 while the rows run 1, 2, 3. The textual
@@ -298,7 +298,7 @@ def test_an_unused_row_leaves_by_its_group():
 
 
 def test_the_fields_of_an_unused_row_are_off_the_canvas_not_unresolved():
-    """XIV.3: a field a group removal took off the canvas is not unfilled."""
+    """[IMG-TPL-033, IMG-TPL-042]: a field a group removal took off the canvas is not unfilled."""
     spec = build_fill_spec(_drawing([_entry(1)]), _template(2))
     assert "row_2_position" in spec.off_canvas
     assert "row_2_team_image" in spec.off_canvas
@@ -399,7 +399,7 @@ def test_a_driver_who_stated_no_nationality_empties_the_flag_with_a_notice():
 
 
 def test_nationality_switched_off_at_source_reports_nothing():
-    """XIV.4: the graphic draws exactly what the league configured."""
+    """[IMG-ART-036]: the graphic draws exactly what the league configured."""
     spec = build_fill_spec(
         _drawing([_entry(1, nationality=None)], nationality_collected=False),
         _template(2),
@@ -442,7 +442,7 @@ def test_the_constructors_graphic_fills_no_flag_and_no_driver_name():
 
 
 def test_the_catalogue_travels_with_the_spec():
-    """XIV.10: the fill pipeline and validity read the *same* object."""
+    """The fill pipeline and validity read the *same* object."""
     from leaguebot.image.models.image_catalogues import catalogue_for
 
     spec = build_fill_spec(_drawing([_entry(1)]), _template(2))
@@ -704,7 +704,7 @@ def test_the_chip_is_the_datum_and_never_a_class_of_its_own():
 
 
 def test_a_highlighted_cell_is_still_filled():
-    """Drawing a chip beneath a cell does not stand in for filling it (XIV.2)."""
+    """Drawing a chip beneath a cell does not stand in for filling it [IMG-TPL-029]."""
     spec = _highlighted(CellValue(text="1", highlight=HIGHLIGHT_P1))
     assert spec.text["row_1_round_1_feature_race_result"] == "1"
 
@@ -962,7 +962,7 @@ def test_the_race_plate_still_colours_the_raised_figure_it_sits_under():
 
 
 def test_the_opening_sheet_empties_the_results_phase_rather_than_dashing_it():
-    """XIV.3 — a value the data determined to be nothing is quiet, not a fault.
+    """[IMG-TPL-027]: a value the data determined to be nothing is quiet, not a fault.
 
     No session has run at the season's opening, so `result_status` names nothing. It is
     otherwise mandatory, and would have stood above the empty grid saying `Final Results`.

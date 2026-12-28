@@ -1,6 +1,6 @@
 """A verdicts template checked before a steward needs it.
 
-Written against Constitution XIV.5 and XIV.9.
+Written against [IMG-TXT-021 to 026, IMG-TPL-014].
 
 Every field of this type is independent of the data, so the whole catalogue is verified at
 every one of the three validity moments alike. Nothing here waits for a division, a round or a
@@ -139,7 +139,7 @@ def test_a_template_missing_any_mandatory_field_is_refused(tmp_path, templates, 
 
 
 def test_the_session_name_is_required(tmp_path, templates):
-    """Mandatory classifies the *template*, not the value (XIV.3, v4.8.0)."""
+    """Mandatory classifies the *template*, not the value [IMG-TPL-024]."""
     body = SOUND.replace(b'<text id="session_name">Race</text>', b"")
     report = _evaluate(tmp_path, body)
 
@@ -179,7 +179,7 @@ def test_a_sound_wrapped_field_passes(tmp_path, templates):
 
 def test_a_shape_inside_naming_a_missing_rectangle_is_refused(tmp_path, templates):
     """The bounds check reads no data, so it refuses at configuration: a structural check
-    needs no division, round or classification (XIV.9)."""
+    needs no division, round or classification [IMG-TPL-014]."""
     body = _svg(
         justification=(
             b'<text id="justification" style="font-size:17px;line-height:26px;'
@@ -224,7 +224,7 @@ def test_a_wrapped_field_whose_rectangle_has_no_extent_is_refused(tmp_path, temp
 
 
 def test_the_three_bounds_faults_are_distinguishable(tmp_path, templates):
-    """XIV.9.2 — each layer names a reason distinguishable from every other's."""
+    """[IMG-REP-037, IMG-TPL-015]: each layer names a reason distinguishable from every other's."""
     reasons = set()
     for body in (
         _svg(

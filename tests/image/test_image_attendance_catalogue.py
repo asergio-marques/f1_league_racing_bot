@@ -1,10 +1,10 @@
-"""The two attendance field catalogues (Constitution XIV.3, XIV.10, XIV.11, XIV.17).
+"""The two attendance field catalogues [IMG-TPL-024 to 028, 037, 038, IMG-PST-004].
 
 What each may hold is listed under [IMG-ATT-003] and [IMG-CHK-003], and that neither may hold a
 field of the other's is [IMG-TPL-010].
 
 The negative assertions here are not padding. What ``RSVP_CATALOGUE`` *omits* is the whole
-substance of the static declaration (XIV.17): a field whose value changes while a check-in
+substance of the static declaration [IMG-PST-004]: a field whose value changes while a check-in
 call stands would leave a stale picture under a live message, and nothing in the module can
 detect that.
 """
@@ -50,12 +50,12 @@ def test_the_sheets_top_level_fields_are_exactly_the_wip_specs():
         "race_name",
         "race_name_group",
         # One limit block, not one per functionality: a league can only have one of the two
-        # thresholds, so the label is a field rather than chrome (v7.5.0).
+        # thresholds, so the label is a field rather than chrome.
         "limit_group",
         "limit_label",
         "limit_value",
         # The band beneath the rows, carried up when the sheet is cropped to the drivers
-        # it actually holds (XIV.2, v7.1.0).
+        # it actually holds [IMG-TPL-053 to 055, 059].
         "footer_group",
         # Every catalogue admits one (2026-09-02); no shipped template declares it.
         DIVISION_LOGO_FIELD,
@@ -77,7 +77,7 @@ def test_the_sheets_row_fields_are_exactly_the_wip_specs():
         "points_background",
         "sanction",
         # Where the canvas is cut when this row is the last the data fill. Optional: a
-        # template declaring none renders at full height, as every one did before v7.1.0.
+        # template declaring none renders at full height, as every one did before the crop existed.
         "vertical_crop_point",
     }
     assert rows.mandatory_fields == {"group", "driver_name", "points"}
@@ -94,7 +94,7 @@ def test_the_sheets_row_fields_are_exactly_the_wip_specs():
 
 
 def test_the_sheet_draws_no_position_on_any_row():
-    """The row ordinal is a place in the layout and not a datum (XIV.11, v4.6.0).
+    """The row ordinal is a place in the layout and not a datum [IMG-TPL-052, IMG-ATT-007].
 
     The sheet is a record and not a classification: two drivers level on totals stand level,
     and a numbered row would publish a ranking the module never computed.
@@ -116,7 +116,7 @@ def test_the_sheet_carries_none_of_what_the_wip_spec_forbids_it():
 
 
 def test_the_round_cells_hang_off_the_row_and_the_headings_stand_at_top_level():
-    """A cell belongs to its row and its column both, and a node has one parent (XIV.2)."""
+    """A cell belongs to its row and its column both, and a node has one parent [IMG-TPL-035]."""
     nested = ATTENDANCE_CATALOGUE.rows.nested
     assert nested is not None
     assert nested.prefix == "round"
@@ -198,7 +198,7 @@ def test_the_calls_sessions_are_an_ordinal_collection_optional_as_a_unit():
 
 
 def test_the_call_declares_no_field_whose_value_can_change_while_it_stands():
-    """The substance of the static declaration (XIV.17, v4.6.0).
+    """The substance of the static declaration [IMG-PST-004].
 
     Everything the three buttons alter — the roster, each driver's status, the reserve
     distribution — lives in the embed, which is edited in place, and stays off the picture,
@@ -219,7 +219,7 @@ def test_the_call_declares_no_field_whose_value_can_change_while_it_stands():
 
 
 def test_all_mandatory_ids_with_no_template_returns_the_top_level_set_alone():
-    """The per-member sets are unknowable without a file to count (XIV.12)."""
+    """The per-member sets are unknowable without a file to count [IMG-TPL-041]."""
     assert ATTENDANCE_CATALOGUE.all_mandatory_ids() == {
         "division_name",
         "classification_label",
@@ -285,7 +285,7 @@ def test_a_round_declaring_its_number_but_no_group_is_valid():
 
 
 def test_the_two_attendance_graphics_are_siblings_in_both_directions():
-    """They share a source module and not an aspect (XIV.3, v4.6.0)."""
+    """They share a source module and not an aspect [IMG-TPL-010]."""
     assert CALL in sibling_keys(SHEET)
     assert SHEET in sibling_keys(CALL)
 
@@ -301,8 +301,8 @@ def test_the_standings_pair_is_still_a_sibling_relation():
 def test_the_calendar_and_the_lineup_are_not_siblings_of_anything():
     """Their source module is None; without that guard they would pair with each other.
 
-    A calendar template declaring a lineup's field states nothing about a calendar, and the
-    constitution says so explicitly.
+    A calendar template declaring a lineup's field states nothing about a calendar
+    [IMG-TPL-010].
     """
     assert sibling_keys("calendar_template") == []
     assert sibling_keys("lineup_template") == []
@@ -345,14 +345,14 @@ def test_the_two_headings_are_foreign_to_one_another():
 
 
 def test_an_id_belonging_to_no_catalogue_is_not_a_fault():
-    """A hand-authored SVG carries identifiers on every node it holds (XIV.3)."""
+    """A hand-authored SVG carries identifiers on every node it holds [IMG-TPL-017]."""
     declared = ["path4711", "layer1", "some_decorative_swoosh", "g12345"]
     assert sibling_fields_declared(SHEET, declared) == []
     assert sibling_fields_declared(CALL, declared) == []
 
 
 def test_a_field_group_is_never_a_siblings_field():
-    """XIV.2 lets any field be wrapped in a group named for it, whatever the type.
+    """[IMG-TPL-033] lets any field be wrapped in a group named for it, whatever the type.
 
     The standings catalogues enumerate their groups and the results ones do not; the group
     form is derived rather than declared so a legitimate wrapper never reads as foreign.

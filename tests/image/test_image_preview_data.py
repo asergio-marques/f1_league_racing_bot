@@ -1211,8 +1211,8 @@ class TestFabricatedTyreCompounds:
     """Every compound judged in one picture [IMG-RES-054], as every weather icon is.
 
     A preview exists so a manager can see how their template handles what the bot will
-    actually draw. The compounds became a closed set the module ships at Constitution
-    v7.8.0, so all five are now the bot's own artwork — and a compound the fabrication
+    actually draw. The compounds became a closed set the module ships
+    [IMG-ART-014], so all five are now the bot's own artwork — and a compound the fabrication
     never deals is a compound a manager never sees before a real round draws it.
     """
 

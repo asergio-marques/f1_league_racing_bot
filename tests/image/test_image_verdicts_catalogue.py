@@ -1,7 +1,6 @@
 """The verdict field catalogue.
 
-Written against the fields of [IMG-VER-004] and Constitution XIV.2, XIV.3, XIV.10,
-XIV.11 and XIV.13.
+Written against the fields of [IMG-VER-004] and [IMG-TPL-018 to 038, IMG-ART-005, IMG-ART-016].
 
 The verdict is the module's simplest catalogue: one template serving three kinds of
 verdict, told apart by the text on three fields, and declaring **no collection at all**. Only

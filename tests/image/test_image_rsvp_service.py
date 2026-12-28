@@ -1,7 +1,7 @@
 """Resolution and projection of the check-in call graphic.
 
 **The negative test in this file is the important one.** The check-in graphic is the module's
-first *static* type (XIV.17): generated once, riding a message that is edited in place on every
+first *static* type [IMG-PST-004]: generated once, riding a message that is edited in place on every
 button press. What makes that safe is that it draws nothing a press can change — no driver, no
 team, no RSVP status, no attendance point, no roster. Nothing in the module can detect a breach
 of that; the result would be a stale picture under a live message, reporting nothing.
@@ -215,14 +215,14 @@ def test_a_deadline_at_the_rounds_own_start_is_drawn_as_that_moment():
 
 
 def test_the_utility_performs_no_time_arithmetic_of_its_own():
-    """XIV.7: the deadline arrives finished from ``derive_checkin_deadline``."""
+    """The deadline arrives finished from ``derive_checkin_deadline``."""
     source = inspect.getsource(image_rsvp_service.resolve_drawing)
     assert "timedelta" not in source
     assert "hours" not in source.replace("deadline_hours", "")
 
 
 def test_the_drawing_carries_nothing_a_button_press_can_change():
-    """The substance of the static declaration (XIV.17)."""
+    """The substance of the static declaration [IMG-PST-004]."""
     drawing = _drawing(round_format="SPRINT")
     fields = {f.name for f in drawing.__dataclass_fields__.values()}
     for mutable in ("driver", "team", "rsvp", "status", "points", "roster", "reserve"):

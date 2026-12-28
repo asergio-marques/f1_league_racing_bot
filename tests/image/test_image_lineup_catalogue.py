@@ -1,6 +1,6 @@
 """Unit tests for the lineup catalogue's two collection shapes.
 
-The team collection was **keyed** by the normalised team name until v6.0.0. It is now an
+The team collection was once **keyed** by the normalised team name. It is now an
 ordinary **ordinal** collection like every other in the module, and this file was rewritten
 with it. What that removed:
 

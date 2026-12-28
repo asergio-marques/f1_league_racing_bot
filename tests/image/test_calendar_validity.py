@@ -1,6 +1,6 @@
 """Validity of a calendar template at the three moments.
 
-Constitution XIV.9: validity is evaluated when the template is named, at season review,
+[IMG-TPL-014]: validity is evaluated when the template is named, at season review,
 and immediately before a render, and all three read **one and the same evaluation**. These
 tests exercise that evaluation directly, which is what makes the three agree by
 construction rather than by coincidence.

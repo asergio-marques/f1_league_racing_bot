@@ -9,16 +9,16 @@ and lets the review through where a check cannot run (`tests/core/test_season_re
 Here the image module measures the configured templates and answers the problem and its remedy,
 or nothing.
 
-**Warnings, never refusals** (Constitution XIV.9). Which division's sheet and which round's call
+**Warnings, never refusals**. Which division's sheet and which round's call
 are actually drawn is decided later, so a season whose drawn division fits could otherwise be
 refused over one that never is.
 
 **A template that draws no grid is a choice, not a fault.** A column capacity of nought means
-the sheet has no round grid at all (XIV.3), and a warning about it would tell a league its
+the sheet has no round grid at all [IMG-ATT-004], and a warning about it would tell a league its
 deliberate design is broken.
 
 **The sheet's rows are not compared here.** They are guarded where they could overflow — a
-driver assignment — which is the earlier moment XIV.12 requires. A reader adding a row check to
+driver assignment — which is the earlier moment [COR-PLC-015]. A reader adding a row check to
 the review would report the same overflow twice, at the later of the two moments.
 
 **An aspect that is off is not checked,** and a template that is missing or invalid is Layer 2's
@@ -116,7 +116,7 @@ async def test_a_sheet_too_narrow_for_the_longest_calendar_is_warned_about(tmp_p
 
 
 async def test_a_template_with_no_grid_is_not_a_divergence(tmp_path):
-    """XIV.3: nought means the sheet draws no round grid, which is a legitimate design."""
+    """[IMG-ATT-004]: nought means the sheet draws no round grid, which is a legitimate design."""
     drawing = _drawing(tmp_path, columns=(), aspects=("attendance",))
 
     assert await drawing.sheet_review_problem(_held("Pro", 30)) is None

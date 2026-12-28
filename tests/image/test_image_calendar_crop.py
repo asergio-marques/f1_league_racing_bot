@@ -1,6 +1,6 @@
 """Crop arithmetic for the calendar, verified on the rasterised PNG.
 
-Constitution XIV.14: a render is verified as a PNG, never as an SVG in a browser. That is
+A render is verified as a PNG, never as an SVG in a browser. That is
 not ceremony here — a crop that rewrites the root ``height`` but not the ``viewBox``
 passes an attribute assertion and fails a pixel one, which is exactly the bug this file
 exists to catch.
@@ -159,7 +159,7 @@ def test_a_short_division_never_raises_the_crop_notice():
     assert not any(n.notice_kind == "CROP_POINT_OFF_CANVAS" for n in result.notices)
 
 
-# ── The same arithmetic, through the rasteriser (XIV.14) ──────────────────
+# ── The same arithmetic, through the rasteriser ───────────────────────────
 
 
 def _abreast_template(pairs: int = 3):
@@ -219,7 +219,7 @@ def test_removing_a_middle_member_does_not_look_like_a_gap():
     a removal must therefore have asked before it.
 
     Found by rendering the **shipped** template for an odd division size and reading the
-    result (XIV.14): every optional field came back "unresolved" because the re-count
+    result: every optional field came back "unresolved" because the re-count
     raised. A stacked template cannot reproduce it — its surplus rounds fall below the cut
     and leave by the crop, so nothing is ever removed from the middle.
     """

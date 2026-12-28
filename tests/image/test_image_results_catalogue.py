@@ -2,10 +2,11 @@
 
 Covers:
   1. Both catalogues' declared shape, and the part they share.
-  2. Capacity counted from the template rather than fixed in code (XIV.12).
-  3. The two shapes XIV.11 forbids: no row at all, and a gap in the numbering.
-  4. Sibling detection — a row field of the *other* results catalogue (XIV.3, v4.4.0).
-  5. The per-field absent-datum fallback declaration (XIV.13, v4.4.0).
+  2. Capacity counted from the template rather than fixed in code [IMG-TPL-041].
+  3. The two shapes [IMG-TPL-038] and [IMG-TPL-039] forbid: no row at all, and a gap in the
+     numbering.
+  4. Sibling detection — a row field of the *other* results catalogue [IMG-TPL-010].
+  5. The per-field absent-datum fallback declaration [IMG-ART-016, IMG-RES-022].
 """
 from __future__ import annotations
 
@@ -74,7 +75,7 @@ def test_both_results_catalogues_are_registered_and_not_empty():
 
 
 def test_the_two_catalogues_share_their_whole_graphic_mandatory_fields():
-    """Siblings share the declaration of their common part (XIV.10, v4.4.0)."""
+    """Siblings share the declaration of their common part [IMG-TPL-010]."""
     assert RESULTS_QUALIFYING_CATALOGUE.mandatory == RESULTS_RACE_CATALOGUE.mandatory
     assert RESULTS_QUALIFYING_CATALOGUE.mandatory == frozenset(
         {"division_name", "round_number", "race_name", "session_name", "result_status"}
@@ -154,7 +155,7 @@ def test_mandatory_ids_cover_every_declared_row():
 def test_each_results_catalogue_names_its_siblings_row_fields():
     """The other session's row fields are siblings' — and so are the standings'.
 
-    Widened at constitution v4.6.0: two image types are siblings where they draw one aspect
+    [IMG-TPL-010]: two image types are siblings where they draw one aspect
     **or** are the several graphics of one source module. Results, standings and verdicts are
     all graphics of the results module, so a results template declaring a standings row field
     is the wrong file in that slot exactly as one declaring the other session's field is.

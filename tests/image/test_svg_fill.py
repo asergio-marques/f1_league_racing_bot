@@ -1,4 +1,5 @@
-"""The fill engine, held to Constitution XIV where a plausible one is quietly wrong.
+"""The fill engine, held to [IMG-TPL-018 to 036] and [IMG-TXT-001 to 026] where a plausible one is
+quietly wrong.
 
 Recolouring comes first, then the canvas and the crop, then the bounds of a text. The image
 fill and the wrapping of prose follow.
@@ -238,9 +239,9 @@ def test_invariant_7_long_text_descends_in_half_pixel_steps():
 
 
 def test_invariant_7_the_floor_raises_a_notice_but_stops_nothing():
-    """v7.0.0: half the declared size is where a notice is owed, not where reducing stops.
+    """[IMG-TXT-015]: half the declared size is where a notice is owed, not where reducing stops.
 
-    The pre-v7 engine stopped here and ellipsised. It now carries on down, because a cut value
+    An earlier engine stopped here and ellipsised. It now carries on down, because a cut value
     is a wrong value drawn confidently while a reduced one is merely small.
 
     The notice's line names the field once: the list puts it in front, so the sentence does not
@@ -348,7 +349,7 @@ def test_shape_inside_is_removed_not_set_to_none_after_lay_out():
 
 def test_shape_inside_from_an_id_rule_is_stripped_too():
     # The rule carries `line-height` because a wrapped field without one is a problem and
-    # never reaches layout (XIV.5, v4.8.0). Inherited from the stylesheet counts, which is
+    # never reaches layout [IMG-TXT-026]. Inherited from the stylesheet counts, which is
     # the same route this test is exercising for `shape-inside`.
     root = _doc(
         '<style>#j { shape-inside: url(#box); font-size: 20px; line-height: 1.3; }</style>'
@@ -385,8 +386,8 @@ LONG_NAME = "Bartholomew Fotheringay-Pemberton the Third"
 def test_invariant_9_over_long_single_line_field_is_reduced_not_cut():
     """`inline-size` is the only bound on a Discord display name.
 
-    A name is the one thing on a graphic a league cannot shorten, so v7.0.0 reduces it to fit
-    rather than cutting it — the reader gets the whole name, merely smaller.
+    A name is the one thing on a graphic a league cannot shorten, so it is reduced to fit
+    rather than cut — the reader gets the whole name, merely smaller.
     """
     root = _doc(NAME_DOC)
     result = fill(FillSpec(root=root, text={"driver_1": LONG_NAME}))
@@ -431,7 +432,7 @@ def test_single_word_wider_than_the_box_is_reduced_whole():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# `max-lines`: the budget, the CSS-declared box, and vertical centring (v7.0.0)
+# `max-lines`: the budget, the CSS-declared box, and vertical centring
 # ══════════════════════════════════════════════════════════════════════════
 
 
@@ -702,7 +703,7 @@ def test_expected_fields_omitted_means_only_unknown_fields_are_caught():
 
 
 # ---------------------------------------------------------------------------
-# An absent datum drawing the class fallback (Constitution XIV.13, v4.4.0)
+# An absent datum drawing the class fallback [IMG-ART-016]
 #
 # The three outcomes of a *sought* asset are unchanged. This is the fourth case: a
 # field whose catalogue declares that having no datum at all is a state worth
@@ -752,7 +753,7 @@ def test_absent_datum_removes_the_field_where_the_class_has_no_fallback(
 ):
     """The declaration is inert without a fallback — and still not fatal, and still quiet.
 
-    "Without a fallback" means **neither tier** since v6.0.0, so the packaged
+    "Without a fallback" means **neither tier**, so the packaged
     directory is put out of view here. With it in view the packaged tyre fallback answers,
     the field is drawn, and this branch is never reached.
     """
@@ -829,7 +830,7 @@ def test_an_undeclared_field_with_an_absent_datum_behaves_as_it_always_did(tmp_p
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# Wrapping the prose a person wrote (XIV.5, v4.8.0)
+# Wrapping the prose a person wrote [IMG-TXT-012, 013, 018]
 #
 # A word wider than its box, and the faults of a template that leave a wrapped field
 # no way to be laid out: no line height, or a rectangle that is missing or unusable.
@@ -860,7 +861,7 @@ def test_wrapped_field_breaks_a_word_wider_than_its_box_within_itself():
 
 
 def test_single_line_field_breaks_a_word_wider_than_its_room_within_itself():
-    """A word too wide is broken within itself, never cut (XIV.5, v7.0.0).
+    """A word too wide is broken within itself, never cut [IMG-TXT-010].
 
     400 characters in a 120px box fit at no font size at all, so the budget of one line cannot
     be honoured. The engine draws the whole value over budget and raises the notice rather than

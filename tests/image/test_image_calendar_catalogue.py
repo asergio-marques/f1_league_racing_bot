@@ -3,7 +3,8 @@
 Covers:
   1. The catalogue's declared shape (mandatory/optional/rows/assets).
   2. Capacity derived from the template rather than fixed in code.
-  3. The two shapes XIV.11 forbids: no member at all, and a gap in the numbering.
+  3. The two shapes [IMG-TPL-038] and [IMG-TPL-039] forbid: no member at all, and a gap in the
+     numbering.
   4. A round addressed by an Inkscape layer label counts as one addressed by @id.
   5. Valueless fields — the crop point must be present but is never filled.
   6. ``declared_capacities()`` still reports only fixed capacities, so the driver-seat
@@ -71,7 +72,7 @@ def test_calendar_catalogue_classifies_its_whole_graphic_fields():
 
 
 def test_calendar_rows_are_named_round_not_row():
-    """XIV.11: a collection is named for the thing it repeats."""
+    """[IMG-TPL-037]: a collection is named for the thing it repeats."""
     assert CALENDAR_CATALOGUE.rows is not None
     assert CALENDAR_CATALOGUE.rows.prefix == "round"
     assert CALENDAR_CATALOGUE.rows.field_id(10, "date") == "round_10_date"
@@ -135,7 +136,7 @@ def test_gap_error_names_the_missing_ordinals():
         CALENDAR_CATALOGUE.capacity(root)
 
 
-# ── 4. Layer-label addressing (XIV.2) ─────────────────────────────────────
+# ── 4. Layer-label addressing [IMG-TPL-018 to 020] ────────────────────────
 
 
 def test_a_round_addressed_by_layer_label_counts():
@@ -177,7 +178,7 @@ def test_a_round_declares_both_a_flag_and_a_map_slot():
     """The calendar is one of the two types that may draw a circuit map at all.
 
     Both fields are optional, so a template may declare either, both, or neither
-    (Constitution XIV.13).
+   [IMG-ART-038, IMG-TPL-011].
     """
     rounds = CALENDAR_CATALOGUE.rows
     assert "flag" in rounds.fields, "a round must be able to draw its country flag"
@@ -193,7 +194,7 @@ def test_the_two_round_images_name_their_classes():
 
 
 def test_each_round_chooses_independently_by_ordinal():
-    """XIV.11/XIV.12 — both fields are members of the existing round collection."""
+    """[IMG-TPL-037, IMG-TPL-041]: both fields are members of the existing round collection."""
     assert CALENDAR_CATALOGUE.asset_class_for("round_1_flag") == "flag"
     assert CALENDAR_CATALOGUE.asset_class_for("round_7_flag") == "flag"
     assert CALENDAR_CATALOGUE.asset_class_for("round_7_image") == "track"

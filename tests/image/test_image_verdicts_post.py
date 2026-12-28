@@ -1,6 +1,6 @@
 """Posting a verdict as a graphic.
 
-Written against Constitution XIV.7, XIV.8 and XIV.17.
+Written against [IMG-SHW-001 to 004, IMG-PST-001, IMG-PST-004].
 
 Discord is stubbed throughout: nothing here needs a running bot, a gateway connection or a
 real server. That is full system testing and is done by hand.
@@ -167,7 +167,7 @@ async def test_an_appeal_draws_its_own_stage(channel, stub_image_path):
 
 @pytest.mark.asyncio
 async def test_posting_a_verdict_never_edits_or_deletes_anything(channel, stub_image_path):
-    """A verdict is static: posted once, and never touched again (XIV.17)."""
+    """A verdict is static: posted once, and never touched again [IMG-PST-004]."""
     await _send(channel)
     await _send(channel, kind=VerdictKind.APPEAL)
 
@@ -244,7 +244,7 @@ async def test_one_verdict_failing_does_not_stop_the_next(channel, stub_image_pa
 async def test_an_exception_in_the_image_path_still_posts_the_announcement(
     channel, stub_image_path, monkeypatch
 ):
-    """A graphic never costs a league its announcement (XIV.7's precondition clause)."""
+    """A graphic never costs a league its announcement [IMG-PST-011]."""
     from leaguebot.image.services.aspects import image_verdict_post
 
     async def _boom(*_args, **_kwargs):

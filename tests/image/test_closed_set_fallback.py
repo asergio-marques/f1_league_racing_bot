@@ -1,4 +1,4 @@
-"""Closed-set packaged fallback — Constitution XIV.13.
+"""Closed-set packaged fallback [IMG-ART-010, IMG-ART-014].
 
 A datum that is the module's own vocabulary, rather than a value a league chose, is drawn
 from the packaged directory *by its own name* when the league's own directory holds
@@ -176,7 +176,7 @@ def test_an_incomplete_custom_directory_still_draws_the_real_closed_set_icon(
     assert href.endswith(expected_file), href
     assert not href.endswith(FALLBACK_ASSET_NAME)
 
-    # A notice is still raised — the kind is unchanged, as XIV.13 requires — but it must not
+    # A notice is still raised — the kind is unchanged [IMG-ART-013] — but it must not
     # send a manager looking for artwork they were never expected to supply.
     assert f"the bot's own `{expected_file}` was drawn instead" in result.notices[0].detail
 
@@ -367,7 +367,7 @@ def test_an_ordinary_country_in_an_empty_league_directory_gets_the_placeholder(
     assert "fallback" in result.notices[0].detail.lower()
 
 
-# ── The tyre class, end to end (Constitution v7.8.0) ──────────────────────
+# ── The tyre class, end to end [IMG-ART-014] ─────────────────────────────
 #
 # The behaviour the amendment was made for. Before it, a league that had drawn no tyre
 # artwork got the packaged `fallback.svg` — one grey placeholder for all five compounds —
