@@ -328,8 +328,10 @@ async def test_the_placement_commands_are_refused_outside_the_placing_stages(com
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
 
-    args = (MagicMock(), "Division 1", "Alpha") if command == "assign" else (MagicMock(), "Division 1")
-    await undecorate(getattr(DriverCog, command))(cog, interaction, *args)
+    given = {"user": MagicMock(), "division": "Division 1"}
+    if command == "assign":
+        given["team"] = "Alpha"
+    await undecorate(getattr(DriverCog, command))(cog, interaction, **given)
 
     assert "available only while the season is in placements" in (
         interaction.followup.send.await_args.args[0]

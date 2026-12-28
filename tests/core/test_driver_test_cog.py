@@ -109,7 +109,7 @@ async def test_a_fake_driver_named_by_mention_is_asked_for_as_a_real_driver_is(
 
     await undecorate(getattr(DriverCog, name))(
         DriverCog(league.bot), _asked_by_admin(league, f"driver {name}"),
-        league._member(real), **params,
+        user=league._member(real), **params,
     )
     await _run_variant(league, name, user=f"<@{fake}>", **params)
 
