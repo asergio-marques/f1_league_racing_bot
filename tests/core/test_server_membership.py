@@ -27,7 +27,6 @@ def _server(answer: object) -> discord.Guild | None:
     return guild
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: nothing judges whether a driver has left the server")
 @pytest.mark.parametrize("answer, left, logged", [
     pytest.param("cached", False, False, id="in-the-cache"),
     pytest.param("fetched", False, False, id="fetched"),
