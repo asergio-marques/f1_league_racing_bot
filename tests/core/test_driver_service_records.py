@@ -397,9 +397,9 @@ async def test_a_refused_re_key_over_racing_records_changes_nothing(tmp_path):
 
 
 async def test_the_flag_decides_whether_a_departure_destroys_the_profile(tmp_path):
-    """The two halves of this file meeting: setting the flag changes what the destructive
-    transition does to the same driver. The flag is set through `set_former_drivers_on`, the
-    one writer of it a change's save calls."""
+    """A driver given the flag through `set_former_drivers_on`, as final results set it, keeps
+    their profile on reaching Not Signed Up. A driver without it keeps theirs too, until the
+    season's end deletes them (`test_an_ordinary_driver_is_kept_pending_deletion`)."""
     from leaguebot.core.services.drivers.driver_service import set_former_drivers_on
 
     db_path = await _make_db(tmp_path)
