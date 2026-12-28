@@ -51,8 +51,7 @@ and the checks to run — including the `pytest tests/ -q` run. Read it rather t
 | `docs/how-to/test-mode.md` | **Derived, hand-written.** For maintainers, not leagues — how test mode *is used*, as a walkthrough. Technical register, not strictly a `how-to/` guide, but placed in the same directory for ease. The **rules** test mode holds to live in the core specification's `## Test mode` section (decided 2026-09-08); this guide stays the walkthrough and its overlap with that section is intended. |
 | `tests/e2e/` | **Derived, hand-written.** Manual end-to-end specs for maintainers, run by hand against a test server in test mode: `00-base.md` builds an approved season from no database and saves it as a locked backup, and every other spec restores it. Markdown only and **not part of the pytest suite**. Each step quotes its command and the reply or post it expects word for word from `src/`, so a failure is reported by step number. It covers the bot's own behaviour, never a Discord fault. A change to a command, a reply or a post a spec quotes corrects that step in the same change (the `close-out` skill's checks). Never read as a rule: where it and `src/` disagree, `src/` wins and the spec is corrected. |
 | GitHub issues | **The register of defects** (decided 2026-09-09). Records what is wrong, never what shall be done — do not read an issue as a rule, save for what it marks as decided by the owner, and do not fix one without being asked. Raise one when reading the code turns up a defect out of scope for the task in hand. It replaced `docs/wip-specs/known_issues.md`, whose sixty-six entries were migrated and the document deleted; do not recreate it. `CONTRIBUTING.md` holds the priority levels and what a good issue carries. |
-| `specs/NNN-*/` | **Derived, and a historical record.** Spec-kit output per increment. Do not hand-maintain, never copy a wip-spec rule into it, and never read it as current behaviour — it describes one increment as planned, not the bot as it stands. |
-| `.specify/memory/constitution.md` | **Governance.** Amend only via `/speckit-constitution` — it carries a version bump and a sync impact report. Never edit by hand. The sync impact reports at the head of the file are a **historical record** and say what was true when each was written: a line inside one is never edited, even where it names a document since deleted or a question since settled. Correct the body of the constitution and let the new report say what became of it (decided 2026-09-10, reaffirmed 2026-09-15). |
+| `docs/constitution.md` | **Governance.** Amended by an ordinary pull request, which the owner approves and which says why. It keeps no version number and gains no report of an amendment, as git records both. The sync impact reports still at the head of the file are a **historical record**: a line inside one is never edited, even where it names a document since deleted or a question since settled. |
 
 ## Specification rules
 
@@ -85,19 +84,6 @@ decides a rule.
 - `tests/repository/test_spec_rule_numbers.py` fails on a number given to two rules, a rule with
   none, and a citation of one that does not exist or is withdrawn. It cannot see a withdrawn number
   used again.
-
-## Spec-kit task generation
-
-`/speckit-tasks` must never write a task or subtask that requires a live Discord bot — no
-"run the bot and invoke the command", no posting to a real channel, no manual check against a
-running server. That is full system testing: it happens by hand, after implementation, and is
-out of scope for the task list. Verification tasks it does write are automated ones that run
-under `pytest`.
-
-Test coverage is **not** optional here, whatever the stock spec-kit template says. Every
-implementation task must carry the unit test that covers it — named in the task itself or as
-its own task the implementation task depends on — and no story may park its coverage in a
-later polish phase.
 
 ## Working conventions
 

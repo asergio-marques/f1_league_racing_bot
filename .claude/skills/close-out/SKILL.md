@@ -18,9 +18,6 @@ documents carry the project's knowledge, and all of them go stale silently:
 `README.md` is an introduction to the project, not one of these: "Updating the README", below, says when it
 changes.
 
-`specs/NNN-*/` is **derived** — spec-kit's own output for one increment. Never hand-maintain
-it, and never copy a rule into it that belongs in a wip-spec.
-
 ## The rule
 
 Update by **what changed**, not by the fact that something did.
@@ -83,8 +80,6 @@ building showed a rule to be wrong, incomplete or missing, `CLAUDE.md`, "Specifi
 that is settled: by an open issue, the one being worked included, or else by the user. Once it is
 settled, write it into the document as part of the same task.
 
-**Do not duplicate into `specs/`.** Write the rule once, in the wip-spec.
-
 ## Updating the README
 
 The README introduces the project in a page or two: what the bot does and its modules, what it needs,
@@ -133,9 +128,8 @@ league-facing guide changed.
 ## Then check
 
 1. **Does the constitution still agree?** If the change altered a *governance* rule — one
-   the constitution states — it must be amended too, via `/speckit-constitution`. Do not
-   edit `.specify/memory/constitution.md` by hand; it carries a version bump and a sync
-   impact report.
+   the constitution states — `docs/constitution.md` must be amended too, on the user's
+   decision and in the same pull request, which says why.
 2. **Does the README still introduce the bot truly?** Only where the change touched what the bot needs,
    its installation or upgrade, its modules or its permissions.
 3. **Did the change alter the shape of a module?** A new service, a table, a different place
@@ -198,7 +192,7 @@ answer. Silence is not.
 
 ## Related standing guidance
 
-- `docs/wip-specs/` is the source; `specs/` is derived.
+- `docs/wip-specs/` is the source for rules.
 - The how-to guides are the source of what a league is told; the README only introduces the project.
 - Specs state decisions, not rationale.
 - A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never

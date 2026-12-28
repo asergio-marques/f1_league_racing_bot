@@ -9649,21 +9649,10 @@ ephemeral-deletion logic) are scoped to the season persistence feature specifica
 ## Governance
 
 This constitution supersedes all other development practices and conventions for this project.
-Amendments require:
 
-1. A documented rationale for the proposed change.
-2. A version bump per the semantic versioning policy below.
-3. Updates to all affected templates and runtime guidance files before the amendment is merged.
+It is amended by an ordinary pull request, which the owner approves. The pull request says why the
+change is made, and corrects every document the change makes untrue. The constitution keeps no version
+number and no report of its amendments: git records both.
 
-**Versioning policy**:
-
-- **MAJOR**: Removal or backward-incompatible redefinition of a Core Principle.
-- **MINOR**: Addition of a new principle, section, or materially expanded guidance.
-- **PATCH**: Clarifications, wording improvements, or non-semantic refinements.
-
-All pull requests MUST include a Constitution Check confirming compliance with Principles I–XIV
-before merge. Any deliberate violation of a principle MUST be documented in the plan's
-Complexity Tracking table with a justification for why the simpler compliant path is
-insufficient.
-
-**Version**: 14.32.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-26
+Every pull request MUST comply with Principles I–XIV. One that departs from a principle on purpose MUST
+say so, and say why the simpler compliant path is not enough.

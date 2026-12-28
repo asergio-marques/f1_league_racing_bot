@@ -18,11 +18,8 @@ import pytest
 
 from tests.support.current_documents import ROOT
 
-#: The files that hold such a citation as data: this one, and the paths a pull request may change.
-EXEMPT = {
-    Path(__file__).resolve(),
-    ROOT / "tests" / "repository" / "test_check_pr_labels.py",
-}
+#: The files that hold such a citation as data: this one alone, for the cases below.
+EXEMPT = {Path(__file__).resolve()}
 
 #: A path into the increments' documents, the name of one of those documents, or the number of a
 #: requirement, a task or a user story. The specifications' own folder, `docs/wip-specs/`, is not

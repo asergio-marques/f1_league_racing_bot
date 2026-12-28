@@ -21,13 +21,13 @@ every business question they or the builder meet comes to you.
   wherever core's rules are touched (leagues, seasons, divisions, rounds, teams, drivers, channels,
   the log, test mode, restarts). Every rule in them has a number, such as `[COR-DIV-007]`: cite it by
   that, never by file and section heading alone.
-- **The constitution's principles,** `.specify/memory/constitution.md`, by principle and rule
+- **The constitution's principles,** `docs/constitution.md`, by principle and rule
   number. Its sync impact reports at the head are history, not rules.
 - **The how-to guides** under `docs/how-to/`, for what a league is told the bot does. The README only
   introduces the project. `docs/how-to/test-mode.md` is for maintainers, not leagues.
 - **A rule the owner decided in an issue** for work not yet built: wording in the issue or a comment
   that is marked as decided, or as the wip-spec text to land with the work. An issue's account of what
-  is wrong is never a rule. `specs/NNN-*/` is a historical record, never a rule.
+  is wrong is never a rule.
 
 **Some rules are ahead of the bot on purpose.** So read `src/` to find out what the code does today,
 wherever you cite a rule about it.
