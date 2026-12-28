@@ -76,7 +76,7 @@ def test_two_parts_defining_one_step_name_differently_are_refused():
         steps_of_the_modules(hook)
 
 
-#: Each change type whose steps core gathers from a hook of the modules' steps, by its builder and
+#: Change types whose steps core gathers from a hook of the modules' steps, each by its builder and
 #: the name of that hook among the builder's arguments.
 _GATHERED = [
     pytest.param(round_amend_change, "amendment_steps", id="round-amend"),
