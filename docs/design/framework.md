@@ -356,6 +356,24 @@ alone.
 | `pending_messages` | one log line the log channel has not yet taken | — |
 | `open_confirmations` | one private confirmation noted open and not yet ended | — |
 
+### Who writes each table
+
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
+| Table | Written by | What it writes |
+|---|---|---|
+| `queued_changes` | `change_queue.ChangeQueue` | a change asked for, its state, and its acknowledgement |
+|  | `queue_records` | a waiting change dropped, and every change deleted from a restored database |
+| `queued_change_steps` | `change_queue.ChangeQueue` | a change's jobs, their results, their tries and their stop notices |
+|  | `queue_records` | every job deleted from a restored database |
+| `audit_entries` | `audit_service` | an entry for a member's change or the bot's own |
+| `pending_messages` | `output_router.OutputRouter` | a line queued in the save it belongs to |
+|  | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
+| `open_confirmations` | `open_confirmations` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
+
+### What holds the connections
+
 | Constraint | Stated in | Pinned by |
 |---|---|---|
 | SQLite's busy timeout is five seconds, sized for the longest legitimate write; an autocomplete asks for a shorter one (`AUTOCOMPLETE_TIMEOUT_SECONDS`) | `framework/db/database.py`, `_BUSY_TIMEOUT_SECONDS` | `test_connections_carry_an_explicit_busy_timeout` |
