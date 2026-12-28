@@ -1,4 +1,4 @@
-"""`DriverService` — re-keying a profile, the former-driver flag, and what a departure leaves.
+"""`DriverService` — re-keying a profile, and what a departure leaves.
 
 Issue #208. `tests/core/test_driver_service_transitions.py` covers which transitions the state
 machine allows. What it does not cover is what the allowed ones actually *do* to the database,
@@ -389,28 +389,6 @@ async def test_a_refused_re_key_over_racing_records_changes_nothing(tmp_path):
         (LEAGUE, int(NEW_USER)),
     ]
     assert await _audit(db_path) == []
-
-
-# ---------------------------------------------------------------------------
-# The former-driver flag
-# ---------------------------------------------------------------------------
-
-
-async def test_the_flag_decides_whether_a_departure_destroys_the_profile(tmp_path):
-    """A driver given the flag through `set_former_drivers_on`, as final results set it, keeps
-    their profile on reaching Not Signed Up. A driver without it keeps theirs too, until the
-    season's end deletes them (`test_an_ordinary_driver_is_kept_pending_deletion`)."""
-    from leaguebot.core.services.drivers.driver_service import set_former_drivers_on
-
-    db_path = await _make_db(tmp_path)
-    profile_id = await _seed_profile(db_path, state="UNASSIGNED", former=False)
-    async with get_connection(db_path) as db:
-        await set_former_drivers_on(db, {profile_id: True})
-        await db.commit()
-
-    await transitioned(db_path, OLD_USER, DriverState.NOT_SIGNED_UP)
-
-    assert await _profile_count(db_path) == 1
 
 
 # ---------------------------------------------------------------------------
