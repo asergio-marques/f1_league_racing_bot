@@ -1431,7 +1431,7 @@
 - [COR-TST-001] Test mode lets a season be rehearsed, the bot being driven almost entirely by time. [Testing with test mode](../how-to/test-mode.md) says how to use it.
 - [COR-TST-002] It shall be a state of the server, kept across a restart, chosen for a season and holding until that season ends.
 - [COR-TST-003] Every "test-mode" command shall be a league admin's, and every one but the toggle shall be refused while test mode is off, judged at the moment it is given.
-- [COR-TST-004] The toggle, "test-mode set-former-driver" and the roster commands that change something shall each be a change on the change queue, recorded in the log channel and audited.
+- [COR-TST-004] The toggle and the roster commands that change something shall each be a change on the change queue, recorded in the log channel and audited.
   - [COR-TST-005] A fault in the save of one stops the queue until it is retried or discarded. Discarded, nothing is changed, the reply saying so and to run the command again.
 
 ### Entering and leaving it
@@ -1475,9 +1475,6 @@
 - [COR-TST-038] Test mode does not stop the clock. Every timer still runs at its own moment, save as the next two rules have it.
 - [COR-TST-039] With the results module on and the weather module off, no round's start is armed under test mode: "test-mode advance" opens each submission in its turn.
 - [COR-TST-040] A restart under test mode posts no late call, no late last notice and no late check-in or results notice of a cancelled round, and opens no submission. "test-mode advance" does [ATT-TST-028, RES-TST-004, RES-OUT-048]. The forecasts, a cancelled round's forecast note [WTH-CAN-009], the check-in deadlines and the clean-ups are caught up as at any restart.
-
-### The former-driver flag
-- [COR-TST-041] "test-mode set-former-driver" shall set any driver's former-driver flag, to true or to false. It can be set by hand in no other way.
 
 ### Drivers created by test mode
 - [COR-TST-042] Test mode shall provide drivers with no Discord account, so that a division may be filled and raced.
