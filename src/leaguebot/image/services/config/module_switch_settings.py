@@ -29,7 +29,7 @@ waiting for Inkscape to be installed, which is exactly the case the notice exist
 **The reply tells the first switch-on from a later one:** the save records whether any output row
 (`image_aspect_toggles`) existed before `create_defaults_on`, the only code that creates those rows.
 It does not read the configuration row, which can come first: a save of the nationality switch
-creates it (`create_config_row_on`) while the module has never been on. The first switch-on says
+creates it (`image_config_store.create_config`) while the module has never been on. The first switch-on says
 every aspect starts off, which holds only then; a later one says the configuration is kept as
 left, since an aspect left on is still on and still posts.
 
@@ -78,6 +78,7 @@ from leaguebot.image.services.config.image_config_service import (
     enabled_aspects_on,
     read_config_on,
 )
+from leaguebot.image.stores import image_config_store
 from leaguebot.image.services.config.image_settings import (
     ARM_DAILY,
     DAILY_JOB_NOT_REMOVED_MODULE_OFF,
@@ -177,7 +178,7 @@ def module_on_images(
             await db.execute("SELECT 1 FROM image_aspect_toggles LIMIT 1")
         ).fetchone() is not None
         await create_defaults_on(db)
-        await db.execute("UPDATE image_config SET module_enabled = 1")
+        await image_config_store.set_module_enabled(db, True)
         kept = await read_config_on(db)
         daily = kept is not None and kept.use_pfp and kept.pfp_daily
         return Saved(
@@ -245,7 +246,7 @@ def module_off_images(*, modules: "ModuleService", scheduler: "SchedulerService"
         return Verdict.go()
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
-        await db.execute("UPDATE image_config SET module_enabled = 0")
+        await image_config_store.set_module_enabled(db, False)
         kept = await read_config_on(db)
         daily = kept is not None and kept.use_pfp and kept.pfp_daily
         return Saved(

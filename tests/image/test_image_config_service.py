@@ -16,11 +16,13 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.image.models.image_constants import ASPECTS, ASSET_DIRECTORIES, TEMPLATE_COLUMNS
 from leaguebot.image.models.image_module import ImageConfig
 from leaguebot.image.services.config.image_config_service import (
+    ImageConfigService,
+    pfp_change_refusal,
+)
+from leaguebot.image.stores.image_config_store import (
     PFP_FLAG_COLUMNS,
     SETTABLE_COLUMNS,
-    ImageConfigService,
     UnknownConfigField,
-    pfp_change_refusal,
 )
 from tests.support import saves
 

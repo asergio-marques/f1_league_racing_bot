@@ -299,7 +299,8 @@ async def test_nothing_is_stored_for_a_colour_while_the_module_is_disabled(tmp_p
 async def test_the_flag_is_written_through_the_boolean_setter(tmp_path):
     """`set_field_on` is string-valued, and a boolean through it would store `'True'`: it
     refuses the flag, and the toggle stores an integer."""
-    from leaguebot.image.services.config.image_config_service import UnknownConfigField, set_field_on
+    from leaguebot.image.services.config.image_config_service import set_field_on
+    from leaguebot.image.stores.image_config_store import UnknownConfigField
 
     league = await _league(tmp_path)
     async with get_connection(league.db_path) as db:
