@@ -409,12 +409,14 @@ async def test_fake_drivers_pasted_by_mention_are_placed(tmp_path):
     naming a fake driver by mention: Ghost (Unassigned) into Golf in Am, and Tester (seated at
     Golf in Am) into Echo in Pro. One change of kind `core.driver_assign_bulk` is asked, and
     the queue runs it: Ghost sits at Golf in Am and Tester at Echo in Pro as well, neither
-    confirmed; no role is given; and the reply reads "✅ Assigned **2** driver(s).\""""
+    confirmed; no role is given; and the reply reads "✅ Assigned **2** driver(s)." Discord knows
+    neither account, and neither driver is said to have left the server [COR-TST-047]."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.season_league import ECHO, GOLF
     from tests.support.settings_league import last_said
 
     league = await _league(tmp_path)
+    league.absent.update({GHOST, TESTER})
     for team in (GOLF, ECHO):
         await league.write(
             "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", team
