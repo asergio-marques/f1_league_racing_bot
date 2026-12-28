@@ -228,19 +228,9 @@ Driving a check-in through the buttons requires as many Discord accounts as ther
 
 ## The former-driver flag
 
-```
-/test-mode set-former-driver user:@someone value:True
-```
+A driver's former-driver flag says that they have raced. It is set from a round's **final** results, and never from a submission. It goes up when the round becomes final — when its appeals are approved, or when the rounds are closed because the results module was switched off or the season cancelled — for the drivers who raced it, a did-not-start entry not counting. An amendment of a final round settles it again, in both directions: a driver the amendment leaves no longer having raced that round loses the flag, unless another final round still marks them.
 
-The command is a change on the queue (`core.test_mode_former_driver`): it answers with the queue's acknowledgement ("⏳ Setting **`someone`**'s former-driver flag to **yes**. …"), is judged at the ask and again as it starts (test mode on, a profile for the account), and saves the flag with a `TEST_FORMER_DRIVER_FLAG_SET` audit entry. A flag set to the value it already holds is saved, audited and answered all the same. A second identical request while the first is still waiting is refused as a repeat, and a fault in the save stops the league lane until a league admin discards it, the reply then saying nothing was changed, what the flag still is, and to run the command again.
-
-`former_driver` is otherwise set from a round's **final** results, and never from a submission (`result_submission_service`). It goes up when the round becomes final — when its appeals are approved, or when the rounds are closed because the results module was switched off — for the drivers who raced it, a did-not-start entry not counting. An amendment of a final round settles it again, in both directions: a driver the amendment leaves no longer having raced that round loses the flag, unless another final round still marks them. So reaching it by racing takes a whole round through to its appeals, which is exactly what this command is for avoiding.
-
-It decides what becomes of a profile once the driver has returned to Not Signed Up, by `/driver sack` or any other route: nothing is deleted at that moment, but when the season ends its driver pass keeps a former driver's profile and deletes anyone else's — every signup is kept either way. This sets it directly so both branches can be reached without submitting results first.
-
-> **What you set by hand does not survive a round being finalised.** The flag is derived from results, so finalising a round the driver appears in recomputes it and overwrites whatever you set — back to 0 if their only entry there is a did-not-start. Set it after the rounds you need are final, or on a driver with no results at all.
-
-The pass reads **real** drivers only. A fake driver is never deleted by it, flag or no flag, nor by the switching off of test mode that the season's end does in the same save once the pass is through: it is left at Not Signed Up with its history. To exercise the pass itself, reach it with a real account at Not Signed Up.
+It decides what becomes of a profile once the driver has returned to Not Signed Up, by `/driver sack` or any other route: nothing is deleted at that moment, but when the season ends its driver pass keeps a former driver's profile and deletes anyone else's — every signup is kept either way. A fake driver is never deleted by it: whatever the flag says, it is left at Not Signed Up with its history.
 
 ---
 
@@ -360,7 +350,6 @@ Each is refused while test mode is off, save `/test-mode toggle`. A fake driver 
 | `/test-mode roster remove` | `user` | League admin | Removes a fake driver who has never signed up or raced |
 | `/test-mode roster clear` | `division` | League admin | Removes every fake driver seated in a division. Refused where any of them has signed up or raced |
 | `/signup start` | `user` | League admin | Starts a fake driver's signup |
-| `/test-mode set-former-driver` | `user`, `value` | League admin | Sets whether a driver counts as having raced |
 | `/test-mode backup save` | — | League admin | Saves both databases, replacing the last save |
 | `/test-mode backup lock` | — | League admin | Locks the save against being replaced, or unlocks it |
 | `/test-mode backup status` | — | League admin | Shows what is saved, and whether it is locked |
