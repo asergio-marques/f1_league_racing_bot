@@ -194,7 +194,7 @@ async def test_twenty_notices_post_one_message_not_twenty():
 
 
 @pytest.mark.asyncio
-async def test_the_posted_message_is_returned_so_a_caller_can_link_to_it():
+async def test_two_pictures_are_logged_in_one_message_opened_once_and_handed_back():
     """A preview drew two pictures, each with a flag falling back. Both are logged in one message,
     opened once with the member and the command, with a block for each picture beneath [IMG-PST-021,
     IMG-PST-022]; and the message is handed back, for the reply to link to."""
