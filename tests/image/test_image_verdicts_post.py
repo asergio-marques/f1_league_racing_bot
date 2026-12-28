@@ -326,13 +326,17 @@ async def test_the_message_keeps_the_emphasis_it_always_applied(channel, stub_im
 async def test_notices_are_reported_and_never_sent_to_the_verdicts_channel(
     channel, stub_image_path
 ):
+    from leaguebot.image.models.image_constants import NOTICE_FIELD_REDUCED
     from leaguebot.image.models.image_module import RenderNotice
 
     stub_image_path["notices"] = [
         RenderNotice(
             image_type="verdicts_template",
-            notice_kind="WRAP_TRUNCATED",
-            detail="`justification` was cut at the floor.",
+            notice_kind=NOTICE_FIELD_REDUCED,
+            detail=(
+                "set to 9px to hold its value, below the 10px floor of the 20px it declares."
+            ),
+            field_id="justification",
         )
     ]
     sent = await _send(channel)
@@ -347,13 +351,17 @@ async def test_notices_are_reported_and_never_sent_to_the_verdicts_channel(
 async def test_a_notice_names_the_season_division_round_session_and_driver(
     channel, stub_image_path
 ):
+    from leaguebot.image.models.image_constants import NOTICE_FIELD_REDUCED
     from leaguebot.image.models.image_module import RenderNotice
 
     stub_image_path["notices"] = [
         RenderNotice(
             image_type="verdicts_template",
-            notice_kind="WRAP_TRUNCATED",
-            detail="`justification` was cut at the floor.",
+            notice_kind=NOTICE_FIELD_REDUCED,
+            detail=(
+                "set to 9px to hold its value, below the 10px floor of the 20px it declares."
+            ),
+            field_id="justification",
         )
     ]
     sent = await _send(channel)
