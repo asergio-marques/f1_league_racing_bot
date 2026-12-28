@@ -22,6 +22,7 @@ from leaguebot.attendance.models.attendance import (
     RsvpEmbedMessage,
     SeatKind,
 )
+from leaguebot.attendance.stores import check_in_call_store
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     derive_checkin_deadline,
@@ -451,7 +452,7 @@ async def reopen_check_in_on(db: aiosqlite.Connection, round_id: int) -> None:
     makes it afresh. Left standing, a reserve that deadline puts on standby would keep the old
     team, and be charged as a no-show for not racing in it.
     """
-    await db.execute("UPDATE rounds SET checkin_cleared = 0 WHERE id = ?", (round_id,))
+    await check_in_call_store.reopen_check_in(db, round_id)
     await db.execute(
         "UPDATE driver_round_attendance "
         "SET assigned_team_id = NULL, is_standby = 0 WHERE round_id = ?",
@@ -851,11 +852,7 @@ async def write_distribution_on(
         "WHERE round_id = ? AND division_id = ?",
         (round_id, division_id),
     )
-    await db.execute(
-        "UPDATE rsvp_embed_messages SET deadline_run_at = ? "
-        "WHERE round_id = ? AND division_id = ?",
-        (at.isoformat(), round_id, division_id),
-    )
+    await check_in_call_store.record_deadline_run(db, round_id, division_id, at=at)
     for dra_id, team_id in assignments:
         await db.execute(
             "UPDATE driver_round_attendance SET assigned_team_id = ?, is_standby = 0 WHERE id = ?",

@@ -19,7 +19,7 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.switch import SWITCH_KEY
-from leaguebot.attendance.stores import attendance_settings_store
+from leaguebot.attendance.stores import attendance_settings_store, check_in_call_store
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads
 from leaguebot.attendance.models.attendance import AttendanceWindows
@@ -48,9 +48,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     await db.execute(
         f"DELETE FROM driver_round_attendance WHERE round_id IN ({marks})", round_ids  # noqa: S608
     )
-    await db.execute(
-        f"DELETE FROM rsvp_embed_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await check_in_call_store.forget_rounds(db, round_ids)
 
 
 async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]) -> None:
@@ -97,7 +95,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     or not at all [ARC-MOD-006]. Only the ids go: a message already posted stays where it is,
     and every driver's attendance stays with its round.
     """
-    await db.execute("DELETE FROM rsvp_embed_messages")
+    await check_in_call_store.forget_all_calls(db)
     await attendance_settings_store.forget_sheets(db)
 
 

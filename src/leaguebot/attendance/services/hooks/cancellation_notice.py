@@ -28,6 +28,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.stores import check_in_call_store
 from leaguebot.attendance.services.check_in.check_in_changes import standing_call_row
 from leaguebot.attendance.services.settings.division_channels import rsvp_channel_on
 from leaguebot.framework.db.database import get_connection
@@ -158,10 +159,7 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
         other notice is owed it. A round ended as not held is not closed, its call being taken
         down by its next-day clean-up."""
         if ctx.step_payload.get("called_off"):
-            await db.execute(
-                "UPDATE rounds SET checkin_cleared = 1 WHERE id = ?",
-                (int(ctx.step_payload["round_id"]),),
-            )
+            await check_in_call_store.close_check_in(db, int(ctx.step_payload["round_id"]))
 
     async def attendance_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

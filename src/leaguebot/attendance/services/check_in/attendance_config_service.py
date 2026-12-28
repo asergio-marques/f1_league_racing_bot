@@ -575,39 +575,6 @@ class AttendanceService:
 
     # ── rsvp_embed_messages CRUD ───────────────────────────────────────────
 
-    @staticmethod
-    async def insert_embed_message_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        message_id: str,
-        channel_id: str,
-        *,
-        posted_at: datetime,
-    ) -> None:
-        """Store (or replace) the RSVP embed message IDs for a (round, division) pair on *db*,
-        committing nothing, the call posted at *posted_at*: the call's record is saved with the
-        mark of the job that posted it. A call replacing one recorded for the pair takes its record
-        in this one statement, its last notice and distribution announcement cleared: they were
-        the earlier call's, and the new one has none yet."""
-        await db.execute(
-            """
-            INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, posted_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(round_id, division_id)
-            DO UPDATE SET message_id = excluded.message_id,
-                          channel_id = excluded.channel_id,
-                          posted_at  = excluded.posted_at,
-                          last_notice_msg_ids = NULL,
-                          last_notice_channel_id = NULL,
-                          distribution_msg_ids = NULL,
-                          distribution_channel_id = NULL,
-                          deadline_run_at = NULL
-            """,
-            (round_id, division_id, message_id, channel_id,
-             posted_at.isoformat()),
-        )
-
     async def get_embed_message(
         self,
         round_id: int,
@@ -660,38 +627,6 @@ class AttendanceService:
         if still_open:
             return still_open[0]
         return calls[-1] if calls else None
-
-    @staticmethod
-    async def update_embed_last_notice_msg_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        msg_ids: list[int],
-        channel_id: str | None = None,
-    ) -> None:
-        """Store every message of this round's last-notice ping on *db*, committing nothing:
-        the last notice's record is saved with the mark of the job that posted it."""
-        await db.execute(
-            "UPDATE rsvp_embed_messages SET last_notice_msg_ids = ?, last_notice_channel_id = ?"
-            " WHERE round_id = ? AND division_id = ?",
-            (json.dumps(msg_ids), channel_id, round_id, division_id),
-        )
-
-    @staticmethod
-    async def update_embed_distribution_msg_on(
-        db: aiosqlite.Connection,
-        round_id: int,
-        division_id: int,
-        msg_ids: list[int],
-        channel_id: str | None = None,
-    ) -> None:
-        """Store every message of the reserve distribution announcement on *db*, committing nothing:
-        the announcement's record is saved with the mark of the job that posted it."""
-        await db.execute(
-            "UPDATE rsvp_embed_messages SET distribution_msg_ids = ?, distribution_channel_id = ?"
-            " WHERE round_id = ? AND division_id = ?",
-            (json.dumps(msg_ids), channel_id, round_id, division_id),
-        )
 
 
 def _seat_kind_of(is_reserve: bool) -> SeatKind:

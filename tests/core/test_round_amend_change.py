@@ -3316,14 +3316,18 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     channel and the round's attendance rows kept, and the job is done with its record in one save:
     the attendance service's writers on a handed connection each write once, on the same save
     (slice 6's A21, deferred until now)."""
+    from leaguebot.attendance.stores import check_in_call_store
+
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
     attendance = league.bot.attendance_service
     writers = {}
-    for name in ("insert_embed_message_on", "bulk_insert_attendance_rows_on"):
-        writers[name] = AsyncMock(wraps=getattr(attendance, name))
-        monkeypatch.setattr(attendance, name, writers[name])
+    for owner, name in (
+        (check_in_call_store, "record_call"), (attendance, "bulk_insert_attendance_rows_on"),
+    ):
+        writers[name] = AsyncMock(wraps=getattr(owner, name))
+        monkeypatch.setattr(owner, name, writers[name])
     await _amended(league, scheduled_at=_at(league, days=3))
 
     await run_queue(league.bot)
@@ -3338,7 +3342,7 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     assert len(await league.rows(
         "SELECT * FROM driver_round_attendance WHERE round_id = ?", R3
     )) == 2
-    embed, rows = writers["insert_embed_message_on"], writers["bulk_insert_attendance_rows_on"]
+    embed, rows = writers["record_call"], writers["bulk_insert_attendance_rows_on"]
     embed.assert_awaited_once()
     rows.assert_awaited_once()
     assert embed.await_args.args[0] is rows.await_args.args[0]

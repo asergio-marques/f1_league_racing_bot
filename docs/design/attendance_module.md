@@ -70,16 +70,12 @@ code to it. The writing is spread across the topic files, each writing what its 
 | | `sack_return` (`_set_total_on`, for `seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
 | | `attendance_sanctions` (`_record_kind_on`, for `apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
-| `rsvp_embed_messages` | `attendance_config_service.AttendanceService` | the call's row, and the lists of ids of the last notice and the distribution |
-| | `rsvp_service` | `deadline_run_at` |
-| | `check_in_clean_up` | a message forgotten as it comes down; a row deleted with its call, and so where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand |
-| | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
+| `rsvp_embed_messages` | `check_in_call_store` | the call's row, and the lists of ids of the last notice and the distribution; `deadline_run_at`; a message forgotten as it comes down; a row deleted with its call, and so where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand; a deleted round's rows; every row cleared when the bot is packed |
 | `check_in_answers` | `attendance_config_service.AttendanceService` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
 | | `attendance_config_service.AttendanceService` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
 | `attendance_pardons` | `attendance_pardons` | a round's pardons held, rewritten and put back by an amendment |
 | | `attendance_after_review.AttendanceAfterReview` | the pardons of a round's first approval |
-| `rounds.checkin_cleared` | `check_in_call`, `check_in_clean_up`, `cancellation_notice` | raised when the check-in is closed, its call taken down, or the notice of a round called off given |
-| | `rsvp_service` | lowered when an amended round reopens its check-in |
+| `rounds.checkin_cleared` | `check_in_call_store` | raised when the check-in is closed, its call taken down, or the notice of a round called off given (`close_check_in`, and `give_up_check_in` where a call is given up, which leaves a round whose results are in); lowered when an amended round reopens its check-in |
 
 The files are the topics the module's work falls into, and a writer sits in the file whose topic it
 is, not beside every table it touches: so several files are named for one table.

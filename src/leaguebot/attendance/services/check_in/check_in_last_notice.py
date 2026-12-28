@@ -29,6 +29,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import CHECK_IN_CALL, CHECK_IN_LAST_NOTICE
+from leaguebot.attendance.stores import check_in_call_store
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_changes import (
@@ -154,7 +155,7 @@ def check_in_last_notice_steps(
 
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         saved = result.result
-        await service.update_embed_last_notice_msg_on(
+        await check_in_call_store.record_last_notice(
             db, int(saved["round_id"]), int(saved["division_id"]),
             saved["new"], str(saved["channel_id"]),
         )
