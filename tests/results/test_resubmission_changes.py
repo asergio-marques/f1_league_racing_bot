@@ -276,12 +276,16 @@ async def test_marking_the_resubmission_cannot_be_discarded(tmp_path, monkeypatc
     assert _announcement(league).view is not None
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1027: the race prompt does not say when the `FL:` line is needed",
+)
 async def test_each_resubmitted_paste_is_a_draft_saved_by_its_turn(tmp_path, monkeypatch):
     """With the resubmission started, the manager types CANCELLED for Qualifying. The message is
     marked ⏳ at once and a turn asked on the round's lane; nothing is saved until it runs. Once it
     runs, Qualifying is saved as a cancelled draft of the resubmission, the round's own results
     are untouched, the prompt for the Feature Race follows, in the words of a first submission
-    (the `FL:` line may be the first or the last), and the mark is cleared."""
+    (where drivers share the fastest lap an `FL:` line, the first or the last, says whose it is),
+    and the mark is cleared."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
 
@@ -298,8 +302,8 @@ async def test_each_resubmitted_paste_is_a_draft_saved_by_its_turn(tmp_path, mon
     assert await _sessions(league) == [("FEATURE_RACE", "ACTIVE")]
     [prompt] = [text for text in _texts(league) if f"📋 Submit **{RACE}** results" in text]
     assert (
-        "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
-        "(use when two drivers share the same lap time)."
+        "Where drivers share the fastest lap, add `FL: @Driver` as the first or last line, "
+        "saying whose it is."
     ) in prompt
     assert MARK not in message.marks
 

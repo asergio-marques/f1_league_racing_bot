@@ -212,13 +212,17 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
         pytest.param("SPRINT", "Sessions: Feature Race.", id="sprint"),
     ],
 )
+@pytest.mark.xfail(
+    strict=True, reason="#1027: the race prompt does not say when the `FL:` line is needed",
+)
 async def test_the_manager_is_pointed_at_the_channel(
     tmp_path, monkeypatch, round_format, sessions,
 ):
     """Once the queue opens Alex's amendment of round 3's Feature Race, his acknowledgement is
     updated to name the amendment channel, the opening there names the round, its division and
-    the sessions amended, and the Feature Race's prompt says the `FL:` line may be the first or
-    the last, in the words of a first submission.
+    the sessions amended, and the Feature Race's prompt says that where drivers share the fastest
+    lap an `FL:` line, the first or the last, says whose it is, in the words of a first
+    submission.
 
     The opening names the session as the round does (#720): "Race" on a normal round, "Feature
     Race" on a sprint round."""
@@ -232,8 +236,8 @@ async def test_the_manager_is_pointed_at_the_channel(
     assert sessions in opening.splitlines()
     [prompt] = [text for text in _texts(league) if text.startswith("📋 Submit **")]
     assert (
-        "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
-        "(use when two drivers share the same lap time)."
+        "Where drivers share the fastest lap, add `FL: @Driver` as the first or last line, "
+        "saying whose it is."
     ) in prompt
 
 
