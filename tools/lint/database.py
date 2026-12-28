@@ -188,7 +188,8 @@ def _step_functions(nodes: list[tuple[str, str, ast.AST]]) -> set[tuple[str, str
 
 @cache
 def _store_names() -> dict[str, frozenset[str]]:
-    """The names each file imports from a part's ``stores`` folder: a store, or a function of one."""
+    """The names each file imports from a part's ``stores`` folder: a store, or a function of one. No other
+    form of import reaches one (`stores-used-by-their-services`)."""
     return {
         path: frozenset(
             alias.asname or alias.name
@@ -238,7 +239,7 @@ def _awaits_inside_a_write(nodes=None) -> Counter[tuple[str, str]]:
                 elif on_connection and name in SQL_CALLS:
                     text = sql_text(call.args[0]) if call.args else None
                     writing = writing or text is None or bool(_WRITE.match(text))
-                elif _calls_a_store(path, call):
+                elif _calls_a_store(path, call) and _on_the_connection(call, connection):
                     writing = True
                 elif writing and not _on_the_connection(call, connection):
                     found[(path, function)] += 1
