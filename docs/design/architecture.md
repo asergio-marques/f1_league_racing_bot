@@ -23,11 +23,10 @@ rule, and one withdrawn is dealt with as CLAUDE.md, "Specification rules", has i
 files, docstrings and tests cite a rule by its number.
 
 *Held by* names the test, the linter's check, the contract in `.importlinter` or the type check that
-fails where the code breaks the rule. A rule about how the code is written is the linter's, and no
-test checks it. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a
-reader holds it. A test is named by its file and its function, the file being under `tests/`, in the
-folder of the part it tests where two share a name. A check of the linter's is named as it reports
-itself.
+fails where the code breaks the rule. What the linter checks, no test does. "In part" and "for" say
+how much of the rule it sees, and "none" that nothing but a reader holds it. A test is named by its
+file and its function, the file being under `tests/`, in the folder of the part it tests where two
+share a name. A check of the linter's is named as it reports itself.
 
 ---
 
@@ -197,12 +196,12 @@ long to read.
     it covers.
 - [ARC-LAY-019] Each module shall have one wiring file, holding its sign-ups to every hook it joins,
   its switch reader, its change types, its timed jobs and its start-up steps.
-  *Held by:* the linter's `modules-have-a-wiring`; for the hooks one module joins, the linter's
+  *Held by:* for the file, the linter's `modules-have-a-wiring`; for the hooks one module joins, the linter's
   `hooks-signed-up-in-wirings`.
   - [ARC-LAY-020] Nothing but the entry point shall import a module's wiring.
     *Held by:* `.importlinter`, `nothing-imports-a-module-s-wiring-but-the-entry-point`.
   - [ARC-LAY-021] A wiring may look services and the queue up on the bot, as the builder does.
-    *Held by:* the linter's `services-handed-to-services`.
+    *Held by:* the linter's `services-handed-to-services` and `queue-handed-to-services`.
 - [ARC-LAY-022] The entry point and a module's wiring shall hold no rule and no database code.
   *Held by:* for the database code, the linter's `database-code-in-services`.
 
@@ -691,7 +690,7 @@ record. The steps of signup's switch-on are in signup_module.md.
   parts there are.
 - [ARC-MOD-030] Every store of league state in memory shall be cleared by a pack and a factory
   reset, or be named as holding none.
-  *Held by:* for a store missed, the linter's `stores-in-memory`; for the clearing, in part,
+  *Held by:* in part: for a store missed, the linter's `stores-in-memory`; for the clearing,
   `test_in_memory_state.py`.
 - [ARC-MOD-031] A name that starts with an underscore shall be used only inside its own module.
   *Held by:* the linter's `private-names`.
@@ -1398,9 +1397,14 @@ Save first, then post, then record what was posted in a save of its own.
   - [ARC-DAT-008] Its owner alone shall write it.
     *Held by:* the linter's `tables-written-by-their-owner`.
   - [ARC-DAT-027] Within its owner, a table shall be written only by the files its owner's design
-    file names for it, and only by the class where it names one.
+    file names for it, and only by the class where it names one; and a module's own column on a core
+    table only by those the module's design file names.
     *Held by:* the linter's `table-writers`, which holds today's breaches and names the issue for
     each.
+  - [ARC-DAT-028] A design file shall name a file for a table only where the file looks after the
+    table's rows, records something of its own on them, or clears them up as a season, a division, a
+    round, a driver or the league goes.
+    *Held by:* none.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
     was itself handed, where it has one.
     *Held by:* the linter's `tables-read-by-their-owner`.
@@ -1409,16 +1413,16 @@ Save first, then post, then record what was posted in a save of its own.
   - [ARC-DAT-011] A module's design file shall list its tables, who writes each, its columns on core
     tables, its stored copies with what recomputes or writes each, its links that are there to stop
     a delete, and any column kept unread.
-    *Held by:* for who writes each, the linter's `table-writers`; for the rest, none.
+    *Held by:* for its tables, who writes each and its columns on core tables, the linter's
+    `table-writers`; for the rest, none.
 
 A table's writers are the files whose own SQL changes it. Each design file names them under "Who
 writes each table", in one form: the table, the file (with its class, as `file.Class`, where the
-writer is one), and what it writes. The linter reads that section and holds the code to it, so the
-list lives in one place. A column a module keeps on a core table is named there as `table.column`,
-in that module's file. A file may write a table where it looks after its rows, where it records
-something of its own on them, such as the id of the message it posted, or where it clears them up as
-a season, a division, a round, a driver or the league goes. Anything else asks the file that looks
-after the row, so that what a value such as "closed" means is decided once.
+writer is one), and what it writes; a column a module keeps on a core table is written
+`table.column`, in that module's file. The linter reads that section and holds the code to it, so
+the list lives in one place. What a file records of its own is, for instance, the id of the message
+it posted or the points it worked out. Where a file wants any other change it asks the file that
+looks after the row, so that what a value such as "closed" means is decided once.
 
 *Rejected:* holding a table to its module alone, which lets any file of the module change any of its
 rows, so that a change to what a row means has to be found and made in each. *Rejected:* a list of
@@ -1558,8 +1562,8 @@ down how each link should behave, which would never run a delete.
     `run_migrations` docstring.
     *Held by:* none.
 - [ARC-DAT-025] A column nothing reads shall be removed, save one a specification keeps as history.
-  *Held by:* in part: the linter's `columns-nothing-reads`, which takes a name two tables share as
-  read where either is.
+  *Held by:* in part: the linter's `columns-nothing-reads`, which takes a column as read where its
+  name stands anywhere it could be read.
 - [ARC-DAT-026] A stored record shall keep the account it was written under, and shall be matched to
   its driver through core's account helpers (`driver_service`), never by comparing the stored
   account.
@@ -2660,15 +2664,16 @@ they cannot drift apart. The paths are today's, and move with the code:
 ## How the rules are checked
 
 The rules about how the code is written are checked by the linter, `python tools/lint`, by hand and
-in CI on every pull request. No test checks them, and the linter has no tests: the tests check how
-the bot works. It runs three things, and a breach of any fails it: ruff, for the general rules
-`ruff.toml` selects; import-linter, for which code may import which; and our own checks, for what
-neither sees. Each of ours is named by the rule it holds, and prints that rule's number.
+in CI on every pull request. What it checks, no test does, and it has no tests of its own: the tests
+check how the bot works. It runs three things, and a breach of any fails it: ruff, for the general
+rules `ruff.toml` selects; import-linter, for which code may import which; and our own checks, for
+what neither sees. Each of ours prints the number of the rule it holds, of this file or of a
+specification, where it has one.
 
 *Rejected:* our own checks alone, which would write the import rules as hand-made walks rather than
 declared contracts, and copy general rules a ready-made linter keeps up to date. *Rejected:* running
-the checks in the test suite, where they stood beside tests of the bot and needed tests of their
-own. *Rejected:* ruff's formatter, a commit touching nearly every file.
+the checks in the test suite, which puts them beside tests of the bot and needs tests of their own.
+*Rejected:* ruff's formatter, a commit touching nearly every file.
 
 - **`ruff.toml`** selects the general rules, over `src/`: no time without its timezone, no
   background task nobody keeps, no import through `src`. No comment in the code can excuse a line.
@@ -2681,13 +2686,14 @@ own. *Rejected:* ruff's formatter, a commit touching nearly every file.
   the design files [ARC-DAT-027], and `KNOWN_WRITES` holds today's breaches. The check of stores in
   memory covers a container set up empty at the top of a file or on `self`, a name rebound through
   `global` and a function whose answers are kept, and passes over a lock or an event, which holds
-  nothing. The check of unread columns names those a specification keeps, `KEPT_UNREAD`. What a
-  check passes over, it names for good with a reason. The check of awaits mid-save reads a function
-  that opens its connection and one handed it. The log channel's check lists the nine places that
-  may name the channel. The posting check passes over the four handler files (`POSTING_ALLOWED`) and
-  a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry with no reason or no
-  function, as every such list does. The dividing check refuses a call of a function that divides a
-  text for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are
+  nothing. It does not see an attribute that starts as anything else, such as `None`, and is given
+  its value later. The check of unread columns names those a specification keeps, `KEPT_UNREAD`.
+  What a check passes over, it names for good with a reason. The check of awaits mid-save reads a
+  function that opens its connection and one handed it. The log channel's check lists the nine
+  places that may name the channel. The posting check passes over the four handler files
+  (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry
+  with no reason or no function. The dividing check refuses a call of a function that divides a text
+  for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are
   answered to a member privately, and a handler given each part of a loop as its text, and passes
   over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's and
   `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
@@ -2711,19 +2717,18 @@ own. *Rejected:* ruff's formatter, a commit touching nearly every file.
   the fourth place's hand-off across a thread, and the fifth and sixth places' handlers. The check
   of timer kinds in core counts a weather phase or a check-in timer anywhere in its code, and
   weather's clean-up or results' submission where it stands as a timer's kind; a docstring is not
-  counted. The job check, the dividing check and the check of cogs handling their own errors are
-  absolute, with no list of breaches left to grow, and the log channel's check holds its nine places
-  for good; every other check lists today's breaches, each under the work that removes it. The check
-  of a save outside a queued change counts each function's `.commit()` and `.executescript()` calls,
-  and a function writing on a handed connection commits nothing and is not counted. It allows for
-  good the migrations run at start-up (`run_migrations` and `_enable_wal`, the journal mode set on
-  the database file itself), the queue's own records, the retry queue for log lines, `/bot pack`,
-  the image module's portrait register, and `backup_service._write_empty_database`, which writes the
-  scheduler's empty file and not the league's. The connection-state check refuses, outside the
-  database code, a SQL function added with `create_function`, an authoriser, an assignment to
-  `row_factory` or `isolation_level`, and a PRAGMA, ATTACH or temporary table (`lent-connections`);
-  the few functions that set up a connection of their own, opened with `sqlite3.connect` and never
-  lent, are named for good.
+  counted. A check that the code breaks today lists each breach, under the work that removes it; one
+  with no such list, as the job check, the dividing check and the check of cogs handling their own
+  errors, is absolute. The check of a save outside a queued change counts each function's
+  `.commit()` and `.executescript()` calls, and a function writing on a handed connection commits
+  nothing and is not counted. It allows for good the migrations run at start-up (`run_migrations`
+  and `_enable_wal`, the journal mode set on the database file itself), the queue's own records, the
+  retry queue for log lines, `/bot pack`, the image module's portrait register, and
+  `backup_service._write_empty_database`, which writes the scheduler's empty file and not the
+  league's. The connection-state check refuses, outside the database code, a SQL function added with
+  `create_function`, an authoriser, an assignment to `row_factory` or `isolation_level`, and a
+  PRAGMA, ATTACH or temporary table (`lent-connections`); the few functions that set up a connection
+  of their own, opened with `sqlite3.connect` and never lent, are named for good.
 
 - **`tests/core/test_schema_rules.py`** checks the schema the migrations build: its keys, its
   cascades and its defaults.
