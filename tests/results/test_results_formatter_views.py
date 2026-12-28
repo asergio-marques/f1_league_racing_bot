@@ -93,8 +93,8 @@ def test_a_team_on_no_points_is_still_listed():
 
 
 def test_the_leader_has_no_gap_drawn():
-    """XIV.3: a field where a value does not apply is left empty rather than given a
-    placeholder. The leader is not zero points behind themselves — there is no gap."""
+    """[IMG-TPL-025, RES-OUT-012]: a field where a value does not apply is left empty rather than
+    given a placeholder. The leader is not zero points behind themselves — there is no gap."""
     assert format_gap_to_leader(0, is_leader=True) == ""
 
 

@@ -372,7 +372,7 @@ async def test_a_refused_forecast_s_picture_line_reaches_the_log_once_when_it_is
     notice's block opens with the bot and the change ("drawing the Phase 1 forecast of round 3 in
     **Pro**"), then "Image render notices — round 3 in **Pro**, phase 1:", and the notice grouped
     beneath "Artwork not supplied by the league", naming its field, with no kind code and no
-    template name (issue #635; Constitution V)."""
+    template name (issue #635; [IMG-PST-022])."""
     from leaguebot.image.models.image_module import Problem, RenderNotice, RenderOutcome
 
     league = await _league(tmp_path)

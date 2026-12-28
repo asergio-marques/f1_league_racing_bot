@@ -521,8 +521,9 @@ async def test_a_drawn_lineup_s_notices_reach_the_log_once_in_its_posting_job(
     handed draws it as a PNG with two notices, Zara's flag and portrait each falling back. The
     lineup posts as a picture and the queue does not stop; the log channel holds the two notices
     once, together, in one line naming the lineup and Pro and carrying them grouped as the drawing
-    handed them back, never bulleted again, which the posting job carries among its own lines (Constitution XIV.4, "reported in one message"; the owner's decision on #288: code
-    inside a job never calls `post_log`)."""
+    handed them back, never bulleted again, which the posting job carries among its own lines
+    ([IMG-PST-021], "in one message"; the owner's decision on #288: code inside a job never calls
+    `post_log`)."""
     from tests.support.change_queue import queued_log_lines
     from tests.support.lineup_drawing import LineupDrawingStub
 

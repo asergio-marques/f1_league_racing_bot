@@ -10,7 +10,7 @@ builder hands `LineupPoster` (core's drawing protocol, #283) answers that the le
 lineup, it draws the division's picture, and core posts it through the standing-post handler and
 releases its file. Where the league does not draw it — and only then — the text embed below runs.
 Either way the lineup is posted before the message it replaces is deleted, and that deletion is a
-job of the change queue after it (#439; Constitution XIV, rule 8), so this method deletes nothing
+job of the change queue after it (#439; [ARC-PST-013]), so this method deletes nothing
 and saves nothing: it returns what it posted. The drawing here is a stand-in
 (`tests/support/lineup_drawing.py`); the image module's own is tested under `tests/image/`.
 

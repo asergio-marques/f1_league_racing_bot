@@ -1293,7 +1293,7 @@ async def test_a_verdict_picture_s_render_notices_reach_the_log_once_naming_the_
     round 3, and beneath it the notice grouped under its kind in plain words, naming its field;
     the job that posted the picture keeps its name and grouped notices, and Alex's reply ends in
     one "Image notices" section listing the picture under that name, linked to the log message,
-    its notice told once (issue #635; Constitution V)."""
+    its notice told once (issue #635; [IMG-PST-022])."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
 
     league = await review_league(tmp_path)

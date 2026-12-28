@@ -1305,8 +1305,8 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
     back), each grouped by kind as the drawing hands them back. Once the queue runs, both pictures
     are posted and the queue does not stop; the log channel holds each picture's notices once, in
     a line opening with Alex and `/season placements-review` and naming what was drawn (the calendar or the lineup, and Pro) and carrying them grouped as
-    they came, never bulleted again, which the job that drew and posted it carries among its own lines (Constitution XIV.4;
-    the owner's decision on #288: code inside a job never calls `post_log`).
+    they came, never bulleted again, which the job that drew and posted it carries among its own
+    lines ([IMG-PST-021]; the owner's decision on #288: code inside a job never calls `post_log`).
 
     Where the post is refused, review channel 700 refuses the first picture and every message
     after it, the text standing in for the picture too, so the queue stops at that picture's post;
@@ -1320,7 +1320,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
 
     In every case Alex's reply ends in one "Image notices" section listing each picture's grouped
     notices under the picture's name, "Pro calendar" and "Pro lineup", linked to the log channel's message
-    holding it (Constitution XIV.4; [IMG-PST-025]). Where both pictures were posted,
+    holding it [IMG-PST-025]. Where both pictures were posted,
     the reply opens "✅ Placements review posted." and the section follows after a blank line;
     where the lineup was not drawn,
     the fault block comes first and the section after it."""
@@ -1415,7 +1415,7 @@ async def test_a_review_picture_s_repeated_notice_is_counted_once_in_the_log_and
     one for each name drawn. Once the queue runs, the log channel holds one line naming Pro's
     lineup in which the twenty-five are one notice, counted (×25) and naming the font, under the
     heading "Font substituted"; and Alex's reply lists them under "Pro lineup" the same way, once,
-    never twenty-five times (Constitution XIV.4, "How they are reported"; issue #635)."""
+    never twenty-five times ([IMG-PST-020]; issue #635)."""
     from leaguebot.image.models.image_module import RenderNotice
     from leaguebot.image.services.render.image_drawing import ImageDrawing
     from tests.support.change_queue import queued_log_lines

@@ -649,8 +649,8 @@ async def test_classified_driver_ranks_above_dnf_at_same_position(db_path):
 # ---------------------------------------------------------------------------
 # Movement — the three derived columns
 #
-# Constitution XIV.7 as amended at v4.5.0 admits these as a derived presentation, on the
-# condition that the derivation lives here rather than in the image module. These tests
+# The derivation lives here rather than in the image module (`docs/design/image_module.md`, "Image
+# is asked only to draw"). These tests
 # pin the arithmetic and, above all, the two cases where the record is absent entirely.
 # ---------------------------------------------------------------------------
 

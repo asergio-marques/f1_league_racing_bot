@@ -1208,7 +1208,7 @@ async def test_the_approval_s_reply_names_a_calendar_s_notices_and_not_its_fallb
     it came, never bulleted again. The reply ends in one "Image notices" section listing Am's
     calendar and Am's lineup, each labelled as its log line names it, linked to the log channel's
     message holding its notice and listing it grouped, and not
-    Pro's fallback, which is its job's own line (Constitution XIV.4; [IMG-PST-025]).
+    Pro's fallback, which is its job's own line [IMG-PST-025].
     No line of the approval's own in the log channel names a notice or the fallback: the
     drawing reports its notices itself (`tests/image/test_image_drawing_calendar.py`), and the job
     its fallback."""

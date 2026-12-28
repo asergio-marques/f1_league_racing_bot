@@ -381,7 +381,7 @@ async def test_a_text_calendar_too_long_for_one_message_is_posted_as_several_and
 #: What the drawing of every calendar meets in the tests below.
 PROBLEM = "the template has no rows"
 #: The `post_calendar` job's own line where its calendar fell back to text, after the member and
-#: the change it ran for (Constitution XIV.4: recorded alongside the source's own entry): the
+#: the change it ran for [COR-CAL-018]: the
 #: division, the problem, and what puts it right (the owner's decision on #283).
 POSTED_AS_TEXT = (
     " | Calendar posted as text\n"
@@ -482,7 +482,7 @@ async def test_a_calendar_fallen_back_to_text_is_recorded_by_every_change_that_p
     """Each change that posts a calendar, where the drawing fails and the text stands in: the log
     channel names the problem once for each calendar, in the `post_calendar` job's own line,
     opening with the member and the change it ran for as every line does, and in no line of the
-    change's own (Constitution XIV.4, the data model's render problems). No line
+    change's own [IMG-PST-021]. No line
     names a calendar as not notified, and the member's reply names neither the problem nor a
     calendar posted as text: no "Not notified" for a cancellation, and no "Image notices"
     section, where the fallback was all it would have held. Where the season is
@@ -615,10 +615,10 @@ async def test_a_drawn_calendar_s_notices_reach_the_log_once_in_its_posting_job(
     season 3 is cancelled, and Pro's calendar is posted again as a picture. The queue does not
     stop; the log channel holds the notice once, in one line opening with the admin and the
     command, naming the calendar, season 3 and Pro and carrying the notice grouped as the drawing
-    handed it back, never bulleted again, which the posting job carries among its own lines (Constitution XIV.4; the owner's
-    decision on #288: code inside a job never calls `post_log`). The admin's reply ends in one
-    "Image notices" section listing the grouped notice under `calendar — Season 3 Pro`, linked to that
-    message [IMG-PST-025]."""
+    handed it back, never bulleted again, which the posting job carries among its own lines
+    ([IMG-PST-021]; the owner's decision on #288: code inside a job never calls `post_log`). The
+    admin's reply ends in one "Image notices" section listing the grouped notice under `calendar —
+    Season 3 Pro`, linked to that message [IMG-PST-025]."""
     from tests.support.change_queue import queued_log_lines
 
     league = await ongoing_league(tmp_path, images=True)

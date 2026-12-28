@@ -8,7 +8,7 @@ channel and an image fault each refuse it, and nothing is confirmed. The placeme
 season's return to Ongoing are saved in one save; each new driver's roles and each division's
 lineup follow as jobs of their own, each stopping the queue when Discord refuses. Where the
 outcome can no longer reach the manager, the review's channel is told. One log line and one audit
-entry record it (core specification [COR-QUE-030, COR-CNF-046, COR-CNF-052]; constitution V).
+entry record it (core specification [COR-QUE-030, COR-CNF-046, COR-CNF-052]).
 
 The league is `placing_league`'s: season 3 ongoing, placements; Liam committed at Echo in Pro;
 Marco beside him and Conor at Golf in Am placed mid-season and not yet committed. Admin (77)

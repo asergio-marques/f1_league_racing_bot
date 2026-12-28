@@ -217,7 +217,7 @@ async def test_the_driver_role_survives_disabling_signup_and_is_still_revoked(db
 
 
 async def test_every_reset_goes_through_the_transition_table(db_path, monkeypatch):
-    """Constitution VIII: no code path sets a driver's state directly."""
+    """[COR-DRV-020]: no code path sets a driver's state directly."""
     import leaguebot.core.services.drivers.driver_service as driver_service
 
     seen = []

@@ -43,7 +43,7 @@ async def db_path(tmp_path):
 async def test_attendance_switches_off_on_a_handed_connection(db_path):
     """Its flag down, its settings row and every division's check-in and attendance channels
     kept, and only each division's attendance-sheet message id cleared (a message id is not
-    configuration, Principle X rule 6), all on the caller's connection and saved only when the
+    configuration), all on the caller's connection and saved only when the
     caller commits; it says whether attendance was on and, where it was, gives back the
     withdrawal of the check-in calls still standing as a follow-on to ask, the one attendance's own
     switch-off asks; where attendance was already off it gives back none."""

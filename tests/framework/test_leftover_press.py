@@ -8,7 +8,7 @@ comes privately and the message keeps its buttons, since others on it may still 
 recorded in the log channel, naming the control. A press from another server, or while no server
 is claimed, gets the refusal `LeagueView` gives it.
 
-Constitution, as decided in #750: no restart leaves an unanswerable button, and a press on a
+[COR-PAN-027], as decided in #750: no restart leaves an unanswerable button, and a press on a
 withdrawn button is refused with a reply and recorded.
 
 Every test here is `async def`: several construct a `discord.ui.View`, and the fallback runs in
@@ -153,9 +153,9 @@ async def test_a_leftover_press_on_a_public_message_is_refused_privately_and_kee
 async def test_a_leftover_press_the_league_would_not_admit_gets_that_refusal(
     guild_id, league, refusal
 ):
-    """Constitution I: a press from a server not the league's, or one while no server is
-    claimed, is refused as `LeagueView` refuses it, privately, and the panel is left as it is.
-    Neither reaches the log channel."""
+    """[COR-SRV-022, COR-SRV-024, COR-PAN-030]: a press from a server not the league's, or one while
+    no server is claimed, is refused as `LeagueView` refuses it, privately, and the panel is left as
+    it is. Neither reaches the log channel."""
     from leaguebot.framework.utils.leftover_press import answer_leftover_press
 
     bot = _bot(league)

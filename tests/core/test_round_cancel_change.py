@@ -1677,7 +1677,7 @@ async def test_a_retried_calendar_is_posted_as_text(tmp_path, monkeypatch):
     assert league.channel(PRO_CH.calendar).files[-1] is None
     assert drawing.drawn == ["Pro"], "the retry reached for the picture"
     assert not any("posted as text" in line for line in _log_lines(league)), (
-        "a retry posted as text is no fallback (Constitution XIV, rule 8)"
+        "a retry posted as text is no fallback [COR-CAL-022, ARC-PST-013]"
     )
 
 

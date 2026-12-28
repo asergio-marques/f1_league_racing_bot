@@ -817,7 +817,7 @@ async def test_enabling_attendance_is_audited(tmp_path):
 
 
 async def test_re_enabling_attendance_keeps_the_league_s_settings(tmp_path):
-    """Principle X rule 6: a disabled module keeps its configuration, and re-enabling it restores
+    """[COR-MOD-012]: a disabled module keeps its configuration, and re-enabling it restores
     it as it stood. A league that set its own windows, penalties and thresholds finds them all
     after turning the module off and on again, through the commands themselves."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService

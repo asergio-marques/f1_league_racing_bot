@@ -255,7 +255,7 @@ async def test_a_round_whose_every_session_is_cancelled_ends_cancelled_with_its_
     """Round 3 awaits its results, its qualifying entered as cancelled; the admin types CANCELLED
     for the race. When the queue runs, round 3 is CANCELLED and marked as not held, and one
     `round.status` audit records the admin moving it from AWAITING_RESULTS to CANCELLED
-    (core specification [COR-RND-019]; constitution V). Rounds 1, 2 and 4 keep their statuses."""
+    (core specification [COR-RND-019]). Rounds 1, 2 and 4 keep their statuses."""
     league = await _league(tmp_path)
     before = await league.rows(
         "SELECT id, status FROM rounds WHERE division_id = ? AND id != ? ORDER BY id", PRO, ROUND_3

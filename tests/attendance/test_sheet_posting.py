@@ -599,7 +599,7 @@ async def test_a_sheet_s_render_notices_reach_the_log_once_naming_the_round(tmp_
     and the command, then a heading naming season 3, Pro and round 1, and the notice grouped
     beneath under its kind in plain words, naming its field; the sheet's job keeps the sheet's
     name and grouped notices, and the sync's reply ends in one "Image notices" section listing the
-    sheet with a link to that log message, and the notice beneath (issue #635; Constitution V;
+    sheet with a link to that log message, and the notice beneath (issue #635; [IMG-PST-022];
     owner decision 2026-11-24)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
     from leaguebot.image.services.aspects.image_attendance_post import (
@@ -706,7 +706,7 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
     placements-review` |" or "| `/season complete` |"), then "Image render notices — <sheet>:", and
     beneath it the notice grouped under "Font substituted", naming its field. Each division's job
     keeps its sheet's name and its grouped notices on its result, Pro's across the stop, for the
-    approval's or the completion's reply to list (issue #635; Constitution V; [IMG-PST-025],
+    approval's or the completion's reply to list (issue #635; [IMG-PST-022]; [IMG-PST-025],
     #550)."""
     from leaguebot.image.models.image_module import RenderNotice
     from leaguebot.image.services.aspects import image_attendance_post

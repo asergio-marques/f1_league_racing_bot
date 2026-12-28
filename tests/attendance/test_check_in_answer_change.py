@@ -11,7 +11,7 @@ carrying the moment it was made) and runs the queue.
 
 The press is acknowledged privately as under way and the acknowledgement updated with its
 outcome (decision 8 of the slice). The answer is judged against the locks at the moment it was
-pressed, not when its turn comes (Q10; Constitution XIII). A burst of answers to one call makes
+pressed, not when its turn comes [ATT-ANS-013]. A burst of answers to one call makes
 one redraw; a refused redraw stops the queue with the answer saved (Q4); a call gone completes
 its redraw.
 

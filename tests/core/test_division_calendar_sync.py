@@ -8,8 +8,8 @@ the text otherwise.
 **It is gated on no module.** The calendar is a core output, and a league that runs no optional
 module at all still has one.
 
-**It is a commanded posting, so a render fault refuses** (Constitution XIV.7). The person at the
-keyboard is the one able to fix the template, so they are told what is wrong and nothing is
+**It is a commanded posting, so a render fault refuses** [COR-CAL-017, IMG-PST-008]. The person at
+the keyboard is the one able to fix the template, so they are told what is wrong and nothing is
 posted — and the refusal says that the previous calendar still stands, because a manager who
 has just been refused will otherwise assume the channel is now empty.
 
@@ -209,7 +209,8 @@ def _outcome(interaction) -> str:
 
 
 async def test_it_is_a_commanded_posting(tmp_path):
-    """So a render fault refuses rather than quietly substituting text (XIV.7)."""
+    """So a render fault refuses rather than quietly substituting text [COR-CAL-017,
+    IMG-PST-008]."""
     cog = await _make_cog()
 
     post = await _sync(cog, _interaction())
@@ -251,7 +252,7 @@ async def test_render_notices_are_shown_in_the_reply_and_not_repeated_in_the_clo
 ):
     """A calendar synced, drawn with a notice. The reply lists the notice under "Image notices",
     grouped as the drawing handed it back and never bulleted again, labelled as the log line names
-    the picture, with a link to the log channel's message holding it (Constitution XIV.4; [IMG-PST-025]);
+    the picture, with a link to the log channel's message holding it [IMG-PST-025];
     a log channel that refuses the line costs the link alone. Where the render also finds a fault
     it cannot draw past (the template has no rows), nothing is posted and the reply says so with
     the problem, then lists the notice all the same, linked, for the log holds it. The command's line in the log channel, its success or its

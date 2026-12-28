@@ -4,8 +4,8 @@ The picture is added to the call's message and takes the place of nothing in it 
 drawn once, as the call is posted, and a drawing that fails never keeps back the call, nor the
 attendance rows it opens [IMG-PST-011].
 
-**The call-graph test in this file is the strongest guard the module has on XIV.17.** The rule
-says plainly that nothing can detect a stale static graphic: a picture drawn once, riding a
+**The call-graph test in this file is the strongest guard the module has on [IMG-PST-004].** The
+rule says plainly that nothing can detect a stale static graphic: a picture drawn once, riding a
 message edited in place, simply goes quietly wrong and reports nothing. What *can* be asserted
 is that no code path reachable from a button press can redraw it — so a future session adding a
 redraw must add an import to a module that has none, which review will see.
@@ -137,7 +137,7 @@ async def test_a_call_whose_switch_nobody_signed_up_for_raises():
         )
 
 
-# ── The static call graph (XIV.17) ────────────────────────────────────────
+# ── The static call graph [IMG-PST-004] ───────────────────────────────────
 
 
 def _imports_of(function_name: str) -> set[str]:
@@ -168,7 +168,7 @@ def _imports_of(function_name: str) -> set[str]:
 
 @pytest.mark.parametrize("function_name", _EDIT_IN_PLACE)
 def test_no_path_that_edits_the_embed_can_reach_the_image_module(function_name):
-    """The heart of XIV.17: nothing that edits the embed may redraw the picture."""
+    """The heart of [IMG-PST-004]: nothing that edits the embed may redraw the picture."""
     if not hasattr(rsvp_service, function_name):
         pytest.skip(f"{function_name} is not defined in rsvp_service")
 
@@ -176,7 +176,7 @@ def test_no_path_that_edits_the_embed_can_reach_the_image_module(function_name):
     for image_module in _IMAGE_MODULES:
         assert not any(image_module in name for name in imported), (
             f"{function_name} imports {image_module}: a static graphic must never be "
-            f"redrawn while its call stands (XIV.17)"
+            f"redrawn while its call stands [IMG-PST-004]"
         )
 
 
@@ -373,7 +373,7 @@ async def _run_the_deadline(league: SeasonLeague) -> None:
 
 
 async def test_the_deadline_s_jobs_never_redraw_the_graphic(tmp_path, monkeypatch):
-    """XIV.17: the deadline locks the call by editing it in place. Its jobs draw nothing, and
+    """The deadline locks the call by editing it in place. Its jobs draw nothing, and
     the edit that takes the buttons off carries no picture of its own, so the graphic the call
     was posted with rides through untouched."""
     league, drawing = await _deadline_league(tmp_path, monkeypatch)
