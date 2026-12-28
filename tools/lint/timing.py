@@ -63,7 +63,7 @@ def nothing_reaches_past_the_scheduler_service() -> list[str]:
 SCHEDULER_NAMES_NONE_OF = frozenset({
     "round", "rounds", "season", "seasons", "division", "divisions", "session", "sessions", "track",
     "driver", "drivers", "mystery", "forecast", "cleanup", "rsvp", "wizard", "portrait", "portraits",
-    "amendment", "submission", "review", "standings",
+    "amend", "amendment", "correction", "submission", "review", "standings",
 })
 
 
