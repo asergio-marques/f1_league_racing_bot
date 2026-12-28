@@ -103,8 +103,7 @@ code to it.
 | Table | Written by | What it writes |
 |---|---|---|
 | `server_configs` | `league_store` | the claim on the server, made and released; each of core's settings; the hub message's id; test mode switched on, and off, by the toggle and as a season ends; the roles and the hub's ids cleared by a pack |
-| `seasons` | `season_service`, `season_service.SeasonService` | a season opened, made active, ended and deleted |
-| | `season_lifecycle_service` (`_move_on`) | its stage moved on, with the status that goes with it |
+| `seasons` | `season_store` | a season opened, made active, moved to another stage with the status that goes with it, ended and deleted |
 | `divisions` | `season_service`, `season_service.SeasonService` | a division added, its status, and a division deleted, on its own or with its season |
 | | `division_settings` | its lineup and calendar channels |
 | | `lineup_posting` | the lineup's message and the channel it was posted in |
@@ -137,9 +136,7 @@ code to it.
 | | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's placements |
 | | `season_service.SeasonService` | deleted with the division or season |
 | `driver_division_memberships` | `driver_service` (`_merge`) | a merged driver's memberships handed to the one kept; every other row is the triggers' |
-| `season_review_prompts` | `season_review_changes` | a review's question recorded as it is posted, and dropped as it is taken down |
-| | `season_service.SeasonService` | deleted with the season |
-| | `pack_service` | every row deleted by a pack |
+| `season_review_prompts` | `season_store` | a review's question recorded as it is posted, and dropped as it is taken down; deleted with the season; every row deleted by a pack |
 | `round_lineups` | `team_service` | a round's lineup recorded, a driver marked as kept in it, and one restored to it |
 | | `driver_service` (`_merge`) | a merged driver's rows handed to the one kept |
 

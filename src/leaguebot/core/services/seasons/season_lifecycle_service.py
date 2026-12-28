@@ -45,6 +45,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
+from leaguebot.core.stores import season_store
 from leaguebot.core.services.seasons.season_service import commit_placements_on
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -159,11 +160,7 @@ async def _move_on(
         raise InvalidStageTransition(
             f"season {season_id} cannot move from {current.value} to {target.value}"
         )
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ?, stage = ? WHERE id = ? AND stage = ?",
-        (status_of_stage(target).value, target.value, season_id, current.value),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.move_stage(db, season_id, target, only_from=(current,)):
         raise InvalidStageTransition(
             f"season {season_id} left {current.value} before it could move to {target.value}"
         )

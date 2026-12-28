@@ -75,7 +75,7 @@ from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
-from leaguebot.core.stores import league_store
+from leaguebot.core.stores import league_store, season_store
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 
@@ -280,7 +280,7 @@ async def pack(
             team_roles = (await db.execute("DELETE FROM team_role_configs")).rowcount
             queued = await clear_pending_on(db)
             await clear_open_confirmations_on(db)
-            await db.execute("DELETE FROM season_review_prompts")
+            await season_store.clear_questions(db)
             # No change is open (refused above, the panel's own note dropped), so the queue holds only
             # history, which stays.
 

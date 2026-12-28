@@ -81,6 +81,7 @@ import aiosqlite
 import discord
 
 from leaguebot.core.models.fault_source import FaultSource
+from leaguebot.core.stores import season_store
 from leaguebot.core.services.modules.image_drawing import picture_remedy
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.db.database import get_connection
@@ -367,9 +368,7 @@ def season_review_take_down_change() -> ChangeType:
 
     async def forget(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.step_payload
-        await db.execute(
-            "DELETE FROM season_review_prompts WHERE message_id = ?", (int(payload["question_id"]),)
-        )
+        await season_store.forget_question(db, int(payload["question_id"]))
         # Its button is spent with the row. A save that then failed to commit would leave the row
         # with no mark, but the queue stops there and a Retry carries the job on.
         mark_press(int(payload["question_id"]), None)
@@ -710,17 +709,13 @@ def season_review_post_change(
         if "new" not in (result.result or {}):
             return
         *earlier, question_id = _ids(result.result["new"])
-        await db.execute(
-            "INSERT INTO season_review_prompts "
-            "(message_id, season_id, channel_id, reviewer_id, review, report_message_ids, "
-            "posted_at, evidence, verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                question_id, int(ctx.payload["season_id"]),
-                int(ctx.payload["channel_id"]), int(ctx.payload["reviewer_id"]),
-                str(ctx.payload["review"]), json.dumps([*_posted_ids(ctx), *earlier]),
-                result.result["posted_at"], json.dumps(ctx.payload.get("evidence")),
-                VERBS.get(str(ctx.payload.get("view", "approve")), "confirmed"),
-            ),
+        await season_store.record_question(
+            db, message_id=question_id, season_id=int(ctx.payload["season_id"]),
+            channel_id=int(ctx.payload["channel_id"]), reviewer_id=int(ctx.payload["reviewer_id"]),
+            review=str(ctx.payload["review"]),
+            report_message_ids=[*_posted_ids(ctx), *earlier],
+            posted_at=result.result["posted_at"], evidence=ctx.payload.get("evidence"),
+            verb=VERBS.get(str(ctx.payload.get("view", "approve")), "confirmed"),
         )
 
     async def arm_expiry(ctx: StepContext) -> StepResult:

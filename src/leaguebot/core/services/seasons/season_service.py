@@ -36,6 +36,7 @@ from leaguebot.core.models.season import (
     status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
+from leaguebot.core.stores import season_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -227,18 +228,11 @@ class SeasonService:
         return it: numbered one above the highest the league has committed, read on *db* itself,
         so that the number and the row are one save's. Commits nothing."""
         season_number = await self.previous_season_number_on(db) + 1
-        cursor = await db.execute(
-            "INSERT INTO seasons (start_date, status, season_number, game_edition, stage) "
-            "VALUES (?, 'SETUP', ?, ?, ?)",
-            (
-                start_date.isoformat(),
-                season_number,
-                game_edition,
-                SeasonStage.CONFIGURATION.value,
-            ),
+        season_id = await season_store.insert_season(
+            db, start_date=start_date, season_number=season_number, game_edition=game_edition
         )
         return Season(
-            id=inserted_id(cursor),
+            id=season_id,
             start_date=start_date,
             status=SeasonStatus.SETUP,
             season_number=season_number,
@@ -479,9 +473,9 @@ class SeasonService:
             await db.execute(f"DELETE FROM team_instances WHERE division_id IN ({ph})", division_ids)
             await db.execute(f"DELETE FROM rounds WHERE division_id IN ({ph})", division_ids)
 
-        await db.execute("DELETE FROM season_review_prompts WHERE season_id = ?", (season_id,))
+        await season_store.delete_season_questions(db, season_id)
         await db.execute("DELETE FROM divisions WHERE season_id = ?", (season_id,))
-        await db.execute("DELETE FROM seasons WHERE id = ?", (season_id,))
+        await season_store.delete_season(db, season_id)
 
     # ------------------------------------------------------------------
     # Division
@@ -885,11 +879,7 @@ async def transition_to_active_on(db: aiosqlite.Connection, season_id: int) -> b
     division is left alone: a division called off during setup does not start racing because the
     season did.
     """
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ? WHERE id = ? AND status = 'SETUP' AND stage = 'PLACEMENTS'",
-        (SeasonStatus.ACTIVE.value, season_id),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.activate(db, season_id):
         return False
     await db.execute(
         "UPDATE divisions SET status = 'ACTIVE' WHERE season_id = ? AND status = 'SETUP'",
@@ -1822,13 +1812,9 @@ async def _end_season_on(
     rather than give a result a caller may ignore, so that the save holding the season's history
     and driver pass is undone whole and never stands without the season's end.
     """
-    stages = sorted(stage.value for stage in stages_leading_to(target))
-    cursor = await db.execute(
-        "UPDATE seasons SET status = ?, stage = ? "
-        f"WHERE id = ? AND stage IN ({','.join('?' for _ in stages)})",
-        (status_of_stage(target).value, target.value, season_id, *stages),
-    )
-    if cursor.rowcount == 0:
+    if not await season_store.move_stage(
+        db, season_id, target, only_from=stages_leading_to(target)
+    ):
         raise InvalidStageTransition(
             f"season {season_id} does not stand where it can move to {target.value}"
         )
