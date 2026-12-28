@@ -9,8 +9,8 @@ safeguard for the mistake, not the mechanism a league relies on.
 
 **The server is checked here, once, and nowhere after.** Every slash command passes through
 `LeagueCommandTree.interaction_check` before its body runs, and every event listener asks
-`is_foreign_guild` before it reads anything; `tests/repository/test_one_league_server.py` holds each
-new listener to it. Past that point nothing in the bot scopes by
+`is_foreign_guild` before it reads anything; the linter holds each new listener to it
+(`tools/lint/interactions.py`). Past that point nothing in the bot scopes by
 server: the tables carry no `server_id`, the services take none, and a query reads the
 league's data because the database holds no other. A per-query scope that could never fail
 would only suggest to a reader that it might.
@@ -19,8 +19,8 @@ would only suggest to a reader that it might.
 view and modal in the bot derives from. The tree does not see them, and "the bot only posts in
 the league's channels" is not enough: the persistent views answer their custom ids on any
 message, so once a league has moved to another server, every button left on the old one would
-otherwise still act on the league's data. `tests/repository/test_one_league_server.py` holds that no
-view or modal derives from discord.py's own classes directly.
+otherwise still act on the league's data. The linter holds that no view or modal derives from
+discord.py's own classes directly (`tools/lint/interactions.py`).
 
 **A press no view answers is admitted here too**, by `leaguebot.framework.utils.leftover_press`,
 which answers a button or menu a restart or a stopped view left behind, with the same refusals for

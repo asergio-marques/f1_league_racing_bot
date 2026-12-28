@@ -20,7 +20,7 @@ raises.
 What it holds are the rules for a log line: a mention in it names without notifying, a record
 longer than one message is split, both are sent with mentions switched off, and a line that
 fails to post is queued for retry where the caller asks. The log channel is written nowhere
-else, which `tests/repository/test_architecture_rules.py` checks.
+else, which the linter checks (`log-channel`, `tools/lint/posting.py`).
 """
 
 from __future__ import annotations

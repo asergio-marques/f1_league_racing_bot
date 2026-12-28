@@ -3,7 +3,7 @@ off [ARC-MOD-002].
 
 `NEEDS` names modules by their folder under `src/leaguebot/` ("image", not "images"), the same
 names `.importlinter`'s contracts use, so this table and the import rules cannot drift apart
-(`tests/repository/test_import_contracts.py::test_every_module_is_under_the_rules_between_modules`).
+(the linter's `contracts-between-modules`, `tools/lint/layout.py`).
 A name not in `NEEDS` answers "nothing" rather than raising: `/module` offers "images" where the
 table holds "image", and the two are not the same string.
 
