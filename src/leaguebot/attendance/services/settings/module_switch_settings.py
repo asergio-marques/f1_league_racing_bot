@@ -12,7 +12,7 @@ anywhere in the save leaves none of it: never the module on with nothing configu
 part-made configuration a later enable would build on. A league's first switch-on creates the
 row with the packaged values, the schema's column defaults; every later one finds the row the
 switch-off kept and raises only the flag, so the league's timings, penalties and thresholds come
-back as they were (Principle X.6), pinned by
+back as they were [COR-MOD-012, ATT-MOD-027], pinned by
 `tests/core/test_module_enable_disable.py::test_re_enabling_attendance_keeps_the_league_s_settings`.
 
 **The switch-on checks the channels attendance kept while it was off, before its save**
@@ -25,7 +25,7 @@ fault, nothing saved.
 
 **The switch-off is one save: `AttendanceService.switch_off_on` and the audit entry.** That
 method lowers the flag and keeps the settings row and every division's check-in and attendance
-channels, so the module comes back as it was left (Principle X.6); it clears only each
+channels, so the module comes back as it was left [COR-MOD-012]; it clears only each
 division's attendance-sheet message id, which is not configuration. It runs on the connection
 the save is handed, which is why `attendance_division_config` stays among the table's declared
 `writes`. The

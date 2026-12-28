@@ -19,7 +19,7 @@ runs. Either leaves both sheets standing on a stop, and the old one is deleted a
 not register again under the same name. **Neither job asks an aspect gate**: each is due while
 attendance is on, and posts the picture where the image module and the attendance switch say so and
 the text otherwise, as every sheet does, so that the picture's switch decides how the post is
-dressed, never whether it happens (Constitution XIV, rule 8). A division with no attendance channel
+dressed, never whether it happens [IMG-PST-001, IMG-MOD-009]. A division with no attendance channel
 stops the queue, naming the command that sets one, as every sheet job does.
 
 **What a discard is named by** is read by core without naming attendance. Each job carries

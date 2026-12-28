@@ -80,7 +80,7 @@ async def handle_rsvp_button(interaction: discord.Interaction, custom_id: str) -
     the acknowledgement updated with what became of it; a press the round or the driver's place
     bars is refused as it is asked, and again if it is barred as it comes to run. A press the
     locks bar is acknowledged like any other and refused when its save runs, which keeps it as
-    refused. The answer is judged at the moment the button was pressed (Constitution XIII).
+    refused. The answer is judged at the moment the button was pressed [ATT-ANS-013].
 
     It carries its own module gate. The cog's slash commands get theirs from
     ``_module_gate``, but this is a module-level handler reached straight from a

@@ -2,7 +2,7 @@
 
 A sheet is posted by the `post_sheet` job, which `/attendance sync` plans among the jobs of its
 own change. A sheet Discord refuses stops the queue at the `post_sheet` job, to be tried again as
-text (Constitution XIV, rule 8) or discarded. A division with no attendance channel set stops it
+text [ATT-SHT-056, ARC-PST-013] or discarded. A division with no attendance channel set stops it
 too, naming the command that sets one.
 
 **The opening and final sheets, posted when a season is approved and when it completes

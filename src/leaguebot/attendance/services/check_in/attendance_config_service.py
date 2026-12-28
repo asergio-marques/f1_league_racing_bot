@@ -86,11 +86,11 @@ def derive_checkin_deadline(
     rsvp-deadline``; a configuration of ``0`` places it at the round's own start.
 
     **Why this lives here and not in the image utility.** The check-in graphic draws this
-    value and the embed does not, which makes it a *derived presentation* under Constitution
-    XIV.7 — arithmetic over figures the bot already holds, deciding nothing. The clause admits
-    it on the condition that the derivation is written in the service owning the figures, so
-    the textual path can adopt the column later without a second implementation. A graphic
-    that subtracted its own hours would be that second implementation.
+    value and the embed does not, which makes it arithmetic over figures the bot already holds,
+    deciding nothing. Such a derivation is written in the service owning the figures
+    (`docs/design/image_module.md`, "Image is asked only to draw"), so the textual path can adopt
+    the column later without a second implementation. A graphic that subtracted its own hours would
+    be that second implementation.
 
     It is a measurement and not a decision: the module already *enforces* this deadline when
     it schedules the deadline job, and the graphic reads the result of that rule rather than
@@ -265,9 +265,9 @@ class AttendanceService:
         its own in a step, naming its own command, and drops this one.
 
         The flag goes down; the settings row, with its timings, penalties and thresholds, and
-        every division's check-in and attendance channels are kept for the switch-on (Principle
-        X.6). Only each division's attendance-sheet message id is cleared: it names a message
-        the module posted, which is not configuration (Principle X rule 6), so a sheet is
+        every division's check-in and attendance channels are kept for the switch-on
+        [COR-MOD-012, ATT-MOD-027]. Only each division's attendance-sheet message id is cleared: it
+        names a message the module posted, which is not configuration, so a sheet is
         posted afresh once the module is back rather than replacing one from before. It writes on the
         caller's connection so that a change which turns attendance off along with something
         else saves both in one go: the plain `/module disable attendance` and the cascade from
@@ -483,11 +483,11 @@ class AttendanceService:
         """Decide one press of a check-in button and, where it stands, write it, on *db*.
 
         The answer the driver holds is read, the lock rules (`rsvp_lock`) applied against *now*,
-        the moment the button was pressed and not the moment the answer's turn comes (Constitution
-        XIII), and the new answer written, all on the caller's connection and commit: the answer's
-        job runs this in its save, one change at a time, so a second press waits for the first and
-        decides on the answer the first left (#482, F1). That is what keeps an accepted reserve
-        locked at the deadline whatever presses follow (F2).
+        the moment the button was pressed and not the moment the answer's turn comes
+        [ATT-ANS-013], and the new answer written, all on the caller's connection and commit: the
+        answer's job runs this in its save, one change at a time, so a second press waits for the
+        first and decides on the answer the first left (#482, F1). That is what keeps an accepted
+        reserve locked at the deadline whatever presses follow (F2).
 
         Past the locks, an answer equal to *status* is ``UNCHANGED`` and the answer is not
         written, so a reserve's ``accepted_at`` stays as it was. Otherwise it is written, with
