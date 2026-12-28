@@ -1,7 +1,7 @@
 """Injecting a tier's palette at render time.
 
-**Where the injection happens** is pinned here, and fails silently if it breaks. Before the spec builder, not after. Builders read the
-template's computed style — `_highlight_paints` pulls the standings highlight ink straight
+**The palette is applied before the spec builder, not after.** That is pinned here, as it would
+fail silently. Builders read the template's computed style — `_highlight_paints` pulls the standings highlight ink straight
 out of the stylesheet — so a palette applied afterwards would leave them reading the
 unpalette'd file, and a league could not drive that ink through a slot at all.
 """

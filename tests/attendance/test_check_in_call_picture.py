@@ -7,8 +7,8 @@ attendance rows it opens [IMG-PST-011].
 **The call-graph test in this file is the strongest guard the module has on [IMG-PST-004].** The
 rule says plainly that nothing can detect a stale static graphic: a picture drawn once, riding a
 message edited in place, simply goes quietly wrong and reports nothing. What *can* be asserted
-is that no code path reachable from a button press can redraw it — so a future session adding a
-redraw must add an import to a module that has none, which review will see.
+is that none of the functions that edit the embed in place can redraw it — so a future session
+adding a redraw must add an import to a function that has none, which review will see.
 
 The one redraw the rule allows (#829, slice 2) is a restyle: a change of the pictures' time zone,
 clock format or date format swaps the picture of each standing call that carries one, on the same

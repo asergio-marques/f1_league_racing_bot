@@ -148,8 +148,9 @@ async def test_switching_off_is_never_refused(tmp_path):
 # ── Every reply after the defer lands on the followup ─────────────────────
 #
 # These drive each body down every path it can answer on — the refusals included, which are the
-# ones most easily left on the old response — and assert the answer arrived on the followup of a deferred interaction: a refusal at the ask as the
-# one follow-up, a change asked as the acknowledgement's follow-up, its update an edit of it.
+# ones most easily left on the old response — and assert the answer arrived on the followup of a
+# deferred interaction: a refusal at the ask as the one follow-up, a change asked as the
+# acknowledgement's follow-up, its update an edit of it.
 
 FASTEST_LAP = "images config fastest-lap-colour"
 PER_TIER = "images config per-tier-colour-toggle"

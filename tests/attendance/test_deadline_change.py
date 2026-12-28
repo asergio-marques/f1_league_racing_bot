@@ -264,8 +264,8 @@ async def test_the_timer_asks_for_the_deadline_and_the_queue_distributes_locks_a
     `distribute`, `lock_call`, `announce` — taking the buttons off the call (7001) and posting
     one announcement in Pro's check-in channel, recorded on the call with the deadline marked
     as run: with no mark and no message, the deadline has not run, so it runs. The queue's
-    clock is moved three minutes on, away from the host's, before the queue runs: the deadline is marked as run
-    at the queue's clock."""
+    clock is moved three minutes on, away from the host's, before the queue runs: the deadline is
+    marked as run at the queue's clock."""
     league = await _league(tmp_path)
 
     await _ask(league)
