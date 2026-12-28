@@ -715,7 +715,7 @@ whose handler, `amendment_writes.sweep_expired_amendments`, reads every amendmen
 the `now` it is handed and asks `results.amend.lapse` for each past it. **It is a sweep and not one
 timer per amendment** because an amendment is left abandoned by no event the bot sees, and it is an
 interval job rather than one that re-arms itself because a sweep that raised would then be the last
-(`schedule_amendment_sweep`'s docstring; `test_the_sweep_is_scheduled_as_a_standing_job`,
+(`schedule_amendment_sweep`'s docstring;
 `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback`). A lapse is not due while a
 stage of the amendment is in hand, stopped included, so the next run asks again.
 
@@ -1219,7 +1219,7 @@ Each is stated where it lives and pinned by the test named.
 | A posting's messages are the ids recorded; nothing that follows it is deleted | `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted` |
 | The opening re-judges the round as it comes up to run; nothing holds it back | `ask_round_start`, `submission_changes`' docstring | `test_a_round_whose_amendment_stopped_across_the_restart_moves_its_start_ahead_is_not_opened`, `test_the_late_job_and_the_catch_up_both_firing_open_the_round_once` |
 | Under test mode a start that passed before the bot came up is left to the advance | `ask_round_start` | `test_under_test_mode_a_missed_round_start_is_left_to_the_advance` |
-| The amendment sweep is a standing interval job, not a timer per amendment nor one that re-arms itself | `amendment_writes.schedule_amendment_sweep` | `test_the_sweep_is_scheduled_as_a_standing_job`, `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback` |
+| The amendment sweep is a standing interval job, not a timer per amendment nor one that re-arms itself | `amendment_writes.schedule_amendment_sweep` | `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback` |
 | Turning results off removes the sweep turning it on arms | `results_off_change`'s docstring | `test_turning_results_off_removes_the_amendment_sweep` |
 | Amendments are recovered before submissions, and missed starts after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps` |
 | A failed recovery stops none of the other rounds and is reported once | `recover_orphaned_submission_channels`, `RecoveryFailed` | `test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are` |
