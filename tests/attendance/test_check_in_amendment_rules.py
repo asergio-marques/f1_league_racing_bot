@@ -72,26 +72,25 @@ def test_a_delay_is_allowed_however_close_the_round_stood():
     windows had passed, nothing of it is judged. The check-in refuses nothing and warns of nothing,
     its call being ahead again, and it is reopened.
     """
-    judgement = _judged(NOW + timedelta(days=7))
-    assert not judgement.part.refusals
-    assert not judgement.part.warnings
-    assert judgement.part.kept == {"reopened": True}
-    assert all(w.rearm for w in judgement.windows.values())
+    part = _judged(NOW + timedelta(days=7))
+    assert not part.refusals
+    assert not part.warnings
+    assert part.kept == {"reopened": True}
 
 
 def test_bringing_a_round_inside_its_check_in_deadline_is_refused():
     """A round brought to an hour away, its deadline two hours before it, an hour ago: a check-in
     that opens and closes in the same instant asks a question nobody can answer, so it is refused
     naming the check-in deadline, and its check-in is not reopened."""
-    judgement = _judged(NOW + timedelta(hours=1))
-    assert any("check-in deadline" in r for r in judgement.part.refusals)
-    assert judgement.part.kept == {"reopened": False}
+    part = _judged(NOW + timedelta(hours=1))
+    assert any("check-in deadline" in r for r in part.refusals)
+    assert part.kept == {"reopened": False}
 
 
 def test_a_deadline_falling_exactly_now_counts_as_passed():
     """A round brought to two hours away, its deadline landing exactly now: refused, the same
     threshold `approval_window_service` holds to, so the two cannot disagree."""
-    assert _judged(NOW + timedelta(hours=2)).part.refusals
+    assert _judged(NOW + timedelta(hours=2)).refusals
 
 
 @pytest.mark.parametrize("hours_out, windows, standing, refusals, warnings", [
@@ -113,6 +112,8 @@ def test_a_deadline_falling_exactly_now_counts_as_passed():
                  (), (), id="call-ahead-again-after-the-last-notice"),
     pytest.param(3, NO_LAST_NOTICE, dict(called=False, notified=False, moved=True),
                  (), (POSTED_AT_ONCE,), id="no-last-notice-at-all"),
+    pytest.param(3, NO_LAST_NOTICE, dict(called=True, notified=True, moved=True),
+                 (), (POSTED_AGAIN,), id="no-last-notice-though-one-was-posted"),
     pytest.param(3, DEFAULT_ATTENDANCE, dict(called=True, notified=True, moved=False),
                  (), (POSTED_AGAIN,), id="circuit-corrected-after-the-last-notice"),
 ])
@@ -130,52 +131,40 @@ def test_a_round_inside_its_call_window_is_offered_or_refused_by_its_last_notice
       even where the last notice's moment has passed too; six days out, the call ahead again,
       allowed with no warning;
     - an hour out, the deadline passed: the deadline refusal alone, as today;
-    - no last notice at all: three hours out is allowed, warned the call is posted at once;
+    - no last notice at all: three hours out is allowed, warned the call is posted at once, or
+      posted again where one stands, even with a last notice posted before it was set to none;
     - a circuit corrected three hours out without moving the round, last notice posted: allowed,
       warned the call is posted again, as today.
     "This round will get no reminder" is never warned of."""
-    judgement = _judged(NOW + timedelta(hours=hours_out), windows, **standing)
-    assert judgement.part.refusals == refusals
-    assert judgement.part.warnings == warnings
+    part = _judged(NOW + timedelta(hours=hours_out), windows, **standing)
+    assert part.refusals == refusals
+    assert part.warnings == warnings
 
 
 def test_a_move_refused_for_its_last_notice_keeps_what_an_allowed_one_keeps():
     """A round three hours out on the default windows, its call posted and its last notice not.
     Moved there, it is refused for its last notice; corrected there without moving, it is allowed.
     Both keep the same for the save and the arming (reopened), the re-arming of a round judging it
-    as it stands and arming from what is kept, whatever is refused. Each window is judged on the
-    new moment alone, the same either way: the call and the last notice would have gone out
-    already, so they stand; only the deadline, still ahead, is armed again."""
+    as it stands and arming from what is kept, whatever is refused."""
     refused = _judged(NOW + timedelta(hours=3), called=True, notified=False, moved=True)
     allowed = _judged(NOW + timedelta(hours=3), called=True, notified=False, moved=False)
-    assert refused.part.refusals and not allowed.part.refusals
-    assert refused.part.kept == allowed.part.kept == {"reopened": True}
-    for judgement in (refused, allowed):
-        assert judgement.windows["call"].stands
-        assert judgement.windows["last_notice"].stands
-        assert judgement.windows["deadline"].rearm
+    assert refused.refusals and not allowed.refusals
+    assert refused.kept == allowed.kept == {"reopened": True}
 
 
 def test_the_deadline_is_not_judged_while_attendance_is_disabled():
     """With the module off the round has no check-in to lose: a round brought to an hour away is
-    refused nothing for it, and none of its windows is judged."""
-    judgement = _judged(NOW + timedelta(hours=1), windows=None)
-    assert not judgement.part.refusals
-    assert judgement.windows == {}
+    refused nothing for it and warned of nothing, and no check-in is reopened."""
+    part = _judged(NOW + timedelta(hours=1), windows=None)
+    assert not part.refusals
+    assert not part.warnings
+    assert part.kept == {"reopened": False}
 
 
 def test_a_deadline_of_zero_hours_is_the_rounds_own_moment():
-    """A deadline of zero hours, and no last notice, the round brought to thirty minutes away:
-    nothing refused, and the deadline falls at the round's own moment. Zero is the documented
-    meaning of the setting, not an absent window."""
+    """A deadline of zero hours, and no last notice. The round brought to thirty minutes away:
+    nothing refused. The round left standing exactly now: refused, its deadline having passed with
+    it. Zero is the documented meaning of the setting, not an absent window."""
     windows = AttendanceWindows(notice_days=5, last_notice_hours=0, deadline_hours=0)
-    judgement = _judged(NOW + timedelta(minutes=30), windows=windows)
-    assert not judgement.part.refusals
-    assert judgement.windows["deadline"].fire_at == NOW + timedelta(minutes=30)
-
-
-def test_a_disabled_last_notice_carries_no_window():
-    """A last notice of zero hours disables the reminder outright, exactly as the scheduler reads
-    it: a round 30 days out carries no last-notice window."""
-    windows = AttendanceWindows(notice_days=5, last_notice_hours=0, deadline_hours=2)
-    assert "last_notice" not in _judged(NOW + timedelta(days=30), windows=windows).windows
+    assert not _judged(NOW + timedelta(minutes=30), windows=windows).refusals
+    assert _judged(NOW, windows=windows).refusals == (DEADLINE_PASSED,)

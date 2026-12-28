@@ -126,7 +126,7 @@ def part_judged(
     ``attendance_windows``, for the jobs that follow (`windows_kept`). Pure."""
     part = judge_check_in(
         moment=moment, now=now, windows=attendance, called=called, notified=notified, moved=moved
-    ).part
+    )
     if attendance is None:
         return part
     return dataclasses.replace(
