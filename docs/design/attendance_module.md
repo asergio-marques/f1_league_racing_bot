@@ -614,7 +614,7 @@ moment.
 
 | Moment missed | Judged by | Judged |
 |---|---|---|
-| the call | `give_up` | at the moment the change runs, against the deadline |
+| the call | `give_up`, then `post_call` | as the change starts and again on every try of the post, against the deadline |
 | the last notice | `_notice_not_due`: asked before the late call it reminds of has posted, it waits behind the call and is judged again as it starts | at the ask and as the change starts, against the deadline |
 | the deadline | `_deadline_not_due` | as the change starts, against the call's mark that the deadline has run |
 | the clean-up | `_not_cleaned` | as the change starts, against the round's mark that the check-in is over |
@@ -624,6 +624,15 @@ a line in the host's log; a call past its deadline is given up instead, which cl
 check-in and tells the log channel (`give_up`). Pinned by
 `test_a_last_notice_reached_after_the_deadline_is_dropped` and
 `test_a_last_notice_with_no_call_standing_is_dropped`.
+
+**The post judges the deadline again on every try**, since a call Discord refuses can stand stopped
+on the queue until its deadline has passed. The judgement is in the job itself (`post`) and not in
+its `still_due`: the queue asks `still_due` again before it saves the job's record, so a deadline
+passing while the call was being sent would leave a call on Discord with no record of it. An
+amendment posts its call through the same job, so both are judged in one place. A call asked by
+`/test-mode advance` is judged by no clock on any try. Pinned by
+`test_a_stopped_call_tried_again_past_its_deadline_is_given_up` and
+`test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up`.
 
 **Test mode's rule** (the core specification [COR-TST-040]) is carried by judging lateness at the
 ask, where a timer fires (`left_to_advance`, `ctx.change_id is None`): a request accepted on time
