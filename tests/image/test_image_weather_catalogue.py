@@ -206,7 +206,7 @@ def test_the_floors_are_the_greatest_the_served_formats_demand():
 
 
 def test_the_sprint_slot_floor_is_three_not_two():
-    """The wip-spec said two; the Long Feature Race allows three (author, 2026-08-13)."""
+    """The specification said two; the Long Feature Race allows three (author, 2026-08-13)."""
     assert MAX_SLOTS[RoundFormat and SESSIONS_BY_FORMAT[RoundFormat.SPRINT][-1]] == 3
     assert catalogue_for("weather_p3_sprint_template").rows.nested.minimum == 3
     assert catalogue_for("weather_p3_template").rows.nested.minimum == 4

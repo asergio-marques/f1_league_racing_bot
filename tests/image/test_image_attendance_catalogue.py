@@ -37,10 +37,10 @@ def test_both_catalogues_are_registered_against_their_template_slot():
     assert catalogue_for(CALL) is RSVP_CATALOGUE
 
 
-# ── 2. The sheet's fields match the wip-spec, in both directions ──────────
+# ── 2. The sheet's fields match the specification, in both directions ─────
 
 
-def test_the_sheets_top_level_fields_are_exactly_the_wip_specs():
+def test_the_sheets_top_level_fields_are_exactly_the_specifications():
     assert ATTENDANCE_CATALOGUE.mandatory == {"division_name", "classification_label"}
     assert ATTENDANCE_CATALOGUE.optional == {
         "season_number",
@@ -62,7 +62,7 @@ def test_the_sheets_top_level_fields_are_exactly_the_wip_specs():
     }
 
 
-def test_the_sheets_row_fields_are_exactly_the_wip_specs():
+def test_the_sheets_row_fields_are_exactly_the_specifications():
     """The row's fields, which are mandatory and which artwork each draws. The team badge alone
     draws its folder's fallback for an absent datum: a driver holding no seat."""
     rows = ATTENDANCE_CATALOGUE.rows
@@ -102,7 +102,7 @@ def test_the_sheet_draws_no_position_on_any_row():
     assert "position" not in ATTENDANCE_CATALOGUE.rows.fields
 
 
-def test_the_sheet_carries_none_of_what_the_wip_spec_forbids_it():
+def test_the_sheet_carries_none_of_what_the_specification_forbids_it():
     """No RSVP status, no pardon, no date of a round, no result of a session."""
     every = (
         set(ATTENDANCE_CATALOGUE.mandatory)
@@ -148,10 +148,10 @@ def test_the_rows_are_not_optional_as_a_unit():
     assert ATTENDANCE_CATALOGUE.rows.optional_unit is False
 
 
-# ── 3. The call's fields match the wip-spec, in both directions ───────────
+# ── 3. The call's fields match the specification, in both directions ──────
 
 
-def test_the_calls_top_level_fields_are_exactly_the_wip_specs():
+def test_the_calls_top_level_fields_are_exactly_the_specifications():
     assert RSVP_CATALOGUE.mandatory == {
         "division_name",
         "round_number",

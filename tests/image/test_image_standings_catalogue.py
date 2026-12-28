@@ -169,7 +169,7 @@ def test_a_constructors_cell_is_addressed_on_row_round_and_car():
 
 
 def test_the_constructors_round_level_carries_no_field_of_its_own():
-    """The wip-spec gives it no `row_<x>_round_<z>_group`; the cars are what it holds."""
+    """The specification gives it no `row_<x>_round_<z>_group`; the cars are what it holds."""
     assert STANDINGS_CONSTRUCTORS_CATALOGUE.rows.nested.fields == frozenset()
 
 

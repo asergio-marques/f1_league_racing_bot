@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 def current_text_paths() -> list[pathlib.Path]:
     """Every current text file, sorted: the source, the README, the constitution, the how-to
-    guides, the wip-specs, the design files and the manual end-to-end specs."""
+    guides, the specifications, the design files and the manual end-to-end specs."""
     return sorted(
         [
             *(ROOT / "src").rglob("*.py"),
