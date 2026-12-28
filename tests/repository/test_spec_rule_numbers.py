@@ -82,6 +82,13 @@ def _unnumbered(text: str) -> list[str]:
 
 
 def _cited(text: str) -> Iterator[str]:
+    """The number of every rule *text* cites. The line kept in a withdrawn rule's place holds its
+    number and cites nothing."""
+    text = "\n".join(
+        line
+        for line in text.splitlines()
+        if not ((rule := RULE.match(line)) and WITHDRAWN.fullmatch(rule[2]))
+    )
     for brackets in BRACKETS.findall(text):
         section = ""
         for opening, number, leaning in IN_BRACKETS.findall(brackets):
@@ -148,6 +155,8 @@ def test_a_withdrawn_rule_keeps_its_number_and_may_not_be_cited():
 
     assert _numbers(text) == [f"{_SECTION}-001", f"{_SECTION}-002"]
     assert _rules_in_force(text) == {f"{_SECTION}-001"}
+    assert list(_cited(text)) == [f"{_SECTION}-001"]
+    assert list(_cited(f"as [{_SECTION}-002] had it")) == [f"{_SECTION}-002"]
 
 
 def test_a_line_without_a_number_is_seen():
