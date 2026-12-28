@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Collection, Sequence
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 import aiosqlite
