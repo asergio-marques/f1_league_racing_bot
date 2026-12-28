@@ -2,13 +2,21 @@
 and resumed together where the staging comes to nothing (#826).
 
 What the queue does while it stands still is pinned in `test_change_queue.py`, and the scheduler's
-hold in `test_scheduler_lifecycle.py`; here, only that the service drives both.
+hold in `test_scheduler_lifecycle.py`; here, that the service drives both, and that a command, a
+press or a form is refused meanwhile, with the reason, and recorded.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
+
+from leaguebot.__main__ import create_bot
+from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+
+LEAGUE = 5550
 
 #: The reason the bot is stood still with, as restore staging gives it.
 STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
@@ -65,3 +73,90 @@ async def test_restating_the_reason_keeps_the_bot_still_and_tells_the_queue():
     assert standstill.reason == STOOD
     assert [c[0] for c in calls.mock_calls][2:] == ["queue.restate"]
     queue.restate.assert_called_once_with(STOOD)
+
+
+# ── What a member is told while it stands still ───────────────────────────
+
+
+def _bot(league: int | None):
+    bot = create_bot()
+    bot.config_service = MagicMock()
+    bot.config_service.get_league_server_id = AsyncMock(return_value=league)
+    bot.league_settings = bot.config_service
+    return bot
+
+
+def _interaction(guild_id: int | None, *, kind=discord.InteractionType.application_command):
+    interaction = MagicMock()
+    interaction.guild_id = guild_id
+    interaction.type = kind
+    interaction.user.id = 7
+    interaction.response.send_message = AsyncMock()
+    return interaction
+
+
+def _standing_still(bot, reason=STOOD):
+    """*bot*, standing still with *reason*, its log channel recording what it is sent."""
+    bot.standstill = SimpleNamespace(active=True, reason=reason)
+    bot.output_router = MagicMock()
+    bot.output_router.post_log = AsyncMock()
+    return bot
+
+
+@pytest.mark.parametrize(
+    "reason", [PREPARING, STOOD], ids=["while a restore is prepared", "once it is staged"]
+)
+@pytest.mark.parametrize("entry", ["command", "press", "form", "leftover press"])
+async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded(
+    entry, reason,
+):
+    """The bot stands still, while staging waits for the change in hand or once a restore is
+    staged. A member in the league's server runs a command, presses a button, submits a form, or
+    presses a button no view answers any more: it does not proceed, the member alone is told the
+    reason the bot stands still with (the restore being prepared, or waiting), and one refusal
+    line naming them and giving that reason goes to the log channel."""
+    kind = {
+        "command": discord.InteractionType.application_command,
+        "form": discord.InteractionType.modal_submit,
+    }.get(entry, discord.InteractionType.component)
+    bot = _standing_still(_bot(LEAGUE), reason)
+    interaction = _interaction(LEAGUE, kind=kind)
+    interaction.client = bot
+    interaction.response.is_done = MagicMock(return_value=False)
+    interaction.user.display_name = "Admin"
+    interaction.data = {"custom_id": "old:button"}
+    interaction.message = None
+
+    if entry == "command":
+        admitted = await bot.tree.interaction_check(interaction)
+    elif entry == "press":
+        admitted = await LeagueView().interaction_check(interaction)
+    elif entry == "form":
+        class _Modal(LeagueModal, title="t"):
+            pass
+
+        admitted = await _Modal().interaction_check(interaction)
+    else:
+        from leaguebot.framework.utils.leftover_press import answer_leftover_press
+
+        await answer_leftover_press(interaction)
+        admitted = False
+
+    assert admitted is False
+    interaction.response.send_message.assert_awaited_once_with(reason, ephemeral=True)
+    [line] = [call.args[0] for call in bot.output_router.post_log.await_args_list]
+    assert line.startswith("⛔ ")
+    assert "refused for `Admin`" in line
+    assert reason.removeprefix("⛔ ") in line
+
+
+async def test_autocomplete_while_the_bot_stands_still_offers_nothing_and_records_nothing():
+    """While the bot stands still for a staged restore, a member types into a command's option:
+    the autocomplete does not proceed, nothing is sent, and the log channel records nothing."""
+    bot = _standing_still(_bot(LEAGUE))
+    interaction = _interaction(LEAGUE, kind=discord.InteractionType.autocomplete)
+    interaction.client = bot
+
+    assert await bot.tree.interaction_check(interaction) is False
+    interaction.response.send_message.assert_not_awaited()
+    bot.output_router.post_log.assert_not_awaited()
