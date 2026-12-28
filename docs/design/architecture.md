@@ -1405,17 +1405,33 @@ Save first, then post, then record what was posted in a save of its own.
 - [ARC-DAT-007] Every table shall have one owner, core or a module.
   *Held by:* `test_schema_rules.py::test_every_table_has_an_owner`.
   - [ARC-DAT-008] Its owner alone shall write it.
-    *Held by:* `test_architecture_rules.py::test_each_table_is_written_by_the_module_that_owns_it`.
+    *Held by:* the linter, `tables-written-by-their-owner`.
+  - [ARC-DAT-027] Within its owner, a table shall be written only by the files its owner's design
+    file names for it, and only by the class where it names one.
+    *Held by:* the linter, `table-writers`, which holds today's breaches and names the issue for each.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
     was itself handed, where it has one.
     *Held by:* `test_architecture_rules.py::test_each_table_is_read_by_the_module_that_owns_it`.
   - [ARC-DAT-010] A module's own columns on a core table shall be read and set by that module alone.
     *Held by:*
     `test_architecture_rules.py::test_a_module_s_own_column_is_read_and_set_by_that_module_alone`.
-  - [ARC-DAT-011] A module's design file shall list its tables, its columns on core tables, its
-    stored copies with what recomputes or writes each, its links that are there to stop a delete,
-    and any column kept unread.
-    *Held by:* none.
+  - [ARC-DAT-011] A module's design file shall list its tables, who writes each, its columns on core
+    tables, its stored copies with what recomputes or writes each, its links that are there to stop
+    a delete, and any column kept unread.
+    *Held by:* for who writes each, the linter, `table-writers`; for the rest, none.
+
+A table's writers are the files whose own SQL changes it. Each design file names them under "Who
+writes each table", in one form: the table, the file (with its class, as `file.Class`, where the
+writer is one), and what it writes. The linter reads that section and holds the code to it, so the
+list lives in one place. A column a module keeps on a core table is named there as `table.column`,
+in that module's file. A file may write a table where it looks after its rows, where it records
+something of its own on them, such as the id of the message it posted, or where it clears them up as
+a season, a division, a round, a driver or the league goes. Anything else asks the file that looks
+after the row, so that what a value such as "closed" means is decided once.
+
+*Rejected:* holding a table to its module alone, which lets any file of the module change any of its
+rows, so that a change to what a row means has to be found and made in each. *Rejected:* a list of
+writers kept in the linter, a second one beside the design files' that could disagree with it.
 
 A module asks core through core's services, which it may import, and core asks a module through a
 hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
