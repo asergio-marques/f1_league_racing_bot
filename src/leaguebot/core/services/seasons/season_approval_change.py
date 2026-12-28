@@ -91,7 +91,7 @@ from leaguebot.core.services.seasons.season_service import (
     transition_to_active_on,
 )
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
-from leaguebot.core.services.seasons.season_lifecycle_service import kept_line
+from leaguebot.core.services.seasons.season_lifecycle_service import kept_line, steps_of_the_modules
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import drawn_notices_section, refusal_line, reply_reason
 
@@ -774,11 +774,7 @@ def season_approval_change(
         ),
         REFRESH_LINEUP: lineup_posting.lineup_step(lineups, name=REFRESH_LINEUP, now=now),
         **calendar_steps(seasons, drawing),
-        **{
-            name: step
-            for defined in placements_confirmed_steps.call()
-            for name, step in defined.items()
-        },
+        **steps_of_the_modules(placements_confirmed_steps),
         DELETE_BATCH_NOTICE: Step(
             DELETE_BATCH_NOTICE, StepKind.DELETE, delete_batch_notice, still_due=notice_posted,
             describe=describe_notice_delete,
