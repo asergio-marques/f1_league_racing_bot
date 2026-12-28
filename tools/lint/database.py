@@ -21,10 +21,10 @@ from lint.source import (
     module_of,
     sql_text,
 )
-from lint.tables import DESIGN_FILES, KNOWN_WRITES, OWN_COLUMNS, TABLE_OWNER, writer_name, writers_named
+from lint.tables import DESIGN_FILES, KNOWN_WRITES, OWN_COLUMNS, STILL_SPREAD, TABLE_OWNER, writer_name, writers_named
 
 
-# ── Database code lives only in services ────────────────────────────────────────────────────────
+# ── Database code lives only in services and stores ─────────────────────────────────────────────
 
 
 #: The calls that run SQL, whatever they are called on.
@@ -48,7 +48,7 @@ def _database_code_outside_services() -> Counter[tuple[str, str]]:
     for path, function, node in all_nodes():
         if kind_of(path) in ("services", "db") or not isinstance(node, ast.Call):
             continue
-        if call_name(node) in SQL_CALLS or opens_a_connection(node):
+        if (call_name(node) in SQL_CALLS and kind_of(path) != "stores") or opens_a_connection(node):
             found[(path, function)] += 1
     return found
 
@@ -56,10 +56,11 @@ def _database_code_outside_services() -> Counter[tuple[str, str]]:
 KNOWN_DATABASE_CODE_OUTSIDE_SERVICES: dict[tuple[str, str], tuple[int, str]] = {}
 
 
-@check("database-code-in-services", "ARC-DAT-001", "ARC-LAY-022")
+@check("database-code-in-services", "ARC-DAT-001", "ARC-DAT-029", "ARC-LAY-022")
 def database_code_lives_only_in_services() -> list[str]:
-    """A cog, and the start-up code, open no connection and run no SQL [ARC-DAT-001]. Each call
-    to `execute` and the like, and each connection opened, counts once."""
+    """A cog, and the start-up code, open no connection and run no SQL [ARC-DAT-001], and a store, which
+    runs SQL on the connection it is handed, opens none [ARC-DAT-029]. Each call to `execute` and the
+    like, and each connection opened, counts once."""
     return compare(
         _database_code_outside_services(),
         KNOWN_DATABASE_CODE_OUTSIDE_SERVICES,
@@ -185,6 +186,30 @@ def _step_functions(nodes: list[tuple[str, str, ast.AST]]) -> set[tuple[str, str
     return named
 
 
+@cache
+def _store_names() -> dict[str, frozenset[str]]:
+    """The names each file imports from a part's ``stores`` folder: a store, or a function of one."""
+    return {
+        path: frozenset(
+            alias.asname or alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and re.match(r"leaguebot\.\w+\.stores\b", node.module or "")
+            for alias in node.names
+        )
+        for path, tree in all_sources()
+    }
+
+
+def _calls_a_store(path: str, awaited: ast.AST) -> bool:
+    """Whether *awaited*, in the file *path*, is a call of a store's function, which writes on the connection
+    it is given."""
+    if not isinstance(awaited, ast.Call):
+        return False
+    func = awaited.func
+    name = func.value if isinstance(func, ast.Attribute) else func
+    return isinstance(name, ast.Name) and name.id in _store_names()[path]
+
+
 def _awaits_inside_a_write(nodes=None) -> Counter[tuple[str, str]]:
     """Each await, by file and function, that is not the open connection's while a save is open: in
     an `async with` that opens a connection, between a write and its commit; and in a function
@@ -213,6 +238,8 @@ def _awaits_inside_a_write(nodes=None) -> Counter[tuple[str, str]]:
                 elif on_connection and name in SQL_CALLS:
                     text = sql_text(call.args[0]) if call.args else None
                     writing = writing or text is None or bool(_WRITE.match(text))
+                elif _calls_a_store(path, call):
+                    writing = True
                 elif writing and not _on_the_connection(call, connection):
                     found[(path, function)] += 1
     steps = _step_functions(nodes)
@@ -241,7 +268,7 @@ def nothing_else_is_awaited_while_a_write_is_open() -> list[str]:
     admits one writer at a time, so a call to Discord made while a write is open holds up every
     other save in the bot until Discord answers, and a second connection that writes would wait on
     the first until it gave up and failed. SQL the check cannot read, being built elsewhere, counts
-    as a write. A function handed the connection of a save is held to the rule throughout, and so is
+    as a write, and so does a call of a store's function. A function handed the connection of a save is held to the rule throughout, and so is
     one given to a step as its save or its record."""
     return compare(
         _awaits_inside_a_write(),
@@ -614,7 +641,7 @@ def what_was_read_by_hand_is_still_what_it_was() -> list[str]:
     ]
 
 
-# ── Within its owner, a table is written by the files its design file names ──────────────────────
+# ── A table is written by one store, which its owner's design file names ─────────────────────────
 
 
 @cache
@@ -654,17 +681,30 @@ def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
 
 
 @check("table-writers", "ARC-DAT-027", "ARC-DAT-011")
-def each_table_is_written_by_the_files_its_design_file_names() -> list[str]:
-    """Within its owner, a table is written only by the files the owner's design file names for it under
-    "Who writes each table", and only by the class where it names one; a module's own column on a core table
-    is named so in that module's file. A write from anywhere else is a breach, and so are a file named that
-    no longer writes the table and a table the section leaves out. Today's breaches are in `KNOWN_WRITES`,
-    each under the issue that will move the write to the file that looks after the row."""
+def each_table_is_written_by_the_store_its_design_file_names() -> list[str]:
+    """A table is written by one store at most, which the owner's design file names for it under "Who writes
+    each table"; a module's own column on a core table is named so in that module's file. A write from
+    anywhere else is a breach, and so are a store named that no longer writes the table and a table the
+    section leaves out.
+
+    A part in `STILL_SPREAD` has yet to move its writes into stores: its design file may name several files
+    for a table, each with its class where the writer is one, and `KNOWN_WRITES` holds today's writes from a
+    file it does not name. Each line of either is under the issue that will move it."""
     named, found = {}, []
     for owner in DESIGN_FILES:
         writers, faults = writers_named(owner)
         named[owner] = writers
         found += faults
+        several = [
+            f"docs/design/{DESIGN_FILES[owner]} names {' and '.join(writer_name(*each) for each in sorted(files))} "
+            f"for `{what}`; one store alone may write it"
+            for what, files in sorted(writers.items())
+            if len(files) > 1 or any(cls or kind_of(path) != "stores" for path, cls in files)
+        ]
+        if owner not in STILL_SPREAD:
+            found += several
+        elif not several:
+            found.append(f"STILL_SPREAD names {owner}, whose tables are each written by one store ({STILL_SPREAD[owner]}); delete its line")
     writing: set[tuple[str, str, str]] = set()
     for (what, path, function), ((_path, cls), count) in sorted(_writes().items()):
         if (what, path, function) in KNOWN_WRITES:

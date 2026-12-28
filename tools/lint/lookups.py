@@ -38,8 +38,9 @@ CHANGE_QUEUE = "change_queue"
 
 
 def _is_a_service_or_helper(path: str) -> bool:
-    """Whether *path* is a service or a helper: a file in a module's ``services`` or ``utils``."""
-    return kind_of(path) in ("services", "utils")
+    """Whether *path* is a service, a store or a helper: a file in a module's ``services``, ``stores`` or
+    ``utils``."""
+    return kind_of(path) in ("services", "stores", "utils")
 
 
 def _queue_reached_through_the_bot_among(nodes) -> Counter[tuple[str, str]]:

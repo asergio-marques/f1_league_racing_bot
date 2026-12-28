@@ -129,8 +129,8 @@ framework, which would put league rules (the roles, test mode) in the layer mean
 ### The folders
 
 - [ARC-LAY-012] Core and each module shall have a folder of its own, holding one folder for each
-  kind of code: `cogs/`, `services/`, `models/`, `utils/`. The framework has the same, with `db/`;
-  `utils` holds its files directly.
+  kind of code: `cogs/`, `services/`, `stores/`, `models/`, `utils/`. The framework has the same, with
+  `db/`. `stores/` holds its files directly, and so does the `utils` layer.
   *Held by:* the linter's `files-in-their-folders`.
 - [ARC-LAY-013] The framework's and core's services shall sit in topic folders. A module's sit in
   `services/` unless its design file groups them.
@@ -139,7 +139,8 @@ framework, which would put league rules (the roles, test mode) in the layer mean
   *Held by:* none.
 
 Core and each module are a **part**. A part's **cogs** are its commands, and the buttons and forms
-they post; its **services** are its rules and its database code; and its **models** are plain data.
+they post; its **services** are its rules, and what they read of the database; its **stores** are its
+writes to the database; and its **models** are plain data.
 Which module owns a file is then plain from where it sits. `tests/` has a folder for core, one for
 each module and one for each layer, and `tests/support/` holds the helpers the tests share. The
 checks that read the code rather than run it are the linter's, in `tools/lint/`.
@@ -261,17 +262,24 @@ point, which would then hold every module's registrations and grow with each mod
   *Held by:* `.importlinter`, `nothing-below-the-cogs-imports-a-cog`.
   - [ARC-LAY-028] A gate that a service's workflow walks shall be callable with no interaction.
     *Held by:* none.
+- [ARC-LAY-039] A store shall import no service and no cog.
+  *Held by:* `.importlinter`, `a-store-uses-no-service` and
+  `nothing-below-the-cogs-imports-a-cog`.
+  - [ARC-LAY-040] Only the services of a store's own part shall import it.
+    *Held by:* the linter's `stores-used-by-their-services`.
 - [ARC-LAY-029] Buttons shall live beside the code that posts them: with the cog where a command
   does, with the service where a service does.
   *Held by:* none.
-- [ARC-LAY-030] A helper shall import no service.
+- [ARC-LAY-030] A helper shall import no service and no store.
   *Held by:* `.importlinter`, `utilities-use-no-services`; for the `utils` layer, `.importlinter`,
-  `utils-imports-nothing-of-the-bot`.
+  `utils-imports-nothing-of-the-bot`; for the stores, the linter's `stores-used-by-their-services`.
 - [ARC-LAY-031] A job or a service shall reach the league's server through `league_guild` alone,
   `/bot init` excepted, which runs before the bot has a server to find.
   *Held by:* none.
-- [ARC-LAY-032] A model shall be plain data, using no Discord, no database, no service and no cog.
-  *Held by:* `.importlinter`, `models-use-no-discord-and-no-database`.
+- [ARC-LAY-032] A model shall be plain data, using no Discord, no database, no service, no store and
+  no cog.
+  *Held by:* `.importlinter`, `models-use-no-discord-and-no-database`; for the stores, the linter's
+  `stores-used-by-their-services`.
 - [ARC-LAY-033] The framework's database code shall import nothing else of the bot's.
   *Held by:* in part: `.importlinter`, `the-database-code-imports-nothing-else-of-the-bots`, which
   does not name the `utils` layer.
@@ -316,6 +324,22 @@ point, which would then hold every module's registrations and grow with each mod
   checks, which the change judges again in its own check. Keeping Discord out of the services
   entirely would need a separate posting layer, which a bot this size has no use for.
 
+- **Stores.** A store is a file of plain functions, each named for what it does to the rows
+  (`close_submission`) and given the connection to do it on. It decides nothing: whether a value is
+  already held, what the audit record says and what the member is told are its service's, which reads
+  what it needs first and hands it over. So a store needs nothing of a service, and the import runs one
+  way. A store hands back what only the write can tell, such as the id of a new row or how many rows
+  went. It is held to the rules on the clock and the change queue as a service is. A service function
+  that would only pass a write on is not written: its callers call the store.
+
+  Only the services of its own part use a store, so another part still asks the owner's service
+  [ARC-DAT-008], and image's stores are no way round the drawing it hands out [ARC-MOD-016].
+
+  *Rejected:* the stores among the services, where a file's place would not say whether it may write.
+  *Rejected:* one store for each part, which in core and results would hold every write to many
+  unrelated tables in one file too long to read. *Rejected:* a class of writers shared by the parts,
+  which would not know what a value means, so that each caller would still decide it.
+
 - **Buttons.** A service that reached into a cog for a view would import the cog.
 
 - **Shared helpers** are of two kinds: the framework's (the base classes, the failure paths,
@@ -343,10 +367,10 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-034] Every service object shall be made by the builder, handed the services it needs, and
   be complete once made.
   *Held by:* `test_entry_point.py::test_build_returns_every_service_complete`.
-- [ARC-LAY-035] A service shall not look another service, the router or a hook up on the bot, save
-  through the helpers named for it.
+- [ARC-LAY-035] A service or a store shall not look a service, the router or a hook up on the bot,
+  save through the helpers named for it.
   *Held by:* the linter's `services-handed-to-services`.
-- [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot.
+- [ARC-LAY-036] A service, a store or a helper shall not reach the change queue through the bot.
   *Held by:* the linter's `queue-handed-to-services`.
 - [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
   *Held by:* the type check, for an attribute set by assignment; the linter's
@@ -742,7 +766,7 @@ a job, save the queued note that its own confirmation panel is open (the core sp
 it (`pack_service`'s docstring). The factory reset's wipe puts a freshly migrated database in place
 of the one the queue lives in (`wipe` in `factory_reset_service`); its clean-up of Discord is an
 exception of its own [ARC-PST-004] (`clean_discord`'s docstring). The third is the image module's
-portrait register (`driver_portraits`, written by `_record` and `_disown`): a portrait is fetched
+portrait register (`driver_portraits`, saved by `_record` and `_disown`): a portrait is fetched
 from Discord and its file written in a refresh the render budget or a stop may cut off, and in a
 queued job that draws a lineup, so the register is written around the file, the row claimed before
 it and the key recorded after, and each write commits on its own connection, apart from any change,
@@ -1338,7 +1362,8 @@ already claimed (`core/services/settings/bot_init_change.py`).
 
 ### Connections and saves
 
-- [ARC-DAT-001] All database code shall be in services, or in the framework's database code.
+- [ARC-DAT-001] All database code shall be in services and stores, or in the framework's database
+  code.
   *Held by:* the linter's `database-code-in-services`.
 - [ARC-DAT-002] Connections shall be lent, by `get_connection` alone.
   *Held by:* `test_database.py::test_a_connection_returned_cleanly_is_lent_again`, for the lending.
@@ -1348,6 +1373,8 @@ already claimed (`core/services/settings/bot_init_change.py`).
     *Held by:* none.
   - [ARC-DAT-005] A function handed a connection shall commit nothing on it.
     *Held by:* in part: the linter's `saves-outside-a-change`.
+  - [ARC-DAT-029] A store shall open no connection: it writes on the one it is handed.
+    *Held by:* the linter's `database-code-in-services`.
 
 Connections are lent again, not opened for every operation: opening one starts a thread and makes
 SQLite read the whole schema before its first statement, and a change opens a great many.
@@ -1378,8 +1405,8 @@ once.
 
 - [ARC-DAT-006] While a save is open, only that save's own connection shall be awaited: neither
   Discord nor a second connection.
-  *Held by:* in part: the linter's `awaits-inside-a-save`, which does not see a write made through a
-  helper in a function that opens its own connection.
+  *Held by:* in part: the linter's `awaits-inside-a-save`, which counts a call of a store as a write,
+  and does not see a write made through another helper in a function that opens its own connection.
 
 SQLite lets one writer in at a time, so a post made in the middle of a save holds up every other
 save in the bot for as long as Discord takes to answer, and a second connection that tried to write
@@ -1396,15 +1423,10 @@ Save first, then post, then record what was posted in a save of its own.
   *Held by:* the linter's `tables-have-an-owner`.
   - [ARC-DAT-008] Its owner alone shall write it.
     *Held by:* the linter's `tables-written-by-their-owner`.
-  - [ARC-DAT-027] Within its owner, a table shall be written only by the files its owner's design
-    file names for it, and only by the class where it names one; and a module's own column on a core
-    table only by those the module's design file names.
-    *Held by:* the linter's `table-writers`, which holds today's breaches and names the issue for
-    each.
-  - [ARC-DAT-028] A design file shall name a file for a table only where the file looks after the
-    table's rows, records something of its own on them, or clears them up as a season, a division, a
-    round, a driver or the league goes.
-    *Held by:* none.
+  - [ARC-DAT-027] A table, and a module's own column on a core table, shall be written by one store at
+    most, which its owner's design file names for it.
+    *Held by:* the linter's `table-writers`, which lists the parts yet to move their writes into
+    stores, and today's breaches in them, and names the issue for each.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
     was itself handed, where it has one.
     *Held by:* the linter's `tables-read-by-their-owner`.
@@ -1416,17 +1438,18 @@ Save first, then post, then record what was posted in a save of its own.
     *Held by:* for its tables, who writes each and its columns on core tables, the linter's
     `table-writers`; for the rest, none.
 
-A table's writers are the files whose own SQL changes it. Each design file names them under "Who
-writes each table", in one form: the table, the file (with its class, as `file.Class`, where the
-writer is one), and what it writes; a column a module keeps on a core table is written
-`table.column`, in that module's file. The linter reads that section and holds the code to it, so
-the list lives in one place. What a file records of its own is, for instance, the id of the message
-it posted or the points it worked out. Where a file wants any other change it asks the file that
-looks after the row, so that what a value such as "closed" means is decided once.
+A table's writer is the store whose own SQL changes it, and a store looks after a group of tables that
+belong together. Each design file names them under "Who writes each table", in one form: the table, its
+store, and what is written; a column a module keeps on a core table is written `table.column`, in that
+module's file. A table nobody writes, seeded by the baseline, says so. The linter reads that section and
+holds the code to it, so the list lives in one place. A file that wants a row changed calls the store's
+function for it, so that what a value such as "closed" means is written once.
 
 *Rejected:* holding a table to its module alone, which lets any file of the module change any of its
-rows, so that a change to what a row means has to be found and made in each. *Rejected:* a list of
-writers kept in the linter, a second one beside the design files' that could disagree with it.
+rows, so that a change to what a row means has to be found and made in each. *Rejected:* several files
+to a table, each writing what its own topic records there, which needs a judgement for each write of
+whose it is, and still leaves one value written in several places. *Rejected:* a list of writers kept
+in the linter, a second one beside the design files' that could disagree with it.
 
 A module asks core through core's services, which it may import, and core asks a module through a
 hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
@@ -1932,7 +1955,7 @@ follows.
 
 ### The clock
 
-- [ARC-TIM-027] A service shall take the time as `now`, and shall not read the clock.
+- [ARC-TIM-027] A service or a store shall take the time as `now`, and shall not read the clock.
   *Held by:* the linter's `wall-clock`.
   - [ARC-TIM-028] Whatever hands a service its `now` shall read the change queue's clock, which is
     the bot's.
@@ -2683,8 +2706,9 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
   point included.
 
 - **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
-  the design files [ARC-DAT-027], and `KNOWN_WRITES` holds today's breaches. The check of stores in
-  memory covers a container set up empty at the top of a file, in a
+  the design files [ARC-DAT-027]; `STILL_SPREAD` lists the parts whose writes are yet to move into
+  stores, and `KNOWN_WRITES` today's breaches in them. The check of stores in memory, which are no
+  stores of the database's, covers a container set up empty at the top of a file, in a
   class's body or on `self`, a name rebound through
   `global` and a function whose answers are kept, and passes over a lock or an event, which holds
   nothing. It does not see an attribute that starts as anything else, such as `None`, and is given

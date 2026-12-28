@@ -158,11 +158,11 @@ def _is_a_wall_clock(node: ast.AST) -> bool:
 
 def _wall_clock_reads_among(nodes) -> Counter[tuple[str, str]]:
     """The reads of the wall clock among *nodes*, each ``(file, function, node)``, made in a
-    ``services`` file (any module's) outside the functions allowed for good, counted by file and
+    ``services`` or ``stores`` file (any module's) outside the functions allowed for good, counted by file and
     function. A reference to the clock, as a default argument, counts as a call does."""
     found: Counter[tuple[str, str]] = Counter()
     for path, function, node in nodes:
-        if kind_of(path) == "services" and (path, function) not in WALL_CLOCK_ALLOWED \
+        if kind_of(path) in ("services", "stores") and (path, function) not in WALL_CLOCK_ALLOWED \
                 and _is_a_wall_clock(node):
             found[(path, function)] += 1
     return found

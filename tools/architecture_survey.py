@@ -66,7 +66,7 @@ from coverage_by_module import UNASSIGNED, classify  # noqa: E402
 SQL_METHODS = frozenset(
     {"execute", "executemany", "executescript", "execute_fetchall", "execute_insert"}
 )
-LAYERS = ("entry", "cogs", "services", "utils", "models", "db")
+LAYERS = ("entry", "cogs", "services", "stores", "utils", "models", "db")
 UPWARD_TARGETS = frozenset({"entry", "cogs"})
 #: The entry point, which sits above core and the modules.
 ENTRY = "src/leaguebot/__main__.py"
@@ -391,7 +391,7 @@ def report(shapes: list[FileShape], root: Path, module: str | None) -> str:
         [l, sum(1 for s in sql_rows if s.layer == l), layer_sql[l]] for l in LAYERS if layer_sql[l]
     ]))
     out.append("\nOutside `services/` and `db/`:\n")
-    out.append(_table(["file", "statements"], [[s.path, s.sql] for s in sql_rows if s.layer not in {"services", "db"}]))
+    out.append(_table(["file", "statements"], [[s.path, s.sql] for s in sql_rows if s.layer not in {"services", "stores", "db"}]))
 
     # Imports between layers
     out.append("\n## Imports between layers\n")

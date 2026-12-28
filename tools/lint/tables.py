@@ -97,6 +97,12 @@ REV = "results/services/review/"
 AMD = "results/services/round_amendment/"
 PTS = "results/services/points/"
 
+#: The parts whose writes are yet to move into stores, one to a table [ARC-DAT-027], and the issue that
+#: moves them. The list can only get shorter.
+STILL_SPREAD: dict[str, str] = {
+    part: "#1162" for part in ("framework", "core", "results", "attendance", "signup", "weather", "image")
+}
+
 #: Today's writes from a file the design does not name, by what is written, the file and the function: how
 #: many statements, and the issue that will move each into the one place its table is written. The list can
 #: only get shorter.

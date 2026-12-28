@@ -61,7 +61,7 @@ code to it.
 | `image_aspect_toggles` | `image_config_service` | the nine toggles created, and one switched |
 | `image_tier_colour` | `image_config_service` (`set_tier_colours_on`) | a tier's colours |
 | `image_season_config` | `season_config` | a season's record as its configuration is confirmed, deleted with the season |
-| `driver_portraits` | `driver_portrait_service` (`_record`, `_disown`) | a portrait claimed and recorded, and let go |
+| `driver_portraits` | `driver_portrait_store` | a portrait claimed and recorded, and let go |
 
 ### The switch, and what the switch-off keeps
 

@@ -63,6 +63,7 @@ from leaguebot.core.services.drivers.division_seating import (
     active_season_driver_ids as assigned_driver_ids,
 )
 from leaguebot.image.services.config.image_config_service import ImageConfigService
+from leaguebot.image.stores import driver_portrait_store
 from leaguebot.image.utils.asset_resolver import filename_for
 from leaguebot.image.utils.svg_document import off_the_loop
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -237,20 +238,13 @@ async def _load_owned(db_path: str) -> dict[str, str]:
 
 async def _record(db_path: str, user_id: str, key: str) -> None:
     async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_portraits (discord_user_id, avatar_key) "
-            "VALUES (?, ?) "
-            "ON CONFLICT(discord_user_id) DO UPDATE SET avatar_key = excluded.avatar_key",
-            (str(user_id), key),
-        )
+        await driver_portrait_store.record_portrait(db, str(user_id), key)
         await db.commit()
 
 
 async def _disown(db_path: str, user_id: str) -> None:
     async with get_connection(db_path) as db:
-        await db.execute(
-            "DELETE FROM driver_portraits WHERE discord_user_id = ?", (str(user_id),)
-        )
+        await driver_portrait_store.forget_portrait(db, str(user_id))
         await db.commit()
 
 

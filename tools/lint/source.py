@@ -41,7 +41,7 @@ def walk(tree: ast.Module) -> tuple[ast.AST, ...]:
 
 def kind_of(path: str) -> str:
     """The kind of code a file of the package holds: the folder inside its part's or the
-    framework's folder (``cogs``, ``services``, ``utils``, ``models`` or ``db``), ``utils`` for a
+    framework's folder (``cogs``, ``services``, ``stores``, ``utils``, ``models`` or ``db``), ``utils`` for a
     file of the `utils` layer, which holds its helpers directly, or ``""`` for the entry point and a
     module's wiring (``<module>/wiring.py``), which keeps the entry point's rules."""
     parts = path.split("/")

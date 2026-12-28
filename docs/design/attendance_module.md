@@ -87,7 +87,7 @@ code to it. The writing is spread across the topic files, each writing what its 
 | | `rsvp_service` | lowered when an amended round reopens its check-in |
 
 The files are the topics the module's work falls into, and a writer sits in the file whose topic it
-is, not beside every table it touches: so several files are named for one table [ARC-DAT-028].
+is, not beside every table it touches: so several files are named for one table.
 
 ### The stored copies of derived figures
 

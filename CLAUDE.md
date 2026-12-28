@@ -197,9 +197,9 @@ the tests and the settings files that pin them.
   a fixed one still listed: fix a breach and delete its line in the same commit. Nothing silences it.
   A new check goes in `tools/lint/`; prove it once by planting a breach, and write no test for it.
   `docs/design/architecture.md` says what each rule is and why.
-- **A design file names who writes each table,** under "Who writes each table", and the linter holds
-  the code to it [ARC-DAT-027]. A new writer is named there in the same change, where [ARC-DAT-028]
-  lets it be.
+- **Each table is written by one store,** a file of its owner's `stores/` folder, which the owner's
+  design file names under "Who writes each table"; the linter holds the code to it [ARC-DAT-027]. A new
+  write to a table is a function of its store.
 - **Each of the architecture's rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited
   by it, in the code as in the documents. The numbers are given and withdrawn as "Specification
   rules" has it. Each rule names the test, linter's check or import contract that holds it, or says
