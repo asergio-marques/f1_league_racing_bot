@@ -829,6 +829,104 @@ def test_extract_fl_override_empty_list():
 
 
 # ---------------------------------------------------------------------------
+# shared_fastest_lap_fault
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "lines, drivers",
+    [
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:21.000, N/A",
+            ],
+            "<@100> and <@200>",
+            id="two drivers",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:20.000, N/A",
+            ],
+            "<@100>, <@200> and <@300>",
+            id="three drivers",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:21.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, DSQ, 1:20.000, N/A",
+            ],
+            "<@200> and <@300>",
+            id="one of them disqualified",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:21.000, N/A",
+                "3, <@300>, T700, +10.000, 1:21.000, N/A",
+            ],
+            None,
+            id="shared below the fastest lap",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@100>, T500, +5.321, 1:20.000, N/A",
+            ],
+            None,
+            id="one driver listed twice",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@109>, T500, +5.321, 1:20.000, N/A",
+            ],
+            None,
+            id="one driver listed by two accounts",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, N/A, N/A",
+                "2, <@200>, T600, +5.321, N/A, N/A",
+            ],
+            None,
+            id="no laps",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:19.000",
+            ],
+            None,
+            id="a line unreadable",
+        ),
+    ],
+)
+@pytest.mark.xfail(
+    strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
+)
+def test_a_shared_fastest_lap_names_every_driver_who_shares_it(lines, drivers):
+    """A race paste with no `FL:` line; 109 is an old account of driver 100. Where two or three
+    drivers share the fastest lap, a disqualified one included, the mistake names each of them and
+    the lap, and asks for an `FL:` line [RES-PAS-052, RES-PAS-054]. There is none where the lap
+    shared is not the fastest, where one driver is listed twice, by one account or by two, where
+    nobody set a lap, and while a line cannot be read, since it may hold a faster lap."""
+    from leaguebot.results.services.submission.paste_reading import shared_fastest_lap_fault
+
+    said = shared_fastest_lap_fault(lines, {109: 100})
+
+    assert said == (None if drivers is None else (
+        f"{drivers} share the fastest lap, 1:20.000. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.'
+    ))
+
+
+# ---------------------------------------------------------------------------
 # Race result ordering — lap-gap / outcome hierarchy
 # ---------------------------------------------------------------------------
 

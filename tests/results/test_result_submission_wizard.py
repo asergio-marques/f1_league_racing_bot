@@ -339,6 +339,10 @@ QUALIFYING, RACE = (
 )
 QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
 RACE_PASTE = "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, 1:21.000, N/A"
+#: The race, Liam and Marco sharing the fastest lap, with no `FL:` line.
+SHARED_LAP_PASTE = (
+    "1, <@101>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@102>, ECH, +5.000, 1:20.000, N/A"
+)
 HEAVY = "Heavy"
 #: The channel of an amendment standing open while round 3's results are entered.
 AMEND_CHANNEL = 8200
@@ -664,10 +668,12 @@ async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path,
 @pytest.mark.parametrize("race", [
     pytest.param("FL: <@102>\n" + RACE_PASTE, id="first line"),
     pytest.param(RACE_PASTE + "\nFL: <@102>", id="last line"),
+    pytest.param(SHARED_LAP_PASTE + "\nFL: <@102>", id="fastest lap shared"),
 ])
 async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race):
     """The admin pastes the race with a fastest-lap override naming Marco, as its first line or as
-    its last: the race is saved with Marco as its override."""
+    its last, or as the last line of a race whose fastest lap Liam and Marco share: the race is
+    saved with Marco as its override."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, QUALI_PASTE, race)
@@ -677,6 +683,28 @@ async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race
         "AND session_type = 'FEATURE_RACE'", ROUND_3,
     )
     assert [r["fl_driver_override"] for r in rows] == [102]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
+)
+async def test_a_shared_fastest_lap_with_no_fl_line_is_refused(tmp_path, monkeypatch):
+    """The admin pastes the qualifying, then a race in which Liam and Marco share the fastest lap,
+    with no `FL:` line and no other mistake. The race is refused, naming both drivers and the lap
+    and asking for an `FL:` line; nothing of it is held, only the qualifying standing saved, and
+    the race is asked for again [RES-PAS-052, RES-PAS-054]."""
+    league = await _paste_league(tmp_path, monkeypatch)
+
+    await _paste(league, QUALI_PASTE, SHARED_LAP_PASTE)
+
+    assert (
+        "❌ Validation failed:\n"
+        "- <@101> and <@102> share the fastest lap, 1:20.000. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.\n'
+        "Please correct and resubmit."
+    ) in _sub_said(league)
+    assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING"]
+    assert league.texts(SUBMISSION_CHANNEL)[-1].startswith(f"📋 Submit **{RACE}** results")
 
 
 async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeypatch):
@@ -885,16 +913,33 @@ async def test_a_long_refusal_stopped_part_way_is_posted_whole_on_a_retry(
         id="listed twice, no lap on either",
     ),
     pytest.param("FL: <@101>", ["No result lines found"], id="the line alone"),
+    pytest.param(
+        "1, <@999>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        "2, <@102>, ECH, +5.000, 1:20.000, N/A",
+        ["driver <@999> held no confirmed seat",
+         "<@999> and <@102> share the fastest lap, 1:20.000."],
+        id="fastest lap shared, no line",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
+        ),
+    ),
+    pytest.param(
+        f"FL: <@101>\n{SHARED_LAP_PASTE}\nFL: <@102>",
+        ["Only one `FL:` line may be given"],
+        id="fastest lap shared, a line at both ends",
+    ),
 ])
 async def test_the_fl_line_s_mistake_is_listed_last_among_the_others(
     tmp_path, monkeypatch, paste, mistakes,
 ):
-    """Round 3's qualifying is saved; the admin then pastes a race carrying an `FL:` line,
-    in most cases beside another mistake: a driver (999) from outside the division, a row short of
-    a field, or a driver listed twice. The one refusal gives every mistake, the `FL:` line's last.
+    """Round 3's qualifying is saved; the admin then pastes a race carrying an `FL:` line, or
+    lacking one where two drivers share the fastest lap, in most cases beside another mistake: a
+    driver (999) from outside the division, a row short of a field, or a driver listed twice. The
+    one refusal gives every mistake, that of the `FL:` line, or of its absence, last.
     A driver not found is not called missing while a row cannot be read, one listed twice has a lap
     where either row does, and the `FL:` line pasted alone is told only that there are no
-    results."""
+    results. A shared fastest lap with an `FL:` line at both ends is told only that one may be
+    given, not that one is missing."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, QUALI_PASTE, paste)

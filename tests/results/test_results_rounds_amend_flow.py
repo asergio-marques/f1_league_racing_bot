@@ -387,9 +387,10 @@ def _refusal_lines(messages: list[str]) -> list[str]:
     return lines[opening:]
 
 
-#: Twenty-five drivers from outside the division, their positions and times sound, all in one team.
+#: Twenty-five drivers from outside the division, their positions and times sound, each with a
+#: Fastest Lap of their own, all in one team.
 MANY_OUTSIDERS = "\n".join(
-    f"{n}, <@{200 + n}>, ECH, {'1:30:00.000' if n == 1 else f'+{n}.000'}, 1:20.000, N/A"
+    f"{n}, <@{200 + n}>, ECH, {'1:30:00.000' if n == 1 else f'+{n}.000'}, 1:20.{n:03d}, N/A"
     for n in range(1, 26)
 )
 #: Twenty rows still carrying the two penalty columns an amendment used to take.
@@ -552,15 +553,28 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
         "An `FL:` line is only for race sessions; remove it from the qualifying paste.",
         id="fl-line-in-qualifying",
     ),
+    pytest.param(
+        "FEATURE_RACE",
+        f"1, <@{MARCO}>, ECH, 1:30:00.000, 1:20.000, N/A\n"
+        f"2, <@{LIAM}>, ECH, +5.000, 1:20.000, N/A",
+        f"session Race failed validation: <@{MARCO}> and <@{LIAM}> share the fastest lap, "
+        '1:20.000. Add a line "FL: @Driver", the first or the last, saying whose it is.',
+        id="fastest-lap-shared-and-no-fl-line",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
+        ),
+    ),
 ])
-async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
+async def test_an_amendment_paste_refused_over_its_fl_line_is_rejected(
     tmp_path, monkeypatch, session, paste, reason,
 ):
     """Alex amends round 3's Feature Race with "FL: <@101>" as its first line and "FL: <@102>"
     as its last, or its Feature Qualifying with "FL: <@102>" as its first line (#758: the line
-    is only for race sessions). Once its turn runs, nothing is written, Liam still ahead; the
-    amendment channel is told validation errors were found, the log channel gives the reason,
-    and the amendment is ended: its channel deleted and its row closed."""
+    is only for race sessions), or its Feature Race with no `FL:` line where Marco and Liam share
+    the fastest lap, its only mistake [RES-PAS-052, RES-PAS-054]. Once its turn runs, nothing is
+    written, Liam still ahead; the amendment channel is told validation errors were found, the log
+    channel gives the reason, both drivers who share the lap named in it, and the amendment is
+    ended: its channel deleted and its row closed [RES-AMD-041]."""
     league = await _league(tmp_path, monkeypatch, qualifying=session == "FEATURE_QUALIFYING")
     await _ask_open(league, sessions=(session,))
 
@@ -568,7 +582,7 @@ async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
 
     assert await _winner(league) == LIAM
     assert any("validation errors were found" in text for text in _texts(league))
-    assert reason in league.log()
+    assert reason in _plain(league.log())
     assert _deleted(league)
     [row] = await _amendment_rows(league)
     assert row["closed_at"] is not None
