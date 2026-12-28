@@ -32,7 +32,8 @@ directly, with no queue, wraps the call in `in_a_job()`, which runs it as a job 
 
 A queue `restart_queue` starts has a worker running in the background, and is stopped before the
 test ends: `tests/conftest.py` calls `stop_started_queues` once the test has run, while its event
-loop is still open, and it waits there for any database thread a stopped worker left running.
+loop is still open. It runs the background work the test left part way until that has let go of its
+connections, and waits there for any database thread a stopped worker left running.
 """
 from __future__ import annotations
 
@@ -55,6 +56,7 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.settings.config_service import ConfigService
 from leaguebot.framework.services.posting.open_confirmations import LAPSED_WHEN_STOPPED, OPEN
+from leaguebot.framework.utils import background
 from leaguebot.framework.utils.log_lines import abandoned_line
 from tests.support.connections import close_lent_connections
 
@@ -170,13 +172,15 @@ async def run_queue(bot: Any, *, steps: int | None = None) -> None:
         await bot.change_queue.run_until_idle(steps=steps)
 
 
-#: How long `stop_started_queues` waits, in all, for aiosqlite's threads to finish.
+#: How long `stop_started_queues` waits, in all, for a test's background work to let go of its
+#: connections and for aiosqlite's threads to finish.
 #:
-#: A test that pays it has left a connection open past its call: a task it abandoned still
-#: holding one, as a hung autocomplete did until its test let the hang go and waited for it. A
-#: survey of the whole suite found that test the only one (#540), besides the test of this wait
-#: itself. Isolated stalls of several seconds on the Windows runner are not this wait: they did
-#: not recur from run to run, and are the garbage collector's and the runner's own.
+#: A test that pays the whole of it has, on any but a very slow host, left a connection open that
+#: nothing will close: a task it abandoned still holding one, as a hung autocomplete did until its
+#: test let the hang go and waited for it. Work the bot started in the background seldom costs it,
+#: being run until it lets go of its connections (`_finish_background_work`). Isolated stalls of several seconds on the Windows runner are not
+#: this wait: they did not recur from run to run, and are the garbage collector's and the runner's
+#: own.
 THREAD_GRACE_SECONDS = 5.0
 
 #: Every queue `restart_queue` has started, with the event loop its worker runs on.
@@ -204,9 +208,10 @@ async def restart_queue(bot: Any) -> Any:
     return queue
 
 
-def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) -> None:
-    """Stop every queue `restart_queue` started, on the loop it runs on, and forget them; then
-    wait for aiosqlite's threads to finish.
+def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) -> int:
+    """Stop every queue `restart_queue` started, on the loop it runs on, and forget them; then run
+    the test's background work until it lets go of its connections, and wait for aiosqlite's threads
+    to finish. Returns how many had not when the wait ran out, for `tests/conftest.py` to warn of.
 
     Called by `tests/conftest.py` after the test's call and before its teardown, while the test's
     event loop is open and idle. A worker left running is cancelled only as the loop closes, part
@@ -218,20 +223,25 @@ def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) ->
     connection: aiosqlite's thread finishes the opening after the cancel, and answers the loop
     when it does. The same holds for a queue the test started and stopped itself. So each
     aiosqlite thread still alive is waited for, up to `THREAD_GRACE_SECONDS` in all, before the
-    loop is left to close; none is alive where nothing was cut off. A thread in *started_before*,
+    loop is left to close; none is alive where nothing was cut off. A connection held by
+    background work the test left part way is another matter: the work goes no further while the
+    loop is idle, so it is run first until it lets go, within the same limit
+    (`_finish_background_work`). A thread in *started_before*,
     alive before the test's call began (a connection a fixture holds until its teardown), is not
     waited for: it would never finish in time, and every test holding one would pay the whole
     grace period.
 
-    **The connections the bot keeps idle to lend again are closed between the two**, once the
-    queues are stopped and before the wait (`tests/support/connections.py`). Each idle one keeps
+    **The connections the bot keeps idle to lend again are closed first**, once the queues are
+    stopped and before anything is waited for (`tests/support/connections.py`). Each idle one keeps
     its thread alive until it is closed, so a test that only gave its connections back would
-    otherwise pay the whole grace period
-    (`test_stop_started_queues_waits_on_no_idle_lent_connection`).
+    otherwise pay the whole grace period.
     """
     _stop_queues()
     close_lent_connections()
-    _wait_for_database_threads(started_before)
+    deadline = time.monotonic() + THREAD_GRACE_SECONDS  # from here: a slow stop takes none of it
+    _finish_background_work(started_before, deadline)
+    _wait_for_database_threads(started_before, deadline)
+    return len(_database_threads(started_before))
 
 
 def _stop_queues() -> None:
@@ -242,15 +252,48 @@ def _stop_queues() -> None:
             loop.run_until_complete(queue.stop())
 
 
-def _wait_for_database_threads(started_before: Collection[threading.Thread]) -> None:
-    """Wait for each aiosqlite thread not in *started_before*, up to `THREAD_GRACE_SECONDS` in
-    all."""
-    deadline = time.monotonic() + THREAD_GRACE_SECONDS
+def _database_threads(started_before: Collection[threading.Thread]) -> list[threading.Thread]:
+    """Each aiosqlite thread alive now and not in *started_before*."""
     earlier = set(started_before)
-    for thread in threading.enumerate():
-        # aiosqlite names no thread; Python names it after its target.
-        if thread.name.endswith("(_connection_worker_thread)") and thread not in earlier:
-            thread.join(max(deadline - time.monotonic(), 0))
+    # aiosqlite names no thread; Python names it after its target.
+    return [thread for thread in threading.enumerate()
+            if thread.name.endswith("(_connection_worker_thread)") and thread not in earlier]
+
+
+def _finish_background_work(started_before: Collection[threading.Thread], deadline: float) -> None:
+    """Run the work the bot started in the background (`start_background`) and the test left part
+    way, until no database thread but those in *started_before* is alive, or until *deadline*.
+
+    A confirmation is noted open in the background, and a test that ends before the note is saved
+    leaves it holding a connection: nothing runs the loop any more, so the connection never closes
+    and the wait for its thread runs to its end (#1159).
+
+    **It ends when the threads do, not when the work does.** Some of it sleeps for minutes and
+    holds no connection, as the lapse of a signup review's reason does, and goes as the loop
+    closes. So the loop is run a short slice at a time and the threads looked at after each. A
+    loop that is closed, or running already, is left alone, as `_stop_queues` leaves it.
+    """
+    while _database_threads(started_before) and time.monotonic() < deadline:
+        by_loop: dict[asyncio.AbstractEventLoop, list[asyncio.Task[None]]] = {}
+        for task in background._running:
+            loop = task.get_loop()
+            if not loop.is_closed() and not loop.is_running():
+                by_loop.setdefault(loop, []).append(task)
+        if not by_loop:
+            return
+        for loop, tasks in by_loop.items():
+            loop.run_until_complete(
+                asyncio.wait(tasks, timeout=0.05, return_when=asyncio.FIRST_COMPLETED)
+            )
+        close_lent_connections()  # one the work gave back is kept idle, its thread alive
+
+
+def _wait_for_database_threads(
+    started_before: Collection[threading.Thread], deadline: float
+) -> None:
+    """Wait for each aiosqlite thread not in *started_before*, until *deadline* in all."""
+    for thread in _database_threads(started_before):
+        thread.join(max(deadline - time.monotonic(), 0))
 
 
 async def maybe_await(value: Any) -> Any:
@@ -942,8 +985,6 @@ def lapses_at_next_start(asked: Any) -> list[str]:
 
 async def settle_background() -> None:
     """Let the work a panel started in the background, its open and end notes, run to its end."""
-    from leaguebot.framework.utils import background
-
     for _ in range(5):
         await asyncio.sleep(0)
         if background._running:
