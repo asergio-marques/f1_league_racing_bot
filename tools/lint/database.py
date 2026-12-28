@@ -1039,6 +1039,51 @@ def every_module_column_is_in_the_schema() -> list[str]:
     ]
 
 
+# ── A column nothing reads is removed ───────────────────────────────────────────────────────────
+
+#: The columns kept though nothing reads them, by ``table.column``, each with the specification's rule that
+#: keeps it as history.
+KEPT_UNREAD = {
+    "driver_history_entries.final_position": "[COR-ARC-004] a driver's final position in a past season",
+    "driver_history_entries.final_points": "[COR-ARC-004] a driver's final points in a past season",
+    "driver_history_entries.points_gap_to_winner": "[COR-ARC-004] a driver's gap to the winner of a past season",
+}
+
+#: What a statement only writes: the column list of an `INSERT`, the values a clash would have inserted, and
+#: the column an assignment sets.
+_INSERTED_INTO = re.compile(r"(\bINTO\s+\"?[a-z_][a-z0-9_]*\"?\s*)\([^)]*\)")
+_EXCLUDED = re.compile(r"\bexcluded\.[a-z_][a-z0-9_]*")
+_SET_LIST = re.compile(r"\bSET\s+(?P<columns>.*?)(?=\bWHERE\b|\bRETURNING\b|\Z)", re.S)
+_ASSIGNED = re.compile(r"(?P<before>\A|,)\s*[a-z_][a-z0-9_]*\s*=")
+
+
+def _names_read(text: str) -> set[str]:
+    """The names in *text*, a string of the bot's, that it does more than write."""
+    text = _EXCLUDED.sub("", _INSERTED_INTO.sub(r"\1", text))
+    text = _SET_LIST.sub(lambda m: "SET " + _ASSIGNED.sub(r"\g<before> ", m.group("columns")), text)
+    return set(re.findall(r"[a-z_][a-z0-9_]*", text))
+
+
+@check("columns-nothing-reads", "ARC-DAT-025")
+def every_column_is_read() -> list[str]:
+    """Every column of the schema is named by the code somewhere it is read: in a statement, outside the lists
+    that only write it, as a row's key, or as an attribute. A column a specification keeps as history is in
+    `KEPT_UNREAD`, with the rule. It is held in part: names are read, not tables, so a column of a name two
+    tables share counts as read where either is."""
+    docstrings = docstrings_among(all_nodes())
+    read: set[str] = set()
+    for _path, _function, node in all_nodes():
+        if isinstance(node, ast.Attribute):
+            read.add(node.attr)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            read |= _names_read(node.value)
+    unread = {f"{table}.{column}" for table, columns in schema().items() for column in columns if column not in read}
+    return [f"nothing reads `{column}`; remove it" for column in sorted(unread - set(KEPT_UNREAD))] + [
+        f"KEPT_UNREAD names `{column}`, which is read or no longer in the schema"
+        for column in sorted(set(KEPT_UNREAD) - unread)
+    ]
+
+
 # ── No sqlite3 connection is left to its own `with` ─────────────────────────────────────────────
 
 
