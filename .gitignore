@@ -70,6 +70,9 @@ bot.db
 *.db-wal
 *.db-shm
 *.db-journal
+# Written beside the databases when a test-mode backup is locked (`LOCK_NAME` in
+# `backup_service.py`).
+backup.lock
 
 # Flask stuff:
 instance/
