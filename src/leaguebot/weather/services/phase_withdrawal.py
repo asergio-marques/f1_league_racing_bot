@@ -16,7 +16,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.weather.models.forecast import PhaseResultStatus
+from leaguebot.weather.stores import weather_draw_store
 from leaguebot.weather.services.round_phases import phases_drawn_on
 
 
@@ -27,27 +27,11 @@ async def withdraw_phases_on(
 
     Only the phases given are touched, and a phase that still stands keeps its flag, which is
     what lets the rules refuse a later track change on the strength of a forecast that is
-    genuinely still posted. Each withdrawn phase has its flag cleared and its results
-    invalidated; only a withdrawn Phase 2 clears session data, the slot type it chose, so a Phase 2
-    that stands keeps its choice even where Phase 3 is drawn again. Phase 3's slots live in its
-    draw alone.
+    genuinely still posted. A Phase 2 that stands keeps the slot types it chose even where Phase 3
+    is drawn again (`withdraw_draw`).
     """
-    withdrawn = sorted(set(phases))
-    for phase in withdrawn:
-        if phase == 1:
-            await db.execute("UPDATE rounds SET phase1_done = 0 WHERE id = ?", (round_id,))
-        elif phase == 2:
-            await db.execute("UPDATE rounds SET phase2_done = 0 WHERE id = ?", (round_id,))
-        elif phase == 3:
-            await db.execute("UPDATE rounds SET phase3_done = 0 WHERE id = ?", (round_id,))
-        await db.execute(
-            "UPDATE phase_results SET status = ? WHERE round_id = ? AND phase_number = ?",
-            (PhaseResultStatus.INVALIDATED.value, round_id, phase),
-        )
-    if 2 in withdrawn:
-        await db.execute(
-            "UPDATE sessions SET phase2_slot_type = NULL WHERE round_id = ?", (round_id,)
-        )
+    for phase in sorted(set(phases)):
+        await weather_draw_store.withdraw_draw(db, round_id, phase)
 
 
 async def round_amended_on(

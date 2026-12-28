@@ -31,6 +31,7 @@ from leaguebot.framework.models.change import PlannedStep, StepFailedOnDiscord
 from leaguebot.framework.services.posting.standing_post_handler import delete_standing, post_standing
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.weather.stores import weather_draw_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -134,9 +135,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     await db.execute(
         f"DELETE FROM forecast_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
     )
-    await db.execute(
-        f"DELETE FROM phase_results WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await weather_draw_store.delete_round_draws(db, round_ids)
 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> None:

@@ -11,7 +11,6 @@ connection a save hands it (`draw_phase1_on`); the forecast is posted after the 
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime
 
@@ -19,7 +18,8 @@ import aiosqlite
 
 from leaguebot.core.services.rounds.track_service import get_track_by_name
 from leaguebot.core.services.seasons.season_service import round_called_on
-from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
+from leaguebot.weather.models.forecast import Drawn
+from leaguebot.weather.stores import weather_draw_store
 from leaguebot.weather.services.draw_guard import round_if_due
 from leaguebot.weather.utils.math_utils import compute_rpc_beta
 from leaguebot.weather.utils.message_builder import phase_log_message
@@ -95,15 +95,7 @@ async def draw_phase1_on(
         "rpc": rpc,
     }
 
-    await db.execute(
-        "INSERT INTO phase_results (round_id, phase_number, payload, status, created_at) "
-        "VALUES (?, 1, ?, ?, ?)",
-        (round_id, json.dumps(payload), PhaseResultStatus.ACTIVE.value, now.isoformat()),
-    )
-    await db.execute(
-        "UPDATE rounds SET phase1_done = 1 WHERE id = ?",
-        (round_id,),
-    )
+    await weather_draw_store.record_draw(db, round_id, 1, payload, now=now)
     log.info("Phase 1 drawn for round %s — Rpc=%.2f", round_id, rpc)
     return Drawn(
         1, payload=payload, line=phase_log_message(

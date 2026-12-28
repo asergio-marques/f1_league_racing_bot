@@ -116,19 +116,14 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `phase_results` | `phase1_service`, `phase2_service`, `phase3_service` | a phase's draw, with its flag, in the draw's save |
-| | `phase_withdrawal` | a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save |
-| | `forecast_cleanup_service` (`rounds_deleted_on`) | a deleted round's rows |
+| `phase_results` | `weather_draw_store` | a phase's draw, with its flag, in the draw's save; a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save; a deleted round's rows |
 | `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`); the withdrawal's `delete_forecast` job (`forecasts_withdrawn`) drops its row through `forget_forecast_on` too, so a notice's row lowers `mystery_notice_given` with it |
 | `weather_pipeline_config` | `weather_settings_store` | one horizon, in a setting's save |
-| `rounds.phase1_done` | `phase1_service` | raised with the draw |
-| `rounds.phase2_done` | `phase2_service` | raised with the draw |
-| `rounds.phase3_done` | `phase3_service` | raised with the draw |
-| `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `phase_withdrawal` | lowered with the withdrawal |
+| `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `weather_draw_store` | raised with the phase's draw, lowered with its withdrawal |
 | `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation; the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
 | `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
-| `sessions.phase2_slot_type` | `phase2_service`, `phase_withdrawal` | written with the draw; cleared with the withdrawal |
+| `sessions.phase2_slot_type` | `weather_draw_store` | written with Phase 2's draw; cleared with its withdrawal |
 | `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
