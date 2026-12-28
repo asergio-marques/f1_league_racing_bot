@@ -143,9 +143,10 @@ from leaguebot.results.services.standings.standings_service import cascade_recom
 from leaguebot.results.services.review.verdict_announcement_service import (
     _banners_heading_sanctions_on,
     _banners_of_on,
-    _forget_banners_on,
 )
-from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+from leaguebot.results.services.review.verdict_records import select_verdicts
+from leaguebot.results.stores import verdict_store
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -727,7 +728,7 @@ def amendment_stage_changes(
     ) -> None:
         if (result.result or {}).get("kept"):
             return
-        await _forget_banners_on(db, [int(ctx.step_payload["message_id"])])
+        await verdict_store.forget_banners(db, [int(ctx.step_payload["message_id"])])
 
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),

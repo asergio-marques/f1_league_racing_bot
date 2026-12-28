@@ -31,7 +31,8 @@ from leaguebot.results.services.submission.result_submission_service import (
     _insert_new_tables_in_tx,
     recompute_former_drivers_for_round,
 )
-from leaguebot.results.stores import session_result_store
+from leaguebot.results.stores import session_result_store, verdict_store
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.jobs.scheduler import SchedulerService
@@ -56,16 +57,6 @@ class AmendmentWouldOrphanVerdictError(Exception):
     """
 
 
-#: The two tables whose rows point at a driver's result row, with the column each uses.
-#: ``results_purge_service._delete_rows`` names the same pair for the same reason.
-_VERDICT_TABLES: tuple[str, ...] = ("penalty_records", "appeal_records")
-
-
-def _verdict_fk_column(session_type: SessionType) -> str:
-    """The column of a verdict record that points at *session_type*'s result rows."""
-    return "qual_result_id" if session_type.is_qualifying else "race_result_id"
-
-
 async def _verdicts_by_driver(
     db, session_result_id: int, session_type: SessionType
 ) -> dict[str, dict[int, list[int]]]:
@@ -82,7 +73,7 @@ async def _verdicts_by_driver(
     from leaguebot.results.services.review.verdict_records import select_verdicts
 
     by_table: dict[str, dict[int, list[int]]] = {}
-    for verdict_table in _VERDICT_TABLES:
+    for verdict_table in VERDICT_TABLES:
         per_driver: dict[int, list[int]] = {}
         for row in await select_verdicts(
             db, verdict_table, "v.id AS verdict_id, r.driver_user_id AS driver_user_id",
@@ -107,14 +98,9 @@ async def _detach_verdicts(
     """
     if not verdicts:
         return
-    fk_col = _verdict_fk_column(session_type)
     for verdict_table, per_driver in verdicts.items():
         ids = [vid for vids in per_driver.values() for vid in vids]
-        placeholders = ", ".join("?" for _ in ids)
-        await db.execute(
-            f"UPDATE {verdict_table} SET {fk_col} = NULL WHERE id IN ({placeholders})",  # noqa: S608
-            ids,
-        )
+        await verdict_store.detach(db, verdict_table, session_type, ids)
 
 
 async def _repoint_verdicts(
@@ -151,7 +137,6 @@ async def _repoint_verdicts(
     def _now(driver_user_id: int) -> int:
         return current_of.get(driver_user_id, driver_user_id)
 
-    fk_col = _verdict_fk_column(session_type)
     table = "qualifying_session_results" if session_type.is_qualifying else "race_session_results"
     cursor = await db.execute(
         f"SELECT id, driver_user_id FROM {table} WHERE session_result_id = ?",  # noqa: S608
@@ -176,9 +161,8 @@ async def _repoint_verdicts(
     for verdict_table, per_driver in verdicts.items():
         for driver_user_id, verdict_ids in per_driver.items():
             for verdict_id in verdict_ids:
-                await db.execute(
-                    f"UPDATE {verdict_table} SET {fk_col} = ? WHERE id = ?",  # noqa: S608
-                    (new_row_of[_now(driver_user_id)], verdict_id),
+                await verdict_store.point_at(
+                    db, verdict_table, session_type, verdict_id, new_row_of[_now(driver_user_id)]
                 )
 
 
@@ -203,7 +187,7 @@ async def _remember_superseded_announcements_on(
     Commits nothing: the amendment's report stage saves it with the clearing of the records
     and the writing of the approved set, so a stop between them cannot lose the list.
     """
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     rows: list[dict] = []
     for table in VERDICT_TABLES:
@@ -245,12 +229,10 @@ async def _clear_round_verdict_records_on(
 
     Commits nothing, so the amendment's report stage clears and rewrites in one save.
     """
-    from leaguebot.results.services.review.verdict_records import delete_verdicts
-
     # Scoped to the sessions given, because those are all an amendment replays: clearing the
     # whole round would drop the decisions of sessions whose reports are never re-approved,
     # losing them outright.
-    await delete_verdicts(db, round_id=round_id, session_types=session_types)
+    await verdict_store.delete_verdicts(db, round_id=round_id, session_types=session_types)
 
 
 #: How long an amendment may sit unapproved before it is reverted (#345).
@@ -322,7 +304,7 @@ async def snapshot_before_amendment_on(
     pardons are asked of *attendance*, which keeps them as its own value that the snapshot holds
     as it is.
     """
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     sessions: list[dict] = []
     for session_type in session_types:
@@ -400,27 +382,19 @@ async def _restore_from_snapshot_on(
 
     snapshot = _json.loads(row["pre_amendment_state"])
 
-    from leaguebot.results.services.review.verdict_records import delete_verdicts
-
     for state in snapshot["sessions"]:
         session_type = SessionType(state["session_type"])
         session_result_id: int = state["session_result_id"]
         # Whatever the amendment left behind goes, in both tables, so the snapshot is
         # written over a clean slate rather than merged into one.
-        await delete_verdicts(db, session_result_id=session_result_id)
+        await verdict_store.delete_verdicts(db, session_result_id=session_result_id)
         await session_result_store.delete_rows(db, session_result_id, session_type)
         for driver_row in state["driver_rows"]:
             await session_result_store.put_back_row(db, session_type, driver_row)
         # The verdicts come back whole, ids included, so anything that referenced one
         # still finds it — and the DSQ marks they alone produce reappear with them.
         for verdict in state["verdicts"]:
-            verdict_row = verdict["row"]
-            columns = ", ".join(verdict_row)
-            placeholders = ", ".join("?" for _ in verdict_row)
-            await db.execute(
-                f"INSERT INTO {verdict['table']} ({columns}) VALUES ({placeholders})",  # noqa: S608
-                list(verdict_row.values()),
-            )
+            await verdict_store.put_back(db, verdict["table"], verdict["row"])
         header = state["header"]
         await session_result_store.set_entry(
             db, session_result_id,

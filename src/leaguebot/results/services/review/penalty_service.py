@@ -18,7 +18,8 @@ from leaguebot.core.utils.input_validator import (
     parse_penalty_seconds,
     parse_time,
 )
-from leaguebot.results.stores import session_result_store
+from leaguebot.results.stores import session_result_store, verdict_store
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
     from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
@@ -404,29 +405,20 @@ async def apply_penalties_on(
         qual_result_id = new_result_id if sp.session_type.is_qualifying else None
         # A decision read back from the round keeps its own author and time (#345).
         record_by = sp.decided_by or str(applied_by)
-        cursor = await db.execute(
-            """
-            INSERT INTO penalty_records (
-                race_result_id, qual_result_id,
-                penalty_type, time_seconds,
-                description, justification, applied_by, applied_at,
-                announcement_channel_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
-            """,
-            (
-                race_result_id,
-                qual_result_id,
-                sp.penalty_type,
-                sp.penalty_seconds,
-                sp.description,
-                sp.justification,
-                record_by,
-                sp.decided_at or now_str,
-            ),
+        record_id = await verdict_store.record_penalty(
+            db,
+            race_result_id=race_result_id,
+            qual_result_id=qual_result_id,
+            penalty_type=sp.penalty_type,
+            time_seconds=sp.penalty_seconds,
+            description=sp.description,
+            justification=sp.justification,
+            applied_by=record_by,
+            applied_at=sp.decided_at or now_str,
         )
         inserted_records.append(
             {
-                "id": cursor.lastrowid,
+                "id": record_id,
                 "race_result_id": race_result_id,
                 "qual_result_id": qual_result_id,
                 "driver_user_id": sp.driver_user_id,
@@ -484,7 +476,7 @@ async def load_staged_from_records(
     appeals: list[StagedPenalty] = []
     pardons: list[StagedPardon] = []
 
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     async with get_connection(db_path) as db:
         rows_of: dict[str, list[dict]] = {}

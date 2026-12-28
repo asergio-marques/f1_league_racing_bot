@@ -5,10 +5,8 @@ configured verdicts (penalty) channel after the respective review is approved.
 """
 from __future__ import annotations
 
-import json as _json
 import logging
 import sqlite3
-from datetime import datetime
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -273,22 +271,6 @@ async def _get_announcement_context(db_path: str, round_id: int) -> dict:
     }
 
 
-async def _record_banner_on(
-    db: aiosqlite.Connection, round_id: int, channel_id, message_id: int, *, now: datetime
-) -> None:
-    """Note the banner of a round's verdicts on *db*, committing nothing and swallowing nothing.
-
-    What `_record_banner` writes, for a job's ``record``, which saves it with the job's done
-    mark: a failure here is the job's failure, and the post is sent again, not left unrecorded.
-    The time is *now*, from the queue's clock.
-    """
-    await db.execute(
-        "INSERT INTO verdict_banner_messages "
-        "(round_id, channel_id, message_id, posted_at) VALUES (?, ?, ?, ?)",
-        (round_id, str(channel_id), str(message_id), now.isoformat()),
-    )
-
-
 async def _banners_of_on(db: aiosqlite.Connection, round_id: int) -> list[tuple[str, int]]:
     """Every banner recorded for *round_id*, as (channel id, message id), oldest first; on *db*."""
     cursor = await db.execute(
@@ -354,14 +336,6 @@ async def _round_banner_stands_last(db_path: str, round_id: int) -> bool:
         return await _round_banner_stands_last_on(db, round_id)
 
 
-async def _mark_banner_over_sanction_on(db: aiosqlite.Connection, banner_id: int) -> None:
-    """Note that the banner *banner_id* heads a sanction card, on *db*; commits nothing."""
-    await db.execute(
-        "UPDATE verdict_banner_messages SET heads_sanctions = 1 WHERE message_id = ?",
-        (str(banner_id),),
-    )
-
-
 async def _banners_heading_sanctions_on(
     db: aiosqlite.Connection, message_ids: list[int]
 ) -> set[int]:
@@ -375,17 +349,6 @@ async def _banners_heading_sanctions_on(
         [str(message_id) for message_id in message_ids],
     )
     return {int(row["message_id"]) for row in await cursor.fetchall()}
-
-
-async def _forget_banners_on(db: aiosqlite.Connection, message_ids: list[int]) -> None:
-    """Drop the records of banners that have been taken down, on *db*; commits nothing."""
-    if not message_ids:
-        return
-    placeholders = ", ".join("?" for _ in message_ids)
-    await db.execute(
-        f"DELETE FROM verdict_banner_messages WHERE message_id IN ({placeholders})",  # noqa: S608
-        [str(message_id) for message_id in message_ids],
-    )
 
 
 async def _get_result_context(db_path: str, race_result_id: int | None, qual_result_id: int | None) -> dict:
@@ -459,24 +422,6 @@ def _build_announcement_message(
         f"**Penalty**: {penalty_description}\n"
         f"**Description**: {_for_message(description_text)}\n"
         f"**Justification**: {_for_message(justification_text)}"
-    )
-
-
-async def _record_announcement_on(
-    db: aiosqlite.Connection, table: str, record_id: int, message_id: int, channel_id: int | None,
-    *, later_ids: Sequence[int] = (),
-) -> None:
-    """Record which messages carry a verdict on *db*; commits nothing, swallows nothing.
-    *message_id* is the first of them and *later_ids* the rest, in order.
-
-    Written for a job's ``record``, which saves it with the job's done mark, so that where a
-    verdict went is never lost to a stop between the post and the mark (#189). *table* is ``penalty_records`` or ``appeal_records``, written as a literal.
-    """
-    await db.execute(
-        f"UPDATE {table} SET announcement_message_id = ?, "  # noqa: S608 — literal table
-        "announcement_message_ids = ?, announcement_channel_id = ? WHERE id = ?",
-        (str(message_id), _json.dumps([message_id, *later_ids]),
-         str(channel_id) if channel_id is not None else None, record_id),
     )
 
 

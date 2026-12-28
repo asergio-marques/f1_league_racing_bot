@@ -75,6 +75,7 @@ from leaguebot.results.stores import (
     season_points_store,
     session_result_store,
     standings_store,
+    verdict_store,
 )
 from leaguebot.results.stores.results_post_store import (
     STANDINGS_CHANNEL_COLUMNS,
@@ -83,6 +84,7 @@ from leaguebot.results.stores.results_post_store import (
     STANDINGS_ID_COLUMNS,
     STANDINGS_IDS_COLUMNS,
 )
+from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 log = logging.getLogger(__name__)
 
@@ -164,7 +166,7 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
         _banners_of_on,
         _parse_chunk_ids,
     )
-    from leaguebot.results.services.review.verdict_records import VERDICT_TABLES, select_verdicts
+    from leaguebot.results.services.review.verdict_records import select_verdicts
 
     active_rounds = await active_season_rounds_on(db)
     if not active_rounds:
@@ -482,9 +484,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     await db.execute(
         f"DELETE FROM resubmission_drafts WHERE round_id IN ({marks})", round_ids  # noqa: S608
     )
-    await db.execute(
-        f"DELETE FROM verdict_banner_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await verdict_store.delete_rounds_banners(db, round_ids)
     await results_post_store.delete_rounds_notes(db, round_ids)
     await _delete_rows(db, round_ids)
 
@@ -607,17 +607,6 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     themselves cascade from ``session_results`` and need no statement of their own.
     """
     placeholders = ", ".join("?" for _ in round_ids)
-    race_scope = f"""
-        SELECT rsr.id FROM race_session_results rsr
-        JOIN session_results sr ON sr.id = rsr.session_result_id
-        WHERE sr.round_id IN ({placeholders})
-    """
-    qual_scope = f"""
-        SELECT qsr.id FROM qualifying_session_results qsr
-        JOIN session_results sr ON sr.id = qsr.session_result_id
-        WHERE sr.round_id IN ({placeholders})
-    """
-
     cursor = await db.execute(
         f"SELECT COUNT(*) FROM session_results WHERE round_id IN ({placeholders})",
         round_ids,
@@ -634,12 +623,7 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     )
     standings = (await sole_row(cursor))[0]
 
-    for table in ("penalty_records", "appeal_records"):
-        await db.execute(
-            f"DELETE FROM {table} WHERE race_result_id IN ({race_scope}) "  # noqa: S608
-            f"OR qual_result_id IN ({qual_scope})",
-            round_ids + round_ids,
-        )
+    await verdict_store.delete_rounds(db, round_ids)
     await session_result_store.delete_rounds(db, round_ids)
     await results_post_store.delete_session_posts(db, round_ids)
     await results_post_store.delete_standings_posts(db, round_ids)

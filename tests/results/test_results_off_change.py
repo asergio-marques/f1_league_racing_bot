@@ -894,7 +894,7 @@ async def test_a_discard_after_the_switch_off_says_the_season_can_still_be_compl
     from leaguebot.results.services.module import results_off_change
 
     monkeypatch.setattr(
-        results_off_change, "_forget_banners_on", AsyncMock(side_effect=RuntimeError("stuck"))
+        results_off_change.verdict_store, "forget_banners", AsyncMock(side_effect=RuntimeError("stuck"))
     )
     seeded = await _seed(tmp_path)
     await _announce_verdicts(seeded.db_path)

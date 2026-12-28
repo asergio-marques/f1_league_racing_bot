@@ -664,11 +664,7 @@ async def test_apply_penalties_on_stamps_with_the_handed_time_and_commits_nothin
     from leaguebot.framework.db.database import get_connection
     from leaguebot.results.services.review.penalty_service import apply_penalties_on
     from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on
-    from leaguebot.results.services.review.verdict_announcement_service import (
-        _mark_banner_over_sanction_on,
-        _record_announcement_on,
-        _record_banner_on,
-    )
+    from leaguebot.results.stores import verdict_store
 
     now = datetime.datetime(2026, 10, 5, 12, 0, tzinfo=datetime.timezone.utc)
     db_path, round_id, division_id, sr_id = await _seed_one_session(tmp_path, "FEATURE_RACE")
@@ -705,9 +701,11 @@ async def test_apply_penalties_on_stamps_with_the_handed_time_and_commits_nothin
         empty = await _counts(db)
 
         inserted = await apply_penalties_on(db, round_id, division_id, staged, 999, now=now)
-        await _record_announcement_on(db, "penalty_records", inserted[0]["id"], 8700, 704)
-        await _record_banner_on(db, round_id, 704, 8701, now=now)
-        await _mark_banner_over_sanction_on(db, 8701)
+        await verdict_store.record_announcement(
+            db, "penalty_records", inserted[0]["id"], [8700], 704
+        )
+        await verdict_store.record_banner(db, round_id, 704, 8701, now)
+        await verdict_store.mark_banner_over_sanction(db, 8701)
 
         applied_at = (await (await db.execute(
             "SELECT applied_at, announcement_message_id FROM penalty_records")).fetchone())

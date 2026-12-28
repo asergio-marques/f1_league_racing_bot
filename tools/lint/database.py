@@ -551,16 +551,18 @@ _SPLICED_WRITE = re.compile(
 #: there. The count is held exactly, so a statement added later is read by hand too.
 TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
     ("results/services/module/results_purge_service.py", "_delete_rows"):
-        (2, ("penalty_records", "appeal_records", "round_submission_channels", "config_choices")),
-    ("results/services/review/verdict_announcement_service.py", "_record_announcement_on"):
+        (1, ("round_submission_channels", "config_choices")),
+    ("results/stores/verdict_store.py", "record_announcement"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/review/verdict_records.py", "delete_verdicts"):
+    ("results/stores/verdict_store.py", "detach"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_detach_verdicts"):
+    ("results/stores/verdict_store.py", "point_at"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
+    ("results/stores/verdict_store.py", "put_back"):
         (1, ("penalty_records", "appeal_records")),
-    ("results/services/round_amendment/amendment_writes.py", "_restore_from_snapshot_on"):
+    ("results/stores/verdict_store.py", "delete_verdicts"):
+        (1, ("penalty_records", "appeal_records")),
+    ("results/stores/verdict_store.py", "delete_rounds"):
         (1, ("penalty_records", "appeal_records")),
 }
 
@@ -815,8 +817,6 @@ SPLICED_READS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
         (2, "results' own live and staged points tables, handed by its callers"),
     ("results/services/review/review_posting.py", "withdraw_round_standings_on"):
         (1, "results' own standings snapshots"),
-    ("results/services/review/verdict_records.py", "delete_verdicts"):
-        (1, "the session result tables, results' own"),
     ("results/services/review/verdict_records.py", "select_verdicts"):
         (2, "`VERDICT_TABLES` and the session result tables, results' own"),
     ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
@@ -825,6 +825,8 @@ SPLICED_READS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
         (1, "results' own session result tables"),
     ("results/services/standings/standings_service.py", "previous_standing_positions"):
         (1, "results' own standings snapshots"),
+    ("results/stores/verdict_store.py", "delete_verdicts"):
+        (1, "the session result tables, results' own"),
 }
 
 
@@ -924,7 +926,7 @@ SPLICED_SOURCES: tuple[tuple[str, str], ...] = (
     ("core/services/settings/channel_registry_service.py", "SERVER_SOURCES"),
     ("core/services/settings/channel_registry_service.py", "DIVISION_SOURCES"),
     ("core/services/upkeep/factory_reset_service.py", "_OTHER_SOURCES"),
-    ("results/services/review/verdict_records.py", "VERDICT_TABLES"),
+    ("results/stores/verdict_store.py", "VERDICT_TABLES"),
 )
 
 

@@ -82,8 +82,7 @@ from leaguebot.results.services.module.results_purge_service import (
     message_link,
     take_down,
 )
-from leaguebot.results.services.review.verdict_announcement_service import _forget_banners_on
-from leaguebot.results.stores import results_settings_store
+from leaguebot.results.stores import results_settings_store, verdict_store
 
 __all__ = ["results_off_change", "ALREADY_DISABLED"]
 
@@ -239,7 +238,7 @@ def results_off_change(
 
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         tally = _tally(ctx)
-        await _forget_banners_on(db, tally["banners_down"])
+        await verdict_store.forget_banners(db, tally["banners_down"])
         lines: tuple[str, ...] = ()
         channels_left = tally["channels_left"]
         if tally["had_messages"] or channels_left:

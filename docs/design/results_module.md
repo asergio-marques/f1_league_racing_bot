@@ -172,14 +172,8 @@ code to it.
 | `session_results` | `session_result_store` | a session as entered, its entry as amended or put back, and a round's sessions deleted as they are replaced, cleared or gone |
 | `session_results_posts` | `results_post_store` | where a session's table stands; the channel of one that recorded none, noted before the setting moves; the postings of sessions not entered again forgotten; and a deleted round's |
 | `qualifying_session_results`, `race_session_results` | `session_result_store` | the drivers' rows of a session, deleted to be written again and put back as they were; the points each earns; a review's disqualifications, times and places; a deleted driver's let go of and a merged driver's handed to the one kept |
-| `penalty_records` | `penalty_service` | a penalty as its review is approved |
-| `appeal_records` | `review_prompts` | an appeal's correction as its review is approved |
-| `penalty_records`, `appeal_records` | `verdict_announcement_service` | where a verdict was announced |
-| | `verdict_records` (`delete_verdicts`) | the verdicts of driver rows about to be deleted |
-| | `amendment_writes` | a verdict detached from a row about to be written again and pointed at the new one, and a verdict put back |
-| | `results_purge_service` | a deleted round's verdicts |
-| `verdict_banner_messages` | `verdict_announcement_service` | a banner recorded, marked as heading a sanction, and forgotten |
-| | `results_purge_service` | a deleted round's banners |
+| `penalty_records`, `appeal_records` | `verdict_store` | a penalty as its review is approved, and an appeal's correction; where each was announced; let go of a row about to be written again and pointed at the new one; put back as an amendment is undone; and deleted, a session's, a round's or several rounds' |
+| `verdict_banner_messages` | `verdict_store` | a banner recorded, marked as heading a sanction and forgotten, and a deleted round's |
 | `driver_standings_snapshots` | `standings_store` | a round's standings, the places of an account its driver has left dropped, a round's deleted as they are withdrawn or the round goes, a deleted driver's let go of and a merged driver's handed to the one kept |
 | `team_standings_snapshots` | `standings_store` | a round's standings, and a round's deleted |
 | `round_standings_posts` | `results_post_store` | where each championship's standings after a round stand; the channel of one that recorded none, noted before the setting moves; and a round's deleted as its standings are withdrawn or the round goes |
