@@ -57,7 +57,7 @@ code to it.
 | Table | Written by | What it writes |
 |---|---|---|
 | `image_config` | `image_config_service` | the row created, a text value, a flag, and the daily portraits' time |
-|  | `module_switch_settings` | the module's switch, naming only it |
+| | `module_switch_settings` | the module's switch, naming only it |
 | `image_aspect_toggles` | `image_config_service` | the nine toggles created, and one switched |
 | `image_tier_colour` | `image_config_service` (`set_tier_colours_on`) | a tier's colours |
 | `image_season_config` | `season_config` | a season's record as its configuration is confirmed, deleted with the season |
