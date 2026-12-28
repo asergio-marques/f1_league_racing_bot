@@ -362,11 +362,9 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `queued_changes` | `queue_store` | a change asked for |
-| | `change_queue.ChangeQueue` | a change asked for, its state, and its acknowledgement |
+| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement |
 | | `queue_records` | a waiting change dropped, and every change deleted from a restored database |
-| `queued_change_steps` | `queue_store` | a change's jobs |
-| | `change_queue.ChangeQueue` | a change's jobs, their results, their tries and their stop notices |
+| `queued_change_steps` | `queue_store` | a change's jobs, their results, their tries and their stop notices |
 | | `queue_records` | every job deleted from a restored database |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
