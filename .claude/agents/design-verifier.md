@@ -69,7 +69,7 @@ report every failure with its line in the file:
    names no issue. It may say that where a rule is checked the check lists today's breaches,
    and that the rest is tracked on GitHub.
 6. **It covers what its issue asks for.** For a module file, each against the section of
-   `architecture.md` it answers to: its tables and what each row means, its own columns on core's
+   `architecture.md` it answers to: its tables, what each row means and who writes each, its own columns on core's
    tables, and any link of its own that stops a delete; its services and what each owns; its changes
    as the change queue carries them, with their steps and which must be all or nothing; its timed
    events, what each declares when missed, and the start-up work it owes; what it posts, of which

@@ -5,8 +5,8 @@ every module. The framework's design file (`framework.md`), core's (`core.md`) a
 (`results_module.md` and the rest) are to cover their own part only, and point back here rather than
 repeat it.
 
-It describes the shape the code is to have. Parts of the code do not have it yet: where a test holds
-a rule, the test lists what does not match today (see "How the rules are checked"), and the rest of
+It describes the shape the code is to have. Parts of the code do not have it yet: where the linter
+holds a rule, it lists what does not match today (see "How the rules are checked"), and the rest of
 the work is tracked on GitHub. Once the code has been brought to it, where this file and the code
 disagree about what the code *does*, the code wins and this file is corrected.
 
@@ -22,10 +22,11 @@ the highest of its section, wherever in the section it stands. A number is never
 rule, and one withdrawn is dealt with as CLAUDE.md, "Specification rules", has it. The other design
 files, docstrings and tests cite a rule by its number.
 
-*Held by* names the test, the contract in `.importlinter` or the type check that fails where the code
-breaks the rule. "In part" and "for" say how much of the rule it sees, and "none" that nothing but a
-reader holds it. A test is named by its file and its function, the file being under `tests/`, in the
-folder of the part it tests where two share a name.
+*Held by* names the test, the linter's check, the contract in `.importlinter` or the type check that
+fails where the code breaks the rule. What the linter checks, no test does. "In part" and "for" say
+how much of the rule it sees, and "none" that nothing but a reader holds it. A test is named by its
+file and its function, the file being under `tests/`, in the folder of the part it tests where two
+share a name. A check of the linter's is named as it reports itself.
 
 ---
 
@@ -35,8 +36,8 @@ folder of the part it tests where two share a name.
 
 - [ARC-LAY-001] The bot shall be one package, `leaguebot`, imported as it is installed and from one
   place, never through `src`.
-  *Held by:* `test_import_roots.py::test_no_module_in_src_imports_it_as_the_src_package`,
-  `test_import_roots.py::test_leaguebot_is_imported_from_this_checkout`.
+  *Held by:* the linter, ruff's `TID251` and `one-import-root`; for the tests' own import,
+  `tests/conftest.py`, which refuses to run on another checkout's bot.
 
 The package is installed into the virtualenv through a `pyproject.toml` and started with `python -m
 leaguebot`. The tests then import the bot exactly as it runs, from one place; when the tests and the
@@ -48,20 +49,20 @@ the start command instead of installing.
 
 - [ARC-LAY-002] The code shall sit in three layers, each depending only on those below it: `utils`,
   the framework, then core and the modules.
-  *Held by:* the contracts of [ARC-LAY-003] and [ARC-LAY-004].
+  *Held by:* the contracts of [ARC-LAY-003] and [ARC-LAY-004], which the linter's
+  `contracts-of-the-layers` keeps whole.
   - [ARC-LAY-003] `utils` shall import nothing of the bot.
     *Held by:* `.importlinter`, `utils-imports-nothing-of-the-bot`.
   - [ARC-LAY-004] The framework may use `utils`, and shall import nothing of core or of any module.
     *Held by:* `.importlinter`, `the-framework-uses-no-league-rule`.
 - [ARC-LAY-005] The bot's type (`LeagueBot`) alone, under `TYPE_CHECKING`, may name what core and
   the modules hold.
-  *Held by:*
-  `test_import_contracts.py::test_the_bot_s_type_names_the_services_for_the_type_checker_only`.
+  *Held by:* the linter's `bot-type-imports`.
 - [ARC-LAY-006] The framework shall hold no league rule, and no command.
   *Held by:* none.
 - [ARC-LAY-007] What the framework needs of the league it shall ask through a protocol of its own,
   which core fulfils and the builder hands over. It shall read no service of core's on the bot.
-  *Held by:* `test_architecture_rules.py::test_the_framework_reads_no_service_of_core_s_on_the_bot`.
+  *Held by:* the linter's `core-services-in-the-framework`.
   - [ARC-LAY-008] Where it must let core or a module act at a moment of its own, it shall call a
     hook.
     *Held by:* none.
@@ -130,22 +131,18 @@ framework, which would put league rules (the roles, test mode) in the layer mean
 - [ARC-LAY-012] Core and each module shall have a folder of its own, holding one folder for each
   kind of code: `cogs/`, `services/`, `models/`, `utils/`. The framework has the same, with `db/`;
   `utils` holds its files directly.
-  *Held by:* `test_import_contracts.py::test_every_file_sits_in_a_folder_the_contracts_name`.
+  *Held by:* the linter's `files-in-their-folders`.
 - [ARC-LAY-013] The framework's and core's services shall sit in topic folders. A module's sit in
   `services/` unless its design file groups them.
-  *Held by:*
-  `test_import_contracts.py::test_core_s_services_sit_in_topic_folders_plumbing_apart_from_league_rules`,
-  `test_import_contracts.py::test_the_framework_s_services_sit_in_its_topic_folders`.
-- [ARC-LAY-014] The tests shall follow the same folders, beside `tests/repository/` and
-  `tests/support/`.
+  *Held by:* the linter's `services-in-topic-folders`.
+- [ARC-LAY-014] The tests shall follow the same folders, beside `tests/support/`.
   *Held by:* none.
 
 Core and each module are a **part**. A part's **cogs** are its commands, and the buttons and forms
 they post; its **services** are its rules and its database code; and its **models** are plain data.
 Which module owns a file is then plain from where it sits. `tests/` has a folder for core, one for
-each module and one for each layer; `tests/repository/` holds the checks that read
-the code rather than run it (these rules among them) and those of the type check's settings and
-stubs, and `tests/support/` the helpers the tests share.
+each module and one for each layer, and `tests/support/` holds the helpers the tests share. The
+checks that read the code rather than run it are the linter's, in `tools/lint/`.
 
 *Rejected:* grouping by layer first (`services/results/`, `cogs/results/` and so on), which spreads
 one module over four folders. *Rejected:* grouping only the services by module. *Rejected:* staying
@@ -199,17 +196,14 @@ long to read.
     it covers.
 - [ARC-LAY-019] Each module shall have one wiring file, holding its sign-ups to every hook it joins,
   its switch reader, its change types, its timed jobs and its start-up steps.
-  *Held by:*
-  `test_import_contracts.py::test_every_module_has_its_wiring_and_only_the_entry_point_imports_it`;
-  for the hooks one module joins,
-  `test_architecture_rules.py::test_the_entry_point_signs_up_no_hook_one_module_joins`.
+  *Held by:* for the file, the linter's `modules-have-a-wiring`; for the hooks one module joins, the linter's
+  `hooks-signed-up-in-wirings`.
   - [ARC-LAY-020] Nothing but the entry point shall import a module's wiring.
     *Held by:* `.importlinter`, `nothing-imports-a-module-s-wiring-but-the-entry-point`.
   - [ARC-LAY-021] A wiring may look services and the queue up on the bot, as the builder does.
-    *Held by:* `test_architecture_rules.py::test_a_module_s_wiring_keeps_the_entry_point_s_rules`.
+    *Held by:* the linter's `services-handed-to-services` and `queue-handed-to-services`.
 - [ARC-LAY-022] The entry point and a module's wiring shall hold no rule and no database code.
-  *Held by:* for the database code,
-  `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+  *Held by:* for the database code, the linter's `database-code-in-services`.
 
 A module's wiring (`<module>/wiring.py`) sits beside its kind folders, and is the module's part of
 the builder. Core and the framework have none: core's part is the builder's own, and the framework
@@ -246,8 +240,7 @@ point, which would then hold every module's registrations and grow with each mod
 - [ARC-LAY-023] A cog shall turn a command, button or form into a call to one service, and reply,
   save where a service's workflow answers a press itself. It shall hold no database code and no
   league rule.
-  *Held by:* for the database code,
-  `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+  *Held by:* for the database code, the linter's `database-code-in-services`.
 - [ARC-LAY-024] A cog shall hold one command group. Split into files, it stays one cog, its
   subgroups declared together in the group's own file, in the order a league sees them.
   *Held by:* in part:
@@ -352,11 +345,12 @@ point, which would then hold every module's registrations and grow with each mod
   *Held by:* `test_entry_point.py::test_build_returns_every_service_complete`.
 - [ARC-LAY-035] A service shall not look another service, the router or a hook up on the bot, save
   through the helpers named for it.
-  *Held by:* `test_architecture_rules.py::test_no_service_looks_another_service_up_on_the_bot`.
+  *Held by:* the linter's `services-handed-to-services`.
 - [ARC-LAY-036] A service or a helper shall not reach the change queue through the bot.
-  *Held by:* `test_architecture_rules.py::test_no_service_reaches_the_change_queue_through_the_bot`.
+  *Held by:* the linter's `queue-handed-to-services`.
 - [ARC-LAY-037] Every attribute attached to the bot shall be declared on `LeagueBot`.
-  *Held by:* the type check, for an attribute set by assignment; for one declared and never attached,
+  *Held by:* the type check, for an attribute set by assignment; the linter's
+  `attributes-set-by-name`, for one set with `setattr`; for one declared and never attached,
   `test_entry_point.py::test_build_returns_every_service_complete`.
   - [ARC-LAY-038] Its one behaviour shall be `setup_hook`.
     *Held by:* `test_league_bot.py::test_setup_hook_is_the_bot_types_one_behaviour`.
@@ -389,15 +383,14 @@ reads the league's settings through the protocol and never through `config_servi
 ### The dependency table
 
 - [ARC-MOD-001] A module may depend on core, and core shall use no module.
-  *Held by:* `.importlinter`, `core-uses-no-module`;
-  `test_architecture_rules.py::test_core_reads_no_module_s_service_on_the_bot`.
+  *Held by:* `.importlinter`, `core-uses-no-module`; the linter's `module-services-in-core`.
 - [ARC-MOD-002] A module shall use another only where the dependency table allows it. The table is
   written once, in `module_dependencies.py`. Every module may use the image module without an entry
   in it.
   *Held by:* `.importlinter`, `results-uses-no-other-module-but-image`,
   `attendance-uses-no-other-module-but-results-and-image`, `signup-uses-no-other-module-but-image`
-  and `weather-uses-no-other-module-but-image`, held to the table by
-  `test_import_contracts.py::test_every_module_is_under_the_rules_between_modules`.
+  and `weather-uses-no-other-module-but-image`, held to the table by the linter's
+  `contracts-between-modules`.
 
 The table is read wherever it matters: when a module is turned on, when one is turned off, and when
 a warning names what will be switched off with it. It starts with one entry, attendance needing
@@ -407,15 +400,14 @@ results [ATT-MOD-007]. Stewarding adds a second [STW-MOD-007].
 
 - [ARC-MOD-003] Core shall reach a module only through a hook, through a change it asks for by its
   kind, or, for the image module, through the protocol core declares.
-  *Held by:* the tests of [ARC-MOD-001].
+  *Held by:* the linter's checks of [ARC-MOD-001].
   - [ARC-MOD-004] The part whose moment it is shall declare the hook, naming no module and no
     module's operation, the roster's two hooks for signing fake drivers up alone excepted.
     *Held by:* none.
   - [ARC-MOD-005] Only core shall call the subscribers of a hook it declares as a list.
     *Held by:* none.
   - [ARC-MOD-006] A subscriber shall work on the connection it is handed, where it is handed one.
-    *Held by:* in part:
-    `test_architecture_rules.py::test_nothing_else_is_awaited_while_a_write_is_open`.
+    *Held by:* in part: the linter's `awaits-inside-a-save`.
   - [ARC-MOD-007] A subscriber of a hook that asks a question (its name ends in `_read`) shall write
     nothing.
     *Held by:* none.
@@ -485,7 +477,7 @@ registering a module object for each module, more machinery than a handful of mo
   *Held by:*
   `test_module_service.py::test_each_switch_is_answered_by_the_reader_its_module_registered`.
   - [ARC-MOD-011] The framework's module service shall name no module.
-    *Held by:* none.
+    *Held by:* the linter's `module-service-names-no-module`.
   - [ARC-MOD-012] Asking for a switch nobody signed up for shall raise `SwitchNotSignedUp`.
     *Held by:* `test_module_service.py::test_a_switch_no_module_signed_up_for_is_an_error_not_off`.
 - [ARC-MOD-013] A module shall check its own switch where its own work starts, the image module's
@@ -698,9 +690,10 @@ record. The steps of signup's switch-on are in signup_module.md.
   parts there are.
 - [ARC-MOD-030] Every store of league state in memory shall be cleared by a pack and a factory
   reset, or be named as holding none.
-  *Held by:* in part, for the stores its tests name: `test_in_memory_state.py`.
+  *Held by:* in part: for a store missed, the linter's `stores-in-memory`; for the clearing,
+  `test_in_memory_state.py`.
 - [ARC-MOD-031] A name that starts with an underscore shall be used only inside its own module.
-  *Held by:* `test_architecture_rules.py::test_no_private_name_crosses_a_module`.
+  *Held by:* the linter's `private-names`.
   - [ARC-MOD-032] What a module offers the others shall be public, and its docstring shall say what
     it promises.
     *Held by:* none.
@@ -724,11 +717,11 @@ The underscore is PEP 8's convention, extended to the files of one module.
 
 - [ARC-CHG-001] Every change to the bot's data shall go through the one queue, whoever or whatever
   asks. A command that only reads does not.
-  *Held by:*
-  `test_architecture_rules.py::test_nothing_writes_to_the_database_outside_a_queued_change`.
+  *Held by:* the linter's `saves-outside-a-change`.
   - [ARC-CHG-002] Beside the presses on a stop notice and a restore's swap at start-up, three are
     excepted: `/bot pack`, the factory reset's wipe, and the portrait register.
-    *Held by:* in part: the test of [ARC-CHG-001], which names the pack and the portrait register.
+    *Held by:* in part: the linter's check of [ARC-CHG-001], which names the pack and the portrait
+    register.
   - [ARC-CHG-003] The queue shall be kept in the database.
     *Held by:*
     `test_change_queue.py::test_a_change_cut_off_by_a_stop_carries_on_from_the_first_step_not_done`.
@@ -1346,17 +1339,15 @@ already claimed (`core/services/settings/bot_init_change.py`).
 ### Connections and saves
 
 - [ARC-DAT-001] All database code shall be in services, or in the framework's database code.
-  *Held by:* `test_architecture_rules.py::test_database_code_lives_only_in_services`.
+  *Held by:* the linter's `database-code-in-services`.
 - [ARC-DAT-002] Connections shall be lent, by `get_connection` alone.
   *Held by:* `test_database.py::test_a_connection_returned_cleanly_is_lent_again`, for the lending.
   - [ARC-DAT-003] Nothing outside the database code shall leave anything set on a connection.
-    *Held by:*
-    `test_architecture_rules.py::test_a_lent_connection_carries_only_what_the_database_code_sets`.
+    *Held by:* the linter's `lent-connections`.
   - [ARC-DAT-004] No connection shall be handed back up to a caller.
     *Held by:* none.
   - [ARC-DAT-005] A function handed a connection shall commit nothing on it.
-    *Held by:* in part:
-    `test_architecture_rules.py::test_nothing_writes_to_the_database_outside_a_queued_change`.
+    *Held by:* in part: the linter's `saves-outside-a-change`.
 
 Connections are lent again, not opened for every operation: opening one starts a thread and makes
 SQLite read the whole schema before its first statement, and a change opens a great many.
@@ -1387,9 +1378,8 @@ once.
 
 - [ARC-DAT-006] While a save is open, only that save's own connection shall be awaited: neither
   Discord nor a second connection.
-  *Held by:* in part:
-  `test_architecture_rules.py::test_nothing_else_is_awaited_while_a_write_is_open`, which does not
-  see a write made through a helper in a function that opens its own connection.
+  *Held by:* in part: the linter's `awaits-inside-a-save`, which does not see a write made through a
+  helper in a function that opens its own connection.
 
 SQLite lets one writer in at a time, so a post made in the middle of a save holds up every other
 save in the bot for as long as Discord takes to answer, and a second connection that tried to write
@@ -1403,19 +1393,40 @@ Save first, then post, then record what was posted in a save of its own.
 ### Whose table it is
 
 - [ARC-DAT-007] Every table shall have one owner, core or a module.
-  *Held by:* `test_schema_rules.py::test_every_table_has_an_owner`.
+  *Held by:* the linter's `tables-have-an-owner`.
   - [ARC-DAT-008] Its owner alone shall write it.
-    *Held by:* `test_architecture_rules.py::test_each_table_is_written_by_the_module_that_owns_it`.
+    *Held by:* the linter's `tables-written-by-their-owner`.
+  - [ARC-DAT-027] Within its owner, a table shall be written only by the files its owner's design
+    file names for it, and only by the class where it names one; and a module's own column on a core
+    table only by those the module's design file names.
+    *Held by:* the linter's `table-writers`, which holds today's breaches and names the issue for
+    each.
+  - [ARC-DAT-028] A design file shall name a file for a table only where the file looks after the
+    table's rows, records something of its own on them, or clears them up as a season, a division, a
+    round, a driver or the league goes.
+    *Held by:* none.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
     was itself handed, where it has one.
-    *Held by:* `test_architecture_rules.py::test_each_table_is_read_by_the_module_that_owns_it`.
+    *Held by:* the linter's `tables-read-by-their-owner`.
   - [ARC-DAT-010] A module's own columns on a core table shall be read and set by that module alone.
-    *Held by:*
-    `test_architecture_rules.py::test_a_module_s_own_column_is_read_and_set_by_that_module_alone`.
-  - [ARC-DAT-011] A module's design file shall list its tables, its columns on core tables, its
-    stored copies with what recomputes or writes each, its links that are there to stop a delete,
-    and any column kept unread.
-    *Held by:* none.
+    *Held by:* the linter's `own-columns`.
+  - [ARC-DAT-011] A module's design file shall list its tables, who writes each, its columns on core
+    tables, its stored copies with what recomputes or writes each, its links that are there to stop
+    a delete, and any column kept unread.
+    *Held by:* for its tables, who writes each and its columns on core tables, the linter's
+    `table-writers`; for the rest, none.
+
+A table's writers are the files whose own SQL changes it. Each design file names them under "Who
+writes each table", in one form: the table, the file (with its class, as `file.Class`, where the
+writer is one), and what it writes; a column a module keeps on a core table is written
+`table.column`, in that module's file. The linter reads that section and holds the code to it, so
+the list lives in one place. What a file records of its own is, for instance, the id of the message
+it posted or the points it worked out. Where a file wants any other change it asks the file that
+looks after the row, so that what a value such as "closed" means is decided once.
+
+*Rejected:* holding a table to its module alone, which lets any file of the module change any of its
+rows, so that a change to what a row means has to be found and made in each. *Rejected:* a list of
+writers kept in the linter, a second one beside the design files' that could disagree with it.
 
 A module asks core through core's services, which it may import, and core asks a module through a
 hook, or the image module through its protocol [ARC-MOD-003]. A query that would join another
@@ -1551,7 +1562,8 @@ down how each link should behave, which would never run a delete.
     `run_migrations` docstring.
     *Held by:* none.
 - [ARC-DAT-025] A column nothing reads shall be removed, save one a specification keeps as history.
-  *Held by:* none.
+  *Held by:* in part: the linter's `columns-nothing-reads`, which takes a column as read where its
+  name stands anywhere it could be read.
 - [ARC-DAT-026] A stored record shall keep the account it was written under, and shall be matched to
   its driver through core's account helpers (`driver_service`), never by comparing the stored
   account.
@@ -1636,14 +1648,13 @@ log says so, and the log channel too where the check gave the verdict a line).
 ### The scheduler
 
 - [ARC-TIM-004] Jobs shall be armed, found and removed only through the framework's scheduler.
-  *Held by:* `test_architecture_rules.py::test_nothing_reaches_past_the_scheduler_service`.
+  *Held by:* the linter's `scheduler-reached-around`.
   - [ARC-TIM-005] The scheduler alone shall import APScheduler, and shall name no round, module or
     kind of job.
-    *Held by:* for the import,
-    `test_architecture_rules.py::test_nothing_but_the_scheduler_imports_apscheduler`; for the names,
-    none.
+    *Held by:* for the import, `.importlinter`, `only-the-scheduler-imports-apscheduler`; for the
+    names, the linter's `scheduler-names-no-round-or-module`.
   - [ARC-TIM-006] Every job shall be armed with no lateness limit.
-    *Held by:* `test_architecture_rules.py::test_no_job_is_armed_with_a_lateness_limit`.
+    *Held by:* the linter's `jobs-without-a-lateness-limit`.
   - [ARC-TIM-007] A job shall be named from its kind and its subject, so that arming it again
     replaces it.
     *Held by:* for one-off timers,
@@ -1657,8 +1668,7 @@ log says so, and the log channel too where the check gave the verdict a line).
     function.
     *Held by:* none.
   - [ARC-TIM-010] Core shall name no kind of a round's timer, and none of a module's windows.
-    *Held by:* for the kinds,
-    `test_architecture_rules.py::test_core_names_no_kind_of_a_round_s_timer`.
+    *Held by:* for the kinds, the linter's `timer-kinds-in-core`.
   - [ARC-TIM-011] Only a season's approval, a round's amendment and a round's re-arming shall arm
     leads.
     *Held by:* none.
@@ -1893,8 +1903,8 @@ that would have to agree.
 
 - [ARC-TIM-025] Work started in the background and not waited for shall be started through the one
   helper, which keeps hold of it and reports its failure. The change queue holds its own workers.
-  *Held by:* in part: `test_architecture_rules.py::test_no_background_task_is_started_and_dropped`,
-  for a task nobody keeps; `test_background.py::test_a_task_that_raises_is_logged_and_reported`.
+  *Held by:* in part: the linter's `dropped-tasks`, for a task nobody keeps;
+  `test_background.py::test_a_task_that_raises_is_logged_and_reported`.
 - [ARC-TIM-026] Slow work shall run off the bot's loop.
   *Held by:* for image, `test_image_sweeps_off_the_loop.py`; for the rest, none.
 - [ARC-TIM-030] A command, button or form whose work may outlast the three seconds Discord allows
@@ -1923,16 +1933,15 @@ follows.
 ### The clock
 
 - [ARC-TIM-027] A service shall take the time as `now`, and shall not read the clock.
-  *Held by:* `test_architecture_rules.py::test_no_service_reads_the_wall_clock`.
+  *Held by:* the linter's `wall-clock`.
   - [ARC-TIM-028] Whatever hands a service its `now` shall read the change queue's clock, which is
     the bot's.
     *Held by:* none.
   - [ARC-TIM-029] Every time inside the bot shall be in UTC, and be stored from that `now` in ISO
     8601 with its offset, never by SQLite's clock.
-    *Held by:* for SQLite's clock,
-    `test_architecture_rules.py::test_no_statement_reads_sqlites_clock`,
-    `test_schema_rules.py::test_no_column_defaults_to_sqlites_clock`; for UTC, in part,
-    `test_no_naive_utc_timestamps.py::test_src_never_calls_utcnow`.
+    *Held by:* for SQLite's clock, the linter's `sqlite-clock`,
+    `test_schema_rules.py::test_no_column_defaults_to_sqlites_clock`; for UTC, in part, the linter,
+    ruff's `DTZ`.
 
 What hands a service its `now` is a cog, a change type, the start-up sweep, or the queue as it hands
 each job the time it starts (`framework.md`, "The clock"). As each reads the change queue's clock
@@ -1950,8 +1959,7 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
 
 - [ARC-PST-001] A standing post, a notice and a post in a channel the bot owns shall each go through
   the handler for its kind, and a log line through the log writer, as [ARC-ERR-009] has it.
-  *Held by:* in part: `test_architecture_rules.py::test_posts_go_through_the_output_handlers`, for a
-  handler, not for which.
+  *Held by:* in part: the linter's `posts-through-handlers`, for a handler, not for which.
   - [ARC-PST-002] A handler shall send, edit or delete and nothing else, and raise what Discord
     raises. A text too long for one message is several sends and edits, and a post that fails
     part-way the deletes of what it sent. The log writer alone contains its failures.
@@ -1959,7 +1967,7 @@ remember the conversion. How tests treat `now` is CLAUDE.md's.
     `test_owned_channel_handler.py::test_the_owned_channel_handler_raises_what_discord_raises`,
     `test_standing_post_handler.py::test_delete_standing_deletes_and_raises_what_discord_raises`.
 - [ARC-PST-020] A post's text shall be divided for Discord's limit by its handler alone.
-  *Held by:* `test_architecture_rules.py::test_no_post_s_text_is_divided_outside_the_handlers`.
+  *Held by:* the linter's `texts-divided-by-handlers`.
 - [ARC-PST-021] A handler shall give back every message of a post.
   *Held by:*
   `test_long_posts.py::test_a_long_text_is_posted_as_several_and_every_message_is_given_back`.
@@ -2030,12 +2038,11 @@ one handler per channel, which repeats the same rules a dozen times.
 
 - [ARC-PST-003] Every post, edit and deletion, and every channel made or deleted, shall be a job of
   a change, its function wearing `posts_in_a_job`, save those named off the queue with their reason.
-  *Held by:*
-  `test_architecture_rules.py::test_no_post_is_made_outside_a_job_but_those_named_off_the_queue`.
+  *Held by:* the linter's `posts-in-a-job`.
   - [ARC-PST-004] Four kinds are excepted: a log line and the stop notice; a reply to a command or a
     press; the factory reset's clean-up; and the turn-away with its mark.
-    *Held by:* in part: the test of [ARC-PST-003], which names the factory reset's functions, knows
-    a reply by the shape of its call, and passes over the router whole.
+    *Held by:* in part: the linter's check of [ARC-PST-003], which names the factory reset's
+    functions, knows a reply by the shape of its call, and passes over the router whole.
 
 As a job of a change, each post is recorded, is tried again on the queue's schedule, and stops its
 lane where it fails [ARC-CHG-023]. The rule has two halves:
@@ -2114,8 +2121,7 @@ The four kinds excepted, each with its reason:
     `test_output_router.py::test_a_notice_s_role_mention_is_the_only_one_left_unwrapped`.
   - [ARC-PST-011] A member's name shall stand in code in every text the members at large cannot read
     [COR-CHN-026].
-    *Held by:* for a name before its mention,
-    `test_member_names_in_code.py::test_no_name_in_the_bot_stands_bare_before_its_mention`.
+    *Held by:* for a name before its mention, the linter's `member-names-in-code`.
 
 Every post keeps three things, whichever handler sends it:
 
@@ -2203,7 +2209,7 @@ was asked would fail at every try after it.
 ### Panels, and channels
 
 - [ARC-PST-017] Every view and form shall derive from the league's own base classes.
-  *Held by:* `test_one_league_server.py::test_every_view_and_modal_derives_from_the_league_s_own`.
+  *Held by:* the linter's `league-views`.
   - [ARC-PST-018] A private panel offering one decision shall be a `OneShotView`, closed by any
     change that alters what it was drawn from.
     *Held by:* none.
@@ -2295,7 +2301,7 @@ bot hit an internal fault.
   `test_log_lines.py::test_refuse_replies_to_the_member_and_logs_one_line`,
   `test_log_lines.py::test_record_abandoned_writes_each_standard_form_and_never_raises`.
 - [ARC-ERR-009] Every line for the log channel shall go through the log writer.
-  *Held by:* `test_architecture_rules.py::test_only_the_router_writes_the_log_channel`.
+  *Held by:* the linter's `log-channel`.
   - [ARC-ERR-010] A log line or a reply too long for one message shall be divided by
     `chunk_message`, a list of records only between its records; a post is divided by its handler
     [ARC-PST-020].
@@ -2343,8 +2349,7 @@ or a fault carries the name of what was being drawn or done.
 
 - [ARC-ERR-013] No cog or command shall handle its own errors, and cogs shall share no base class of
   the bot's.
-  *Held by:* for the first half,
-  `test_architecture_rules.py::test_no_cog_or_command_handles_its_own_errors`.
+  *Held by:* for the first half, the linter's `own-error-handlers`.
 
 Every failure a command does not catch itself reaches `report_failure` through the command tree. The
 tree steps aside for any command or cog that has its own error handler (`LeagueCommandTree.on_error`
@@ -2358,23 +2363,23 @@ it would switch off the one failure path for every command.
 
 - [ARC-ERR-014] A catch-all handler shall stand only in one of these places, or as an exception
   stated beneath, whose docstring says why:
-  *Held by:* `test_architecture_rules.py::test_a_catch_all_handler_sits_in_one_of_the_six_places`,
-  which passes any catch-all standing directly in a loop.
+  *Held by:* the linter's `catch-alls-in-their-places`, which passes any catch-all standing directly
+  in a loop.
   - [ARC-ERR-015] on one of the failure paths above;
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
   - [ARC-ERR-016] around one item of a list, where one failing must not stop the rest, never where
     the operation is all or nothing;
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
   - [ARC-ERR-017] around reporting a failure or a refusal, or writing a log line, where that itself
     might fail;
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
   - [ARC-ERR-018] around a clean-up that raises the error again, or work in another thread whose
     error is raised again on the loop;
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
   - [ARC-ERR-019] around work a specification gives a fallback for;
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
   - [ARC-ERR-020] around the drawing alone of a graphic that rides on a post, or reading its switch.
-    *Held by:* the test of [ARC-ERR-014].
+    *Held by:* the linter's check of [ARC-ERR-014].
 
 A catch-all is `except Exception`. Of the six places:
 
@@ -2434,8 +2439,8 @@ A catch-all is `except Exception`. Of the six places:
 
 - [ARC-ERR-021] A reader or a check that cannot answer shall let through what it serves, where it is
   one of those listed beneath. Templates that cannot be read refuse the season instead.
-  *Held by:* in part: the test of [ARC-ERR-014], which names each function but does not see what it
-  answers.
+  *Held by:* in part: the linter's check of [ARC-ERR-014], which names each function but does not
+  see what it answers.
   - [ARC-ERR-022] A switch nobody signed up for shall pass it by name,
     `ImageDrawing.aspect_attaches_files` alone excepted.
     *Held by:* none.
@@ -2446,12 +2451,12 @@ A catch-all is `except Exception`. Of the six places:
     `test_button_tiers.py::test_the_points_configuration_select_refuses_when_it_cannot_read_the_config`;
     for the rest, none.
   - [ARC-ERR-024] A portrait or an artwork that cannot be had shall be done without.
-    *Held by:* in part: the test of [ARC-ERR-014], which names each function.
+    *Held by:* in part: the linter's check of [ARC-ERR-014], which names each function.
   - [ARC-ERR-025] A fingerprint that cannot be read shall refuse the approval it guards.
     *Held by:*
     `test_season_fingerprint.py::test_a_fingerprint_that_could_not_be_taken_differs_from_everything`.
   - [ARC-ERR-026] A telling or a clean-up that fails shall neither undo nor hold what it follows.
-    *Held by:* in part: the test of [ARC-ERR-014], which names each function.
+    *Held by:* in part: the linter's check of [ARC-ERR-014], which names each function.
 
 Beyond the six places, a stated exception has a catch-all of its own, and each is of a kind, with
 that kind's reason.
@@ -2557,7 +2562,7 @@ stand aside, for it is a fault in the bot's assembly and not a fingerprint that 
   answer the press twice or stand in place of the fault the press is reporting.
 
 - [ARC-ERR-027] A catch-all shall keep the full error for the host's log.
-  *Held by:* `test_architecture_rules.py::test_a_catch_all_handler_keeps_the_error_details`.
+  *Held by:* the linter's `catch-alls-keep-the-details`.
 - [ARC-ERR-028] Beyond a catch-all that hands everything to `report_failure`, a command shall catch
   only the errors it expects, by name, to turn them into a refusal or hand them to `report_failure`.
   *Held by:* none.
@@ -2616,11 +2621,9 @@ fault can be taken for it (`pack_service.pack` says so).
   and nowhere after. `!sync` alone skips the check.
   *Held by:* for a command, a button and a form reaching the check,
   `test_standstill.py::test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded`
-  and the test of [ARC-PST-017]; for what the check refuses,
+  and the linter's check of [ARC-PST-017]; for what the check refuses,
   `test_leftover_press.py::test_a_leftover_press_the_league_would_not_admit_gets_that_refusal`; for
-  an event,
-  `test_one_league_server.py::test_every_event_listener_asks_whether_the_server_is_the_league_s`;
-  for the rest, none.
+  an event, the linter's `listeners-ask-the-server`; for the rest, none.
 - [ARC-SRV-002] No table but the settings row shall carry a server id, and no service shall take one
   to scope its work.
   *Held by:* for the tables,
@@ -2660,51 +2663,64 @@ they cannot drift apart. The paths are today's, and move with the code:
 
 ## How the rules are checked
 
-The rules are checked by tests that fail the build, each named by the rule it holds: import-linter
-checks which code may import which, and our own tests check the rest.
+The rules about how the code is written are checked by the linter, `python tools/lint`, by hand and
+in CI on every pull request. What it checks, no test does, and it has no tests of its own: the tests
+check how the bot works. It runs three things, and a breach of any fails it: ruff, for the general
+rules `ruff.toml` selects; import-linter, for which code may import which; and our own checks, for
+what neither sees. Each of ours prints the number of the rule it holds, of this file or of a
+specification, where it has one.
 
-*Rejected:* our own tests alone, which would write the import rules as hand-made walks rather than
-declared contracts. *Rejected:* adopting ruff now, which adds a second way of checking some of the
-same things, and, with its formatter, a commit touching nearly every file. It may come later on its
-own.
+*Rejected:* our own checks alone, which would write the import rules as hand-made walks rather than
+declared contracts, and copy general rules a ready-made linter keeps up to date. *Rejected:* running
+the checks in the test suite, which puts them beside tests of the bot and needs tests of their own.
+*Rejected:* ruff's formatter, a commit touching nearly every file.
 
-- **`.importlinter`**, run by `tests/repository/test_import_contracts.py`, checks which code may
-  import which. The same test checks that the contracts themselves are whole: that each layer's
-  contract forbids exactly what lies above it, the entry point included.
+- **`ruff.toml`** selects the general rules, over `src/`: no time without its timezone, no
+  background task nobody keeps, no import through `src`. No comment in the code can excuse a line.
 
-- **`tests/repository/test_architecture_rules.py`** checks the rest by reading the source. What a
-  check passes over, it names for good with a reason. The check of awaits mid-save reads a function
-  that opens its connection and one handed it. The log channel's check lists the nine places that
-  may name the channel. The posting check passes over the four handler files (`POSTING_ALLOWED`) and
-  a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry with no reason or no
-  function. The dividing check refuses a call of a function that divides a text for Discord's limit
-  (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are answered to a member
-  privately, and a handler given each part of a loop as its text, and passes over the two files that
-  divide a text by design (`DIVIDING_ALLOWED`): the log writer's and `long_posts`. The router is
-  exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST` names the two calls that are not
-  posts. The lookup check covers every service and hook `LeagueBot` declares but the change queue
-  and what the bot itself holds; a helper the cogs use may, as a cog does, and so may the bot's
-  handler of an event's error (`on_event_error`), which the builder attaches to the bot as its
-  `on_error`, and the helpers a service calls that are in `LOOKUPS_ALLOWED`. The scan of reads
-  covers core's tables too, and sees tables, not columns, so a module's read of its own columns on a
-  core table is named for good, `READS_OF_OWN_COLUMNS`; a table whose name is spliced into an
-  f-string after `FROM` or `JOIN` cannot be told, so each counts unless its function was read by
-  hand and found to name only its own module's tables, `SPLICED_READS_READ_BY_HAND`, which holds the
-  count exactly, the tuples of table names those functions iterate checked to name their own
-  module's tables alone. The column check reads the entry point and every other module's wiring too,
-  and counts the column's name in any string outside a docstring, in SQL or as a row's key, and each
-  attribute named for it, read or set. The change queue's own default clock is the one reading of
-  the wall clock allowed (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls
-  `report_failure` as a statement directly in its body, or sits directly in the body of a `for`
-  loop, is in a place by its shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place
-  1, the stated exceptions, place 2's task of its own for each item, place 3's guards around
-  reporting and writing a log line, the fourth place's hand-off across a thread, and the fifth and
-  sixth places' handlers. The check of timer kinds in core counts a weather phase or a check-in
-  timer anywhere in its code, and weather's clean-up or results' submission where it stands as a
-  timer's kind; a docstring is not counted. The job check, the dividing check and the check of cogs
-  handling their own errors are absolute, with no list of breaches left to grow, and the log
-  channel's check holds its nine places for good; every other check lists today's breaches, each
-  under the work that removes it. The check of a save outside a queued change counts each function's
+- **`.importlinter`** says which code may import which. Our own checks hold that the contracts
+  themselves are whole: that each layer's contract forbids exactly what lies above it, the entry
+  point included.
+
+- **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
+  the design files [ARC-DAT-027], and `KNOWN_WRITES` holds today's breaches. The check of stores in
+  memory covers a container set up empty at the top of a file, in a
+  class's body or on `self`, a name rebound through
+  `global` and a function whose answers are kept, and passes over a lock or an event, which holds
+  nothing. It does not see an attribute that starts as anything else, such as `None`, and is given
+  its value later. The check of unread columns names those a specification keeps, `KEPT_UNREAD`.
+  What a check passes over, it names for good with a reason. The check of awaits mid-save reads a
+  function that opens its connection and one handed it. The log channel's check lists the nine
+  places that may name the channel. The posting check passes over the four handler files
+  (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails too on an entry
+  with no reason or no function. The dividing check refuses a call of a function that divides a text
+  for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless its parts are
+  answered to a member privately, and a handler given each part of a loop as its text, and passes
+  over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's and
+  `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
+  names the two calls that are not posts. The lookup check covers every service and hook `LeagueBot`
+  declares but the change queue and what the bot itself holds; a helper the cogs use may, as a cog
+  does, and so may the bot's handler of an event's error (`on_event_error`), which the builder
+  attaches to the bot as its `on_error`, and the helpers a service calls that are in
+  `LOOKUPS_ALLOWED`. The scan of reads covers core's tables too, and sees tables, not columns, so a
+  module's read of its own columns on a core table is named for good, `READS_OF_OWN_COLUMNS`; a
+  table whose name is spliced into an f-string after `FROM` or `JOIN` cannot be told, so each counts
+  unless its function was read by hand and found to name only its own module's tables,
+  `SPLICED_READS_READ_BY_HAND`, which holds the count exactly, the tuples of table names those
+  functions iterate checked to name their own module's tables alone. The column check reads the
+  entry point and every other module's wiring too, and counts the column's name in any string
+  outside a docstring, in SQL or as a row's key, and each attribute named for it, read or set. The
+  change queue's own default clock is the one reading of the wall clock allowed
+  (`WALL_CLOCK_ALLOWED`). Of the catch-alls, one that raises again, calls `report_failure` as a
+  statement directly in its body, or sits directly in the body of a `for` loop, is in a place by its
+  shape; `CATCH_ALLS_ALLOWED` names for good the failure paths of place 1, the stated exceptions,
+  place 2's task of its own for each item, place 3's guards around reporting and writing a log line,
+  the fourth place's hand-off across a thread, and the fifth and sixth places' handlers. The check
+  of timer kinds in core counts a weather phase or a check-in timer anywhere in its code, and
+  weather's clean-up or results' submission where it stands as a timer's kind; a docstring is not
+  counted. A check that the code breaks today lists each breach, under the work that removes it; one
+  with no such list, as the job check, the dividing check and the check of cogs handling their own
+  errors, is absolute. The check of a save outside a queued change counts each function's
   `.commit()` and `.executescript()` calls, and a function writing on a handed connection commits
   nothing and is not counted. It allows for good the migrations run at start-up (`run_migrations`
   and `_enable_wal`, the journal mode set on the database file itself), the queue's own records, the
@@ -2712,15 +2728,14 @@ own.
   `backup_service._write_empty_database`, which writes the scheduler's empty file and not the
   league's. The connection-state check refuses, outside the database code, a SQL function added with
   `create_function`, an authoriser, an assignment to `row_factory` or `isolation_level`, and a
-  PRAGMA, ATTACH or temporary table
-  (`test_a_lent_connection_carries_only_what_the_database_code_sets`); the few functions that set up
-  a connection of their own, opened with `sqlite3.connect` and never lent, are named for good.
+  PRAGMA, ATTACH or temporary table (`lent-connections`); the few functions that set up a connection
+  of their own, opened with `sqlite3.connect` and never lent, are named for good.
 
-- **`tests/core/test_schema_rules.py`** checks the schema the migrations build, and that every
-  column a module keeps on a core table is in it.
+- **`tests/core/test_schema_rules.py`** checks the schema the migrations build: its keys, its
+  cascades and its defaults.
 
-Nothing checks this file. Whoever changes a rule, or renames or deletes a test named here, keeps its
-holder and its number right, as CLAUDE.md has it ("Testing", "Specification rules").
+Nothing checks this file. Whoever changes a rule, or renames or deletes a test or a check named
+here, keeps its holder and its number right, as CLAUDE.md has it ("Testing", "Specification rules").
 
 How the checks run, and how to work with the lists of today's breaches they hold, is CLAUDE.md's,
 under "Testing".

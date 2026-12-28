@@ -221,3 +221,11 @@ jobs:
 
     - name: Check the types
       run: mypy
+
+    # The type check believes a stub without question, so mypy's own `stubtest` imports each library
+    # that `stubs/` describes and compares the two, name by name. `--ignore-missing-stub` because the
+    # stubs describe only what the bot uses.
+    - name: Check the library stubs
+      env:
+        MYPYPATH: stubs
+      run: python -m mypy.stubtest $(ls stubs) --ignore-missing-stub

@@ -23,9 +23,9 @@ Answers to `architecture.md`, "The database".
 
 ### Signup's tables
 
-Signup owns seven tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
-declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot
-runs, on a connection the change queue or a core hook hands in.
+Signup owns seven tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot runs, on a
+connection the change queue or a core hook hands in.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -185,24 +185,28 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 
 ### Who writes each table
 
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
 | Table | Written by | What it writes |
 |---|---|---|
-| `signup_module_config` | `module_switch_settings` | a bare row, inserted only where none stands; the kept channel another setting took, cleared (`clear_signup_channel_on`) |
+| `signup_module_config` | `module_switch_settings` | a bare row, inserted only where none stands |
 | | `channel_setting` | the channel; the Sign Up button's id, and every part's, where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
-| | `signup_module_service` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
-| | `signup_module_service` (`switch_off_on`, `bot_packed_on`) | the window's state cleared by the switch-off, the row and its channel kept; the ids of Discord objects cleared by a pack |
+| | `signup_module_service.SignupModuleService` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
+| | `signup_module_service.SignupModuleService` (`switch_off_on`) | the window's state cleared by the switch-off, the row and its channel kept |
+| | `signup_module_service` (`bot_packed_on`, `clear_signup_channel_on`) | the ids of Discord objects cleared by a pack; the kept channel another setting took, cleared at a switch-on |
 | `signup_module_settings` | `signup_settings` | the two settings |
 | `signup_availability_slots` | `signup_settings` | a slot added or removed |
-| `signup_windows` | `signup_module_service` | a window opened, its close time, its closing; a season's windows deleted |
-| | `signup_off_change` (`switch_off`) | the open window stamped closed |
-| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
+| `signup_windows` | `signup_module_service.SignupModuleService` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included |
+| | `signup_module_service` (`season_deleted_on`) | a season's windows deleted |
+| `signup_wizard_records` | `signup_module_service.SignupModuleService` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
-| | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`), `closing_steps.drivers_returned_on` and `window_changes`' `return_drivers` | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack; a returned driver's wizard ended |
-| | `held_channel_moves` (`DELETE_REPLACED_CHANNEL`) | the replaced account's row, deleted with its channel |
-| `signup_records` | `signup_module_service`, for `wizard_answers` and `review_changes` | a signup saved or corrected, approved, its lap sum |
-| | `fake_signups`, for core's `core.test_roster_sign_up_bulk` save | a fake driver's signup saved and approved |
+| | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`) | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |
+| `signup_records` | `signup_module_service.SignupModuleService` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum |
 | | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
-| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `set_window_open_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
+| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `_keep_slots_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
+| `server_configs.signup_module_enabled` | `module_switch_settings` | raised at the switch-on |
+| | `signup_module_service.SignupModuleService` (`switch_off_on`) | lowered at the switch-off |
 
 Most writers are `SignupModuleService`'s `*_on` methods [ARC-DAT-005], called by the topic file
 whose change saves; a setting writes its own row in its `Setting`'s save. Every time a writer stores
@@ -903,7 +907,7 @@ reaches the caller's own failure path. The placements review and the approval ju
 alone, since confirming the configuration already judged the roles and fixed them
 (`signup_prerequisites`' module docstring). Core's season checks neither import signup (the
 `core-uses-no-module` contract) nor name its tables (`TABLE_OWNER` in
-`tests/repository/test_architecture_rules.py`). Pinned by
+`tools/lint/tables.py`). Pinned by
 `test_the_signup_module_lacks_only_its_channel_while_it_is_on` and
 `test_the_builder_signs_signup_up_to_a_confirmation_refused_after_results`.
 

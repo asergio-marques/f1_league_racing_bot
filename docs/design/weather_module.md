@@ -18,8 +18,8 @@ Answers to `architecture.md`, "The database".
 
 ### Weather's tables
 
-Weather owns three tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
-declared in `framework/db/migrations/001_baseline.sql`.
+Weather owns three tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -60,7 +60,7 @@ none of them: what each means for a round is weather's rule.
 | `server_configs.weather_module_enabled` | the module's switch |
 
 Weather reads its own columns on core's tables only through functions of its own, each named in
-`READS_OF_OWN_COLUMNS` (`tests/repository/test_architecture_rules.py`), and a round, a division, a
+`READS_OF_OWN_COLUMNS` (`tools/lint/database.py`), and a round, a division, a
 season, a track or a round's sessions through core's readers (`round_facts_on`, `division_on`,
 `get_track_by_name`, `sessions_of_round_on`). No weather service writes a core table's column that
 is not its own. Weather hands the image module the forecast's words, composed, to draw the graphic
@@ -111,23 +111,26 @@ again, which the confirmation's faults and the check both use.
 
 ### Who writes each table
 
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
 | Table | Written by | What it writes |
 |---|---|---|
 | `phase_results` | `phase1_service`, `phase2_service`, `phase3_service` | a phase's draw, with its flag, in the draw's save |
 | | `phase_withdrawal` | a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save |
 | | `forecast_cleanup_service` (`rounds_deleted_on`) | a deleted round's rows |
-| `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`) |
-| | `forecasts_withdrawn` | a row dropped as the withdrawal's `delete_forecast` job deletes its message, through `forget_forecast_on`, so a notice's row lowers `mystery_notice_given` with it |
+| `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`); the withdrawal's `delete_forecast` job (`forecasts_withdrawn`) drops its row through `forget_forecast_on` too, so a notice's row lowers `mystery_notice_given` with it |
 | `weather_pipeline_config` | `weather_config_service` (`set_deadline_on`) | one horizon, in a setting's save |
-| `rounds.phaseN_done` | the draws | raised with the draw |
-| | `phase_withdrawal` | lowered with the withdrawal |
+| `rounds.phase1_done` | `phase1_service` | raised with the draw |
+| `rounds.phase2_done` | `phase2_service` | raised with the draw |
+| `rounds.phase3_done` | `phase3_service` | raised with the draw |
+| `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `phase_withdrawal` | lowered with the withdrawal |
 | `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation; the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
 | `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
-| `sessions.phase2_slot_type` | `phase2_service`; `phase_withdrawal` | written with the draw; cleared with the withdrawal |
-| `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save |
+| `sessions.phase2_slot_type` | `phase2_service`, `phase_withdrawal` | written with the draw; cleared with the withdrawal |
+| `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save; cleared at a switch-on (`module_switch_settings`), where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `module_switch_settings` | the flag, naming only it |
-| `divisions.forecast_channel_id` | `module_switch_settings` (through `set_division_forecast_channel`) | cleared at a switch-on, where another setting took the channel meanwhile |
 
 The connection a writer is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
 an amendment's withdrawal, and the setting's for a setting's write.

@@ -342,11 +342,10 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`).
-Core reads and writes them only through the framework's services (`queue_records`, `audit_service`,
-`retry_service`, `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s
-("Core's tables"). `schema_migrations` is the migrations' own record, written by `run_migrations`
-alone.
+The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reads and writes them
+only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
+`open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
+`schema_migrations` is the migrations' own record, written by `run_migrations` alone.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -355,6 +354,24 @@ alone.
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
 | `open_confirmations` | one private confirmation noted open and not yet ended | — |
+
+### Who writes each table
+
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
+| Table | Written by | What it writes |
+|---|---|---|
+| `queued_changes` | `change_queue.ChangeQueue` | a change asked for, its state, and its acknowledgement |
+| | `queue_records` | a waiting change dropped, and every change deleted from a restored database |
+| `queued_change_steps` | `change_queue.ChangeQueue` | a change's jobs, their results, their tries and their stop notices |
+| | `queue_records` | every job deleted from a restored database |
+| `audit_entries` | `audit_service` | an entry for a member's change or the bot's own |
+| `pending_messages` | `output_router.OutputRouter` | a line queued in the save it belongs to |
+| | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
+| `open_confirmations` | `open_confirmations` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
+
+### What a connection is held to
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|

@@ -155,11 +155,15 @@ league-facing guide changed.
 7. **Is the test suite green?** Run `pytest tests/ -q` from the root of the checkout the work is
    in, behind the test lock, and report the result. Another session or agent may be running the
    suite on this host, and two at once sweep each other's schema templates and scratch: take the
-   lock for every run, here and in step 8, as `fix-issue`'s "Running beside other sessions" gives
+   lock for every run, here and in step 9, as `fix-issue`'s "Running beside other sessions" gives
    the command. Every production change carries its unit tests with it; a change reported complete
    without a test run is not complete. Any failure is a real one until confirmed on a clean
    tree.
-8. **What did the change do to coverage?** Where production code changed, measure coverage
+8. **Does the linter pass?** Run `.venv/bin/python tools/lint` from the root of the checkout the work is
+   in, and report the result, whatever the change touched: it reads the design files as well as the
+   code. A breach is corrected, never listed or excused to make it pass. No test holds these rules, so
+   a green suite says nothing of them. Where production code changed, run `.venv/bin/mypy` too.
+9. **What did the change do to coverage?** Where production code changed, measure coverage
    **before and after** — on the base branch (usually `main`) and on the finished branch — and
    compare them per module and for `src/` as a whole. Take the base-branch figures from a
    separate worktree, never by checking out over your work; for an issue, name it
@@ -182,7 +186,7 @@ league-facing guide changed.
 ## Report what you did
 
 State plainly which documents you touched and which you deliberately did not, with the
-reason, and give the test suite result. Where production code changed, give coverage before
+reason, and give the test suite's result and the linter's. Where production code changed, give coverage before
 and after as one table — a row per module and one for `src/`, with statements and percentage on
 each side and the change in points — and name any module that went down. Cover the specifications
 **and** the how-to guides — naming each one you checked and left alone. "No specification or how-to

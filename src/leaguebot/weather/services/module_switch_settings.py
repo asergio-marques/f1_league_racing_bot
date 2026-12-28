@@ -6,7 +6,7 @@ settings change does with a value already held and with a fault): `module_on("we
 `module_off("weather")` (`framework/models/change.py`), so core's cog names the change without
 importing weather. The switch-off's save writes only `server_configs.weather_module_enabled`,
 weather's own column on core's table ([ARC-DAT-010]; `OWN_COLUMNS` in
-`tests/repository/test_architecture_rules.py`).
+`tools/lint/tables.py`).
 
 **The switch-on checks the channels weather kept while it was off, before its save**
 (`core/services/modules/kept_channels.py`, handed `forecast_channel.kept_channels`): a forecast

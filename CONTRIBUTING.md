@@ -114,9 +114,7 @@ Every change to production code carries its unit tests with it, in the same chan
 **Only how the bot functions is tested.** No test checks a document, a tool, CI, the suite itself or
 the text of the source code. What the bot is built from counts as how it functions: its commands and
 who may run them, the shipped artwork, its fixed lists and the database schema. Rules about the code
-belong to a linter, which is still to come
-([#1157](https://github.com/asergio-marques/f1_league_racing_bot/issues/1157)); the checks it is to
-replace stay until then, and none is added.
+belong to the linter, below, which has no tests of its own.
 
 **A test must exercise the code it names.** A helper that recomputes production logic in the test
 file is a defect in the test, not a convenience: the copy agrees with itself forever, so it cannot
@@ -169,9 +167,24 @@ mypy
 ```
 
 **Nothing is exempt from it.** There is no `# type: ignore` in `src/`, no module is excused an
-error code and no library is skipped, and tests refuse each. Where the check cannot see something
+error code and no library is skipped, and the linter refuses each. Where the check cannot see something
 the code knows, say it in the code — a narrowing with its reason, or one of the helpers that
 raises by name — rather than switching the check off.
+
+The rules about how the code is written are checked by the linter, on every pull request. Run it the
+same way:
+
+```
+python tools/lint
+```
+
+It runs [ruff](https://docs.astral.sh/ruff/), the import contracts in `.importlinter`, and the bot's
+own checks in `tools/lint/`. A check gives the number of the rule it holds, where it has one: an `ARC` rule is in
+[docs/design/architecture.md](docs/design/architecture.md), any other in a specification. Where today's code breaks a rule,
+the check lists the breach with the issue that will fix it. Do not add to such a list: keep to the
+rule. When you fix a listed breach, delete its line in the same commit. A file that writes to a
+database table is named in the design file of the module that owns the table, under "Who writes each
+table".
 
 **The bot is typed as `LeagueBot`** (`src/leaguebot/framework/utils/league_bot.py`). Declare an
 attribute there before the entry point, `src/leaguebot/__main__.py`, attaches it, annotate a `bot`

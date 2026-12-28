@@ -509,7 +509,7 @@ if (stage === 'check') {
 
 const { worktree, python, branch, base } = ARGS
 // The commit at which the owner approved the tests at Gate 2. From it the build changes no test but
-// to remove the issue's markers, the ratchet lines the plan names and import lines: any other test
+// to remove the issue's markers and rewrite import lines: any other test
 // change it needs goes to the owner as a proposal, and the tests stage makes it.
 // The tests stage takes it too where the build has begun, to know which tests the build has made
 // pass since: each of those passes as committed, and is not a test that pins nothing.
@@ -691,7 +691,7 @@ const BUILDER_RULES = `The rules of the work:
 - Stay inside the approved plan. A separate defect you notice, or a change the work does not need, goes in separateDefects[], as a draft for the tracker; it is not made here.
 - Commit at the plan's commit points, one change per commit. Stage every path by name, from git -C ${worktree} status --porcelain; never git add -A, git add . or git commit -a. Give each commit a one-line subject in lower case and the past tense, as the branch's history does, with no trailer of any kind.
 - Move or rename a file with git mv, in a commit apart from any change to its content.
-- Every change to production code carries its tests (CLAUDE.md, "Testing"). Before each commit, run the tests that cover what you changed, as below; before each commit that touches src/, run ${BIN}/mypy from ${worktree}. Do not run the whole suite: the round's tester does.
+- Every change to production code carries its tests (CLAUDE.md, "Testing"). Before each commit, run the tests that cover what you changed, as below; before each commit that touches src/, run ${BIN}/mypy and ${BIN}/python tools/lint from ${worktree}. The linter lists today's breaches in the KNOWN_ tables of tools/lint/: delete each line the plan names in the commit that removes its breach, and never add one. An entry in any other list there, such as a new table's owner, a store in memory or an exception with its reason, is made only where the plan names it. Do not run the whole suite: the round's tester does.
 - Where the owner's decisions call for a change to a specification or a guide, that change is owed by this work: in the build, make it in a commit of its own, in the document's own voice. A new spec rule takes the number after the highest in its section, a section being every rule under one prefix, and no number is given to another rule (CLAUDE.md, "Specification rules").
 - Never push, never touch GitHub, never file anything, and never pip install into the shared virtualenv.
 - Where the plan, the owner's decisions and the rules cited to you do not settle something, return it as a question rather than guess: kind "business" for anything about what the bot does, what a league sees or what a spec says, and "engineering" for the rest. Carry on with whatever it does not block, and set blocked only where nothing is left that you can do.
@@ -726,7 +726,7 @@ const TESTS_JOB = `This is the tests stage. Make every change to tests/ that thi
 - delete each test the plan makes obsolete;
 - change the fixtures, helpers and data under tests/ that these need.
 Add no test that repeats another. ${REPEAT_RULE} Before adding a test, search tests/ for one that already pins the outcome it would pin. Where one does, extend it where it can take the new outcome, with a further case of a parametrised test or a further assertion, list the change as the command below reports it (a case added to a module-level list of cases changes support, not the test), and mark it as any changed test that fails before the change is marked. Add a test only where none pins its outcome, and never two that repeat each other. Where the plan names a test to add that would repeat an existing one, extend the existing one instead, and say in its entry which planned test it takes the place of.
-The one exception is the architecture ratchet lines the plan names as removed: the build deletes each in the commit that removes its breach, and you leave them. After this stage the build may change no test, so anything the plan's change needs of tests/ is made here. Where the build has already begun and stopped to ask for a test change, the branch carries its commits: add yours on top, and still no production code.
+The linter's lists of breaches, in tools/lint/, are no tests: the build deletes their lines, and you leave them. After this stage the build may change no test, so anything the plan's change needs of tests/ is made here. Where the build has already begun and stopped to ask for a test change, the branch carries its commits: add yours on top, and still no production code.
 
 Mark each new test, and each changed test that fails before the change, with @pytest.mark.xfail(strict=True, reason="#${issue}: <what is not yet true>"), the reason written as the string or as a module-level constant bound to it, never through an alias of the mark itself: the suite then stays green on every commit, and the test fails loudly the moment it passes unexpectedly. A failing case added to a parametrised test is marked on the case alone, as pytest.param(<values>, marks=pytest.mark.xfail(strict=True, reason="#${issue}: ...")), so that its passing cases do not XPASS; and a test in a class is marked on its own method, never through the class. A test that uses code the plan has not written yet imports it inside the test, so that its file still collects. A test that passes as committed, because it pins behaviour already built or because the build has already made it pass, is left unmarked. Run the tests both ways, as below: with --runxfail each marked test must fail, for the reason the plan gives; without it each marked test must be reported xfailed and each unmarked one must pass, and nothing else in their files may fail. Commit them before any production code the plan adds: as the first commit of this work, unless the plan places them otherwise or the build has already begun.
 
@@ -741,7 +741,7 @@ The workflow keeps the list of every test this work adds, changes, deletes or mo
 Re-describe a listed entry only where its test has changed in meaning or the owner has asked for it, since the owner compares the list with the one they last saw. A label the owner's decisions use names the entry that carries it there, and each such entry is given to you in full.
 Each entry in support[] gives the file and the name as the command prints them, the change, what it now does, and in affects the node ids of the tests that use it.`
 
-const BUILD_JOB = `This is the build. Carry out the approved plan, commit point by commit point, in its order. The tests that pin the change are already on the branch, marked xfail(strict=True) with a reason naming #${issue}, given as the string or as a module-level constant bound to it (${MARKER_GREP} finds both): remove each marker in the commit that makes its test pass, never before, and a reason constant with the last marker that uses it, and list in tests[] every marker you removed, with change markerRemoved. By the end, none may be left.${testsHead ? ` The owner approved the tests at ${testsHead}, and from there you change nothing under tests/ but five things: those markers, removed; the ratchet lines the plan names as removed, each deleted in the commit that removes its breach; the imports and patched paths that a move of the plan's rewrites, the names they bind or patch unchanged; a stub, fake, fixture or exact-call assertion that the plan's own change to production code breaks, such as a call whose signature the plan changes, adjusted to the new shape and no further, so that it asserts no less about behaviour than it did; and a new test function that pins a fix you made for an open material finding. List each such adjustment in adjusted[], by the node id or the file::name that ${CHANGED_TESTS(testsHead)} gives it, with why the plan's change breaks it; and each such new test in pinned[], by its node id, with the id of the finding whose fix it pins, its scenario and what it expects, in the commit that makes the fix or the one after it. A pinning test is a new test function and nothing more: it uses the fixtures and helpers already there, changing none, and it never changes, deletes or moves a test. The code reviewer judges each adjustment and each pinning test, and the owner sees each at acceptance. Any other change to tests/ the build needs, whether a new test the plan's own change calls for, a changed or deleted one, or a fixture, helper, value or file, is not yours to make: propose it in testChanges[], saying what it would test and why the build needs it, and carry on with whatever it does not block. The owner decides it, and the tests stage makes it. A finding whose fix is such a test change is answered the same way, and stays open until then. The round's tester runs ${CHANGED_TESTS(testsHead)}, and any change it reports but those is sent back to you to revert.` : ''}`
+const BUILD_JOB = `This is the build. Carry out the approved plan, commit point by commit point, in its order. The tests that pin the change are already on the branch, marked xfail(strict=True) with a reason naming #${issue}, given as the string or as a module-level constant bound to it (${MARKER_GREP} finds both): remove each marker in the commit that makes its test pass, never before, and a reason constant with the last marker that uses it, and list in tests[] every marker you removed, with change markerRemoved. By the end, none may be left.${testsHead ? ` The owner approved the tests at ${testsHead}, and from there you change nothing under tests/ but four things: those markers, removed; the imports and patched paths that a move of the plan's rewrites, the names they bind or patch unchanged; a stub, fake, fixture or exact-call assertion that the plan's own change to production code breaks, such as a call whose signature the plan changes, adjusted to the new shape and no further, so that it asserts no less about behaviour than it did; and a new test function that pins a fix you made for an open material finding. List each such adjustment in adjusted[], by the node id or the file::name that ${CHANGED_TESTS(testsHead)} gives it, with why the plan's change breaks it; and each such new test in pinned[], by its node id, with the id of the finding whose fix it pins, its scenario and what it expects, in the commit that makes the fix or the one after it. A pinning test is a new test function and nothing more: it uses the fixtures and helpers already there, changing none, and it never changes, deletes or moves a test. The code reviewer judges each adjustment and each pinning test, and the owner sees each at acceptance. Any other change to tests/ the build needs, whether a new test the plan's own change calls for, a changed or deleted one, or a fixture, helper, value or file, is not yours to make: propose it in testChanges[], saying what it would test and why the build needs it, and carry on with whatever it does not block. The owner decides it, and the tests stage makes it. A finding whose fix is such a test change is answered the same way, and stays open until then. The round's tester runs ${CHANGED_TESTS(testsHead)}, and any change it reports but those is sent back to you to revert.` : ''}`
 
 // ---- the round loop's schemas ---------------------------------------------------------------
 
@@ -950,7 +950,7 @@ const TESTS_CHECK_SINCE_SCHEMA = {
 
 const SUITE_SCHEMA = {
   type: 'object',
-  required: ['exitCode', 'summary', 'failures', 'mypyClean', 'mypyErrors', 'xfailMarkersLeft', 'uncommitted', 'tmpFree', 'environmentProblem', 'log', 'changes', 'changesError'],
+  required: ['exitCode', 'summary', 'failures', 'mypyClean', 'mypyErrors', 'lintClean', 'lintErrors', 'xfailMarkersLeft', 'uncommitted', 'tmpFree', 'environmentProblem', 'log', 'changes', 'changesError'],
   properties: {
     changes: CHANGES,
     changesError: { type: 'string', description: 'empty unless tools/changed_tests.py exited non-zero: what it printed on stderr' },
@@ -962,6 +962,8 @@ const SUITE_SCHEMA = {
     },
     mypyClean: { type: 'boolean' },
     mypyErrors: { type: 'array', items: { type: 'string' } },
+    lintClean: { type: 'boolean', description: 'whether tools/lint exited 0' },
+    lintErrors: { type: 'array', items: { type: 'string' }, description: 'each breach the linter prints, with the check it stands under' },
     xfailMarkersLeft: { type: 'integer', description: 'the lines git grep finds for the string naming the issue as a reason' },
     uncommitted: { type: 'array', items: { type: 'string' }, description: 'every line git status --porcelain --untracked-files=all prints: work left uncommitted, new files included' },
     tmpFree: { type: 'string' },
@@ -1162,7 +1164,7 @@ const buildTesterPrompt = k => {
 
 1. Run df -h /tmp, and note in tmpFree what is free.
 2. Start the whole suite detached, as below, with tests/ as the targets and ${logFile} as LOG.
-3. While it runs, run the type check: cd ${worktree} && ${BIN}/mypy, with a Bash timeout of 600000 ms. Note every error.
+3. While it runs, run the type check: cd ${worktree} && ${BIN}/mypy, with a Bash timeout of 600000 ms. Note every error. Then run the linter the same way, cd ${worktree} && ${BIN}/python tools/lint, and note every breach it prints.
 4. Count the expected-failure markers left: ${MARKER_GREP}, and report how many lines it finds. List every line git -C ${worktree} status --porcelain --untracked-files=all prints, in uncommitted.
 5. Wait for the suite, as below, until its exit code appears.
 6. Read the outcome: the exit code from ${logFile}.exit; pytest's closing line, from tail -n 5 ${logFile}; and every line grep -E '^(FAILED|ERROR)' ${logFile} finds, each with the reason pytest gives for it further up the log.
@@ -1224,11 +1226,6 @@ const filled = v => String(v === undefined || v === null ? '' : v).trim() !== ''
 // Entries in report order: files sorted, and within a file as the builder listed them.
 const byFile = (entries, fileOfEntry) => [...new Set(entries.map(fileOfEntry))].sort().map(f => [f, entries.filter(e => fileOfEntry(e) === f)])
 
-// A ratchet list of the architecture checks, whose lines the build deletes as it removes each
-// breach the plan names: the issue reviewer holds each deletion to the plan, and neither list of
-// the tests stage carries it.
-const isRatchet = s => s.file.startsWith('tests/repository/') && s.name.startsWith('KNOWN_') && s.change === 'modified'
-
 // Each entry is labelled for the owner. An entry the owner saw at the last Gate 2 keeps the label
 // it had there, so that the owner's answer ("reword A3") names the same test in the next list; a
 // new entry takes the next number free. Labels may shift between rounds before a gate, so the
@@ -1284,7 +1281,7 @@ const listProblems = (t, tests, support) => {
     for (const [key, w] of mine) if (!theirs.has(key)) problems.push(`${key} is listed as ${w.change}, but the branch does not change it`)
   }
   compare(t.changes.tests, tests, x => bareId(x.nodeid), 'tests[]')
-  compare(t.changes.support.filter(x => !isRatchet(x)), support.filter(x => !isRatchet(x)), supportKey, 'support[]')
+  compare(t.changes.support, support, supportKey, 'support[]')
   for (const w of tests) {
     const owed = ['scenario', 'expects', ...(w.change === 'modified' ? ['before'] : []), ...(['deleted', 'moved'].includes(w.change) ? ['why'] : [])]
     const missing = owed.filter(f => !filled(w[f]))
@@ -1477,8 +1474,8 @@ const compactTest = (t, problems) => !t ? t : {
 // The host, not the code: what the tester reports as such, and a lock flock gave up on.
 const hostProblem = t => t ? (t.environmentProblem || (t.exitCode === 75 || t.lockTimedOut ? 'flock gave up waiting an hour for the test lock' : '')) : ''
 
-// What the build changed under tests/ after the owner approved the tests, but the four things it
-// may: markers removed, ratchet lines and imports, which the tool does not report, and the stubs and
+// What the build changed under tests/ after the owner approved the tests, but the three things it
+// may: markers removed and imports, which the tool does not report, and the stubs and
 // fixtures the plan's own change broke, which the builder lists in adjusted[]. Stopping for the
 // owner and running the tests stage again for each of those cost most of the build's stops in #482
 // slice 3; the owner ruled that the build makes them and shows them at acceptance (#483).
@@ -1497,7 +1494,7 @@ const unapprovedTestChanges = t => {
   const pinnedOnly = (x, key) => x.change === 'added' && pinning.has(key)
   return [
     ...t.changes.tests.filter(x => !adjustedOnly(x, bareId(x.nodeid)) && !pinnedOnly(x, bareId(x.nodeid))).map(x => `${x.nodeid} is ${x.change} ${since}`),
-    ...t.changes.support.filter(x => !isRatchet(x) && !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${x.change} ${since}`),
+    ...t.changes.support.filter(x => !adjustedOnly(x, supportKey(x))).map(x => `${supportKey(x)} is ${x.change} ${since}`),
   ]
 }
 
@@ -1508,6 +1505,8 @@ const suiteProblems = t => {
   if (t.exitCode !== 0 && !t.failures.length) problems.push(`pytest exited ${t.exitCode}: ${t.summary}`)
   problems.push(...t.mypyErrors.map(e => `mypy: ${e}`))
   if (!t.mypyClean && !t.mypyErrors.length) problems.push('mypy reported errors')
+  problems.push(...t.lintErrors.map(e => `the linter: ${e}`))
+  if (!t.lintClean && !t.lintErrors.length) problems.push('the linter reported breaches')
   if (t.xfailMarkersLeft) problems.push(`${t.xfailMarkersLeft} expected-failure marker(s) naming #${issue} are left in tests/`)
   problems.push(...t.uncommitted.map(u => `not committed: ${u}`))
   problems.push(...unapprovedTestChanges(t))
@@ -1547,7 +1546,7 @@ const reviewBuild = async (k, built, questions) => {
     () => send(codePrompt(k), { ...settingsFor('code'), label: `build:r${k}:code`, phase: 'Review', agentType: 'code-reviewer', schema: REVIEW_SCHEMA }),
     () => send(productPrompt(k, questions.business, null), { ...settingsFor('product'), label: `build:r${k}:product`, phase: 'Review', agentType: 'product-owner', schema: REVIEW_SCHEMA }),
   ])
-  const green = !!test && !hostProblem(test) && test.exitCode === 0 && test.mypyClean && test.xfailMarkersLeft === 0 && !test.uncommitted.length && !unapprovedTestChanges(test).length
+  const green = !!test && !hostProblem(test) && test.exitCode === 0 && test.mypyClean && test.lintClean && test.xfailMarkersLeft === 0 && !test.uncommitted.length && !unapprovedTestChanges(test).length
   return {
     lanes: { issue: issueAndDesign ? issueAndDesign.issue : null, code, product, design: issueAndDesign ? issueAndDesign.design : undefined },
     test,
@@ -1687,14 +1686,15 @@ let lastTest = null
 // running. Both carry across runs, as the rounds do.
 let stallStreak = previous && previous.stallStreak ? previous.stallStreak : 0
 let lastRed = previous && previous.lastRed ? previous.lastRed : ''
-// What a red round failed on: in the build, by failing test and by mypy error rather than by the
+// What a red round failed on: in the build, by failing test, mypy error and linter breach rather than by the
 // tester's wording; in the tests stage, by the problems as listed, where the tester's own wording of
 // a failure can make two rounds differ, which errs towards not stalling.
 const redKey = r => {
   if (r.green || !r.test) return ''
   if (stage === 'tests') return [...r.problems].sort().join(' | ')
   const mypy = r.test.mypyClean ? [] : r.test.mypyErrors.length ? r.test.mypyErrors : ['mypy']
-  return [...r.test.failures.map(f => f.test), ...mypy].sort().join(' | ')
+  const lint = r.test.lintClean ? [] : r.test.lintErrors.length ? r.test.lintErrors : ['the linter']
+  return [...r.test.failures.map(f => f.test), ...mypy, ...lint].sort().join(' | ')
 }
 
 for (let k = offset + 1; k <= offset + maxRounds; k++) {

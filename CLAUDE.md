@@ -48,7 +48,7 @@ and the checks to run — including the `pytest tests/ -q` run. Read it rather t
 | `README.md` | **Source, and an introduction only** (decided 2026-12-26, #1098). What the bot does, what it needs, installing, starting and upgrading it, its Discord permissions, and where to read on. No command reference and no behaviour: a guide holds those. |
 | `docs/specs/core_specification.md` | **Source, and the home of everything no module owns** (decided 2026-09-08). Leagues, seasons, divisions, tiers, rounds, sessions, tracks, teams, seats, drivers, the channels and the log, which modules exist, what survives a restart, and test mode. It absorbed `other_changes.md`, `module_list.md` and the signup spec's Driver Profile, Teams, Changes to Seasons and initialisation sections, all four of which are now deleted or trimmed — do not recreate a grab-bag document beside it. A rule belongs here unless a single module owns it: **core owns the driver, signup owns the signing up**, and core names the modules while each module's own spec keeps its enable, disable and dependency rules. |
 | `docs/how-to/` | **The source for what a league is told** (decided 2026-08-18, completed by #1098). Task-ordered guides for a league manager. Each ends with a "Commands" table, one row a command with its options and who may run it. **A module's guide covers that module only:** core setup is named as a prerequisite and linked, never explained, and findings about core behaviour belong in the core guide, not in it. The rules for drawing a template are in `resources/defaults/templates/README.md`, and those for artwork in `resources/README.md`. |
-| `docs/design/` | **Why the code is shaped as it is** (decided 2026-09-20). `architecture.md` holds what binds every module (decided 2026-09-25, #282), `framework.md` the machinery every part runs on, and one file per module holds the rest, pointing to it rather than repeating it: its structure, the alternatives rejected and the trade-offs taken. **Source for intent, never for detail** — where it and the code disagree about what the code *does*, the code wins and the document is corrected. It restates no functional rule, citing the specification's rule by its number instead. **It documents the design, not its history** (decided 2026-09-25): each decision, and the alternatives it rejected, is written in the section it governs, never gathered in a list at the head; it cites other documentation (the specifications, the constitution, CLAUDE.md, other design files, docstrings) and never an issue or a commit; it keeps no register of where the code falls short, which the architecture checks and the tracker hold; and it records no provenance, neither who took a decision nor when nor how, only the decision and its reasons. A decision constraining one function still belongs in that function's docstring, pinned by a named test: the design file holds the shape, the docstring the local constraint. Written before a module is built and corrected at close-out. |
+| `docs/design/` | **Why the code is shaped as it is** (decided 2026-09-20). `architecture.md` holds what binds every module (decided 2026-09-25, #282), `framework.md` the machinery every part runs on, and one file per module holds the rest, pointing to it rather than repeating it: its structure, the alternatives rejected and the trade-offs taken. **Source for intent, never for detail** — where it and the code disagree about what the code *does*, the code wins and the document is corrected. It restates no functional rule, citing the specification's rule by its number instead. **It documents the design, not its history** (decided 2026-09-25): each decision, and the alternatives it rejected, is written in the section it governs, never gathered in a list at the head; it cites other documentation (the specifications, the constitution, CLAUDE.md, other design files, docstrings) and never an issue or a commit; it keeps no register of where the code falls short, which the linter and the tracker hold; and it records no provenance, neither who took a decision nor when nor how, only the decision and its reasons. A decision constraining one function still belongs in that function's docstring, pinned by a named test: the design file holds the shape, the docstring the local constraint. Written before a module is built and corrected at close-out. |
 | `docs/how-to/test-mode.md` | **Derived, hand-written.** For maintainers, not leagues — how test mode *is used*, as a walkthrough. Technical register, not strictly a `how-to/` guide, but placed in the same directory for ease. The **rules** test mode holds to live in the core specification's `## Test mode` section (decided 2026-09-08); this guide stays the walkthrough and its overlap with that section is intended. |
 | `tests/e2e/` | **Derived, hand-written.** Manual end-to-end specs for maintainers, run by hand against a test server in test mode: `00-base.md` builds an approved season from no database and saves it as a locked backup, and every other spec restores it. Markdown only and **not part of the pytest suite**. Each step quotes its command and the reply or post it expects word for word from `src/`, so a failure is reported by step number. It covers the bot's own behaviour, never a Discord fault. A change to a command, a reply or a post a spec quotes corrects that step in the same change (the `close-out` skill's checks). Never read as a rule: where it and `src/` disagree, `src/` wins and the spec is corrected. |
 | GitHub issues | **The register of defects** (decided 2026-09-09). Records what is wrong, never what shall be done — do not read an issue as a rule, save for what it marks as decided by the owner, and do not fix one without being asked. Raise one when reading the code turns up a defect out of scope for the task in hand. It replaced a `known_issues.md` kept beside the specifications, whose sixty-six entries were migrated and the document deleted; do not recreate it. `CONTRIBUTING.md` holds the priority levels and what a good issue carries. |
@@ -147,10 +147,10 @@ the tests and the settings files that pin them.
   modules. Where sessions or agents work in parallel, every run goes behind
   `flock -w 3600 /tmp/f1-pytest.lock`, as the `fix-issue` skill gives it.
 - **Only how the bot functions is tested** (decided 2026-12-28, #1158). No test checks a document, a
-  tool, CI, the suite itself or the text of the source code. What the bot is built from counts as how
-  it functions: its commands and who may run them, the shipped artwork, its fixed lists and the
-  database schema. Rules about the code belong to the linter (#1157); the checks it is to replace stay
-  until then, and none is added.
+  tool, CI, the suite itself or the text of the source code. What the bot is built from counts as
+  how it functions: its commands and who may run them, the shipped artwork, its fixed lists and the
+  database schema. Rules about the code belong to the linter (below), and no test repeats one of its
+  checks. The linter itself has no tests.
 - **Every change to production code carries its unit tests,** updated or added in the same change,
   and the suite is run. A change reported complete without a run, or leaving tests that no longer
   exercise the new behaviour, is not complete. Every implementation task is covered by a test that
@@ -189,27 +189,35 @@ the tests and the settings files that pin them.
 - **Before speeding up the Windows job,** read
   `python3 tools/compare_test_timings.py --run <run id>`, which pairs every test across both jobs'
   JUnit reports (kept 30 days).
-- **The architecture's rules are tests** (`test_import_contracts.py`, `test_architecture_rules.py`),
-  run with the suite, so CI needs no step of its own for them. Each lists today's breaches with the
-  issue that fixes them, and fails on a new breach and on a fixed one still listed: fix a breach and
-  delete its line in the same commit. `docs/design/architecture.md` says what each rule is and why.
-  **Each of its rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited by it, in the
-  code as in the documents. The numbers are given and withdrawn as "Specification rules" has it. Each
-  rule names the test or import contract that holds it, or says that nothing does; a rule added,
-  or a test renamed, keeps that true.
+- **The rules about the code are the linter's** (decided 2026-12-28, #1157). Run
+  `.venv/bin/python tools/lint` from the repository root before reporting any change complete; CI runs
+  the same command on every pull request. It runs ruff (`ruff.toml`), the import contracts
+  (`.importlinter`) and our own checks (`tools/lint/`), and checks the checkout it lies in. A check that
+  the code breaks today lists each breach with the issue that fixes it, and fails on a new breach and on
+  a fixed one still listed: fix a breach and delete its line in the same commit. Nothing silences it.
+  A new check goes in `tools/lint/`; prove it once by planting a breach, and write no test for it.
+  `docs/design/architecture.md` says what each rule is and why.
+- **A design file names who writes each table,** under "Who writes each table", and the linter holds
+  the code to it [ARC-DAT-027]. A new writer is named there in the same change, where [ARC-DAT-028]
+  lets it be.
+- **Each of the architecture's rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited
+  by it, in the code as in the documents. The numbers are given and withdrawn as "Specification
+  rules" has it. Each rule names the test, linter's check or import contract that holds it, or says
+  that nothing does; a rule added, or a test or check renamed, keeps that true.
 - **mypy checks all of `src/`, not the tests; nothing is exempt, and nothing may be made so.** Run
   `.venv/bin/mypy` from the repository root before reporting a change to `src/` complete. `mypy.ini`
-  has no section but `[mypy]`, no library is skipped, and no `# type: ignore` appears in `src/`
-  (`test_type_check_config.py`). Where the check cannot see what the code knows, the code says it: a
-  narrowing with its reason, a helper that raises by name (`guild_of`, `channel_id_of`, `sole_row`,
-  `inserted_id`), a declared type; a `cast` only where true by construction, with a docstring saying
-  why (`bot_of`, `as_text_channel`). A `None` that can really happen is a defect: fix it, with a
-  test, rather than narrowing it away.
+  has no section but `[mypy]`, no library is skipped, and no `# type: ignore` appears in `src/` (the
+  linter's `type-check-excuses-nothing` and `type-ignores`). Where the check cannot see what the
+  code knows, the code says it: a narrowing with its reason, a helper that raises by name
+  (`guild_of`, `channel_id_of`, `sole_row`, `inserted_id`), a declared type; a `cast` only where
+  true by construction, with a docstring saying why (`bot_of`, `as_text_channel`). A `None` that can
+  really happen is a defect: fix it, with a test, rather than narrowing it away.
 - **The bot is `LeagueBot`** (`src/leaguebot/framework/utils/league_bot.py`): every attribute the
   entry point attaches is declared there first, a `bot` parameter is annotated as it, and an
   interaction's bot is reached through `bot_of(interaction)`. A library that ships no types is
   described in `stubs/` (fontTools, APScheduler 3) for the part the bot uses and no more; using more
-  means extending the stub, which `test_library_stubs.py` holds to the installed library. lxml uses
+  means extending the stub, which CI holds to the installed library beside mypy; by hand,
+  `MYPYPATH=stubs .venv/bin/python -m mypy.stubtest $(ls stubs) --ignore-missing-stub`. lxml uses
   the pinned `types-lxml`.
 - **A test must not depend on what the host carries.** The suite runs on Windows, CI and the Pi,
   which differ in libraries, fonts and libxml2. Never assert on the first item an index yields:

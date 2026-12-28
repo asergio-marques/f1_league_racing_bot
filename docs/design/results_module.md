@@ -21,9 +21,9 @@ Answers to `architecture.md`, "The database".
 
 ### Results' tables
 
-Results owns twenty-nine tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
-all declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written on a
-connection the change queue or a core hook hands in: nothing in `results/` commits.
+Results owns twenty-nine tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`. Every one of them is written on a connection the change
+queue or a core hook hands in: nothing in `results/` commits.
 
 **The submission and amendment conversations**
 
@@ -140,17 +140,94 @@ way, an upsert naming `module_enabled`, never a replacement of the row, since th
 standings setting, which a league finds as it stood when it turns results off and on again
 (`test_turning_results_off_and_on_keeps_the_standings_kept_setting`).
 
+### Who writes each table
+
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
+| Table | Written by | What it writes |
+|---|---|---|
+| `round_submission_channels` | `submission_changes` | a submission opened with its channel, closed, and cleared |
+| | `review_open_change` | the review prompt's messages, with whether the results are posted, and the approval question's cleared |
+| | `review_verdicts` | the appeals prompt's messages |
+| | `review_stage_change` | the messages of a prompt as it is redrawn, the review's or the appeals', and the approval question's cleared |
+| | `review_confirm_change` | the approval question's messages |
+| | `review_posting` | the approval question's messages cleared, and the row of a channel that has gone |
+| | `resubmission_changes` | the resubmission announcement's message |
+| | `channel_replacement` | the new channel's id, every message of the old one forgotten |
+| | `results_purge_service` | a deleted round's row, and the ids of the review's prompt and the resubmission's announcement cleared by a pack |
+| `round_amend_channels` | `amend_changes` | an amendment opened with its channel, and when its first prompt appeared |
+| | `amendment_writes` | the round as it stood before, the deadline, the announcements superseded, and the claim on an amendment being put back |
+| | `review_posting` | the row of a channel deleted |
+| | `results_purge_service` | a deleted round's or season's row |
+| `resubmission_drafts` | `submission_turn_change` | a session's paste held |
+| | `resubmission_changes` | a round's drafts cleared as a resubmission starts and as it is swapped in |
+| | `results_purge_service` | a deleted round's drafts |
+| `amend_drafts` | `amend_turn_change` | a session's paste held, and an amendment's drafts deleted as it ends |
+| | `amend_end_changes` | an amendment's drafts deleted as it is cancelled or lapses |
+| `review_lock_warnings` | `review_lock_change` | a warning recorded and dropped |
+| `config_choices` | `submission_turn_change` | a picker recorded as it is posted, and the others in its channel dropped |
+| | `submission_steps` | a picker dropped as it is taken down, and a round's pickers as its submission ends |
+| | `results_purge_service` | a deleted round's pickers, and every one dropped by a pack |
+| `session_results` | `result_submission_service` | a session saved, and a round's sessions deleted as a resubmission replaces them |
+| | `amendment_writes` | a session as amended, and as put back |
+| | `submission_changes` (`clear_submission_on`) | a round's sessions deleted as its submission is cleared |
+| | `results_purge_service` | a deleted round's sessions |
+| `session_results_posts` | `results_post_service` | where a session's table stands, and the rows of sessions not entered again removed |
+| | `channel_move` | the channel a post stands in, noted before the setting moves |
+| | `results_purge_service` | a deleted round's rows |
+| `qualifying_session_results`, `race_session_results` | `result_submission_service` | the drivers' rows of a session |
+| | `amendment_writes` | an amended session's rows, deleted to be written again, and a session's rows put back as an amendment is undone |
+| | `scoring` | the points a row earns |
+| | `penalty_service` | the penalties applied to a row, its outcome and its finishing position |
+| | `results_purge_service` | a deleted driver's rows unlinked, and a merged driver's handed to the one kept |
+| `penalty_records` | `penalty_service` | a penalty as its review is approved |
+| `appeal_records` | `review_prompts` | an appeal's correction as its review is approved |
+| `penalty_records`, `appeal_records` | `verdict_announcement_service` | where a verdict was announced |
+| | `verdict_records` (`delete_verdicts`) | the verdicts of driver rows about to be deleted |
+| | `amendment_writes` | a verdict detached from a row about to be written again and pointed at the new one, and a verdict put back |
+| | `results_purge_service` | a deleted round's verdicts |
+| `verdict_banner_messages` | `verdict_announcement_service` | a banner recorded, marked as heading a sanction, and forgotten |
+| | `results_purge_service` | a deleted round's banners |
+| `driver_standings_snapshots` | `standings_service` | a round's standings, and the rows they supersede deleted |
+| | `review_posting` (`withdraw_round_standings_on`) | a round's standings withdrawn |
+| | `results_purge_service` | a deleted round's rows, a deleted driver's unlinked, and a merged driver's handed to the one kept |
+| `team_standings_snapshots` | `standings_service` | a round's standings |
+| | `review_posting` (`withdraw_round_standings_on`) | a round's standings withdrawn |
+| | `results_purge_service` | a deleted round's rows |
+| `round_standings_posts` | `results_post_service` | where a round's standings stand |
+| | `channel_move` | the channel a post stands in, noted before the setting moves |
+| | `review_posting` (`withdraw_round_standings_on`) | a round's row withdrawn |
+| | `results_purge_service` | a deleted round's row |
+| `classification_posts` | `results_post_service` | where a division's opening or final classification stands |
+| | `results_purge_service` | a deleted division's or season's rows |
+| `called_off_notes` | `cancellation_notice` | a note recorded, in place of an earlier one |
+| | `results_purge_service` | a deleted round's, division's or season's notes |
+| `points_config_store` | `points_config_service` | a configuration created and removed |
+| `points_config_entries`, `points_config_fl` | `points_config_service` | its points and its fastest-lap bonus |
+| `season_points_links` | `season_points_service` | a configuration attached to a season and detached |
+| | `results_purge_service` | a deleted season's links |
+| `season_points_entries`, `season_points_fl` | `season_points_service` | a season's own copy at its approval, replaced by an approved amendment |
+| | `results_purge_service` | a deleted season's copy |
+| `season_amendment_state`, `season_modification_entries`, `season_modification_fl` | `amendment_mode_service` | amendment mode switched on and off, and the working copy staged, changed and reverted |
+| | `results_purge_service` | a deleted season's rows |
+| `division_results_config` | `division_channels` | each channel, by an upsert naming its one column |
+| | `results_post_service` (`set_reserves_in_standings_on`) | whether the standings show reserves |
+| | `results_purge_service` | a deleted division's row |
+| `results_module_config` | `module_switch_settings` | the switch raised, naming only it |
+| | `results_off_change` | the switch lowered, naming only it |
+| | `standings_settings` | the league's standings setting |
+
 ### Results' own columns on core's tables
 
-None. `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` in `tests/repository/test_architecture_rules.py` name
-no column of results'. Results keeps its switch in its own settings table, as every module does but
-weather and signup. A round's status is core's: results moves it through core's writers
-(`set_round_status_on`, `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's
-tables through core's readers (`season_service.round_facts_on` among them). A round's lineup is
-core's too: results records it through `record_round_lineup_on`, marks its drivers through
-`keep_in_lineup_on`, restores a saved session's through `restore_to_lineup_on`, asks of it through
-`lineup_holds_on` and `lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and
-`TeamService.get_round_lineup`.
+None. The linter's `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` name no column of results'. Results
+keeps its switch in its own settings table, as every module does but weather and signup. A round's
+status is core's: results moves it through core's writers (`set_round_status_on`,
+`end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's tables through core's
+readers (`season_service.round_facts_on` among them). A round's lineup is core's too: results
+records it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, restores
+a saved session's through `restore_to_lineup_on`, asks of it through `lineup_holds_on` and
+`lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
 
 ### Links, and what stops a delete
 

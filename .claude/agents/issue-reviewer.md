@@ -38,7 +38,7 @@ You are given a drafted plan and the issue. Read `docs/design/architecture.md` i
    the plan keeps to each. What a rule means is in the prose beneath it. Where it does not, say what
    the plan must change.
 2. **The breaches it removes.** Read the ratchet lists: `ignore_imports` in `.importlinter`, and the
-   lists in `tests/repository/test_architecture_rules.py`. For every entry in a file the plan touches,
+   `KNOWN_...` lists in `tools/lint/`. For every entry in a file the plan touches,
    say whether the planned change removes the breach. Where it does, the line must be deleted in the
    same commit, because the check fails on a fixed breach still listed. Where it could be removed
    cheaply inside the change already planned, say so as an option, with its cost. Where it belongs to
@@ -106,10 +106,14 @@ Check the branch against:
   the base. A description that claims what the code does not do, or leaves out what it asserts, is
   material. Each supporting entry says what its code now does.
 - **The tests the owner approved,** in the build. The branch changes nothing under `tests/` after
-  them but the issue's markers, removed; the ratchet lines the plan names, deleted; and the imports
-  and patched paths a move of the plan's rewrites, binding and patching the same names.
-  A change to a ratchet list deletes only the lines the plan names. Any other test change the build
-  needs is proposed to the owner rather than made.
+  them but the issue's markers, removed; and the imports and patched paths a move of the plan's
+  rewrites, binding and patching the same names. Any other test change the build needs is proposed to
+  the owner rather than made.
+- **The linter's lists.** The `KNOWN_...` lists in `tools/lint/` and `ignore_imports` in
+  `.importlinter` lose only the lines the plan names, and gain none. Its other lists, the owners of
+  tables, the stores in memory and the exceptions allowed for good, gain an entry only where the
+  plan names it, an exception with its reason. A file newly named in a design file's "Who writes
+  each table" keeps to [ARC-DAT-028].
 - **CLAUDE.md's other rules** that a diff can break: British English in identifiers and prose, no
   `# type: ignore` in `src/`, a `cast` only where true by construction, `VERSION` untouched, no
   schema change outside the baseline before go-live.

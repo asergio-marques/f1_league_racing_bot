@@ -128,8 +128,8 @@ through `AskUserQuestion`:
 - **Ask up to four questions per call**, and ask follow-ups in later calls.
 - **Ask only what is genuinely the user's to decide.** A finding with a conventional answer
   is decided by you, and the plan says so.
-- **A tooling choice is always the user's.** import-linter and `pyproject.toml` are settled;
-  ruff and a lockfile remain the user's, each with its cost
+- **A tooling choice is always the user's.** import-linter, ruff without its formatter, and
+  `pyproject.toml` are settled; a lockfile and the formatter remain the user's, each with its cost
   ([practices §11](python-practices.md#11-tooling-for-the-record)).
 
 An answer is a project decision from the moment it is given. It is an engineering decision, so
@@ -185,13 +185,13 @@ Work in the order the plan committed to, at its commit points.
 - **Run tests one session at a time, behind the lock:**
   `flock -w 3600 /tmp/f1-pytest.lock .venv/bin/python -m pytest tests/ -q`, for subsets and
   full runs alike, with `PYTHONPATH=src` in front in a worktree (CLAUDE.md, Testing). Run
-  `.venv/bin/mypy` before any commit that touches `src/`.
+  `.venv/bin/mypy` and `.venv/bin/python tools/lint` before any commit that touches `src/`.
 - **Stage every path by name**, from `git status --porcelain`.
 - **Add no check of the code to the test suite** (CLAUDE.md, "Testing"). It belongs to the linter
-  that is to replace `tests/repository/test_architecture_rules.py` (#1157): a docstring saying which
-  decision it pins and why, deterministic order (`sorted()`, never `rglob` order), and nothing that
-  depends on the host. A ratchet entry for a new tech-debt issue
-  gets its number in Phase 8, before the pull request opens.
+  (`tools/lint/`), which has no tests. Each check has a docstring saying which decision it pins and
+  why, deterministic order (`sorted()`, never `rglob` order), and nothing that depends on the host.
+  A ratchet entry for a new tech-debt issue gets its number in Phase 8, before the pull request
+  opens.
 - **`architecture.md` is a target, not a description of today.** Write it in the register of
   `steward_module.md`. It restates no functional rule. It points to the rules `CLAUDE.md`
   holds instead of copying them, and a threshold copied into it drifts. It cites other

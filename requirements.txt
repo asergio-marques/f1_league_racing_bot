@@ -42,9 +42,11 @@ execnet==2.1.2
 mypy==2.3.1
 types-lxml==2026.2.16
 
-# Which code may import which (#282): the contracts in `.importlinter`, which
-# `tests/repository/test_import_contracts.py` runs as part of the suite.
+# The rules about the code (#1157), checked by `python tools/lint` and never by the tests: which
+# code may import which, by the contracts in `.importlinter`; the general rules, by ruff as
+# `ruff.toml` sets it up; and the bot's own, by the checks in `tools/lint/`.
 import-linter==2.15
+ruff==0.17.8
 
 # Pillow backs the one test that inspects the rasterised PNG pixel by pixel, which is the
 # only guard against Inkscape collapsing flowed text. That test is `rasteriser`-marked, so

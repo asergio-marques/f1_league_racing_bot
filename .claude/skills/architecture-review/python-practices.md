@@ -43,12 +43,11 @@ Every practice names its primary source. Cite that source in a finding, not this
   dependency and is counted as one. *Source:* PEP 544 (Protocols).
 - **Enforce the rule mechanically, as a fitness function.** A written layering rule decays.
   One enforced by the build does not. *Source:* import-linter documentation. **Settled here:**
-  `import-linter` contracts in `.importlinter`, run by `tests/repository/test_import_contracts.py`
-  within the suite, for which code may import which, and `ast` checks in
-  `tests/repository/test_architecture_rules.py` for the rest (architecture.md, "How the rules
-  are checked").
+  the linter, `python tools/lint`, run by CI: `import-linter` contracts in `.importlinter` for which
+  code may import which, ruff for the general rules, and `ast` checks in `tools/lint/` for the rest
+  (architecture.md, "How the rules are checked").
 - **Introduce the rule onto code that breaks it as a ratchet.** List each existing breach in
-  the check, naming the issue that will remove it. The test fails on any new breach, and also on any
+  the check, naming the issue that will remove it. The check fails on any new breach, and also on any
   listed breach that has since gone, so the list can only shrink. This is how each module
   pass shows it has removed its share.
 
@@ -128,8 +127,8 @@ Every practice names its primary source. Cite that source in a finding, not this
   service, or through a read model the owner publishes. A table written by two modules has two
   sets of invariants and no single keeper. **Settled here:** a module's own columns on a core
   table are that module's alone, and core does not set them either;
-  `tests/repository/test_architecture_rules.py` holds every table's owner and those columns
-  [ARC-DAT-007 to ARC-DAT-010].
+  the linter holds every table's owner and those columns [ARC-DAT-007 to ARC-DAT-010], and the files
+  the owner's design file names as its writers [ARC-DAT-027].
 - **Keep transactions short, and never `await` a network call inside an open write
   transaction.** SQLite has one writer, so a Discord round-trip inside a transaction holds
   the whole bot's write lock for its duration (#155). Commit first, post second, and record
@@ -229,20 +228,22 @@ CLAUDE.md holds the type-check rules. Beyond them:
 
 ## 10. Testing the shape
 
-- **Architecture rules are tests.** Each rule `architecture.md` settles names the test or the
-  import contract that fails where the code breaks it, or says that nothing does.
+- **Architecture rules are checked by the linter, not by tests.** Each rule `architecture.md` settles
+  names the linter's check, the import contract or the test that fails where the code breaks it, or
+  says that nothing does.
 - **A service is testable without Discord.** If its test needs a fake bot, the service
   depends on too much.
 - **Tests mirror the package tree** once services are grouped, so a module's tests are found where
-  its code is. **Settled here:** `tests/<module>/`, beside `tests/repository/` for the
-  repository's own checks and `tests/support/` for shared helpers [ARC-LAY-014].
+  its code is. **Settled here:** `tests/<module>/`, beside `tests/support/` for shared helpers
+  [ARC-LAY-014].
 
 ## 11. Tooling, for the record
 
 These are current practice, but each is a new dependency and a CI change. A design pass
 raises one as a candidate, with its cost, for the user to decide. It never introduces one on
-its own. **Settled so far:** import-linter and `pyproject.toml` are adopted (above); ruff was
-declined for now (architecture.md, "How the rules are checked"); a lockfile is undecided.
+its own. **Settled so far:** import-linter, `pyproject.toml` and ruff are adopted (above), ruff for
+the few rules `ruff.toml` selects and without its formatter (architecture.md, "How the rules are
+checked"); a lockfile is undecided.
 
 - **ruff** for linting and formatting. It replaces flake8, isort and black, and its
   `C901`/`PLR0912`/`PLR0915` complexity rules, `BLE001`, `ASYNC`, `DTZ`, `RUF006` and

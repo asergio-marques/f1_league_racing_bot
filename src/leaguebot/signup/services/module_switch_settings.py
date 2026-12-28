@@ -53,7 +53,7 @@ some set and the step not done: it runs again from the start and takes back, on 
 first record.
 
 **The flag is signup's own column on core's table, `server_configs.signup_module_enabled`**
-([ARC-DAT-010]; `OWN_COLUMNS` in `tests/repository/test_architecture_rules.py`), as weather's is.
+([ARC-DAT-010]; `OWN_COLUMNS` in `tools/lint/tables.py`), as weather's is.
 
 **The check reads the season's stage again as the change starts,** not only at the ask
 (`module_cog.py`'s stage refusal): the signup module is fixed from a season's configuration being

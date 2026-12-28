@@ -1,6 +1,5 @@
-"""The rules the schema itself holds: keys, cascades and uniqueness, an owning module for every
-table, every column a module keeps on another's table, and no column stamping its own time from
-SQLite's clock but those `KNOWN_CLOCK_DEFAULTS` lists.
+"""The rules the schema itself holds: keys, cascades and uniqueness, and no column stamping its own
+time from SQLite's clock.
 
 Issue #254 squashed the migration chain into one baseline and removed the tests that proved
 each historic migration carried data across. Several of those tests also pinned a rule of the
@@ -16,18 +15,15 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
-from collections import Counter
+import sys
+from pathlib import Path
 
 import pytest
 
 from leaguebot.framework.db.database import run_migrations
-from tests.repository.test_architecture_rules import (
-    KNOWN_CLOCK_DEFAULTS,
-    OWN_COLUMNS,
-    TABLE_OWNER,
-    _SQL_CLOCK,
-    _check,
-)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from lint.tables import TABLE_OWNER  # noqa: E402
 
 LEAGUE = 2540
 
@@ -571,6 +567,14 @@ def _columns(db: sqlite3.Connection, table: str) -> list[tuple]:
     return db.execute(f'PRAGMA table_info("{table}")').fetchall()
 
 
+#: SQLite's clock in a default: a function of ``'now'``, or one of the ``CURRENT_...`` keywords.
+_SQL_CLOCK = re.compile(
+    r"\bCURRENT_(?:TIMESTAMP|DATE|TIME)\b"
+    r"|\b(?:datetime|date|time|julianday|unixepoch|strftime)\s*\([^()]*'now'",
+    re.IGNORECASE,
+)
+
+
 def _clock_defaults(db: sqlite3.Connection) -> list[str]:
     """Each ``table.column`` of the schema in *db* whose default is SQLite's clock, tables in name
     order and columns in the order they are declared. SQLite gives each default as its own text
@@ -581,33 +585,6 @@ def _clock_defaults(db: sqlite3.Connection) -> list[str]:
         for column in _columns(db, table)
         if column[4] is not None and _SQL_CLOCK.search(column[4])
     ]
-
-
-async def test_every_table_has_an_owner(db_path):
-    """A table added to the schema is given its owner in `TABLE_OWNER`, so the rule on writes in
-    `test_architecture_rules.py` covers it."""
-    db = sqlite3.connect(db_path)
-    try:
-        assert set(TABLE_OWNER) == set(_built_tables(db))
-    finally:
-        db.close()
-
-
-async def test_every_module_column_is_in_the_schema(db_path):
-    """A module's own column that the schema renamed or dropped would drop out of the rule on
-    writes without a word."""
-    db = sqlite3.connect(db_path)
-    try:
-        missing = sorted(
-            f"{table}.{column}"
-            for columns_of in OWN_COLUMNS.values()
-            for table, columns in columns_of.items()
-            for column in columns
-            if column not in {row[1] for row in _columns(db, table)}
-        )
-    finally:
-        db.close()
-    assert missing == []
 
 
 # Each column keeping the id (or ids) of a message the bot posted, keyed by ``(table, column)``,
@@ -699,15 +676,13 @@ async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_pat
 
 async def test_no_column_defaults_to_sqlites_clock(db_path):
     """A stored time is written from the `now` handed in [ARC-TIM-029], and a column defaulting
-    to SQLite's clock stamps one as `datetime('now')` in a statement does. A breach is keyed by
-    ``("schema", "table.column")`` and listed in the rules file's `KNOWN_CLOCK_DEFAULTS` with
-    the issue that will fix it."""
+    to SQLite's clock stamps one as `datetime('now')` in a statement does."""
     db = sqlite3.connect(db_path)
     try:
-        found = Counter(("schema", column) for column in _clock_defaults(db))
+        found = _clock_defaults(db)
     finally:
         db.close()
-    _check("no statement reads SQLite's clock", found, KNOWN_CLOCK_DEFAULTS)
+    assert found == []
 
 
 def test_the_clock_default_scan_reads_each_column_that_defaults_to_the_clock():

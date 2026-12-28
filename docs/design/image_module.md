@@ -19,8 +19,8 @@ Answers to `architecture.md`, "The database".
 
 ### Image's tables
 
-Image owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
-declared in `framework/db/migrations/001_baseline.sql`.
+Image owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -48,6 +48,20 @@ may write is in the allow-lists of `image_config_service` (`SETTABLE_COLUMNS` fo
 and the flags apart), which a write outside raises on (`UnknownConfigField`), so that a caller
 cannot reach `module_enabled` or `id` through the generic setter (the comment above
 `SETTABLE_COLUMNS`).
+
+### Who writes each table
+
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
+| Table | Written by | What it writes |
+|---|---|---|
+| `image_config` | `image_config_service` | the row created, a text value, a flag, and the daily portraits' time |
+| | `module_switch_settings` | the module's switch, naming only it |
+| `image_aspect_toggles` | `image_config_service` | the nine toggles created, and one switched |
+| `image_tier_colour` | `image_config_service` (`set_tier_colours_on`) | a tier's colours |
+| `image_season_config` | `season_config` | a season's record as its configuration is confirmed, deleted with the season |
+| `driver_portraits` | `driver_portrait_service` (`_record`, `_disown`) | a portrait claimed and recorded, and let go |
 
 ### The switch, and what the switch-off keeps
 

@@ -1,9 +1,7 @@
 # Which code may import which: the import rules of docs/design/architecture.md (#282).
 #
-# Run by tests/repository/test_import_contracts.py, so the ordinary test run checks them on every
-# host and in CI. By hand: `.venv/bin/lint-imports` from the repository root, with the package
-# installed (`pip install -e .`). In a worktree sharing that virtualenv, run it with
-# `PYTHONPATH=src`, or it reads the checkout the virtualenv was installed from.
+# Run by `python tools/lint` (#1157), by hand and in CI, which reads the checkout it lies in whichever
+# checkout the virtualenv was installed from.
 #
 # Where today's code breaks a rule, the import is listed under `ignore_imports` with the issue
 # that will remove it. A listed import that no longer exists fails the run, so each list can
@@ -92,6 +90,20 @@ forbidden_modules =
     leaguebot.__main__
 allow_indirect_imports = True
 
+[importlinter:contract:only-the-scheduler-imports-apscheduler]
+name = Only the scheduler imports APScheduler
+type = forbidden
+source_modules =
+    leaguebot
+forbidden_modules =
+    apscheduler
+allow_indirect_imports = True
+ignore_imports =
+    # Permanent: core's round jobs and each module's own jobs arm, list and remove them through the
+    # scheduler's generic calls, so that it alone knows the library and its conventions hold for
+    # every job [ARC-TIM-005].
+    leaguebot.framework.services.jobs.scheduler -> apscheduler
+
 [importlinter:contract:the-framework-uses-no-league-rule]
 name = The framework uses no league rule
 type = forbidden
@@ -128,7 +140,7 @@ allow_indirect_imports = True
 # The dependency table [ARC-MOD-002]: attendance needs results, and every module may ask the
 # image module to draw its posts. No other module uses another. The table itself lives in code,
 # at core/models/module_dependencies.py, where turning a module on or off reads it;
-# test_import_contracts.py holds the contracts below to it.
+# `tools/lint/layout.py` holds the contracts below to it.
 
 [importlinter:contract:results-uses-no-other-module-but-image]
 name = Results uses no other module but image
