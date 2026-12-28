@@ -1306,7 +1306,8 @@ async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_pat
     review, whose lane is stopped at another job. Alex presses Remove #1 on it, then stages -10s
     for Liam, which the form accepts, the +10s being still staged. Once the lane clears, the +10s
     is removed and the -10s is refused in the form's own words, its reply updated: nothing is left
-    staged and nothing is left stopped."""
+    staged and nothing is left stopped. One line in the log channel records the refusal, naming
+    Alex, the form, the reason, and Liam, whom the form's words leave as "the driver"."""
     league, state = await _review_holding(tmp_path, [_staged(LIAM, 10)])
     holder = await block_queue(league, lane=LANE)
     await _press_remove(league, state, "Remove #1")
@@ -1326,4 +1327,7 @@ async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_pat
         "❌ A -10s penalty cannot be applied — the driver only has 0s of time penalties in this "
         "session."
     )
-    assert len(_refusals(league)) == 1
+    [line] = _refusals(league)
+    for named in ("`Alex`", "Add Penalty", f"<@{LIAM}>", "A -10s penalty cannot be applied"):
+        assert named in line, (named, line)
+    assert len(line.splitlines()) == 1
