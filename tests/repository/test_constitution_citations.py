@@ -6,8 +6,9 @@ live in the specifications and the design files now, and nineteen general princi
 with an identifier that never changes. An old address leads nowhere, and one that names a principle
 that does not exist misleads.
 
-What this cannot see is an old rule cited by its number alone, as in "rule 8", which nothing tells from
-a rule of any other document.
+What this cannot see is an old rule cited by its number alone, as in "rule 8", a principle by its
+Roman figure alone, as in "(IX)", a version alone, or a section by its title: nothing tells them
+from what any other document might say.
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ OLD_ADDRESS = re.compile(
 
 
 def _texts() -> dict[str, str]:
-    """Every tracked file that may cite the constitution, by its path."""
+    """Every file that may cite the constitution, by its path, in the folders that are tracked."""
     paths = {
         *current_text_paths(),
         *INSTRUCTIONS,
