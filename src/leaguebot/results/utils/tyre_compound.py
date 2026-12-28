@@ -1,8 +1,8 @@
 """The tyre compounds a session may be run on, and the spellings a steward may use.
 
-The five compounds are a **closed set the module itself defines** (Constitution XIV.13,
-v7.8.0), in the same sense as the three directions a standing position can move and the
-eight weathers a forecast can draw. A league did not choose them — the game offers five and
+The five compounds are a **closed set the module itself defines**
+[IMG-ART-010, IMG-ART-014], in the same sense as the three directions a standing position can move
+and the eight weathers a forecast can draw. A league did not choose them — the game offers five and
 no sixth — so the module ships an icon for each under `resources/defaults/tyres/`, and a
 league that has drawn none still gets five correct pictures rather than five placeholders.
 
@@ -16,9 +16,9 @@ module's preview through the preview sources, so image imports none of it. It si
 `utils/` rather than `models/` because it reuses image's :func:`asset_resolver.normalise`, the
 one rule every class's normalisation takes.
 
-**Why the alias table is keyed on the normalised form.** Constitution XIV.13 requires one
-normalisation rule for every class, and reusing it here makes the spelling a steward may
-type and the filename that spelling resolves to provably the same rule. `ExWets`,
+**Why the alias table is keyed on the normalised form.** There is one
+normalisation rule for every class [IMG-ART-004], and reusing it here makes the spelling a steward
+may type and the filename that spelling resolves to provably the same rule. `ExWets`,
 `ex wets` and `EX-WETS` are therefore one alias and not three, and no second table of
 punctuation variants can fall out of step with the first.
 """

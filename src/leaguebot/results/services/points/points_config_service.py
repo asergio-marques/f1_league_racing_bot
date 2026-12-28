@@ -184,7 +184,7 @@ async def running_season_holding(db_path: str, config_name: str) -> tuple[int, i
 async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
     """Delete the points configuration *config_name* on *db*, committing nothing.
 
-    What the removal throws away is the audit entry's old value (Constitution V): the name,
+    What the removal throws away is the audit entry's old value [COR-LOG-002]: the name,
     every position it paid by session type, every fastest-lap bonus and limit, and the numbers
     of the setup seasons it was detached from. Raises :class:`ConfigNotFoundError` where there
     is no such configuration.

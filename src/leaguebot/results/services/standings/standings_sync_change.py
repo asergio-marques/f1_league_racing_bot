@@ -6,7 +6,7 @@ worked out again from the results as they stand when its job runs, as the comman
 (`post_standings_afresh`), posted as a new message and the message it replaces deleted by a job
 of its own (`review_posting`'s `delete_message`), round by round in round order, so each
 replacement stands before its old one goes. A table Discord refuses stops the queue and its next
-try posts the text (Constitution XIV, rule 8).
+try posts the text [ARC-PST-013].
 
 **The gates are checked again when the change runs** (core specification [COR-QUE-014]), as
 `/results rounds sync`'s are: the module, the season's stage, the division, its

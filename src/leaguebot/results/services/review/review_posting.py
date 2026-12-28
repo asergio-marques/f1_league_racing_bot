@@ -26,7 +26,7 @@ deleted fails its job and stops the queue, for the manager to set the channel an
 refused midway, which the bot could not take down itself, travel on the failure; the next try
 removes them first, so a retry leaves no second copy.
 
-**A retry posts as text** (Constitution XIV, rule 8): the picture is attempted on the first try
+**A retry posts as text** [ARC-PST-013]: the picture is attempted on the first try
 alone. Image's posting functions, for a results table's picture and for a standings picture alike,
 save no id and delete no message: they hand back what they posted with the messages it replaces,
 so a drawn table is recorded and its old messages deleted by this module's jobs as a text table's
@@ -718,7 +718,7 @@ def with_drawn_notices(ctx: OutcomeContext, reply: str) -> str:
     notices (`drawn_notices_in`), each under the label its log line gives it with the link to the
     message holding it, after a blank line; *reply* as it stood where none was. The reply a
     results change that posts pictures (an approval, an amendment's rebuild, a sync) ends with
-    (Constitution XIV.4: a command's output carries the notices of what it drew)."""
+    ([IMG-PST-025]: a command's output carries the notices of what it drew)."""
     section = drawn_notices_section(drawn_notices_in(ctx.steps))
     return f"{reply}\n\n{section}" if section else reply
 
@@ -1025,7 +1025,7 @@ async def _post_session_results(
         posted = await produce_session_results(
             ctx.db_path, _sr_from_row(row), driver_rows, points_map, channel, guild,
             rnd["round_number"], rnd["race_name"], payload["label"], is_sprint,
-            # The picture on the first try alone; a retry posts the text (XIV rule 8).
+            # The picture on the first try alone; a retry posts the text [ARC-PST-013].
             drawing=drawing if ctx.tries == 0 else None,
             driver_names_read=_names_hook(drawing, driver_names_read),
         )

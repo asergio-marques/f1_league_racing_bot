@@ -95,7 +95,7 @@ async def team_key_for_entry(db_path: str, *, team_id: int | None) -> str | None
 
 #: What the announcement carries where the steward entered neither. The **message** italicises
 #: it; the graphic draws the value the markup adorned and leaves the distinguishing to the
-#: template's typography (Constitution XIV.16).
+#: template's typography (`docs/design/image_module.md`, "Image is asked only to draw").
 NOT_PROVIDED = "(not provided)"
 
 
@@ -155,7 +155,7 @@ async def _graphic_name(
     *,
     fallback_display_name: str | None = None,
 ) -> str:
-    """The name the graphic draws in place of a mention (XIV.16).
+    """The name the graphic draws in place of a mention [IMG-SHW-005 to IMG-SHW-012].
 
     Resolved by the module's own reader, **called rather than restated**, so one driver is one
     name wherever the module names them: the display name of their Discord account on the
@@ -221,7 +221,7 @@ def describe_penalty(penalty_type: str | None, time_seconds: int | None) -> str:
 
     The one place the magnitude is turned into the sentence a league reads. Both the textual
     announcement and the verdict graphic call it, so a change here reaches both by the same
-    stroke — Constitution XIV.7's one rendering, two presentations. The graphic is handed the
+    stroke [IMG-SHW-003]. The graphic is handed the
     wording by the module that composes it, and a preview takes it through the preview sources.
     """
     # Before the fallback below, which reads a record with no seconds as a disqualification:
@@ -626,7 +626,7 @@ async def _send_verdict(
     """Post one verdict: as a graphic where the toggle allows, as text otherwise.
 
     *as_text* posts the text where the toggle allows a graphic: a job's retry, the picture
-    being attempted on the first try alone (Constitution XIV rule 8, #439).
+    being attempted on the first try alone ([ARC-PST-013], #439).
 
     Returns the messages it sent, the text divided where it is too long for one, so the caller can record which message carries this verdict
     (#189), with the fault of a picture that fell back to text, for the job to say so in the log
@@ -634,7 +634,7 @@ async def _send_verdict(
     held nothing by which to find an announcement again, and an amendment left a decision standing
     that contradicted the classification it was applied to.
 
-    The graphic **displaces the whole announcement but the mention** (Constitution XIV.7): its
+    The graphic **displaces the whole announcement but the mention** [IMG-VER-003]: its
     heading, driver line, sanction, description and justification all move onto the canvas and
     the message keeps the mention alone. A failed render falls back to the text this function
     would have sent anyway — no state is persisted either way, so there is nothing to reconcile.
@@ -666,7 +666,7 @@ async def _send_verdict(
             )
         except SwitchNotSignedUp:
             raise
-        except Exception as exc:  # noqa: BLE001 — a graphic never costs a league its announcement (XIV.4)
+        except Exception as exc:  # noqa: BLE001 — a graphic never costs a league its announcement [IMG-PST-011]
             # A fault the drawing does not hand back as a line, so it goes back with the message
             # for the job to say why the text stands.
             log.exception("verdict graphic failed for driver %s", driver_discord_id)
@@ -813,7 +813,7 @@ async def announce_verdict(
     channel set, a verdicts channel not in the server and a result that cannot be read each
     fail it, such a division being reported, not passed over [RES-VER-015]. The
     heading is the round's `announce_heading` job and not this one's. *as_text* leaves the
-    picture out, as a retry does (Constitution XIV, rule 8).
+    picture out, as a retry does [ARC-PST-013].
 
     Gives the id of every message of the verdict and its channel's, which the job's record saves
     with the verdict, and

@@ -591,7 +591,7 @@ async def produce_session_results(
     Where it is not — no drawing in scope, the module off, the aspect off, an invalid template,
     or a render that failed — everything below posts the text table, which the image path never
     alters. The graphic is an alternative output beside the text, not a reform of it
-    (Constitution XIV.7).
+   [IMG-MOD-009, IMG-PST-007].
 
     This function is the single funnel every reposting occasion reaches, which is why the
     hook is here and not at its three call sites.
@@ -681,7 +681,7 @@ async def produce_session_results(
                 file, lines = await drawing.draw_results(composed)
         except SwitchNotSignedUp:
             raise
-        except Exception as exc:  # noqa: BLE001 — a graphic never blocks a posting (XIV.4)
+        except Exception as exc:  # noqa: BLE001 — a graphic never blocks a posting [IMG-PST-011]
             # A fault in drawing the picture goes on the table for the job to say why the text
             # stands.
             log.error("results: image path failed for session %s: %s", session_result.id, exc, exc_info=True)
@@ -763,8 +763,8 @@ async def produce_cancelled_session_line(
 #
 # The textual flow posts ONE message carrying both championships; the image flow posts TWO.
 # Composition is kept apart from posting so that a fallback can carry the failed
-# championship's section **alone** — Constitution XIV.7 as amended at v4.5.0 puts a fallback
-# at the grain of the graphic that failed, and never re-posts what a surviving graphic
+# championship's section **alone** — a fallback is at the grain of the graphic that failed
+# [IMG-PST-010, IMG-STA-067, RES-OUT-030], and never re-posts what a surviving graphic
 # already drew. With the two welded together, one failing championship could only fall back
 # by reposting both.
 # ---------------------------------------------------------------------------
@@ -857,7 +857,7 @@ async def produce_standings(
     Where the image flow does not run at all — no drawing in scope, the module off, the aspect
     off, neither template valid — everything below posts the text, byte for byte what it is
     without the image path. The graphic is an alternative output beside the text, not a reform
-    of it (Constitution XIV.7).
+    of it [IMG-MOD-009, IMG-PST-007].
 
     This function is the single funnel all seven reposting occasions reach over its five
     call sites, which is why the hook is here and not at any of them.
@@ -947,7 +947,7 @@ async def produce_standings(
                 )
         except SwitchNotSignedUp:
             raise
-        except Exception as exc:  # noqa: BLE001 — a graphic never gates the standings (XIV.4)
+        except Exception as exc:  # noqa: BLE001 — a graphic never gates the standings [IMG-PST-011]
             log.exception(
                 "post_standings: the image path failed for round %s; "
                 "the textual standings stand",

@@ -1,6 +1,6 @@
 """results_formatter.py — Format results tables and standings for Discord output.
 
-**One rendering, two presentations** (Constitution XIV.7, v4.4.0). A value the textual table
+**One rendering, two presentations** [IMG-SHW-003]. A value the textual table
 and the results *graphic* both draw is produced here, once, and each presenter places it. The
 row builders below — :func:`build_qualifying_rows` and :func:`build_race_rows` — own every
 such derivation: the reference-lap search, the interval rule, the laps-behind wording, the
@@ -9,11 +9,12 @@ presenter may restate any of them.
 
 A cell of ``None`` means **this value does not apply to this entry**. It is not "missing" and
 not "undeterminable". The textual table renders it as :data:`NOT_APPLICABLE`; the graphic
-empties the field, quietly, and no mandatory field is thereby offended (XIV.3).
+empties the field, quietly, and no mandatory field is thereby offended [IMG-TPL-025, RES-OUT-012].
 
 Three things deliberately stay with each presenter, and no row carries them:
 
-* the **mention substitution** — the table draws ``<@id>``, the graphic draws names (XIV.16);
+* the **mention substitution** — the table draws ``<@id>``, the graphic draws names [IMG-SHW-005 to
+IMG-SHW-012];
 * the **sanction phase rule** — the graphic empties a sanction field while its phase is open
   [IMG-RES-024], the one value it carries that the table does not;
 * the **placeholder** for ``None``.
@@ -349,7 +350,7 @@ def format_qualifying_table(
       {pos}. @Driver (Team) — {tyre} — {best_lap} — {gap} — {postrace_pen} — {appeal_pen} — {pts} pts
 
     Every value is resolved by :func:`build_qualifying_rows`; this function places them and
-    computes nothing of its own (Constitution XIV.7). A cell the builder returns as ``None``
+    computes nothing of its own [IMG-SHW-003]. A cell the builder returns as ``None``
     is drawn as :data:`NOT_APPLICABLE` here and emptied on the graphic.
     """
     rows = build_qualifying_rows(
@@ -386,7 +387,7 @@ def format_race_table(
       {pos}. @Driver (Team) — {total_time_or_interval} — {fastest_lap} — {ingame_pen} — {postrace_pen} — {appeal_pen} — {pts} pts
 
     Every value is resolved by :func:`build_race_rows`; this function places them and computes
-    nothing of its own (Constitution XIV.7). A cell the builder returns as ``None`` is drawn as
+    nothing of its own [IMG-SHW-003]. A cell the builder returns as ``None`` is drawn as
     :data:`NOT_APPLICABLE` here and emptied on the graphic.
 
     A fastest-lap footnote naming the lap's holder is appended where there is one
@@ -436,7 +437,7 @@ def format_race_table(
 #
 # The textual standings draw none of these today. They live here all the same, beside the
 # renderers they would sit with, so that adopting a column into the text path is a call and
-# not a reimplementation — which is the shared-rendering half of Constitution XIV.7.
+# not a reimplementation [IMG-SHW-003].
 #
 # The *values* are derived in ``services/standings/standings_service.derive_movement``; these turn one
 # into the string a field carries.
@@ -447,8 +448,8 @@ def format_gap_to_leader(gap: int, *, is_leader: bool) -> str:
     """The points separating an entry from the leader, with a leading minus.
 
     Empty for the leader itself and for any entry level on points with it: a zero gap is no
-    gap to draw, and XIV.3 has the graphic empty a field rather than draw a placeholder where
-    a value does not apply.
+    gap to draw, and the graphic empties a field rather than draw a placeholder where a value does
+    not apply [IMG-TPL-025, RES-OUT-012].
     """
     if is_leader or gap == 0:
         return ""
@@ -476,7 +477,7 @@ def format_grid_cell(row: QualifyingSessionResult | RaceSessionResult) -> str:
     Reads ``outcome`` and never ``finishing_position`` for a non-classified entry — a driver
     dropped to the bottom by a disqualification carries "DSQ", never the position the drop
     gave them. Shared with the image standings grid so the literal is rendered in one place
-    (Constitution XIV.7).
+   [IMG-SHW-003].
     """
     if row.outcome is OutcomeModifier.CLASSIFIED:
         return str(row.finishing_position)
@@ -495,7 +496,7 @@ def driver_is_drawn(
     taken part in a race.
 
     Extracted so the graphic composes its classification by calling the same rule the textual
-    standings compose theirs by, rather than restating it (Constitution XIV.7). The two
+    standings compose theirs by, rather than restating it [IMG-SHW-003]. The two
     cannot disagree about who is in the championship.
     """
     if snapshot.driver_user_id in reserve_user_ids:

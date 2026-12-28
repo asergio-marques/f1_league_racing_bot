@@ -805,10 +805,10 @@ async def cascade_recompute_from_round_on(
 # ---------------------------------------------------------------------------
 # Movement — the three columns a standings graphic draws and the table does not
 #
-# Constitution XIV.7 as amended at v4.5.0 admits these as a *derived presentation*:
-# arithmetic over figures the textual standings already publish, deciding nothing and
-# admitting no datum the bot did not already hold. Two conditions bind that admission, and
-# both are why this code lives here rather than in the image module:
+# These are arithmetic over figures the textual standings already publish, deciding nothing
+# and adding no datum the bot did not already hold. Two conditions bind such a column
+# (`docs/design/image_module.md`, "Image is asked only to draw"), and both are why this code
+# lives here rather than in the image module:
 #
 #   1. The derivation belongs with the data, so the textual path can adopt the columns by
 #      calling this rather than growing a second implementation free to drift.
@@ -818,7 +818,7 @@ async def cascade_recompute_from_round_on(
 # ---------------------------------------------------------------------------
 
 #: The three directions of a change of standing position. Each is the datum an asset is
-#: resolved from, so the module ships a file per direction (XIV.13, v4.5.0).
+#: resolved from, so the module ships a file per direction [IMG-ART-010, IMG-ART-014].
 #:
 #: Each names what it is a change of, because the marker directory holds three vocabularies
 #: at once and a bare ``gained.svg`` beside ``race_p1.svg`` said nothing about which. The
@@ -964,7 +964,7 @@ def derive_movement(
     The record is absent — never partly filled — in exactly two cases: no earlier round
     holds standings, and the reference round does not hold this entry. Both are values the
     data determine to be absent rather than values that could not be determined, so neither
-    is a failure and neither raises a notice (XIV.3, XIV.4).
+    is a failure and neither raises a notice [IMG-TPL-027, IMG-STA-018].
 
     The gap is never in that state and is not returned here: see :func:`derive_gaps`.
     """

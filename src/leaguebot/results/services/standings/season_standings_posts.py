@@ -350,8 +350,9 @@ async def post_opening_standings(
     that copy, from the channel it was posted in, before it posts both again, failing again, with
     what it still has to remove, where a message will not delete. Once that copy is down, any
     failure of the try names what the try left, even nothing, so that the job no longer keeps the
-    copy removed. *drawing* is the image module's, which draws the pictures (none is drawn where it is None); *as_text* leaves the graphic out, which is how a job retries (Constitution XIV
-    rule 8). *season_cancelled* words a failed picture's lines for a season's cancellation
+    copy removed. *drawing* is the image module's, which draws the pictures (none is drawn where it
+    is None); *as_text* leaves the graphic out, which is how a job retries [ARC-PST-013].
+    *season_cancelled* words a failed picture's lines for a season's cancellation
     (:func:`produce_stranding`).
     """
     from leaguebot.framework.models.change import StepFailedOnDiscord
@@ -501,7 +502,7 @@ async def post_final_standings(
     posts nothing. A table already sent when a later one failed is named on the failure
     (`result`), and the job keeps it: the next try is handed it as *kept* and removes it before it
     posts both again, as the opening standings do. *as_text* leaves the graphic out, which is
-    how a job retries (Constitution XIV rule 8).
+    how a job retries [ARC-PST-013].
     """
     from leaguebot.framework.models.change import StepFailedOnDiscord
     from leaguebot.results.services.standings import standings_service

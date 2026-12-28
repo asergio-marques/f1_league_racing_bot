@@ -22,7 +22,7 @@ own posting made afresh (`fresh`, so that a stop leaves both messages standing),
 of each old message it names. **The job asks no aspect gate**: it is due while results is on, and
 posts the picture where the image module and the standings switch say so and the text otherwise,
 as every standings post does, so that the picture's switch decides how the post is dressed, never
-whether it happens (Constitution XIV, rule 8). A job whose picture cannot be drawn posts the text,
+whether it happens [ARC-PST-013]. A job whose picture cannot be drawn posts the text,
 and one Discord refuses stops the queue, as any posting job does.
 
 **The opening classification is posted again as the approval posts it**

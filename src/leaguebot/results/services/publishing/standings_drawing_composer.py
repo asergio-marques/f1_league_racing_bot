@@ -9,9 +9,9 @@ readers) once and hands the two back for ``ImageDrawing.draw_standings`` to plac
 
 **This module renders nothing, and neither does image.** Who is in the driver championship is
 ``results_formatter.driver_is_drawn``, the predicate the textual standings compose by, and a grid
-cell's text is ``results_formatter.format_grid_cell``'s, which is Constitution XIV.7: nothing
-here restates a rule the textual path holds. The gap to the leader, the previous position and the
-position change are derived in ``standings_service`` and formatted here as text by
+cell's text is ``results_formatter.format_grid_cell``'s, so that nothing
+here restates a rule the textual path holds [IMG-SHW-003]. The gap to the leader, the previous
+position and the position change are derived in ``standings_service`` and formatted here as text by
 ``results_formatter`` (``_gap_text``, ``_movement_text``): nothing here subtracts points or
 compares positions.
 
@@ -93,7 +93,7 @@ def _gap_text(gap: int | None) -> str | None:
         return None
     return results_formatter.format_gap_to_leader(gap, is_leader=False)
 
-#: The lifecycle labels, shared with the textual standings path (XIV.7).
+#: The lifecycle labels, shared with the textual standings path [IMG-SHW-003].
 _STATUS_LABELS = {
     "AWAITING_REPORT_VERDICTS": "Provisional Results",
     "AWAITING_APPEAL_VERDICTS": "Post-Race Penalty Results",
@@ -121,7 +121,7 @@ def highlight_for(row) -> tuple[str | None, bool]:
     the fastest lap, fastest-lap points were available for that race, and this driver was
     eligible under the configured position limit*. Both conditions the specification asks
     for are therefore already settled upstream, and asking the configuration a second time
-    here could only introduce a way for the graphic and the points to disagree (XIV.7).
+    here could only introduce a way for the graphic and the points to disagree [IMG-SHW-002].
 
     The ``getattr`` on the bonus is required rather than defensive: a
     ``QualifyingSessionResult`` carries no such field, which is also why a qualifying cell
@@ -185,7 +185,7 @@ def resolve_drawing(
 
     *snapshots* are the persisted ``DriverStandingsSnapshot`` or ``TeamStandingsSnapshot``
     rows of the round being drawn. Their ``standing_position`` is the order — already
-    separated by the countback — and is read, never re-established (XIV.12).
+    separated by the countback — and is read, never re-established [IMG-SHW-002, IMG-STA-012].
 
     *movements* comes from ``standings_service.derive_movement`` and *gaps* from the standings'
     own points; both are formatted as the textual standings format them, and nothing here
@@ -221,7 +221,7 @@ def resolve_drawing(
 
     entries: list[StandingsEntry] = []
     for snapshot in ordered:
-        # Composition is the textual standings' own rule, called and not restated (XIV.7).
+        # Composition is the textual standings' own rule, called and not restated [IMG-SHW-003].
         if drivers and not results_formatter.driver_is_drawn(
             snapshot, reserves, show_reserves
         ):
@@ -271,7 +271,7 @@ def resolve_drawing(
         # has one — it *is* the last round's classification, and that round's results are
         # settled — so it names it, mildly redundant beside `Final Classification` but
         # true. The opening sheet rests on no results at all, so the field is emptied
-        # rather than made to say something (XIV.3, a value the data determined to be
+        # rather than made to say something ([IMG-TPL-027], a value the data determined to be
         # nothing). This is not `names_a_round`: the question is whether results exist,
         # not whether a round is the subject, and the two part company at the final sheet.
         result_status_label=(
