@@ -180,7 +180,7 @@ This folder is unlike the other seven, and you can skip it entirely — nothing 
 
 > **Renaming a division breaks the link.** The filename comes from the name, so renaming `Division 1` to `Div 1` means the bot starts looking for `div_1.svg` and your logo quietly disappears. Rename the file to match.
 
-**Draw it at whatever shape suits you.** This is the one folder with no size in the table, and the one class the shape rule in step 5 does not apply to — two logo boxes on the same drawing can be different shapes, because each division supplies its own file for both.
+**Draw it at whatever shape suits you.** A drawing holds one division logo, in its `division_logo` box, and that box may be any shape. This is the one folder with no size in the table, and the shape rule in step 5 applies neither to it nor to the markers.
 
 ### Which pictures use which folder
 
