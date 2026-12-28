@@ -154,7 +154,7 @@ carries:
    itself (a cross-cutting rule or its enforcement), to the module pass whose files it touches
    (#283–#288, by `classify()`), or to a new tech-debt issue with the reason it is too large
    for its pass.
-3. **The enforcement.** Name each test, the rule it pins, and its ratchet list of today's
+3. **The enforcement.** Name each check, the rule it pins, and its ratchet list of today's
    breaches, where each entry names the issue that will remove it
    ([practices §1](python-practices.md#1-layers-and-which-way-a-dependency-points)).
 4. **What #282 corrects itself.** At minimum, the docstrings the survey caught claiming what

@@ -62,7 +62,7 @@ Every practice names its primary source. Cite that source in a finding, not this
 - **Each package has a small public surface and hides its internals.** Other modules import from
   the package, not from its internal modules. `__all__` or re-exports in `__init__.py` declare the
   surface. A leading underscore marks a private module. An `independence` or `forbidden` contract
-  (or an `ast` test) pins it. *Source:* PEP 8, "Public and internal interfaces". **Settled here:**
+  (or a check by the linter) pins it. *Source:* PEP 8, "Public and internal interfaces". **Settled here:**
   a name with a leading underscore is used only inside its own module, and what a module offers
   the others is public, with a docstring saying what it promises [ARC-MOD-031, ARC-MOD-032].
 - **Modules depend on core and never the reverse.** Module-to-module dependencies are declared,

@@ -154,8 +154,9 @@ sorted lines and group. That runs over at most a dozen ballots, once, at the clo
 
 **Hiding a ballot until the close needs no mechanism, only a discipline.** [STW-DEL-018] is kept by
 there being exactly one function that aggregates across stewards, and by that function being called
-only from the close. A test names it and holds that nothing else does; the temptation to show a
-live tally in the ticket channel is real and would be a one-line change without one.
+only from the close. That nothing else calls it is a rule about the code, for the linter to hold and
+not a test; what a test holds is that nothing posted before the close carries a tally. The
+temptation to show a live tally in the ticket channel is real and would be a one-line change.
 
 **Removing a vote deletes the rows.** [STW-DEL-021] says it shall be as if the steward had never
 voted, and the log has already recorded that a ballot was cast and withdrawn [STW-TKT-004], so

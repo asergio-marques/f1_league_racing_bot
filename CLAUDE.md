@@ -230,9 +230,8 @@ the tests and the settings files that pin them.
   worktree's code.
 - **The suite keeps no scratch:** `pytest.ini`'s retention settings drop a passing test's `tmp_path`
   as it finishes and keep a failing one's until the session ends, and `tests/conftest.py` sweeps the
-  template scratch. **A mass failure across unrelated modules is a
-  full `/tmp` until proved otherwise:** check `df -h /tmp`, and never read an exit code through
-  `| tail`.
+  template scratch. **A mass failure across unrelated modules is a full `/tmp` until proved
+  otherwise:** check `df -h /tmp`, and never read an exit code through `| tail`.
 - **The schema is built once:** `tests/conftest.py` substitutes `run_migrations` with one that
   copies a finished template, migrating in earnest only where the target holds data or the
   migrations have changed. Keep calling `run_migrations`; never run the SQL yourself or loop over
