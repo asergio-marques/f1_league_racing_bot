@@ -99,8 +99,7 @@ async def _apply_points_in_tx(
             "SELECT id, driver_user_id, team_instance_id, finishing_position, "
             "outcome, fastest_lap "
             "FROM race_session_results "
-            # The order submitted, which settles a shared fastest lap (`fastest_lap_setter`).
-            "WHERE session_result_id = ? ORDER BY id",
+            "WHERE session_result_id = ?",
             (session_result_id,),
         )
     dsr_rows = await dsr_cursor.fetchall()

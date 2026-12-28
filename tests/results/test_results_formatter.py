@@ -491,9 +491,6 @@ def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1027: a shared fastest lap is given to the driver submitted higher",
-)
 @pytest.mark.parametrize("outcome", [OutcomeModifier.DSQ, OutcomeModifier.DNS])
 def test_nobody_holds_a_next_fastest_lap_that_drivers_share(outcome):
     """The holder, whom the `FL:` line named, is disqualified or did not start, and the two

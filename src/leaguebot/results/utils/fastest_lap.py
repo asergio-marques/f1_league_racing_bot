@@ -4,10 +4,11 @@ It lives in ``utils`` rather than in the standings service because the table for
 util, needs it too and may not import a service.
 
 ``fastest_lap_sharers`` is the comparison itself: the drivers who share the lowest parsed lap
-time, which a paste's refusal names. ``fastest_lap_setter`` reads the one holder from it. ``fastest_lap_holder_id`` is **scoring's** rule, which feeds the bonus: the stored
-``FL:`` override if there is one, else the lowest lap over every row, a disqualified driver's
-included, so a disqualification forfeits the bonus rather than passing it on.
-``track_fastest_lap_holder_id`` is **the posted results'** rule: it passes over the rows of
+time, which a paste's refusal names. ``fastest_lap_setter`` reads the holder from it, and there
+is none where drivers share the lap. ``fastest_lap_holder_id`` is **scoring's** rule, which feeds
+the bonus: the stored ``FL:`` override if there is one, else the lowest lap over every row, a
+disqualified driver's included, so a disqualification forfeits the bonus rather than passing it
+on. ``track_fastest_lap_holder_id`` is **the posted results'** rule: it passes over the rows of
 a disqualified driver and a non-starter, so the next fastest lap is named.
 """
 from __future__ import annotations
@@ -58,16 +59,15 @@ def fastest_lap_sharers(laps: Iterable[tuple[int, str | None]]) -> dict[int, str
 
 
 def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
-    """Return the driver_user_id of the driver who set the fastest lap, or None.
+    """Return the driver_user_id of the driver who alone set the fastest lap, or None.
 
-    Compares the raw ``fastest_lap`` strings (:func:`fastest_lap_sharers`).
-    Lower time wins, and a tie goes to the earlier row. **The caller gives the rows in the order
-    they were submitted**, which runs from 1st to last, so a shared lap goes to the driver placed
-    highest [RES-PAS-054]. Ordered by the positions held now, a penalty would hand the lap to
-    another driver, and no sanction changes who holds it [RES-SCO-016].
+    Compares the raw ``fastest_lap`` strings (:func:`fastest_lap_sharers`); the lower time wins.
+    **A lap drivers share has no holder**: the bot never picks one of them, whatever order the
+    rows come in. Only an ``FL:`` line says whose it is, and a paste with such a tie and no line
+    is refused [RES-PAS-054].
     """
     sharers = fastest_lap_sharers((row.driver_user_id, row.fastest_lap) for row in rows)
-    return next(iter(sharers), None)
+    return next(iter(sharers)) if len(sharers) == 1 else None
 
 
 def fastest_lap_holder_id(rows: Sequence[LapRow], override: int | None) -> int | None:
@@ -89,8 +89,8 @@ def track_fastest_lap_holder_id(rows: Sequence[TrackLapRow], override: int | Non
     A retirement counts, as [RES-OUT-005] has it. A disqualified
     driver and a non-starter are passed over for the next fastest, so the posted results never
     name a lap that was struck out. The ``FL:`` override is followed where it names a row that
-    remains, and falls through to the lowest lap where it names a passed-over one. A tie goes
-    to the earlier row, *rows* being in the order submitted (:func:`fastest_lap_setter`).
+    remains, and falls through to the lowest lap where it names a passed-over one. Where the
+    drivers who remain share that lap, nobody is named [RES-OUT-006].
 
     This is not scoring's rule: :func:`fastest_lap_holder_id` compares every row, so the
     bonus stays forfeit after a disqualification. That the two compare different rows is

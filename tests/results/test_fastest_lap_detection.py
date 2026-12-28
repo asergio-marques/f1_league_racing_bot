@@ -79,9 +79,6 @@ def test_a_session_nobody_set_a_lap_in_has_no_holder():
     assert result is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1027: a shared fastest lap is given to the earlier row",
-)
 def test_a_lowest_lap_two_drivers_share_has_no_holder():
     """A and B share the lowest lap, C is slower. The bot never picks one of them itself: whose
     the lap is, an `FL:` line says [RES-PAS-052], so the comparison gives nobody."""

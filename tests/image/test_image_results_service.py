@@ -270,10 +270,6 @@ def test_the_block_names_the_holder_and_their_lap(rows, session_type, extra, hol
                 _race(3, 12, fastest_lap="1:21.000", outcome=OutcomeModifier.DSQ),
             ],
             id="holder-disqualified-next-fastest-shared",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#1027: a shared fastest lap is given to the driver submitted higher",
-            ),
         ),
     ],
 )
