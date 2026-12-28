@@ -54,6 +54,7 @@ from leaguebot.attendance.services.check_in.attendance_config_service import (
     windows_kept,
 )
 from leaguebot.attendance.services.check_in.check_in_call import (
+    call_what,
     check_in_steps,
     close_check_in_on,
     given_up_text,
@@ -74,14 +75,20 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
     standing_call_row,
 )
 from leaguebot.attendance.services.check_in.check_in_amendment_rules import judge_check_in
-from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_clean_up_steps, take_down_steps
+from leaguebot.attendance.services.check_in.check_in_clean_up import (
+    check_in_clean_up_steps,
+    clean_up_what,
+    take_down_steps,
+)
 from leaguebot.attendance.services.check_in.check_in_deadline import (
     SEATS_AT_DEADLINE,
     check_in_deadline_steps,
+    deadline_what,
     ran_reserves,
     seats_at_deadline_of,
     seats_at_deadline_on,
 )
+from leaguebot.attendance.services.check_in.check_in_last_notice import last_notice_what
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.services.posting import standing_posts
@@ -614,13 +621,14 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
     however late it is. The payload carries the entry's division and round numbers and no
     division id, as the timers' does not carry the flag, but for the deadline's, which carries
     its division with the seats it is asked on (as the timers' does); the call's also says it
-    replaces nothing and is not late. A fault is named as the command words the step ("the RSVP
-    notice"). Each step's words, and the change it asks, are what advance has always said and
-    asked.
+    replaces nothing and is not late. The job is named as its timer names it, by the one function
+    that words it (`call_what` and its like), so that the log channel never holds two names for one
+    job. A fault is named as the command words the step ("the RSVP notice").
     """
 
     def step_for(
-        kind: str, *, step: str, what: str, emoji: str, name: str, job: str, taken_down: str | None
+        kind: str, *, step: str, what: Callable[[dict[str, Any]], str], emoji: str, name: str,
+        job: str, taken_down: str | None,
     ) -> AdvanceStep:
         async def run(entry: PhaseEntry) -> AdvanceOutcome:
             division, number = entry["division_name"], entry["round_number"]
@@ -649,8 +657,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 )
             try:
                 change = await queue.ask(
-                    kind, payload, what=f"{what} of round {number} in **{division}**",
-                    origin=ChangeOrigin.BOT,
+                    kind, payload, what=what(payload), origin=ChangeOrigin.BOT,
                 )
             except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
                 raise AdvanceStepFailed(step) from exc
@@ -696,20 +703,20 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
 
     return {
         "rsvp_notice": step_for(
-            CHECK_IN_CALL, step="the RSVP notice", what="the RSVP notice", emoji="📨",
+            CHECK_IN_CALL, step="the RSVP notice", what=call_what, emoji="📨",
             name="RSVP notice", job="rsvp_notice", taken_down=None,
         ),
         "rsvp_last_notice": step_for(
-            CHECK_IN_LAST_NOTICE, step="the RSVP last-notice", what="the RSVP last-notice",
+            CHECK_IN_LAST_NOTICE, step="the RSVP last-notice", what=last_notice_what,
             emoji="⏰", name="RSVP last-notice", job="rsvp_last_notice", taken_down=None,
         ),
         "rsvp_deadline": step_for(
-            CHECK_IN_DEADLINE, step="the RSVP deadline", what="the RSVP deadline", emoji="🏁",
+            CHECK_IN_DEADLINE, step="the RSVP deadline", what=deadline_what, emoji="🏁",
             name="RSVP deadline", job="rsvp_deadline", taken_down=None,
         ),
         "rsvp_cleanup": step_for(
             CHECK_IN_CLEAN_UP, step="the check-in cleanup",
-            what="taking down the check-in a day after the round", emoji="🧹",
+            what=clean_up_what, emoji="🧹",
             name="check-in cleanup", job="rsvp_cleanup",
             taken_down="takes down the check-in call, last notice and reserve announcement",
         ),

@@ -857,12 +857,12 @@ CHECK_IN_ASKED = {
 }
 
 #: The `what` each check-in step is asked under, by its phase: the text of the change queue's
-#: lines about it in the log channel.
+#: lines about it in the log channel, the same as where its timer asks for it (#546).
 CHECK_IN_WHAT = {
-    5: "the RSVP notice of round 3 in **Division 1**",
-    6: "the RSVP last-notice of round 3 in **Division 1**",
-    7: "the RSVP deadline of round 3 in **Division 1**",
-    9: "taking down the check-in a day after the round of round 3 in **Division 1**",
+    5: "posting the check-in call of round 3 in **Division 1**",
+    6: "posting the last check-in notice of round 3 in **Division 1**",
+    7: "running the check-in deadline of round 3 in **Division 1**",
+    9: "taking down the check-in of round 3 in **Division 1** a day after it",
 }
 
 #: Each step advance asks of the change queue and can find dropped as not due: its phase, its
