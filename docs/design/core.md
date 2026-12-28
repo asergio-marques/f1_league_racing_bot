@@ -105,8 +105,7 @@ code to it.
 | `server_configs` | `league_store` | the claim on the server, made and released; each of core's settings; the hub message's id; test mode switched on, and off, by the toggle and as a season ends; the roles and the hub's ids cleared by a pack |
 | `seasons` | `season_store` | a season opened, made active, moved to another stage with the status that goes with it, ended and deleted |
 | `divisions` | `division_store` | a division added, renamed and amended; its status; its lineup and calendar channels; the messages of both posts and the channel each was posted in, the messages forgotten by a pack; a division deleted, on its own or with its season |
-| `rounds` | `round_store` | a round added, copied with its division, amended and renumbered; `lineup_recorded_for`, in the save that records the lineup; a round deleted, on its own or with its division or season |
-| | `season_service` | its status, and whether it was held |
+| `rounds` | `round_store` | a round added, copied with its division, amended and renumbered; its status, and whether it was held; `lineup_recorded_for`, in the save that records the lineup; a round deleted, on its own or with its division or season |
 | `sessions` | `round_store` | a round's sessions made from its format, and deleted with it |
 | `tracks` | nobody | seeded by the baseline |
 | `default_teams` | `team_service.TeamService` | a team added to the list, changed and removed |

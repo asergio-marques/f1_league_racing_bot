@@ -3,12 +3,12 @@ attendance keep on both are their own stores'.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
 import aiosqlite
 
-from leaguebot.core.models.round import RoundFormat, stored_scheduled_at
+from leaguebot.core.models.round import RoundFormat, RoundStatus, stored_scheduled_at
 from leaguebot.core.models.session import SessionType
 from leaguebot.framework.db.database import inserted_id
 
@@ -87,6 +87,44 @@ async def delete_divisions(db: aiosqlite.Connection, division_ids: Sequence[int]
     """Delete the rows of every round of *division_ids*, everything that points at them having gone."""
     marks = ",".join("?" * len(division_ids))
     await db.execute(f"DELETE FROM rounds WHERE division_id IN ({marks})", tuple(division_ids))
+
+
+# ── How it stands ───────────────────────────────────────────────────────────────────────────────
+
+
+async def set_status(
+    db: aiosqlite.Connection,
+    round_id: int,
+    status: RoundStatus,
+    *,
+    only_from: Collection[str] | None,
+) -> bool:
+    """Set how a round stands, where it stands in one of *only_from*; whether it moved. None writes however it
+    stands, for a caller that has just read it on *db*: a caller that has not names the states, as a settled
+    round must never be opened again."""
+    if only_from is None:
+        cursor = await db.execute(
+            "UPDATE rounds SET status = ? WHERE id = ?", (status.value, round_id)
+        )
+        return cursor.rowcount > 0
+    states = sorted(only_from)
+    cursor = await db.execute(
+        "UPDATE rounds SET status = ? WHERE id = ? "
+        f"AND status IN ({', '.join('?' for _ in states)})",
+        (status.value, round_id, *states),
+    )
+    return cursor.rowcount > 0
+
+
+async def end_not_held(db: aiosqlite.Connection, round_id: int) -> bool:
+    """End a round as not held, where it awaits its results or its report verdicts; whether it moved. This is
+    the only write of `not_held`, which tells such a round from one called off."""
+    cursor = await db.execute(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ? "
+        "AND status IN ('AWAITING_RESULTS', 'AWAITING_REPORT_VERDICTS')",
+        (round_id,),
+    )
+    return cursor.rowcount > 0
 
 
 # ── Its sessions ────────────────────────────────────────────────────────────────────────────────

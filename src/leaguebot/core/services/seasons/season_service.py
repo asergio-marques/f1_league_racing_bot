@@ -890,16 +890,8 @@ async def set_round_status_on(
     round that fails the guard is left as it is and ``False`` is returned.
     """
     if only_from is None:
-        guard = f"status NOT IN ({_TERMINAL_SQL})"
-        params: tuple = (status.value, round_id)
-    else:
-        allowed = sorted(only_from)
-        guard = f"status IN ({', '.join('?' for _ in allowed)})"
-        params = (status.value, round_id, *allowed)
-    cursor = await db.execute(
-        f"UPDATE rounds SET status = ? WHERE id = ? AND {guard}", params
-    )
-    return cursor.rowcount > 0
+        only_from = [each.value for each in RoundStatus if each.value not in ROUND_TERMINAL]
+    return await round_store.set_status(db, round_id, status, only_from=list(only_from))
 
 
 async def cancel_round_on(
@@ -941,11 +933,9 @@ async def cancel_round_on(
     previous: str = row["status"]
     division_id: int = row["division_id"]
 
-    cursor = await db.execute(
-        f"UPDATE rounds SET status = 'CANCELLED' WHERE id = ? AND status IN ({_CANCELLABLE_SQL})",
-        (round_id,),
-    )
-    if cursor.rowcount == 0:
+    if not await round_store.set_status(
+        db, round_id, RoundStatus.CANCELLED, only_from=ROUND_CANCELLABLE
+    ):
         return None
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
@@ -982,7 +972,7 @@ async def end_round_not_held_on(
     completed. It is not a round called off: ``rounds.not_held`` is set, and is the one thing that
     tells the two apart, for the check-in call and the forecasts of such a round come down a day
     after its start as any raced round's do, where a round called off keeps them (attendance and
-    weather read the column; this is the only writer of it).
+    weather read the column, which `round_store.end_not_held` alone writes).
 
     Only a round awaiting its results (a first submission) or its report verdicts (a
     resubmission) is moved; the write is guarded on that status, so a round that moved on since
@@ -1007,12 +997,7 @@ async def end_round_not_held_on(
         return None
     previous: str = row["status"]
     division_id: int = row["division_id"]
-    cursor = await db.execute(
-        "UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = ? "
-        "AND status IN ('AWAITING_RESULTS', 'AWAITING_REPORT_VERDICTS')",
-        (round_id,),
-    )
-    if cursor.rowcount == 0:
+    if not await round_store.end_not_held(db, round_id):
         return None
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
@@ -1076,9 +1061,7 @@ async def cancel_division_on(
     unraced = [(r["id"], r["status"]) for r in await cursor.fetchall()]
 
     for round_id, round_status in unraced:
-        await db.execute(
-            "UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", (round_id,)
-        )
+        await round_store.set_status(db, round_id, RoundStatus.CANCELLED, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=round_status, new_value="CANCELLED", now=now, division_id=division_id,
@@ -1198,10 +1181,7 @@ async def end_rounds_awaiting_results_on(
     rows = [dict(r) for r in await cursor.fetchall()]
 
     for row in rows:
-        await db.execute(
-            "UPDATE rounds SET status = ? WHERE id = ?",
-            (RoundStatus.FINAL.value, row["id"]),
-        )
+        await round_store.set_status(db, row["id"], RoundStatus.FINAL, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=row["status"], new_value=RoundStatus.FINAL.value, now=now,
@@ -1937,10 +1917,7 @@ async def close_raced_rounds_on(
     rows = [dict(r) for r in await cursor.fetchall()]
 
     for row in rows:
-        await db.execute(
-            "UPDATE rounds SET status = ? WHERE id = ?",
-            (RoundStatus.FINAL.value, row["id"]),
-        )
+        await round_store.set_status(db, row["id"], RoundStatus.FINAL, only_from=None)
         await record_change_on(
             db, actor_id=actor_id, actor_name=actor_name, change_type="round.status",
             old_value=row["status"], new_value=RoundStatus.FINAL.value, now=now,
