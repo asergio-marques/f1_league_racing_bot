@@ -303,8 +303,9 @@ anything else is dropped, so `Division 1` gives `division_1_initial.txt` and `El
 `pro_series_initial.txt` rather than losing the letters they sat on. Two names that reduce to
 the same slug get a numbered suffix rather than one overwriting the other.
 
-Unlike `seating.csv`, these files are replaced without asking and without a backup. They are
-per-run output, not a contract anything else reads — regenerate them as often as you like.
+Unlike `seating.csv`, these files are replaced without asking and without a backup. The results
+generator reads them, as described below, and nothing else does: regenerate them as often as you
+like, before you generate the round's results.
 
 ## `results-data/generate_results_data.py`
 
