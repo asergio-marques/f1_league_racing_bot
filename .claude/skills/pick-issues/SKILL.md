@@ -81,8 +81,8 @@ Each flag goes beside the issue in the result. The judgement is the user's.
 - **Blocked on a decision**: the body says the intended behaviour is undecided. It will come back as a
   question before it comes back as a plan.
 - **Likely to stop for questions**: a symptom without a **Where it is**, a rule the body leaves open, or
-  a feature-request whose behaviour no wip-spec settles. Every question its build stops on costs another
-  run of the workflow, so settle these at Gate 1.
+  a feature-request whose behaviour no specification settles. Every question its build stops on costs
+  another run of the workflow, so settle these at Gate 1.
 - **Likely over its round budget**: a file set spanning several modules, a sliced issue, or one that
   changes a shared helper many callers use. These are the issues that ran to ten rounds and more.
 - **Image module**: its rasteriser check needs a real copy of `resources/league/` in its worktree, as

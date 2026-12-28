@@ -72,7 +72,7 @@ written into its prompt:
 
 **For a `feature-request`, Phase 2's question changes.** "Does it still reproduce" does not apply to
 something that was never built. Ask instead: is it already built, is it still wanted, and what do
-the owning wip-spec's rules say about it?
+the owning specification's rules say about it?
 
 **Where a specification and the bot disagree, neither wins by default.** Look for an open issue
 about the rule, by its number and then by its subject, and read what it asks for:
@@ -251,7 +251,7 @@ verify its output as PNG rather than as SVG in a browser.
 accepted it at Gate 3, and one issue at a time: its suite runs go behind the lock like any other.
 It is mandatory per issue — one batch-wide close-out at the end would not know what each branch
 changed. It is yours rather than a subagent's because you alone hold the user's answers, and
-close-out writes each one into the wip-spec, as `fix-issue` Phase 6 says.
+close-out writes each one into the specification, as `fix-issue` Phase 6 says.
 
 **Push and open the pull request only on the user's explicit yes**, one pull request per issue,
 closing its number. **Label each as it is opened**, from its own issue: one work type, one severity

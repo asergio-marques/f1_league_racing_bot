@@ -18,17 +18,17 @@ export const meta = {
 // The invoking runtime may hand args over as a JSON string; accept both.
 const ARGS = typeof args === 'string' ? (() => { try { return JSON.parse(args) } catch (e) { return args } })() : args
 
-// Each module's wip-spec, the product owner's to judge, and its design file, the issue
+// Each module's specification, the product owner's to judge, and its design file, the issue
 // reviewer's.
 const SPECS = {
-  core: 'docs/wip-specs/core_specification.md',
-  results: 'docs/wip-specs/results_module_specification.md',
-  attendance: 'docs/wip-specs/attendance_module_specification.md',
-  signup: 'docs/wip-specs/signup_module_specification.md',
-  weather: 'docs/wip-specs/weather_module_specification.md',
-  image: 'docs/wip-specs/image_module_specification.md',
-  steward: 'docs/wip-specs/steward_module_specification.md',
-  stats: 'docs/wip-specs/stats_module_specification.md',
+  core: 'docs/specs/core_specification.md',
+  results: 'docs/specs/results_module_specification.md',
+  attendance: 'docs/specs/attendance_module_specification.md',
+  signup: 'docs/specs/signup_module_specification.md',
+  weather: 'docs/specs/weather_module_specification.md',
+  image: 'docs/specs/image_module_specification.md',
+  steward: 'docs/specs/steward_module_specification.md',
+  stats: 'docs/specs/stats_module_specification.md',
 }
 // Only the design files that exist: the design-review skill adds a module here in the commit that
 // lands its file. A check whose modules have none runs no design agent, since there is nothing to
@@ -693,7 +693,7 @@ const BUILDER_RULES = `The rules of the work:
 - Commit at the plan's commit points, one change per commit. Stage every path by name, from git -C ${worktree} status --porcelain; never git add -A, git add . or git commit -a. Give each commit a one-line subject in lower case and the past tense, as the branch's history does, with no trailer of any kind.
 - Move or rename a file with git mv, in a commit apart from any change to its content.
 - Every change to production code carries its tests (CLAUDE.md, "Testing"). Before each commit, run the tests that cover what you changed, as below; before each commit that touches src/, run ${BIN}/mypy from ${worktree}. Do not run the whole suite: the round's tester does.
-- Where the owner's decisions call for a change to a wip-spec or a guide, that change is owed by this work: in the build, make it in a commit of its own, in the document's own voice. A new spec rule takes the number after the highest in its section, a section being every rule under one prefix, and no number is given to another rule (CLAUDE.md, "Specification rules").
+- Where the owner's decisions call for a change to a specification or a guide, that change is owed by this work: in the build, make it in a commit of its own, in the document's own voice. A new spec rule takes the number after the highest in its section, a section being every rule under one prefix, and no number is given to another rule (CLAUDE.md, "Specification rules").
 - Never push, never touch GitHub, never file anything, and never pip install into the shared virtualenv.
 - Where the plan, the owner's decisions and the rules cited to you do not settle something, return it as a question rather than guess: kind "business" for anything about what the bot does, what a league sees or what a spec says, and "engineering" for the rest. Carry on with whatever it does not block, and set blocked only where nothing is left that you can do.
 - Finish with everything committed, new files included: git -C ${worktree} status --porcelain --untracked-files=all prints nothing.

@@ -1,6 +1,6 @@
 # Stewarding module — why the code is shaped as it is
 
-Written before the module is built, from `docs/wip-specs/steward_module_specification.md` and the
+Written before the module is built, from `docs/specs/steward_module_specification.md` and the
 38-issue breakdown in `steward-module-issues.md`. It holds the shape and the trade-offs, and no
 functional rule: where a rule is at stake it is cited by its `[STW-…]` ID and left where it lives.
 Corrected at close-out when building shows a decision was wrong.

@@ -1,7 +1,7 @@
 """Weather computation formulas for the F1 League Weather Randomizer Bot.
 
 Every formula here but the deprecated `compute_rpc` is one the weather module's specification
-(docs/wip-specs/weather_module_specification.md) states, term for term:
+(docs/specs/weather_module_specification.md) states, term for term:
   Phase 1, `compute_rpc_beta`: the Beta distribution's parameters [WTH-DRW-014], the clamp and
     the rounding [WTH-DRW-015], and the bound on sigma [WTH-DRW-016]
   Phase 2, `compute_ir`, `compute_im`, `compute_is`: the pool's rain, mixed and sunny entries

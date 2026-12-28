@@ -8,7 +8,7 @@ tune away. Every path is under `src/leaguebot/` unless it says otherwise.
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
 the number of its rule, or by a section's heading where the whole section is meant; core's side of a
 seam is `core.md`'s; what a league sees is the attendance specification's
-(`docs/wip-specs/attendance_module_specification.md`), cited by its rules' IDs. A constraint on one
+(`docs/specs/attendance_module_specification.md`), cited by its rules' IDs. A constraint on one
 function lives in that function's docstring, pinned by its test, and is named here only where the
 shape depends on it. Where this file and the code disagree about what the code does, the code wins,
 and the file is corrected at close-out.

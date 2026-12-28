@@ -14,12 +14,12 @@ export const meta = {
 const ARGS = typeof args === 'string' ? (() => { try { return JSON.parse(args) } catch (e) { return args } })() : args
 
 const PASSES = {
-  core: { issue: 283, file: 'docs/design/core.md', spec: 'docs/wip-specs/core_specification.md' },
-  results: { issue: 284, file: 'docs/design/results_module.md', spec: 'docs/wip-specs/results_module_specification.md' },
-  attendance: { issue: 285, file: 'docs/design/attendance_module.md', spec: 'docs/wip-specs/attendance_module_specification.md' },
-  signup: { issue: 286, file: 'docs/design/signup_module.md', spec: 'docs/wip-specs/signup_module_specification.md' },
-  weather: { issue: 287, file: 'docs/design/weather_module.md', spec: 'docs/wip-specs/weather_module_specification.md' },
-  image: { issue: 288, file: 'docs/design/image_module.md', spec: 'docs/wip-specs/image_module_specification.md' },
+  core: { issue: 283, file: 'docs/design/core.md', spec: 'docs/specs/core_specification.md' },
+  results: { issue: 284, file: 'docs/design/results_module.md', spec: 'docs/specs/results_module_specification.md' },
+  attendance: { issue: 285, file: 'docs/design/attendance_module.md', spec: 'docs/specs/attendance_module_specification.md' },
+  signup: { issue: 286, file: 'docs/design/signup_module.md', spec: 'docs/specs/signup_module_specification.md' },
+  weather: { issue: 287, file: 'docs/design/weather_module.md', spec: 'docs/specs/weather_module_specification.md' },
+  image: { issue: 288, file: 'docs/design/image_module.md', spec: 'docs/specs/image_module_specification.md' },
 }
 
 if (!ARGS || !ARGS.module || !ARGS.commit || !ARGS.survey) {

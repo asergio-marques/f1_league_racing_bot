@@ -22,10 +22,10 @@ from tests.support.current_documents import ROOT
 EXEMPT = {Path(__file__).resolve()}
 
 #: A path into the increments' documents, the name of one of those documents, or the number of a
-#: requirement, a task or a user story. The specifications' own folder, `docs/wip-specs/`, is not
+#: requirement, a task or a user story. The specifications' own folder, `docs/specs/`, is not
 #: such a path.
 SPEC_KIT = re.compile(
-    r"(?<![-\w])specs/|\b(?:FR|NFR|SC)-\d+[a-z]?\b|\bT0\d\d\b|\bUS\d\b"
+    r"(?<![-\w])(?<!docs/)specs/|\b(?:FR|NFR|SC)-\d+[a-z]?\b|\bT0\d\d\b|\bUS\d\b"
     r"|\bcontracts/|\b(?:quickstart|data-model)\b|\bresearch(?:\.md)? (?:§ ?)?R-?\d"
 )
 
@@ -66,7 +66,7 @@ def test_no_specification_is_cited_by_line_number():
         (SPEC_KIT, "what contracts/verification.md forbids", True),
         (SPEC_KIT, "a command can reject on (research R4)", True),
         (SPEC_KIT, "the other half, in quickstart.md", True),
-        (SPEC_KIT, "docs/wip-specs/core_specification.md", False),
+        (SPEC_KIT, "docs/specs/core_specification.md", False),
         (SPEC_KIT, "1, <@100>, T200, N/A, DNS, N/A", False),
         (SPEC_KIT, "2026-02-01T00:00:00+00:00", False),
         (LINE_NUMBER, "the paste is kept (results :261, :358)", True),

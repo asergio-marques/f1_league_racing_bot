@@ -33,7 +33,7 @@ It goes from inviting the bot to the end of a season. Each guide ends with a tab
 **For the rest:**
 
 - [Releases](https://github.com/asergio-marques/f1_league_racing_bot/releases): what changed in each version.
-- [Specifications](docs/wip-specs/): every rule the bot follows, numbered.
+- [Specifications](docs/specs/): every rule the bot follows, numbered.
 - [Contributing](CONTRIBUTING.md): reporting a problem, running the tests and proposing a change.
 - [Test mode](docs/how-to/test-mode.md) and the [design documents](docs/design/): for whoever works on the bot.
 
