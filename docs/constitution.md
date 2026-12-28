@@ -94,7 +94,7 @@ The bot doesn't grow by accident. Whoever maintains it agrees on what a change w
 
 ### [PRI-018] Try it before a league relies on it
 
-Every change to what the bot does comes with tests that show it works, and new versions are normally tried out from start to finish before leagues get them. The bot can also run a practice season, which follows the same rules as a real one and is kept apart from it.
+Every change to what the bot does comes with tests that show it works, and new versions are normally tried out from start to finish before leagues get them. The tests check how the bot works, and nothing else. The bot can also run a practice season, which follows the same rules as a real one and is kept apart from it.
 
 ### [PRI-019] Write each rule once
 
