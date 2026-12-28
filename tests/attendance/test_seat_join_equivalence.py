@@ -16,7 +16,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
+from leaguebot.core.stores.seat_store import uncommitted_seat_excluded
 
 PRO, AM = 11, 12
 

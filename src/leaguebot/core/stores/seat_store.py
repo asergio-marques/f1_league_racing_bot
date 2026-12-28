@@ -6,7 +6,7 @@ the caller's, a link stopping the one that would leave the other pointing at not
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import aiosqlite
 
@@ -203,5 +203,91 @@ async def hand_over_placements(db: aiosqlite.Connection, kept_id: int, absorbed_
     """Hand every placement of the driver *absorbed_id* to the driver *kept_id*, as the two are merged."""
     await db.execute(
         "UPDATE driver_season_assignments SET driver_profile_id = ? WHERE driver_profile_id = ?",
+        (kept_id, absorbed_id),
+    )
+
+
+# ── The lineup a round keeps ────────────────────────────────────────────────────────────────────
+
+
+def uncommitted_seat_excluded(seat_alias: str = "ts") -> str:
+    """SQL predicate: the seat *seat_alias* is not held by an uncommitted driver mid-season.
+
+    A driver placed in Ongoing, placements stands outside the championship until placements
+    are confirmed: no check-in, no attendance, no results, no standings, no lineup. Every reader of
+    the championship that walks the seats adds this predicate.
+
+    Written as the absence of an *uncommitted* placement in a confirmed season, rather than
+    the presence of a committed one, so a seat whose occupant holds no placement row reads as
+    it always did. In a season still in Placements every placement is uncommitted and nothing
+    is being raced, so the predicate leaves those seats alone.
+    """
+    return (
+        "NOT EXISTS (SELECT 1 FROM driver_season_assignments uc "
+        "JOIN seasons ucs ON ucs.id = uc.season_id "
+        f"WHERE uc.team_seat_id = {seat_alias}.id "
+        f"AND uc.driver_profile_id = {seat_alias}.driver_profile_id "
+        "AND uc.committed = 0 AND ucs.status = 'ACTIVE')"
+    )
+
+
+async def record_lineup(
+    db: aiosqlite.Connection, round_id: int, division_id: int, *, keeping: Sequence[int]
+) -> None:
+    """Record who holds a seat of a division as a round's lineup, one row for each driver whose placement is
+    confirmed. It replaces any lineup the round has but for the rows of the drivers in *keeping*, and those
+    marked ``kept`` (`keep_in_lineup`), which stay as they are, team and all."""
+    marks = ", ".join("?" for _ in keeping)
+    await db.execute(
+        "DELETE FROM round_lineups WHERE round_id = ? AND kept = 0 "
+        f"AND driver_profile_id NOT IN ({marks})",
+        (round_id, *keeping),
+    )
+    await db.execute(
+        f"""
+        INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id)
+        SELECT ?, ts.driver_profile_id, ts.team_instance_id
+        FROM team_seats ts
+        JOIN team_instances ti ON ti.id = ts.team_instance_id
+        WHERE ti.division_id = ?
+          AND ts.driver_profile_id IS NOT NULL
+          AND {uncommitted_seat_excluded("ts")}
+        ORDER BY ts.id
+        ON CONFLICT (round_id, driver_profile_id) DO NOTHING
+        """,
+        (round_id, division_id),
+    )
+
+
+async def keep_in_lineup(
+    db: aiosqlite.Connection, round_id: int, driver_profile_ids: Sequence[int]
+) -> None:
+    """Mark drivers of a round's lineup as kept: `record_lineup` leaves their rows alone from then on."""
+    marks = ", ".join("?" for _ in driver_profile_ids)
+    await db.execute(
+        f"UPDATE round_lineups SET kept = 1 WHERE round_id = ? AND driver_profile_id IN ({marks})",
+        (round_id, *driver_profile_ids),
+    )
+
+
+async def put_in_lineup(
+    db: aiosqlite.Connection, round_id: int, team_of_account: Iterable[tuple[int, int]]
+) -> None:
+    """Put each driver of *team_of_account*, pairs of (account, team instance), in a round's lineup under that
+    team, whichever of their accounts it names."""
+    await db.executemany(
+        "INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id) "
+        "SELECT ?, driver_profile_id, ? FROM driver_accounts WHERE discord_user_id = ? "
+        "ON CONFLICT (round_id, driver_profile_id) "
+        "DO UPDATE SET team_instance_id = excluded.team_instance_id",
+        [(round_id, team_id, str(account)) for account, team_id in team_of_account],
+    )
+
+
+async def hand_over_lineups(db: aiosqlite.Connection, kept_id: int, absorbed_id: int) -> None:
+    """Hand the driver *absorbed_id*'s place in every round's lineup to the driver *kept_id*, as the two are
+    merged."""
+    await db.execute(
+        "UPDATE round_lineups SET driver_profile_id = ? WHERE driver_profile_id = ?",
         (kept_id, absorbed_id),
     )

@@ -303,29 +303,7 @@ async def record_round_lineup_on(
     The lineup is a record of a moment, by which the round's results are judged: no later change of
     seat alters it. Pinned by ``test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was``.
     """
-    from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
-
-    profiles = list(keeping)
-    marks = ", ".join("?" for _ in profiles)
-    await db.execute(
-        "DELETE FROM round_lineups WHERE round_id = ? AND kept = 0 "
-        f"AND driver_profile_id NOT IN ({marks})",
-        (round_id, *profiles),
-    )
-    await db.execute(
-        f"""
-        INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id)
-        SELECT ?, ts.driver_profile_id, ts.team_instance_id
-        FROM team_seats ts
-        JOIN team_instances ti ON ti.id = ts.team_instance_id
-        WHERE ti.division_id = ?
-          AND ts.driver_profile_id IS NOT NULL
-          AND {uncommitted_seat_excluded("ts")}
-        ORDER BY ts.id
-        ON CONFLICT (round_id, driver_profile_id) DO NOTHING
-        """,
-        (round_id, division_id),
-    )
+    await seat_store.record_lineup(db, round_id, division_id, keeping=list(keeping))
     await round_store.record_lineup_moment(db, round_id)
 
 
@@ -335,12 +313,7 @@ async def keep_in_lineup_on(
     """Mark the drivers *profile_ids* in *round_id*'s lineup as kept, on *db*, committing nothing:
     `record_round_lineup_on` leaves their rows as they are from then on. For a caller about to
     remove the record that they were entered in one of the round's sessions."""
-    profiles = list(profile_ids)
-    marks = ", ".join("?" for _ in profiles)
-    await db.execute(
-        f"UPDATE round_lineups SET kept = 1 WHERE round_id = ? AND driver_profile_id IN ({marks})",
-        (round_id, *profiles),
-    )
+    await seat_store.keep_in_lineup(db, round_id, list(profile_ids))
 
 
 async def restore_to_lineup_on(
@@ -352,13 +325,7 @@ async def restore_to_lineup_on(
     sessions entered by then, and these are entered since, so they keep the places they were judged
     by.
     Pinned by ``test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup``."""
-    await db.executemany(
-        "INSERT INTO round_lineups (round_id, driver_profile_id, team_instance_id) "
-        "SELECT ?, driver_profile_id, ? FROM driver_accounts WHERE discord_user_id = ? "
-        "ON CONFLICT (round_id, driver_profile_id) "
-        "DO UPDATE SET team_instance_id = excluded.team_instance_id",
-        [(round_id, team_id, str(account)) for account, team_id in team_of_account],
-    )
+    await seat_store.put_in_lineup(db, round_id, team_of_account)
 
 
 async def lineup_holds_on(
@@ -692,8 +659,6 @@ class TeamService:
         its own took off a join of `team_seats`, `team_instances` and `driver_profiles` come
         from here. It writes nothing and commits nothing.
         """
-        from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
-
         cursor = await db.execute(
             f"""
             SELECT dp.discord_user_id, ti.full_name AS team_name, ti.is_reserve
@@ -702,7 +667,7 @@ class TeamService:
             JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
             WHERE ti.division_id = ?
               AND ts.driver_profile_id IS NOT NULL
-              AND {uncommitted_seat_excluded("ts")}
+              AND {seat_store.uncommitted_seat_excluded("ts")}
             """,
             (division_id,),
         )
@@ -740,8 +705,6 @@ class TeamService:
         """`seated_drivers_on`, with each driver's profile and team shorthand: the drivers holding
         a seat of *division_id*, the reserve team's included, a seat held on a placement not yet
         confirmed counting as empty, read on *db*. It writes nothing and commits nothing."""
-        from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
-
         cursor = await db.execute(
             f"""
             SELECT ts.driver_profile_id, dp.discord_user_id, ti.full_name AS team_name,
@@ -751,7 +714,7 @@ class TeamService:
             JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
             WHERE ti.division_id = ?
               AND ts.driver_profile_id IS NOT NULL
-              AND {uncommitted_seat_excluded("ts")}
+              AND {seat_store.uncommitted_seat_excluded("ts")}
             ORDER BY ts.id
             """,
             (division_id,),
@@ -964,8 +927,6 @@ class TeamService:
         """`get_division_teams` on *db*: the teams of *division_id* with their seats, in
         `team_order_key`'s order, read on the connection a caller already holds. It writes nothing
         and commits nothing."""
-        from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
-
         instance_rows = await (
             await db.execute(
                 "SELECT id, name, full_name, max_seats, is_reserve "
@@ -987,7 +948,7 @@ class TeamService:
                     "dp.is_test_driver, dp.test_display_name "
                     "FROM team_seats ts "
                     "LEFT JOIN driver_profiles dp ON dp.id = ts.driver_profile_id "
-                    + (f"AND {uncommitted_seat_excluded('ts')} " if committed_only else "")
+                    + (f"AND {seat_store.uncommitted_seat_excluded('ts')} " if committed_only else "")
                     + "WHERE ts.team_instance_id = ? ORDER BY ts.seat_number",
                     (inst["id"],),
                 )

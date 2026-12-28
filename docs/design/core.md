@@ -123,8 +123,7 @@ code to it.
 | `driver_season_assignments` | `seat_store` | a placement made, moved, committed and taken away; those not committed discarded; a merged driver's placements handed to the one kept, and a deleted driver's taken away; deleted with the division or season |
 | `driver_division_memberships` | `driver_service` (`_merge`) | a merged driver's memberships handed to the one kept; every other row is the triggers' |
 | `season_review_prompts` | `season_store` | a review's question recorded as it is posted, and dropped as it is taken down; deleted with the season; every row deleted by a pack |
-| `round_lineups` | `team_service` | a round's lineup recorded, a driver marked as kept in it, and one restored to it |
-| | `driver_service` (`_merge`) | a merged driver's rows handed to the one kept |
+| `round_lineups` | `seat_store` | a round's lineup recorded, a driver marked as kept in it, and one restored to it; a merged driver's rows handed to the one kept |
 
 ### The modules' own columns on core's tables
 

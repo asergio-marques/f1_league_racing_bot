@@ -513,9 +513,7 @@ async def _merge(
         "UPDATE driver_history_entries SET driver_profile_id = ? WHERE driver_profile_id = ?",
         moved,
     )
-    await db.execute(
-        "UPDATE round_lineups SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
-    )
+    await seat_store.hand_over_lineups(db, *moved)
     await db.execute(
         "UPDATE driver_accounts SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
     )
