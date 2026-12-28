@@ -40,7 +40,7 @@ from typing import Any, TypedDict
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.core.stores import driver_store
 from leaguebot.core.services.drivers.driver_names import read_driver_records

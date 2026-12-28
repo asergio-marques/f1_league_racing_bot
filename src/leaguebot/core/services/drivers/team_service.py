@@ -10,7 +10,7 @@ from datetime import datetime
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.round import RoundStatus, stored_scheduled_at
 from leaguebot.core.models.team import (
