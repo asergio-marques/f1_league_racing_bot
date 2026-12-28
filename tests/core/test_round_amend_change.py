@@ -2654,6 +2654,39 @@ async def test_a_call_given_up_whose_save_fails_stops_the_queue_and_is_given_up_
     assert row["checkin_cleared"] == 1
 
 
+async def test_an_amendment_s_call_whose_record_failed_is_taken_down_and_given_up_past_its_deadline(
+    tmp_path, reposts,
+):
+    """Attendance on, its deadline two hours before the round. Pro's round 3, its call standing,
+    is brought forward to three hours out. The old call is taken down and the new one posted, but
+    its record cannot be saved, so the queue stops with the message standing. On Retry an hour and
+    ten minutes on, past the deadline, that copy is deleted, no other is posted and the call is
+    given up: no message nobody can answer is left in the channel."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    await _amended(league, scheduled_at=_at(league, hours=3))
+    await league.write(
+        "CREATE TRIGGER refuse_the_call BEFORE INSERT ON rsvp_embed_messages "
+        f"WHEN NEW.round_id = {R3} BEGIN SELECT RAISE(ABORT, 'record refused'); END"
+    )
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "post_call"
+    [copy] = [mid for kind, cid, mid in league.events if kind == "send" and cid == PRO_CH.checkin]
+
+    await league.write("DROP TRIGGER refuse_the_call")
+    league.clock.advance(hours=1, minutes=10)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("delete", PRO_CH.checkin, copy) in league.events
+    assert [mid for kind, cid, mid in league.events
+            if kind == "send" and cid == PRO_CH.checkin] == [copy]
+    assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
+    assert len(_given_up_lines(league)) == 1
+    [row] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", R3)
+    assert row["checkin_cleared"] == 1
+
+
 async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_and_placements(
     tmp_path, reposts,
 ):

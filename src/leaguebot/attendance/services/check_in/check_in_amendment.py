@@ -18,8 +18,7 @@ these of core's events, subscribed in wiring:
   (`amendment_step_failure`).
 
 `amendment_steps` is what an amendment asks of the check-in: the steps of the call, the deadline
-and the clean-up it plans, with the take-down of the call it replaces. `give_up_text_for` words
-the line giving up a call for a round whose deadline has passed.
+and the clean-up it plans, with the take-down of the call it replaces.
 
 `advance_steps` is the step `/test-mode advance` runs for each of attendance's kinds of round job,
 each asking the queue as the bot, early, with `advanced` in its payload so that no clock judges it.
@@ -32,7 +31,6 @@ the deadline's (`check_in_deadline`) and the clean-up's (`check_in_clean_up`); w
 from __future__ import annotations
 
 import dataclasses
-import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -54,12 +52,7 @@ from leaguebot.attendance.services.check_in.attendance_config_service import (
     windows_if_on,
     windows_kept,
 )
-from leaguebot.attendance.services.check_in.check_in_call import (
-    call_what,
-    check_in_steps,
-    close_check_in_on,
-    given_up_text,
-)
+from leaguebot.attendance.services.check_in.check_in_call import call_what, check_in_steps
 from leaguebot.attendance.services.check_in.check_in_changes import (
     ANNOUNCE,
     CLEAN_UP_CHECK_IN,
@@ -96,7 +89,7 @@ from leaguebot.framework.services.posting import standing_posts
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import ChangeOrigin, PlannedStep, StepKind, StepResult
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads, check_in_moments
-from leaguebot.core.models.round import ROUND_CANCELLABLE, Round, RoundStatus
+from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import Step, StepContext, StepView
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
@@ -113,8 +106,6 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.framework.services.posting.output_router import OutputRouter
     from leaguebot.image.services.render.image_drawing import ImageDrawing
-
-log = logging.getLogger(__name__)
 
 
 def part_judged(
@@ -319,22 +310,6 @@ async def _amendment_standing(db: aiosqlite.Connection, round_id: int) -> dict[s
     }
 
 
-async def give_up_text_for(db_path: str, round_id: int) -> str | None:
-    """The line giving up *round_id*'s call, or None where there is nothing to give up: no call
-    is owed a round that is gone, whose results are in or whose check-in is over, and a call
-    standing is the round's live one."""
-    async with get_connection(db_path) as db:
-        row = await call_row(db, round_id)
-        standing = await standing_call_row(db, round_id)
-    if row is None or standing is not None:
-        return None
-    if row["checkin_cleared"] or row["round_status"] not in ROUND_CANCELLABLE:
-        log.info("check-in call give-up: round %d's results are in or its check-in is over — "
-                 "nothing given up", round_id)
-        return None
-    return given_up_text(row)
-
-
 def amendment_steps(
     service: AttendanceService,
     router: OutputRouter,
@@ -444,45 +419,20 @@ def amendment_steps(
         not deleted again: the discarded take-down names those left, for deletion by hand.
 
         Where the round's check-in deadline has passed by the time it runs, as after a stop,
-        nothing is posted: the round's check-in is closed and the log channel told in the job's
-        record, as the start-up recovery gives up a missed call (owner, 2026-10-09). A call is
-        given up only where none stands and the check-in is not over: one standing is the round's
-        live call, or the old one a discarded take-down left, and a check-in over is settled, and
-        either is left as it is. Given up, any answers left to a call the amendment took down,
-        and the placements made on them, are cleared in the same save, so that the log channel's
-        line that the round counts nothing against anyone holds true (owner, 2026-10-09: "Clear
-        the answers, keep the line true"). The call is posted under test mode too, unlike the
-        start-up recovery, which leaves a test season's calls to `/test-mode advance` (owner,
-        2026-10-09: "Post it anyway")."""
-        rnd = await seasons.get_round(int(ctx.payload["round_id"]))
-        if rnd is None:
-            raise LookupError(f"round {ctx.payload['round_id']} is no longer there")
-        attendance = await window(ctx)
-        if attendance is not None and _deadline_passed(rnd, attendance, now):
-            standing, cleared = await call_state(ctx.db_path, rnd.id)
-            if standing or cleared:
-                return StepResult(result={"left": True})
-            text = await give_up_text_for(ctx.db_path, rnd.id)
-            if text is None:
-                # Its results came in, or its check-in closed, as the give-up reads it.
-                return StepResult(result={"left": True})
-            return StepResult(result={"given_up": True}, lines=(text,))
+        nothing is posted, the call's own job judging it on every try: the round's check-in is
+        closed and the log channel told in the job's record, as the start-up recovery gives up a
+        missed call (owner, 2026-10-09). A call is given up only where none stands and the check-in
+        is not over: one standing is the round's live call, or the old one a discarded take-down
+        left, and a check-in over is settled, and either is left as it is. Given up, any answers
+        left to a call the amendment took down, and the placements made on them, are cleared in
+        the same save, so that the log channel's line that the round counts nothing against anyone
+        holds true (owner, 2026-10-09: "Clear the answers, keep the line true"). The call is
+        posted under test mode too, unlike the start-up recovery, which leaves a test season's
+        calls to `/test-mode advance` (owner, 2026-10-09: "Post it anyway")."""
         carried = dataclasses.replace(
             ctx, step_payload={**ctx.step_payload, "replacing": replacing(ctx)}
         )
         return await call[POST_CALL].run(carried)
-
-    async def record_call(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
-        """The call's record, or the give-up's close, in the save that marks the job done; a call
-        left as it stood is recorded as nothing."""
-        if (result.result or {}).get("given_up"):
-            await close_check_in_on(db, int(ctx.payload["round_id"]))
-            return
-        if not (result.result or {}).get("new"):
-            return  # left as it stood: nothing posted, nothing to record
-        record = call[POST_CALL].record
-        if record is not None:
-            await record(db, ctx, result)
 
     return {
         TAKE_DOWN_CALL: dataclasses.replace(
@@ -490,7 +440,8 @@ def amendment_steps(
             describe=named("taking down the check-in call of round {number} in **{division}**"),
         ),
         POST_CALL: Step(
-            POST_CALL, StepKind.ACT, post_call, still_due=call_still_due, record=record_call,
+            POST_CALL, StepKind.ACT, post_call, still_due=call_still_due,
+            record=call[POST_CALL].record,
             describe=named("posting the check-in call of round {number} in **{division}** again"),
         ),
         # The jobs of a deadline, named for the round the amendment stands for.
