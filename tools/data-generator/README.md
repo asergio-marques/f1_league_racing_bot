@@ -247,22 +247,22 @@ elite_changed.txt   the revisions, and only the revisions
 The division comes first in the name so that a directory holding several of them lists each
 division's pair together.
 
-Both hold nothing but `<ID>, <status>`, one driver per line:
+Both hold nothing but `<@ID>, <status>`, one driver per line:
 
 ```
-9000000000000000001, accept
-9000000000000000004, tentative
-9000000000000000009, decline
+<@9000000000000000001>, accept
+<@9000000000000000004>, tentative
+<@9000000000000000009>, decline
 ```
 
 **That format is the modal's, not ours.** `/attendance test rsvp division:<name>` opens a
 box that parses one entry per line, splits on the first comma, and reads the left half as a
-Discord user ID and the right as `accept`, `tentative` or `decline`. It has no token for
-"no response" and no comment syntax, so these files carry no header, no `#` lines and no mention
-tags — a stray one is reported as an invalid ID. Run the command once per division and paste the
-initial file, then run it again and paste the changed file.
+driver's mention and the right as `accept`, `tentative` or `decline`. A bare ID is refused as not
+a mention. It has no token for "no response" and no comment syntax, so these files carry no header
+and no `#` lines. Run the command once per division and paste the initial file, then run it again
+and paste the changed file.
 
-> The modal caps at 4000 characters, roughly 130 lines. The files are per-division and a
+> The modal caps at 4000 characters, roughly 120 lines. The files are per-division and a
 > division is far smaller than that, which is why nothing here is written for a whole roster at
 > once.
 
@@ -303,8 +303,9 @@ anything else is dropped, so `Division 1` gives `division_1_initial.txt` and `El
 `pro_series_initial.txt` rather than losing the letters they sat on. Two names that reduce to
 the same slug get a numbered suffix rather than one overwriting the other.
 
-Unlike `seating.csv`, these files are replaced without asking and without a backup. They are
-per-run output, not a contract anything else reads — regenerate them as often as you like.
+Unlike `seating.csv`, these files are replaced without asking and without a backup. The results
+generator reads them, as described below, and nothing else does: regenerate them as often as you
+like, before you generate the round's results.
 
 ## `results-data/generate_results_data.py`
 
