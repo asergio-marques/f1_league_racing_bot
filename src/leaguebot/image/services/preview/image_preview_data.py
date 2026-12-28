@@ -40,8 +40,9 @@ VERDICT_TEXT_OVER = VERDICT_TEXT_FULL + (
     "took into account when setting the length of the penalty."
 )
 
-#: An order of magnitude too much, so the floor, the cut and the notice can be judged. It
-#: carries the steward's own paragraph breaks, which the graphic keeps as the message does.
+#: An order of magnitude too much, so the text set below half its size, and the notice of it,
+#: can be judged. It carries the steward's own paragraph breaks, which the graphic keeps as the
+#: message does.
 VERDICT_TEXT_HUGE = "\n\n".join([VERDICT_TEXT_OVER] * 12)
 
 #: What the textual announcement carries where the steward entered neither, **without** the
