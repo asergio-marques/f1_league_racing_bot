@@ -1736,7 +1736,6 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     assert (await _amend_row(league))["reports_approved_at"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="#1032: an amendment's approval measures nothing")
 @pytest.mark.parametrize("stage, seconds, round_format, session, liam_now", [
     pytest.param("reports", -5, "NORMAL", "Race", f"<@{LIAM}>", id="report-stage"),
     pytest.param("appeals", -10, "SPRINT", "Feature Race", f"<@{LIAM}>",

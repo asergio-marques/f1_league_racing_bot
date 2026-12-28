@@ -33,6 +33,14 @@ holds a staging or a confirmation in hand (`staging_in_hand`, C56a), whichever s
 appeals stage's asks it through `approval_wait_refusal`, as the round's own appeals approval does
 (#783).
 
+**A stage is not approved while a driver has more time taken back than penalties** in a session
+[RES-AMD-087]: each driver and session with a negative sanction in what the stage holds is measured
+against the corrected result, so that a correction classification which dropped the penalty given in
+the game is caught, and a correction kept for the appeals stage is measured once the reports it was
+made against are approved. Nothing is saved and the stage stays open for the sanction to be removed.
+A round's own review needs no such check: its classification cannot change under it, and a removal
+that would leave the total below zero is refused as it is asked (`review_stage_change`).
+
 **The release and everything the rebuild writes are saved together**, so a stop after the release
 leaves no standings or attendance owed. Once that save is made the amendment can no longer be
 abandoned.
@@ -105,11 +113,15 @@ from leaguebot.results.services.review.penalty_service import (
     apply_penalties_on,
     load_staged_from_records,
     reports_only,
+    seconds_carried_on,
+    to_remove_first,
 )
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     ReadServerConfig,
     StagedPardon,
+    _entries_named,
+    _named_drivers_on,
     _pen_label,
     latest_round_reached,
     session_label,
@@ -243,6 +255,33 @@ async def _open_refusal(
     return _AMENDMENT_NOT_OPEN if _past(row["expires_at"], now) else None
 
 
+async def _taken_back_refusal(db_path: str, payload: dict[str, Any]) -> str | None:
+    """Why a stage holding *payload*'s `staged` cannot be approved for the time it takes back, or
+    None where it can [RES-AMD-087]: the first driver, and session of theirs, with a negative
+    sanction staged and more time taken back than penalties, the corrected result counted."""
+    round_id, division_id = int(payload["round_id"]), int(payload["division_id"])
+    staged = [StagedPenalty.from_payload(p) for p in payload["staged"]]
+    sanctioned = dict.fromkeys(
+        (sp.driver_user_id, sp.session_type)
+        for sp in staged
+        if sp.penalty_seconds is not None and sp.penalty_seconds < 0
+    )
+    async with get_connection(db_path) as db:
+        for driver, session_type in sanctioned:
+            carried = await seconds_carried_on(db, round_id, session_type, driver)
+            first = to_remove_first(carried, staged, driver, session_type)
+            if not first:
+                continue
+            *_, is_sprint = await _round_names(db, round_id)
+            named = (await _named_drivers_on(db, division_id, [driver]))[driver]
+            return (
+                f"\u274c This stage cannot be approved: {named} has more time taken back than "
+                f"penalties in the **{session_label(session_type, is_sprint=is_sprint)}**. "
+                f"Remove {_entries_named(staged, first)} first."
+            )
+    return None
+
+
 async def _amend_channel_of(db: aiosqlite.Connection, round_id: int) -> int:
     row = await (
         await db.execute(
@@ -341,6 +380,8 @@ def amendment_stage_changes(
             refusal = _AMENDMENT_NOT_OPEN
         if refusal is None and await staging_in_hand(ctx.db_path, round_id, amendment=True):
             refusal = STAGING_IN_HAND
+        if refusal is None:
+            refusal = await _taken_back_refusal(ctx.db_path, ctx.payload)
         return Verdict.go() if refusal is None else Verdict.refuse(refusal)
 
     async def apply_reports(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -463,6 +504,8 @@ def amendment_stage_changes(
         if refusal is None:
             # An amendment's approval question is in memory alone: none to be replaced.
             refusal = await approval_wait_refusal(ctx.db_path, round_id, None, amendment=True)
+        if refusal is None:
+            refusal = await _taken_back_refusal(ctx.db_path, ctx.payload)
         return Verdict.go() if refusal is None else Verdict.refuse(refusal)
 
     async def names_not_discarded(ctx: StepContext) -> bool:

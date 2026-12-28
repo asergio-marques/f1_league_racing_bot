@@ -224,9 +224,17 @@ async def _named_drivers(
     if not ids:
         return {}
     async with get_connection(state.db_path) as db:
-        current_of = await current_account_map_for_division(db, state.division_id)
-        shown = {uid: int(current_of.get(uid, uid)) for uid in ids}
-        names = await driver_test_names_on(db, sorted(set(shown.values())))
+        return await _named_drivers_on(db, state.division_id, ids)
+
+
+async def _named_drivers_on(
+    db: aiosqlite.Connection, division_id: int, driver_user_ids: Iterable[int],
+) -> dict[int, str]:
+    """`_named_drivers` for a caller that holds no review, such as an amendment's approval check:
+    read on *db*, for the drivers of the division."""
+    current_of = await current_account_map_for_division(db, division_id)
+    shown = {uid: int(current_of.get(uid, uid)) for uid in driver_user_ids}
+    names = await driver_test_names_on(db, sorted(set(shown.values())))
     named = {}
     for uid, current in shown.items():
         name = names.get(current)
