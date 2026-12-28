@@ -15,7 +15,8 @@ from lint.source import all_nodes, call_name, functions_among
 LOG_CHANNEL_NAMED_BY = {
     "framework/services/posting/output_router.py": "the one writer of the log channel",
     "core/models/server_config.py": "the setting itself",
-    "core/services/settings/config_service.py": "reads and stores the setting",
+    "core/services/settings/config_service.py": "reads the setting",
+    "core/stores/league_store.py": "stores the setting",
     "core/cogs/bot_cog.py": "the commands that set it",
     "core/services/settings/channel_registry_service.py": "lists it among the channels in use",
     "core/services/upkeep/pack_service.py": "clears it when the bot is packed",

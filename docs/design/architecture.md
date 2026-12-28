@@ -2716,7 +2716,7 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
   else, such as `None`, and is given its value later. The check of unread columns names those a
   specification keeps, `KEPT_UNREAD`. What a check passes over, it names for good with a reason. The
   check of awaits mid-save reads a function that opens its connection and one handed it. The log
-  channel's check lists the nine places that may name the channel. The posting check passes over the
+  channel's check lists the ten places that may name the channel. The posting check passes over the
   four handler files (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails
   too on an entry with no reason or no function. The dividing check refuses a call of a function
   that divides a text for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless

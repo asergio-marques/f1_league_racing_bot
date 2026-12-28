@@ -533,8 +533,8 @@ def _writes_refused(sql: str, module: str) -> list[tuple[str, bool]]:
 #: read by hand and found to set none of a module's: how many such statements, and where their
 #: columns come from. The count is held exactly, so a statement added later is read by hand too.
 COLUMNS_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
-    ("core/services/settings/config_service.py", "ConfigService.set_core_setting_on"):
-        (1, "sets only a column named in `_SETTABLE_COLUMNS`, none of them a module's"),
+    ("core/stores/league_store.py", "set_setting"):
+        (1, "sets only a column named in `SETTABLE_COLUMNS`, none of them a module's"),
 }
 
 

@@ -86,6 +86,7 @@ from leaguebot.core.models.channel_needs import (
     VIEW,
     Needs,
 )
+from leaguebot.core.stores import league_store
 from leaguebot.core.services.settings.config_service import ConfigService
 from leaguebot.framework.services.queue.setting_change import After
 from leaguebot.framework.services.posting.standing_post_handler import edit_standing, post_standing
@@ -106,7 +107,6 @@ __all__ = [
     "offered_options",
     "render_panel",
     "refresh_panel",
-    "set_hub_message_on",
     "hub_refresh_change",
     "hub_refresh_after",
     "apply_hub_permissions",
@@ -301,14 +301,6 @@ async def _hub_is_set(bot: LeagueBot, config_service: ConfigService) -> bool:
     return cfg is not None and cfg.hub_channel_id is not None
 
 
-async def set_hub_message_on(db: aiosqlite.Connection, message_id: int | None) -> None:
-    """Write the id of the hub's panel on *db*, committing nothing: the refresh job's record, in
-    the save that marks the job done."""
-    await db.execute(
-        "UPDATE server_configs SET hub_message_id = ? WHERE server_id IS NOT NULL", (message_id,)
-    )
-
-
 @posts_in_a_job
 async def refresh_panel(
     bot: LeagueBot,
@@ -448,7 +440,7 @@ def hub_refresh_change(
     async def record(db: aiosqlite.Connection, _ctx: StepContext, result: StepResult) -> None:
         new = result.result.get("new")
         if new is not None:
-            await set_hub_message_on(db, int(new))
+            await league_store.set_hub_message(db, int(new))
 
     async def describe(_ctx: StepContext) -> str:
         return "refreshing the hub panel"

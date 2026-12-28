@@ -791,7 +791,7 @@ async def test_bot_init_ends_on_a_fault_without_stopping_the_queue(
     import sqlite3
 
     from leaguebot.framework.services.queue import change_queue
-    from leaguebot.core.services.settings.config_service import RELEASE_CLAIM_SQL
+    from leaguebot.core.stores import league_store
     from tests.support.change_queue import queued_log_lines, run_queue, stopped_job
 
     caplog.set_level(logging.INFO, logger="leaguebot")
@@ -799,7 +799,7 @@ async def test_bot_init_ends_on_a_fault_without_stopping_the_queue(
     if before == "packed":
         await _seed_config(db_path, test_mode=1)
         async with get_connection(db_path) as db:
-            await db.execute(RELEASE_CLAIM_SQL)
+            await league_store.release_claim(db)
             await db.commit()
     bot = await _queued_bot(db_path)
     cog = BotCog(bot)
@@ -1615,14 +1615,14 @@ async def test_a_setting_command_refuses_an_unconfigured_server(
     claim and the four settings cleared; an administrator runs the command. It is refused at the
     ask in today's words, pointing them at `/bot init`, and once the queue has run nothing is
     saved or audited, and no log channel is written or kept a line for."""
-    from leaguebot.core.services.settings.config_service import RELEASE_CLAIM_SQL
+    from leaguebot.core.stores import league_store
     from tests.support.change_queue import queued_log_lines, run_queue
 
     db_path = await _make_db(tmp_path)
     if packed:
         await _seed_config(db_path)
         async with get_connection(db_path) as db:
-            await db.execute(RELEASE_CLAIM_SQL)
+            await league_store.release_claim(db)
             await db.commit()
     bot = await _queued_bot(db_path)
     cog = BotCog(bot)

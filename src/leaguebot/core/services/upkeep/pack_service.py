@@ -75,7 +75,7 @@ from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
-from leaguebot.core.services.settings.config_service import RELEASE_CLAIM_SQL
+from leaguebot.core.stores import league_store
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 
@@ -286,21 +286,17 @@ async def pack(
 
             # The league's two roles are core's, but a role belongs to its server: the next server's
             # `/bot init` finds none, as it finds no team role.
-            await db.execute(
-                "UPDATE server_configs SET base_role_id = NULL, driver_role_id = NULL"
-            )
+            await league_store.clear_roles(db)
             # The hub is a channel of this server, and its panel a message in it. The
             # panel stays where it is, its buttons refused while no server is claimed.
-            await db.execute(
-                "UPDATE server_configs SET hub_channel_id = NULL, hub_message_id = NULL"
-            )
+            await league_store.clear_hub(db)
 
             # The message ids the bot keeps to edit its own posts.
             await db.execute(
                 "UPDATE divisions SET lineup_message_id = NULL, calendar_message_ids = NULL"
             )
 
-            await db.execute(RELEASE_CLAIM_SQL)
+            await league_store.release_claim(db)
 
             await record_change_on(
                 db, actor_id=actor_id, actor_name=actor_name, change_type="BOT_PACKED",

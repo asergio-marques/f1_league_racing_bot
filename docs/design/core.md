@@ -102,11 +102,7 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `server_configs` | `config_service`, `config_service.ConfigService` | the claim on the server, and each of core's settings |
-| | `hub_service` | the hub message's id |
-| | `test_mode_toggle_change` | test mode switched on |
-| | `test_mode_service` (`switch_test_mode_off_on`) | test mode switched off, by the toggle and as a season ends |
-| | `pack_service` | the roles and the hub's ids cleared by a pack |
+| `server_configs` | `league_store` | the claim on the server, made and released; each of core's settings; the hub message's id; test mode switched on, and off, by the toggle and as a season ends; the roles and the hub's ids cleared by a pack |
 | `seasons` | `season_service`, `season_service.SeasonService` | a season opened, made active, ended and deleted |
 | | `season_lifecycle_service` (`_move_on`) | its stage moved on, with the status that goes with it |
 | `divisions` | `season_service`, `season_service.SeasonService` | a division added, its status, and a division deleted, on its own or with its season |
