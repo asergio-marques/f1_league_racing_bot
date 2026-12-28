@@ -22,7 +22,7 @@ from leaguebot.attendance.models.attendance import (
     RsvpEmbedMessage,
     SeatKind,
 )
-from leaguebot.attendance.stores import check_in_call_store
+from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     derive_checkin_deadline,
@@ -453,29 +453,7 @@ async def reopen_check_in_on(db: aiosqlite.Connection, round_id: int) -> None:
     team, and be charged as a no-show for not racing in it.
     """
     await check_in_call_store.reopen_check_in(db, round_id)
-    await db.execute(
-        "UPDATE driver_round_attendance "
-        "SET assigned_team_id = NULL, is_standby = 0 WHERE round_id = ?",
-        (round_id,),
-    )
-
-
-# ── clear_check_in_answers_on ─────────────────────────────────────────────────
-
-
-async def clear_check_in_answers_on(db: aiosqlite.Connection, round_id: int) -> None:
-    """Delete a round's check-in answers on *db*, and the reserve placements made on them,
-    committing nothing.
-
-    For a round whose call is given up, its deadline having passed with no call standing, at
-    start-up or by an amendment that took the old call down (owner, 2026-10-09: "Clear the
-    answers, keep the line true", "Yes, clear them"). Any answers left were given to a call that
-    no longer stands, and any placements made from them, by a deadline run meanwhile, against
-    it: left, the round would charge a driver with not answering, or a reserve with not racing,
-    for a check-in the log channel has said opened no attendance rows and counts nothing against
-    anyone. A placement is a column of its answer's row, so it goes with it.
-    """
-    await db.execute("DELETE FROM driver_round_attendance WHERE round_id = ?", (round_id,))
+    await attendance_record_store.clear_placements(db, round_id)
 
 
 def _seat_order(division_teams: Sequence[Mapping[str, Any]]) -> dict[int, int]:
@@ -817,9 +795,7 @@ async def retake_seats_on(
     )
     for row in await cursor.fetchall():
         kind = held.get(int(row["driver_profile_id"]), SeatKind.NOT_SEATED)
-        await db.execute(
-            "UPDATE driver_round_attendance SET seat_kind = ? WHERE id = ?", (kind.value, row["id"])
-        )
+        await attendance_record_store.set_seat_kind(db, row["id"], kind)
 
 
 async def write_distribution_on(
@@ -847,22 +823,12 @@ async def write_distribution_on(
     one does not holds no team. Every reader takes a team to mean the reserve was sent to
     race, and scoring would charge one left on standby as a no-show.
     """
-    await db.execute(
-        "UPDATE driver_round_attendance SET assigned_team_id = NULL, is_standby = 0 "
-        "WHERE round_id = ? AND division_id = ?",
-        (round_id, division_id),
-    )
+    await attendance_record_store.clear_placements(db, round_id, division_id)
     await check_in_call_store.record_deadline_run(db, round_id, division_id, at=at)
     for dra_id, team_id in assignments:
-        await db.execute(
-            "UPDATE driver_round_attendance SET assigned_team_id = ?, is_standby = 0 WHERE id = ?",
-            (team_id, dra_id),
-        )
+        await attendance_record_store.place_reserve(db, dra_id, team_id)
     for dra_id in standby_ids:
-        await db.execute(
-            "UPDATE driver_round_attendance SET is_standby = 1 WHERE id = ?",
-            (dra_id,),
-        )
+        await attendance_record_store.put_on_standby(db, dra_id)
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────

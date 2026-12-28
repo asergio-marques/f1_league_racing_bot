@@ -3314,17 +3314,16 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     brought forward to three days out, so its call is taken down and posted again. The call posted
     again is recorded by the job that posted it, its message the one standing in Pro's check-in
     channel and the round's attendance rows kept, and the job is done with its record in one save:
-    the attendance service's writers on a handed connection each write once, on the same save
+    attendance's stores each write once, on the same save
     (slice 6's A21, deferred until now)."""
-    from leaguebot.attendance.stores import check_in_call_store
+    from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
 
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
-    attendance = league.bot.attendance_service
     writers = {}
     for owner, name in (
-        (check_in_call_store, "record_call"), (attendance, "bulk_insert_attendance_rows_on"),
+        (check_in_call_store, "record_call"), (attendance_record_store, "open_rows"),
     ):
         writers[name] = AsyncMock(wraps=getattr(owner, name))
         monkeypatch.setattr(owner, name, writers[name])
@@ -3342,7 +3341,7 @@ async def test_an_amendment_s_call_saves_its_record_in_the_job(tmp_path, monkeyp
     assert len(await league.rows(
         "SELECT * FROM driver_round_attendance WHERE round_id = ?", R3
     )) == 2
-    embed, rows = writers["record_call"], writers["bulk_insert_attendance_rows_on"]
+    embed, rows = writers["record_call"], writers["open_rows"]
     embed.assert_awaited_once()
     rows.assert_awaited_once()
     assert embed.await_args.args[0] is rows.await_args.args[0]

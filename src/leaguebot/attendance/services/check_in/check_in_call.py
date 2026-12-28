@@ -53,7 +53,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import CHECK_IN_CALL, AttendanceConfig, SeatKind
-from leaguebot.attendance.stores import check_in_call_store
+from leaguebot.attendance.stores import attendance_record_store, check_in_call_store
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_changes import (
@@ -254,7 +254,7 @@ async def close_check_in_on(db: aiosqlite.Connection, round_id: int) -> bool:
         log.info("check-in call give-up: round %d's results are in or its check-in is over — "
                  "nothing given up", round_id)
         return False
-    await rsvp_service.clear_check_in_answers_on(db, round_id)
+    await attendance_record_store.clear_round(db, round_id)
     return True
 
 
@@ -535,19 +535,14 @@ def check_in_steps(
         drivers = [int(each) for each in saved["driver_ids"]]
         reserves = {int(each) for each in saved["reserve_ids"]}
         if drivers:
-            await service.bulk_insert_attendance_rows_on(
+            await attendance_record_store.open_rows(
                 db, round_id, division_id,
                 {each: SeatKind.RESERVE if each in reserves else SeatKind.FULL_TIME
                  for each in drivers},
             )
         if saved["replacing"]:
             # The answers carried over are those of drivers the division still holds.
-            marks = ", ".join("?" for _ in drivers)
-            await db.execute(
-                "DELETE FROM driver_round_attendance WHERE round_id = ?"
-                + (f" AND driver_profile_id NOT IN ({marks})" if drivers else ""),
-                (round_id, *drivers),
-            )
+            await attendance_record_store.keep_only(db, round_id, drivers)
 
     async def describe_post(ctx: StepContext) -> str:
         return (

@@ -56,28 +56,18 @@ services (`READS_OF_OWN_COLUMNS`).
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
-code to it. The writing is spread across the topic files, each writing what its topic changes.
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
 | `attendance_config` | `attendance_settings_store` | the switch-on: the row created naming only the flag, or, where one is stored, only the flag raised (below); the flag lowered, the settings kept; one column for each of the eight settings, in the setting's save |
 | `attendance_division_config` | `attendance_settings_store` | each channel, by an upsert naming its one column, so setting one never blanks the other; the live sheet's message ids and the channel it was posted in; every sheet id cleared by a switch-off or a pack, the channels kept, so a returning module posts a sheet afresh and keeps its channels; a deleted division's row |
-| `driver_round_attendance` | `attendance_config_service.AttendanceService` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`), each with the seat its driver holds, and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open |
-| | `rsvp_service` | the reserves' placement and, for every row of the round's call, `seat_kind` again (`retake_seats_on`), both made at the deadline in one save, the placement cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
-| | `check_in_call` | the answers of drivers the division no longer holds, deleted when a call replaces one |
-| | `attendance_scoring` | `attended`, `points_awarded` and `total_points_after`, the total held to the row's `total_cap` where one is set |
-| | `sack_return` (`_set_total_on`, for `seats_committed_on`) | `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save that hands it |
-| | `attendance_sanctions` (`_record_kind_on`, for `apply_sanction_on`) | `sanction` and `sanction_also`, on the driver's latest scored row up to the round the sanction was judged at (`_record_kind_on`), which need not be the row of the round it is applied at, on the connection the caller hands it; `_record_kind_on` also clears `sack_returned_at` when it notes `AUTOSACK`, so a second auto-sack stands unanswered until the driver is seated again |
-| | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
+| `driver_round_attendance` | `attendance_record_store` | a round's rows as its call is posted (`open_rows`), each with the seat its driver holds; a driver's answer (`record_answer`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open; at the deadline, in one save, the reserves' placement and, for every row of the round's call, `seat_kind` again, the placement cleared when an amended round reopens its check-in; `attended`, `points_awarded` and `total_points_after`, the total held to the row's `total_cap` where one is set; `total_cap` on the rows a return holds and `sack_returned_at` on the notes it answers, followed by the one recompute, on the connection of the placement's save (`sack_return`); `sanction` and `sanction_also` (`note_sanction`), on the driver's latest scored row up to the round the sanction was judged at, which need not be the row of the round it is applied at, and which `_record_kind_on` finds; noting `AUTOSACK` also clears `sack_returned_at`, so a second auto-sack stands unanswered until the driver is seated again; a round's rows cleared when a call is given up (`clear_round`), and those of drivers the division no longer holds deleted when a call replaces one; a deleted round's, a deleted driver's and a merged driver's rows |
 | `rsvp_embed_messages` | `check_in_call_store` | the call's row, and the lists of ids of the last notice and the distribution; `deadline_run_at`; a message forgotten as it comes down; a row deleted with its call, and so where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand; a deleted round's rows; every row cleared when the bot is packed |
-| `check_in_answers` | `attendance_config_service.AttendanceService` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
-| | `attendance_config_service.AttendanceService` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
+| `check_in_answers` | `attendance_record_store` | a driver's answer and its history row, in one save (`record_answer`): the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form; a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against (`keep_refused_answer`), pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
 | `attendance_pardons` | `attendance_pardon_store` | the pardons of a round's first approval; a round's pardons held, rewritten and put back by an amendment |
 | `rounds.checkin_cleared` | `check_in_call_store` | raised when the check-in is closed, its call taken down, or the notice of a round called off given (`close_check_in`, and `give_up_check_in` where a call is given up, which leaves a round whose results are in); lowered when an amended round reopens its check-in |
-
-The files are the topics the module's work falls into, and a writer sits in the file whose topic it
-is, not beside every table it touches: so several files are named for one table.
 
 ### The stored copies of derived figures
 
@@ -187,7 +177,8 @@ a call are in the memory of the process: they are made again at start-up for eve
 ## How the code is laid out
 
 Answers to `architecture.md`, "How the code is laid out". Attendance's code sits in
-`attendance/cogs/`, `attendance/services/` and `attendance/models/`, beside `attendance/wiring.py`.
+`attendance/cogs/`, `attendance/services/`, `attendance/stores/` and `attendance/models/`, beside
+`attendance/wiring.py`.
 
 ### Services, by topic
 
@@ -195,9 +186,9 @@ Attendance's services are grouped by topic into six packages under `attendance/s
 [ARC-LAY-013]. They are module functions, named for the topic. The table names a service by its
 file.
 
-| Folder | Services | Chiefly writes |
+| Folder | Services | Chiefly writes, through the stores |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed against the seats the deadline's job carries, the seats recorded again at the deadline, `retake_seats_on`, the last notice's text, the call's graphic), `check_in_restyled` (the call's picture drawn again after a restyle of the dates), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed against the seats the deadline's job carries, the seats recorded again at the deadline, `retake_seats_on`, the last notice's text, the call's graphic), `check_in_restyled` (the call's picture drawn again after a restyle of the dates), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who a round charges, `scored_rows`, from each row's recorded seat, who attended, the points a round confers and each driver's latest total, `latest_totals_on`, and the one fold of a total, `carried_total`), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `sack_return` (the total set when a driver the auto-sack removed is seated again, below), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction, `sanction` and `sanction_also`; `total_cap` and `sack_returned_at` at a return); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets), `sheet_redraw` (the live sheet posted again on a cancellation of any scope) | `attendance_division_config` (the sheet's id and its channel) |
@@ -220,8 +211,8 @@ alone:
 
 The four share one record, the call's row, and read it through `check_in_changes`.
 
-**Every service is module functions** but two classes. `AttendanceService` carries the database path
-and the reads and writes of the check-in's own rows. `AttendanceAfterReview` carries the bot (for
+**Every service is module functions** but two classes. `AttendanceService` carries the database path,
+the reads of the check-in's own rows and the judging of an answer. `AttendanceAfterReview` carries the bot (for
 Discord) and the services results' protocol needs, and implements it. `LeagueBot` holds them as
 `attendance_service` and `attendance_after_review`; every other service is a function handed what it
 needs when the builder registers it. The jobs and the hooks are handed the services they use
@@ -230,6 +221,17 @@ handed the bot for that.
 
 `derive_checkin_deadline`, the moment a round's check-in closes, stays in `attendance_config_service`,
 where attendance works the deadline out and hands it to the drawing and to the previews.
+
+### Stores
+
+`attendance/stores/` holds every write to attendance's tables, one file to a group of them:
+
+| Store | Looks after |
+|---|---|
+| `attendance_settings_store` | the switch, the eight settings, each division's channels and where its live sheet stands |
+| `check_in_call_store` | where a round's call, last notice and reserve announcement stand, and whether its check-in is over |
+| `attendance_record_store` | each driver's row for a round, and the history of their answers |
+| `attendance_pardon_store` | the pardons granted |
 
 ### The cog
 

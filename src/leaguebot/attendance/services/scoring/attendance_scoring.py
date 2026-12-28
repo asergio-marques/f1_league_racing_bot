@@ -26,6 +26,7 @@ import aiosqlite
 
 from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType, SeatKind
 from leaguebot.framework.db.database import get_connection
+from leaguebot.attendance.stores import attendance_record_store
 from leaguebot.attendance.services.settings.penalties import stored_penalties_on
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.seasons.season_service import (
@@ -144,17 +145,11 @@ async def record_attendance_from_results_on(
         if profile_id in attended_ids:
             # Only write if upgrading NULL → 1 or 0 → 1.
             if current_attended != 1:
-                await db.execute(
-                    "UPDATE driver_round_attendance SET attended = 1 WHERE id = ?",
-                    (dra_id,),
-                )
+                await attendance_record_store.set_attended(db, dra_id, True)
         else:
             # Only write if currently NULL — never revert 1 → 0.
             if current_attended is None:
-                await db.execute(
-                    "UPDATE driver_round_attendance SET attended = 0 WHERE id = ?",
-                    (dra_id,),
-                )
+                await attendance_record_store.set_attended(db, dra_id, False)
 
 
 async def record_attendance_from_results_full_recompute(
@@ -193,10 +188,8 @@ async def record_attendance_from_results_full_recompute(
     dra_rows = [r for r in all_rows if r["id"] in scored]
 
     for row in dra_rows:
-        new_val = 1 if row["driver_profile_id"] in attended_ids else 0
-        await db.execute(
-            "UPDATE driver_round_attendance SET attended = ? WHERE id = ?",
-            (new_val, row["id"]),
+        await attendance_record_store.set_attended(
+            db, row["id"], row["driver_profile_id"] in attended_ids
         )
 
 
@@ -375,14 +368,7 @@ async def distribute_attendance_points(
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
         total_after = carried_total(prior_total, net, row["total_cap"])
 
-        await db.execute(
-            """
-            UPDATE driver_round_attendance
-            SET points_awarded = ?, total_points_after = ?
-            WHERE id = ?
-            """,
-            (net, total_after, dra_id),
-        )
+        await attendance_record_store.set_points(db, dra_id, awarded=net, total=total_after)
 
     # Allocated-reserve rows: reserves recorded for the round that were distributed into a
     # full-time seat for it (assigned_team_id IS NOT NULL) and RSVP'd ACCEPTED. Only
@@ -408,14 +394,7 @@ async def distribute_attendance_points(
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
         total_after = carried_total(prior_total, net, row["total_cap"])
 
-        await db.execute(
-            """
-            UPDATE driver_round_attendance
-            SET points_awarded = ?, total_points_after = ?
-            WHERE id = ?
-            """,
-            (net, total_after, dra_id),
-        )
+        await attendance_record_store.set_points(db, dra_id, awarded=net, total=total_after)
 
 
 
