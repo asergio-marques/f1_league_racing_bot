@@ -11,7 +11,7 @@ import aiosqlite
 import discord
 
 from leaguebot.signup.models.switch import SWITCH_KEY
-from leaguebot.framework.db.database import get_connection, inserted_id
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.core.models.driver_profile import DriverState
@@ -42,7 +42,7 @@ from leaguebot.signup.models.signup_module import (
     SignupWizardRecord,
     WizardState,
 )
-from leaguebot.signup.stores import signup_settings_store, signup_window_store
+from leaguebot.signup.stores import signup_record_store, signup_settings_store, signup_window_store
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
@@ -628,31 +628,8 @@ class SignupModuleService:
         the season and window it names or, where it names none, under the server's active
         season and that season's latest window. A stored record is updated in place.
         """
-        fields = (
-            record.discord_username,
-            record.server_display_name,
-            record.nationality,
-            record.platform,
-            record.platform_id,
-            json.dumps(record.availability_slot_ids),
-            record.driver_type,
-            json.dumps(record.preferred_teams),
-            record.preferred_teammate,
-            json.dumps(record.lap_times),
-            record.notes,
-        )
         if record.id is not None and record.id > 0:
-            await db.execute(
-                """
-                UPDATE signup_records SET
-                    discord_username = ?, server_display_name = ?, nationality = ?,
-                    platform = ?, platform_id = ?, availability_slot_ids = ?,
-                    driver_type = ?, preferred_teams = ?, preferred_teammate = ?,
-                    lap_times_json = ?, notes = ?
-                WHERE id = ?
-                """,
-                (*fields, record.id),
-            )
+            await signup_record_store.update_record(db, record)
             return record.id
 
         season_id = record.season_id
@@ -666,18 +643,9 @@ class SignupModuleService:
             )
             row = await cursor.fetchone()
             window_id = row["id"] if row is not None else None
-        cursor = await db.execute(
-            """
-            INSERT INTO signup_records
-                (season_id, window_id, discord_user_id, discord_username,
-                 server_display_name, nationality, platform, platform_id,
-                 availability_slot_ids, driver_type, preferred_teams,
-                 preferred_teammate, lap_times_json, notes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (season_id, window_id, record.discord_user_id, *fields, now.isoformat()),
+        new_id = await signup_record_store.insert_record(
+            db, record, season_id=season_id, window_id=window_id, now=now
         )
-        new_id = inserted_id(cursor)
         record.id, record.season_id, record.window_id = new_id, season_id, window_id
         return new_id
 
@@ -853,7 +821,7 @@ class SignupModuleService:
         row = await cursor.fetchone()
         if row is None:
             return None
-        await db.execute("UPDATE signup_records SET approved = 1 WHERE id = ?", (row["id"],))
+        await signup_record_store.approve_record(db, row["id"])
         given = row["nationality"]
         if not given:
             return None
@@ -917,18 +885,6 @@ class SignupModuleService:
             "UPDATE signup_wizard_records SET review_panel_message_id = ? "
             "WHERE discord_user_id = ?",
             (message_id, discord_user_id),
-        )
-
-    async def set_total_lap_ms_on(
-        self, db: aiosqlite.Connection, discord_user_id: str, total_ms: int | None
-    ) -> None:
-        """Store *total_ms*, the sum of a driver's signup lap times, on their latest signup, on
-        the connection handed; commits nothing. The seeding value a placement is made from."""
-        await db.execute(
-            "UPDATE signup_records SET total_lap_ms = ? WHERE id = ("
-            "  SELECT id FROM signup_records WHERE discord_user_id = ?"
-            "  ORDER BY id DESC LIMIT 1)",
-            (total_ms, discord_user_id),
         )
 
     async def delete_wizard_on(self, db: aiosqlite.Connection, discord_user_id: str) -> None:
@@ -1210,7 +1166,7 @@ async def driver_signup_on(
     kept under that season are considered.
 
     This is the signup that stands for the driver. `get_record`, `get_record_on`,
-    `mark_approved_on` and `set_total_lap_ms_on` choose differently on purpose: the latest on one
+    `mark_approved_on` and `set_lap_total` choose differently on purpose: the latest on one
     account, the signup under review, which a review, a correction or an approval acts upon.
     """
     if not accounts:
@@ -1283,13 +1239,7 @@ async def driver_turned_down_on(db: aiosqlite.Connection, driver_profile_id: int
     accounts = await accounts_of_profile(db, driver_profile_id)
     if not accounts:
         return
-    await db.execute(
-        "UPDATE signup_records SET approved = 0 WHERE id = ("
-        "  SELECT id FROM signup_records WHERE approved = 1"
-        f"  AND discord_user_id IN ({', '.join('?' * len(accounts))})"
-        "  ORDER BY id DESC LIMIT 1)",
-        accounts,
-    )
+    await signup_record_store.withdraw_approval(db, accounts)
 
 
 async def driver_account_changed_on(
@@ -1348,7 +1298,7 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     module's rows go with the season or not at all [ARC-DAT-019]. The records go before the
     windows they point at.
     """
-    await db.execute("DELETE FROM signup_records WHERE season_id = ?", (season_id,))
+    await signup_record_store.delete_season_records(db, season_id)
     await signup_window_store.delete_season_windows(db, season_id)
     await signup_settings_store.delete_season_settings(db, season_id)
 

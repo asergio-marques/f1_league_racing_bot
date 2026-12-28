@@ -128,6 +128,7 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.core.utils.input_validator import parse_time
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, name_of_member, replaced
+from leaguebot.signup.stores import signup_record_store
 from leaguebot.signup.services.driver_naming import (
     fake_name_of, mention_or_name, name_of_driver, named_in_progress,
 )
@@ -304,7 +305,7 @@ def approve_change(
         wizard = await signup().get_wizard_on(db, user_id)
         record = await signup().get_record_on(db, user_id)
         if record is not None and record.lap_times:
-            await signup().set_total_lap_ms_on(db, user_id, total_lap_ms(record.lap_times))
+            await signup_record_store.set_lap_total(db, user_id, total_lap_ms(record.lap_times))
         prior = await _prior_state(drivers(), db, user_id)
         await drivers().transition_on(db, user_id, DriverState.UNASSIGNED)
         changed = await signup().mark_approved_on(db, user_id)

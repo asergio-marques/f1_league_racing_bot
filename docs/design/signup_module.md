@@ -80,7 +80,7 @@ profile. The signup that stands for a driver is chosen across every account core
 (`driver_signup_on`, through core's `accounts_of_profile`), in `SIGNUP_PRECEDENCE_SQL`'s order, as
 the specification has it [SGN-DAT-011, SGN-DAT-015]. The review, a correction and an approval act instead on
 the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_on`,
-`set_total_lap_ms_on`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
+`signup_record_store.set_lap_total`); `driver_signup_on`'s docstring says the two choices differ on purpose. An
 approval also makes the signup's nationality the driver's, the one writer of that copy outside core
 (`core.md`, "The driver profile and its accounts"); the specification says what
 that approval does with the answer [SGN-REV-019, SGN-REV-020].
@@ -197,8 +197,7 @@ code to it.
 | `signup_wizard_records` | `signup_module_service.SignupModuleService` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`) | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |
-| `signup_records` | `signup_module_service.SignupModuleService` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum |
-| | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
+| `signup_records` | `signup_record_store` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum; the approval withdrawn as the driver is turned down; a season's records deleted |
 | `season_signup_config` | `signup_settings_store` | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
 | `server_configs.signup_module_enabled` | `signup_settings_store` | raised at the switch-on, lowered at the switch-off |
 
