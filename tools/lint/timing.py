@@ -6,7 +6,7 @@ import re
 from collections import Counter
 
 from lint.report import check, compare, outlived
-from lint.source import all_nodes, all_sources, call_name, docstrings_among, docstrings_of, kind_of, module_of, owners_of, walk
+from lint.source import all_nodes, all_sources, call_name, docstrings_among, docstrings_of, kind_of, module_names, module_of, names_among, owners_of, walk
 
 
 # ── No background task is started and then dropped ──────────────────────────────────────────────
@@ -56,6 +56,23 @@ def nothing_reaches_past_the_scheduler_service() -> list[str]:
         _scheduler_reached_around(),
         KNOWN_SCHEDULER_REACHED_AROUND,
     )
+
+
+#: What the scheduler may not name besides the modules: a round and the kinds of job core and the modules
+#: arm, as the first words of their stored kinds.
+SCHEDULER_NAMES_NONE_OF = frozenset({
+    "round", "rounds", "season", "seasons", "division", "divisions", "session", "sessions", "track",
+    "driver", "drivers", "mystery", "forecast", "cleanup", "rsvp", "wizard", "portrait", "portraits",
+    "amendment", "submission", "review", "standings",
+})
+
+
+@check("scheduler-names-no-round-or-module", "ARC-TIM-005")
+def the_scheduler_names_no_round_module_or_kind_of_job() -> list[str]:
+    """The scheduler arms, lists and removes jobs by a kind and a key it is handed, so its code names no round,
+    no module and no kind of job, in an identifier or a string. Its docstrings explain it by them, and are not
+    read. That it alone imports APScheduler is an import contract's."""
+    return names_among(SCHEDULER_SERVICE, module_names() | SCHEDULER_NAMES_NONE_OF)
 
 
 # ── No job is armed with a lateness limit ───────────────────────────────────────────────────────
