@@ -77,7 +77,7 @@ old one's.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -205,8 +205,8 @@ PAST_ACCOUNT_REFUSAL = (
     "in the server."
 )
 
-#: What a command answers for a driver whose current account has left the server.
-LEFT_REFUSAL = "⛔ **{driver_name}** has left the server."
+#: What is said of a driver whose current account has left the server.
+HAS_LEFT = "**{driver_name}** has left the server."
 
 #: `/driver assign` as the line names it.
 ASSIGN_COMMAND = "/driver assign"
@@ -354,18 +354,21 @@ async def division_refusal(
     return None
 
 
-async def left_refusal(ctx: CheckContext) -> Verdict | None:
-    """The refusal of a real driver whose current account has left the server, else None. A fake
-    driver, who has no account to leave with, is never refused.
+async def driver_has_left(
+    db_path: str, guild: discord.Guild | None, driver: Mapping[str, Any]
+) -> bool:
+    """Whether the real driver *driver* names (`driver_profile_id` and `discord_user_id`, as a
+    payload or a pasted line holds them) has a current account that has left *guild*. A fake
+    driver, who has no account to leave with, never has.
 
     The account is the one the driver's profile holds now, never the one the change was asked for,
     which they may have been moved off since; for a member holding no profile at the ask it is the
-    current account of the one named. Discord is asked with no connection open.
+    current account of the one named. The connection is closed before Discord is asked, so none is
+    to be open where this is awaited.
     """
-    payload = ctx.payload
-    profile_id = payload["driver_profile_id"]
+    profile_id = driver["driver_profile_id"]
     row = None
-    async with get_connection(ctx.db_path) as db:
+    async with get_connection(db_path) as db:
         if profile_id is not None:
             cursor = await db.execute(
                 "SELECT discord_user_id, is_test_driver FROM driver_profiles WHERE id = ?",
@@ -373,14 +376,20 @@ async def left_refusal(ctx: CheckContext) -> Verdict | None:
             )
             row = await cursor.fetchone()
         if row is None:
-            account = await current_account_of(db, payload["discord_user_id"])
+            account = await current_account_of(db, driver["discord_user_id"])
         elif row["is_test_driver"]:
-            return None
+            return False
         else:
             account = str(row["discord_user_id"])
-    if not await has_left_server(await league_guild(ctx.bot), int(account)):
+    return await has_left_server(guild, int(account))
+
+
+async def left_refusal(ctx: CheckContext) -> Verdict | None:
+    """The refusal of a driver who has left the server (`driver_has_left`), else None."""
+    if not await driver_has_left(ctx.db_path, await league_guild(ctx.bot), ctx.payload):
         return None
-    return Verdict.refuse(LEFT_REFUSAL.format(driver_name=as_written(payload["driver_name"])))
+    name = as_written(ctx.payload["driver_name"])
+    return Verdict.refuse(f"⛔ {HAS_LEFT.format(driver_name=name)}")
 
 
 def _view(ctx: OutcomeContext, name: str) -> StepView | None:
@@ -1366,7 +1375,7 @@ def _problems(ctx: OutcomeContext) -> list[str]:
 
 __all__ = [
     "DRIVER_ASSIGN", "DRIVER_MOVE", "DRIVER_REASSIGN", "DRIVER_REJECT", "DRIVER_RELEASE",
-    "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "LEFT_REFUSAL", "left_refusal", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
+    "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "HAS_LEFT", "driver_has_left", "left_refusal", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
     "NOBODY_TURNED_DOWN_SIGNUP_OFF", "NO_UNCONFIRMED_REFUSAL", "NOT_PLACING_REFUSAL",
     "NOT_UNASSIGNED_REFUSAL", "PAST_ACCOUNT_REFUSAL", "NOTHING_ASSIGNED",
     "NOTHING_MOVED", "NOTHING_RELEASED", "NOTHING_UNASSIGNED", "driver_assign_change",

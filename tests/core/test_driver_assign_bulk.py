@@ -889,9 +889,6 @@ async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, refused
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: a pasted list is not refused for a driver who has left"
-)
 async def test_a_paste_with_drivers_who_left_before_it_runs_is_refused_naming_each(tmp_path):
     """Nobody who has left the server is given a seat [COR-PLC-007], and one refused line refuses
     the list, every refused line being named [COR-PLC-016, COR-PLC-019]. The season is in

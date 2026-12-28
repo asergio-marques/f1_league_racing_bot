@@ -17,6 +17,12 @@ into the templates' capacity. A real driver in test mode is refused first
 lines after it. The whole paste is refused once, not line by line, where the season is in no stage
 a driver is placed in (`PLACEMENT_STAGES` and `ONGOING_STAGES`) or a division has left it.
 
+**A driver who has left the server is given no seat.** The check refuses their line, naming every
+such line, in the same pass as the seats and the states, and drops it before those are judged, as
+it drops one refused for test mode, so that it takes no seat from a later line. Discord is asked
+this in the check alone, never in `_judged`, which the save shares: no connection is to be open
+while it is asked.
+
 **Seated or not, line by line.** A driver holding no confirmed seat is placed unconfirmed while
 drivers are being placed (`PLACEMENT_STAGES`); a line for one in any other ongoing stage is refused
 by its number (`_judged`, the third pass), as it is placed in none. A driver holding a confirmed
@@ -56,7 +62,9 @@ from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.drivers.driver_changes import (
     ASSIGN_STAGE_REFUSAL,
+    HAS_LEFT,
     division_refusal,
+    driver_has_left,
     not_done,
     placing_refusal,
     steps_after_save,
@@ -95,6 +103,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.utils.messages import as_written
@@ -216,11 +225,24 @@ def driver_assign_bulk_change(
         # takes no seat from the lines after.
         in_test_mode = await placement.guard_assign_paste_test_mode(payload["lines"])
         barred = {_line_number(fault) for fault in in_test_mode}
+        # A driver who has left the server next, for the same reason. Discord is asked here, with
+        # no connection open, and never by the save.
+        guild = await league_guild(ctx.bot)
+        departed: list[str] = []
+        for line in payload["lines"]:
+            if line["line"] in barred or not await driver_has_left(ctx.db_path, guild, line):
+                continue
+            name = as_written(line["driver_name"])
+            departed.append(f"Line {line['line']}: {HAS_LEFT.format(driver_name=name)}")
+        barred |= {_line_number(fault) for fault in departed}
         asked = {**payload, "lines": [each for each in payload["lines"] if each["line"] not in barred]}
         async with get_connection(ctx.db_path) as db:
             sound, faults, _signup_off = await _judged(db, placement, modules, asked)
         faults = sorted(
-            [*in_test_mode, *faults, *await placement.guard_assign_paste(season_id, sound)],
+            [
+                *in_test_mode, *departed, *faults,
+                *await placement.guard_assign_paste(season_id, sound),
+            ],
             key=_line_number,
         )
         if faults:
