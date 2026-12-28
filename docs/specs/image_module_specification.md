@@ -524,7 +524,7 @@
   - [IMG-SHW-010] their Discord ID.
 - [IMG-SHW-011] Each shall be drawn without any mention, emoji or formatting it holds, the words formatting wraps being kept. A name with nothing left is passed over for the next.
 - [IMG-SHW-012] One person shall have one name throughout a picture.
-- [IMG-SHW-013] A mention of a member within a text a person wrote shall be replaced, where it stands, by that member's name.
+- [IMG-SHW-013] A mention of a member within a text, whether a person or the bot wrote it, shall be replaced, where it stands, by that member's name.
 
 ### Teams
 - [IMG-SHW-014] A team shall be drawn under its full name, as the division has it when the picture is drawn, whatever has become of its role.
