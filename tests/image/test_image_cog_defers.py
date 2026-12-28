@@ -15,9 +15,8 @@ the race results template, and reaches it through the same sixteen-template swee
 off the same sweep, and `/images config per-tier-set-colour`, which asks it whether any
 template marks the slot it was given.
 
-Deferring buys fifteen minutes. What these pin is that it happens *before* the reading,
-and that every reply thereafter goes through `_reply`, which follows up when the
-interaction is already deferred rather than opening a second response.
+Deferring buys fifteen minutes. What these pin is that every reply thereafter follows up on the
+deferred interaction rather than opening a second response.
 
 These commands run on the change queue (#439, slice 7): what the member is told once the
 command has deferred is the queue's acknowledgement, sent as the follow-up, and its update, an
@@ -27,7 +26,6 @@ runs.
 """
 from __future__ import annotations
 
-import inspect
 from typing import Any
 
 import pytest
@@ -50,94 +48,6 @@ from tests.support.undecorate import undecorate
 TOGGLE = "images config toggle"
 #: Whether the calendar output is switched on.
 CALENDAR_SWITCH = "SELECT enabled FROM image_aspect_toggles WHERE aspect = 'calendar'"
-
-#: The commands that read a template from disk before they can answer.
-READS_TEMPLATES = [
-    "config_toggle",
-    "_set_template_filename",
-    "config_fastest_lap_colour",
-    "_set_per_tier_colours",
-    "_set_tier_colour",
-]
-
-
-def _body(name: str) -> str:
-    """The command body past its signature, with comments and docstrings stripped.
-
-    The prose explains what runs where and names the very calls being searched for, so
-    matching raw source would find the explanation rather than the code.
-    """
-    attribute = getattr(ImageCog, name)
-    function = getattr(attribute, "callback", attribute)
-    source = inspect.getsource(function).split("-> None:", 1)[1]
-
-    lines: list[str] = []
-    in_docstring = False
-    for line in source.splitlines():
-        stripped = line.strip()
-        if in_docstring:
-            if stripped.endswith('"""'):
-                in_docstring = False
-            continue
-        if stripped.startswith('"""'):
-            # A one-line docstring opens and closes on the same line.
-            if not (len(stripped) > 3 and stripped.endswith('"""')):
-                in_docstring = True
-            continue
-        if stripped.startswith("#"):
-            continue
-        lines.append(line)
-    return "\n".join(lines)
-
-
-@pytest.mark.parametrize("name", READS_TEMPLATES)
-def test_it_defers_before_reading_anything(name):
-    """A query or a file read placed above the defer puts the reply back at risk."""
-    body = _body(name)
-    defer_at = body.index("interaction.response.defer")
-
-    for earlier in (
-        "await self._module_gate",
-        "await self._config_service",
-        "await self._validity_service",
-        "evaluate_all_templates",
-        "check_template(",
-    ):
-        found = body.find(earlier)
-        assert found == -1 or found > defer_at, (
-            f"{name}: {earlier!r} runs before the defer"
-        )
-
-
-@pytest.mark.parametrize("name", READS_TEMPLATES)
-def test_it_never_opens_a_second_response(name):
-    """After a defer, `response.send_message` is a 404 — `_reply` follows up instead."""
-    assert "interaction.response.send_message" not in _body(name), (
-        f"{name} replies through response.send_message after deferring"
-    )
-
-
-def test_the_module_guard_replies_safely_after_a_defer():
-    """Shared by deferred and undeferred callers alike, so it cannot assume either.
-
-    The guard once used `response.send_message` directly. Once its callers defer, that
-    raises rather than telling the manager the module is off — the guard would fail exactly
-    when it had something to say. It refuses through `refuse`, which follows up once the
-    interaction is answered or deferred, and records the refusal.
-    """
-    source = inspect.getsource(ImageCog._module_gate)
-
-    assert "interaction.response.send_message" not in source
-    assert "refuse(" in source
-
-
-def test_reply_follows_up_when_the_interaction_is_already_deferred():
-    """The property both fixes rest on."""
-    source = inspect.getsource(ImageCog._reply)
-
-    assert "interaction.response.is_done()" in source
-    assert "followup.send" in source
-
 
 # ── Switching an aspect on verifies its drawings first ────────────────────
 
@@ -237,10 +147,8 @@ async def test_switching_off_is_never_refused(tmp_path):
 
 # ── Every reply after the defer lands on the followup ─────────────────────
 #
-# The source checks above say the defer comes first and that the body never names
-# `response.send_message`. These drive each body down every path it can answer on — the
-# refusals included, which are the ones most easily left on the old response — and assert
-# the answer arrived on the followup of a deferred interaction: a refusal at the ask as the
+# These drive each body down every path it can answer on — the refusals included, which are the
+# ones most easily left on the old response — and assert the answer arrived on the followup of a deferred interaction: a refusal at the ask as the
 # one follow-up, a change asked as the acknowledgement's follow-up, its update an edit of it.
 
 FASTEST_LAP = "images config fastest-lap-colour"

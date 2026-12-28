@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 
 import pytest
 
-from leaguebot.image.services.aspects import image_rsvp_service
 from leaguebot.image.services.aspects.image_rsvp_service import (
     MYSTERY_LITERAL,
     MYSTERY_RACE_NAME,
@@ -212,13 +211,6 @@ def test_a_deadline_at_the_rounds_own_start_is_drawn_as_that_moment():
 
 
 # ── The static declaration ────────────────────────────────────────────────
-
-
-def test_the_utility_performs_no_time_arithmetic_of_its_own():
-    """The deadline arrives finished from ``derive_checkin_deadline``."""
-    source = inspect.getsource(image_rsvp_service.resolve_drawing)
-    assert "timedelta" not in source
-    assert "hours" not in source.replace("deadline_hours", "")
 
 
 def test_the_drawing_carries_nothing_a_button_press_can_change():

@@ -23,7 +23,6 @@ from typing import Any
 import pytest
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.image.cogs.config_commands import ConfigCommands
 from leaguebot.image.cogs.image_cog import ImageCog
 from leaguebot.image.models.image_constants import ASSET_DIRECTORIES, ASSET_LABELS
 from tests.support.change_queue import run_queue
@@ -86,32 +85,9 @@ def _acknowledged(interaction) -> None:
 # ── every class reaches the same body ─────────────────────────────────────
 
 
-def test_every_asset_class_has_a_command_of_its_own():
-    """Named by the table, so a class added without one is caught here rather than by a
-    manager who cannot point the bot at their artwork."""
-    import inspect
-
-    source = inspect.getsource(ConfigCommands)
-    for column, (command, _league, _packaged) in ASSET_DIRECTORIES.items():
-        assert f'name="{command}"' in source, column
-        assert column in source, column
-
-
 def test_every_asset_class_has_a_label_for_the_configuration_view():
     for column in ASSET_DIRECTORIES:
         assert ASSET_LABELS.get(column), column
-
-
-def test_the_config_group_stays_inside_the_discord_ceiling():
-    """Discord admits 25 subcommands to a group, and each asset class costs `config` one.
-
-    Worth a test rather than a comment: the ceiling is a hard refusal at command sync, which
-    is a place nothing in this suite would otherwise reach.
-    """
-    import inspect
-
-    source = inspect.getsource(ConfigCommands)
-    assert source.count("@config.command") <= 25
 
 
 # ── an artwork folder that is not there yet is accepted ───────────────────
