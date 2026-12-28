@@ -111,23 +111,22 @@ again, which the confirmation's faults and the check both use.
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
 code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
 | `phase_results` | `weather_draw_store` | a phase's draw, with its flag, in the draw's save; a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save; a deleted round's rows |
-| `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`); the withdrawal's `delete_forecast` job (`forecasts_withdrawn`) drops its row through `forget_forecast_on` too, so a notice's row lowers `mystery_notice_given` with it |
+| `forecast_messages` | `forecast_store` | a row as a post is recorded, dropped as its message is deleted, the withdrawal's deletions (`forecasts_withdrawn`) included; a deleted round's rows; every row when the bot is packed |
 | `weather_pipeline_config` | `weather_settings_store` | one horizon, in a setting's save |
 | `rounds.phase1_done`, `rounds.phase2_done`, `rounds.phase3_done` | `weather_draw_store` | raised with the phase's draw, lowered with its withdrawal |
-| `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
-| | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation; the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
-| `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
+| `rounds.mystery_notice_given` | `forecast_store` | raised in the save that goes before the notice's post; lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation (`forget_forecast_on` decides); the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
+| `rounds.cancellation_note_given` | `forecast_store` | raised as the note is recorded, at once or at the kept timer's moment |
 | `sessions.phase2_slot_type` | `weather_draw_store` | written with Phase 2's draw; cleared with its withdrawal |
 | `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
-The connection a writer is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
+The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
 an amendment's withdrawal, and the setting's for a setting's write.
 
 ### The stored copies
@@ -136,9 +135,9 @@ Weather keeps one thing twice that cannot be worked out again: **a draw's output
 a random draw, so its figures are not a function of any other row. The draw's `payload` in
 `phase_results` is the record; `sessions.phase2_slot_type` holds phase 2's outputs where phase 3
 reads them, and `rounds.phaseN_done` says the draw stands. It is a stored copy that cannot be
-recomputed [ARC-DAT-018]; its writers are these.
+recomputed [ARC-DAT-018]. `weather_draw_store` writes both, each time for one of these.
 
-| Writer | Writes together | Pinned by |
+| Caller | Writes together | Pinned by |
 |---|---|---|
 | `draw_phase1_on` | the phase 1 result and `phase1_done` | `test_the_draw_writes_only_on_the_connection_it_is_handed`, in `tests/weather/test_phase1_draw.py` |
 | `draw_phase2_on` | the phase 2 result, every session's slot type and `phase2_done` | `test_the_draw_writes_only_on_the_connection_it_is_handed`, in `tests/weather/test_phase2_draw.py` |
@@ -174,8 +173,8 @@ restart leaves to be done is found from them by the start-up steps ("Timed work 
 ## How the code is laid out
 
 Answers to `architecture.md`, "How the code is laid out". Weather's code sits in `weather/cogs/`,
-`weather/services/`, `weather/models/` and `weather/utils/`, beside `weather/wiring.py`. Its
-services are one flat folder [ARC-LAY-013].
+`weather/services/`, `weather/stores/`, `weather/models/` and `weather/utils/`, beside
+`weather/wiring.py`. Its services are one flat folder [ARC-LAY-013].
 
 ### Services
 
@@ -185,15 +184,15 @@ services are one flat folder [ARC-LAY-013].
 | `forecast_amendment` | weather's part of an amendment: its judgement, and its answer when the round is armed again |
 | `forecast_leads` | the round's leads (`forecast_leads`), the moments they and weather's recovery and amendment rules all read (`forecast_moments`), and the kinds weather owns (`WEATHER_JOB_KINDS`) |
 | `forecast_recovery` | the two start-up steps |
-| `forecast_cleanup_service` | what is recorded of a posted forecast, the send of a forecast, and the plan to delete forecasts, of a round or of a set of rounds |
+| `forecast_cleanup_service` | what dropping a forecast's record means for a mystery round's notice, the send of a forecast, and the plan to delete forecasts, of a round or of a set of rounds |
 | `forecasts_withdrawn` | the `weather.forecasts_withdrawn` change, its kind, its follow-on and the note it posts, and the read of which forecasts and notices of the live season stand |
 | `phase1_service`, `phase2_service`, `phase3_service` | the three draws |
 | `mystery_notice_service` | the record of a mystery round's notice, which posts nothing |
 | `draw_guard` | the one reader of a round as weather judges it, the guards a draw holds to, and the switch's reader |
 | `round_phases` | weather's record of the phases a round has had drawn (`phases_drawn_on`), the slot types phase 2 drew, the phases, or a mystery round's notice, due at a moment and whether a round's first horizon is still ahead |
 | `phase_withdrawal` | the withdrawal of phases inside an amendment's save |
-| `forecast_channel` | the forecast channel's writer and readers |
-| `weather_config_service` | the three horizons, their reading, ordering and writing |
+| `forecast_channel` | the forecast channel's readers, and its setting |
+| `weather_config_service` | the three horizons, their reading and ordering, and what a change of one decides |
 | `weather_settings`, `module_switch_settings` | the two settings and the switch, as `Setting`s |
 | `cancellation_notice` | the note that no forecast is coming |
 | `fingerprint_areas`, `test_mode_steps`, `round_progress` | what weather hands the season's fingerprint, `/test-mode advance`, and its progress of each round for `/season status` |
@@ -201,6 +200,13 @@ services are one flat folder [ARC-LAY-013].
 Services take the database's path, a connection or the queue's clock as a parameter; none looks a
 service up on the bot, and one that posts is handed the bot or reads it from its step's context.
 The draws use `random` directly, so their tests patch it.
+
+### Stores
+
+`weather/stores/` holds every write to weather's tables and to its columns on core's:
+`weather_settings_store` the switch, the deadlines and the forecast channels, `weather_draw_store` what
+each phase drew and whether it is done, and `forecast_store` where each forecast and notice stands, with
+whether a round's one-off notices were given.
 
 ### The cog
 

@@ -7,7 +7,6 @@ posted, whether it went out as text or as a graphic. A forecast is posted from h
 handler; the notice of a cancellation is posted elsewhere (`cancellation_notice`).
 
 Public API:
-  store_forecast_message_on — persist a message ID, on the save the post job's record has
   forget_forecast_on      — drop a message ID once its message is deleted
   post_phase_message      — the send of a forecast, or of a mystery round's notice
   forecast_deletes        — the delete jobs a clean-up or a flush plans, one for each
@@ -31,7 +30,7 @@ from leaguebot.framework.models.change import PlannedStep, StepFailedOnDiscord
 from leaguebot.framework.services.posting.standing_post_handler import delete_standing, post_standing
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.weather.stores import weather_draw_store
+from leaguebot.weather.stores import forecast_store, weather_draw_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -47,46 +46,6 @@ DELETE_FORECAST = "delete_forecast"
 # The record of a forecast posted
 # ---------------------------------------------------------------------------
 
-async def store_forecast_message_on(
-    db: aiosqlite.Connection,
-    round_id: int,
-    division_id: int,
-    phase_number: int,
-    message_id: int,
-    *,
-    now: datetime,
-    channel_id: int | None = None,
-    message_ids: Sequence[int] | None = None,
-) -> None:
-    """Record *message_id* as the forecast of *phase_number* of *round_id*, on *db*, committing
-    nothing: the post job's record writes it in the save that marks the post done.
-
-    *channel_id* is the channel it was posted in, which its deletion goes to even after
-    ``/weather channel`` has moved the division's forecasts elsewhere; a row without one is
-    deleted from the division's channel as it stands.
-
-    A forecast or notice too long for one message is posted as several: *message_ids* is every
-    one of them, in order, and *message_id* the last, the one the next phase supersedes. Left out,
-    it is the one message.
-
-    Uses ``INSERT OR REPLACE`` so re-running a phase (e.g. after an amendment)
-    transparently updates the stored ID without leaving stale rows.
-    """
-    await db.execute(
-        """
-        INSERT OR REPLACE INTO forecast_messages
-            (round_id, division_id, phase_number, message_id, posted_at, channel_id, message_ids)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (round_id, division_id, phase_number, message_id, now.isoformat(), channel_id,
-         json.dumps([int(each) for each in (message_ids or [message_id])])),
-    )
-    log.debug(
-        "Stored forecast message: round=%s div=%s phase=%s msg=%s",
-        round_id, division_id, phase_number, message_id,
-    )
-
-
 async def forget_forecast_on(
     db: aiosqlite.Connection,
     round_id: int,
@@ -99,28 +58,15 @@ async def forget_forecast_on(
     """Drop the record of the forecast of *phase_number* of *round_id* on *db*, committing
     nothing, once its message is deleted.
 
-    Only the row holding *message_id* goes, so that a newer forecast recorded for the phase is
-    never dropped with the one it replaced; with no *message_id* the phase's row goes whatever
-    it holds. A mystery round's notice (phase 0) closes the round's notice flag with its record,
+    Which row goes is `forecast_store.forget_forecast`'s to say. A mystery round's notice (phase 0) closes the round's notice flag with its record,
     so that a round that is a mystery round again is owed its notice again, unless
     *keep_notice_given*: the clean-up a day after the round, and a division's or a season's
     cancellation, take the notice down and leave the flag set, as they leave `phaseN_done`, so
     that the round is not read as one whose notice was never given.
     """
     if phase_number == 0 and not keep_notice_given:
-        await db.execute("UPDATE rounds SET mystery_notice_given = 0 WHERE id = ?", (round_id,))
-    if message_id is None:
-        await db.execute(
-            "DELETE FROM forecast_messages "
-            "WHERE round_id = ? AND division_id = ? AND phase_number = ?",
-            (round_id, division_id, phase_number),
-        )
-        return
-    await db.execute(
-        "DELETE FROM forecast_messages "
-        "WHERE round_id = ? AND division_id = ? AND phase_number = ? AND message_id = ?",
-        (round_id, division_id, phase_number, message_id),
-    )
+        await forecast_store.set_mystery_notice_given(db, round_id, False)
+    await forecast_store.forget_forecast(db, round_id, division_id, phase_number, message_id)
 
 
 async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> None:
@@ -131,10 +77,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     module's rows go with the round or not at all [ARC-DAT-019]. Only the rows go: a forecast
     already posted is not taken down here.
     """
-    marks = ",".join("?" * len(round_ids))
-    await db.execute(
-        f"DELETE FROM forecast_messages WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await forecast_store.delete_round_forecasts(db, round_ids)
     await weather_draw_store.delete_round_draws(db, round_ids)
 
 
@@ -146,7 +89,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     not at all [ARC-MOD-006]. Only the rows go: a forecast already posted stays where it is,
     and the drawn phases stay with their rounds.
     """
-    await db.execute("DELETE FROM forecast_messages")
+    await forecast_store.delete_all_forecasts(db)
 
 
 # ---------------------------------------------------------------------------

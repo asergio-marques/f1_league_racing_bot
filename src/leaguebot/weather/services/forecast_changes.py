@@ -101,6 +101,7 @@ from leaguebot.weather.models.forecast import Drawn, PhaseResultStatus
 from leaguebot.weather.models.forecast_kinds import (
     CLEAN_UP_PHASES, FORECAST, FORECAST_CLEAN_UP, INVALIDATION_NOTICE, forecasts_named,
 )
+from leaguebot.weather.stores import forecast_store
 from leaguebot.weather.services import (
     forecast_cleanup_service,
     mystery_notice_service,
@@ -443,7 +444,7 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
 
     async def record_post(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         parts = [int(each) for each in result.result["new"]]
-        await forecast_cleanup_service.store_forecast_message_on(
+        await forecast_store.record_forecast(
             db, int(_value(ctx, "round_id")), int(result.result["division_id"]),
             int(result.result["phase"]), parts[-1], now=now(),
             channel_id=int(result.result["channel_id"]), message_ids=parts,
@@ -1320,7 +1321,7 @@ def amendment_steps(
         if "new" not in result.result:
             return
         sent = [int(each) for each in result.result["new"]]
-        await forecast_cleanup_service.store_forecast_message_on(
+        await forecast_store.record_forecast(
             db, int(ctx.payload["round_id"]), int(ctx.payload["division_id"]),
             INVALIDATION_NOTICE, sent[-1], now=now(),
             channel_id=int(result.result["channel_id"]), message_ids=sent,

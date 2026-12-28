@@ -1,6 +1,6 @@
 """Unit tests for forecast_cleanup_service, as slice 6 of #439 leaves it.
 
-A forecast's id is saved on the connection a save hands it (`store_forecast_message_on`); the
+A forecast's id is saved on the connection a save hands it (`forecast_store.record_forecast`); the
 forecasts a test-mode flush or a clean-up a day after the race deletes are planned as one
 `delete_forecast` job each (`forecast_deletes`), whose running `tests/weather/
 test_forecast_changes.py` covers; and the forecast graphic does not outlive its posting attempt.
@@ -105,7 +105,7 @@ async def _get_stored_row(db_path: str, round_id: int, division_id: int, phase_n
 
 
 # ---------------------------------------------------------------------------
-# store_forecast_message_on
+# forecast_store.record_forecast
 # ---------------------------------------------------------------------------
 
 async def _store(db_path: str, phase: int, message_id: int) -> None:
@@ -113,11 +113,11 @@ async def _store(db_path: str, phase: int, message_id: int) -> None:
     and commits, as the post job's record does."""
     from datetime import datetime, timezone
 
-    from leaguebot.weather.services.forecast_cleanup_service import store_forecast_message_on
+    from leaguebot.weather.stores import forecast_store
 
     async with get_connection(db_path) as db:
-        await store_forecast_message_on(db, 1, 1, phase, message_id,
-                                        now=datetime.now(timezone.utc))
+        await forecast_store.record_forecast(db, 1, 1, phase, message_id,
+                                             now=datetime.now(timezone.utc))
         await db.commit()
 
 

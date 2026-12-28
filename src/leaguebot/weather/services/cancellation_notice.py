@@ -46,6 +46,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import require_gui
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.weather.stores import forecast_store
 from leaguebot.weather.services import forecast_cleanup_service
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 
@@ -202,10 +203,7 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         """Record the note of a round called off as given, so that the round's kept Phase 1
         timer, and `/test-mode advance`, find nothing owed."""
         if ctx.step_payload.get("called_off"):
-            await db.execute(
-                "UPDATE rounds SET cancellation_note_given = 1 WHERE id = ?",
-                (int(ctx.step_payload["round_id"]),),
-            )
+            await forecast_store.record_cancellation_note(db, int(ctx.step_payload["round_id"]))
 
     async def weather_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)

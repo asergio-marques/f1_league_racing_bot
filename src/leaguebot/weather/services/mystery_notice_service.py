@@ -26,6 +26,7 @@ import aiosqlite
 
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.weather.models.forecast import Drawn
+from leaguebot.weather.stores import forecast_store
 from leaguebot.weather.services.draw_guard import round_if_due
 
 log = logging.getLogger(__name__)
@@ -53,5 +54,5 @@ async def record_mystery_notice_on(db: aiosqlite.Connection, round_id: int) -> D
             round_id, row.facts.format.value,
         )
         return Drawn(0)
-    await db.execute("UPDATE rounds SET mystery_notice_given = 1 WHERE id = ?", (round_id,))
+    await forecast_store.set_mystery_notice_given(db, round_id, True)
     return Drawn(0, written=True)
