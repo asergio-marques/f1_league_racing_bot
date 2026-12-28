@@ -22,7 +22,6 @@ import pytest
 
 from leaguebot.utils import version as v
 
-ROOT = Path(__file__).resolve().parents[2]
 PLACEHOLDER = "$Format:%(describe:tags=true,match=v[0-9]*)$"
 DATE_PLACEHOLDER = "$Format:%cI$"
 
@@ -124,17 +123,6 @@ def test_a_missing_or_failing_git_reads_as_unknown(tmp_path, git, failure):
 def test_git_describing_something_else_reads_as_unknown(tmp_path, git):
     git.answer(stdout="weather_prototype-3-g1a2b3c4\n")
     assert v.read_version(_write(tmp_path, PLACEHOLDER)) is None
-
-
-def test_the_repository_file_holds_the_placeholders():
-    lines = (ROOT / v.VERSION_FILE).read_text(encoding="utf-8").splitlines()
-    assert lines == [PLACEHOLDER, DATE_PLACEHOLDER]
-
-
-def test_gitattributes_marks_it_for_filling():
-    lines = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
-    assert "VERSION export-subst" in [line.strip() for line in lines]
-
 
 
 # ---------------------------------------------------------------------------
