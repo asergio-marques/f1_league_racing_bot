@@ -229,6 +229,7 @@
 - [COR-LOG-001] Every change to a league's configuration shall be recorded twice:
   - [COR-LOG-002] as an audit entry stating who made it, when, in which division where one applies, what changed, and from what to what; and
   - [COR-LOG-003] as a line a person can read in the log channel.
+- [COR-LOG-027] Every change a member makes to a driver's placement or account shall be audited as a change to the configuration is [COR-LOG-002]: assigning, unassigning, moving, releasing, sacking and turning down a driver, and changing the account they use, a merge included.
 - [COR-LOG-004] Every command, button and form that changes something, or tries to, whoever uses it, shall record every outcome in the log channel: its success, its refusal and its failure and, where it asks for a confirmation, that confirmation cancelled, left to lapse, replaced by a newer one, or closed by a change to what it was drawn from.
 - [COR-LOG-005] A view, a list and a preview change nothing and shall record nothing, their refusals included.
   - [COR-LOG-006] A preview's failure is recorded all the same, as any command's is, and what it was drawn without as the image specification says [IMG-LOG-003].
@@ -1289,7 +1290,6 @@
 - [COR-DRV-002] It shall hold the driver's state, a former-driver flag, their accounts [COR-ACC-001] and their nationality.
 - [COR-DRV-003] A member with no profile shall be treated as Not Signed Up.
 - [COR-DRV-004] It shall be kept where the member leaves the server.
-- [COR-DRV-005] Every change of a driver's state shall be kept.
 
 ### Nationality
 - [COR-DRV-006] A driver shall hold one nationality, or none, and every picture shall draw the one they hold now.
