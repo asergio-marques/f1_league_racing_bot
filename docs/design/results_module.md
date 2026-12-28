@@ -203,8 +203,8 @@ code to it.
 | | `results_purge_service` | a deleted division's or season's rows |
 | `called_off_notes` | `cancellation_notice` | a note recorded, in place of an earlier one |
 | | `results_purge_service` | a deleted round's, division's or season's notes |
-| `points_config_store` | `points_config_service` | a configuration created and removed |
-| `points_config_entries`, `points_config_fl` | `points_config_service` | its points and its fastest-lap bonus |
+| `points_config_store` | `league_points_store` | a configuration added and removed |
+| `points_config_entries`, `points_config_fl` | `league_points_store` | what each position pays, and a race session's fastest-lap bonus with its limit |
 | `season_points_links` | `season_points_service` | a configuration attached to a season and detached |
 | | `results_purge_service` | a deleted season's links |
 | `season_points_entries`, `season_points_fl` | `season_points_service` | a season's own copy at its approval, replaced by an approved amendment |
