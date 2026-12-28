@@ -285,6 +285,18 @@ _CASES = {
         _placed,
         "**`Racer`** is not an Unassigned driver",
     ),
+    "move past account gone": (
+        "driver move",
+        lambda cog, i: undecorate(DriverCog.move)(cog, i, _driver(), "Pro", "Reserve", None),
+        _past_account_gone,
+        "is a past account of a driver",
+    ),
+    "nationality past account gone": (
+        "driver nationality",
+        lambda cog, i: undecorate(DriverCog.nationality)(cog, i, _driver(), "British"),
+        _past_account_gone,
+        "is a past account of a driver",
+    ),
     "sack not ongoing": (
         "driver sack",
         lambda cog, i: undecorate(DriverCog.sack)(cog, i, _driver()),
@@ -331,3 +343,103 @@ async def test_a_refusal_of_the_driver_cog_is_recorded_in_the_log_channel(case):
     assert phrase in reply
     lines = [call.args[0] for call in cog.bot.output_router.post_log.await_args_list]
     assert lines == [f"⛔ `/{command}` refused for `Alex` (<@{MANAGER_ID}>) — {_reason(reply)}"]
+
+
+# ---------------------------------------------------------------------------
+# The four commands that settle a driver who has left, on a real league (#1110)
+# ---------------------------------------------------------------------------
+
+#: A fake driver kept from test mode, and an account nobody has driven under.
+_GHOST_ID = 9000000000000000001
+_STRANGER_ID = 4040
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1110: `/driver reject`, `unassign`, `release` and `sack` take no `account`"
+)
+@pytest.mark.parametrize("command", ["reject", "unassign", "release", "sack"])
+@pytest.mark.parametrize(
+    "picked, typed, words",
+    [
+        pytest.param(None, None, ("`user`", "`account`"), id="neither"),
+        pytest.param(103, "<@103>", ("`user`", "`account`"), id="both"),
+        pytest.param(None, "103", ("`account`", "`<@id>`"), id="a-bare-id"),
+        pytest.param(
+            None, f"<@{_STRANGER_ID}>", ("No driver found for", str(_STRANGER_ID)),
+            id="nobody-s-account",
+        ),
+        pytest.param(
+            None, f"<@{_GHOST_ID}>", ("No driver found for", str(_GHOST_ID)),
+            id="a-kept-fake-driver",
+        ),
+    ],
+)
+async def test_a_command_that_settles_a_driver_refuses_what_names_none(
+    tmp_path, command, picked, typed, words,
+):
+    """The season is in Placements and test mode is off; Conor (103) is a driver, and Ghost, a fake
+    driver, is kept from an earlier test mode. The league admin Admin (77) runs `/driver reject`,
+    `unassign`, `release` or `sack`, giving neither `user` nor `account`; both, Conor each time;
+    Conor's bare ID in `account`; a mention of an account no driver has held; or a mention of
+    Ghost. They are refused, seen by them alone: told of the two fields to give one of, told that
+    `account` takes a mention typed as `<@id>`, or told that no driver was found for what they
+    typed, a kept fake driver appearing in no command [COR-TST-014]. Nothing is asked of the queue,
+    and the log channel takes the refusal as its one line."""
+    from tests.core.test_driver_move import _ADMIN
+    from tests.support.change_queue import change_rows
+    from tests.support.season_league import _admin_interaction, season_league
+    from tests.support.settings_league import log_lines, said
+
+    league = await season_league(tmp_path)
+    await league.write(
+        "INSERT INTO driver_profiles (id, discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (90, ?, 'UNASSIGNED', 1, 'Ghost')", str(_GHOST_ID),
+    )
+    asked = _admin_interaction(league, f"driver {command}")
+    given = {}
+    if picked is not None:
+        given["user"] = league._member(picked)
+    if typed is not None:
+        given["account"] = typed
+    if command in ("unassign", "release"):
+        given["division"] = "Am"
+
+    await undecorate(getattr(DriverCog, command))(DriverCog(league.bot), asked, **given)
+
+    [reply] = said(asked)
+    for each in words:
+        assert each in reply
+    [line] = await log_lines(league)
+    assert line.startswith(f"⛔ `/driver {command}` refused for {_ADMIN} — ")
+    assert await change_rows(league.db_path) == []
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1110: any fault of Discord's has a driver said to have left"
+)
+async def test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver_has_left(tmp_path):
+    """Only Discord's answer that it knows no such member says that a driver has left. The season is
+    ongoing; Liam sits at Echo in Pro, and his current account is 9999, 101 being a past one.
+    Discord fails (a server error) whenever it is asked for 9999. The league admin runs `/driver
+    move` picking 101, into Golf in Am. The move is not refused as one of a driver who has left: it
+    is asked of the queue for account 9999, Liam named as his signup names him."""
+    import json
+
+    from tests.core.test_driver_move import _ask_move, _ongoing
+    from tests.support.change_queue import change_rows, http_error
+    from tests.support.season_league import LIAM, profile_id
+    from tests.support.settings_league import log_lines
+
+    league = await _ongoing(tmp_path)
+    await league.write(
+        "UPDATE driver_profiles SET discord_user_id = '9999' WHERE id = ?", profile_id(LIAM)
+    )
+    league.fetch_fails[9999] = http_error(status=500)
+
+    await _ask_move(league, LIAM)
+
+    assert await log_lines(league) == []
+    [change] = await change_rows(league.db_path)
+    assert change["kind"] == "core.driver_move"
+    payload = json.loads(change["payload"])
+    assert (payload["discord_user_id"], payload["driver_name"]) == ("9999", "Liam")
