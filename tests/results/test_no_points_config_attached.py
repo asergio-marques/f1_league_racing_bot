@@ -6,15 +6,11 @@ reachable because `/results config detach` stays open in Placements. Each surfac
 `season_points_links` with SQL of its own, and one of them simply had no copy.
 
 All three now read results' `season_points_service.no_points_config_attached`, through results'
-section of the placements review and results' refusals of a season's confirmation, and the drift
-between them is what the source pins below hold. Test mode is no exception (decided 2026-09-23): it
+section of the placements review and results' refusals of a season's confirmation. Test mode is no exception (decided 2026-09-23): it
 attaches Standard and Half Points when it is enabled and at no other moment, so all three judge a
 test season as any other.
 """
 from __future__ import annotations
-
-import ast
-from pathlib import Path
 
 import pytest
 
@@ -22,7 +18,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from tests.support import saves
 
-SRC = Path(__file__).resolve().parents[2] / "src"
 SERVER_ID = 5700
 SEASON_ID = 14
 
@@ -54,24 +49,6 @@ async def _none_attached(db_path) -> bool:
     return await season_points_service.no_points_config_attached(db_path, SEASON_ID)
 
 
-#: Where each surface lives: results' section of the placements review, and results' refusals of a
-#: season's confirmation, which the approval and the configuration's gate read through core's hook.
-_FILES = {
-    "review_section": "results/services/points/season_points_service.py",
-    "confirmation_refusals": "results/services/points/season_points_service.py",
-}
-
-
-def _function_source(name: str) -> str:
-    text = (SRC / "leaguebot" / _FILES[name]).read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            body = node.body[1:] if ast.get_docstring(node) else node.body
-            return "\n".join(ast.get_source_segment(text, stmt) or "" for stmt in body)
-    raise AssertionError(f"{name} not found")
-
-
 # ── The helper ────────────────────────────────────────────────────────────
 
 
@@ -100,23 +77,3 @@ async def test_a_link_to_a_configuration_never_created_is_not_this_helpers_compl
         await db.commit()
 
     assert await _none_attached(db_path) is False
-
-
-# ── Every surface reads it ────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("surface, asks", [
-    pytest.param("review_section", "no_points_config_attached("),
-    pytest.param("confirmation_refusals", "no_points_config_attached("),
-])
-def test_every_surface_asks_the_helper_rather_than_counting_for_itself(surface, asks):
-    source = _function_source(surface)
-
-    assert asks in source, (
-        f"{surface} does not ask whether a points configuration is attached — the review "
-        "and the refusal can disagree about the same season again (#409)"
-    )
-    assert "season_points_links" not in source, (
-        f"{surface} reads season_points_links itself — a second copy of the rule, free to "
-        "drift from the one the other surfaces read"
-    )

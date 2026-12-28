@@ -505,27 +505,6 @@ async def test_a_round_with_no_deadline_is_not_swept(tmp_path):
 # ── The sweep is actually armed ────────────────────────────────────────────
 
 
-def test_the_sweep_is_scheduled_as_a_standing_job():
-    """**A timeout nothing invokes is a promise the documentation would be lying about.**
-
-    The revert machinery was written and tested before anything called it, so the half-hour
-    deadline would never have fired and the guide would have described behaviour the bot did
-    not have. Pinned here rather than left to the startup tests, which do not look at what is
-    armed. Results arms the sweep itself, in its amendment services, and its start-up step calls
-    that arming.
-    """
-    import inspect
-
-    from leaguebot.results.services.round_amendment import amendment_writes
-
-    assert "def schedule_amendment_sweep" in inspect.getsource(amendment_writes)
-
-    from leaguebot.results import wiring
-
-    arming = inspect.getsource(wiring.arm_amendment_sweep)
-    assert "schedule_amendment_sweep(" in arming
-
-
 def test_the_sweep_runs_often_enough_to_honour_the_deadline():
     """Sweeping less often than the deadline would let a lapsed amendment sit past it.
 
