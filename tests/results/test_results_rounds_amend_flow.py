@@ -212,9 +212,6 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
         pytest.param("SPRINT", "Sessions: Feature Race.", id="sprint"),
     ],
 )
-@pytest.mark.xfail(
-    strict=True, reason="#1027: the race prompt does not say when the `FL:` line is needed",
-)
 async def test_the_manager_is_pointed_at_the_channel(
     tmp_path, monkeypatch, round_format, sessions,
 ):

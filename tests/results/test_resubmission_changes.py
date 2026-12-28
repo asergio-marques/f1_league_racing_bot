@@ -276,9 +276,6 @@ async def test_marking_the_resubmission_cannot_be_discarded(tmp_path, monkeypatc
     assert _announcement(league).view is not None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1027: the race prompt does not say when the `FL:` line is needed",
-)
 async def test_each_resubmitted_paste_is_a_draft_saved_by_its_turn(tmp_path, monkeypatch):
     """With the resubmission started, the manager types CANCELLED for Qualifying. The message is
     marked ⏳ at once and a turn asked on the round's lane; nothing is saved until it runs. Once it
