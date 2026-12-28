@@ -540,12 +540,10 @@ OTHER_ASSET_NAME = "other.svg"
 #: (2026-09-02). It is the first class governed by neither, which the partition test in
 #: `test_asset_resolver` was written to anticipate. Agreement between slots is still a rule
 #: about shape: it says one file is drawn into all of them, so they had better be the shape
-#: that file is. A division logo is not one file -- it is one file *per division* -- and a
-#: league drawing its crest large in a header and small in a corner of the same template is
-#: doing nothing wrong, because each division supplies artwork for both. Nothing here has a
-#: shape to hold it to. Stretching is still refused: `stretch_faults_of` faults any slot
-#: declaring `preserveAspectRatio="none"` outside `STRETCHABLE_ASSET_CLASSES`, so the logo
-#: letterboxes like everything else and only the box it letterboxes into is free.
+#: that file is. A template has one `division_logo` field, so there is no second slot to agree
+#: with. Stretching is still refused: `stretch_faults_of` faults any slot declaring
+#: `preserveAspectRatio="none"` outside `STRETCHABLE_ASSET_CLASSES`, so the logo letterboxes
+#: like everything else and only the box it letterboxes into is free.
 RATIO_CONSISTENT_ASSET_CLASSES: frozenset[str] = frozenset(
     {"track", "team", "flag", "driver", "weather", "tyre"}
 )
