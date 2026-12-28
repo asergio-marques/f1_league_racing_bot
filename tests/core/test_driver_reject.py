@@ -24,10 +24,6 @@ _NOT_PLACING = (
     "while the drivers of a closed signup window are being placed."
 )
 _GONE_ACCOUNT = 9999
-_PAST_ACCOUNT = (
-    f"⛔ <@106> is a past account of a driver whose current account, <@{_GONE_ACCOUNT}>, is not "
-    "in the server."
-)
 
 
 def _not_unassigned(name: str = "Victor") -> str:
@@ -64,9 +60,10 @@ async def _with_victor(league, *others):
     return league
 
 
-async def _ask_reject(league, user_id):
-    """`/driver reject` of the driver *user_id*, as the league admin Admin (77) runs it: the
-    interaction. The queue is not run."""
+async def _ask_reject(league, user_id, *, by_account=False):
+    """`/driver reject` of the driver *user_id*, as the league admin Admin (77) runs it, the driver
+    picked in `user`, or, *by_account*, typed as `<@id>` in `account`: the interaction. The queue
+    is not run."""
     from leaguebot.core.cogs.driver_cog import DriverCog
     from tests.support.change_queue import tier_member
     from tests.support.season_league import ADMIN_ID
@@ -78,7 +75,10 @@ async def _ask_reject(league, user_id):
         user=tier_member("admin", member_id=ADMIN_ID, display_name="Admin"),
     )
     asked.guild = league.guild
-    await undecorate(DriverCog.reject)(DriverCog(league.bot), asked, league._member(user_id))
+    await undecorate(DriverCog.reject)(
+        DriverCog(league.bot), asked,
+        **({"account": f"<@{user_id}>"} if by_account else {"user": league._member(user_id)}),
+    )
     return asked
 
 
@@ -293,10 +293,6 @@ async def test_a_driver_rejection_its_withdrawal_audit_entry_and_line_are_one_sa
             _in_placements, _victor_turned_down, 106, _not_unassigned(), id="not-signed-up",
         ),
         pytest.param(
-            _in_placements, _victor_on_an_account_gone_from_the_server, 106, _PAST_ACCOUNT,
-            id="a-past-account-whose-current-one-left",
-        ),
-        pytest.param(
             _placing_mid_season, _signup_off, 101, _no_unconfirmed("Liam"),
             id="signup-off-mid-season-a-confirmed-driver",
         ),
@@ -306,8 +302,7 @@ async def test_a_driver_rejection_is_refused_at_the_ask(tmp_path, build, setup, 
     """The season is in Placements; Victor is Unassigned and approved, Conor (103) placed at
     Golf in Am. The league admin runs `/driver reject` where it cannot be done: the season
     still in Configuration or in Signups; the placements approved and the season Ongoing; of
-    Conor, a placed driver; of Victor with his signup back in review, or already Not Signed Up;
-    or of Victor's account 106 once his current account is another that has left the server.
+    Conor, a placed driver; or of Victor with his signup back in review, or already Not Signed Up.
     They are refused at once, in today's words, and the log channel takes the refusal as its one
     line. Nothing is asked of the queue, every driver's state and approvals stand, no audit entry
     is written and no role is touched. Takes the place of the mocked "refused outside the placing
@@ -377,10 +372,6 @@ async def test_a_failed_driver_rejection_changes_nothing(tmp_path):
             id="back-in-review",
         ),
         pytest.param(
-            _victor_on_an_account_gone_from_the_server, _PAST_ACCOUNT, _STANDING,
-            id="now-a-past-account-whose-current-one-left",
-        ),
-        pytest.param(
             _victor_placed, _not_unassigned(), ("ASSIGNED", 1, 1), id="placed-meanwhile",
         ),
     ],
@@ -390,9 +381,8 @@ async def test_a_driver_rejection_is_judged_again_as_it_starts(
 ):
     """The season is in Placements; Victor is Unassigned and approved. The league admin runs
     `/driver reject` of Victor and is acknowledged; before the queue runs it, the placements are
-    approved and the season is Ongoing, Victor's signup is put back in review, Victor's
-    current account becomes another that has left the server, or, the signup module being on,
-    Victor is placed at Golf in Am, unconfirmed, and Assigned. The queue runs. The rejection is
+    approved and the season is Ongoing, Victor's signup is put back in review, or, the signup
+    module being on, Victor is placed at Golf in Am, unconfirmed, and Assigned. The queue runs. The rejection is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
     them. Victor stands as the meanwhile left him, his signup still approved, no audit entry is
     written, the log channel holds the refusal alone, no role is touched, and the queue is not
@@ -412,6 +402,72 @@ async def test_a_driver_rejection_is_judged_again_as_it_starts(
     assert await log_lines(league) == [_reject_refusal(reply)]
     assert league.revoked == {} and league.granted == {}
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True, reason="#1110: `/driver reject` takes no `account`")
+async def test_a_driver_who_has_left_the_server_is_rejected(tmp_path):
+    """An approved driver who leaves can still be settled [COR-ACC-005, COR-PLC-007]. The season is
+    in Placements; Victor is Unassigned and approved, and has left the server. The league admin
+    runs `/driver reject` typing `<@106>` in `account`, and the queue runs it. Victor is Not Signed
+    Up, his signup kept and no longer approved; one `DRIVER_REJECT` audit entry is written; the log
+    channel holds the usual success line, naming him as his signup does; no role is taken and
+    nothing is reported of his role; the lane is not stopped; and the reply is the usual one, then
+    "They have left the server."."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import UNASSIGNED
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _with_victor(await _in_placements(tmp_path))
+    league.absent.add(UNASSIGNED)
+    asked = await _ask_reject(league, UNASSIGNED, by_account=True)
+    await run_queue(league.bot)
+
+    assert await _victor(league) == ("NOT_SIGNED_UP", 0, 1)
+    assert len(await _reject_audits(league)) == 1
+    assert _reject_lines(await log_lines(league)) == [_reject_line()]
+    assert league.revoked == {} and league.granted == {}
+    assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == f"{_turned_down()} They have left the server."
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1110: a rejection refuses a driver whose current account has left"
+)
+@pytest.mark.parametrize(
+    "left_before_the_ask, logged_account",
+    [
+        pytest.param(True, _GONE_ACCOUNT, id="before-the-ask"),
+        pytest.param(False, 106, id="while-it-waits"),
+    ],
+)
+async def test_a_driver_named_by_a_past_account_whose_current_one_left_is_rejected(
+    tmp_path, left_before_the_ask, logged_account,
+):
+    """Any account a driver has held names them, and a rejection is never refused because they have
+    left [COR-ACC-003, COR-PLC-007]. The season is in Placements; Victor is Unassigned and
+    approved. His current account becomes 9999, which is not on the server, 106 staying there as a
+    past one: before the league admin runs `/driver reject` picking 106 in `user`, or between the
+    command and its run. The queue runs it. Victor is Not Signed Up, his signup no longer approved;
+    the log channel holds the usual success line, giving the account he used when the command was
+    given; no role is taken from anyone; the lane is not stopped; and the reply is the usual one,
+    then "They have left the server."."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import UNASSIGNED
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _with_victor(await _in_placements(tmp_path))
+    if left_before_the_ask:
+        await _victor_on_an_account_gone_from_the_server(league)
+    asked = await _ask_reject(league, UNASSIGNED)
+    if not left_before_the_ask:
+        await _victor_on_an_account_gone_from_the_server(league)
+    await run_queue(league.bot)
+
+    assert await _victor(league) == ("NOT_SIGNED_UP", 0, 1)
+    assert _reject_lines(await log_lines(league)) == [_reject_line("Victor", logged_account)]
+    assert league.revoked == {} and league.granted == {}
+    assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == f"{_turned_down()} They have left the server."
 
 
 async def test_a_driver_rejection_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
@@ -585,6 +641,27 @@ async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(t
     assert _reject_lines(await log_lines(league)) == [_reject_line("Conor", CONOR)]
     assert league.revoked == {} and league.granted == {}
     assert last_said(asked) == _turned_down("Conor")
+
+
+@pytest.mark.xfail(strict=True, reason="#1110: `/driver reject` takes no `account`")
+async def test_with_signup_off_a_driver_who_has_left_the_server_is_rejected(tmp_path):
+    """The season is in Placements, the signup module off; Conor sits at Golf in Am and at Echo in
+    Pro, neither placement confirmed, and has left the server. The league admin runs `/driver
+    reject` typing `<@103>` in `account`, and the queue runs it. Both placements are removed, both
+    seats are freed and Conor is Not Signed Up; the lane is not stopped; and the reply is the usual
+    one, then "They have left the server." [COR-ACC-005, COR-PLC-007]."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import CONOR
+    from tests.support.settings_league import last_said
+
+    league = await _conor_twice_placed(_in_placements, tmp_path)
+    league.absent.add(CONOR)
+    asked = await _ask_reject(league, CONOR, by_account=True)
+    await run_queue(league.bot)
+
+    assert await _conor_state(league) == ([], [], "NOT_SIGNED_UP")
+    assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == f"{_turned_down('Conor')} They have left the server."
 
 
 async def test_with_signup_off_a_failed_rejection_keeps_every_placement(tmp_path):

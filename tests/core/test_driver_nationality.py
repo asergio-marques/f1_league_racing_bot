@@ -21,14 +21,16 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.change_queue import (
     Clock,
     change_rows,
+    http_error,
     league_bot,
     league_queue,
     member,
@@ -423,6 +425,16 @@ async def _signup_on(league) -> None:
     await set_module_flag(league.db_path, "signup", True)
 
 
+async def _racer_left(league) -> None:
+    """Racer leaves the server: Discord knows no such member."""
+    server = MagicMock(spec=discord.Guild)
+    server.get_member = MagicMock(return_value=None)
+    server.fetch_member = AsyncMock(
+        side_effect=http_error(discord.NotFound, status=404, text="Unknown Member")
+    )
+    league.bot.get_guild = MagicMock(return_value=server)
+
+
 async def _profile_deleted(league) -> None:
     """Racer's driver profile deleted."""
     await _write(league, "DELETE FROM driver_profiles")
@@ -437,15 +449,22 @@ async def _profile_deleted(league) -> None:
             _profile_deleted, "⛓ No driver profile found for **`Racer`**.", [],
             id="the profile deleted",
         ),
+        pytest.param(
+            _racer_left, "⛔ **`Racer`** has left the server.", [None], id="the driver gone",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#1110: a nationality of a driver who has left is not refused"
+            ),
+        ),
     ],
 )
 async def test_the_refusals_are_judged_again_as_the_change_starts(league, meanwhile, refusal, left):
     """Racer holds no nationality. Admin (77) runs `/driver nationality` for him with "British"
     and is acknowledged; before the queue runs the change, the signup module is switched on, the
-    image module's nationality switch is saved off, or Racer's driver profile is deleted. The
-    change judges again as it starts and is refused: Admin's reply becomes the refusal the command
+    image module's nationality switch is saved off, Racer's driver profile is deleted, or Racer
+    leaves the server [COR-PLC-007]. The change judges again as it starts and is refused: Admin's reply becomes the refusal the command
     gives at the ask, word for word (the signup module's, the switch's naming
-    `/images config nationality-toggle`, or "⛓ No driver profile found for **`Racer`**."); Racer
+    `/images config nationality-toggle`, "⛓ No driver profile found for **`Racer`**.", or "⛔
+    **`Racer`** has left the server."); Racer
     holds no nationality still (or no profile at all), no audit entry is written, the log channel
     takes that refusal as its only line, and the league's lane is not stopped."""
     interaction, racer = _asks(league)

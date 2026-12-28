@@ -811,32 +811,95 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await stopped_job(league.db_path) is None
 
 
-async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_without_roles(
-    tmp_path,
-):
-    """#724, "as a move does": a member Discord cannot find has no roles to give. The season is
-    ongoing; Liam holds a confirmed seat at Echo in Pro. The league admin runs `/driver
-    assign` of Liam to Golf in Am, and Liam leaves the server before the queue runs it. The
-    seat is saved: Liam sits at Echo in Pro and at Golf in Am, both confirmed, and the log
-    channel holds the success line ending "confirmed at once" alone. No role is given him or taken
-    from him, and nothing is reported of his roles: the reply is "✅ Assigned **`Liam`** to
-    **Golf GP** in **Am**, confirmed at once.", word for word. Am's lineup is posted once,
-    and the lane is not stopped."""
+@pytest.mark.xfail(strict=True, reason="#1110: an assignment of a driver who has left is not refused")
+async def test_a_driver_who_left_the_server_before_the_assignment_runs_is_given_no_seat(tmp_path):
+    """Nobody who has left the server is given a seat [COR-PLC-007, COR-QUE-014]. The season is
+    ongoing; Liam holds a confirmed seat at Echo in Pro. The league admin runs `/driver assign` of
+    Liam to Golf in Am and is acknowledged, and Liam leaves the server before the queue runs it.
+    The assignment is refused as it starts: the reply becomes "⛔ **`Liam`** has left the server.",
+    and the log channel holds that refusal alone. Liam sits at Echo in Pro alone, no audit entry is
+    written, no role is touched, Am's lineup is not posted, and the lane is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, LIAM
-    from tests.support.settings_league import last_said, log_lines
+    from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _ongoing(tmp_path)
     asked = await _ask_assign(league, LIAM)
     league.absent.add(LIAM)
     await run_queue(league.bot)
 
+    left = "⛔ **`Liam`** has left the server."
+    assert last_said(asked) == left
+    assert _assign_lines(await log_lines(league)) == [_assign_refusal(left)]
+    assert await _liam_seats(league) == [("Pro", "Echo", True)]
+    assert await audit_rows(league.db_path) == []
+    assert league.granted == {} and league.revoked == {}
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1110: an assignment's reply does not say that the driver has left"
+)
+async def test_a_driver_who_leaves_after_the_assignment_is_judged_is_seated_and_said_to_have_left(
+    tmp_path,
+):
+    """A driver who leaves once the assignment has been judged is seated all the same, and the
+    reply says that they have left [COR-PLC-038]. The season is ongoing; Liam holds a confirmed
+    seat at Echo in Pro. The league admin runs `/driver assign` of Liam to Golf in Am; the queue
+    judges it while Liam is on the server, and its save fails on the database, stopping the lane.
+    Liam leaves the server, and a league manager presses Retry on the stopped job. Liam sits at
+    Echo in Pro and at Golf in Am, both confirmed; no role is given him or taken from him, and
+    nothing is reported of his roles; Am's lineup is posted once; the log channel's success line is
+    the usual one; and the reply is the usual one, then "They have left the server."."""
+    from tests.support.change_queue import retry_job, run_queue, stopped_job
+    from tests.support.season_league import AM, DIVISIONS, LIAM
+    from tests.support.settings_league import fault_in, last_said, log_lines
+
+    league = await _ongoing(tmp_path)
+    asked = await _ask_assign(league, LIAM)
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+    league.absent.add(LIAM)
+    await retry_job(league.bot)
+
     assert await _liam_seats(league) == [("Pro", "Echo", True), ("Am", "Golf", True)]
-    assert _assign_lines(await log_lines(league)) == [_confirmed_line()]
+    assert _confirmed_line() in _assign_lines(await log_lines(league))
     assert LIAM not in league.granted and LIAM not in league.revoked
-    assert last_said(asked) == _confirmed_reply()
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
     assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == f"{_confirmed_reply()} They have left the server."
+
+
+async def test_a_member_reassigned_while_their_assignment_waits_is_not_refused_for_the_old_account(
+    tmp_path,
+):
+    """Only the current account leaving the server is the driver leaving it [COR-ACC-027]. The
+    season is in Placements, the signup module off, and Olivier (108) is a member holding no
+    profile. The league admin runs `/driver assign` of Olivier to Golf in Am. Before the queue runs
+    it, Olivier is given a profile and then a new current account, 5353, which is on the server,
+    and 108 leaves the server. The queue runs the assignment: Olivier's driver sits at Golf in Am,
+    and the reply is the usual one, saying nothing of leaving."""
+    from tests.support.change_queue import run_queue
+    from tests.support.season_league import NEWCOMER
+    from tests.support.settings_league import last_said
+
+    league = await _placing(tmp_path)
+    asked = await _ask_assign(league, NEWCOMER)
+    await league.write(
+        "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
+        "VALUES (48, ?, 'NOT_SIGNED_UP')", str(NEWCOMER),
+    )
+    await league.write("UPDATE driver_profiles SET discord_user_id = '5353' WHERE id = 48")
+    league.absent.add(NEWCOMER)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == "✅ Assigned **`Olivier`** to **Golf GP** in **Am**."
+    [seat] = await league.rows(
+        "SELECT ti.name AS team FROM team_seats ts "
+        "JOIN team_instances ti ON ti.id = ts.team_instance_id WHERE ts.driver_profile_id = 48"
+    )
+    assert seat["team"] == "Golf"
 
 
 async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_discarded_is_named(

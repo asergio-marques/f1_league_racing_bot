@@ -27,9 +27,10 @@ _CONFIRMED = (
 )
 
 
-async def _ask_unassign(league, user_id, division="Am"):
+async def _ask_unassign(league, user_id, division="Am", *, by_account=False):
     """`/driver unassign` of the driver *user_id* from *division*, as the league admin Admin (77)
-    runs it: the interaction. The queue is not run."""
+    runs it, the driver picked in `user`, or, *by_account*, typed as `<@id>` in `account`: the
+    interaction. The queue is not run."""
     from leaguebot.core.cogs.driver_cog import DriverCog
     from tests.support.change_queue import tier_member
     from tests.support.season_league import ADMIN_ID
@@ -42,7 +43,8 @@ async def _ask_unassign(league, user_id, division="Am"):
     )
     asked.guild = league.guild
     await undecorate(DriverCog.unassign)(
-        DriverCog(league.bot), asked, user=league._member(user_id), division=division
+        DriverCog(league.bot), asked, division=division,
+        **({"account": f"<@{user_id}>"} if by_account else {"user": league._member(user_id)}),
     )
     return asked
 
@@ -253,6 +255,53 @@ async def test_a_driver_unassignment_is_judged_again_as_it_starts(
     assert _unassign_lines(await log_lines(league)) == [_unassign_refusal(reply)]
     assert league.revoked == {} and league.granted == {}
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True, reason="#1110: `/driver unassign` takes no `account`")
+async def test_a_driver_who_has_left_the_server_is_unassigned(tmp_path):
+    """A manager can free the seat of a driver who has left [COR-ACC-005, COR-PLC-007]. The season
+    is in Placements, the signup module on; Conor sits at Golf in Am, unconfirmed, and has left the
+    server. The league admin runs `/driver unassign` typing `<@103>` in `account`, from Am, and
+    the queue runs it. Conor sits nowhere and is Unassigned; one `DRIVER_UNASSIGN` audit entry is
+    written; the log channel holds the usual success line, naming him as his signup does; and the
+    reply is the usual one, then "They have left the server."."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import CONOR
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _in_placements(tmp_path)
+    await league.switch("signup", True)
+    league.absent.add(CONOR)
+    asked = await _ask_unassign(league, CONOR, by_account=True)
+    await run_queue(league.bot)
+
+    assert await _conor(league) == ([], "UNASSIGNED")
+    assert len(await _unassign_audits(league)) == 1
+    assert _unassign_lines(await log_lines(league)) == [_unassign_line()]
+    assert last_said(asked) == (
+        "✅ Removed **`Conor`** from **Golf GP** in **Am**. They have left the server."
+    )
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_driver_whose_old_account_left_is_not_said_to_have_left(tmp_path):
+    """Only the current account leaving the server is the driver leaving it [COR-ACC-027]. The
+    season is in Placements; Conor (103) sits at Golf in Am. The league admin runs `/driver
+    unassign` of Conor from Am. Before the queue runs it, Conor's current account becomes 5353,
+    which is on the server, and 103 leaves the server. The queue runs the change: Conor sits
+    nowhere, and the reply is the usual one, saying nothing of leaving."""
+    from tests.support.change_queue import run_queue
+    from tests.support.season_league import CONOR
+    from tests.support.settings_league import last_said
+
+    league = await _in_placements(tmp_path)
+    asked = await _ask_unassign(league, CONOR)
+    await league.write("UPDATE driver_profiles SET discord_user_id = '5353' WHERE id = 43")
+    league.absent.add(CONOR)
+    await run_queue(league.bot)
+
+    assert await _conor(league) == ([], "NOT_SIGNED_UP")
+    assert last_said(asked) == "✅ Removed **`Conor`** from **Golf GP** in **Am**."
 
 
 async def _victor_unassigned(league):

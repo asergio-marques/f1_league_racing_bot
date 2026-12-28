@@ -767,29 +767,61 @@ async def test_a_driver_move_asked_again_while_it_waits_is_refused_as_a_repeat(t
     ]
 
 
-async def test_a_driver_who_left_the_server_before_the_move_runs_is_moved_without_roles(
-    tmp_path,
-):
-    """The move is the league's record; a member Discord cannot find has no roles to move. The
-    season is ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move` of Liam
-    into Golf in Am, and Liam leaves the server before the queue runs it. The move is saved:
-    Liam sits at Golf in Am, still confirmed, and the log channel holds today's success line
-    alone. No role is taken from him or given him, and nothing is reported of his roles: his
-    reply is today's, word for word. The lineups of Pro and of Am are each posted once, and the
-    lane is not stopped."""
+@pytest.mark.xfail(strict=True, reason="#1110: a move of a driver who has left is not refused")
+async def test_a_driver_who_left_the_server_before_the_move_runs_is_not_moved(tmp_path):
+    """Nobody who has left the server is given a seat [COR-PLC-007, COR-QUE-014]. The season is
+    ongoing; Liam sits at Echo in Pro. The league admin runs `/driver move` of Liam into Golf in Am
+    and is acknowledged, and Liam leaves the server before the queue runs it. The move is refused
+    as it starts: the reply becomes "⛔ **`Liam`** has left the server.", and the log channel holds
+    that refusal alone. Every driver sits where they sat, no audit entry is written, no role is
+    touched, no lineup is posted, and the lane is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.season_league import AM, DIVISIONS, LIAM, PRO
-    from tests.support.settings_league import last_said, log_lines
+    from tests.support.settings_league import audit_rows, last_said, log_lines
 
     league = await _ongoing(tmp_path)
     asked = await _ask_move(league, LIAM)
     league.absent.add(LIAM)
     await run_queue(league.bot)
 
+    left = "⛔ **`Liam`** has left the server."
+    assert last_said(asked) == left
+    assert _move_lines(await log_lines(league)) == [_refusal(left)]
+    assert await _seated(league) == _STANDING
+    assert await audit_rows(league.db_path) == []
+    assert league.revoked == {} and league.granted == {}
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True, reason="#1110: a move's reply does not say that the driver has left")
+async def test_a_driver_who_leaves_after_the_move_is_judged_is_moved_and_said_to_have_left(
+    tmp_path,
+):
+    """A driver who leaves once the move has been judged is moved all the same, and the reply says
+    that they have left [COR-PLC-038]. The season is ongoing; Liam sits at Echo in Pro. The league
+    admin runs `/driver move` of Liam into Golf in Am; the queue judges it while Liam is on the
+    server, and its save fails on the database, stopping the lane. Liam leaves the server, and a
+    league manager presses Retry on the stopped job. Liam sits at Golf in Am, still confirmed; no
+    role is taken from him or given him, and nothing is reported of his roles; the lineups of Pro
+    and of Am are each posted once; the log channel's success line is the usual one; and the reply
+    is the usual one, then "They have left the server."."""
+    from tests.support.change_queue import retry_job, run_queue, stopped_job
+    from tests.support.season_league import AM, DIVISIONS, LIAM, PRO
+    from tests.support.settings_league import fault_in, last_said, log_lines
+
+    league = await _ongoing(tmp_path)
+    asked = await _ask_move(league, LIAM)
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+    league.absent.add(LIAM)
+    await retry_job(league.bot)
+
     assert await _seated(league) == {**_STANDING, LIAM: ("Am", "Golf", True)}
-    assert _move_lines(await log_lines(league)) == [_move_line("Liam", LIAM)]
+    assert _move_line("Liam", LIAM) in _move_lines(await log_lines(league))
     assert LIAM not in league.revoked and LIAM not in league.granted
-    assert last_said(asked) == _moved("Liam")
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
     assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == f"{_moved('Liam')} They have left the server."
