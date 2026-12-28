@@ -40,7 +40,7 @@ inside an amendment's half-hour window to reach.
 
 **The stewarding module will have to face the verdicts too.** It is to announce and record verdicts
 of its own — reports, appeals and investigations alike
-(``docs/wip-specs/steward_module_specification.md``) — and disabling this module disables that one
+(``docs/specs/steward_module_specification.md``) — and disabling this module disables that one
 along with it (STW-MOD-009). What is taken down here is only what ``penalty_records`` and
 ``appeal_records`` hold, so a verdict stewarding records anywhere else would be left on display,
 exactly as every verdict was before #189. Whether its verdicts go with the season's results, and
