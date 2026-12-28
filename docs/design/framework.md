@@ -94,8 +94,8 @@ declared beside it.
 `ModuleService` (`framework/services/switches/module_service.py`) is a keyed hook: each module's
 wiring signs up the reader of its own switch (`register_switch`), under its switch key, and the
 service asks it by the key alone (`is_enabled`, or `is_enabled_on` on a connection the caller
-holds). It reads no module's table or column and names no module [ARC-MOD-011]. A key nobody signed up is a fault in the bot's
-assembly, `SwitchNotSignedUp`, never read as off
+holds). It reads no module's table or column and names no module [ARC-MOD-011]. A key nobody signed
+up is a fault in the bot's assembly, `SwitchNotSignedUp`, never read as off
 (`test_a_switch_no_module_signed_up_for_is_an_error_not_off`). Who asks for which switch, and by
 what name, is `architecture.md`'s [ARC-MOD-010].
 
@@ -278,8 +278,8 @@ the bot still, nothing is to be expected before a restart.
   is not posted twice (the core specification [COR-SAV-022]).
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
-(`core.md`, "Staging stands the bot still, in one function"). The service and the
-refusal are pinned in `test_standstill.py`, and the constraints a later reader might tune away here:
+(`core.md`, "Staging stands the bot still, in one function"). The service and the refusal are pinned
+in `test_standstill.py`, and the constraints a later reader might tune away here:
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
