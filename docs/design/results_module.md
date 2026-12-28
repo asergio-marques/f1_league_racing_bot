@@ -211,12 +211,8 @@ code to it.
 | | `results_purge_service` | a deleted season's copy |
 | `season_amendment_state`, `season_modification_entries`, `season_modification_fl` | `amendment_mode_service` | amendment mode switched on and off, and the working copy staged, changed and reverted |
 | | `results_purge_service` | a deleted season's rows |
-| `division_results_config` | `division_channels` | each channel, by an upsert naming its one column |
-| | `results_post_service` (`set_reserves_in_standings_on`) | whether the standings show reserves |
-| | `results_purge_service` | a deleted division's row |
-| `results_module_config` | `module_switch_settings` | the switch raised, naming only it |
-| | `results_off_change` | the switch lowered, naming only it |
-| | `standings_settings` | the league's standings setting |
+| `division_results_config` | `results_settings_store` | each division's three channels and whether its standings show reserves, each naming its one column, and a deleted division's row |
+| `results_module_config` | `results_settings_store` | the switch raised and lowered, and the league's standings setting, each naming only its own column |
 
 ### Results' own columns on core's tables
 

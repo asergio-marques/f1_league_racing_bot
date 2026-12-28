@@ -75,6 +75,7 @@ from leaguebot.core.services.settings.channel_registry_service import (
     unpostable_channel_fault,
 )
 from leaguebot.core.services.drivers.team_service import team_names_for_instances
+from leaguebot.results.stores import results_settings_store
 from leaguebot.results.utils import results_formatter
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
@@ -1887,15 +1888,7 @@ async def set_reserves_in_standings_on(
     current = await reserves_in_standings_on(db, division_id)
     if current == shown:
         return Saved(changed=False, result={"shown": shown})
-    await db.execute(
-        """
-        INSERT INTO division_results_config (division_id, reserves_in_standings)
-        VALUES (?, ?)
-        ON CONFLICT (division_id) DO UPDATE
-            SET reserves_in_standings = excluded.reserves_in_standings
-        """,
-        (division_id, 1 if shown else 0),
-    )
+    await results_settings_store.set_reserves_shown(db, division_id, shown)
     return Saved(
         changed=True,
         audits=(

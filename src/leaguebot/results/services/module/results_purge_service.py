@@ -68,6 +68,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.results.stores import results_settings_store
 
 log = logging.getLogger(__name__)
 
@@ -504,10 +505,7 @@ async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]
         f"DELETE FROM classification_posts WHERE division_id IN ({marks})",  # noqa: S608
         division_ids,
     )
-    await db.execute(
-        f"DELETE FROM division_results_config WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
+    await results_settings_store.delete_divisions(db, division_ids)
 
 
 async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
