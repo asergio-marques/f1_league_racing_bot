@@ -466,12 +466,20 @@ async def _end_amendment(league: SeasonLeague) -> None:
     await league.write("DELETE FROM round_amend_channels")
 
 
-async def test_a_normal_round_is_saved_session_by_session(tmp_path, monkeypatch):
+@pytest.mark.parametrize("qualifying", [
+    pytest.param(QUALI_PASTE, id="best laps apart"),
+    pytest.param(
+        "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.000, +0.000",
+        id="best lap shared",
+    ),
+])
+async def test_a_normal_round_is_saved_session_by_session(tmp_path, monkeypatch, qualifying):
     """The admin pastes round 3's qualifying, then its race. Each is saved when its turn comes,
-    scored by "Standard" and submitted by the admin."""
+    scored by "Standard" and submitted by the admin. So is a qualifying whose best lap Liam and
+    Marco share: only a race's shared fastest lap needs an `FL:` line [RES-PAS-056]."""
     league = await _paste_league(tmp_path, monkeypatch)
 
-    await _paste(league, QUALI_PASTE, RACE_PASTE)
+    await _paste(league, qualifying, RACE_PASTE)
 
     assert await _entered(league) == [
         ("FEATURE_QUALIFYING", "ACTIVE", CONFIG, ADMIN_ID),
