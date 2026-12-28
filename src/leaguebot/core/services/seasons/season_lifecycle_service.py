@@ -34,7 +34,6 @@ from leaguebot.core.models.season import (
     ONGOING_STAGES,
     InvalidStageTransition,
     SeasonStage,
-    status_of_stage,
 )
 from leaguebot.framework.services.queue.audit_service import record_system_change_on
 from leaguebot.framework.services.queue.change_types import (

@@ -11,7 +11,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, inserted_id, sole_row
+from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.core.models.cancellation import SCOPE_ROUND, CancellationNotices
 from leaguebot.core.models.division import Division, DivisionStatus
 from leaguebot.framework.models.refusal import Refused
@@ -33,10 +33,9 @@ from leaguebot.core.models.season import (
     SeasonStage,
     SeasonStatus,
     stages_leading_to,
-    status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
-from leaguebot.core.stores import division_store, round_store, season_store
+from leaguebot.core.stores import division_store, round_store, season_store, team_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -468,7 +467,7 @@ class SeasonService:
             if team_instance_ids:
                 tiph = ",".join("?" * len(team_instance_ids))
                 await db.execute(f"DELETE FROM team_seats WHERE team_instance_id IN ({tiph})", team_instance_ids)
-            await db.execute(f"DELETE FROM team_instances WHERE division_id IN ({ph})", division_ids)
+            await team_store.delete_divisions(db, division_ids)
             await round_store.delete_divisions(db, division_ids)
 
         await season_store.delete_season_questions(db, season_id)
@@ -632,7 +631,7 @@ class SeasonService:
             "(SELECT id FROM team_instances WHERE division_id = ?)",
             (division_id,),
         )
-        await db.execute("DELETE FROM team_instances WHERE division_id = ?", (division_id,))
+        await team_store.delete_divisions(db, [division_id])
         # driver_season_assignments.division_id has no cascade
         await db.execute(
             "DELETE FROM driver_season_assignments WHERE division_id = ?", (division_id,)

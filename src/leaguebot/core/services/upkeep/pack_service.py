@@ -75,7 +75,7 @@ from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
-from leaguebot.core.stores import division_store, league_store, season_store
+from leaguebot.core.stores import division_store, league_store, season_store, team_store
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 
@@ -277,7 +277,7 @@ async def pack(
 
             cleared = await _cleared_configuration(db, handed_back.get(CLEARED_SIGNUP_CHANNEL_ID))
 
-            team_roles = (await db.execute("DELETE FROM team_role_configs")).rowcount
+            team_roles = await team_store.clear_roles(db)
             queued = await clear_pending_on(db)
             await clear_open_confirmations_on(db)
             await season_store.clear_questions(db)

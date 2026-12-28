@@ -18,7 +18,7 @@ from leaguebot.core.models.team import (
 )
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.input_validator import NAME, parse_role_mention, parse_user_mention
-from leaguebot.core.stores import round_store
+from leaguebot.core.stores import round_store, team_store
 
 log = logging.getLogger(__name__)
 
@@ -522,13 +522,11 @@ class TeamService:
         Raises Refused on a duplicate or the Reserve name (`judge_add_on`).
         """
         await self.judge_add_on(db, name, full_name=full_name)
-        cursor = await db.execute(
-            "INSERT INTO default_teams (name, full_name, max_seats, is_reserve) "
-            "VALUES (?, ?, ?, 0)",
-            (name, full_name, max_seats),
+        team_id = await team_store.insert_default_team(
+            db, name=name, full_name=full_name, max_seats=max_seats
         )
         return DefaultTeam(
-            id=inserted_id(cursor), name=name, full_name=full_name, max_seats=max_seats,
+            id=team_id, name=name, full_name=full_name, max_seats=max_seats,
             is_reserve=False,
         )
 
@@ -613,9 +611,8 @@ class TeamService:
         team_id, new_shorthand, new_full_name = await self.judge_modify_on(
             db, current_name, shorthand=shorthand, full_name=full_name
         )
-        await db.execute(
-            "UPDATE default_teams SET name = ?, full_name = ? WHERE id = ?",
-            (new_shorthand, new_full_name, team_id),
+        await team_store.rename_default_team(
+            db, team_id, name=new_shorthand, full_name=new_full_name
         )
         return {"name": new_shorthand, "full_name": new_full_name}
 
@@ -641,7 +638,7 @@ class TeamService:
         """Remove a default team on *db*, a connection the caller holds: commits nothing and
         writes no audit entry. Raises Refused if protected or not found."""
         team_id = await self.judge_remove_on(db, name)
-        await db.execute("DELETE FROM default_teams WHERE id = ?", (team_id,))
+        await team_store.delete_default_team(db, team_id)
 
     # ------------------------------------------------------------------
     # Division seeding
@@ -662,16 +659,7 @@ class TeamService:
         db: aiosqlite.Connection, division_id: int, defaults: list[DefaultTeam]
     ) -> None:
         for team in defaults:
-            cursor = await db.execute(
-                "INSERT INTO team_instances "
-                "(division_id, name, full_name, max_seats, is_reserve) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (
-                    division_id, team.name, team.full_name, team.max_seats,
-                    int(team.is_reserve),
-                ),
-            )
-            instance_id = cursor.lastrowid
+            instance_id = await team_store.insert_instance(db, division_id, team)
             if not team.is_reserve:
                 for seat_num in range(1, team.max_seats + 1):
                     await db.execute(

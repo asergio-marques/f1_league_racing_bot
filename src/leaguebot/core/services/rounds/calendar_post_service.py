@@ -23,7 +23,6 @@ one the next replacement deletes.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path

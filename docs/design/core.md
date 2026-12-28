@@ -108,11 +108,9 @@ code to it.
 | `rounds` | `round_store` | a round added, copied with its division, amended and renumbered; its status, and whether it was held; `lineup_recorded_for`, in the save that records the lineup; a round deleted, on its own or with its division or season |
 | `sessions` | `round_store` | a round's sessions made from its format, and deleted with it |
 | `tracks` | nobody | seeded by the baseline |
-| `default_teams` | `team_service.TeamService` | a team added to the list, changed and removed |
-| `team_role_configs` | `team_role_service.TeamRoleService` | a team's role set, re-keyed to its new name and removed |
-| | `pack_service` | every row deleted by a pack |
-| `team_instances` | `team_service.TeamService` | a division's copy of each team |
-| | `season_service.SeasonService` | deleted with the division or season |
+| `default_teams` | `team_store` | a team added to the list, changed and removed |
+| `team_role_configs` | `team_store` | a team's role set, re-keyed to its new name and removed; every row deleted by a pack |
+| `team_instances` | `team_store` | a division's copy of each team, deleted with the division or season |
 | `team_seats` | `team_service.TeamService` | the seats of a division's copy of a team |
 | | `placement_service.PlacementService` | who holds a seat, and a Reserve seat opened |
 | | `driver_service` (`_merge`) | a merged driver's seats handed to the one kept |
