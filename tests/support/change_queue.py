@@ -32,8 +32,8 @@ directly, with no queue, wraps the call in `in_a_job()`, which runs it as a job 
 
 A queue `restart_queue` starts has a worker running in the background, and is stopped before the
 test ends: `tests/conftest.py` calls `stop_started_queues` once the test has run, while its event
-loop is still open. It lets the background work the test left part way finish, and waits there for
-any database thread a stopped worker left running.
+loop is still open. It runs the background work the test left part way until that has let go of its
+connections, and waits there for any database thread a stopped worker left running.
 """
 from __future__ import annotations
 
@@ -172,13 +172,13 @@ async def run_queue(bot: Any, *, steps: int | None = None) -> None:
         await bot.change_queue.run_until_idle(steps=steps)
 
 
-#: How long `stop_started_queues` takes at most, in all, to let a test's background work finish and
-#: aiosqlite's threads end.
+#: How long `stop_started_queues` waits, in all, for a test's background work to let go of its
+#: connections and for aiosqlite's threads to finish.
 #:
-#: A test that pays the whole of it has left a connection open that nothing will close: a task it
-#: abandoned still holding one, as a hung autocomplete did until its test let the hang go and waited
-#: for it. Work the bot started in the background is no such task, being run to its end first
-#: (`_finish_background_work`). Isolated stalls of several seconds on the Windows runner are not
+#: A test that pays the whole of it has, on any but a very slow host, left a connection open that
+#: nothing will close: a task it abandoned still holding one, as a hung autocomplete did until its
+#: test let the hang go and waited for it. Work the bot started in the background seldom costs it,
+#: being run until it lets go of its connections (`_finish_background_work`). Isolated stalls of several seconds on the Windows runner are not
 #: this wait: they did not recur from run to run, and are the garbage collector's and the runner's
 #: own.
 THREAD_GRACE_SECONDS = 5.0
@@ -209,9 +209,9 @@ async def restart_queue(bot: Any) -> Any:
 
 
 def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) -> int:
-    """Stop every queue `restart_queue` started, on the loop it runs on, and forget them; then let
-    the test's background work finish, and wait for aiosqlite's threads to end. Returns how many
-    had not ended when the wait ran out, for `tests/conftest.py` to name the test by.
+    """Stop every queue `restart_queue` started, on the loop it runs on, and forget them; then run
+    the test's background work until it lets go of its connections, and wait for aiosqlite's threads
+    to finish. Returns how many had not when the wait ran out, for `tests/conftest.py` to warn of.
 
     Called by `tests/conftest.py` after the test's call and before its teardown, while the test's
     event loop is open and idle. A worker left running is cancelled only as the loop closes, part
@@ -223,9 +223,10 @@ def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) ->
     connection: aiosqlite's thread finishes the opening after the cancel, and answers the loop
     when it does. The same holds for a queue the test started and stopped itself. So each
     aiosqlite thread still alive is waited for, up to `THREAD_GRACE_SECONDS` in all, before the
-    loop is left to close; none is alive where nothing was cut off. Background work a test left
-    part way is no such thread: it goes no further while the loop is idle, so it is run to its end
-    first, within the same limit (`_finish_background_work`). A thread in *started_before*,
+    loop is left to close; none is alive where nothing was cut off. A connection held by
+    background work the test left part way is another matter: the work goes no further while the
+    loop is idle, so it is run first until it lets go, within the same limit
+    (`_finish_background_work`). A thread in *started_before*,
     alive before the test's call began (a connection a fixture holds until its teardown), is not
     waited for: it would never finish in time, and every test holding one would pay the whole
     grace period.

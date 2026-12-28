@@ -333,7 +333,8 @@ def pytest_collection_modifyitems(config, items):
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_call(item):
     """Stop every change queue the test started through `restart_queue`, once the test has run,
-    and wait for the database threads a stopped worker left running.
+    run the background work it left holding a connection until that lets go, and wait for the
+    database threads a stopped worker left running.
 
     Here rather than in a fixture because the stop must run on the test's own event loop: after
     the test's call, while the loop is open and idle, and before the teardown that closes it,
@@ -350,9 +351,9 @@ def pytest_runtest_call(item):
     would otherwise wait on each of their threads (`stop_started_queues`); and where the test
     started no queue, closed all the same.
 
-    A test that leaves a connection open runs that wait out, all five seconds of it, and still
-    passes, so that 61 tests had come to do it unseen (#1159). Each is named by a warning, which the
-    run's summary lists. A warning and not a failure, so that a slow host fails no test for it.
+    A test that still leaves a connection open runs that wait out, all five seconds of it, and
+    passes all the same, so it is named by a warning, which the run's summary lists: 61 tests had
+    come to do it unseen (#1159). A warning and not a failure, so that a slow host fails no test.
 
     A test whose call went through is then failed where a member's reply was left empty
     (`no_member_reply_left_empty`); one whose call failed already is reported for that failure
