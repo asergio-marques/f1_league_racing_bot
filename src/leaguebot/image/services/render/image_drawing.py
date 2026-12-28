@@ -775,9 +775,9 @@ class ImageDrawing:
 
         None, and no line, where the league draws no verdict (`aspect_wanted`: the module, the
         `verdicts` aspect and a valid template). Otherwise what the verdict says is resolved
-        (*guild* being where a steward's mention is resolved against), drawn, and its render's
-        notices and the fault of a picture that was due and not drawn handed back as lines headed
-        by the toggle's name, for the job that posts the verdict to write [ARC-ERR-011].
+        (*guild* being what a mention in the verdict's texts is resolved against), drawn, and its
+        render's notices and the fault of a picture that was due and not drawn handed back as lines
+        headed by the toggle's name, for the job that posts the verdict to write [ARC-ERR-011].
 
         A fault in resolving or in the resolution of the directories is raised, for the post to
         name as the reason the text stands; a switch nobody signed up for (`SwitchNotSignedUp`) is
