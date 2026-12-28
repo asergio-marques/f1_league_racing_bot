@@ -21,7 +21,9 @@ from lint.source import (
     call_name,
     functions_among,
     kind_of,
+    module_names,
     module_of,
+    names_among,
     walk,
 )
 
@@ -342,3 +344,15 @@ def every_attribute_set_on_the_bot_by_name_is_declared() -> list[str]:
         if attribute not in declared and attribute not in SET_BY_NAME_ALLOWED:
             found.append(f"{path} :: {function} sets `{ast.unparse(name)}` on the bot, which LeagueBot does not declare")
     return found + outlived("SET_BY_NAME_ALLOWED", SET_BY_NAME_ALLOWED, used - {None})
+
+
+# ── The framework's module service names no module ──────────────────────────────────────────────
+
+MODULE_SERVICE = "framework/services/switches/module_service.py"
+
+
+@check("module-service-names-no-module", "ARC-MOD-011")
+def the_module_service_names_no_module() -> list[str]:
+    """Each module signs up the reader of its own switch under a key of its own, so the framework's module
+    service names none: no name in its code and no string in it, a docstring aside, holds a module's name."""
+    return names_among(MODULE_SERVICE, module_names())

@@ -8,6 +8,7 @@ and never changes one.
 from __future__ import annotations
 
 import ast
+import re
 from functools import cache
 from pathlib import Path
 
@@ -137,3 +138,32 @@ def docstrings_among(nodes) -> set[int]:
     """The ids of the docstrings among *nodes*, each ``(file, function, node)``: those of every
     file whose module node is among them (`docstrings_of`)."""
     return {id_ for _path, _function, node in nodes if isinstance(node, ast.Module) for id_ in docstrings_of(node)}
+
+
+def module_names() -> frozenset[str]:
+    """Every module's name, core and the layers below it aside, as its folder has it; and each in the
+    singular or the plural besides, as `images` is the image module's switch key."""
+    folders = {path.name for path in PACKAGE.iterdir() if (path / "__init__.py").is_file()}
+    names = folders - {"core", "framework", "utils"}
+    return frozenset(names | {f"{name}s" for name in names} | {name.removesuffix("s") for name in names})
+
+
+def names_among(path: str, words: frozenset[str]) -> list[str]:
+    """A line for each of *words* that the code of the package file *path* names: as a word of an identifier,
+    its parts split at each underscore and capital, or of a string. A docstring and a comment are prose and
+    are not read."""
+    tree = dict(all_sources())[path]
+    docstrings = docstrings_of(tree)
+    found = []
+    for node in walk(tree):
+        texts = [
+            value for _field, value in ast.iter_fields(node)
+            if isinstance(value, str) and id(node) not in docstrings
+        ]
+        for text in texts:
+            parts = {part.lower() for part in re.findall(r"[A-Z]?[a-z]+|[A-Z]+", text)}
+            found += [
+                f"{path}:{getattr(node, 'lineno', '?')}: `{text.strip()[:60]}` names `{word}`"
+                for word in sorted(parts & words)
+            ]
+    return sorted(set(found))
