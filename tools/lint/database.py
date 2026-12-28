@@ -671,8 +671,9 @@ def _writes() -> set[tuple[str, str, str]]:
 def each_table_is_written_by_the_store_its_design_file_names() -> list[str]:
     """A table is written by one store at most, which the owner's design file names for it under "Who writes
     each table"; a module's own column on a core table is named so in that module's file. A write from
-    anywhere else is a breach, and so are a file named that is no store, several named for one table, a store
-    named that no longer writes the table, and a table the section leaves out."""
+    anywhere else is a breach, and so are a write in a class of a store, which is a file of plain functions, a
+    file named that is no store, several named for one table, a store named that no longer writes the table, and
+    a table the section leaves out."""
     named, found = {}, []
     for owner in DESIGN_FILES:
         named[owner], faults = writers_named(owner)
@@ -690,6 +691,14 @@ def each_table_is_written_by_the_store_its_design_file_names() -> list[str]:
                 f"{path} :: {function} writes `{what}`; docs/design/{DESIGN_FILES.get(owner, '?')} does not name "
                 f"`{path}` for it"
             )
+    classes = {
+        (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
+    }
+    found += [
+        f"{path} :: {function} writes `{what}` from a class; a store is a file of plain functions"
+        for what, path, function in sorted(_writes())
+        if kind_of(path) == "stores" and (path, function.split(".")[0]) in classes
+    ]
     writing = {(what, path) for what, path, _function in _writes()}
     return found + [
         f"docs/design/{DESIGN_FILES[owner]} names `{path}` for `{what}`, which it does not write"
