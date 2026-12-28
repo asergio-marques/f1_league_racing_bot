@@ -110,6 +110,10 @@ def test_a_deadline_falling_exactly_now_counts_as_passed():
                  (DEADLINE_PASSED,), (), id="deadline-passed"),
     pytest.param(144, DEFAULT_ATTENDANCE, dict(called=True, notified=True, moved=True),
                  (), (), id="call-ahead-again-after-the-last-notice"),
+    pytest.param(24, DEFAULT_ATTENDANCE, dict(called=False, notified=False, moved=True),
+                 (LAST_NOTICE_PASSED,), (), id="last-notice-falling-exactly-now"),
+    pytest.param(120, DEFAULT_ATTENDANCE, dict(called=False, notified=False, moved=True),
+                 (), (POSTED_AT_ONCE,), id="call-falling-exactly-now"),
     pytest.param(3, NO_LAST_NOTICE, dict(called=False, notified=False, moved=True),
                  (), (POSTED_AT_ONCE,), id="no-last-notice-at-all"),
     pytest.param(3, NO_LAST_NOTICE, dict(called=True, notified=True, moved=True),
@@ -130,6 +134,8 @@ def test_a_round_inside_its_call_window_is_offered_or_refused_by_its_last_notice
     - the last notice already posted: refused while the call's moment is past, that refusal alone
       even where the last notice's moment has passed too; six days out, the call ahead again,
       allowed with no warning;
+    - 24 hours out, the last notice falling exactly now, and five days out, the call falling
+      exactly now: each counts as passed, so refused, and warned the call is posted at once;
     - an hour out, the deadline passed: the deadline refusal alone, as today;
     - no last notice at all: three hours out is allowed, warned the call is posted at once, or
       posted again where one stands, even with a last notice posted before it was set to none;
