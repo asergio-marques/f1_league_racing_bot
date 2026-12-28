@@ -18,22 +18,23 @@ Three sets of documents carry this project's knowledge and all of them go stale 
 
 Update them by *what changed*, not by the fact that something did. A refactor or a
 test-only change needs none of them. A changed rule, a new command, or **a decision the user
-made in conversation** needs the wip-spec, and the owning module's how-to guide too when a league can
-see it. `README.md` introduces the project and holds no behaviour: it changes only with what the bot
-needs, how it is installed or upgraded, its modules, its Discord permissions or where the documents are.
+made in conversation** needs the specification, and the owning module's how-to guide too when a league
+can see it. `README.md` introduces the project and holds no behaviour: it changes only with what the
+bot needs, how it is installed or upgraded, its modules, its Discord permissions or where the
+documents are.
 
 Decisions made in chat are the ones that go missing. When the user answers a question, that
 answer is a project rule from that moment, and the chat log is not where it lives. One about work
 that is not being built yet goes into that work's issue, marked "decided" with the date, and into the
-wip-spec with the work; where there is no such issue, draft one for the user's yes.
+specification with the work; where there is no such issue, draft one for the user's yes.
 
-**But only *functional* decisions reach a wip-spec** (decided 2026-08-27). An engineering
+**But only *functional* decisions reach a specification** (decided 2026-08-27). An engineering
 decision — a journal mode, a timeout, how connections are handled, where a file lives — is
 not functional specification however deliberately it was taken, and **must not** become a new
-wip-spec to house it. Its home is the docstring of the module or function it governs, next to
+specification to house it. Its home is the docstring of the module or function it governs, next to
 the code it constrains, where it cannot drift; pin the trade-off with a named test where the
 decision is one a later reader might otherwise tune away. If a decision seems to have no
-documentation home, that is the answer — not a reason to invent a spec. A wip-spec is owed
+documentation home, that is the answer — not a reason to invent a spec. A specification is owed
 only where a league would experience the change.
 
 The `close-out` skill holds the detail: house style for each document, where a rule belongs,
@@ -47,7 +48,7 @@ and the checks to run — including the `pytest tests/ -q` run. Read it rather t
 | `README.md` | **Source, and an introduction only** (decided 2026-12-26, #1098). What the bot does, what it needs, installing, starting and upgrading it, its Discord permissions, and where to read on. No command reference and no behaviour: a guide holds those. |
 | `docs/specs/core_specification.md` | **Source, and the home of everything no module owns** (decided 2026-09-08). Leagues, seasons, divisions, tiers, rounds, sessions, tracks, teams, seats, drivers, the channels and the log, which modules exist, what survives a restart, and test mode. It absorbed `other_changes.md`, `module_list.md` and the signup spec's Driver Profile, Teams, Changes to Seasons and initialisation sections, all four of which are now deleted or trimmed — do not recreate a grab-bag document beside it. A rule belongs here unless a single module owns it: **core owns the driver, signup owns the signing up**, and core names the modules while each module's own spec keeps its enable, disable and dependency rules. |
 | `docs/how-to/` | **The source for what a league is told** (decided 2026-08-18, completed by #1098). Task-ordered guides for a league manager. Each ends with a "Commands" table, one row a command with its options and who may run it, which `test_guide_command_tables.py` holds to the bot. **A module's guide covers that module only:** core setup is named as a prerequisite and linked, never explained, and findings about core behaviour belong in the core guide, not in it. The rules for drawing a template are in `resources/defaults/templates/README.md`, and those for artwork in `resources/README.md`. |
-| `docs/design/` | **Why the code is shaped as it is** (decided 2026-09-20). `architecture.md` holds what binds every module (decided 2026-09-25, #282), `framework.md` the machinery every part runs on, and one file per module holds the rest, pointing to it rather than repeating it: its structure, the alternatives rejected and the trade-offs taken. **Source for intent, never for detail** — where it and the code disagree about what the code *does*, the code wins and the document is corrected. It restates no functional rule, citing the specification's rule by its number instead. **It documents the design, not its history** (decided 2026-09-25): each decision, and the alternatives it rejected, is written in the section it governs, never gathered in a list at the head; it cites other documentation (the wip-specs, the constitution, CLAUDE.md, other design files, docstrings) and never an issue or a commit; it keeps no register of where the code falls short, which the architecture checks and the tracker hold; and it records no provenance, neither who took a decision nor when nor how, only the decision and its reasons. A decision constraining one function still belongs in that function's docstring, pinned by a named test: the design file holds the shape, the docstring the local constraint. Written before a module is built and corrected at close-out. |
+| `docs/design/` | **Why the code is shaped as it is** (decided 2026-09-20). `architecture.md` holds what binds every module (decided 2026-09-25, #282), `framework.md` the machinery every part runs on, and one file per module holds the rest, pointing to it rather than repeating it: its structure, the alternatives rejected and the trade-offs taken. **Source for intent, never for detail** — where it and the code disagree about what the code *does*, the code wins and the document is corrected. It restates no functional rule, citing the specification's rule by its number instead. **It documents the design, not its history** (decided 2026-09-25): each decision, and the alternatives it rejected, is written in the section it governs, never gathered in a list at the head; it cites other documentation (the specifications, the constitution, CLAUDE.md, other design files, docstrings) and never an issue or a commit; it keeps no register of where the code falls short, which the architecture checks and the tracker hold; and it records no provenance, neither who took a decision nor when nor how, only the decision and its reasons. A decision constraining one function still belongs in that function's docstring, pinned by a named test: the design file holds the shape, the docstring the local constraint. Written before a module is built and corrected at close-out. |
 | `docs/how-to/test-mode.md` | **Derived, hand-written.** For maintainers, not leagues — how test mode *is used*, as a walkthrough. Technical register, not strictly a `how-to/` guide, but placed in the same directory for ease. The **rules** test mode holds to live in the core specification's `## Test mode` section (decided 2026-09-08); this guide stays the walkthrough and its overlap with that section is intended. |
 | `tests/e2e/` | **Derived, hand-written.** Manual end-to-end specs for maintainers, run by hand against a test server in test mode: `00-base.md` builds an approved season from no database and saves it as a locked backup, and every other spec restores it. Markdown only and **not part of the pytest suite**. Each step quotes its command and the reply or post it expects word for word from `src/`, so a failure is reported by step number. It covers the bot's own behaviour, never a Discord fault. A change to a command, a reply or a post a spec quotes corrects that step in the same change (the `close-out` skill's checks). Never read as a rule: where it and `src/` disagree, `src/` wins and the spec is corrected. |
 | GitHub issues | **The register of defects** (decided 2026-09-09). Records what is wrong, never what shall be done — do not read an issue as a rule, save for what it marks as decided by the owner, and do not fix one without being asked. Raise one when reading the code turns up a defect out of scope for the task in hand. It replaced a `known_issues.md` kept beside the specifications, whose sixty-six entries were migrated and the document deleted; do not recreate it. `CONTRIBUTING.md` holds the priority levels and what a good issue carries. |
@@ -119,7 +120,7 @@ decides a rule.
 - **Every issue is built through the `work-issue` workflow** (decided 2026-09-26, #461): through
   the `fix-issue` skill, `fix-issues` for a batch, or `design-review` for a design pass. Which issues can
   be worked side by side, in a batch or in parallel `fix-issue` sessions, is chosen by `pick-issues`. It checks
-  the plan against `docs/design/architecture.md`, the design files and the wip-specs before the
+  the plan against `docs/design/architecture.md`, the design files and the specifications before the
   user sees it, writes the failing tests first, then builds, reviews and tests in rounds until
   they pass, and stops for the user at the plan, the tests and the result. Nothing is built by
   hand around it, unless the user chooses the light path at Gate 1 for a mechanical change or one

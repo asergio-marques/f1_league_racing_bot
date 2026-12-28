@@ -13,7 +13,7 @@ documents carry the project's knowledge, and all of them go stale silently:
 |---|---|---|
 | `docs/specs/*.md` | **The source of truth for rules.** What the bot shall do. | The author, and every future session |
 | `docs/how-to/*.md` | **What a league is told:** behaviour, commands, and the order to do a job in. One guide per module, plus the core bot, each ending with a table of its commands. | League admins and managers |
-| `docs/design/*.md` | **Why the code is shaped as it is.** One file per module, and `framework.md` for the machinery under `framework/`: the structure, what was rejected, and the trade-offs. Source for intent, never for detail — where it and the code disagree about what the code *does*, the code wins and the file is corrected. It restates no functional rule, citing the wip-spec instead. | Whoever changes that module next |
+| `docs/design/*.md` | **Why the code is shaped as it is.** One file per module, and `framework.md` for the machinery under `framework/`: the structure, what was rejected, and the trade-offs. Source for intent, never for detail — where it and the code disagree about what the code *does*, the code wins and the file is corrected. It restates no functional rule, citing the specification instead. | Whoever changes that module next |
 
 `README.md` is an introduction to the project, not one of these: "Updating the README", below, says when it
 changes.
@@ -22,7 +22,7 @@ changes.
 
 Update by **what changed**, not by the fact that something did.
 
-| What you changed | wip-spec | how-to |
+| What you changed | specification | how-to |
 |---|---|---|
 | A new or altered rule the bot must follow | ✅ | if a league can see it |
 | A decision the user made in conversation | ✅ **always**, save for work not being built yet (below) | if a league can see it |
@@ -41,16 +41,16 @@ change that altered a rule.
 
 This is the highest-value part of the rule. When the user answers a question — a poll, a
 clarification, a "no, do it this way" — that answer is now a project rule, and the only
-record of it is a chat log nobody will read again. Write it into the wip-spec in the same
+record of it is a chat log nobody will read again. Write it into the specification in the same
 session, in the document's own voice. The one exception is a decision about work not being built yet:
-it goes into that work's issue, marked "decided" with the date, and into the wip-spec with the work.
-Where no issue holds that work yet, draft one for the user's yes.
+it goes into that work's issue, marked "decided" with the date, and into the specification with the
+work. Where no issue holds that work yet, draft one for the user's yes.
 
 On 2026-08-12 the user introduced a generic `fallback.svg` per asset directory by answering
-a spec question. It was built, tested and shipped. The wip-spec still said the field is
+a spec question. It was built, tested and shipped. The specification still said the field is
 simply removed when no asset is found. That is the failure this skill exists to prevent.
 
-## Updating a wip-spec
+## Updating a specification
 
 **Voice.** Formal and declarative — "shall", not "should" or "will". Bullets, nested one
 level where a rule has parts. Present tense for what holds, future for what the bot does.
@@ -185,9 +185,9 @@ league-facing guide changed.
 State plainly which documents you touched and which you deliberately did not, with the
 reason, and give the test suite result. Where production code changed, give coverage before
 and after as one table — a row per module and one for `src/`, with statements and percentage on
-each side and the change in points — and name any module that went down. Cover the wip-specs **and** the how-to
-guides — naming each one you checked and left alone. "No wip-spec or how-to change — this was a
-refactor with no visible behaviour; `pytest tests/ -q` green" is a complete and useful
+each side and the change in points — and name any module that went down. Cover the specifications
+**and** the how-to guides — naming each one you checked and left alone. "No specification or how-to
+change — this was a refactor with no visible behaviour; `pytest tests/ -q` green" is a complete and useful
 answer. Silence is not.
 
 ## Related standing guidance
@@ -195,7 +195,7 @@ answer. Silence is not.
 - `docs/specs/` is the source for rules.
 - The how-to guides are the source of what a league is told; the README only introduces the project.
 - Specs state decisions, not rationale.
-- A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never
-  by a silent edit.
+- A specification found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says,
+  never by a silent edit.
 - Verify generated images as PNG, never as SVG in a browser — the rasteriser exposes
   bugs the browser hides.

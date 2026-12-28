@@ -133,7 +133,7 @@ through `AskUserQuestion`:
   ([practices §11](python-practices.md#11-tooling-for-the-record)).
 
 An answer is a project decision from the moment it is given. It is an engineering decision, so
-its home is `architecture.md`, never a wip-spec (CLAUDE.md, decided 2026-08-27). Keep the
+its home is `architecture.md`, never a specification (CLAUDE.md, decided 2026-08-27). Keep the
 answers in the plan until the first commit puts them in the file. The options the user turned
 down become that file's "*Rejected:*" lines, and the file is their record.
 

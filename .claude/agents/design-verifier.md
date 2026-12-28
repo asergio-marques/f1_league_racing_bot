@@ -52,12 +52,12 @@ report every failure with its line in the file:
    sentence. For each claim about what the code does — a table, a service, a job, a post, a
    handler, a count — find the code and confirm it. List the claims you checked, not only the
    ones that failed, so the coverage of your check is visible.
-2. **No functional rule is restated.** A rule a league experiences belongs in the wip-spec.
+2. **No functional rule is restated.** A rule a league experiences belongs in the specification.
    The design file cites it, by the rule's number, such as `[COR-DIV-007]`.
 3. **Every rejected alternative and every "why" is backed.** Check each against its record
    (a docstring, an issue, a commit, a test, or the owner's decision) yourself. A reason with
    no record behind it is a failure even if it is plausible; the rule is not to reconstruct an
-   argument nobody made. **But the file cites only other documentation** (the wip-specs, the
+   argument nobody made. **But the file cites only other documentation** (the specifications, the
    constitution, CLAUDE.md, other design files, docstrings), and never an issue number or a
    commit (CLAUDE.md, the `docs/design/` row). A cited issue or commit is a failure.
 4. **Nothing is copied that lives elsewhere.** In a module file, nothing is restated from

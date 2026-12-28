@@ -66,7 +66,7 @@ Every practice names its primary source. Cite that source in a finding, not this
   a name with a leading underscore is used only inside its own module, and what a module offers
   the others is public, with a docstring saying what it promises [ARC-MOD-031, ARC-MOD-032].
 - **Modules depend on core and never the reverse.** Module-to-module dependencies are declared,
-  acyclic, and agree with the dependency rules in each module's wip-spec. A cycle between two
+  acyclic, and agree with the dependency rules in each module's specification. A cycle between two
   modules means they are one module, or share a concept that belongs in core. **Settled here:**
   core reaches a module only through hooks the builder signs the module up to; a module uses
   another only as the dependency table allows, and any module may use image [ARC-MOD-002,
