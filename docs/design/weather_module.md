@@ -120,7 +120,7 @@ code to it.
 | | `phase_withdrawal` | a withdrawn phase's rows set `INVALIDATED`, inside an amendment's save |
 | | `forecast_cleanup_service` (`rounds_deleted_on`) | a deleted round's rows |
 | `forecast_messages` | `forecast_cleanup_service` | a row as a post is recorded (`store_forecast_message_on`), dropped as its message is deleted (`forget_forecast_on`, which lowers `mystery_notice_given` with a notice's row, except under a clean-up and a division's or a season's cancellation), a deleted round's rows, and every row when the bot is packed (`bot_packed_on`); the withdrawal's `delete_forecast` job (`forecasts_withdrawn`) drops its row through `forget_forecast_on` too, so a notice's row lowers `mystery_notice_given` with it |
-| `weather_pipeline_config` | `weather_config_service` (`set_deadline_on`) | one horizon, in a setting's save |
+| `weather_pipeline_config` | `weather_settings_store` | one horizon, in a setting's save |
 | `rounds.phase1_done` | `phase1_service` | raised with the draw |
 | `rounds.phase2_done` | `phase2_service` | raised with the draw |
 | `rounds.phase3_done` | `phase3_service` | raised with the draw |
@@ -129,8 +129,8 @@ code to it.
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up and a division's or a season's cancellation; the withdrawal's deletions lower it too, no notice being owed again with weather off for the season |
 | `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
 | `sessions.phase2_slot_type` | `phase2_service`, `phase_withdrawal` | written with the draw; cleared with the withdrawal |
-| `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save; cleared at a switch-on (`module_switch_settings`), where another setting took the channel meanwhile |
-| `server_configs.weather_module_enabled` | `module_switch_settings` | the flag, naming only it |
+| `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
+| `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
 The connection a writer is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
 an amendment's withdrawal, and the setting's for a setting's write.

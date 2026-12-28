@@ -57,6 +57,7 @@ from leaguebot.framework.models.change import (
     module_on,
 )
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
+from leaguebot.weather.stores import weather_settings_store
 from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
 from leaguebot.weather.services.forecasts_withdrawn import (
     forecasts_withdrawn_follow_on,
@@ -143,7 +144,7 @@ def module_on_weather(
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         named, taken, details = found_in(payload)
-        await db.execute("UPDATE server_configs SET weather_module_enabled = 1")
+        await weather_settings_store.set_module_enabled(db, True)
         audits = [
             AuditRecord(change_type="MODULE_ENABLE", old_value={}, new_value={"module": "weather"})
         ]
@@ -275,7 +276,7 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
         return Verdict.go()
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
-        await db.execute("UPDATE server_configs SET weather_module_enabled = 0")
+        await weather_settings_store.set_module_enabled(db, False)
         standing = bool(await standing_forecasts_on(db))
         return Saved(
             changed=True,

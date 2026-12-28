@@ -21,6 +21,7 @@ from leaguebot.core.services.modules.kept_channels import KeptChannel, KeptReade
 from leaguebot.core.services.modules.picture_channels import PictureChannel
 from leaguebot.core.services.seasons.approval_checks import channel_fault
 from leaguebot.core.services.settings.channel_registry_service import ChannelUse, DiscordTargets
+from leaguebot.weather.stores import weather_settings_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -58,9 +59,7 @@ async def set_division_forecast_channel(
         )
     )["forecast_channel_id"]
     if old_id != channel_id:
-        await db.execute(
-            "UPDATE divisions SET forecast_channel_id = ? WHERE id = ?", (channel_id, division_id)
-        )
+        await weather_settings_store.set_forecast_channel(db, division_id, channel_id)
     return old_id
 
 

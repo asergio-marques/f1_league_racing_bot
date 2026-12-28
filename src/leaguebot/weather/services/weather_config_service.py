@@ -20,16 +20,14 @@ from leaguebot.core.models.round import RoundLead
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
 from leaguebot.framework.services.queue.setting_change import Saved
 from leaguebot.framework.utils.log_lines import replaced
-from leaguebot.weather.models.weather_config import WeatherPipelineConfig, WeatherWindows
+from leaguebot.weather.models.weather_config import DEADLINE_COLUMNS, WeatherPipelineConfig, WeatherWindows
+from leaguebot.weather.stores import weather_settings_store
 from leaguebot.weather.services.forecast_leads import forecast_leads
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 _DEFAULTS = WeatherPipelineConfig()  # default field values only
-
-#: The three deadline columns, in the order the phases fire; the only columns a write may name.
-DEADLINE_COLUMNS = ("phase_1_days", "phase_2_days", "phase_3_hours")
 
 
 #: The name weather keeps its horizons under in what its part of an amendment's judgement keeps,
@@ -199,14 +197,7 @@ async def set_deadline_on(db: aiosqlite.Connection, column: str, value: int) -> 
             details=(deadline_details(current)[index],),
             result={name: getattr(current, name) for name in DEADLINE_COLUMNS},
         )
-    await db.execute(
-        f"""
-        INSERT INTO weather_pipeline_config (id, phase_1_days, phase_2_days, phase_3_hours)
-        VALUES (1, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET {column} = excluded.{column}
-        """,
-        tuple(value if name == column else getattr(current, name) for name in DEADLINE_COLUMNS),
-    )
+    await weather_settings_store.set_deadline(db, column, value, others=current)
     updated = {
         name: (value if name == column else getattr(current, name)) for name in DEADLINE_COLUMNS
     }
