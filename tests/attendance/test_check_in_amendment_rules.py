@@ -4,8 +4,8 @@ Core judges an amendment's own rules and asks each module for its part. Attendan
 check-in: whether each of its windows (the call, the last notice, the deadline) would have run
 already were the round always to have stood at its new moment, the refusal of a round brought
 inside its deadline, the refusals of a round moved inside its last notice or once its last notice
-is posted, the warning of a call already due, and whether the call is posted again or the check-in
-stays closed. `judge_check_in` is pure: no database, no Discord.
+is posted, the warning of a call already due, and whether the check-in is
+reopened. `judge_check_in` is pure: no database, no Discord.
 
 Every test pins ``now`` alongside the dates it seeds.
 """
@@ -169,7 +169,7 @@ def test_the_deadline_is_not_judged_while_attendance_is_disabled():
 
 def test_a_deadline_of_zero_hours_is_the_rounds_own_moment():
     """A deadline of zero hours, and no last notice. The round brought to thirty minutes away:
-    nothing refused. The round left standing exactly now: refused, its deadline having passed with
+    nothing refused. The round brought to exactly now: refused, its deadline having passed with
     it. Zero is the documented meaning of the setting, not an absent window."""
     windows = AttendanceWindows(notice_days=5, last_notice_hours=0, deadline_hours=0)
     assert not _judged(NOW + timedelta(minutes=30), windows=windows).refusals
