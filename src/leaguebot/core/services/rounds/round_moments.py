@@ -30,8 +30,8 @@ def days_before(count: int) -> str:
 
 
 def hours_before(count: int) -> str:
-    """*count* hours ahead of a round as the approval's date check words it: "1 hour before",
-    "2 hours before"."""
+    """*count* hours ahead of a round as the approval's date check and the refusal of a check-in
+    timing word it: "1 hour before", "2 hours before"."""
     return f"{count} hour{'' if count == 1 else 's'} before"
 
 
