@@ -11,7 +11,7 @@ either, which is why this is a program rather than an agent reading the diff.
 **A test is what pytest collects by default:** a `test*` function at the top of a `test_*.py` or
 `*_test.py` file, or a `test*` method of a top-level `Test*` class there. Everything else under
 `tests/` that a test's scenario can depend on is **support**: a fixture or helper, by name; a
-module-level assignment, by the name it binds (a ratchet list such as `KNOWN_DIRECT_POSTS` is one);
+module-level assignment, by the name it binds (a table of cases is one);
 any other module-level code, as `<module level>`; and a file that is not Python, as `<file>`.
 
 **A change is a change to the syntax tree, not to the text.** Reformatting and comments change

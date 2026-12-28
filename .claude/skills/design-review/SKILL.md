@@ -78,7 +78,7 @@ gh issue develop --list <N>
 - **The issue, with its comments** (`--json`; plain `--comments` fails here). Its "What the
   document should settle" names the topics this file must cover beyond what every module file
   covers (Phase 5).
-- **`architecture.md` in full.** Note this module's entries in the enforcement tests' ratchet
+- **`architecture.md` in full.** Note this module's entries in the linter's ratchet
   lists, and the open issues for this module. Those are this pass's to remove.
 - **The Architecture & design milestone** (`gh issue list --milestone "Architecture & design"`).
   Its bot-wide issues (the package and module folders, the change queue, the start-up sweep,
@@ -215,8 +215,9 @@ asked, and the checkers hold it to that:
 
 - **One correction per commit**, with its tests, staged by name from `git status --porcelain`.
   `git mv` for moves, in commits of their own, so history follows the file.
-- **Tests behind the lock**, and `.venv/bin/mypy` before each commit that touches `src/`.
-- **This module's entries leave the ratchet lists as they are corrected.** The enforcement test
+- **Tests behind the lock**, and `.venv/bin/mypy` and `.venv/bin/python tools/lint` before each
+  commit that touches `src/`.
+- **This module's entries leave the ratchet lists as they are corrected.** The linter
   fails on an entry whose breach has gone, which is how it tells the builder.
 
 Two checks stay yours, once the build has passed:

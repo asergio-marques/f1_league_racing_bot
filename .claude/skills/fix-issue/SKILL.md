@@ -123,10 +123,10 @@ On the light path:
 
 - no check runs. Item 7 names by number every rule the changed code carries out, each of them
   followed, or says that it touches none; a rule changed or missing takes the plan off the light
-  path. Item 8 says "none", the architecture's rules being held by the tests that run with the suite;
+  path. Item 8 says "none", the architecture's rules being held by the linter;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
-  beside other sessions" gives it, and mypy;
+  beside other sessions" gives it, mypy and the linter (`python tools/lint`);
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
   plan, and what it finds is fixed, each in a commit of its own. Tell it that this is the light path,
   and give it item 7: with no product owner here, it checks the finished work against each rule listed;
@@ -161,7 +161,7 @@ module of the issue's label: `core`, `results`, `attendance`, `signup`, `weather
 `steward` or `stats`. Three checkers run, the first two side by side and the product owner after
 them:
 
-- **the issue reviewer**, against `docs/design/architecture.md` and its ratchet lists;
+- **the issue reviewer**, against `docs/design/architecture.md` and the linter's ratchet lists;
 - **the issue reviewer again**, against each module's design file, where a module has one; where
   none has, no agent runs and the check says so;
 - **the product owner**, against the specifications, the constitution and the guides. It
@@ -333,8 +333,8 @@ another, by `CLAUDE.md`'s rule: it looks for an existing test first and extends 
 and the issue reviewer flags a repeat as material, to be dropped or merged before Gate 2. Each
 test that fails before the fix is marked `xfail(strict=True)`, so that every commit stays green;
 one that passes already, as after a rejection at Gate 3, is left unmarked, and the tester checks
-that it passes. The ratchet lines the plan names are the one thing left to the build, which deletes
-each with its breach.
+that it passes. The linter's ratchet lines are in `tools/lint/`, not among the tests, and are the
+build's, which deletes each with its breach.
 
 The builder lists every test it adds, modifies, deletes or moves, each with the scenario it sets
 up, what it expects, what it did before where it is modified, and why it goes where it is deleted;
@@ -368,9 +368,9 @@ Workflow({ name: "work-issue", args: { stage: "build", ... } })
 Each round, the builder builds or fixes, and commits. Then four checkers look at the branch side
 by side: the issue reviewer against the architecture, the design, the issue and the plan; the
 code reviewer for defects in the code; the product owner against the spec rules and the
-acceptance criteria; and the tester, who runs the whole suite and mypy behind the test lock. A
+acceptance criteria; and the tester, who runs the whole suite behind the test lock, mypy and the linter. A
 design verifier follows the issue reviewer wherever the branch changes a design file. The rounds
-repeat until nothing material is open, no question is, and the suite and mypy are green, within
+repeat until nothing material is open, no question is, and the suite, mypy and the linter are green, within
 the stage's round budget (see `capped` below). A builder carries out at most three commit points, or three findings, in
 one piece, and hands the rest to a fresh builder, which carries on in the same round; the round is
 reviewed once, after its last piece. A question a piece asks goes at once to the checker whose
@@ -383,8 +383,8 @@ are settled mid-round, one for each kind of question it asks;
 the design verifier and, in a tests round that cannot pass, the issue reviewer are left out of a
 round they have nothing to do in.
 
-**The build changes no test the user did not approve at Gate 2,** but four kinds. From `testsHead`
-it may remove the issue's markers, delete the ratchet lines the plan names, rewrite the imports and
+**The build changes no test the user did not approve at Gate 2,** but three kinds. From `testsHead`
+it may remove the issue's markers, rewrite the imports and
 patched paths that a move of the plan's rewrites, and adjust a stub, fake, fixture or exact-call
 assertion that the plan's own change breaks, to the new shape and no further. It lists each
 adjustment in `adjusted`, the code reviewer judges each, and Gate 3 shows each to the user (decided
