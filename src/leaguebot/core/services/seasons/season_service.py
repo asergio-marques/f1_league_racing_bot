@@ -35,7 +35,7 @@ from leaguebot.core.models.season import (
     stages_leading_to,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
-from leaguebot.core.stores import division_store, round_store, season_store, team_store
+from leaguebot.core.stores import division_store, round_store, season_store, seat_store, team_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -455,18 +455,9 @@ class SeasonService:
 
         # ── Driver/team children ────────────────────────────────────────
         if division_ids:
-            ph = ",".join("?" * len(division_ids))
-
-            await db.execute(f"DELETE FROM driver_season_assignments WHERE division_id IN ({ph})", division_ids)
-
+            await seat_store.delete_division_placements(db, division_ids)
             # team_seats → team_instances → divisions
-            cursor = await db.execute(
-                f"SELECT id FROM team_instances WHERE division_id IN ({ph})", division_ids
-            )
-            team_instance_ids = [r[0] for r in await cursor.fetchall()]
-            if team_instance_ids:
-                tiph = ",".join("?" * len(team_instance_ids))
-                await db.execute(f"DELETE FROM team_seats WHERE team_instance_id IN ({tiph})", team_instance_ids)
+            await seat_store.delete_division_seats(db, division_ids)
             await team_store.delete_divisions(db, division_ids)
             await round_store.delete_divisions(db, division_ids)
 
@@ -626,16 +617,10 @@ class SeasonService:
             await round_store.delete_divisions(db, [division_id])
 
         # team_seats → team_instances: no cascade, must be deleted manually
-        await db.execute(
-            "DELETE FROM team_seats WHERE team_instance_id IN "
-            "(SELECT id FROM team_instances WHERE division_id = ?)",
-            (division_id,),
-        )
+        await seat_store.delete_division_seats(db, [division_id])
         await team_store.delete_divisions(db, [division_id])
         # driver_season_assignments.division_id has no cascade
-        await db.execute(
-            "DELETE FROM driver_season_assignments WHERE division_id = ?", (division_id,)
-        )
+        await seat_store.delete_division_placements(db, [division_id])
         await division_store.delete_division(db, division_id)
 
     async def division_holds_a_placed_driver(self, division_id: int) -> bool:
@@ -839,12 +824,7 @@ async def commit_placements_on(db: aiosqlite.Connection, season_id: int) -> int:
     holds the save. A committed placement is part of the championship: it holds its roles, stands in
     its lineup, is called to check-in and scored in results and standings.
     """
-    cursor = await db.execute(
-        "UPDATE driver_season_assignments SET committed = 1 "
-        "WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
-    return cursor.rowcount
+    return await seat_store.commit_placements(db, season_id)
 
 
 async def transition_to_active_on(db: aiosqlite.Connection, season_id: int) -> bool:
@@ -1925,22 +1905,3 @@ async def close_raced_rounds_on(
     if rows:
         await rounds_made_final.call(db, [row["id"] for row in rows])
     return [row["id"] for row in rows]
-
-
-async def discard_uncommitted_placements_on(db: aiosqlite.Connection, season_id: int) -> int:
-    """Delete every placement of *season_id* not yet committed, freeing its seat, on *db*.
-
-    Cancelling a season discards them: the drivers placed stood outside the championship and earn no
-    history of it. Committing nothing. Gives how many were discarded.
-    """
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = NULL WHERE id IN ("
-        "  SELECT team_seat_id FROM driver_season_assignments "
-        "  WHERE season_id = ? AND committed = 0 AND team_seat_id IS NOT NULL)",
-        (season_id,),
-    )
-    cursor = await db.execute(
-        "DELETE FROM driver_season_assignments WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
-    return cursor.rowcount

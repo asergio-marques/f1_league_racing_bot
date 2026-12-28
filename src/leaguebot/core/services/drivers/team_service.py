@@ -18,7 +18,7 @@ from leaguebot.core.models.team import (
 )
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.input_validator import NAME, parse_role_mention, parse_user_mention
-from leaguebot.core.stores import round_store, team_store
+from leaguebot.core.stores import round_store, seat_store, team_store
 
 log = logging.getLogger(__name__)
 
@@ -662,11 +662,7 @@ class TeamService:
             instance_id = await team_store.insert_instance(db, division_id, team)
             if not team.is_reserve:
                 for seat_num in range(1, team.max_seats + 1):
-                    await db.execute(
-                        "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
-                        "VALUES (?, ?, NULL)",
-                        (instance_id, seat_num),
-                    )
+                    await seat_store.open_seat(db, instance_id, seat_num)
 
     # ------------------------------------------------------------------
     # Read helpers for /team list

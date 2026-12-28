@@ -153,6 +153,7 @@ from leaguebot.core.models.round import (
 )
 from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage, stages_leading_to
 from leaguebot.core.models.season_end import CANCELLATION
+from leaguebot.core.stores import seat_store
 from leaguebot.core.services.cancellations import cancellation_notice_service as notices
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.core.services.rounds.calendar_post_service import (
@@ -211,7 +212,6 @@ from leaguebot.core.services.seasons.season_service import (
     cancel_season_divisions_on,
     cancel_season_on,
     close_raced_rounds_on,
-    discard_uncommitted_placements_on,
 )
 from leaguebot.core.services.test_mode.driver_commands import (
     SWAP_TEST_MODE_COMMANDS,
@@ -1554,7 +1554,7 @@ def season_cancel_change(
         # discarded so that they earn no history, then the rounds raced and awaiting verdicts made
         # final: the driver pass at the end would otherwise delete the drivers of those rounds.
         after = await _planned_by_the_modules(rounds_called_off, db, SCOPE_SEASON, standing)
-        await discard_uncommitted_placements_on(db, season_id)
+        await seat_store.discard_uncommitted(db, season_id)
         await close_raced_rounds_on(
             db,
             season_id,

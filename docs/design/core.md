@@ -111,11 +111,7 @@ code to it.
 | `default_teams` | `team_store` | a team added to the list, changed and removed |
 | `team_role_configs` | `team_store` | a team's role set, re-keyed to its new name and removed; every row deleted by a pack |
 | `team_instances` | `team_store` | a division's copy of each team, deleted with the division or season |
-| `team_seats` | `team_service.TeamService` | the seats of a division's copy of a team |
-| | `placement_service.PlacementService` | who holds a seat, and a Reserve seat opened |
-| | `driver_service` (`_merge`) | a merged driver's seats handed to the one kept |
-| | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's seats emptied |
-| | `season_service.SeasonService` | deleted with the division or season |
+| `team_seats` | `seat_store` | the seats of a division's copy of a team, and a Reserve seat opened; who holds a seat; a merged driver's seats handed to the one kept, and a deleted driver's emptied; the seat of a placement discarded; deleted with the division or season |
 | `driver_profiles` | `driver_service`, `driver_service.DriverService` | a driver created, their state, nationality, former-driver flag and current account, and two drivers merged |
 | | `test_roster_service` | a driver of test mode's created |
 | | `season_lifecycle_service` (`delete_driver_profiles`) | a driver deleted, as a season ends or from test mode's roster |
@@ -124,10 +120,7 @@ code to it.
 | | `driver_service` (`_merge`) | a merged driver's entries handed to the one kept |
 | | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's entries |
 | | `test_roster_service` | the entries of a test driver added again, handed back to them |
-| `driver_season_assignments` | `placement_service.PlacementService` | a placement made, moved and taken away |
-| | `driver_service` (`_merge`) | a merged driver's placements handed to the one kept |
-| | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's placements |
-| | `season_service.SeasonService` | deleted with the division or season |
+| `driver_season_assignments` | `seat_store` | a placement made, moved, committed and taken away; those not committed discarded; a merged driver's placements handed to the one kept, and a deleted driver's taken away; deleted with the division or season |
 | `driver_division_memberships` | `driver_service` (`_merge`) | a merged driver's memberships handed to the one kept; every other row is the triggers' |
 | `season_review_prompts` | `season_store` | a review's question recorded as it is posted, and dropped as it is taken down; deleted with the season; every row deleted by a pack |
 | `round_lineups` | `team_service` | a round's lineup recorded, a driver marked as kept in it, and one restored to it |

@@ -44,7 +44,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
-from leaguebot.core.stores import season_store
+from leaguebot.core.stores import season_store, seat_store
 from leaguebot.core.services.seasons.season_service import commit_placements_on
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -273,16 +273,7 @@ async def _turn_down_on(
     """
     from leaguebot.core.services.drivers.driver_service import write_transition
 
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = NULL WHERE id IN ("
-        "  SELECT team_seat_id FROM driver_season_assignments "
-        "  WHERE season_id = ? AND committed = 0 AND team_seat_id IS NOT NULL)",
-        (season_id,),
-    )
-    await db.execute(
-        "DELETE FROM driver_season_assignments WHERE season_id = ? AND committed = 0",
-        (season_id,),
-    )
+    await seat_store.discard_uncommitted(db, season_id)
     for driver in drivers:
         state = DriverState(driver["current_state"])
         await write_transition(db, driver["id"], state, DriverState.NOT_SIGNED_UP)
@@ -818,13 +809,8 @@ async def delete_driver_profiles(
     )
     accounts = [str(r[0]) for r in await cursor.fetchall()]
     await profiles_deleted.call(db, ids)
-    await db.execute(
-        f"UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id IN ({placeholders})",
-        ids,
-    )
-    await db.execute(
-        f"DELETE FROM driver_season_assignments WHERE driver_profile_id IN ({placeholders})", ids
-    )
+    await seat_store.empty_drivers_seats(db, ids)
+    await seat_store.delete_drivers_placements(db, ids)
     if not keep_history:
         await db.execute(
             f"DELETE FROM driver_history_entries WHERE driver_profile_id IN ({placeholders})", ids

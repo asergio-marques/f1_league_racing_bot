@@ -16,6 +16,7 @@ from leaguebot.core.models.driver_profile import (
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.core.stores import seat_store
 
 log = logging.getLogger(__name__)
 
@@ -506,13 +507,8 @@ async def _merge(
         "UPDATE driver_division_memberships SET driver_profile_id = ? WHERE driver_profile_id = ?",
         moved,
     )
-    await db.execute(
-        "UPDATE team_seats SET driver_profile_id = ? WHERE driver_profile_id = ?", moved
-    )
-    await db.execute(
-        "UPDATE driver_season_assignments SET driver_profile_id = ? WHERE driver_profile_id = ?",
-        moved,
-    )
+    await seat_store.hand_over_seats(db, *moved)
+    await seat_store.hand_over_placements(db, *moved)
     await db.execute(
         "UPDATE driver_history_entries SET driver_profile_id = ? WHERE driver_profile_id = ?",
         moved,

@@ -107,12 +107,6 @@ STILL_SPREAD: dict[str, str] = {
 #: many statements, and the issue that will move each into the one place its table is written. The list can
 #: only get shorter.
 KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("team_seats", "core/services/seasons/season_lifecycle_service.py", "_turn_down_on"): (1, "#1162"),
-    ("team_seats", "core/services/seasons/season_service.py", "discard_uncommitted_placements_on"): (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_lifecycle_service.py", "_turn_down_on"): (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_service.py", "discard_uncommitted_placements_on"):
-        (1, "#1162"),
-    ("driver_season_assignments", "core/services/seasons/season_service.py", "commit_placements_on"): (1, "#1162"),
     ("driver_profiles", "core/services/test_mode/test_mode_former_driver_change.py", "_save"): (1, "#1162"),
     ("round_submission_channels", f"{SUB}result_submission_service.py", "close_submissions_on"): (1, "#1162"),
     ("round_submission_channels", f"{SUB}result_submission_service.py", "replace_round_results_on"): (1, "#1162"),
