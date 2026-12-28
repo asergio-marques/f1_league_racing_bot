@@ -142,10 +142,10 @@ def docstrings_among(nodes) -> set[int]:
 
 def module_names() -> frozenset[str]:
     """Every module's name, core and the layers below it aside, as its folder has it; and each in the
-    singular or the plural besides, as `images` is the image module's switch key."""
+    plural besides, as `images` is the image module's switch key."""
     folders = {path.name for path in PACKAGE.iterdir() if (path / "__init__.py").is_file()}
     names = folders - {"core", "framework", "utils"}
-    return frozenset(names | {f"{name}s" for name in names} | {name.removesuffix("s") for name in names})
+    return frozenset(names | {f"{name}s" for name in names})
 
 
 def names_among(path: str, words: frozenset[str]) -> list[str]:
