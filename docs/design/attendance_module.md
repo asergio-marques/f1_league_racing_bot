@@ -61,13 +61,8 @@ code to it. The writing is spread across the topic files, each writing what its 
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `attendance_config` | `module_switch_settings` | the switch-on: the row created naming only the flag, or, where one is stored, only the flag raised (below) |
-| | `attendance_settings` | one column for each of the eight settings, in the setting's save |
-| | `attendance_config_service.AttendanceService` (`switch_off_on`) | the flag lowered, the settings kept; it gives back, with whether the module was on, the withdrawal's follow-on (below) |
-| `attendance_division_config` | `division_channels` | each channel, by an upsert naming its one column, so setting one never blanks the other |
-| | `attendance_sheet` (`record_sheet_on`) | the live sheet's message ids and the channel it was posted in |
-| | `attendance_config_service.AttendanceService` (`switch_off_on`) | every row's sheet message id cleared, the channels kept, so a returning module posts a sheet afresh and keeps its channels |
-| | `attendance_hooks` | a deleted division's row; every sheet id cleared when the bot is packed |
+| `attendance_config` | `attendance_settings_store` | the switch-on: the row created naming only the flag, or, where one is stored, only the flag raised (below); the flag lowered, the settings kept; one column for each of the eight settings, in the setting's save |
+| `attendance_division_config` | `attendance_settings_store` | each channel, by an upsert naming its one column, so setting one never blanks the other; the live sheet's message ids and the channel it was posted in; every sheet id cleared by a switch-off or a pack, the channels kept, so a returning module posts a sheet afresh and keeps its channels; a deleted division's row |
 | `driver_round_attendance` | `attendance_config_service.AttendanceService` | a round's rows as its call is posted (`bulk_insert_attendance_rows_on`), each with the seat its driver holds, and a driver's answer (`upsert_rsvp_status_on`, `answer_rsvp_on`), which opens a row, with the seat held at the press, only for a driver placed after the call, and never changes the seat of one already open |
 | | `rsvp_service` | the reserves' placement and, for every row of the round's call, `seat_kind` again (`retake_seats_on`), both made at the deadline in one save, the placement cleared when an amended round reopens its check-in, and a round's answers cleared when a call is given up (`clear_check_in_answers_on`) |
 | | `check_in_call` | the answers of drivers the division no longer holds, deleted when a call replaces one |

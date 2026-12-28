@@ -19,6 +19,7 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads
 from leaguebot.attendance.models.attendance import AttendanceWindows
@@ -55,11 +56,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
 async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]) -> None:
     """Delete attendance's settings of *division_ids* on *db*, committing nothing: the
     division's channels for the RSVP and the attendance sheet."""
-    marks = ",".join("?" * len(division_ids))
-    await db.execute(
-        f"DELETE FROM attendance_division_config WHERE division_id IN ({marks})",  # noqa: S608
-        division_ids,
-    )
+    await attendance_settings_store.delete_divisions(db, division_ids)
 
 
 async def profiles_deleted_on(db: aiosqlite.Connection, profile_ids: list[int]) -> None:
@@ -101,7 +98,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     and every driver's attendance stays with its round.
     """
     await db.execute("DELETE FROM rsvp_embed_messages")
-    await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
+    await attendance_settings_store.forget_sheets(db)
 
 
 # ── Row-to-dataclass helpers ───────────────────────────────────────────────

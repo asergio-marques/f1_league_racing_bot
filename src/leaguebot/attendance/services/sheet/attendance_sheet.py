@@ -19,6 +19,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import SanctionKind
+from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
@@ -451,10 +452,8 @@ async def record_sheet_on(db: aiosqlite.Connection, division_id: int, posted: Ma
     """
     if not posted.get("takes_slot") or not posted.get("new"):
         return
-    await db.execute(
-        "UPDATE attendance_division_config SET attendance_message_ids = ?, "
-        "attendance_message_channel_id = ? WHERE division_id = ?",
-        (json.dumps(posted["new"]), str(posted["channel_id"]), division_id),
+    await attendance_settings_store.record_sheet(
+        db, division_id, posted["new"], posted["channel_id"]
     )
 
 

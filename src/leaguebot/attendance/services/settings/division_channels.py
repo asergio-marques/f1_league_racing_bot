@@ -29,6 +29,7 @@ from leaguebot.core.services.settings.channel_registry_service import (
     DiscordTargets,
     channel_ids_in,
 )
+from leaguebot.attendance.stores import attendance_settings_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -51,12 +52,7 @@ async def set_rsvp_channel(
     """Upsert attendance_division_config.rsvp_channel_id. Returns the previous value."""
     old_id = await rsvp_channel_on(db, division_id)
     if old_id != channel_id:
-        await db.execute(
-            "INSERT INTO attendance_division_config (division_id, rsvp_channel_id) "
-            "VALUES (?, ?) "
-            "ON CONFLICT(division_id) DO UPDATE SET rsvp_channel_id = excluded.rsvp_channel_id",
-            (division_id, None if channel_id is None else str(channel_id)),
-        )
+        await attendance_settings_store.set_check_in_channel(db, division_id, channel_id)
     return old_id
 
 
@@ -71,13 +67,7 @@ async def set_attendance_channel(
     row = await cursor.fetchone()
     old_id = None if row is None or row[0] is None else int(row[0])
     if old_id != channel_id:
-        await db.execute(
-            "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
-            "VALUES (?, ?) "
-            "ON CONFLICT(division_id) DO UPDATE SET "
-            "attendance_channel_id = excluded.attendance_channel_id",
-            (division_id, None if channel_id is None else str(channel_id)),
-        )
+        await attendance_settings_store.set_sheet_channel(db, division_id, channel_id)
     return old_id
 
 

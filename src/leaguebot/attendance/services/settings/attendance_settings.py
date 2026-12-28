@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.models.attendance import AttendanceConfig
+from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.check_in.attendance_config_service import validate_timing_invariant
 from leaguebot.attendance.services.settings.channel_settings import NOT_ENABLED
 from leaguebot.framework.models.change import AuditRecord, Verdict
@@ -229,9 +230,6 @@ PENALTY_COLUMNS: dict[str, str] = {
     if spec.command in ("no-rsvp-penalty", "absent-penalty", "no-show-penalty")
 }
 
-#: The columns of `attendance_config` a manager sets: the only names the saves write.
-SETTING_COLUMNS: frozenset[str] = frozenset(spec.column for spec in SPECS)
-
 
 def _setting(
     spec: _Spec,
@@ -271,9 +269,7 @@ def _setting(
         old = row[0]
         if old == value:
             return Saved(changed=False, details=(f"{spec.name}: {spec.shown(value)}",))
-        await db.execute(  # noqa: S608
-            f"UPDATE attendance_config SET {spec.column} = ?", (value,)
-        )
+        await attendance_settings_store.set_setting(db, spec.column, value)
         return Saved(
             changed=True,
             audits=(
@@ -316,4 +312,4 @@ def attendance_config_settings(
     )
 
 
-__all__ = ["KINDS", "KIND_PREFIX", "PENALTY_COLUMNS", "SETTING_COLUMNS", "attendance_config_settings"]
+__all__ = ["KINDS", "KIND_PREFIX", "PENALTY_COLUMNS", "attendance_config_settings"]

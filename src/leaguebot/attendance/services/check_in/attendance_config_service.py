@@ -29,6 +29,7 @@ from leaguebot.attendance.models.attendance import (
     RsvpEmbedMessage,
     SeatKind,
 )
+from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.check_in.check_in_withdrawn import check_in_withdrawn_follow_on
 from leaguebot.attendance.services.settings.config_defaults import config_defaults_on
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -274,8 +275,8 @@ class AttendanceService:
         turning Results & Standings off both use it.
         """
         was_on = await attendance_enabled_on(db)
-        await db.execute("UPDATE attendance_config SET module_enabled = 0")
-        await db.execute("UPDATE attendance_division_config SET attendance_message_ids = NULL")
+        await attendance_settings_store.switch_off(db)
+        await attendance_settings_store.forget_sheets(db)
         return was_on, (check_in_withdrawn_follow_on() if was_on else None)
 
     # ── Division-level config ──────────────────────────────────────────────

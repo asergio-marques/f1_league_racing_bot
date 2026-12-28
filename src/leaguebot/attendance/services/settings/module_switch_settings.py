@@ -63,6 +63,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.check_in.check_in_withdrawn import (
     check_in_withdrawn_follow_on,
     standing_calls_on,
@@ -181,13 +182,7 @@ def module_on_attendance(
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         named, taken, details = found_in(payload)
-        # The packaged values are the column defaults of `attendance_config`, held once there:
-        # a first switch-on inserts the row naming only the flag, so the eight settings take the
-        # schema's defaults; a row already kept is left as it is and only its flag is raised.
-        await db.execute(
-            "INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1) "
-            "ON CONFLICT(id) DO UPDATE SET module_enabled = 1"
-        )
+        await attendance_settings_store.switch_on(db)
         audits = [
             AuditRecord(change_type="ATTENDANCE_MODULE_ENABLED", old_value={}, new_value={})
         ]
