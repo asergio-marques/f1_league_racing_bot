@@ -360,9 +360,6 @@ async def test_the_call_lists_the_teams_by_full_name_ignoring_case_the_reserve_t
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#992: the call lists a team's drivers by profile id, not by seat (#1093)"
-)
 async def test_the_call_lists_a_team_s_drivers_by_seat(tmp_path):
     """Alpha and the Reserve team each seat a newer driver in seat 1 and, in seat 2, one the bot
     met first, whose profile id is the lower. Round 1's call is posted: in both teams its roster

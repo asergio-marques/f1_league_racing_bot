@@ -181,7 +181,8 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
         }
 
     A league that runs without reserves (`TeamRoleService.runs_reserves_on`) has no Reserve team
-    in the list, so its call heads none.
+    in the list, so its call heads none. A team's drivers stand by seat number, the Reserve
+    team's included [ATT-CAL-015].
     """
     # A driver whose placement is not yet confirmed is not called to check-in (issue #220),
     # and so holds no attendance row for the round either: core reads such a seat as empty.
@@ -213,7 +214,7 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
                 }
                 for seat in sorted(
                     (s for s in team["seats"] if s["driver_profile_id"] is not None),
-                    key=lambda s: s["driver_profile_id"],
+                    key=lambda s: s["seat_number"],
                 )
             ],
         }
