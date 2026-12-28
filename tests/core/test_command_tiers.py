@@ -78,7 +78,6 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The whole of test mode.
     "test-mode toggle": ADMIN,
     "test-mode advance": ADMIN,
-    "test-mode set-former-driver": ADMIN,
     "test-mode roster add": ADMIN,
     "test-mode roster add-bulk": ADMIN,
     "test-mode roster clear": ADMIN,
@@ -112,7 +111,20 @@ def test_the_cogs_declare_commands_at_all():
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(
+            name,
+            marks=pytest.mark.xfail(
+                name == "test-mode set-former-driver",
+                strict=True,
+                reason="#1164: the bot still has /test-mode set-former-driver",
+            ),
+        )
+        for name in sorted(COMMANDS)
+    ],
+)
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
@@ -164,6 +176,9 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
     ]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1164: the bot still has /test-mode set-former-driver"
+)
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 

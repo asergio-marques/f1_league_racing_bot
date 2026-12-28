@@ -19,8 +19,7 @@ the driver's list of accounts, and every record keeps the account it was written
 the ones about records, and each leaves everything as it was.
 
 The re-key's audit entry is written by its change on the queue, and `test_driver_reassign.py`
-pins it there; the former-driver flag set by hand is pinned with its own change in
-`test_test_mode_former_driver.py`.
+pins it there.
 
 Everything runs against a real migrated database: the refusals reach the results through their
 division, and the audit inserts are raw SQL — none of which a double would check.
@@ -400,8 +399,7 @@ async def test_a_refused_re_key_over_racing_records_changes_nothing(tmp_path):
 async def test_the_flag_decides_whether_a_departure_destroys_the_profile(tmp_path):
     """The two halves of this file meeting: setting the flag changes what the destructive
     transition does to the same driver. The flag is set through `set_former_drivers_on`, the
-    one writer of it a change's save calls; `/test-mode set-former-driver`, which sets it by
-    hand on the change queue, is pinned in `test_test_mode_former_driver.py`."""
+    one writer of it a change's save calls."""
     from leaguebot.core.services.drivers.driver_service import set_former_drivers_on
 
     db_path = await _make_db(tmp_path)
