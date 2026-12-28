@@ -462,7 +462,7 @@ A value is handed to image without the Discord formatting the bot itself adds. T
 bold or italics on the value once it is made, so that no picture has formatting to strip. A mention
 inside a text a person typed, or inside one a module composes, as a sanction's justification is
 (`sanction_card_texts`), is part of the text, and image replaces it with the name
-(`resolve_mentions`, [IMG-SHW-013]).
+(`resolve_mentions`, [IMG-SHW-005, IMG-SHW-013]).
 
 *Rejected:* the sheet's and the banner's shapes declared beside their aspect's resolution in
 `aspects/`, which the callers then imported. No contract could keep a caller out of the rest of an

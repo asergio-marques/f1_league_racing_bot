@@ -1905,7 +1905,9 @@ that would have to agree.
   `test_season_setup_defers.py::test_every_setup_command_defers_first`,
   `test_image_cog_defers.py::test_it_defers_before_reading_anything`; for a button,
   `test_review_outcomes_recorded.py::test_a_press_is_deferred_privately_before_its_checks_run`; for
-  the order in a form, none.
+  a form, ahead of the queue's acknowledgement and not of what the form reads before it asks,
+  `test_round_import_cog.py::test_the_modal_defers_before_doing_the_work` and
+  `test_driver_assign_bulk.py::test_a_submission_defers_before_it_replies`.
 
 Python only keeps a weak hold on a task nobody stores (asyncio's documentation says so), so such a
 task can vanish part-way, and its failure goes unseen.
@@ -1917,7 +1919,7 @@ Discord takes no first answer later than three seconds after a command, a press 
 answers too late looks as though it failed when its work was done. Deferring is itself that first
 answer, and a form can only be opened as one: a command that opens a form cannot defer, and the form
 defers instead when it is sent in. A change asked of the queue is acknowledged only once its check
-has run and it is saved. Where the check is quick, that acknowledgement is the first answer; where it
+has run and it is saved. Where the check is quick, that acknowledgement can be the first answer; where it
 may be slow, as one that reads a template is, the command defers first and the acknowledgement
 follows.
 
