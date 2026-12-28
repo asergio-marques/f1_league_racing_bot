@@ -82,11 +82,12 @@ the division is seeded and keep them, so a season keeps the names it ran under (
 comment on `team_instances`).
 
 **A round's lineup is a record of a moment**, never worked out again from the seats or kept in step
-with them: it is what the round's results are judged by (core specification [COR-RND-023]). Its one
-writer is `record_round_lineup_on`, which the results module calls in the save that starts a round
-and in the save that takes a postponed round's lineup at its new start; besides it, only
-`keep_in_lineup_on` marks a row, `restore_to_lineup_on` gives the drivers of a session entered
-since the places they were judged by, and a merge moves one. The restore is owed because a paste is
+with them: it is what the round's results are judged by (core specification [COR-RND-023]).
+`record_round_lineup_on` alone records one, through `seat_store` and with the moment noted through
+`round_store`; the results module calls it in the save that starts a round and in the save that takes a
+postponed round's lineup at its new start. Besides it, only `keep_in_lineup_on` marks a row,
+`restore_to_lineup_on` gives the drivers of a session entered since the places they were judged by, and
+a merge moves one. The restore is owed because a paste is
 judged on the round's lane and a new lineup taken on the league's, so one can be taken between the
 two, holding no record of a session not yet entered. The moment is stored beside the
 rows so that a new start can be told from the start already recorded, across restarts and in a
@@ -136,7 +137,7 @@ These columns are the modules' own [ARC-DAT-010], and `OWN_COLUMNS` in
 
 Core's code keeps off them by naming its columns: its inserts on these tables name core's columns
 alone, so the modules' columns take their defaults, and its reads select core's columns alone.
-`ConfigService.claim_on` writes neither module flag. A module's switch is read through the module
+`league_store.claim` writes neither module flag. A module's switch is read through the module
 [ARC-MOD-010]. A round's status is core's, set through core's service for results.
 
 ### Links, and what stops a delete
@@ -163,7 +164,8 @@ delete's save rolls back whole. That is the backstop; the change's check refuses
 (`division_delete_change`, through `SeasonService.division_holds_a_placed_driver`). The rule is the
 core specification's [COR-DIV-018]; `delete_division_on`'s docstring states the shape, and
 `test_a_division_with_a_driver_placed_in_it_is_not_deleted` pins it. Adding a cascade to that key,
-or deleting the placements first, would undo it.
+or deleting the placements first, would undo it. A season's delete, which takes its placements with it,
+deletes them first: the two deletes share the stores' functions, and each keeps its own order.
 
 **A season leaves `SETUP` with its number committed**, and `delete_season` raises for any season
 not in `SETUP`, for the reason its docstring gives
@@ -195,7 +197,7 @@ against it; `test_a_merge_leaves_nothing_naming_the_driver_absorbed` does the sa
 ## How the code is laid out
 
 Answers to `architecture.md`, "How the code is laid out". Core's code sits in `core/cogs/`,
-`core/services/`, `core/models/` and `core/utils/`. The machinery it runs on, the database code, the
+`core/services/`, `core/stores/`, `core/models/` and `core/utils/`. The machinery it runs on, the database code, the
 change queue, posting, the module switches, the retry loop's cog, the bot's type, the hook types and
 the failure paths, is the framework's (`framework/`), whose design is `framework.md`'s; this file
 names it only where core's own code rests on it.
@@ -209,8 +211,8 @@ service by its file, not its folder.
 |---|---|---|
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
 | Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
-| Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; a round's lineup, `round_lineups` and `rounds.lineup_recorded_for`, which `team_service` writes, save that a merge (`DriverService._merge`) moves a row of the table (`record_round_lineup_on`, `keep_in_lineup_on`, `restore_to_lineup_on`, `lineup_holds_on`, `lineup_owed_on`, `rounds_owed_a_lineup` for a restart, and `TeamService.get_round_lineup`; the posted lineup, `LineupPoster` and `division_seating`, reads the seats held now); the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
-| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; the profile's nationality is written by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and `_merge` (a merge); history is written by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
+| Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; a round's lineup, `round_lineups` and `rounds.lineup_recorded_for`, in `team_service`, save that a merge (`DriverService._merge`) moves a row of the table (`record_round_lineup_on`, `keep_in_lineup_on`, `restore_to_lineup_on`, `lineup_holds_on`, `lineup_owed_on`, `rounds_owed_a_lineup` for a restart, and `TeamService.get_round_lineup`; the posted lineup, `LineupPoster` and `division_seating`, reads the seats held now); the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
+| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; the profile's nationality is set by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and filled by `_merge` (a merge); history is worked out by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
 | Channels | `channel_registry_service` | nothing: it reads core's channel columns, and the modules' through a hook, and asks Discord, through `judged_presence`, whether a channel being set can be used as its needs ask (`unusable_refusal`) |
 | The image module | `image_drawing` (the `ImageDrawing` protocol) | nothing: it declares what core asks |
@@ -220,6 +222,8 @@ service by its file, not its folder.
 | A module or an output switched on | `kept_channels` (`kept_channels_check`), `picture_channels` (`picture_channels_check`, `core_picture_channels`), `dated_pictures` (`redraw_after`, `dated_pictures_change`) | nothing: the first reads the channels a module kept through the reader its switch-on hands it, asks the registry, through the bot's `channel_uses_read` hook that every module holding channels answers, which are taken, and Discord which are gone or unusable; the second reads, through the `picture_channels_read` hook, the channels an output switched to a picture posts to, and asks Discord which are gone or lack what a picture needs; `dated_pictures` gives the image module's settings the step after their save that asks `picture_dates_restyled` for the jobs drawing the standing pictures again, and defines the change that carries them |
 | Test mode | `test_mode_service`, `test_roster_service`, `test_mode_purge`, `backup_service`, `restore_staging`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `restore_staging`, which drives `backup_service` and the framework's `Standstill` and owns no data; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
 | Starting over | `pack_service`, `factory_reset_service`, `in_memory_state` | — |
+
+**What a service owns, it decides and reads; the writes are the stores' ("Stores", below).**
 
 **One judge of a shared moment.** `round_holding` in `season_service` answers whether a round of a
 division holds a moment, and every path that schedules a round asks it: the running season's
@@ -405,6 +409,32 @@ version and the fitting of text to Discord's limits, are the `utils` layer's [AR
 rendering of a date for a graphic is the image module's.
 
 **The database code** is the framework's (`framework.md`, "The database").
+
+### Stores
+
+`core/stores/` holds every write to core's tables, one file to a group of them:
+
+| Store | Looks after |
+|---|---|
+| `league_store` | the league's one row: the claim on the server, core's settings, the hub's panel, test mode |
+| `season_store` | the seasons, and the questions their reviews have standing |
+| `division_store` | the divisions, their two channels, and where their lineup and calendar stand |
+| `round_store` | the rounds and their sessions |
+| `team_store` | the league's list of teams, each division's copy of it, and the teams' roles |
+| `seat_store` | the seats, the placements, and the lineup each round keeps |
+| `driver_store` | the drivers, their accounts, their memberships and their history |
+
+A round's lineup is `seat_store`'s because it is taken from the seats, leaving out one held on a
+placement not yet committed. That condition, `uncommitted_seat_excluded`, is written once, there, and every
+reader that walks the seats takes it from there.
+
+**`round_store.set_status` is told from which states a round may move.** A caller that has just read the
+round on the same connection may hand it None, for any. `set_round_status_on`, which the modules call, never
+does: called with no states it hands over every state that is not settled, so that a settled round is never
+opened again.
+
+**The order of the writes in a save is the service's**, since the links above stop a delete made too
+early: the stores say what each write means, not when it is made.
 
 ### The entry point
 
@@ -1046,7 +1076,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | An amendment is judged and saved as `as_saved` derives it | `as_saved`'s docstring | `test_the_changes_are_judged_as_they_are_saved`, `test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared` |
 | A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
 | An amendment's calendar is planned by its `close`, where the save was made, and after the arming: a calendar Discord refuses cannot stop the round's timed work being armed, and the calendar still follows the save where the arming is dropped | `round_amend_change`'s `close` docstring | `test_a_calendar_refused_after_an_amendment_stops_the_queue_with_the_round_already_armed`, `test_an_amendment_s_calendar_is_posted_though_its_round_s_results_came_in_before_the_arming`, `test_an_amendment_not_saved_lists_the_notices_of_the_call_it_posted` |
-| `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `config_service`'s docstring, `ConfigService.claim_on` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
+| `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `league_store.claim` and `release_claim` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
 | One live season, held by the schema rather than each reader | `idx_seasons_one_live`; `tests/core/test_one_live_season_per_server.py`'s docstring | `test_a_second_live_season_is_refused` |
 | A placed driver's seat stops a division's delete | `delete_division_on` | `test_a_division_with_a_driver_placed_in_it_is_not_deleted` |
 | A reassign judges every refusal on its save's connection before it writes | `DriverService.reassign_judged_on`, `driver_changes`' docstring | `test_a_failed_driver_reassign_changes_nothing`, `test_a_refusal_found_inside_the_save_ends_the_reassign_and_the_lane_goes_on` |
@@ -1097,8 +1127,9 @@ the move is saved with whatever caused it:
 **Every writer holds the move to the permitted ones itself**, rather than trust its caller's checks.
 The stage functions in `season_lifecycle_service` write through `_move_on`, which refuses a move the
 table does not permit and conditions the write on the stage it read. `complete_season_on` and
-`cancel_season_on` write only from the stages the table leads there from (`stages_leading_to`). Each
-raises `InvalidStageTransition` rather than give a result a caller may ignore, so that the save it is
+`cancel_season_on` write only from the stages the table leads there from (`stages_leading_to`). All of
+them write through `season_store.move_stage`, which takes the stages it may move from and says whether it
+did. Each raises `InvalidStageTransition` rather than give a result a caller may ignore, so that the save it is
 part of is undone whole. `transition_to_active_on` moves only a season in Placements, and the trigger
 carries its stage. The triggers hold a stage to its status and judge no move: the table would
 otherwise be kept twice, in SQL and in Python.
@@ -1135,8 +1166,8 @@ What a driver is, their states and their accounts, are the core specification's 
 [COR-DRV-012], [COR-ACC-001]).
 
 **One writer of a driver's state.** `ALLOWED_TRANSITIONS`
-(`core/services/drivers/driver_service.py`) is the table, and `write_transition` is the one
-statement that writes `current_state`: it raises `InvalidDriverTransition` for a move the table does
+(`core/services/drivers/driver_service.py`) is the table, and `write_transition` is the one function
+that judges a move and writes it, through `driver_store.set_state`, which nothing else calls: it raises `InvalidDriverTransition` for a move the table does
 not allow, having written nothing, and commits nothing. Every caller changing a state inside a
 larger write calls it rather than the update (its docstring). `DriverService.transition_on` creates
 a profile where none exists and the table allows the move from Not Signed Up; no transition deletes
@@ -1183,7 +1214,7 @@ reach, the two ways a signup is approved
 (`test_an_approved_signup_s_nationality_becomes_the_driver_s`,
 `test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save`), and
 `driver_nationality_change` (`/driver nationality`), which sets or clears it by a manager's hand.
-`DriverService._merge` is the third writer, folding the absorbed profile's nationality in beside the
+`DriverService._merge` is the third to set it, folding the absorbed profile's nationality in beside the
 former-driver flag (`test_a_merge_keeps_the_kept_driver_s_nationality_else_the_other_s`).
 
 `driver_nationality_change` judges its refusals in `_judge_on` at the ask, as the change starts and
@@ -1201,7 +1232,8 @@ roster's removal), and a merge leaves a single nationality.
 connection (`DriverService.reassign_judged_on`), then writes; where the new account is another
 driver's current one, the two profiles merge (`DriverService._merge`), the modules re-pointing their
 rows through `profiles_merged` first. Core's own rows move before the absorbed profile is deleted, a
-round's lineup among them, which the delete would otherwise cascade away. Role moves, the modules'
+round's lineup among them, which the delete would otherwise cascade away: through `driver_store` and
+`seat_store`, in the order `_merge` sets. Role moves, the modules'
 jobs (`driver_account_changed`) and the portrait's discard follow the save as jobs of their own.
 
 **Whether the league runs with reserves is one rule, read in one place** (core specification
@@ -1380,7 +1412,8 @@ connection it holds, at the ask, as the change starts and in the save.
 fake driver at Not Signed Up with no seat, flagged as a test driver, with a synthetic id above any
 real Discord id; the signup, or with the signup module off `/driver assign` or `/driver assign-bulk`
 alone, then moves it through the state machine, and its docstring says why the insert bypasses
-`write_transition`. Only the roster's remove and clear delete one, through `delete_driver_profiles`,
+`write_transition`. The insert is `driver_store.insert_test_driver`, followed by the history an earlier
+driver of the same identifier left (`reattach_history`). Only the roster's remove and clear delete one, through `delete_driver_profiles`,
 keeping its history; no way out of test mode does, so a fake driver outlives the test season that
 made it, at Not Signed Up with no live seat. A kept fake driver is hidden from a real league by
 construction: the readers of a season and of a state pass it by, it holds no seat in the live
