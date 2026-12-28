@@ -18,8 +18,8 @@ Answers to `architecture.md`, "The database".
 
 ### Weather's tables
 
-Weather owns three tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
-declared in `framework/db/migrations/001_baseline.sql`.
+Weather owns three tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`.
 
 | Table | One row is | Held to it by |
 |---|---|---|

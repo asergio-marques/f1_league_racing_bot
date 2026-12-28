@@ -21,9 +21,9 @@ Answers to `architecture.md`, "The database".
 
 ### Results' tables
 
-Results owns twenty-nine tables (`TABLE_OWNER` in `tools/lint/tables.py`),
-all declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written on a
-connection the change queue or a core hook hands in: nothing in `results/` commits.
+Results owns twenty-nine tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`. Every one of them is written on a connection the change
+queue or a core hook hands in: nothing in `results/` commits.
 
 **The submission and amendment conversations**
 
@@ -148,12 +148,14 @@ code to it.
 | Table | Written by | What it writes |
 |---|---|---|
 | `round_submission_channels` | `submission_changes` | a submission opened with its channel, closed, and cleared |
-| | `review_open_change` | the review prompt's messages, and the approval question's cleared |
+| | `review_open_change` | the review prompt's messages, with whether the results are posted, and the approval question's cleared |
 | | `review_verdicts` | the appeals prompt's messages |
-| | `review_confirm_change`, `review_stage_change`, `review_posting` | the approval question's messages, recorded, posted afresh and cleared; `review_posting` also drops the row of a channel that has gone |
+| | `review_stage_change` | the messages of a prompt as it is redrawn, the review's or the appeals', and the approval question's cleared |
+| | `review_confirm_change` | the approval question's messages |
+| | `review_posting` | the approval question's messages cleared, and the row of a channel that has gone |
 | | `resubmission_changes` | the resubmission announcement's message |
 | | `channel_replacement` | the new channel's id, every message of the old one forgotten |
-| | `results_purge_service` | a deleted round's row, and every message id cleared by a pack |
+| | `results_purge_service` | a deleted round's row, and the ids of the review's prompt and the resubmission's announcement cleared by a pack |
 | `round_amend_channels` | `amend_changes` | an amendment opened with its channel, and when its first prompt appeared |
 | | `amendment_writes` | the round as it stood before, the deadline, the announcements superseded, and the claim on an amendment being put back |
 | | `review_posting` | the row of a channel deleted |
@@ -175,7 +177,7 @@ code to it.
 | | `channel_move` | the channel a post stands in, noted before the setting moves |
 | | `results_purge_service` | a deleted round's rows |
 | `qualifying_session_results`, `race_session_results` | `result_submission_service` | the drivers' rows of a session |
-| | `amendment_writes` | an amended session's rows, deleted to be written again |
+| | `amendment_writes` | an amended session's rows, deleted to be written again, and a session's rows put back as an amendment is undone |
 | | `scoring` | the points a row earns |
 | | `penalty_service` | the penalties applied to a row, its outcome and its finishing position |
 | | `results_purge_service` | a deleted driver's rows unlinked, and a merged driver's handed to the one kept |
@@ -218,14 +220,14 @@ code to it.
 
 ### Results' own columns on core's tables
 
-None. The linter's `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` name no column of results'. Results keeps its switch in its own settings table, as every module does but
-weather and signup. A round's status is core's: results moves it through core's writers
-(`set_round_status_on`, `end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's
-tables through core's readers (`season_service.round_facts_on` among them). A round's lineup is
-core's too: results records it through `record_round_lineup_on`, marks its drivers through
-`keep_in_lineup_on`, restores a saved session's through `restore_to_lineup_on`, asks of it through
-`lineup_holds_on` and `lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and
-`TeamService.get_round_lineup`.
+None. The linter's `OWN_COLUMNS` and `READS_OF_OWN_COLUMNS` name no column of results'. Results
+keeps its switch in its own settings table, as every module does but weather and signup. A round's
+status is core's: results moves it through core's writers (`set_round_status_on`,
+`end_round_not_held_on`, `end_rounds_awaiting_results_on`), and reads core's tables through core's
+readers (`season_service.round_facts_on` among them). A round's lineup is core's too: results
+records it through `record_round_lineup_on`, marks its drivers through `keep_in_lineup_on`, restores
+a saved session's through `restore_to_lineup_on`, asks of it through `lineup_holds_on` and
+`lineup_owed_on`, and reads it through `rounds_owed_a_lineup` and `TeamService.get_round_lineup`.
 
 ### Links, and what stops a delete
 

@@ -21,9 +21,9 @@ Answers to `architecture.md`, "The database".
 
 ### Attendance's tables
 
-Attendance owns six tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
-declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot
-runs, on a connection the change queue or a core hook hands in.
+Attendance owns six tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot runs, on a
+connection the change queue or a core hook hands in.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -77,7 +77,7 @@ code to it. The writing is spread across the topic files, each writing what its 
 | | `attendance_hooks` | a deleted round's, a deleted driver's and a merged driver's rows |
 | `rsvp_embed_messages` | `attendance_config_service.AttendanceService` | the call's row, and the lists of ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
-| | `check_in_clean_up` | a message forgotten as it comes down; a row deleted with its call, as well where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand |
+| | `check_in_clean_up` | a message forgotten as it comes down; a row deleted with its call, and so where a switch-off withdraws it (`check_in_withdrawn`, which reuses the take-down job), the answers and `rounds.checkin_cleared` then left as they stand |
 | | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
 | `check_in_answers` | `attendance_config_service.AttendanceService` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
 | | `attendance_config_service.AttendanceService` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
@@ -87,8 +87,7 @@ code to it. The writing is spread across the topic files, each writing what its 
 | | `rsvp_service` | lowered when an amended round reopens its check-in |
 
 The files are the topics the module's work falls into, and a writer sits in the file whose topic it
-is, not beside every table it touches: each records on a row what its own topic works out, so
-[ARC-DAT-027] names several files for one table.
+is, not beside every table it touches: so several files are named for one table [ARC-DAT-028].
 
 ### The stored copies of derived figures
 

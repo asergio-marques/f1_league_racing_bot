@@ -342,11 +342,10 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`).
-Core reads and writes them only through the framework's services (`queue_records`, `audit_service`,
-`retry_service`, `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s
-("Core's tables"). `schema_migrations` is the migrations' own record, written by `run_migrations`
-alone.
+The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reads and writes them
+only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
+`open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
+`schema_migrations` is the migrations' own record, written by `run_migrations` alone.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -372,7 +371,7 @@ code to it.
 | | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmations` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
 
-### What holds the connections
+### What a connection is held to
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|

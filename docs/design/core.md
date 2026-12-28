@@ -21,10 +21,10 @@ Answers to `architecture.md`, "The database".
 
 ### Core's tables
 
-Core owns seventeen tables (`TABLE_OWNER` in `tools/lint/tables.py`), all
-declared in `framework/db/migrations/001_baseline.sql`. The framework's five (the queue's two, the
-record's, the log lines' and the open confirmations') and the migrations' own record are
-`framework.md`'s ("The database"); core asks of them as below.
+Core owns seventeen tables (`TABLE_OWNER` in `tools/lint/tables.py`), all declared in
+`framework/db/migrations/001_baseline.sql`. The framework's five (the queue's two, the record's, the
+log lines' and the open confirmations') and the migrations' own record are `framework.md`'s ("The
+database"); core asks of them as below.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -114,7 +114,7 @@ code to it.
 | | `lineup_posting` | the lineup's message and the channel it was posted in |
 | | `calendar_post_service` | the calendar's messages and the channel they were posted in |
 | | `pack_service` | the ids of both posts cleared by a pack |
-| `rounds` | `season_service`, `season_service.SeasonService` | a round added, copied with its division, renumbered, its status, and a round deleted, on its own or with its division or season |
+| `rounds` | `season_service`, `season_service.SeasonService` | a round added, copied with its division, renumbered, its status, whether it was held, and a round deleted, on its own or with its division or season |
 | | `team_service` (`record_round_lineup_on`) | `lineup_recorded_for`, in the save that records the lineup |
 | `sessions` | `season_service`, `season_service.SeasonService` | a round's sessions made from its format, and deleted with it |
 | `tracks` | nobody | seeded by the baseline |
@@ -130,7 +130,7 @@ code to it.
 | | `season_service.SeasonService` | deleted with the division or season |
 | `driver_profiles` | `driver_service`, `driver_service.DriverService` | a driver created, their state, nationality, former-driver flag and current account, and two drivers merged |
 | | `test_roster_service` | a driver of test mode's created |
-| | `season_lifecycle_service` (`delete_driver_profiles`) | a driver deleted as a season ends |
+| | `season_lifecycle_service` (`delete_driver_profiles`) | a driver deleted, as a season ends or from test mode's roster |
 | `driver_accounts` | `driver_service` (`_merge`) | a merged driver's accounts handed to the one kept; every other row is the triggers' |
 | `driver_history_entries` | `season_end_service` | an entry for each division a driver took part in, as a season ends |
 | | `driver_service` (`_merge`) | a merged driver's entries handed to the one kept |
