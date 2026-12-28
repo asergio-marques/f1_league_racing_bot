@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
   <!-- Drawn for a round of the mystery format, whose track is concealed until it is run
        and whose country is concealed with it. Resolved by the ordinary slug rule from the
-       datum "Mystery" (Constitution XIV.13), exactly as tracks/mystery.svg is.
+       datum "Mystery" [IMG-SHW-022, IMG-ART-005], exactly as tracks/mystery.svg is.
        Same 3:2 aspect as this directory's other assets; plain SVG with no clipPath,
-       gradient or filter, and never padded by the generator (XIV.6).
+       gradient or filter, and never padded by the generator [IMG-ART-025].
        Carries no text: text in an asset font-substitutes and would rasterise differently
        from one machine to the next, so the concealment is drawn as a shape. -->
   <rect width="120" height="80" fill="#e4e4e8"/>
