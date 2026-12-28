@@ -7,9 +7,11 @@ from functools import cache
 
 from lint.bot import (
     LEAGUE_BOT,
+    annotated_class,
     attribute_read_on_the_bot,
     bot_attributes,
     files_by_module_name,
+    imported_names,
     locals_bound_to_the_bot,
     reaches_the_bot,
     visible,
@@ -330,13 +332,21 @@ def every_attribute_set_on_the_bot_by_name_is_declared() -> list[str]:
     }
     nodes = all_nodes()
     bound = locals_bound_to_the_bot(nodes)
+    stated: set[tuple[str, str, str]] = set()
+    for path, function, node in nodes:
+        if isinstance(node, ast.arg) and node.annotation is not None and (
+            annotated_class(node.annotation, imported_names(dict(all_sources())[path], files_by_module_name()))
+            == ("leaguebot.framework.utils.league_bot", "LeagueBot")
+        ):
+            stated.add((path, function, node.arg))
     found, used = [], set()
     for path, function, node in nodes:
         if not (isinstance(node, ast.Call) and call_name(node) == "setattr" and len(node.args) == 3):
             continue
         held, name = node.args[0], node.args[1]
         if not reaches_the_bot(held) and not (
-            isinstance(held, ast.Name) and held.id in visible(bound, path, function)
+            isinstance(held, ast.Name)
+            and (held.id in visible(bound, path, function) or (path, function, held.id) in stated)
         ):
             continue
         attribute = name.value if isinstance(name, ast.Constant) else None

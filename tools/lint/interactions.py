@@ -96,5 +96,6 @@ def no_item_has_its_callback_assigned() -> list[str]:
         for node in walk(tree)
         if isinstance(node, (ast.Assign, ast.AnnAssign))
         for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
-        if isinstance(target, ast.Attribute) and target.attr == "callback"
+        for each in ast.walk(target)
+        if isinstance(each, ast.Attribute) and isinstance(each.ctx, ast.Store) and each.attr == "callback"
     ]
