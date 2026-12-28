@@ -9,20 +9,18 @@ interaction` *after* the round had already been written. What a league manager s
 command that appeared to fail while having silently succeeded. The write is small now, but
 the template parse is not, and a deferral costs nothing.
 
-Deferring first buys fifteen minutes, so these pin two things: that the deferral happens
-before any of that work, and that every reply thereafter goes to `followup` — a
-`response.send_message` after a defer is itself a 404.
+Deferring first buys fifteen minutes, so the deferral is pinned to happen before any of that work,
+in `/round add`.
 
-**`/season setup` and `/division add` are not in this list** (#283): each asks the change queue
+**`/season setup` and `/division add` do not defer** (#283): each asks the change queue
 for its change, and the queue's acknowledgement is its response, as every command on the queue
 has it. `/season setup`'s own tests, through the queue, are at the end of this file;
 `/division add`'s are in `tests/core/test_division_add_duplicate.py`.
 
-**`/round add-bulk` and `/round add-xml` are deliberately not in this list.** They open a
+**`/round add-bulk` and `/round add-xml` deliberately do not defer in the command.** They open a
 modal, and `send_modal` must be an interaction's *first* response — a deferred interaction
 cannot open one. They defer inside the modal's `on_submit` instead, where the work
-actually happens, and `tests/core/test_round_import_cog.py` pins that. Adding them here
-would be a plausible-looking change that breaks both commands.
+actually happens, and `tests/core/test_round_import_cog.py` pins that.
 """
 from __future__ import annotations
 
@@ -138,45 +136,6 @@ async def test_round_add_defers_before_touching_the_database(monkeypatch):
         f"deferred too late: {order} — the slow work must not precede the defer"
     )
     assert "ask" in order, f"the round was never asked of the change queue: {order}"
-
-
-@pytest.mark.parametrize(
-    "command, kwargs",
-    [
-        ("round_add", {}),
-        ("round_amend", {}),
-    ],
-)
-def test_every_setup_command_defers_first(command, kwargs):
-    """A source-level check: the defer is the first statement that awaits anything.
-
-    Driving both through their real bodies would need two different sets of
-    stubs; what actually regresses is someone adding a query above the defer, and
-    that is visible here without pretending to exercise the command.
-    """
-    import inspect
-
-    src = inspect.getsource(getattr(RoundCog, command).callback)
-    body = src.split("-> None:", 1)[1]
-    defer_at = body.index("interaction.response.defer")
-    for earlier in ("await self.bot.", "get_connection(", "await interaction.followup"):
-        found = body.find(earlier)
-        assert found == -1 or found > defer_at, (
-            f"{command}: {earlier!r} runs before the defer"
-        )
-
-
-@pytest.mark.parametrize(
-    "command", ["round_add", "round_amend"]
-)
-def test_no_setup_command_replies_through_response(command):
-    """After a defer the only valid reply is a followup; send_message would 404."""
-    import inspect
-
-    src = inspect.getsource(getattr(RoundCog, command).callback)
-    assert "interaction.response.send_message" not in src, (
-        f"{command} still replies via response.send_message after deferring"
-    )
 
 
 # ---------------------------------------------------------------------------

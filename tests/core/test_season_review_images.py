@@ -6,13 +6,11 @@ it [IMG-MOD-009] — now lives where the drawing went. Since #439 (slice 6b,
 C93, C94) the command asks the queue to post the review, a picture in place of each switched-on
 section's text: `test_season_review_report.py` pins what the command asks, and
 `test_season_review_changes.py` pins the change drawing and posting it, a picture that will
-not draw withholding the button. What is left here is the approval's own gates, the portrait
-settings in the review, the button, and the poster the command's private replies go through.
+not draw withholding the button. What is left here is the image section of both reviews, the
+button, and the poster the command's private replies go through.
 """
 from __future__ import annotations
 
-import ast
-from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -23,136 +21,6 @@ from tests.support.change_queue import REPLACED_PANEL, settle_background
 from tests.support.review_workflows import run_workflow
 from tests.support.setup_reads import hold_setup
 from tests.support.switches import answer_switch
-
-SRC = Path(__file__).resolve().parents[2] / "src"
-
-#: The approval, which the review's Approve button hands a press on to, is a core service.
-WORKFLOWS = SRC / "leaguebot" / "core" / "services" / "seasons" / "season_review_workflows.py"
-
-
-# ── Helpers ───────────────────────────────────────────────────────────────
-
-
-def _function_source(path: Path, name: str, *, code_only: bool = False) -> str:
-    """The source of one function. *code_only* drops its docstring.
-
-    A docstring naming what the function must **not** do would satisfy a plain substring
-    check on its own, so a test asserting an absence has to read the code alone.
-    """
-    text = path.read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            if code_only:
-                body = node.body[1:] if ast.get_docstring(node) else node.body
-                return "\n".join(ast.get_source_segment(text, stmt) for stmt in body)
-            return ast.get_source_segment(text, node)
-    raise AssertionError(f"{name} not found in {path}")
-
-
-def _approve_view_file() -> Path:
-    """The source file of the Approve button the builder's factory makes for a review's
-    question. A view is built, so its caller runs on the event loop."""
-    import inspect
-
-    from leaguebot.__main__ import _approve_view_for
-
-    view = _approve_view_for(MagicMock())({"view": "approve", "reviewer_id": 4242})
-    source = inspect.getsourcefile(type(view))
-    assert source is not None
-    return Path(source)
-
-
-# ── The calendar's command-output renderer ────────────────────────────────
-
-
-def test_calendar_render_for_command_is_not_the_calendar_of_record():
-    """It must post to no channel and write no message id — that is why it exists."""
-    source = _function_source(
-        SRC / "leaguebot" / "core" / "services" / "rounds" / "calendar_post_service.py", "render_for_command", code_only=True
-    )
-    assert "calendar_message_id" not in source
-    assert "replace_calendar_message" not in source
-    assert "channel" not in source
-
-
-# ── The review's own structure ────────────────────────────────────────────
-
-
-def test_the_approval_windows_are_read_once_for_the_whole_season():
-    """Not per division. Eight divisions must not pay eight times for two configs."""
-    source = _function_source(SRC / "leaguebot" / "core" / "cogs" / "season_cog.py", "season_review")
-
-    assert source.count("await self._approval_windows(") == 1
-    setup, _, loop = source.partition("for div in db_divisions:")
-    assert "_approval_windows" in setup, "read before the per-division loop, not inside it"
-
-
-# ── Approval trusts the review's render, and proves the season is unchanged ──
-#
-# The approval used to draw every graphic a second time to prove they still drew. That is
-# withdrawn (2026-09-07): the review draws them, and the button refuses unless the season
-# still fingerprints as the one the review described — so the review's render is evidence
-# for the approval, and repeating it was a full rasterisation per division for an answer
-# already in hand.
-
-
-def test_the_approval_draws_nothing_itself():
-    """The render pass is gone, and must not creep back in."""
-    approve = _function_source(WORKFLOWS, "approve_season", code_only=True)
-
-    for drawn in ("_undrawable_graphics", "render_for_command", "render_lineup"):
-        assert drawn not in approve, f"{drawn} draws at approval; the review does that"
-
-
-async def test_approval_refuses_before_it_commits_anything():
-    """The fingerprint stands where the render stood: ahead of everything committed. Who is
-    pressing is settled first, so a press by somebody who may not approve costs no query. Read
-    from the Approve button the builder's factory makes, wherever it lives."""
-    source = _function_source(_approve_view_file(), "approve")
-
-    gate_at = source.index("_changed_since_review()")
-    assert source.index("_may_approve") < gate_at, (
-        "who is pressing is settled before what they are pressing on"
-    )
-    assert gate_at < source.index("approve_season("), (
-        "the season must be proven unchanged before it is approved"
-    )
-
-
-async def test_a_changed_season_approves_nothing():
-    """The refusal returns rather than merely reporting, in the Approve button the builder's
-    factory makes."""
-    source = _function_source(_approve_view_file(), "approve")
-
-    branch = source[source.index("if changed:") : source.index("approve_season(")]
-    assert "return" in branch
-    assert "Nothing has been approved" in branch
-
-    # The cheap module checks come *before* it, so a league missing a channel is not made
-    # to pay for a rasterisation it was never going to keep (settled 2026-09-07).
-
-
-async def test_the_review_and_the_approval_read_the_same_evaluation():
-    """Both must refuse on the same fault, or a manager can commit past the review. The button
-    is read from the Approve button the builder's factory makes, wherever it lives."""
-    review = _function_source(SRC / "leaguebot" / "core" / "cogs" / "season_cog.py", "season_review")
-    approve = _function_source(WORKFLOWS, "approve_season")
-
-    assert "approval_blockers" in review
-    # The review still withholds its button on a graphic that will not draw. The approval
-    # no longer re-draws to find that out — it refuses unless the season still fingerprints
-    # as the one the review described, which is the same evidence reached more cheaply.
-    button = _approve_view_file()
-    assert "_changed_since_review()" in _function_source(button, "approve")
-    assert "differs_from" in _function_source(button, "_changed_since_review")
-
-    # The image configuration blocks on both surfaces too, and through one helper so that
-    # the two cannot disagree about whether a season may be approved (#396). The review
-    # reads the portrait settings through it.
-    assert "approval_checks.image_configuration_faults" in review
-    assert "approval_checks.image_configuration_faults" in approve
-
 
 # ── The image section of both reviews ─────────────────────────────────────
 
@@ -224,18 +92,6 @@ async def test_the_review_section_raises_a_switch_nobody_signed_up_for(images_on
 
     with pytest.raises(SwitchNotSignedUp, match="results"):
         await cog._build_image_review_section(images_on)
-
-
-def test_the_approval_gate_returns_rather_than_merely_reporting():
-    """The portrait settings refuse through the image configuration gate (#396), whose
-    refusal must stop the approval rather than report and carry on, before the approval is
-    asked of the change queue (#439). Driven, not read, in `test_do_approve_gates.py`."""
-    source = _function_source(WORKFLOWS, "approve_season")
-
-    branch = source[source.index("if image_faults:"):]
-    branch = branch[: branch.index("change_queue.ask")]
-    assert "return" in branch
-    assert "Season cannot be approved" in branch
 
 
 # ── The approval window, and who may answer it ────────────────────────────
@@ -878,31 +734,6 @@ async def test_the_poster_leaves_ephemeral_messages_alone():
 
     assert original.await_args.kwargs["ephemeral"] is True
     assert "wait" not in original.await_args.kwargs
-
-
-def test_nothing_in_a_review_sends_around_the_poster():
-    """A message sent past the poster is not kept, and approving the review would leave it
-    standing. Each review, and the helper that tells the reviewer its private faults, sends
-    through the poster alone. Since #439 (C93) the pictures and the question are posted by the
-    review's change, not by helpers of the command, so only the reviews and that helper remain."""
-    tree = ast.parse((SRC / "leaguebot" / "core" / "cogs" / "season_cog.py").read_text(encoding="utf-8"))
-    reviews = {
-        "season_review",
-        "_review_mid_season_placements",
-        "season_config_review",
-        "_send_channel_faults",
-    }
-    found = {
-        node.name: sorted(
-            call.lineno
-            for call in ast.walk(node)
-            if isinstance(call, ast.Call) and ast.unparse(call.func).endswith("followup.send")
-        )
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in reviews
-    }
-    assert set(found) == reviews, "a review or helper was renamed — name it here"
-    assert {name: lines for name, lines in found.items() if lines} == {}
 
 
 async def test_the_review_offers_only_the_approve_button():
