@@ -386,8 +386,9 @@ async def test_a_command_that_settles_a_driver_refuses_what_names_none(
     typed, a kept fake driver appearing in no command [COR-TST-014]. Nothing is asked of the queue,
     and the log channel takes the refusal as its one line."""
     from tests.core.test_driver_move import _ADMIN
+    from tests.core.test_driver_test_cog import _asked_by_admin
     from tests.support.change_queue import change_rows
-    from tests.support.season_league import _admin_interaction, season_league
+    from tests.support.season_league import season_league
     from tests.support.settings_league import log_lines, said
 
     league = await season_league(tmp_path)
@@ -395,7 +396,7 @@ async def test_a_command_that_settles_a_driver_refuses_what_names_none(
         "INSERT INTO driver_profiles (id, discord_user_id, current_state, is_test_driver, "
         "test_display_name) VALUES (90, ?, 'UNASSIGNED', 1, 'Ghost')", str(_GHOST_ID),
     )
-    asked = _admin_interaction(league, f"driver {command}")
+    asked = _asked_by_admin(league, f"driver {command}")
     given = {}
     if picked is not None:
         given["user"] = league._member(picked)
