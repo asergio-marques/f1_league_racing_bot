@@ -193,7 +193,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import aiosqlite
 import discord
 
-from leaguebot.framework.db.database import get_connection, inserted_id, never_lend
+from leaguebot.framework.db.database import get_connection, never_lend
 from leaguebot.framework.models.change import (
     ALWAYS_RUN_LANES,
     AuditRecord,
@@ -209,6 +209,7 @@ from leaguebot.framework.models.change import (
     VerdictKind,
     left_standing,
 )
+from leaguebot.framework.stores import queue_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
@@ -827,34 +828,20 @@ class ChangeQueue:
         caller has made that check already, as `ask_after` does before it writes the first of two."""
         if check_repeat and await self._repeats(db, change_type, payload):
             return None
-        key = change_type.key(payload)
-        lane = change_type.lane(payload)
-        cursor = await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-            "actor_name, actor_display, what, lane) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                change_type.kind,
-                key,
-                json.dumps(payload),
-                origin.value,
-                getattr(member, "id", None),
-                None if member is None else str(member),
-                getattr(member, "display_name", None),
-                what,
-                lane,
-            ),
+        change_id = await queue_store.insert_change(
+            db, kind=change_type.kind, dedup_key=change_type.key(payload), payload=payload,
+            origin=origin, actor_id=getattr(member, "id", None),
+            actor_name=None if member is None else str(member),
+            actor_display=getattr(member, "display_name", None), what=what,
+            lane=change_type.lane(payload),
         )
-        change_id = inserted_id(cursor)
         first_job: int | None = None
         for position, planned in enumerate(change_type.opening_steps(payload)):
-            cursor = await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change_id, position, planned.name, json.dumps(planned.payload)),
+            job_id = await queue_store.insert_job(
+                db, change_id, position, planned.name, planned.payload
             )
             if first_job is None:
-                first_job = inserted_id(cursor)
+                first_job = job_id
         return change_id, first_job
 
     async def _repeats(
@@ -1145,10 +1132,7 @@ class ChangeQueue:
             else:
                 await interaction.response.send_message(text, ephemeral=True)
             async with self._writing, get_connection(self._db_path) as db:
-                await db.execute(
-                    "UPDATE queued_changes SET acknowledged_at = ? WHERE id = ?",
-                    (self._clock().isoformat(), change_id),
-                )
+                await queue_store.record_acknowledged(db, change_id, at=self._clock())
                 await db.commit()
         except Exception:  # noqa: BLE001 — the change is saved and goes ahead whatever this does
             log.error(
@@ -2888,11 +2872,7 @@ class ChangeQueue:
         db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,
         planned: tuple[PlannedStep, ...],
     ) -> None:
-        """Insert *planned* steps after the step *row*, renumbering the later ones to make room.
-
-        The later steps move one at a time from the last, since a primary key is checked as each
-        row is updated and not once all are.
-        """
+        """Insert *planned* steps after the step *row*, renumbering the later ones to make room."""
         if not planned:
             return
         cursor = await db.execute(
@@ -2900,17 +2880,11 @@ class ChangeQueue:
             "ORDER BY position DESC",
             (change["id"], row["position"]),
         )
-        for later in await cursor.fetchall():
-            await db.execute(
-                "UPDATE queued_change_steps SET position = position + ? "
-                "WHERE change_id = ? AND position = ?",
-                (len(planned), change["id"], later["position"]),
-            )
+        later = [each["position"] for each in await cursor.fetchall()]
+        await queue_store.make_room(db, change["id"], later, len(planned))
         for offset, step in enumerate(planned, start=1):
-            await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change["id"], row["position"] + offset, step.name, json.dumps(step.payload)),
+            await queue_store.insert_job(
+                db, change["id"], row["position"] + offset, step.name, step.payload
             )
 
     async def _ask_on(
@@ -2922,21 +2896,12 @@ class ChangeQueue:
         for is wanted whatever was asked for before.
         """
         change_type = self._type(follow_on.kind)
-        cursor = await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, actor_name, "
-            "actor_display, what, lane) VALUES (?, ?, ?, 'BOT', ?, ?, ?, ?, ?)",
-            (
-                follow_on.kind,
-                change_type.key(follow_on.payload),
-                json.dumps(follow_on.payload),
-                change["actor_id"],
-                change["actor_name"],
-                change["actor_display"],
-                follow_on.what,
-                change_type.lane(follow_on.payload),
-            ),
+        change_id = await queue_store.insert_change(
+            db, kind=follow_on.kind, dedup_key=change_type.key(follow_on.payload),
+            payload=follow_on.payload, origin=ChangeOrigin.BOT, actor_id=change["actor_id"],
+            actor_name=change["actor_name"], actor_display=change["actor_display"],
+            what=follow_on.what, lane=change_type.lane(follow_on.payload),
         )
-        change_id = inserted_id(cursor)
         held = self._held_and_updatable(change)
         if change_type.tell_origin is not None and held is not None:
             self._held[change_id] = _Held(
@@ -2944,11 +2909,7 @@ class ChangeQueue:
                 acknowledged=datetime.fromisoformat(change["acknowledged_at"]),
             )
         for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
-            await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, payload) "
-                "VALUES (?, ?, ?, ?)",
-                (change_id, position, planned.name, json.dumps(planned.payload)),
-            )
+            await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
 
     async def _audit(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, audit: AuditRecord
