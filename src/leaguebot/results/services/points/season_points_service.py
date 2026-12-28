@@ -18,7 +18,7 @@ from leaguebot.results.models.points_changed import PointsChanged, ValueChange
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.services.points import points_config_service
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
-from leaguebot.results.stores import season_points_store
+from leaguebot.results.stores import points_amendment_store, season_points_store
 from leaguebot.results.utils.points_ordering import ordering_message, ordering_violations
 
 if TYPE_CHECKING:
@@ -617,13 +617,7 @@ async def install_staged_points_on(db: aiosqlite.Connection, season_id: int) -> 
     current = await _points_table(db, "season_points_entries", "season_points_fl", season_id)
 
     await season_points_store.take_working_copy(db, season_id)
-    await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
-    await db.execute(
-        "UPDATE season_amendment_state SET amendment_active = 0, modified_flag = 0 "
-        "WHERE season_id = ?",
-        (season_id,),
-    )
+    await points_amendment_store.end(db, season_id)
     return _changed(current, staged)
 
 

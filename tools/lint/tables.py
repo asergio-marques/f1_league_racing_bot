@@ -95,7 +95,6 @@ _CODE = re.compile(r"`([^`]+)`")
 SUB = "results/services/submission/"
 REV = "results/services/review/"
 AMD = "results/services/round_amendment/"
-PTS = "results/services/points/"
 
 #: The parts whose writes are yet to move into stores, one to a table [ARC-DAT-027], and the issue that
 #: moves them. The list can only get shorter.
@@ -127,9 +126,6 @@ KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
     ("round_amend_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
-    ("season_amendment_state", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
-    ("season_modification_entries", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
-    ("season_modification_fl", f"{PTS}season_points_service.py", "install_staged_points_on"): (1, "#1162"),
 }
 
 

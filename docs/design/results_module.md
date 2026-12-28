@@ -207,8 +207,8 @@ code to it.
 | `points_config_entries`, `points_config_fl` | `league_points_store` | what each position pays, and a race session's fastest-lap bonus with its limit |
 | `season_points_links` | `season_points_store` | a configuration attached to a season and detached, one season's or, as the configuration is removed, several's; and a deleted season's links |
 | `season_points_entries`, `season_points_fl` | `season_points_store` | a season's own copy, taken as it is first confirmed, replaced by an approved amendment's working copy, and a deleted season's |
-| `season_amendment_state`, `season_modification_entries`, `season_modification_fl` | `amendment_mode_service` | amendment mode switched on and off, and the working copy staged, changed and reverted |
-| | `results_purge_service` | a deleted season's rows |
+| `season_amendment_state` | `points_amendment_store` | amendment mode switched on, and ended as it is switched off or approved; whether anything is staged; and a deleted season's row |
+| `season_modification_entries`, `season_modification_fl` | `points_amendment_store` | the working copy filled from the season's points, staged, put back and emptied, and a deleted season's |
 | `division_results_config` | `results_settings_store` | each division's three channels and whether its standings show reserves, each naming its one column, and a deleted division's row |
 | `results_module_config` | `results_settings_store` | the switch raised and lowered, and the league's standings setting, each naming only its own column |
 

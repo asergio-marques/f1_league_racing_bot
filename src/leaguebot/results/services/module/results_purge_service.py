@@ -68,7 +68,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.results.stores import results_settings_store, season_points_store
+from leaguebot.results.stores import points_amendment_store, results_settings_store, season_points_store
 
 log = logging.getLogger(__name__)
 
@@ -511,9 +511,7 @@ async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]
 async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     """Delete results' rows of *season_id* on *db*, committing nothing: the season's own copy of
     the points configuration, its amendment state and the modifications an amendment holds."""
-    await db.execute("DELETE FROM season_modification_fl WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_modification_entries WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_amendment_state WHERE season_id = ?", (season_id,))
+    await points_amendment_store.delete_season(db, season_id)
     await season_points_store.delete_season(db, season_id)
 
 
