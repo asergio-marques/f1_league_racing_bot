@@ -201,7 +201,7 @@ def every_helper_the_lookup_check_passes_over_is_in_the_source() -> list[str]:
     """Each cog-facing helper and each allowed lookup names a function the source holds."""
     return outlived(
         "COG_FACING_HELPERS or LOOKUPS_ALLOWED",
-        COG_FACING_HELPERS | LOOKUPS_ALLOWED.keys(),
+        LOOKUPS_ALLOWED | dict.fromkeys(COG_FACING_HELPERS, "a helper the cogs use"),
         functions_among(all_nodes()),
     )
 

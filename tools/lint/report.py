@@ -61,6 +61,11 @@ def compare(found: Counter[tuple[str, str]], known: Known) -> list[str]:
 
 
 def outlived(what: str, named: Collection, present: Collection) -> list[str]:
-    """A line for each of *named*, the entries of the list *what*, that is not among *present*: an
-    exception whose function or call has gone would quietly excuse the next one of its name."""
-    return [f"{what} names {entry}, which the source no longer holds" for entry in sorted(set(named) - set(present))]
+    """A line for each of *named*, the entries of the list *what*, that is not among *present*, for an
+    exception whose function or call has gone would quietly excuse the next one of its name; and, where the
+    list gives a reason beside each entry, a line for each that gives none."""
+    gone = [f"{what} names {entry}, which the source no longer holds" for entry in sorted(set(named) - set(present))]
+    if not isinstance(named, Mapping):
+        return gone
+    reasons = {entry: value if isinstance(value, str) else value[-1] for entry, value in named.items()}
+    return gone + [f"{what} gives no reason for {entry}" for entry, reason in sorted(reasons.items()) if not reason.strip()]
