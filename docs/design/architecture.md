@@ -13,7 +13,7 @@ disagree about what the code *does*, the code wins and this file is corrected.
 It holds no rule a league would notice, except where the shape of the code decides something a
 league sees, such as the names of commands or what waits and what is refused; each of those is
 written into its specification too, when the work that builds it lands. The rest live in the
-specifications under `docs/wip-specs/`, and this file points to them rather than repeat them.
+specifications under `docs/specs/`, and this file points to them rather than repeat them.
 
 **Every binding rule is a numbered line,** stated once: `ARC`, the code of its section, and a
 number. The prose beneath a group of rules gives their reasons, the mechanism and the options

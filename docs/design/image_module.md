@@ -9,7 +9,7 @@ unless it says otherwise.
 It cites the rules it rests on rather than restating them, and is corrected at close-out where it
 disagrees with the code (CLAUDE.md, the `docs/design/` row): what binds every module is
 `architecture.md`'s, core's side of a seam is `core.md`'s, and what a league sees is the image
-module specification's (`docs/wip-specs/image_module_specification.md`), cited by its rules' IDs.
+module specification's (`docs/specs/image_module_specification.md`), cited by its rules' IDs.
 
 ---
 

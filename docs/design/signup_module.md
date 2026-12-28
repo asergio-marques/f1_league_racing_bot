@@ -9,7 +9,7 @@ how it fails, and the constraints a later reader might tune away. Every path is 
 It cites rules rather than restating them. What binds every module is `architecture.md`'s, cited by
 the number of its rule, or by a section's heading where the whole section is meant; core's side of a
 seam is `core.md`'s; what a league sees is the signup specification's
-(`docs/wip-specs/signup_module_specification.md`), cited by its rules' IDs, and the core
+(`docs/specs/signup_module_specification.md`), cited by its rules' IDs, and the core
 specification's where a rule is core's. A constraint on one function lives in that function's
 docstring, pinned by its test, and is named here only where the shape depends on it. Where this file
 and the code disagree about what the code does, the code wins, and the file is corrected at

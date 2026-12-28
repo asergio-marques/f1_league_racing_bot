@@ -36,15 +36,15 @@ naming the kind.
 **The bot fills a blank by its `id`.** A text element with `id="division_name"` receives the
 division's name, and an image with `id="track_flag"` the flag. Each kind of picture has its own
 list of blanks, some mandatory and some optional, and the image specification holds every list, in
-a table under the picture's name: [calendar](../../../docs/wip-specs/image_module_specification.md#calendar-image-generation),
-[lineup](../../../docs/wip-specs/image_module_specification.md#lineup-image-generation),
-[results](../../../docs/wip-specs/image_module_specification.md#results-image-generation),
-[standings](../../../docs/wip-specs/image_module_specification.md#standings-image-generation),
-[attendance sheet](../../../docs/wip-specs/image_module_specification.md#attendance-image-generation),
-[check-in call](../../../docs/wip-specs/image_module_specification.md#check-in-image-generation),
-[forecasts](../../../docs/wip-specs/image_module_specification.md#weather-image-generation),
-[verdicts](../../../docs/wip-specs/image_module_specification.md#verdicts-image-generation) and
-[verdict banner](../../../docs/wip-specs/image_module_specification.md#verdict-banner-image-generation).
+a table under the picture's name: [calendar](../../../docs/specs/image_module_specification.md#calendar-image-generation),
+[lineup](../../../docs/specs/image_module_specification.md#lineup-image-generation),
+[results](../../../docs/specs/image_module_specification.md#results-image-generation),
+[standings](../../../docs/specs/image_module_specification.md#standings-image-generation),
+[attendance sheet](../../../docs/specs/image_module_specification.md#attendance-image-generation),
+[check-in call](../../../docs/specs/image_module_specification.md#check-in-image-generation),
+[forecasts](../../../docs/specs/image_module_specification.md#weather-image-generation),
+[verdicts](../../../docs/specs/image_module_specification.md#verdicts-image-generation) and
+[verdict banner](../../../docs/specs/image_module_specification.md#verdict-banner-image-generation).
 A file missing a mandatory blank, or holding one that belongs to another picture of the same module, such as a race's column in the
 qualifying file, is refused, and
 `/images template …` names the blank. A misspelt optional blank is not reported: it stays as you drew it.

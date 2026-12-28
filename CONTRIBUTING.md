@@ -17,7 +17,7 @@ A good issue carries:
 - **How to reproduce** — the shortest path that gets there.
 - **Where it is** — the function and file, once the above are clear.
 - **Which rule it is about** — by its number, such as `COR-DIV-007`, where a specification under
-  `docs/wip-specs/` has one. Whoever finds the bot at odds with that rule later looks for the issue by
+  `docs/specs/` has one. Whoever finds the bot at odds with that rule later looks for the issue by
   the number, to learn that the bot is still to follow it. An issue that wants the rule itself changed
   says so under a **Rule to change** heading, and one about a case no rule covers says that none does.
 

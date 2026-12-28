@@ -8,7 +8,7 @@ their accounts, and test mode). Every path is under `src/leaguebot/` unless it s
 It cites rules rather than restating them. What applies to every part of the bot is
 `architecture.md`'s, cited by the number of its rule, or by a section's heading where the whole
 section is meant; this file says only how core's code carries it out. What a league sees is the core
-specification's (`docs/wip-specs/core_specification.md`), cited by its section heading. A constraint
+specification's (`docs/specs/core_specification.md`), cited by its section heading. A constraint
 on one function lives in that function's docstring, pinned by its test, and is named here only where
 the shape depends on it. Where this file and the code disagree about what the code does, the code
 wins, and the file is corrected at close-out.
