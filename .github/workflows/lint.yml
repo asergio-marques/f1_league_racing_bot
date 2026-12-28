@@ -1,0 +1,40 @@
+name: Check the rules about the code
+
+# The rules about how the bot's code is written, checked by the same command a developer runs by
+# hand: `python tools/lint` (#1157). The tests check how the bot works, and never these.
+#
+# `pull_request` rather than `push`, so that a fork's pull request is checked too: the check only
+# reads, and the read-only token a fork is given is enough. `push` on `main` checks what a merge
+# made of two pull requests that passed apart. The job's name, `python-lint-check`, is what the
+# ruleset on `main` is to require, so neither is renamed without the other.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-lint-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: 3.13
+
+    # The whole of `requirements.txt`: the linter imports the cogs, to read the commands the bot has,
+    # and builds the schema through the bot's own migrations.
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Check the rules about the code
+      run: python tools/lint
