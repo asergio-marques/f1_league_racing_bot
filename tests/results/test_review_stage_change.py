@@ -1164,7 +1164,6 @@ def _refusals(league: ReviewLeague) -> list[str]:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#1032: a removal is not measured against what is taken back")
 @pytest.mark.parametrize("review, seconds, first, session, liam", [
     pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
                  id="penalty-review"),
@@ -1283,7 +1282,6 @@ async def test_a_removal_that_leaves_no_more_taken_back_than_penalties_is_carrie
     assert _refusals(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#1032: a removal is not measured again at its turn")
 async def test_a_removal_is_measured_again_when_its_turn_comes(tmp_path):
     """[COR-QUE-014], [RES-REV-047] Liam has +10s staged in round 3's penalty review, whose lane is
     stopped at another job. Alex stages -10s for Liam against it, then presses Remove #1 on the

@@ -202,6 +202,35 @@ async def seconds_carried_on(
     ) // 1000
 
 
+def to_remove_first(
+    carried_s: int, staged: list[StagedPenalty], driver_user_id: int, session_type: SessionType
+) -> list[int]:
+    """The places in *staged* of the negative sanctions to remove, newest first, so that the
+    driver has no more time taken back than penalties in the session [RES-REV-047]: none where
+    they have no more already.
+
+    *carried_s* is what their result carries (`seconds_carried_on`); a caller measuring the
+    removal of an entry of *staged* passes it less that entry's seconds, so that the places stay
+    those of the list as the review numbers it.
+    """
+    total = carried_s + staged_seconds(staged, driver_user_id, session_type)
+    places: list[int] = []
+    for place in reversed(range(len(staged))):
+        if total >= 0:
+            break
+        sp = staged[place]
+        if (
+            sp.driver_user_id == driver_user_id
+            and sp.session_type == session_type
+            and sp.penalty_type == "TIME"
+            and sp.penalty_seconds is not None
+            and sp.penalty_seconds < 0
+        ):
+            places.append(place)
+            total -= sp.penalty_seconds
+    return places
+
+
 # ---------------------------------------------------------------------------
 # Time helpers
 # ---------------------------------------------------------------------------

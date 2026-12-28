@@ -19,7 +19,11 @@ one, and an old press staged nothing against it).
 **The check** is the review's own: while the round is at the stage the review is of, and its prompt
 is the one the channel records (`_review_moved_on`, `_appeals_review_moved_on`). It is asked again
 as the change comes up to run, so a staging that waited behind a stop and found the prompt replaced
-is dropped, and a stop is not left behind it.
+is dropped, and a stop is not left behind it. A removal is measured there too [RES-REV-047]: taking
+off a time penalty is refused where the driver would be left with more time taken back than
+penalties in that session, on the list the stage works on alone. A correction an amendment keeps for
+its appeals stage cannot be removed in its report stage, and is measured when the appeals stage is
+approved.
 
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
@@ -63,7 +67,11 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.framework.db.database import get_connection
-from leaguebot.results.services.review.penalty_service import StagedPenalty
+from leaguebot.results.services.review.penalty_service import (
+    StagedPenalty,
+    seconds_carried_on,
+    to_remove_first,
+)
 from leaguebot.results.services.review import review_state, appeals_review_views, penalty_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
 from leaguebot.results.services.review import review_posting
@@ -142,6 +150,32 @@ def _apply(state: PenaltyReviewState, payload: dict[str, Any]) -> None:
         (state.staged_appeals if payload.get("appeals") else state.staged).clear()
     elif item["op"] != MAKE_CHANGES:
         raise ValueError(f"unknown item staged: {item['op']!r}")
+
+
+async def _removal_refusal(state: PenaltyReviewState, name: str, place: int) -> str | None:
+    """Why the entry at *place* of the list *name* cannot be removed, or None where it can
+    [RES-REV-047]. Only a time penalty can be what a negative sanction takes back: removing a
+    pardon, a disqualification, no further action or a negative sanction is never refused."""
+    if name == PARDONS:
+        return None
+    staged: list[StagedPenalty] = _list_of(state, name)
+    removed = staged[place]
+    seconds = removed.penalty_seconds
+    if removed.penalty_type != "TIME" or seconds is None or seconds < 0:
+        return None
+    driver, session_type = removed.driver_user_id, removed.session_type
+    async with get_connection(state.db_path) as db:
+        carried = await seconds_carried_on(db, state.round_id, session_type, driver)
+    first = to_remove_first(carried - seconds, staged, driver, session_type)
+    if not first:
+        return None
+    named = (await review_state._named_drivers(state, [driver]))[driver]
+    session = review_state.session_label(session_type, is_sprint=state.is_sprint)
+    return (
+        f"\u274c Removing this **{review_state._pen_label(removed)}** would leave {named} with "
+        f"more time taken back than penalties in the **{session}**. "
+        f"Remove {review_state._entries_named(staged, first)} first."
+    )
 
 
 async def approval_on_the_row(db_path: str, round_id: int) -> int | None:
@@ -315,8 +349,13 @@ def review_stage_change() -> ChangeType:
         if refusal is not None:
             return Verdict.refuse(refusal)
         item = ctx.payload["item"]
-        if item["op"] == REMOVE and _place_of(state, item) is None:
-            return Verdict.refuse(NO_LONGER_THERE)
+        if item["op"] == REMOVE:
+            place = _place_of(state, item)
+            if place is None:
+                return Verdict.refuse(NO_LONGER_THERE)
+            refusal = await _removal_refusal(state, item["list"], place)
+            if refusal is not None:
+                return Verdict.refuse(refusal)
         return Verdict.go()
 
     def outcome(ctx: OutcomeContext) -> str:

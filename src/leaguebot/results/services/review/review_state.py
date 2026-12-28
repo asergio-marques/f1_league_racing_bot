@@ -187,6 +187,15 @@ def _pen_label(sp: StagedPenalty) -> str:
     return f"+{sp.penalty_seconds}s" if sp.penalty_seconds > 0 else f"{sp.penalty_seconds}s"
 
 
+def _entries_named(staged: list[StagedPenalty], places: list[int]) -> str:
+    """The entries at *places* as a refusal names them, by the number on their Remove button and
+    their seconds, in the order given: "#3 (**-5s**) and #2 (**-10s**)"."""
+    named = [f"#{place + 1} (**{_pen_label(staged[place])}**)" for place in places]
+    if len(named) == 1:
+        return named[0]
+    return f"{', '.join(named[:-1])} and {named[-1]}"
+
+
 async def _shown(state: PenaltyReviewState, driver_user_id: int) -> int:
     """The account a message names *driver_user_id*'s driver by: the one they use now.
 
