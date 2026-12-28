@@ -73,6 +73,9 @@ bot.db
 # Written beside the databases when a test-mode backup is locked (`LOCK_NAME` in
 # `backup_service.py`).
 backup.lock
+# A backup is copied under this name first, and renamed once whole; one is left behind only where
+# the bot is killed in the middle of the copy.
+*.db*.part
 
 # Flask stuff:
 instance/
