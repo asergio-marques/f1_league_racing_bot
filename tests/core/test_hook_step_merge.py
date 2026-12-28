@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from leaguebot.core.services.drivers.driver_changes import driver_reassign_change
+from leaguebot.core.services.modules.dated_pictures import dated_pictures_change
 from leaguebot.core.services.rounds.round_amend_change import round_amend_change, round_rearm_change
 from leaguebot.core.services.seasons.season_approval_change import season_approval_change
 from leaguebot.core.services.seasons.season_end_changes import season_complete_change
@@ -83,6 +84,7 @@ _GATHERED = [
     pytest.param(driver_reassign_change, "driver_account_changed_steps", id="driver-reassign"),
     pytest.param(season_complete_change, "season_completed_steps", id="season-complete"),
     pytest.param(season_approval_change, "placements_confirmed_steps", id="season-approval"),
+    pytest.param(dated_pictures_change, "picture_dates_restyled_steps", id="dated-pictures"),
 ]
 
 
