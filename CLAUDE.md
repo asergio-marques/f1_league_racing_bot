@@ -147,10 +147,10 @@ the tests and the settings files that pin them.
   modules. Where sessions or agents work in parallel, every run goes behind
   `flock -w 3600 /tmp/f1-pytest.lock`, as the `fix-issue` skill gives it.
 - **Only how the bot functions is tested** (decided 2026-12-28, #1158). No test checks a document, a
-  tool, CI, the suite itself or the text of the source code. What the bot is built from counts as how
-  it functions: its commands and who may run them, the shipped artwork, its fixed lists and the
-  database schema. Rules about the code belong to the linter (below), and no test
-  repeats one of its checks. The linter itself has no tests.
+  tool, CI, the suite itself or the text of the source code. What the bot is built from counts as
+  how it functions: its commands and who may run them, the shipped artwork, its fixed lists and the
+  database schema. Rules about the code belong to the linter (below), and no test repeats one of its
+  checks. The linter itself has no tests.
 - **Every change to production code carries its unit tests,** updated or added in the same change,
   and the suite is run. A change reported complete without a run, or leaving tests that no longer
   exercise the new behaviour, is not complete. Every implementation task is covered by a test that
@@ -200,26 +200,24 @@ the tests and the settings files that pin them.
 - **A design file names who writes each table,** under "Who writes each table", and the linter holds
   the code to it [ARC-DAT-027]. A new writer is named there in the same change, and only where it
   looks after the rows; `architecture.md`, "Whose table it is", says when a file may write a table.
-- **How the architecture's rules are numbered.**
-  **Each of its rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited by it, in the
-  code as in the documents. The numbers are given and withdrawn as "Specification rules" has it. Each
-  rule names the test, linter's check or import contract that holds it, or says that nothing does; a
-  rule added, or a test or check renamed, keeps that true.
+- **Each of the architecture's rules has a permanent number,** such as `[ARC-DAT-006]`, and is cited
+  by it, in the code as in the documents. The numbers are given and withdrawn as "Specification
+  rules" has it. Each rule names the test, linter's check or import contract that holds it, or says
+  that nothing does; a rule added, or a test or check renamed, keeps that true.
 - **mypy checks all of `src/`, not the tests; nothing is exempt, and nothing may be made so.** Run
   `.venv/bin/mypy` from the repository root before reporting a change to `src/` complete. `mypy.ini`
-  has no section but `[mypy]`, no library is skipped, and no `# type: ignore` appears in `src/`
-  (the linter's `type-check-excuses-nothing` and `type-ignores`). Where the check cannot see what the code knows, the code says it: a
-  narrowing with its reason, a helper that raises by name (`guild_of`, `channel_id_of`, `sole_row`,
-  `inserted_id`), a declared type; a `cast` only where true by construction, with a docstring saying
-  why (`bot_of`, `as_text_channel`). A `None` that can really happen is a defect: fix it, with a
-  test, rather than narrowing it away.
+  has no section but `[mypy]`, no library is skipped, and no `# type: ignore` appears in `src/` (the
+  linter's `type-check-excuses-nothing` and `type-ignores`). Where the check cannot see what the
+  code knows, the code says it: a narrowing with its reason, a helper that raises by name
+  (`guild_of`, `channel_id_of`, `sole_row`, `inserted_id`), a declared type; a `cast` only where
+  true by construction, with a docstring saying why (`bot_of`, `as_text_channel`). A `None` that can
+  really happen is a defect: fix it, with a test, rather than narrowing it away.
 - **The bot is `LeagueBot`** (`src/leaguebot/framework/utils/league_bot.py`): every attribute the
   entry point attaches is declared there first, a `bot` parameter is annotated as it, and an
   interaction's bot is reached through `bot_of(interaction)`. A library that ships no types is
   described in `stubs/` (fontTools, APScheduler 3) for the part the bot uses and no more; using more
-  means extending the stub, which CI holds to the installed library
-  beside mypy; by hand, `MYPYPATH=stubs .venv/bin/python -m mypy.stubtest $(ls stubs)
-  --ignore-missing-stub`. lxml uses
+  means extending the stub, which CI holds to the installed library beside mypy; by hand,
+  `MYPYPATH=stubs .venv/bin/python -m mypy.stubtest $(ls stubs) --ignore-missing-stub`. lxml uses
   the pinned `types-lxml`.
 - **A test must not depend on what the host carries.** The suite runs on Windows, CI and the Pi,
   which differ in libraries, fonts and libxml2. Never assert on the first item an index yields:
