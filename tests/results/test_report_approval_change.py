@@ -1664,7 +1664,7 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
 async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
     """Marco is owed an autoreserve; Discord refuses Pro's lineup once. The queue stops at
     `refresh_lineup`, and Retry asks for the lineup as text, as any job tried again does
-   [ARC-PST-013]."""
+    [ARC-PST-013]."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
     league.attendance.lineup_fails = [StepFailedOnDiscord("Missing Access")]

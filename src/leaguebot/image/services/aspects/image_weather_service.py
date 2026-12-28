@@ -14,9 +14,9 @@ Two rules shape this module:
 
 * the **selecting datum** [IMG-WEA-004] — :func:`weather_template_key` is a pure function of the
   phase and the round's format, and reads nothing else;
-* **channel markup is not content** (`docs/design/image_module.md`, "Image is asked only to draw") —
-the summary is handed as a value, unadorned, and
-  never by stripping the italics out of the forecast message's own rendering.
+* **channel markup is not content** (`docs/design/image_module.md`, "Image is asked only to
+  draw") — the summary is handed as a value, unadorned, and never by stripping the italics out of
+  the forecast message's own rendering.
 
 The fields the templates may hold are those of [IMG-WEA-005], [IMG-WEA-006], [IMG-WEA-007] and
 [IMG-WEA-008].

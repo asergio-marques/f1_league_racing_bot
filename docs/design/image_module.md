@@ -194,17 +194,18 @@ A template is checked and filled through one model of what it declares. Each che
 parses it once (`load_svg`) and indexes its fields by id, and by layer label as the fallback
 (`FieldIndex`, `svg_document`). What an image type addresses is its catalogue (`image_catalogues`):
 the fields it fills, by operation, each mandatory or optional. A collection's members are counted
-from the names a template declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
-applies three layers in order (`image_validity_service`): the template resolves and parses (Layer 1,
-for all sixteen), it carries every mandatory field (Layer 2), and every bounded field can be laid
-out (Layer 3), stopping at the first that fails and stating the depth it reached. Each layer assumes
-the one before. A fourth, a trial render, has its name (`LAYER_TRIAL_RENDER`) and is not built. The
-fill then works through its operations: text, picture, recolour, the emptying or removal of a field
-or of its group, the crop down the page and the crop across it, and the fitting of a text
-(`svg_fill`). These are the only operations of the fill. Outside them the bot changes the copy it has
-parsed in three ways: a tier's colours, applied before the fill; the links of its `<image>` elements,
-made absolute; and every `inline-size`, taken out once the texts are laid out, as the rasteriser
-would otherwise flow them again (`_remove_inline_size`).
+from the names a template declares, indexed once into `DeclaredNames` so that each count is a
+lookup. The validity check applies three layers in order (`image_validity_service`): the template
+resolves and parses (Layer 1, for all sixteen), it carries every mandatory field (Layer 2), and
+every bounded field can be laid out (Layer 3), stopping at the first that fails and stating the
+depth it reached. Each layer assumes the one before. A fourth, a trial render, has its name
+(`LAYER_TRIAL_RENDER`) and is not built. The fill then works through its operations: text, picture,
+recolour, the emptying or removal of a field or of its group, the crop down the page and the crop
+across it, and the fitting of a text (`svg_fill`). These are the only operations of the fill.
+Outside them the bot changes the copy it has parsed in three ways: a tier's colours, applied before
+the fill; the links of its `<image>` elements, made absolute; and every `inline-size`, taken out
+once the texts are laid out, as the rasteriser would otherwise flow them again
+(`_remove_inline_size`).
 
 A template is a file its author draws. No code of the bot writes, assembles or alters the file, so
 its layout and its size are changed by editing it alone, and so are its colours, but for the fastest

@@ -1,7 +1,8 @@
 """Unit tests for the standings projection onto a template.
 
 Covers `build_fill_spec` for the classification:
-  1. Rows filled to the entry count; the position from the ordinal [IMG-STA-012].
+  1. Rows filled to the entry count; the position the standings recorded,
+     never the ordinal [IMG-STA-012].
   2. Unused rows removed whole, their fields off the canvas [IMG-TPL-042].
   3. The movement block: removed whole where the record is absent, and emptied field by
      field where the template declares no group — neither raising a notice [IMG-STA-018].

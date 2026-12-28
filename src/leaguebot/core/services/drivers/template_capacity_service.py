@@ -168,10 +168,9 @@ class TemplateCapacityService:
     ) -> None:
         """Refuse a reserve placement that would outgrow the lineup template [COR-PLC-015].
 
-        The reserve block is the one lineup collection whose slots the template fixes, so
-        it is the one to which overflow applies. Overflow is rejected
-        at the earliest moment it can be detected, with the change unapplied — which is
-        this command, not the render.
+        The reserve block is the one lineup collection a placement is measured against. Overflow
+        is rejected at the earliest moment it can be detected, with the change unapplied
+        [COR-PLC-014] — which is this command, not the render.
 
         **It bounds reserve placements and nothing else.** A driver going into an ordinary
         race team never joins the reserve block, so a full block says nothing about them.
@@ -201,8 +200,9 @@ class TemplateCapacityService:
         The sheet draws every driver of the division, and its rows are counted from the file
         rather than declared as a number — so this reads the configured template exactly as
         the reserve guard does, and for the same reason: overflow is rejected at the
-        earliest moment it can be detected, with the change unapplied [COR-PLC-015]. That moment is
-        this command. Discovering it at a posting means the league has already lost its sheet.
+        earliest moment it can be detected, with the change unapplied [COR-PLC-014,
+        COR-PLC-015]. That moment is this command. Discovering it at a posting means the league has
+        already lost its sheet.
 
         **It counts reserves, and that is deliberate — do not make it match the standings
         guard.** The two look alike and measure different things. A reserve holds no row in a
@@ -235,7 +235,7 @@ class TemplateCapacityService:
         counted from the file rather than declared as a number — so this reads the configured
         template exactly as the reserve and sheet guards do, and for the same reason:
         overflow is rejected at the earliest moment it can be detected, with the change unapplied
-        [COR-PLC-015].
+        [COR-PLC-014, COR-PLC-015].
 
         **A reserve is not an entry of a classification.** They stand in for an absent driver
         and add no car to the grid, and ``standings_service`` filters ``ti.is_reserve = 0`` out

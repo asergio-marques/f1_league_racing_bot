@@ -40,7 +40,7 @@ TEMPLATE_KEY = "calendar_template"
 
 #: The values a round of the mystery format carries. Its track is concealed until the
 #: round is run, so the record holds none — but the round is drawn all the same and
-#: marked as such, and every mandatory field takes a real value 
+#: marked as such, and every mandatory field takes a real value
 #: [IMG-SHW-019].
 MYSTERY_COUNTRY = MYSTERY_DATUM
 MYSTERY_RACE_NAME = MYSTERY_GRAND_PRIX

@@ -178,7 +178,7 @@ def test_a_round_declares_both_a_flag_and_a_map_slot():
     """The calendar is one of the two types that may draw a circuit map at all.
 
     Both fields are optional, so a template may declare either, both, or neither
-   [IMG-ART-038, IMG-TPL-011].
+    [IMG-ART-038, IMG-TPL-011].
     """
     rounds = CALENDAR_CATALOGUE.rows
     assert "flag" in rounds.fields, "a round must be able to draw its country flag"

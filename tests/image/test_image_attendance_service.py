@@ -275,8 +275,7 @@ def test_the_one_configured_limit_is_drawn(autoreserve, autosack, label, value):
 
 
 def test_a_disabled_functionality_removes_its_block_whole_and_reports_nothing():
-    """A configured absence: the graphic draws what the league configured [IMG-ART-036,
-    IMG-SET-060]."""
+    """A configured absence: the graphic draws what the league configured [IMG-ATT-015]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,

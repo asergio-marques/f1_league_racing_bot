@@ -360,7 +360,7 @@ RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty")
 def _standings_svg(*row_extra: bytes) -> bytes:
     """A sound standings template, built per championship.
 
-    Declares no round at all, which is sound: the results grid is an optional unit 
+    Declares no round at all, which is sound: the results grid is an optional unit
     [IMG-STA-006] and a template declaring none of it draws a classification alone. The two are
     siblings, so each carries its own row catalogue and never the other's.
     """

@@ -4,7 +4,7 @@ templates draw the season? ([IMG-STA-051], #283)
 Both standings catalogues declare ``capacity=None``: their rows are counted from the template
 file, not from a number in the catalogue, so ``declared_capacities()`` cannot see them.
 
-Two ceilings, caught at two moments [COR-PLC-015]:
+Two ceilings, caught at two moments [COR-PLC-014, COR-PLC-015]:
 
 * **A driver assignment** that would take a division past the drivers template's rows is
   refused with the change unapplied. Core counts and refuses

@@ -806,15 +806,15 @@ async def cascade_recompute_from_round_on(
 # Movement — the three columns a standings graphic draws and the table does not
 #
 # These are arithmetic over figures the textual standings already publish, deciding nothing
-# and adding no datum the bot did not already hold. Two conditions bind such a column
-# (`docs/design/image_module.md`, "Image is asked only to draw"), and both are why this code
-# lives here rather than in the image module:
+# and adding no datum the bot did not already hold. Two conditions bind such a column, and
+# both are why this code lives here rather than in the image module:
 #
 #   1. The derivation belongs with the data, so the textual path can adopt the columns by
-#      calling this rather than growing a second implementation free to drift.
+#      calling this rather than growing a second implementation free to drift
+#      (`docs/design/image_module.md`, "Image is asked only to draw").
 #   2. A value requiring a *rule* to reach stays forbidden. The countback separating two
 #      entries level on points is already applied in the persisted ``standing_position``;
-#      this reads that order and never re-establishes it.
+#      this reads that order and never re-establishes it [IMG-SHW-002].
 # ---------------------------------------------------------------------------
 
 #: The three directions of a change of standing position. Each is the datum an asset is

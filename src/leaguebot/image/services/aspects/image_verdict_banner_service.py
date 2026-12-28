@@ -81,7 +81,7 @@ def build_fill_spec(
 
         A template composing a fixed label around the season, or a flag inside a plate,
         declares the group so that neither is left standing empty around what is not there
-       [IMG-TPL-033].
+        [IMG-TPL-033].
         """
         if field_id not in declared:
             return

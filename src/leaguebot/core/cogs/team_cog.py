@@ -592,12 +592,12 @@ class _PublicAcknowledgement:
 
     Discord gives the first follow-up after a deferral the deferral's visibility, whatever the
     follow-up asks, so a refusal sent first would be shown in the channel the drivers read
-   [COR-LIN-020, 022, IMG-PST-021]. `take_down` deletes the acknowledgement while it stands, so that
-   the next
-    follow-up is seen as it asks, by the manager alone. Where Discord refuses the deletion, the
-    channel is given one neutral line, naming no problem, as that first follow-up, and the refusal
-    follows privately all the same. `standing` is cleared once anything has been sent, after which
-    there is nothing to take down: deleting the original then would delete what was sent.
+    [COR-LIN-020, 022, IMG-PST-021]. `take_down` deletes the acknowledgement while it stands, so
+    that the next follow-up is seen as it asks, by the manager alone. Where Discord refuses the
+    deletion, the channel is given one neutral line, naming no problem, as that first follow-up, and
+    the refusal follows privately all the same. `standing` is cleared once anything has been sent,
+    after which there is nothing to take down: deleting the original then would delete what was
+    sent.
     """
 
     def __init__(self, interaction: discord.Interaction, *, standing: bool) -> None:

@@ -72,7 +72,7 @@ def _round_ids(declared, ordinal: int) -> list[str]:
 
     A round's ordinal stands as ``round_<z>_*`` at top level and as
     ``row_<x>_round_<z>_points`` on every row. One capacity decision removes them all
-   [IMG-ATT-019] — containment cannot carry the cells, a cell belonging to its row and its column
+    [IMG-ATT-019] — containment cannot carry the cells, a cell belonging to its row and its column
     both while a node of an SVG file has one parent [IMG-TPL-035].
     """
     ids = set(_ids_bearing(declared, f"{_ROUND_PREFIX}_{ordinal}"))
@@ -170,7 +170,7 @@ def build_fill_spec(
     # The one point limit, named by its own label. Both functionalities switched off takes the
     # whole block off the canvas; where the template declares no block group, the two fields
     # alone are emptied. Neither raises a notice — the graphic is drawing exactly what the
-    # league configured [IMG-ART-036, IMG-SET-060].
+    # league configured [IMG-ATT-015].
     if drawing.limit_value:
         put("limit_label", drawing.limit_label)
         put("limit_value", drawing.limit_value)
@@ -212,7 +212,7 @@ def build_fill_spec(
         # The flag, in its three states. A nationality the league collects but this driver did
         # not state is an ordinary emptied optional and reports as one; a league that switched
         # collection off at its source has configured a graphic with no flags at all, and that
-        # is a legitimate outcome raising nothing [IMG-ATT-015].
+        # is a legitimate outcome raising nothing [IMG-ART-036, IMG-SET-060].
         flag_id = f"{stem}_driver_flag"
         if flag_id in declared:
             # The switch is read **first**: a driver who stated a nationality before the

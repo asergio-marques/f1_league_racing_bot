@@ -1,8 +1,8 @@
 """A mandatory field inside a removed group must not be demanded.
 
 Where a removable group is declared, the whole of it is removed wherever its field would be emptied
-or removed [IMG-TPL-033], and for a mandatory group its removal when the data are empty is no
-failure [IMG-TPL-034, IMG-TPL-042].
+or removed, and for a mandatory group its removal when the data are empty is no failure
+[IMG-TPL-033, IMG-TPL-042].
 
 `_verify_against_data` subtracted `spec.remove` from the mandatory sweep, but that list
 carries only the ids of the nodes removed — a group's **children** keep ids of their own and

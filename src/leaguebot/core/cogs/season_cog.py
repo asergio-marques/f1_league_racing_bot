@@ -260,8 +260,8 @@ class SeasonCog(commands.Cog):
         at that moment.
 
         The sheet's **rows** are not compared here. They are guarded at the command that would
-        overflow them — a driver assignment — which is the earlier moment [COR-PLC-015], and
-        where the change can still be left unapplied.
+        overflow them — a driver assignment — which is the earlier moment
+        [COR-PLC-014, COR-PLC-015], and where the change can still be left unapplied.
 
         One check, as `_calendar_capacity_warning` is: a fault in the season's own counts or
         in asking the drawing drops the sheet, the standings and the check-in call together
@@ -313,7 +313,7 @@ class SeasonCog(commands.Cog):
         *drivers* is the division seating the most, *teams* the one fielding the most race
         teams, and *longest* the one holding the most rounds — each `Held`, from
         `SeasonService.capacity_counts`. The drivers **row** ceiling is also guarded at a
-        driver assignment, which is the earlier moment [COR-PLC-015]. This is the
+        driver assignment, which is the earlier moment [COR-PLC-014, COR-PLC-015]. This is the
         season-wide view of the same rule, and the only place the constructors ceiling can
         be caught at all: seating a driver adds no team.
         """

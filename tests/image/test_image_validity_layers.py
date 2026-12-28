@@ -83,7 +83,7 @@ def _standings_svg(*row_extra: bytes) -> bytes:
     """A sound standings template: three whole-graphic fields and one complete row.
 
     It declares **no round at all**, which is sound: the results grid is an optional unit
-   [IMG-STA-006] and a template declaring none of it draws a classification alone. Built
+    [IMG-STA-006] and a template declaring none of it draws a classification alone. Built
     per championship, the two being siblings whose row catalogues differ.
     """
     extra = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_extra)

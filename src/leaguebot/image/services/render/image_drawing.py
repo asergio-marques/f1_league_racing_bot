@@ -944,7 +944,7 @@ class ImageDrawing:
         With no *template_key* the two switches alone are asked, the module and the aspect, so
         that nothing is read for a picture before it is known to be due; with one, the template
         behind the aspect must be valid as well, each template being the unit of failure
-       [IMG-PST-009]. A switch nobody signed up for (`SwitchNotSignedUp`) is a fault in the bot's
+        [IMG-PST-009]. A switch nobody signed up for (`SwitchNotSignedUp`) is a fault in the bot's
         assembly and is raised, never read as off.
 
         A stated exception: a gate that cannot be read must never lose a league its picture's

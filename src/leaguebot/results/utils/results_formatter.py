@@ -13,8 +13,8 @@ empties the field, quietly, and no mandatory field is thereby offended [IMG-TPL-
 
 Three things deliberately stay with each presenter, and no row carries them:
 
-* the **mention substitution** — the table draws ``<@id>``, the graphic draws names [IMG-SHW-005 to
-IMG-SHW-012];
+* the **mention substitution** — the table draws ``<@id>``, the graphic draws names
+  [IMG-SHW-005 to 012];
 * the **sanction phase rule** — the graphic empties a sanction field while its phase is open
   [IMG-RES-024], the one value it carries that the table does not;
 * the **placeholder** for ``None``.
@@ -477,7 +477,7 @@ def format_grid_cell(row: QualifyingSessionResult | RaceSessionResult) -> str:
     Reads ``outcome`` and never ``finishing_position`` for a non-classified entry — a driver
     dropped to the bottom by a disqualification carries "DSQ", never the position the drop
     gave them. Shared with the image standings grid so the literal is rendered in one place
-   [IMG-SHW-003].
+    [IMG-SHW-003].
     """
     if row.outcome is OutcomeModifier.CLASSIFIED:
         return str(row.finishing_position)

@@ -650,8 +650,8 @@ async def test_classified_driver_ranks_above_dnf_at_same_position(db_path):
 # Movement — the three derived columns
 #
 # The derivation lives here rather than in the image module (`docs/design/image_module.md`, "Image
-# is asked only to draw"). These tests
-# pin the arithmetic and, above all, the two cases where the record is absent entirely.
+# is asked only to draw"). These tests pin the arithmetic and, above all, the two cases where the
+# record is absent entirely.
 # ---------------------------------------------------------------------------
 
 from leaguebot.results.services.standings.standings_service import (  # noqa: E402

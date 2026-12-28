@@ -930,8 +930,8 @@ CALENDAR_CATALOGUE = _with_division_logo(FieldCatalogue(
 #: that does not declare one.
 #:
 #: The crop point is `valueless` for the same reason the calendar's is — geometry the render
-#: reads, never text it writes — so it can
-#: never be reported as a value that could not be determined [IMG-TPL-028].
+#: reads, never text it writes — so it can never be
+#: reported as a value that could not be determined [IMG-TPL-028].
 _ROW_CROP_FIELD = "vertical_crop_point"
 
 #: The footer band is a whole-graphic field, not a per-row one: there is one of it.
@@ -1476,8 +1476,9 @@ _RSVP_OPTIONAL = frozenset(
 #: The check-in call graphic — the first **static** graphic of the module [IMG-PST-004].
 #:
 #: It is generated once, at the moment the call is posted, and never again while that call
-#: stands: the message carries three buttons armed against it and cannot be reposted, so the
-#: embed is edited in place on every press and the attachment rides through untouched.
+#: stands, save where the zone or a format changes [ATT-CAL-071]: the message carries three buttons
+#: armed against it and cannot be reposted, so the embed is edited in place on every press and the
+#: attachment rides through untouched.
 #:
 #: **What is absent here is the substance of that declaration.** There is no driver name, no
 #: team, no RSVP status, no attendance point and no roster — everything a button press alters
@@ -2041,10 +2042,11 @@ def sibling_fields_declared(template_key: str, declared: Iterable[str]) -> list[
 def reserve_capacity_problem(root, would_hold: int) -> str | None:
     """Why *would_hold* reserve drivers outgrow the lineup template, or None.
 
-    The reserve block is the **only** lineup collection a template bounds [IMG-TPL-041]: a
-    division's reserve population varies over a season and cannot be known when the
-    template is drawn, so its slots are counted from the file. The team and seat
-    collections are the template's too, and are judged as the lineup is drawn and reviewed.
+    The reserve block is the only lineup collection a placement is measured against
+    [COR-PLC-015]: a division's reserve population varies over a season and cannot be known
+    when the template is drawn, so its slots are counted from the file. The team and seat
+    collections are counted from it too, and are judged as the lineup is drawn and reviewed
+    [IMG-LIN-013, IMG-LIN-014].
 
     Kept out of :func:`declared_capacities`, which feeds the seated-**driver** guard: a
     reserve slot count compared against every seated driver would refuse a placement for
@@ -2073,7 +2075,7 @@ def row_capacity_problem(template_key: str, root, would_hold: int) -> str | None
     being checked, at the moment a command would change the data measured against it.
 
     Overflow is rejected at the **earliest** moment it can be detected, with the change unapplied
-    [COR-PLC-015]. For a driver assignment that moment is the command, not the render:
+    [COR-PLC-014, COR-PLC-015]. For a driver assignment that moment is the command, not the render:
     discovering it at a posting means the league has already lost the sheet.
     """
     catalogue = CATALOGUES.get(template_key)

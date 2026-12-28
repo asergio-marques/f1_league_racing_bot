@@ -325,7 +325,7 @@ def build_fill_spec(
     # run and the final one is about the season rather than about the last round, so a
     # grand prix under `Opening Classification` would simply be untrue. Emptied *quietly*:
     # its absence is what the occasion determined, not a template shortcoming worth a
-    # notice on every posting [IMG-ART-036, IMG-SET-060].
+    # notice on every posting [IMG-STA-009].
     if drawing.names_a_race:
         put_optional("race_name", drawing.race_name)
     else:

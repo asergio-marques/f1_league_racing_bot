@@ -3,7 +3,8 @@
 **This is the module's first static graphic** [IMG-PST-004]. The call it rides
 on carries three buttons armed against its message and cannot be reposted, so the embed is
 edited in place on every press and the attachment rides through untouched. The graphic is
-generated once, at the moment the call is posted, and never again while that call stands.
+generated once, at the moment the call is posted, and never again while that call stands,
+save where the zone or a format changes [ATT-CAL-071].
 
 What makes that safe is what this module cannot reach. It reads the round, its sessions, its
 date and the moment its check-in locks — and **no driver, no team, no RSVP status, no

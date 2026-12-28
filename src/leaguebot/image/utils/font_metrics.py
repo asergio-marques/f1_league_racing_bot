@@ -233,8 +233,8 @@ def resolve_family(
 ) -> ResolvedFont:
     """Resolve a ``font-family`` list to the face a renderer would land on.
 
-    *bold* and *italic* select among a family's faces (`docs/design/image_module.md`, "The template
-    model"). They default to the upright regular so every existing caller keeps its behaviour.
+    *bold* and *italic* select among a family's faces. They default to the upright regular so
+    every existing caller keeps its behaviour.
     """
     families = parse_font_family(declaration)
     requested = families[0] if families else "sans-serif"

@@ -82,7 +82,8 @@ class LineupTeam:
 
     The **ordinal** is the team's 1-based position in the division's team list, the
     reserve excepted, and is a place in the layout rather than anything about the team
-   [IMG-TPL-040]. It is 0 for the reserve, which is a singleton and occupies no ordinal.
+    [IMG-TPL-052]. It is 0 for the reserve, which is a singleton and occupies no ordinal
+    [IMG-TPL-040].
     """
 
     ordinal: int
@@ -148,8 +149,9 @@ def _seat_of(
         seat_number=seat_number,
         driver_name=name,
         # Resolved from the *datum*; the file is found, fallen back on, or fatal, by the
-        # ordinary rule [IMG-ART-029 to 031]. The datum is the driver's **country**,
-        # not their nationality: one flag directory serves a driver and a round alike.
+        # ordinary rule [IMG-ART-007 to 012]. The datum is the driver's **country**
+        # [IMG-ART-029 to 031], not their nationality: one flag directory serves a driver and a
+        # round alike.
         #
         # The switch is read **first**. A driver who stated a nationality before the league
         # turned collection off still holds one, and drawing from the value alone would put

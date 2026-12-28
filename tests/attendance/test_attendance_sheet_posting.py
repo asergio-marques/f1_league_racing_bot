@@ -1,7 +1,7 @@
 """The attendance sheet's replacement ordering and the check-in deadline derivation.
 
-Covers [COR-QUE-079] (posted before the old one is deleted) and the one derivation, living with the
-data, so that the text and the picture need no second one).
+Covers [COR-QUE-079] (posted before the old one is deleted), and that the one derivation lives
+with the data, so that the text and the picture need no second one.
 
 ``post_attendance_sheet`` used to delete the previously posted sheet at the top of the function
 and send its successor some ninety lines later, so a transient failure to post left the division

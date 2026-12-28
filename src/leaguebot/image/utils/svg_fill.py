@@ -1880,8 +1880,7 @@ def _lay_out(
 
     Laid from the **top** of the rectangle rather than centred within it. These are the prose
     fields — a steward's description, a steward's justification — and prose floating in the
-    middle of a box it does not fill reads as a mistake rather than as a design [IMG-TXT-012, 013,
-    018].
+    middle of a box it does not fill reads as a mistake rather than as a design [IMG-TXT-018].
     """
     box_x = length(rect.get("x")) or 0.0
     box_y = length(rect.get("y")) or 0.0

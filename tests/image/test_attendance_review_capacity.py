@@ -18,8 +18,8 @@ the sheet has no round grid at all [IMG-ATT-004], and a warning about it would t
 deliberate design is broken.
 
 **The sheet's rows are not compared here.** They are guarded where they could overflow — a
-driver assignment — which is the earlier moment [COR-PLC-015]. A reader adding a row check to
-the review would report the same overflow twice, at the later of the two moments.
+driver assignment — which is the earlier moment [COR-PLC-014, COR-PLC-015]. A reader adding a row
+check to the review would report the same overflow twice, at the later of the two moments.
 
 **An aspect that is off is not checked,** and a template that is missing or invalid is Layer 2's
 to report. An uncountable template is let out as `CapacityError`, for core's one catch.

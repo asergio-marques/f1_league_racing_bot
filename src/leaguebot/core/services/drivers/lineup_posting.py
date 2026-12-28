@@ -151,7 +151,7 @@ class LineupPoster:
         new id and a job after it deletes the message replaced.
 
         *as_text* skips the picture and posts the textual lineup: a job tried again goes as text
-       [ARC-PST-013].
+        [ARC-PST-013].
         """
         return await self._refresh_lineup_post(
             guild, division_id, as_text=as_text, require_channel=True

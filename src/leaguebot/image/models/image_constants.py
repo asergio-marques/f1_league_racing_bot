@@ -244,8 +244,9 @@ def packaged_directory_for(asset_class: str) -> str | None:
     The **second tier** of asset resolution [IMG-ART-007 to IMG-ART-012]. Where a
     league's configured directory holds neither the datum's file nor a ``fallback.svg``,
     this directory is consulted for a fallback — and for a fallback only. The datum's own
-    file is never sought here: a league that did not supply an image must not silently be
-    given one that happens to ship under the same name.
+    file is never sought here, save for what is the bot's own to name [IMG-ART-010, IMG-ART-014]: a
+    league that did not supply an image must not silently be given one that happens to ship under
+    the same name.
 
     This is **never** the path the default configured directory names. The default points
     at ``resources/league/``, which a league fills with its own artwork and which an update
@@ -549,7 +550,7 @@ RATIO_CONSISTENT_ASSET_CLASSES: frozenset[str] = frozenset(
     {"track", "team", "flag", "driver", "weather", "tyre"}
 )
 
-#: The only class whose slots may declare `preserveAspectRatio="none"` 
+#: The only class whose slots may declare `preserveAspectRatio="none"`
 #: [IMG-ART-023].
 #:
 #: Such a slot stretches to fill the box the template gives it rather than being letterboxed

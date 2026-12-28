@@ -469,7 +469,7 @@ def _removed_field_ids(index, removed) -> set[str]:
     graphic when the rules empty that field [IMG-TPL-033]. Only the group's own id
     reaches ``spec.remove``; its children keep ids of their own and would otherwise still
     be demanded by the mandatory sweep — abandoning the render over a field that is no
-    longer drawn, which is not a failure [IMG-TPL-034, IMG-TPL-042].
+    longer drawn, which is not a failure [IMG-TPL-033, IMG-TPL-042].
 
     Names are gathered the way :class:`FieldIndex` addresses them: every ``@id``, and an
     ``inkscape:label`` only where the node is a layer. Sweeping in the labels Inkscape

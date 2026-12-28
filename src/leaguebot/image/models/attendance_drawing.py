@@ -70,7 +70,7 @@ class AttendanceDataError(DrawingRefused):
 
     Raised before anything is drawn. The caller turns it into a Problem, which abandons this
     graphic — and this division's graphic alone, the other divisions answering for themselves
-   [IMG-ATT-015].
+    [IMG-PST-009].
     """
 
 

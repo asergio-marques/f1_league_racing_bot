@@ -591,7 +591,7 @@ async def produce_session_results(
     Where it is not — no drawing in scope, the module off, the aspect off, an invalid template,
     or a render that failed — everything below posts the text table, which the image path never
     alters. The graphic is an alternative output beside the text, not a reform of it
-   [IMG-MOD-009, IMG-PST-007].
+    [IMG-MOD-009, IMG-PST-007].
 
     This function is the single funnel every reposting occasion reaches, which is why the
     hook is here and not at its three call sites.
