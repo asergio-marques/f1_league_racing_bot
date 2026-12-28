@@ -381,6 +381,7 @@ async def test_a_save_that_fails_unexpectedly_reaches_the_failure_line(live, mon
 
     monkeypatch.setattr(bs, "save", fail)
     cog = _cog(live)
+    cog.bot.output_router.log_destination = AsyncMock(return_value=333)
     interaction = _recorded(cog, "test-mode backup save")
 
     await _through_the_tree(Cog.backup_save, cog, interaction)

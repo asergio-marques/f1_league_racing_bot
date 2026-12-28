@@ -34,6 +34,7 @@ def _interaction(*, done: bool = False, command_name: str | None = "season appro
     interaction.response.send_message = AsyncMock()
     interaction.followup.send = AsyncMock()
     interaction.client.output_router.post_log = AsyncMock()
+    interaction.client.output_router.log_destination = AsyncMock(return_value=99)
     if command_name is None:
         interaction.command = None
     else:
