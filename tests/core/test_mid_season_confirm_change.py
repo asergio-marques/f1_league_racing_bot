@@ -695,6 +695,40 @@ async def test_a_refusal_found_when_the_confirmation_runs_updates_the_reply_and_
     assert await _stopped_at(league) is None
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1110: an unsettled driver who has left is not said to have left"
+)
+async def test_an_unsettled_driver_who_has_left_is_said_to_have_left_as_the_confirmation_runs(
+    tmp_path, monkeypatch,
+):
+    """Victor (106), who has left the server, is approved and never placed just after the running
+    confirmation has found the season unchanged since the review. It is refused for him: the reply
+    names him in code, not yet placed, and says that he has left the server [COR-REV-073], and so
+    does the log channel's one refusal. No placement is confirmed, and the queue goes on."""
+    from leaguebot.core.services.seasons.season_fingerprint_service import take_fingerprint
+    from tests.support.season_league import approved_unplaced
+
+    league = await _league(tmp_path, monkeypatch)
+    press = await _pressed(league)
+    league.absent.add(106)
+
+    async def _then_victor_is_approved(*args: Any, **kwargs: Any) -> Any:
+        found = await take_fingerprint(*args, **kwargs)
+        await approved_unplaced(league)
+        return found
+
+    with _everywhere("take_fingerprint", _then_victor_is_approved):
+        await run_queue(league.bot)
+
+    said = "Unsettled signup: **`Victor`** — not yet placed, and has left the server"
+    assert f"- {said}" in reply(press).splitlines()
+    [refused] = _refusal_lines(league)
+    assert said in refused.splitlines()
+    assert (await _confirmation(league))["state"] == "REFUSED"
+    assert await _uncommitted(league) == 2
+    assert await _stopped_at(league) is None
+
+
 async def test_a_season_no_longer_placing_when_the_confirmation_runs_is_refused_and_nothing_committed(
     tmp_path, monkeypatch,
 ):

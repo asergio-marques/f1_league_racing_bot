@@ -9,7 +9,7 @@ bot holds in it, against what that channel's use needs.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -54,6 +54,21 @@ def server_holding(
     guild = MagicMock()
     guild.get_channel = MagicMock(side_effect=_get)
     guild.fetch_channel = AsyncMock(side_effect=_fetch)
+    return guild
+
+
+def server_without(gone: Collection[int]) -> Any:
+    """A server whose every channel and member is there but the members *gone*, whom Discord
+    answers it does not know (#1110)."""
+    import discord
+
+    guild = server_holding()
+    guild.get_member = MagicMock(
+        side_effect=lambda account: None if account in gone else MagicMock()
+    )
+    guild.fetch_member = AsyncMock(
+        side_effect=discord.NotFound(MagicMock(status=404), "Unknown Member")
+    )
     return guild
 
 
