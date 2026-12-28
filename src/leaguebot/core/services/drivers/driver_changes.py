@@ -204,12 +204,6 @@ NOT_UNASSIGNED_REFUSAL = (
     "signup still in review is rejected from its panel."
 )
 
-#: What a command answers for a past account of a driver whose current account has left the server.
-PAST_ACCOUNT_REFUSAL = (
-    "⛔ <@{account}> is a past account of a driver whose current account, <@{current}>, is not "
-    "in the server."
-)
-
 #: What is said of a driver whose current account has left the server.
 HAS_LEFT = "**{driver_name}** has left the server."
 
@@ -1391,7 +1385,7 @@ __all__ = [
     "DRIVER_ASSIGN", "DRIVER_MOVE", "DRIVER_REASSIGN", "DRIVER_REJECT", "DRIVER_RELEASE",
     "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "HAS_LEFT", "driver_has_left", "left_refusal", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
     "NOBODY_TURNED_DOWN_SIGNUP_OFF", "NO_UNCONFIRMED_REFUSAL", "NOT_PLACING_REFUSAL",
-    "NOT_UNASSIGNED_REFUSAL", "PAST_ACCOUNT_REFUSAL", "NOTHING_ASSIGNED",
+    "NOT_UNASSIGNED_REFUSAL", "NOTHING_ASSIGNED",
     "NOTHING_MOVED", "NOTHING_RELEASED", "NOTHING_UNASSIGNED", "driver_assign_change",
     "driver_move_change", "driver_reassign_change", "driver_reject_change", "not_done",
     "steps_after_save",

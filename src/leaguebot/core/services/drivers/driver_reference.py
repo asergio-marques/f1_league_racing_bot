@@ -1,6 +1,9 @@
 """A driver named as text: found, and offered by name as it is typed (#600).
 
-While test mode is on the `/driver` commands take a driver as a text field, a mention, because
+Discord's member field carries neither a fake driver nor an account that has left the server, so
+some command forms take a driver as text, a mention.
+
+While test mode is on every `/driver` command takes one, because
 Discord's member field cannot carry a fake driver. `resolve_driver` turns that text into the
 driver's profile through any account they have held, as every command already names a driver;
 `driver_of_account` does the same for an account already read from a mention, and `driver_choices`
@@ -11,6 +14,14 @@ A driver is named as `driver_names` names them: a fake driver by its test name, 
 name their signup gives, asked through core's `driver_names_read` hook so that no table of signup's
 is read here. Neither reads a Discord member: an autocomplete has three seconds to answer, and a
 fake driver has no member.
+
+While test mode is off, `/driver reject`, `unassign`, `release` and `sack` take such a mention in
+`account`, for a driver whose account is no longer on the server [COR-ACC-005]. `real_driver_named`
+names the driver it stands for, never a fake one, who appears in no command while test mode is off
+[COR-TST-014], and calls them as `reference_name` does.
+
+The words a member command refuses an account that is not on the server with are here too
+(`NOT_A_MEMBER`, `PAST_ACCOUNT_REFUSAL`).
 """
 from __future__ import annotations
 
@@ -35,6 +46,15 @@ NO_DRIVER_FOUND = "No driver found for `{text}`."
 #: What a command refuses text naming no driver with, naming what was typed.
 NO_DRIVER = (
     f"⛔ {NO_DRIVER_FOUND} Give a mention of any account the driver has held."
+)
+
+#: What a pasted mention of someone outside the server is refused with.
+NOT_A_MEMBER = "<@{account}> is not a member of this server."
+
+#: What a command answers for a past account of a driver whose current account has left the server.
+PAST_ACCOUNT_REFUSAL = (
+    "⛔ <@{account}> is a past account of a driver whose current account, <@{current}>, is not "
+    "in the server."
 )
 
 #: The most choices Discord shows for one autocomplete.
@@ -98,6 +118,21 @@ async def reference_name(
         db_path, driver_names_read, None if reference.is_test_driver else guild, [account]
     )
     return names[account]
+
+
+async def real_driver_named(
+    db_path: str,
+    driver_names_read: AwaitedHook,
+    guild: discord.Guild | None,
+    account: int,
+) -> tuple[DriverReference, str] | None:
+    """The real driver holding *account*, as any account they have held, and the name they are
+    called by (`reference_name`): their name on *guild*, else their signup's, else their account.
+    None where no driver holds it, or a fake driver does."""
+    reference = await driver_of_account(db_path, account)
+    if reference is None or reference.is_test_driver:
+        return None
+    return reference, await reference_name(db_path, driver_names_read, guild, reference)
 
 
 async def driver_choices(

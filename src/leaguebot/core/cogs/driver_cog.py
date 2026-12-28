@@ -13,7 +13,7 @@ from discord.ext import commands
 
 from leaguebot.core.cogs import driver_commands
 from leaguebot.core.cogs.driver_commands import ResolvedDriver
-from leaguebot.core.services.drivers.driver_changes import PAST_ACCOUNT_REFUSAL
+from leaguebot.core.services.drivers.driver_reference import NOT_A_MEMBER, PAST_ACCOUNT_REFUSAL
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
@@ -24,9 +24,6 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import refuse
 
 log = logging.getLogger(__name__)
-
-#: What a pasted mention of someone outside the server is refused with.
-NOT_A_MEMBER = "<@{account}> is not a member of this server."
 
 
 class DriverCog(commands.Cog):
