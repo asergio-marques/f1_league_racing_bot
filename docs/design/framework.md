@@ -366,7 +366,7 @@ code to it.
 | | `queue_records` | a waiting change dropped, and every change deleted from a restored database |
 | `queued_change_steps` | `change_queue.ChangeQueue` | a change's jobs, their results, their tries and their stop notices |
 | | `queue_records` | every job deleted from a restored database |
-| `audit_entries` | `audit_service` | an entry for a member's change or the bot's own |
+| `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `output_router.OutputRouter` | a line queued in the save it belongs to |
 | | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmations` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
