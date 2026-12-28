@@ -21,7 +21,7 @@ from lint.source import (
     module_of,
     sql_text,
 )
-from lint.tables import OWN_COLUMNS, TABLE_OWNER
+from lint.tables import DESIGN_FILES, KNOWN_WRITES, OWN_COLUMNS, TABLE_OWNER, writer_name, writers_named
 
 
 # ── Database code lives only in services ────────────────────────────────────────────────────────
@@ -519,21 +519,24 @@ _SPLICED_WRITE = re.compile(
 
 
 #: Functions that change tables named at run time, read by hand and found to name only tables
-#: their own module owns: how many such statements, and the tables they name. The count is held
-#: exactly, so a statement added later is read by hand too.
-TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, str]] = {
+#: their own module owns: how many such statements, and the tables they name, which count as written
+#: there. The count is held exactly, so a statement added later is read by hand too.
+TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
     ("results/services/module/results_purge_service.py", "_delete_rows"):
-        (2, "results' own result, standings and submission tables"),
+        (2, ("penalty_records", "appeal_records", "session_results", "session_results_posts",
+         "round_standings_posts", "driver_standings_snapshots", "team_standings_snapshots",
+         "round_submission_channels", "config_choices")),
     ("results/services/review/verdict_announcement_service.py", "_record_announcement_on"):
-        (1, "the penalty and appeal records, results' own"),
+        (1, ("penalty_records", "appeal_records")),
     ("results/services/review/verdict_records.py", "delete_verdicts"):
-        (1, "`VERDICT_TABLES`, the penalty and appeal records, results' own"),
+        (1, ("penalty_records", "appeal_records")),
     ("results/services/round_amendment/amendment_writes.py", "_detach_verdicts"):
-        (1, "the penalty and appeal records, results' own"),
+        (1, ("penalty_records", "appeal_records")),
     ("results/services/round_amendment/amendment_writes.py", "_repoint_verdicts"):
-        (1, "the penalty and appeal records, results' own"),
+        (1, ("penalty_records", "appeal_records")),
     ("results/services/round_amendment/amendment_writes.py", "_restore_from_snapshot_on"):
-        (3, "results' own session result tables, and the penalty and appeal records"),
+        (3, ("qualifying_session_results", "race_session_results",
+             "penalty_records", "appeal_records")),
 }
 
 
@@ -608,6 +611,80 @@ def what_was_read_by_hand_is_still_what_it_was() -> list[str]:
         for counted, listed in ((unread, COLUMNS_READ_BY_HAND), (spliced, TABLES_READ_BY_HAND))
         for (path, function), (count, _reason) in sorted(listed.items())
         if counted[(path, function)] != count
+    ]
+
+
+# ── Within its owner, a table is written by the files its design file names ──────────────────────
+
+
+@cache
+def _writes() -> dict[tuple[str, str, str], tuple[str, str]]:
+    """Every write in the package, as ``(what is written, file, function)``, to its writer, ``(file,
+    class)``, the class empty for a function outside one. What is written is the table, or, where the file
+    is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
+    an owner is passed over."""
+    classes = {
+        (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
+    }
+    docstrings = docstrings_among(all_nodes())
+    found: dict[tuple[str, str, str], tuple[str, str]] = {}
+
+    def write(what: str, path: str, function: str) -> None:
+        name = function.split(".")[0]
+        found[(what, path, function)] = (path, name if (path, name) in classes else "")
+
+    for path, function, node in all_nodes():
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
+            continue
+        for match in WRITES.finditer(node.value):
+            table = match.group("table")
+            if table not in TABLE_OWNER:
+                continue
+            if TABLE_OWNER[table] == module_of(path):
+                write(table, path, function)
+            else:
+                for column in _columns_set(node.value[match.end():]) or ():
+                    write(f"{table}.{column}", path, function)
+    for (path, function), (_count, tables) in TABLES_READ_BY_HAND.items():
+        for table in tables:
+            write(table, path, function)
+    return found
+
+
+@check("table-writers", "ARC-DAT-027", "ARC-DAT-011")
+def each_table_is_written_by_the_files_its_design_file_names() -> list[str]:
+    """Within its owner, a table is written only by the files the owner's design file names for it under
+    "Who writes each table", and only by the class where it names one; a module's own column on a core table
+    is named so in that module's file. A write from anywhere else is a breach, and so are a file named that
+    no longer writes the table and a table the section leaves out. Today's breaches are in `KNOWN_WRITES`,
+    each under the issue that will move the write to the file that looks after the row."""
+    named, found = {}, []
+    for owner in DESIGN_FILES:
+        writers, faults = writers_named(owner)
+        named[owner] = writers
+        found += faults
+    writing: set[tuple[str, str, str]] = set()
+    for (what, path, function), (_path, cls) in sorted(_writes().items()):
+        if (what, path, function) in KNOWN_WRITES:
+            continue
+        writing.add((what, path, cls))
+        owner = module_of(path)
+        if (path, cls) not in named.get(owner, {}).get(what, ()):
+            found.append(
+                f"{path} :: {function} writes `{what}`; docs/design/{DESIGN_FILES.get(owner, '?')} does not name "
+                f"{writer_name(path, cls)} for it"
+            )
+    for owner, writers in named.items():
+        found += [
+            f"docs/design/{DESIGN_FILES[owner]} names {writer_name(path, cls)} for `{what}`, which it does not write"
+            for what, files in sorted(writers.items())
+            for path, cls in sorted(files)
+            if (what, path, cls) not in writing
+        ]
+    return found + [
+        f"KNOWN_WRITES: {path} :: {function} no longer writes `{what}` ({issue}); delete its line"
+        for (what, path, function), issue in sorted(KNOWN_WRITES.items())
+        if (what, path, function) not in _writes()
     ]
 
 
