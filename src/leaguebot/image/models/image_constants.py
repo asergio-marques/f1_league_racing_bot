@@ -241,7 +241,7 @@ ASSET_CLASS_TO_COLUMN: dict[str, str] = {
 def packaged_directory_for(asset_class: str) -> str | None:
     """The directory shipped with the module for *asset_class*, or None if unknown.
 
-    The **second tier** of asset resolution (Constitution XIV.13). Where a
+    The **second tier** of asset resolution [IMG-ART-007 to IMG-ART-012]. Where a
     league's configured directory holds neither the datum's file nor a ``fallback.svg``,
     this directory is consulted for a fallback — and for a fallback only. The datum's own
     file is never sought here: a league that did not supply an image must not silently be
@@ -302,12 +302,12 @@ TEST_KIND_TEMPLATES: dict[str, tuple[str, ...]] = {
 #: class is a background, and the lowest contrast across them is the one reported.
 FASTEST_LAP_BACKGROUND_CLASS = "fastest-lap-background"
 
-#: Notice kinds (Constitution XIV.4).
+#: Notice kinds [IMG-PST-007, IMG-PST-019].
 NOTICE_FONT_SUBSTITUTED = "FONT_SUBSTITUTED"
 
 #: A field was set below **half** the size its template declared in order to hold its value
-#: (XIV.5, v7.0.0). The floor stops nothing — the reduction continues past it until the text
-#: fits — so this reports a field under pressure, never a field drawn short.
+#: [IMG-TXT-015, IMG-TXT-016]. The floor stops nothing — the reduction continues past it until the
+#: text fits — so this reports a field under pressure, never a field drawn short.
 #:
 #: It replaces `WRAP_TRUNCATED` and `INLINE_SIZE_TRUNCATED`, both withdrawn with the cut they
 #: reported: text is no longer truncated or ellipsised anywhere in the module.
@@ -341,7 +341,7 @@ NOTICE_TIER_COLOURS_NOT_APPLIED = "TIER_COLOURS_NOT_APPLIED"
 #: The words each notice kind is headed by wherever notices are reported, in the log and in a
 #: reply alike: a league never reads a kind's code. A true fallback and the bot's own artwork
 #: (a weather icon, a position arrow, the mystery flag) share the one neutral heading, each
-#: notice's own sentence saying which was drawn ([IMG-ART-013]; XIV.13).
+#: notice's own sentence saying which was drawn [IMG-ART-013].
 #: A kind added above is added here (`test_every_notice_kind_has_a_heading_case`). Not named
 #: `NOTICE_...`: that test reads every such name as a kind.
 KIND_WORDS = {
@@ -374,7 +374,7 @@ ASSET_CLASS_DIRECTORIES: dict[str, str] = {
 }
 
 #: Asset classes whose data are a closed set the module itself defines, not values a league
-#: supplies (Constitution XIV.13). A league did not choose this vocabulary and cannot be
+#: supplies [IMG-ART-010, IMG-ART-014]. A league did not choose this vocabulary and cannot be
 #: incomplete against it, so the packaged directory of one of these classes is searched for
 #: the datum's own file — not only its `fallback.svg` — whether or not the league has pointed
 #: the class at a directory of its own. Every other class is never searched this way.
@@ -390,11 +390,10 @@ CLOSED_SET_ASSET_DATA: frozenset[str] = frozenset({"mystery", "other"})
 def is_closed_set_datum(asset_class: str, slug: str) -> bool:
     """Whether this datum is the module's own vocabulary rather than a league's value.
 
-    The single question Constitution XIV.13 asks before searching the packaged directory
-    for a datum's own file, rather than only for its `fallback.svg`. A league did not
-    choose this vocabulary and cannot be incomplete against it, so a directory of its own
-    that is missing one of these draws the bot's own correct file in preference to a
-    generic placeholder.
+    The single question asked before searching the packaged directory [IMG-ART-010] for a datum's
+    own file, rather than only for its `fallback.svg`. A league did not choose this vocabulary and
+    cannot be incomplete against it, so a directory of its own that is missing one of these draws
+    the bot's own correct file in preference to a generic placeholder.
 
     It has two ways of being true because the classes differ in kind, not because there
     are two rules. `marker`, `weather` and `tyre` are closed all the way down -- every
@@ -406,8 +405,7 @@ def is_closed_set_datum(asset_class: str, slug: str) -> bool:
     league chose, and reserve two names within that, so there the datum settles it: asserting
     the whole class would hand a league our file for a country it simply had not drawn yet.
 
-    A tyre compound joined the first kind at Constitution v7.8.0, having sat in the second
-    by an accident of which list it was written into. It is what the game offers -- five
+    A tyre compound is of the first kind [IMG-ART-014]. It is what the game offers -- five
     and no sixth -- so a league can no more be incomplete against it than against the three
     directions a standing position can move, and leaving it there put a grey placeholder
     and a notice on every qualifying row of a league that had drawn no tyre artwork.
@@ -438,11 +436,10 @@ def is_closed_set_datum(asset_class: str, slug: str) -> bool:
 BLANK_FALLBACK_ASSET_CLASSES: frozenset[str] = frozenset({"division_logo"})
 
 #: The reserved filename standing in for a datum with no file of its own
-#: (Constitution XIV.13). One per asset directory; optional.
+#: [IMG-ART-015]. One per asset directory; optional.
 FALLBACK_ASSET_NAME = "fallback.svg"
 
-#: The two fallbacks of the `marker` class, which serves data of more than one shape
-#: (v7.5.0).
+#: The two fallbacks of the `marker` class, which serves data of more than one shape.
 #:
 #: One fallback per directory answers a class whose data are all one shape. `marker` is not:
 #: it draws the 64 x 64 position-change arrows, the standings result marks stretched into a
@@ -488,7 +485,7 @@ def fallback_names_for(asset_class: str, slug: str) -> tuple[str, ...]:
     return (specific, FALLBACK_ASSET_NAME)
 
 #: The reserved filename standing in for a round whose track -- and with it its
-#: country -- is concealed until it is run (Constitution XIV.13). Reserved in the
+#: country -- is concealed until it is run [IMG-SHW-022, IMG-ART-005]. Reserved in the
 #: track image directory and the flag directory alike.
 MYSTERY_ASSET_NAME = "mystery.svg"
 
@@ -500,13 +497,13 @@ MYSTERY_DATUM = "Mystery"
 MYSTERY_GRAND_PRIX = "Mystery Grand Prix"
 
 #: The reserved filename standing in for a driver who stated no nationality in particular
-#: (Constitution XIV.13). Reserved in the flag directory. `Other` is a *value* a driver
+#: [IMG-ART-033]. Reserved in the flag directory. `Other` is a *value* a driver
 #: chose, not an absence: a driver recording no nationality at all is drawn with no flag
 #: field, where one recording `Other` is drawn with this.
 OTHER_ASSET_NAME = "other.svg"
 
 #: Asset classes whose slots must agree with one another on the shape they draw
-#: (Constitution XIV.6, relaxed 2026-09-01).
+#: [IMG-ART-019, IMG-ART-020].
 #:
 #: **The reference is the template, never this module.** Every non-stretching slot of one of
 #: these classes must declare the ratio its siblings declare *on the template that holds
@@ -552,8 +549,8 @@ RATIO_CONSISTENT_ASSET_CLASSES: frozenset[str] = frozenset(
     {"track", "team", "flag", "driver", "weather", "tyre"}
 )
 
-#: The only class whose slots may declare `preserveAspectRatio="none"` (v7.5.0, narrowed
-#: 2026-09-01, made a check in its own right 2026-09-01).
+#: The only class whose slots may declare `preserveAspectRatio="none"` 
+#: [IMG-ART-023].
 #:
 #: Such a slot stretches to fill the box the template gives it rather than being letterboxed
 #: inside it. `marker` needs that: the standings result marks and the attendance ones are

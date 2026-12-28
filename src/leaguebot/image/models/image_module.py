@@ -1,15 +1,14 @@
 """Dataclasses for the Image Module.
 
-``ValidityReport`` and ``RenderOutcome`` have shapes that Constitution Principle XIV
-constrains directly:
+``ValidityReport`` and ``RenderOutcome`` have shapes the image specification constrains directly:
 
-* ``ValidityReport.depth_checked`` exists because XIV.9 forbids presenting a template
-  checked only to Layer 1 as though it had passed a deeper check. A bare boolean cannot
+* ``ValidityReport.depth_checked`` exists because a template checked only to Layer 1 may
+  not be presented as though it had passed a deeper check [IMG-REP-034]. A bare boolean cannot
   express that.
-* ``RenderOutcome`` carries ``problem`` and ``notices`` separately because XIV.4 makes
-  them distinct outcomes: a problem aborts the render, a notice survives it. ``png_paths``
-  is empty whenever ``problem`` is set, so no caller can receive a partial image or mistake
-  a degraded render for a clean one.
+* ``RenderOutcome`` carries ``problem`` and ``notices`` separately because they are
+  distinct outcomes [IMG-PST-007, IMG-PST-019]: a problem aborts the render, a notice survives it.
+  ``png_paths`` is empty whenever ``problem`` is set, so no caller can receive a partial image or
+  mistake a degraded render for a clean one.
 """
 from __future__ import annotations
 
@@ -91,7 +90,7 @@ class ImageAspectToggle:
 
 @dataclass
 class RenderNotice:
-    """A non-fatal degradation a render survived (Constitution XIV.4)."""
+    """A non-fatal degradation a render survived [IMG-PST-007, IMG-PST-019]."""
 
     image_type: str
     #: FONT_SUBSTITUTED | WRAP_TRUNCATED | INLINE_SIZE_TRUNCATED
@@ -101,7 +100,7 @@ class RenderNotice:
     field_id: str | None = None
 
 
-# ── Validity layers (Constitution XIV.9) ──────────────────────────────────
+# ── Validity layers [IMG-TPL-004, IMG-TPL-015] ────────────────────────────
 
 #: Layer numbers. Layers 1 to 3 are implemented (`LAYERS`); LAYER_TRIAL_RENDER is reserved so
 #: that its numbering is settled before its definition arrives.
@@ -117,7 +116,7 @@ LAYER_NAMES = {
     LAYER_TRIAL_RENDER: "Trial render",
 }
 
-# ── Problems (Constitution XIV.4) ─────────────────────────────────────────
+# ── Problems [IMG-PST-007, IMG-PST-019] ───────────────────────────────────
 
 #: A problem aborts whatever it is met by. Each kind is distinguishable from every other,
 #: because a refused command, a season review and a refused confirmation must each name what is
@@ -127,7 +126,7 @@ PROBLEM_NOT_FOUND = "NOT_FOUND"
 PROBLEM_NOT_SVG = "NOT_SVG"
 PROBLEM_MISSING_MANDATORY_FIELD = "MISSING_MANDATORY_FIELD"
 #: Slots of one asset class drawn at shapes that disagree with each other, or a slot
-#: claiming to stretch whose class may not (XIV.6, 2026-09-01). Its own kind because a
+#: claiming to stretch whose class may not [IMG-ART-019, IMG-ART-023]. Its own kind because a
 #: shape fault is not a missing field: it reported as one until now, and told a league
 #: their drawing was "missing something the bot has to fill in" when nothing was missing.
 PROBLEM_ASPECT_DISAGREEMENT = "ASPECT_DISAGREEMENT"
@@ -141,10 +140,10 @@ PROBLEM_RASTERISER = "RASTERISER"
 #: The converter is not installed on the machine running the bot. It keeps its words, and only the
 #: host can put it right.
 PROBLEM_CONVERTER_ABSENT = "CONVERTER_ABSENT"
-#: A wrapped field the template gives no leading, or no room, to lay out (XIV.5, v4.8.0).
-#: Both are **structural** — read off the template alone — so both are complete at every one
-#: of the three validity moments and refuse at each. A `shape-inside` naming a rectangle the
-#: template does not declare is the third of that family and reports as
+#: A wrapped field the template gives no leading, or no room, to lay out [IMG-TXT-021 to
+#: IMG-TXT-026]. Both are **structural** — read off the template alone — so both are complete at
+#: every one of the three validity moments and refuse at each. A `shape-inside` naming a rectangle
+#: the template does not declare is the third of that family and reports as
 #: :data:`PROBLEM_UNRESOLVED_VALUE`, the field having no extent to be resolved against.
 PROBLEM_WRAP_NO_LEADING = "WRAP_NO_LEADING"
 PROBLEM_WRAP_NO_EXTENT = "WRAP_NO_EXTENT"
@@ -231,7 +230,7 @@ class DrawingRefused(Exception):
 
 @dataclass
 class ValidityReport:
-    """Per-template validity, checked to a declared depth (Constitution XIV.9)."""
+    """Per-template validity, checked to a declared depth [IMG-REP-034]."""
 
     template_key: str
     resolved_path: Path | None
@@ -289,7 +288,7 @@ class AspectStatus:
 
 @dataclass
 class FillResult:
-    """Outcome of filling a template. Reports rather than raises (Constitution XIV.3)."""
+    """Outcome of filling a template. Reports rather than raises [IMG-TPL-024]."""
 
     svg: bytes
     canvas: tuple[int, int]
@@ -311,7 +310,8 @@ class RenderOutcome:
 
 
 class PostingOrigin(Enum):
-    """Who asked for a posting — the switch of Constitution XIV.7.
+    """Who asked for a posting — `docs/design/image_module.md`, "A command whose
+    picture cannot be drawn".
 
     Never inferred. The obvious inference, "is there an Interaction in scope?", is wrong
     for a command that schedules later work and for the retry queue re-posting something

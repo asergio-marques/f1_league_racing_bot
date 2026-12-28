@@ -1,8 +1,8 @@
-"""Field catalogues — one per image type (Constitution XIV.10).
+"""Field catalogues — one per image type (`docs/design/image_module.md`, "The template model").
 
 A catalogue is the authoritative list of the field names an image type's render addresses,
 split by the operation each receives and classified **mandatory** or **optional**
-(XIV.3). It is a code constant, not configuration: it describes what an image type *is*,
+[IMG-TPL-024]. It is a code constant, not configuration: it describes what an image type *is*,
 and a league cannot vary it.
 
 **Every image type's catalogue is declared here**, one for each of the sixteen templates. A
@@ -11,12 +11,12 @@ rest of the module is built to tolerate:
 
 * the mandatory-field check at all three verification moments passes vacuously;
 * validity Layer 2 *skips* rather than passes, so a template is never reported as checked
-  more deeply than it was (XIV.9, invariants 3 and 4);
+  more deeply than it was [IMG-REP-034];
 * the division-capacity guard finds no capacity and admits every division.
 
 Declaring one entry is the whole of what a later image-type session must do to bring all
 four to life for that type. Nothing else changes: no cog, no command signature, no report
-renderer (XIV.10).
+renderer (`docs/design/image_module.md`, "The template model").
 """
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ from leaguebot.image.models.image_module import DrawingRefused
 class CapacityError(DrawingRefused):
     """A template's repeating collection cannot be counted.
 
-    Raised for the two shapes XIV.11 forbids: no member at all, and a gap in the
-    numbering. Both are fatal wherever they are met — at the moment a template is named,
+    Raised for the two shapes [IMG-TPL-038] and [IMG-TPL-039] forbid: no member at all, and a gap in
+    the numbering. Both are fatal wherever they are met — at the moment a template is named,
     at season review, and before a render — so the same exception serves all three.
     """
 
@@ -86,29 +86,29 @@ class DeclaredNames(frozenset[str]):
 
 @dataclass(frozen=True)
 class RowSpec:
-    """A repeating collection drawn against a number of slots (XIV.12).
+    """A repeating collection drawn against a number of slots [IMG-TPL-041].
 
     Expressed as prefix + capacity + field suffixes, never as an enumerated list of
-    ``row_1_position, row_2_position, …`` (XIV.11).
+    ``row_1_position, row_2_position, …`` [IMG-TPL-037].
 
     **Capacity has two sources.** Where the slot count is a property of the image type,
     it is the integer declared here. Where it is a property of the *template* — the
     calendar, whose rounds a league draws to suit its own season — ``capacity`` is None
-    and the count is read from the file being checked or filled. Either way XIV.12 is
-    satisfied: the capacity is declared and matched, the declaration simply says *how to
+    and the count is read from the file being checked or filled. Either way
+    the capacity is declared and matched [IMG-TPL-041], the declaration simply saying *how to
     count* rather than *what the number is*.
     """
 
     #: ``row`` for a table's rows, ``round`` for a calendar's rounds, ``session`` for a
-    #: forecast's sessions. Named for the thing it repeats (XIV.11).
+    #: forecast's sessions. Named for the thing it repeats [IMG-TPL-037].
     prefix: str = "row"
 
     #: Slots the template provides, or None to count what the template declares. Data
     #: exceeding it is a problem, not a truncation.
     capacity: int | None = 0
 
-    #: The least a template filling this **slot** must declare — XIV.12's third capacity,
-    #: fixed by the template slot (v4.7.0).
+    #: The least a template filling this **slot** must declare [IMG-WEA-009 to 012],
+    #: fixed by the template slot.
     #:
     #: Set alongside ``capacity=None``: the count still comes from the template, and this
     #: constrains it from below. It exists because the other two readings cannot express a
@@ -119,7 +119,7 @@ class RowSpec:
     #: The number is a constant of the **game**, not of the league — a round of the sprint
     #: format holds four sessions and its longest allows three weather slots, whoever is
     #: playing — which is what makes it declarable with no division in view, and what lets
-    #: the command naming a template refuse on it (XIV.9, a structural check).
+    #: the command naming a template refuse on it [IMG-TPL-014].
     #:
     #: ``capacity=<int>`` together with a ``minimum`` is **not admitted**: a fixed capacity
     #: is already both bounds.
@@ -133,18 +133,18 @@ class RowSpec:
 
     #: Those of ``fields`` the template must declare but which receive **no value** —
     #: geometry the render reads rather than text it writes. A calendar's
-    #: ``vertical_crop_point`` is one: XIV.3 makes a mandatory field fatal when absent
+    #: ``vertical_crop_point`` is one [IMG-TPL-028]: a mandatory field is fatal when absent
     #: *or* when its value cannot be determined, and the second half cannot apply to a
     #: field that never carries a value. Without this distinction every crop point would
     #: be reported undeterminable on every render.
     valueless_fields: frozenset[str] = frozenset()
 
     #: Per-member field suffix -> asset class, naming the configured directory it
-    #: resolves in (XIV.13). ``{"image": "track"}`` for a calendar's round image.
+    #: resolves in [IMG-ART-005]. ``{"image": "track"}`` for a calendar's round image.
     assets: dict[str, str] = field(default_factory=dict)
 
     #: Image field suffixes whose **absent datum** draws the class's ``fallback.svg``, and
-    #: raises **no** notice for it (XIV.13, v4.4.0). The fallback stands for the absence
+    #: raises **no** notice for it [IMG-ART-016]. The fallback stands for the absence
     #: itself rather than for a file that should have existed, so nothing has degraded and
     #: there is nothing to report. Where the class carries no fallback the declaration is
     #: inert and the field is removed — an absent datum is never fatal for want of a file.
@@ -154,14 +154,14 @@ class RowSpec:
     #: configured seat no driver occupies must draw no portrait and no flag at all.
     fallback_when_absent: frozenset[str] = frozenset()
 
-    #: The collection repeating **inside** each member of this one, if any (XIV.11 nesting).
+    #: The collection repeating **inside** each member of this one, if any [IMG-TPL-046].
     #: A standings grid's rounds hang here: :class:`NestedSpec` already takes its parent's
     #: id as a ``stem``, so ``row_3`` is a stem like any other and
     #: ``row_3_round_7_feature_race_result`` follows without a second id rule.
     nested: NestedSpec | None = None
 
     #: Where True, a template declaring **no** member of this collection is not faulty, and
-    #: every field of it — and of anything nested inside it — is skipped (XIV.3, v4.5.0). A
+    #: every field of it — and of anything nested inside it — is skipped [IMG-TPL-044]. A
     #: field this spec classifies mandatory then binds only on the members a template *does*
     #: declare. The standings results grid is the case: a template drawing no round draws a
     #: classification alone and owes no ``round_<z>_number``.
@@ -175,7 +175,8 @@ class RowSpec:
         return self.capacity is None
 
     def row_id(self, index: int) -> str:
-        """The id of row *index* — ``row_3``. Indexed from 1, unpadded (XIV.11)."""
+        """The id of row *index* — ``row_3``. Indexed from 1, unpadded [IMG-TPL-038,
+        IMG-TPL-039]."""
         return f"{self.prefix}_{index}"
 
     def field_id(self, index: int, suffix: str) -> str:
@@ -183,21 +184,21 @@ class RowSpec:
         return f"{self.prefix}_{index}_{suffix}"
 
     def group_id(self, index: int) -> str:
-        """The id of a row's removable group — ``row_3_group`` (XIV.2)."""
+        """The id of a row's removable group — ``row_3_group`` [IMG-TPL-035]."""
         return f"{self.prefix}_{index}_group"
 
     def declared_capacity(self, root) -> int:
         """Count the members *root* declares, requiring contiguity from 1.
 
         Reads through :class:`FieldIndex`, so a member addressed by a layer label counts
-        exactly as one addressed by an ``@id`` (XIV.2) — a league manager sets the label
-        and never sees the identifier their editor generated.
+        exactly as one addressed by an ``@id`` [IMG-TPL-018 to 020] — a league manager sets the
+        label and never sees the identifier their editor generated.
 
         Declaring none raises, unless this collection is an :attr:`optional_unit`, in which
         case none is a legitimate answer and the count is nought.
 
-        Where a :attr:`minimum` is declared, declaring fewer than it also raises — the floor
-        of XIV.12's third capacity. The same :class:`CapacityError` carries it, so it refuses
+        Where a :attr:`minimum` is declared, declaring fewer than it also raises
+        [IMG-WEA-012]. The same :class:`CapacityError` carries it, so it refuses
         at all three verification moments through the path the other two faults already take.
         """
         from leaguebot.image.utils.svg_document import FieldIndex
@@ -240,9 +241,9 @@ class RowSpec:
         # rather than left to id enumeration: ``NestedSpec.ids_under`` answers an uncountable
         # nest with the empty set — deliberately, a fault being no business of enumeration —
         # so a nest declaring too few members would otherwise contribute *nothing* and read as
-        # a template with no mandatory slot fields at all, which is silence where XIV.12
-        # requires a refusal.
-        # Confined to a nest that declares a floor — the slot-fixed form of XIV.12. Every
+        # a template with no mandatory slot fields at all, which is silence where a
+        # refusal is owed [IMG-WEA-012].
+        # Confined to a nest that declares a floor — the one the template slot fixes. Every
         # other nest keeps the behaviour it had: a fault there is left to id enumeration and
         # to the checks that already report it, and widening that is not this feature's to do.
         if self.nested is not None and self.nested.minimum is not None:
@@ -333,7 +334,7 @@ class RowSpec:
 
 @dataclass(frozen=True)
 class NestedSpec:
-    """A collection inside a member of another, discriminated by an ordinal (XIV.11).
+    """A collection inside a member of another, discriminated by an ordinal [IMG-TPL-046].
 
     ``team_<x>_driver_<y>_name`` is one: the seats of a team. The parent supplies the
     stem — ``team_golf_gp`` or ``reserve`` — and this supplies ``_driver_<y>_<field>``.
@@ -351,8 +352,8 @@ class NestedSpec:
     #: Fixed slot count, or None to take it from the data or the template.
     capacity: int | None = None
 
-    #: The least a template filling this slot must declare **under each containing member** —
-    #: XIV.12's third capacity, fixed by the template slot (v4.7.0). Mirrors
+    #: The least a template filling this slot must declare **under each containing member**,
+    #: fixed by the template slot [IMG-WEA-009 to 012]. Mirrors
     #: :attr:`RowSpec.minimum`, and carries the same reasoning: a phase 3 weather template of
     #: the sprint slot must declare three slots for every session it declares, three being the
     #: greatest any session of a sprint round allows.
@@ -366,33 +367,33 @@ class NestedSpec:
 
     #: Those of ``fields`` the template must declare but which receive **no value** —
     #: mirrors :attr:`RowSpec.valueless_fields` for a nested collection. A weather slot's
-    #: ``group`` is the case: XIV.3 makes a mandatory field fatal when absent *or* when its
+    #: ``group`` is the case [IMG-TPL-028]: a mandatory field is fatal when absent *or* when its
     #: value cannot be determined, and the second half cannot apply to a container the render
     #: either leaves alone or removes whole. Without this every drawn slot group would be
     #: reported undeterminable on every render.
     valueless_fields: frozenset[str] = frozenset()
 
     #: Where True, ``mandatory_fields`` binds member **1 only** and every member beyond it
-    #: is optional (XIV.3, v4.3.0 — a classification varying by member, declared by a rule
-    #: rather than an enumeration). The reserve block is the case: the template must
+    #: is optional [IMG-LIN-006]: a classification varying by member, declared by a rule
+    #: rather than an enumeration. The reserve block is the case: the template must
     #: declare the block at all without being obliged to declare a fixed number of it.
     first_member_mandatory_only: bool = False
 
     #: Field suffix → asset class.
     assets: dict[str, str] = field(default_factory=dict)
 
-    #: A third level, hanging off each member of this one (XIV.11 nesting). The cars of a
+    #: A third level, hanging off each member of this one [IMG-TPL-046]. The cars of a
     #: round of a constructors grid are here: the round nest's member id ``row_3_round_7``
     #: is the stem this one builds ``row_3_round_7_driver_2_name`` from.
     nested: NestedSpec | None = None
 
     #: Where True, a template declaring no member of this collection is not faulty and its
-    #: fields are skipped (XIV.3, v4.5.0). Mirrors :attr:`RowSpec.optional_unit`.
+    #: fields are skipped [IMG-TPL-044]. Mirrors :attr:`RowSpec.optional_unit`.
     optional_unit: bool = False
 
     #: Where True, the configured value bounding this collection belongs to the **containing
     #: member** rather than to the graphic — the seats of the team on *this* row, not a
-    #: number that could be right for every row (XIV.12, v4.5.0).
+    #: number that could be right for every row [IMG-TPL-046].
     #:
     #: One template draws every containing member, so no declared count can satisfy them
     #: all: the members a template declares are a **ceiling**, those beyond the containing
@@ -448,7 +449,7 @@ class NestedSpec:
         return f"{stem}_{self.prefix}_{index}_{suffix}"
 
     def group_id(self, stem: str, index: int) -> str:
-        """``team_golf_gp_driver_2_group`` (XIV.2)."""
+        """``team_golf_gp_driver_2_group`` [IMG-TPL-035]."""
         return f"{stem}_{self.prefix}_{index}_group"
 
     def mandatory_ids(self, stem: str, count: int) -> set[str]:
@@ -480,11 +481,11 @@ class NestedSpec:
         """Count the members *declared* holds under *stem*, requiring contiguity from 1.
 
         Used for the reserve block, whose slot count the template alone fixes. A gap is a
-        fault of the template (XIV.11) and is fatal wherever it is met, so the same
-        :class:`CapacityError` serves all three verification moments.
+        fault of the template [IMG-TPL-038, IMG-TPL-039] and is fatal wherever it is met, so the
+        same :class:`CapacityError` serves all three verification moments.
 
         Where a :attr:`minimum` is declared, declaring fewer than it under a member that
-        declares **any** also raises — the floor of XIV.12's third capacity. A member
+        declares **any** also raises [IMG-WEA-012]. A member
         declaring none of the nest at all is left to the caller, which is what lets a session
         the template does not declare stay silent rather than reporting a missing floor.
         """
@@ -530,11 +531,11 @@ class NestedSpec:
 
 @dataclass(frozen=True)
 class SingletonSpec:
-    """A collection of exactly one member, named, bearing no discriminator (XIV.11).
+    """A collection of exactly one member, named, bearing no discriminator [IMG-TPL-040].
 
     The lineup's reserve block. Its name is **reserved**: no member of a sibling
     collection may normalise to it, which is why ``reserve`` is refused as a team name at
-    the command that would set it (Principle IX).
+    the command that would set it [COR-TEA-021].
 
     Its ``_group`` is **optional**, and the block with it. Every division holds a reserve
     team, but not every league wants one on its lineup sheet: declaring the block is how a
@@ -601,7 +602,7 @@ class FieldCatalogue:
     rows: RowSpec | None = None
 
     #: A **second** top-level ordinal collection, where this type draws a grid. The round
-    #: headings of a standings graphic are here (XIV.2, the discriminated column group).
+    #: headings of a standings graphic are here [IMG-TPL-035].
     #:
     #: Separate from :attr:`rows` because the two are counted against different data — rows
     #: against the classification, columns against the division's calendar — and diverge
@@ -610,7 +611,7 @@ class FieldCatalogue:
     #: ``rows.nested`` and this carries the chrome alone.
     columns: RowSpec | None = None
 
-    #: The single named member this type draws, if any (XIV.11, v4.3.0).
+    #: The single named member this type draws, if any [IMG-TPL-040].
     singleton: SingletonSpec | None = None
 
     @property
@@ -637,8 +638,8 @@ class FieldCatalogue:
     def all_mandatory_ids(self, root=None) -> set[str]:
         """Mandatory singular fields, plus every mandatory per-member field.
 
-        *root* is needed wherever a capacity is counted from the template, which since
-        v6.0.0 is everywhere: no collection of any type is fixed by the data, so the file
+        *root* is needed wherever a capacity is counted from the template, which
+        is everywhere: no collection of any type is fixed by the data, so the file
         alone answers what a template must declare. The ``binding`` this once took was the
         lineup's team list, and there is no longer anything for it to bind.
         """
@@ -694,7 +695,7 @@ class FieldCatalogue:
         None where this type draws no such list, and None where the count is derived but
         no *root* is supplied — unknown rather than nought.
 
-        **This is not the reserve block.** Until v6.0.0 the lineup declared no ``rows``
+        **This is not the reserve block.** The lineup once declared no ``rows``
         and this method fell through to :meth:`singleton_capacity`, which made it *look*
         like the accessor for the reserve seats. Giving the team collection its ordinal
         :class:`RowSpec` took that fall-through away. Read the reserve through
@@ -710,7 +711,7 @@ class FieldCatalogue:
 
         The lineup's reserve seats, and nothing else at present. Counted from the template
         alone: a division's reserve population varies over a season and cannot be known
-        when the file is drawn (XIV.12).
+        when the file is drawn [IMG-TPL-041].
 
         None where this type declares no such nest, and None where no *root* is supplied.
         """
@@ -740,10 +741,10 @@ class FieldCatalogue:
 
         Two kinds. A calendar's ``vertical_crop_point`` is geometry the render *reads*.
         A **mandatory group** — the lineup's ``reserve_group`` — is a container the render
-        either leaves alone or removes whole; it never carries text. XIV.3 makes a
-        mandatory field fatal when absent *or* when its value cannot be determined, and
-        the second half cannot apply to a field that never carries a value. Without this
-        every reserve block would be reported undeterminable on every render.
+        either leaves alone or removes whole; it never carries text. A
+        mandatory field is fatal when absent *or* when its value cannot be determined, and
+        the second half cannot apply to a field that never carries a value [IMG-TPL-028]. Without
+        this every reserve block would be reported undeterminable on every render.
         """
         ids = self.rows.valueless_field_ids(root) if self.rows is not None else set()
         if self.columns is not None:
@@ -757,9 +758,10 @@ class FieldCatalogue:
     def draws_fallback_when_absent(self, field_id: str) -> bool:
         """Whether an **absent datum** on *field_id* draws its class's fallback quietly.
 
-        Declared per field by :attr:`RowSpec.fallback_when_absent` (XIV.13, v4.4.0). False
-        for every field of every type that declares none, which leaves the absent datum to
-        Rule 3 — removed where the field is optional, fatal where it is mandatory.
+        Declared per field by :attr:`RowSpec.fallback_when_absent` [IMG-ART-016]. False
+        for every field of every type that declares none, which leaves the absent datum
+        removed where the field is optional and fatal where it is mandatory [IMG-TPL-024,
+        IMG-TPL-025].
         """
         if self.rows is None or not self.rows.fallback_when_absent:
             return False
@@ -868,7 +870,7 @@ def _with_division_logo(catalogue: FieldCatalogue) -> FieldCatalogue:
 #: The calendar's catalogue — the first image type to be specified.
 #:
 #: Its rounds are a **template-derived** collection: a league draws as many as its season
-#: runs, so the capacity is counted from the file rather than declared here (XIV.12). Its
+#: runs, so the capacity is counted from the file rather than declared here [IMG-TPL-041]. Its
 #: fields are those of [IMG-CAL-003].
 #:
 #: The three mystery-round literals are not in this catalogue: "Mystery Grand Prix" and the rest
@@ -918,17 +920,18 @@ CALENDAR_CATALOGUE = _with_division_logo(FieldCatalogue(
 
 
 #: The crop point and the footer band, which every image type drawn as a **list of rows** may
-#: declare (Constitution XIV.2, v7.1.0) so that a division of twenty drivers is not drawn on a
+#: declare [IMG-TPL-053 to 055, 059] so that a division of twenty drivers is not drawn on a
 #: canvas built for fifty.
 #:
-#: **Optional, deliberately.** A league's own template authored before v7.1.0 declares neither
-#: and must go on rendering at full height; making the crop point mandatory would invalidate
+#: **Optional, deliberately.** A league's own template authored before the crop existed declares
+#: neither and must go on rendering at full height; making the crop point mandatory would invalidate
 #: every one of them at the moment it was named. The calendar is the exception and keeps its own
 #: mandatory crop point [IMG-TPL-055]: it has always required one, so no template of it exists
 #: that does not declare one.
 #:
 #: The crop point is `valueless` for the same reason the calendar's is — geometry the render
-#: reads, never text it writes — so Rule 3's "its value could not be determined" cannot apply.
+#: reads, never text it writes — so it can
+#: never be reported as a value that could not be determined [IMG-TPL-028].
 _ROW_CROP_FIELD = "vertical_crop_point"
 
 #: The footer band is a whole-graphic field, not a per-row one: there is one of it.
@@ -936,7 +939,7 @@ FOOTER_GROUP_FIELD = "footer_group"
 
 
 #: The lineup's catalogue. It was once the one image type whose fields were named after a
-#: league's own data; since v6.0.0 it names none, and one shipped file serves every league.
+#: league's own data; it names none now, and one shipped file serves every league.
 #:
 #: Two collections:
 #:
@@ -950,12 +953,12 @@ FOOTER_GROUP_FIELD = "footer_group"
 LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=frozenset({"division_name"}),
     optional=frozenset({"season_number", "division_tier", FOOTER_GROUP_FIELD}),
-    # Ordinal since v6.0.0. The team collection was **keyed** by the normalised team name,
+    # Ordinal. The team collection was once **keyed** by the normalised team name,
     # which made this the one template of the module authored against a league's own data:
     # no shipped file could draw a league whose teams it did not know, and every division
     # of a season was forced into one composition to keep a single file serving them all.
     # `team_<x>` is a place in the layout; which team fills it is resolved from the
-    # division at generation, in the order [IMG-LIN-008] gives, and recorded nowhere (XIV.11).
+    # division at generation, in the order [IMG-LIN-008] gives, and recorded nowhere.
     rows=RowSpec(
         prefix="team",
         # Counted from the template, contiguous from 1. The division is measured against
@@ -968,8 +971,8 @@ LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
         nested=NestedSpec(
             prefix="driver",
             capacity=None,
-            # A **ceiling**, exactly as the constructors grid's cars are (XIV.12,
-            # [IMG-TPL-046]). Teams differ in size and one template draws every block, so
+            # A **ceiling**, exactly as the constructors grid's cars are
+            # [IMG-TPL-046]. Teams differ in size and one template draws every block, so
             # slots beyond a team's configured seats are trimmed for that block alone and
             # report nothing. The fatal test is against the drivers actually seated.
             capacity_per_member=True,
@@ -991,7 +994,7 @@ LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
             capacity=None,
             fields=frozenset({"name", "flag", "image", "group"}),
             mandatory_fields=frozenset({"name"}),
-            # Seat 1 mandatory, every seat beyond it optional (XIV.3, v4.3.0).
+            # Seat 1 mandatory, every seat beyond it optional [IMG-LIN-006].
             first_member_mandatory_only=True,
             assets={"flag": "flag", "image": "driver"},
         ),
@@ -1001,8 +1004,8 @@ LINEUP_CATALOGUE = _with_division_logo(FieldCatalogue(
 
 
 #: What both results templates address, whatever the session they draw. Declared once and
-#: composed into each of the two catalogues below (XIV.10, v4.4.0: siblings may share the
-#: declaration of their common part and must remain separately addressable).
+#: composed into each of the two catalogues below [IMG-TPL-010]: siblings may share the
+#: declaration of their common part and must remain separately addressable.
 _RESULTS_MANDATORY = frozenset(
     {"division_name", "round_number", "race_name", "session_name", "result_status"}
 )
@@ -1011,7 +1014,7 @@ _RESULTS_OPTIONAL = frozenset(
         "season_number",
         FOOTER_GROUP_FIELD,
         "division_tier",
-        # Column groups (XIV.2, v4.4.0): each wraps the heading of a sanction column and no
+        # Column groups [IMG-TPL-035]: each wraps the heading of a sanction column and no
         # cell of any row, and leaves while that phase stands open.
         "postrace_penalty_group",
         "appeal_penalty_group",
@@ -1053,9 +1056,9 @@ _RESULTS_ROW_ASSETS = {"driver_flag": "flag", "team_image": "team"}
 #: whose aspect is drawn by two templates rather than one.
 #:
 #: Its rows are a **template-derived** collection, as the calendar's rounds are: a league
-#: draws as many as its grid needs, so the capacity is counted from the file (XIV.12). The
+#: draws as many as its grid needs, so the capacity is counted from the file [IMG-TPL-041]. The
 #: row's ordinal *is* the finishing position drawn upon it, and the position field is filled
-#: from that ordinal with no reconciliation attempted (XIV.11, v4.4.0).
+#: from that ordinal with no reconciliation attempted [IMG-RES-010, IMG-TPL-052].
 #:
 #: Its fields are those of [IMG-RES-004] and [IMG-RES-005].
 RESULTS_QUALIFYING_CATALOGUE = _with_division_logo(FieldCatalogue(
@@ -1069,25 +1072,25 @@ RESULTS_QUALIFYING_CATALOGUE = _with_division_logo(FieldCatalogue(
         valueless_fields=frozenset({"group", _ROW_CROP_FIELD}),
         assets={**_RESULTS_ROW_ASSETS, "tyre": "tyre"},
         # A tyre is a value the submission of a session need not carry, so its absence is a
-        # state worth depicting rather than a gap worth reporting (XIV.13, v4.4.0).
+        # state worth depicting rather than a gap worth reporting [IMG-ART-016, IMG-RES-022].
         fallback_when_absent=frozenset({"tyre"}),
     ),
 ))
 
 
 #: The race results catalogue. Identical to its qualifying sibling but for the columns of its
-#: rows, and for the fastest-lap block — a **block group** (XIV.2, v4.4.0) wrapping fields that
+#: rows, and for the fastest-lap block — a **block group** [IMG-TPL-035] wrapping fields that
 #: stand or fall together, removed when the session has no fastest lap.
 #:
 #: ``row_<x>_fastest_lap`` is the module's only data-driven recolour. A recolour does not
-#: consume the field: it is filled as any other (XIV.2).
+#: consume the field: it is filled as any other [IMG-TPL-029].
 RESULTS_RACE_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_RESULTS_MANDATORY,
     optional=_RESULTS_OPTIONAL
     | {
         "fastest_lap_group",
         # The marking's legend, removed with the plate above. Its own group because it is
-        # drawn in the footer band the crop carries up (XIV.2, v7.1.0).
+        # drawn in the footer band the crop carries up [IMG-TPL-053 to 055, 059].
         "fastest_lap_legend_group",
         "fastest_lap_driver_name",
         "fastest_lap_time",
@@ -1118,10 +1121,10 @@ _STANDINGS_MANDATORY = frozenset(
     {"division_name", "classification_label", "result_status"}
 )
 
-#: The optional headings, each with the group that may wrap it. XIV.2 requires a declared
-#: ``<field>_group`` to leave whole wherever the field would be emptied, so that the label
-#: and plate standing around a value go with it; declaring the groups here is what lets the
-#: utility reach them. Every shipped template carries both.
+#: The optional headings, each with the group that may wrap it. A declared
+#: ``<field>_group`` leaves whole wherever the field would be emptied, so that the label
+#: and plate standing around a value go with it [IMG-TPL-033]; declaring the groups here is what
+#: lets the utility reach them. Every shipped template carries both.
 _STANDINGS_OPTIONAL = frozenset(
     {
         "season_number",
@@ -1178,10 +1181,11 @@ _STANDINGS_CELL_FIELDS = frozenset(
 #: than a colour: a stylesheet can only ever wash the whole cell, where a file can draw a plate,
 #: a corner mark, or whatever else a league wants of it. The five data — `p1`, `p2`, `p3`,
 #: `points`, `fastest_lap` — are the module's own vocabulary, so a league missing one is given
-#: the bot's own file rather than a generic fallback (XIV.13).
+#: the bot's own file rather than a generic fallback [IMG-ART-010, IMG-ART-014].
 #:
-#: Their slots **stretch** rather than hold one aspect (XIV.6, v7.4.0): a cell is 52 x 22 on the
-#: drivers grid and 52 x 18 on the constructors one, and no single ratio serves two row bands.
+#: Their slots **stretch** rather than hold one aspect [IMG-ART-022, IMG-ART-023]: a cell is 52 x 22
+#: on the drivers grid and 52 x 18 on the constructors one, and no single ratio serves two row
+#: bands.
 #:
 #: A **qualifying mark** is not a background and is not drawn behind the raised glyph, which
 #: shares one auto-laid text chunk with the race result and has no fixed position of its own.
@@ -1204,14 +1208,14 @@ _STANDINGS_CELL_HIGHLIGHT_ASSETS = {
 }
 
 #: The round headings, shared by both standings championships **and by the attendance
-#: sheet**. An **optional unit** (XIV.3, v4.5.0): a template declaring no round draws its
+#: sheet**. An **optional unit** [IMG-TPL-044]: a template declaring no round draws its
 #: classification or its totals alone and owes no field here, while one declaring any round
 #: owes that round its number — the image standing in addition to the number and never in
 #: its place.
 #:
 #: The image is the round's **country flag** and never a circuit map. A round stands
-#: here as a column heading, at a size no circuit outline survives, and XIV.13 admits a
-#: track-class field on the calendar and the check-in graphic alone.
+#: here as a column heading, at a size no circuit outline survives, and a
+#: track-class field is drawn on the calendar and the check-in graphic alone [IMG-ART-038].
 #:
 #: The three types that draw a round grid head it identically, with the same fields and a group
 #: that holds no cell of any row [IMG-TPL-035]. One function so that a change to the heading
@@ -1247,7 +1251,7 @@ def _round_heading_columns() -> RowSpec:
 #: A cell belongs to its row and to its round both, and a node of an SVG file has one parent,
 #: so the cells hang off the row (``rows.nested``) and the headings stand at top level
 #: (``columns``) carrying chrome alone. Removing a round therefore reaches two id families,
-#: not one — XIV.12's "one capacity may govern several id families".
+#: not one [IMG-STA-049].
 #:
 #: Its fields are those of [IMG-STA-003] and [IMG-STA-004].
 STANDINGS_DRIVERS_CATALOGUE = _with_division_logo(FieldCatalogue(
@@ -1264,7 +1268,7 @@ STANDINGS_DRIVERS_CATALOGUE = _with_division_logo(FieldCatalogue(
         ),
         assets={**_STANDINGS_ROW_ASSETS, "driver_flag": "flag"},
         # A driver holding no seat has no team: the badge draws the team folder's fallback,
-        # beside the word `Unseated`, and no notice follows (XIV.13).
+        # beside the word `Unseated`, and no notice follows [IMG-ART-016, IMG-STA-014].
         fallback_when_absent=frozenset({"team_image"}),
         nested=NestedSpec(
             prefix="round",
@@ -1287,7 +1291,7 @@ STANDINGS_DRIVERS_CATALOGUE = _with_division_logo(FieldCatalogue(
 #: grid reaches a **third** level: the cells of a round stand for the team's cars one by one.
 #:
 #: That third level is the first collection whose data-fixed capacity varies by containing
-#: member (XIV.12, v4.5.0) — the seats configured for the team on *this* row. One template
+#: member [IMG-TPL-046] — the seats configured for the team on *this* row. One template
 #: draws every row, so the cars it declares are a ceiling rather than a count.
 STANDINGS_CONSTRUCTORS_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_STANDINGS_MANDATORY,
@@ -1339,17 +1343,17 @@ STANDINGS_CONSTRUCTORS_CATALOGUE = _with_division_logo(FieldCatalogue(
 _ATTENDANCE_MANDATORY = frozenset({"division_name", "classification_label"})
 
 #: The optional headings, each with the group that may wrap it, plus the **block group**
-#: (XIV.2) wrapping the point limit. A block group is named for the block and not for a field,
+#: [IMG-TPL-035] wrapping the point limit. A block group is named for the block and not for a field,
 #: so ``limit_group`` is a catalogue entry in its own right where ``season_number_group`` is
 #: the ordinary ``<field>_group`` form; both are declared here so the utility can reach them.
 #:
-#: **One limit, and its label is a field** (v7.5.0). A league can only have one:
+#: **One limit, and its label is a field**. A league can only have one:
 #: `/attendance config autoreserve` and `/attendance config autosack` refuse each other, so a
 #: sheet declaring a block for each would always draw one and delete the other, leaving a hole
 #: beside the survivor. One block draws whichever is live, and it can only say which that is
 #: because ``limit_label`` is filled rather than painted on as chrome.
 #:
-#: A sheet with neither functionality on is a **configured absence** (XIV.4): the group leaves
+#: A sheet with neither functionality on is a **configured absence** [IMG-ATT-015]: the group leaves
 #: whole, and no notice is raised for a setting the league chose itself.
 _ATTENDANCE_OPTIONAL = frozenset(
     {
@@ -1371,16 +1375,18 @@ _ATTENDANCE_OPTIONAL = frozenset(
 #:
 #: Its shape is the drivers standings' with the movement columns removed: rows against the
 #: drivers, a round collection at top level carrying the headings, and a cell per round hanging
-#: off each **row** (XIV.2 — a cell belongs to its row and its column both, and a node of an SVG
-#: file has one parent). Removing a round therefore reaches two id families, not one.
+#: off each **row** ([IMG-TPL-035]: a cell belongs to its row and its column both, and a node of an
+#: SVG file has one parent). Removing a round therefore reaches two id families, not one.
 #:
-#: Its row ordinal is a **place in the layout and not a datum** (XIV.11, v4.6.0): the sheet is a
-#: record and not a classification, two drivers level on totals stand level, and no position is
-#: drawn. This is why the row carries no ``position`` field where the standings row does.
+#: Its row ordinal is a **place in the layout and not a datum** [IMG-TPL-052, IMG-ATT-007]: the
+#: sheet is a record and not a classification, two drivers level on totals stand level, and no
+#: position is drawn. This is why the row carries no ``position`` field where the standings row
+#: does.
 #:
-#: The rows carry a **floor**: a division holding no driver has no sheet to draw (XIV.12,
-#: v4.6.0). The floor is raised by ``image_attendance_service.resolve_drawing`` against the
-#: concrete data, as the calendar's is — a statement about the data and not about the template.
+#: The rows carry a **floor**: a division holding no driver has no sheet to draw
+#: [IMG-TPL-051, IMG-ATT-020]. The floor is raised by ``image_attendance_service.resolve_drawing``
+#: against the concrete data, as the calendar's is — a statement about the data and not about the
+#: template.
 #:
 #: Its fields are those of [IMG-ATT-003].
 ATTENDANCE_CATALOGUE = _with_division_logo(FieldCatalogue(
@@ -1416,7 +1422,7 @@ ATTENDANCE_CATALOGUE = _with_division_logo(FieldCatalogue(
             "points_background": "marker",
         },
         # A driver holding no seat has no team: the badge draws the team folder's fallback,
-        # beside the word `Unseated`, and no notice follows (XIV.13).
+        # beside the word `Unseated`, and no notice follows [IMG-ART-016, IMG-ATT-009].
         fallback_when_absent=frozenset({"team_image"}),
         nested=NestedSpec(
             prefix="round",
@@ -1443,8 +1449,8 @@ _RSVP_MANDATORY = frozenset(
     }
 )
 
-#: The optional headings. ``race_name_group`` is here though its field is mandatory — XIV.2
-#: lets a group wrap a field of either classification, and declaring it is what lets the
+#: The optional headings. ``race_name_group`` is here though its field is mandatory: a
+#: group may wrap a field of either classification [IMG-TPL-033], and declaring it is what lets the
 #: utility reach it.
 _RSVP_OPTIONAL = frozenset(
     {
@@ -1467,7 +1473,7 @@ _RSVP_OPTIONAL = frozenset(
 )
 
 
-#: The check-in call graphic — the first **static** graphic of the module (XIV.17, v4.6.0).
+#: The check-in call graphic — the first **static** graphic of the module [IMG-PST-004].
 #:
 #: It is generated once, at the moment the call is posted, and never again while that call
 #: stands: the message carries three buttons armed against it and cannot be reposted, so the
@@ -1506,8 +1512,8 @@ RSVP_CATALOGUE = _with_division_logo(FieldCatalogue(
 def _weather_floors(formats: tuple[str, ...]) -> tuple[int, int]:
     """(sessions, slots) — the greatest *formats* can demand, for a template slot's floor.
 
-    XIV.12's third capacity is fixed by the **template slot**, and the number is a constant of
-    the game rather than of the league: a round of the sprint format holds four sessions and
+    The floor is fixed by the **template slot** [IMG-WEA-009 to 012], and the number is a constant
+    of the game rather than of the league: a round of the sprint format holds four sessions and
     its longest session allows three weather slots, whoever is playing.
 
     Derived from the weather module's own constants at import, never written as literals — a
@@ -1548,8 +1554,8 @@ _WEATHER_HEADING_MANDATORY = frozenset(
     {"division_name", "phase_description", "round_number", "race_name"}
 )
 
-#: ``race_name_group`` is here though its field is mandatory — XIV.2 lets a group wrap a
-#: field of either classification, and declaring it is what lets the utility reach it.
+#: ``race_name_group`` is here though its field is mandatory: a group may wrap a
+#: field of either classification [IMG-TPL-033], and declaring it is what lets the utility reach it.
 _WEATHER_HEADING_OPTIONAL = frozenset(
     {
         "season_number",
@@ -1568,7 +1574,7 @@ _WEATHER_HEADING_OPTIONAL = frozenset(
 
 #: Phase 2 draws one weather type per session; phase 3 draws the sequence within it. The two
 #: meanings of "slot" belong to different phases and are told apart by **this catalogue**,
-#: never by parsing an id (XIV.11, v4.7.0): ``session_<x>_slot_type`` is a field of the session
+#: never by parsing an id: ``session_<x>_slot_type`` is a field of the session
 #: and ``session_<x>_slot_<y>_label`` a field of one of its slots.
 _P2_SESSION_FIELDS = frozenset({"group", "name", "slot_type", "slot_type_icon"})
 _P3_SESSION_FIELDS = frozenset(
@@ -1620,8 +1626,8 @@ WEATHER_P1_CATALOGUE = _with_division_logo(FieldCatalogue(
 ))
 
 #: Phase 2 — one weather type per session. ``rain_probability`` is optional from here on: the
-#: value is phase 1's, carried forward because XIV.7 (v4.7.0) admits a value the text path
-#: published in **another message of the same flow**.
+#: value is phase 1's, carried forward as a value the text path published in **another
+#: message of the same flow** [IMG-WEA-016, WTH-PST-019].
 WEATHER_P2_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=_WEATHER_HEADING_MANDATORY,
     optional=_WEATHER_HEADING_OPTIONAL | {"rain_probability", "rain_probability_group"},
@@ -1652,7 +1658,7 @@ WEATHER_P3_SPRINT_CATALOGUE = _with_division_logo(FieldCatalogue(
 ))
 
 #: The notice of a round of the mystery format — the first image type in the module that
-#: exists for a **kind of record** rather than for an output aspect (XIV.3, v4.7.0).
+#: exists for a **kind of record** rather than for an output aspect [IMG-WEA-004, WTH-PST-024].
 #:
 #: Such a round conceals its track, runs no session and computes no forecast. The notice says
 #: a forecast is not coming, so it shares with a forecast only the heading fields naming who
@@ -1675,7 +1681,7 @@ WEATHER_MYSTERY_CATALOGUE = _with_division_logo(FieldCatalogue(
 # One template serves the three kinds of verdict — a post-race penalty, an appeal, and an
 # attendance sanction the bot enforced itself — the three being told apart by the text placed
 # on `verdict_stage`, `session_name` and `verdict_kind`. They differ in no *field*, so they
-# are one image type and one slot rather than siblings (XIV.10, v4.8.0).
+# are one image type and one slot rather than siblings [IMG-VER-001].
 #
 # It declares **no collection**: one decision, upon one driver, at one round. Only
 # WEATHER_MYSTERY_CATALOGUE had reached that before it, and the two arrive from opposite
@@ -1687,7 +1693,7 @@ WEATHER_MYSTERY_CATALOGUE = _with_division_logo(FieldCatalogue(
 # stays optional under the general `_group` convention. The label "Attendance Sanction" stands
 # on `verdict_stage`, and on `verdict_kind` where a template declares it.
 #
-# `driver_flag` carries XIV.4's configured-absence suppression, justified per field: a league
+# `driver_flag` raises nothing where the league left it out [IMG-ART-036, IMG-SET-060]: a league
 # that switched nationality collection off draws no flag and is told nothing, while a league
 # that collects it and holds none for this driver is told. The distinction is the lineup's and
 # is carried, not re-derived.
@@ -1791,7 +1797,7 @@ CATALOGUES["verdict_banner_template"] = VERDICT_BANNER_CATALOGUE
 
 
 def sibling_keys(template_key: str) -> list[str]:
-    """The template keys that are **siblings** of *template_key* (XIV.3, widened at v4.6.0).
+    """The template keys that are **siblings** of *template_key* [IMG-TPL-010].
 
     Two image types are siblings where **either** holds:
 
@@ -1807,13 +1813,13 @@ def sibling_keys(template_key: str) -> list[str]:
     sitting and configures with two adjacent commands.
 
     **The union matters.** Restricting the relation to the source module alone would lose
-    nothing today but says the wrong thing; taking the aspect alone is what v4.6.0 widened,
-    the attendance pair sharing a module and not an aspect.
+    nothing today but says the wrong thing; taking the aspect alone would leave out
+    the attendance pair, which share a module and not an aspect.
 
     An aspect whose source module is ``None`` — the calendar and the lineup, drawn from the
     foundational concepts rather than from an optional module — contributes **no** module
-    relation. Without that guard the two would become siblings of each other, which the
-    constitution explicitly denies: a calendar template declaring a lineup's field states
+    relation. Without that guard the two would become siblings of each other, which they
+    are not: a calendar template declaring a lineup's field states
     nothing about a calendar.
     """
     from leaguebot.image.models.image_constants import ASPECT_SOURCE_MODULE, ASPECT_TEMPLATES
@@ -1840,7 +1846,7 @@ def _canonical(name: str) -> str:
 
     ``row_1_round_2_points`` becomes ``row_#_round_#_points``, so one ordinal-bearing id
     compares against a catalogue's declaration without the catalogue having to enumerate its
-    members (XIV.11 forbids the enumeration). ``round_format`` carries no digit segment and is
+    members [IMG-TPL-037]. ``round_format`` carries no digit segment and is
     left alone, which is what keeps a top-level field from colliding with a collection whose
     prefix it happens to share.
     """
@@ -1874,7 +1880,7 @@ def _canonical_ids(catalogue: FieldCatalogue) -> set[str]:
     walk(catalogue.rows, "")
     walk(catalogue.columns, "")
 
-    # XIV.2 lets **any** field be wrapped in a group named for it, and the rule is general
+    # **Any** field may be wrapped in a group named for it [IMG-TPL-033], and the rule is general
     # rather than per catalogue: a template declaring `season_number` may wrap it in
     # `season_number_group` whatever type it is. Deriving the group form here rather than
     # requiring each catalogue to enumerate it is what keeps a legitimate wrapper from
@@ -1909,7 +1915,7 @@ def sibling_owners(template_key: str, ids: Iterable[str]) -> list[str]:
     """The sibling template keys that claim any of *ids*, sorted.
 
     Lets a refusal name the file a manager has actually supplied — "these belong to the
-    check-in call template" — rather than a fixed phrase. XIV.9.2 requires a reason
+    check-in call template" — rather than a fixed phrase [IMG-TPL-010]. A reason is to be
     distinguishable from every other layer's, and "the other kind of results template" is not
     one when the slot is an attendance sheet.
     """
@@ -1933,7 +1939,7 @@ def sibling_owners(template_key: str, ids: Iterable[str]) -> list[str]:
 def row_crop_fields(
     declared: Iterable[str], *, drawn: int, capacity: int, prefix: str = "row"
 ) -> dict:
-    """The crop keywords for a template drawn as a list of rows (XIV.2, v7.1.0).
+    """The crop keywords for a template drawn as a list of rows [IMG-TPL-053 to 055, 059].
 
     Splatted into a :class:`FillSpec` by every image type whose rows a division may fill
     only partly, so the rule lives here and not once per service::
@@ -1943,8 +1949,8 @@ def row_crop_fields(
     Three answers, and each of them can be "no":
 
     * ``crop`` — the crop point of the **last row the data filled**, or None where the
-      template declares no such point. A template authored before v7.1.0 declares none, and
-      renders at its full height exactly as it did.
+      template declares no such point. A template authored before the crop existed declares none,
+      and renders at its full height exactly as it did.
     * ``crop_is_final`` — whether that row is also the last the *template* declares, which
       is the only case in which the crop point is expected to stand at the canvas height.
       A division drawn shorter crops higher by design and must raise nothing.
@@ -2001,7 +2007,7 @@ def column_crop_fields(
 def sibling_fields_declared(template_key: str, declared: Iterable[str]) -> list[str]:
     """Every id in *declared* that a **sibling** catalogue addresses and this one does not.
 
-    A template declaring one is the wrong file in that slot, and XIV.3 makes it a fatal fault
+    A template declaring one is the wrong file in that slot, a fatal fault [IMG-TPL-010]
     detected at the moment the template is named — rendering it would draw one session's
     columns under another's headings, or a check-in call's fields on an attendance sheet.
 
@@ -2035,10 +2041,10 @@ def sibling_fields_declared(template_key: str, declared: Iterable[str]) -> list[
 def reserve_capacity_problem(root, would_hold: int) -> str | None:
     """Why *would_hold* reserve drivers outgrow the lineup template, or None.
 
-    The reserve block is the **only** lineup collection a template bounds (XIV.12): a
+    The reserve block is the **only** lineup collection a template bounds [IMG-TPL-041]: a
     division's reserve population varies over a season and cannot be known when the
     template is drawn, so its slots are counted from the file. The team and seat
-    collections are fixed by the data and diverge rather than overflow.
+    collections are the template's too, and are judged as the lineup is drawn and reviewed.
 
     Kept out of :func:`declared_capacities`, which feeds the seated-**driver** guard: a
     reserve slot count compared against every seated driver would refuse a placement for
@@ -2061,13 +2067,13 @@ def reserve_capacity_problem(root, would_hold: int) -> str | None:
 def row_capacity_problem(template_key: str, root, would_hold: int) -> str | None:
     """Why *would_hold* members outgrow *template_key*'s row collection, or None.
 
-    For the image types whose rows a **template** bounds (XIV.12): the attendance sheet's
+    For the image types whose rows a **template** bounds [IMG-TPL-041]: the attendance sheet's
     drivers, and any later type of the same shape. The count cannot be frozen into the
     catalogue — a league draws as many rows as its grid needs — so it is read from the file
     being checked, at the moment a command would change the data measured against it.
 
-    XIV.12 requires overflow to be rejected at the **earliest** moment it can be detected, with
-    the change unapplied. For a driver assignment that moment is the command, not the render:
+    Overflow is rejected at the **earliest** moment it can be detected, with the change unapplied
+    [COR-PLC-015]. For a driver assignment that moment is the command, not the render:
     discovering it at a posting means the league has already lost the sheet.
     """
     catalogue = CATALOGUES.get(template_key)

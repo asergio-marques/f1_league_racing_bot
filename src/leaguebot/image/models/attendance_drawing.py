@@ -11,11 +11,11 @@ handed, and never reaches into image's aspect services [ARC-MOD-016].
 attendance is not yet finalised, it is yet to be run, it is recorded as cancelled, the driver
 holds no record for it, or a pardon waived every point it would have conferred. None of them is
 a value that could not be *determined*, so none raises a notice: the sheet lists the points a
-round conferred and never the reason (XIV.3).
+round conferred and never the reason [IMG-TPL-027].
 
-**The rows carry a floor** (XIV.12): a division holding no driver has no sheet to draw, and that
-is fatal rather than an empty canvas, raised by `resolve_drawing` against the data before any
-template is measured.
+**The rows carry a floor** [IMG-TPL-051, IMG-ATT-020]: a division holding no driver has no sheet to
+draw, and that is fatal rather than an empty canvas, raised by `resolve_drawing` against the data
+before any template is measured.
 
 Pure: no Discord, no database, no rasteriser.
 """
@@ -70,7 +70,7 @@ class AttendanceDataError(DrawingRefused):
 
     Raised before anything is drawn. The caller turns it into a Problem, which abandons this
     graphic — and this division's graphic alone, the other divisions answering for themselves
-    (XIV.4).
+   [IMG-ATT-015].
     """
 
 
@@ -113,7 +113,7 @@ class SheetEntry:
     team_key: str | None = None
     #: False on a row whose driver holds no seat in the division, which the builder says and
     #: never spells: the row reads ``UNSEATED_TEAM_NAME`` in place of a team, and its badge
-    #: draws the team folder's fallback with no notice (XIV.13).
+    #: draws the team folder's fallback with no notice [IMG-ART-016, IMG-ATT-009].
     seated: bool = True
 
     def __post_init__(self) -> None:
@@ -173,7 +173,8 @@ class AttendanceDrawing:
     limit_label: str | None = None
     limit_value: str | None = None
     #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing (XIV.4).
+    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
+    #: IMG-SET-060].
     nationality_collected: bool = True
     entries: list[SheetEntry] = field(default_factory=list)
     rounds: list[RoundHeading] = field(default_factory=list)
@@ -275,10 +276,10 @@ def resolve_drawing(
 
     The rows are drawn in the order *records* are handed, ordinals ``1..n``. That order is
     attendance's, the textual sheet's for the occasion, and the drawing never re-orders it: an
-    order is a rule, and a graphic works out no rule (XIV.7).
+    order is a rule, and a graphic works out no rule [IMG-SHW-002].
 
-    Raises :class:`AttendanceDataError` where the division holds no driver at all — the floor
-    of XIV.12, raised here against the data and before any template is in view.
+    Raises :class:`AttendanceDataError` where the division holds no driver at all
+    [IMG-ATT-020], raised here against the data and before any template is in view.
 
     *team_keys* holds the shorthand of each driver's team, keyed as *team_names* is, which the
     team's artwork is found by apart from the full name drawn (#381).
@@ -336,7 +337,7 @@ def resolve_drawing(
         season_number=None if season_number is None else str(season_number),
         race_name=MYSTERY_GRAND_PRIX if mystery else race_name,
         # Both thresholds off is the functionality switched off, which is a configured
-        # absence: the block leaves whole and nothing is reported (XIV.4).
+        # absence: the block leaves whole and nothing is reported [IMG-ATT-015].
         limit_label=limit[0] if limit else None,
         limit_value=str(limit[1]) if limit else None,
         nationality_collected=nationality_collected,
