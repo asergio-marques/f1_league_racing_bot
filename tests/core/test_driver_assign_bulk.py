@@ -935,9 +935,6 @@ async def test_a_paste_with_drivers_who_left_before_it_runs_is_refused_naming_ea
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: a pasted list's reply does not name a driver who has left"
-)
 async def test_a_driver_who_leaves_after_the_paste_is_judged_is_seated_and_named_as_having_left(
     tmp_path,
 ):
