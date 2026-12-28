@@ -36,7 +36,7 @@ from leaguebot.core.models.season import (
     status_of_stage,
 )
 from leaguebot.core.models.session import Session, SessionType, SESSIONS_BY_FORMAT
-from leaguebot.core.stores import division_store, season_store
+from leaguebot.core.stores import division_store, round_store, season_store
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -452,8 +452,7 @@ class SeasonService:
         await season_deleted.call(db, season_id)
 
         if round_ids:
-            ph = ",".join("?" * len(round_ids))
-            await db.execute(f"DELETE FROM sessions WHERE round_id IN ({ph})", round_ids)
+            await round_store.delete_sessions(db, round_ids)
 
         # ── Driver/team children ────────────────────────────────────────
         if division_ids:
@@ -470,7 +469,7 @@ class SeasonService:
                 tiph = ",".join("?" * len(team_instance_ids))
                 await db.execute(f"DELETE FROM team_seats WHERE team_instance_id IN ({tiph})", team_instance_ids)
             await db.execute(f"DELETE FROM team_instances WHERE division_id IN ({ph})", division_ids)
-            await db.execute(f"DELETE FROM rounds WHERE division_id IN ({ph})", division_ids)
+            await round_store.delete_divisions(db, division_ids)
 
         await season_store.delete_season_questions(db, season_id)
         await division_store.delete_season(db, season_id)
@@ -624,9 +623,8 @@ class SeasonService:
         await divisions_deleted.call(db, [division_id])
 
         if round_ids:
-            ph = ",".join("?" * len(round_ids))
-            await db.execute(f"DELETE FROM sessions WHERE round_id IN ({ph})", round_ids)
-            await db.execute("DELETE FROM rounds WHERE division_id = ?", (division_id,))
+            await round_store.delete_sessions(db, round_ids)
+            await round_store.delete_divisions(db, [division_id])
 
         # team_seats → team_instances: no cascade, must be deleted manually
         await db.execute(
@@ -675,16 +673,9 @@ class SeasonService:
         source_rounds = await self.get_division_rounds_on(db, source_id)
         division = await self.add_division_on(db, name=name, role_id=role_id, tier=tier)
         for rnd in source_rounds:
-            await db.execute(
-                "INSERT INTO rounds (division_id, round_number, format, track_name, scheduled_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (
-                    division.id,
-                    rnd.round_number,
-                    rnd.format.value,
-                    rnd.track_name,
-                    stored_scheduled_at(rnd.scheduled_at + offset),
-                ),
+            await round_store.insert_round(
+                db, division.id, number=rnd.round_number, fmt=rnd.format,
+                track_name=rnd.track_name, scheduled_at=rnd.scheduled_at + offset,
             )
         await renumber_rounds_on(db, division.id)
         return division
@@ -728,12 +719,9 @@ class SeasonService:
         """Insert a round into *division_id* on *db*, a connection the caller holds, and return
         its id. Commits nothing, and leaves the division's numbering to `renumber_rounds_on`:
         the round is numbered 0 until the caller renumbers."""
-        cursor = await db.execute(
-            "INSERT INTO rounds (division_id, round_number, format, track_name, scheduled_at) "
-            "VALUES (?, 0, ?, ?, ?)",
-            (division_id, fmt.value, track_name, stored_scheduled_at(scheduled_at)),
+        return await round_store.insert_round(
+            db, division_id, fmt=fmt, track_name=track_name, scheduled_at=scheduled_at
         )
-        return inserted_id(cursor)
 
     @staticmethod
     async def delete_round_on(
@@ -757,8 +745,8 @@ class SeasonService:
         division_id: int = row[0]
 
         await rounds_deleted.call(db, [round_id])
-        await db.execute("DELETE FROM sessions WHERE round_id = ?", (round_id,))
-        await db.execute("DELETE FROM rounds WHERE id = ?", (round_id,))
+        await round_store.delete_sessions(db, [round_id])
+        await round_store.delete_rounds(db, [round_id])
         await renumber_rounds_on(db, division_id)
 
     # ------------------------------------------------------------------
@@ -818,10 +806,7 @@ async def renumber_rounds_on(db: aiosqlite.Connection, division_id: int) -> None
     )
     rows = await cursor.fetchall()
     for i, row in enumerate(rows, start=1):
-        await db.execute(
-            "UPDATE rounds SET round_number = ? WHERE id = ?",
-            (i, row[0]),
-        )
+        await round_store.set_number(db, row[0], i)
 
 
 async def create_sessions_for_round_on(
@@ -841,13 +826,10 @@ async def create_sessions_for_round_on(
     """
     session_types: list[SessionType] = SESSIONS_BY_FORMAT.get(fmt, [])
     sessions: list[Session] = []
-    await db.execute("DELETE FROM sessions WHERE round_id = ?", (round_id,))
+    await round_store.delete_sessions(db, [round_id])
     for st in session_types:
-        cursor = await db.execute(
-            "INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
-            (round_id, st.value),
-        )
-        sessions.append(Session(id=inserted_id(cursor), round_id=round_id, session_type=st))
+        session_id = await round_store.insert_session(db, round_id, st)
+        sessions.append(Session(id=session_id, round_id=round_id, session_type=st))
     return sessions
 
 

@@ -18,6 +18,7 @@ from leaguebot.core.models.team import (
 )
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.input_validator import NAME, parse_role_mention, parse_user_mention
+from leaguebot.core.stores import round_store
 
 log = logging.getLogger(__name__)
 
@@ -325,9 +326,7 @@ async def record_round_lineup_on(
         """,
         (round_id, division_id),
     )
-    await db.execute(
-        "UPDATE rounds SET lineup_recorded_for = scheduled_at WHERE id = ?", (round_id,)
-    )
+    await round_store.record_lineup_moment(db, round_id)
 
 
 async def keep_in_lineup_on(

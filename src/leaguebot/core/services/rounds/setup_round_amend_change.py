@@ -49,6 +49,7 @@ from leaguebot.core.models.round import (
     stored_scheduled_at,
 )
 from leaguebot.core.models.season import SeasonStage
+from leaguebot.core.stores import round_store
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.rounds.amendment_rules_service import (
     amendment_changes_nothing,
@@ -298,12 +299,9 @@ def _save(
                 lines=(line,),
             )
 
-        await db.execute(
-            "UPDATE rounds SET format = ?, track_name = ?, scheduled_at = ? WHERE id = ?",
-            (
-                after["format"].value, after["track_name"],
-                stored_scheduled_at(after["scheduled_at"]), rnd.id,
-            ),
+        await round_store.amend(
+            db, rnd.id, fmt=after["format"], track_name=after["track_name"],
+            scheduled_at=after["scheduled_at"],
         )
         await renumber_rounds_on(db, division.id)
         rounds = await seasons.get_division_rounds_on(db, division.id)
