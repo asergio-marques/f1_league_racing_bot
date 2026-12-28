@@ -327,18 +327,18 @@ point, which would then hold every module's registrations and grow with each mod
 
 - **Stores.** A store is a file of plain functions, each named for what it does to the rows
   (`close_window`) and given the connection to do it on. It decides nothing: whether a value is
-  already held, what the audit record says and what the member is told are its service's, which reads
-  what it needs first and hands it over. So a store needs nothing of a service, and the import runs one
-  way. A store hands back what only the write can tell, such as the id of a new row or how many rows
-  went. It is held to the rules on the clock and the change queue as a service is.
+  already held, what the audit record says and what the member is told are its service's, which
+  reads what it needs first and hands it over. So a store needs nothing of a service, and the import
+  runs one way. A store hands back what only the write can tell, such as the id of a new row or how
+  many rows went. It is held to the rules on the clock and the change queue as a service is.
 
   Only the services of its own part use a store, so another part still asks the owner's service
   [ARC-DAT-008], and image's stores are no way round the drawing it hands out [ARC-MOD-016].
 
-  *Rejected:* the stores among the services, where a file's place would not say whether it may write.
-  *Rejected:* one store for each part, which in core and results would hold every write to many
-  unrelated tables in one file too long to read. *Rejected:* a class of writers shared by the parts,
-  which would not know what a value means, so that each caller would still decide it.
+  *Rejected:* the stores among the services, where a file's place would not say whether it may
+  write. *Rejected:* one store for each part, which in core and results would hold every write to
+  many unrelated tables in one file too long to read. *Rejected:* a class of writers shared by the
+  parts, which would not know what a value means, so that each caller would still decide it.
 
 - **Buttons.** A service that reached into a cog for a view would import the cog.
 
