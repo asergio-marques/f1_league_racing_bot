@@ -19,6 +19,7 @@ from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
     pfp_change_refusal,
 )
+from leaguebot.image.stores import image_config_store
 from leaguebot.image.stores.image_config_store import (
     PFP_FLAG_COLUMNS,
     SETTABLE_COLUMNS,
@@ -113,6 +114,9 @@ async def test_set_field_rejects_column_outside_allow_list(service, db_path):
     for forbidden in ("module_enabled", "server_id", "nonexistent_column"):
         with pytest.raises(UnknownConfigField):
             await _on(db_path, "set_field_on", forbidden, "x")
+        with pytest.raises(UnknownConfigField):
+            async with get_connection(db_path) as db:
+                await image_config_store.set_column(db, forbidden, "x")
 
 
 async def test_allow_list_covers_all_settable_columns(service, db_path):
