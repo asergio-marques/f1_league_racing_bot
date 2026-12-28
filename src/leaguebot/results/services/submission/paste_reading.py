@@ -382,7 +382,7 @@ def shared_fastest_lap_fault(lines: list[str], current_of: Mapping[int, int]) ->
     *lines* are the paste's, read as `fl_override_fault` reads them, each driver moved onto their
     current account by *current_of*. Every row is compared, whatever its outcome, as scoring
     compares it. Nothing is said until every line can be read, an unread one perhaps holding a
-    faster lap.
+    faster lap [RES-PAS-070].
     """
     read = [_validate_race_row_wizard(line) for line in lines if line.strip()]
     rows = [row for row in read if isinstance(row, ParsedRaceRow)]
