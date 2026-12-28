@@ -24,8 +24,9 @@ the line giving up a call for a round whose deadline has passed.
 `advance_steps` is the step `/test-mode advance` runs for each of attendance's kinds of round job,
 each asking the queue as the bot, early, with `advanced` in its payload so that no clock judges it.
 
-The jobs themselves are the call's (`check_in_call`), the deadline's (`check_in_deadline`) and the
-clean-up's (`check_in_clean_up`); what they share is in `check_in_changes`.
+The jobs themselves are the call's (`check_in_call`), the last notice's (`check_in_last_notice`),
+the deadline's (`check_in_deadline`) and the clean-up's (`check_in_clean_up`); what they share is in
+`check_in_changes`.
 """
 
 from __future__ import annotations
