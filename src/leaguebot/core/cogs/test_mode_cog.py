@@ -6,7 +6,6 @@ APScheduler triggers:
   /test-mode toggle            — enable or disable test mode (state persists), a change on
                                  the change queue
   /test-mode advance           — immediately execute the next pending phase
-  /test-mode set-former-driver — set or clear a driver's former-driver flag
   /test-mode roster …          — create, list and remove fake drivers; `sign-up-bulk` also signs
                                  a pasted list up and approves it, the one place a fake driver's
                                  signup is made for it, and only while signups are open
@@ -40,12 +39,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from leaguebot.core.services.drivers.driver_reference import (
-    NO_DRIVER,
-    driver_choices,
-    reference_name,
-    resolve_driver,
-)
+from leaguebot.core.services.drivers.driver_reference import driver_choices
 from leaguebot.core.services.test_mode.driver_commands import COMMANDS_NAMED
 from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
     TEST_ROSTER_SIGN_UP_BULK,
@@ -59,7 +53,6 @@ from leaguebot.core.services.test_mode.test_roster_changes import (
     bulk_payload,
 )
 from leaguebot.core.services.test_mode import test_mode_purge
-from leaguebot.core.services.test_mode.test_mode_former_driver_change import TEST_MODE_FORMER_DRIVER
 from leaguebot.core.services.test_mode.test_mode_purge_change import ALL as _PURGE_ALL
 from leaguebot.core.services.test_mode.test_mode_purge_change import KIND as _PURGE_KIND
 from leaguebot.core.services.test_mode.test_mode_toggle_change import TEST_MODE_TOGGLE
@@ -118,9 +111,6 @@ def _fault_of(outcome: restore_staging.RestoreOutcome) -> backup_service.BackupF
 
 #: How the purge names itself in its lines.
 _PURGE = "`/test-mode purge`"
-
-#: What the typed text is clipped to where a refusal names it.
-_TEXT_SHOWN = 100
 
 #: Waits for the catch-up after a restart before a command answered off the change queue acts.
 _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
@@ -292,65 +282,6 @@ class TestModeCog(commands.Cog):
         if track is not None:
             where += f" ({track})"
         return f"{describe(interaction)} at {step} for {where}"
-
-    # ------------------------------------------------------------------
-    # /test-mode set-former-driver
-    # ------------------------------------------------------------------
-
-    @test_mode.command(
-        name="set-former-driver",
-        description="Manually set the former-driver flag on a driver profile (test mode only).",
-    )
-    @app_commands.describe(
-        user="The driver whose flag is being updated: a mention, a fake driver's too.",
-        value="The new value for the former-driver flag.",
-    )
-    @league_admin_only
-    async def set_former_driver(
-        self,
-        interaction: discord.Interaction,
-        user: str,
-        value: bool,
-    ) -> None:
-        """Ask the change that sets the flag of the driver *user* names.
-
-        The driver is a text field, a mention of any account they have held, because
-        Discord's member field cannot carry a fake driver; text naming no driver is refused here,
-        naming what was typed. Test mode and the profile are judged by the change, as it is asked
-        and as it starts (`test_mode_former_driver_change`).
-        """
-        reference = await resolve_driver(self.bot.db_path, user)
-        if reference is None:
-            await refuse(
-                interaction,
-                NO_DRIVER.format(text=user.strip()[:_TEXT_SHOWN]),
-                what=describe(interaction),
-            )
-            return
-        name = await reference_name(
-            self.bot.db_path, self.bot.driver_names_read, interaction.guild, reference
-        )
-        await self.bot.change_queue.ask(
-            TEST_MODE_FORMER_DRIVER,
-            {"user_id": reference.discord_user_id, "name": name, "value": value},
-            interaction=interaction,
-            what=describe(interaction),
-        )
-
-    @bounded_autocomplete()
-    async def _driver_autocomplete(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its mention.
-
-        While test mode is off none is offered: the command is refused then, and a kept fake driver
-        is named by no command (core specification, Test mode)."""
-        config = await self.bot.config_service.get_server_config()
-        if config is None or not config.test_mode_active:
-            return []
-        return await driver_choices(self.bot.db_path, self.bot.driver_names_read, current)
-
-    set_former_driver.autocomplete("user")(_driver_autocomplete)
 
     # ------------------------------------------------------------------
     # /test-mode purge
@@ -786,8 +717,8 @@ class TestModeCog(commands.Cog):
     ) -> list[app_commands.Choice[str]]:
         """The fake drivers alone are offered by their test name, each sending its mention.
 
-        While test mode is off none is offered: the command is refused then, as it is for
-        `_driver_autocomplete`."""
+        While test mode is off none is offered: the command is refused then, and a kept fake driver
+        is named by no command (core specification, Test mode)."""
         config = await self.bot.config_service.get_server_config()
         if config is None or not config.test_mode_active:
             return []
