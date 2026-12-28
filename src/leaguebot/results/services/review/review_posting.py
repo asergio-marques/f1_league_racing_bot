@@ -104,7 +104,6 @@ from leaguebot.results.services.standings.season_standings_posts import (
     with_nothing_to_put_right,
 )
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_drawing_composer import points_cell_map
 from leaguebot.results.services.publishing.results_post_service import (
     AMEND_COMMAND,
@@ -127,7 +126,12 @@ from leaguebot.results.services.publishing.results_post_service import (
     set_standings_message_id_on,
     standings_display_names,
 )
-from leaguebot.results.stores import results_post_store, round_amendment_store, standings_store
+from leaguebot.results.stores import (
+    results_post_store,
+    round_amendment_store,
+    standings_store,
+    submission_store,
+)
 from leaguebot.results.stores.results_post_store import (
     STANDINGS_CHANNEL_COLUMNS,
     STANDINGS_ID_COLUMNS,
@@ -1587,11 +1591,9 @@ async def _record_submission_channel_gone(
     as the amendment record's forgetting is."""
     await _record_channel_deleted(db, ctx, result)
     payload = ctx.step_payload
-    await db.execute(
-        "DELETE FROM round_submission_channels WHERE round_id = ? AND channel_id = ?",
-        (int(payload["round_id"]), int(payload["channel_id"])),
+    await submission_store.forget_in_channel(
+        db, int(payload["round_id"]), int(payload["channel_id"])
     )
-    await drop_choices_on(db, int(payload["round_id"]))
 
 
 def cancellation_delete_step() -> Step:

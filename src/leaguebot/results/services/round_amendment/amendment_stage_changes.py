@@ -137,14 +137,13 @@ from leaguebot.results.services.review.review_posting import (
 from leaguebot.results.services.review.review_confirm_change import (
     STAGING_IN_HAND, approval_wait_refusal, staging_in_hand,
 )
-from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
 from leaguebot.results.services.review.verdict_announcement_service import (
     _banners_heading_sanctions_on,
     _banners_of_on,
 )
 from leaguebot.results.services.review.verdict_records import select_verdicts
-from leaguebot.results.stores import round_amendment_store, verdict_store
+from leaguebot.results.stores import round_amendment_store, submission_store, verdict_store
 from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
@@ -490,10 +489,7 @@ def amendment_stage_changes(
         # The commitment: from this save nothing reverts the round, and what the rebuild below
         # shows is already in the database.
         await round_amendment_store.drop_snapshot(db, round_id)
-        await db.execute(
-            "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
-        )
-        await drop_choices_on(db, round_id)
+        await submission_store.close(db, round_id)
         await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
         applied = (
             await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""

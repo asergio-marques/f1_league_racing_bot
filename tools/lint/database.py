@@ -550,8 +550,6 @@ _SPLICED_WRITE = re.compile(
 #: their own module owns: how many such statements, and the tables they name, which count as written
 #: there. The count is held exactly, so a statement added later is read by hand too.
 TABLES_READ_BY_HAND: dict[tuple[str, str], tuple[int, tuple[str, ...]]] = {
-    ("results/services/module/results_purge_service.py", "_delete_rows"):
-        (1, ("round_submission_channels", "config_choices")),
     ("results/stores/verdict_store.py", "record_announcement"):
         (1, ("penalty_records", "appeal_records")),
     ("results/stores/verdict_store.py", "detach"):

@@ -80,8 +80,8 @@ from leaguebot.results.services.submission.submission_steps import (
     REPLACE_CHANNEL_KIND,
     channel_replacement_request,
     create_channel_step,
-    drop_choices_on,
 )
+from leaguebot.results.stores import submission_store
 
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -210,15 +210,9 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         named on it, and drop its pickers, in the save that marks the job done."""
         round_id = int(ctx.step_payload["round_id"])
         made = result.result or {}
-        await db.execute(
-            "UPDATE round_submission_channels SET channel_id = ?, prompt_message_id = NULL, "
-            "prompt_message_ids = NULL, appeals_prompt_message_id = NULL, "
-            "appeals_prompt_message_ids = NULL, approval_message_id = NULL, "
-            "approval_message_ids = NULL, resubmit_prompt_message_id = NULL "
-            "WHERE round_id = ? AND channel_id = ?",
-            (int(made["channel_id"]), round_id, int(ctx.step_payload["channel_id"])),
+        await submission_store.move_to_channel(
+            db, round_id, int(ctx.step_payload["channel_id"]), int(made["channel_id"])
         )
-        await drop_choices_on(db, round_id)
 
     shared_create = create_channel_step(record_channel)
 
@@ -267,10 +261,7 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         )
         publish = discarded is not None or not (said_to_stand or row["results_posted"])
         if not publish and not row["results_posted"]:
-            await db.execute(
-                "UPDATE round_submission_channels SET results_posted = 1 WHERE round_id = ?",
-                (round_id,),
-            )
+            await submission_store.mark_results_posted(db, round_id)
         if publish:
             # Another round's amendment holds the division, and the opening drops a publishing
             # request of the bot's while it does. The prompt is owed all the same, so it is asked

@@ -76,6 +76,7 @@ from leaguebot.results.stores import (
     season_points_store,
     session_result_store,
     standings_store,
+    submission_store,
     verdict_store,
 )
 from leaguebot.results.stores.results_post_store import (
@@ -474,11 +475,8 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     resubmission with their rounds: here the rounds themselves are going, and nothing is left to
     hold them.
     """
-    marks = ", ".join("?" for _ in round_ids)
     await round_amendment_store.delete_rounds(db, round_ids)
-    await db.execute(
-        f"DELETE FROM resubmission_drafts WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await submission_store.delete_rounds_drafts(db, round_ids)
     await verdict_store.delete_rounds_banners(db, round_ids)
     await results_post_store.delete_rounds_notes(db, round_ids)
     await _delete_rows(db, round_ids)
@@ -581,12 +579,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
         AMENDMENT_SWEEP_JOB_ID,
     )
 
-    await db.execute(
-        "UPDATE round_submission_channels "
-        "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
-        "resubmit_prompt_message_id = NULL"
-    )
-    await db.execute("DELETE FROM config_choices")
+    await submission_store.forget_server(db)
     return {KEPT_JOB_IDS: frozenset({AMENDMENT_SWEEP_JOB_ID})}
 
 
@@ -623,10 +616,6 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
     await results_post_store.delete_session_posts(db, round_ids)
     await results_post_store.delete_standings_posts(db, round_ids)
     await standings_store.delete_rounds(db, round_ids)
-    for table in ("round_submission_channels", "config_choices"):
-        await db.execute(
-            f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608
-            round_ids,
-        )
+    await submission_store.delete_rounds(db, round_ids)
 
     return sessions, standings

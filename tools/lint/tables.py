@@ -106,20 +106,6 @@ STILL_SPREAD: dict[str, str] = {
 #: many statements, and the issue that will move each into the one place its table is written. The list can
 #: only get shorter.
 KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("round_submission_channels", f"{SUB}result_submission_service.py", "close_submissions_on"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}result_submission_service.py", "replace_round_results_on"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}resubmission_changes.py", "resubmission_start_change.mark"): (1, "#1162"),
-    ("round_submission_channels", f"{SUB}channel_replacement.py", "channel_replacement_change.ask_review"):
-        (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "_reopening"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}review_open_change.py", "close_stale_change.record_closed"): (1, "#1162"),
-    ("round_submission_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
-    ("round_submission_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_appeals"):
-        (1, "#1162"),
-    ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
-    ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
 }
 
 
