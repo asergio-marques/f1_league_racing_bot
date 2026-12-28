@@ -1,6 +1,6 @@
 ---
 name: "close-out"
-description: "Bring docs/wip-specs/ and docs/how-to/ back in step with what was just built, and confirm the test suite is green, before reporting any work on this repo complete. Invoke at the end of every change that altered behaviour, a rule, or a decision — including decisions the user made in conversation."
+description: "Bring docs/specs/ and docs/how-to/ back in step with what was just built, and confirm the test suite is green, before reporting any work on this repo complete. Invoke at the end of every change that altered behaviour, a rule, or a decision — including decisions the user made in conversation."
 argument-hint: "Optional: the area changed, e.g. 'image module' or 'signup wizard'"
 ---
 
@@ -11,7 +11,7 @@ documents carry the project's knowledge, and all of them go stale silently:
 
 | Document | What it is | Who reads it |
 |---|---|---|
-| `docs/wip-specs/*.md` | **The source of truth for rules.** What the bot shall do. | The author, and every future session |
+| `docs/specs/*.md` | **The source of truth for rules.** What the bot shall do. | The author, and every future session |
 | `docs/how-to/*.md` | **What a league is told:** behaviour, commands, and the order to do a job in. One guide per module, plus the core bot, each ending with a table of its commands. | League admins and managers |
 | `docs/design/*.md` | **Why the code is shaped as it is.** One file per module, and `framework.md` for the machinery under `framework/`: the structure, what was rejected, and the trade-offs. Source for intent, never for detail — where it and the code disagree about what the code *does*, the code wins and the file is corrected. It restates no functional rule, citing the wip-spec instead. | Whoever changes that module next |
 
@@ -192,7 +192,7 @@ answer. Silence is not.
 
 ## Related standing guidance
 
-- `docs/wip-specs/` is the source for rules.
+- `docs/specs/` is the source for rules.
 - The how-to guides are the source of what a league is told; the README only introduces the project.
 - Specs state decisions, not rationale.
 - A wip-spec found at odds with the bot is settled as `CLAUDE.md`, "Specification rules", says, never

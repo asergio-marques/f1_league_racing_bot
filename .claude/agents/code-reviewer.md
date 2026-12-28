@@ -23,7 +23,7 @@ Your ground is whether the code does what it sets out to do, without breaking on
 
 Your prompt says where the work took `fix-issue`'s light path. It has no product owner, so you also
 check the finished work against the spec rules the plan lists by number. Read each one in
-`docs/wip-specs/`, and report as a material finding:
+`docs/specs/`, and report as a material finding:
 
 - a listed rule that the finished work does not follow, save where the plan names another open issue,
   not the one being worked, that is to bring the bot to it;

@@ -21,14 +21,14 @@ const ARGS = typeof args === 'string' ? (() => { try { return JSON.parse(args) }
 // Each module's wip-spec, the product owner's to judge, and its design file, the issue
 // reviewer's.
 const SPECS = {
-  core: 'docs/wip-specs/core_specification.md',
-  results: 'docs/wip-specs/results_module_specification.md',
-  attendance: 'docs/wip-specs/attendance_module_specification.md',
-  signup: 'docs/wip-specs/signup_module_specification.md',
-  weather: 'docs/wip-specs/weather_module_specification.md',
-  image: 'docs/wip-specs/image_module_specification.md',
-  steward: 'docs/wip-specs/steward_module_specification.md',
-  stats: 'docs/wip-specs/stats_module_specification.md',
+  core: 'docs/specs/core_specification.md',
+  results: 'docs/specs/results_module_specification.md',
+  attendance: 'docs/specs/attendance_module_specification.md',
+  signup: 'docs/specs/signup_module_specification.md',
+  weather: 'docs/specs/weather_module_specification.md',
+  image: 'docs/specs/image_module_specification.md',
+  steward: 'docs/specs/steward_module_specification.md',
+  stats: 'docs/specs/stats_module_specification.md',
 }
 // Only the design files that exist: the design-review skill adds a module here in the commit that
 // lands its file. A check whose modules have none runs no design agent, since there is nothing to

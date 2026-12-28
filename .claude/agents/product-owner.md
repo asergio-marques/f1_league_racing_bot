@@ -17,7 +17,7 @@ every business question they or the builder meet comes to you.
 
 ## What counts as a written rule
 
-- **The wip-specs,** `docs/wip-specs/*.md`: the owning module's spec, and the core specification
+- **The wip-specs,** `docs/specs/*.md`: the owning module's spec, and the core specification
   wherever core's rules are touched (leagues, seasons, divisions, rounds, teams, drivers, channels,
   the log, test mode, restarts). Every rule in them has a number, such as `[COR-DIV-007]`: cite it by
   that, never by file and section heading alone.

@@ -15,12 +15,12 @@ the code cannot disagree at the moment they land.
 
 | Module | Issue | Design file | Rules it cites, never restates |
 |---|---|---|---|
-| core | #283 | `docs/design/core.md` | `docs/wip-specs/core_specification.md` |
-| results | #284 | `docs/design/results_module.md` | `docs/wip-specs/results_module_specification.md` |
-| attendance | #285 | `docs/design/attendance_module.md` | `docs/wip-specs/attendance_module_specification.md` |
-| signup | #286 | `docs/design/signup_module.md` | `docs/wip-specs/signup_module_specification.md` |
-| weather | #287 | `docs/design/weather_module.md` | `docs/wip-specs/weather_module_specification.md` |
-| image | #288 | `docs/design/image_module.md` | `docs/wip-specs/image_module_specification.md` |
+| core | #283 | `docs/design/core.md` | `docs/specs/core_specification.md` |
+| results | #284 | `docs/design/results_module.md` | `docs/specs/results_module_specification.md` |
+| attendance | #285 | `docs/design/attendance_module.md` | `docs/specs/attendance_module_specification.md` |
+| signup | #286 | `docs/design/signup_module.md` | `docs/specs/signup_module_specification.md` |
+| weather | #287 | `docs/design/weather_module.md` | `docs/specs/weather_module_specification.md` |
+| image | #288 | `docs/design/image_module.md` | `docs/specs/image_module_specification.md` |
 
 The file names were settled in #282 and are not revisited. **#289 is not this skill's job.**
 It reconciles a document with no code behind it, and it comes last.
