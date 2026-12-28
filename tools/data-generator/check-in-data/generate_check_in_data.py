@@ -382,8 +382,8 @@ def format_lines(drivers, statuses):
 def write_lines(path, lines):
     """Write the lines to *path*, replacing whatever was there.
 
-    These files are disposable per-run output rather than a shared contract like
-    seating.csv, so they are replaced without asking and without a backup.
+    These files are per-run output, read by the results generator and nothing else, so
+    unlike seating.csv they are replaced without asking and without a backup.
     """
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
