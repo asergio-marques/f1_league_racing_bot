@@ -394,34 +394,40 @@ async def test_a_sack_is_refused_outside_the_ongoing_stages(tmp_path, stage):
 
 
 @pytest.mark.parametrize(
-    "command, user_id, given, current, on_the_server",
+    "command, user_id, given, current, signed_up, on_the_server, named",
     [
         pytest.param(
-            "sack", 101, "typed", 101, False, id="sack-the-account-typed",
+            "sack", 101, "typed", 101, True, False, "Liam", id="sack-the-account-typed",
             marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
-            "sack", 101, "typed", 9999, False, id="sack-a-past-account-typed",
+            "sack", 101, "typed", 9999, True, False, "Liam", id="sack-a-past-account-typed",
             marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
-            "sack", 101, "typed", 101, True, id="sack-an-account-still-on-the-server-typed",
+            "sack", 101, "typed", 101, False, False, "101", id="sack-one-with-no-signup-typed",
             marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
-            "sack", 101, "picked", 9999, False, id="sack-a-past-account-picked",
+            "sack", 101, "typed", 101, True, True, "Server name",
+            id="sack-an-account-still-on-the-server-typed",
+            marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
+        ),
+        pytest.param(
+            "sack", 101, "picked", 9999, True, False, "Liam", id="sack-a-past-account-picked",
             marks=pytest.mark.xfail(
                 strict=True, reason="#1110: a driver who has left cannot be sacked"
             ),
         ),
         pytest.param(
-            "release", 101, "picked", 9999, False, id="release-a-past-account-picked",
+            "release", 101, "picked", 9999, True, False, "Liam", id="release-a-past-account-picked",
             marks=pytest.mark.xfail(
                 strict=True, reason="#1110: a driver who has left cannot be released"
             ),
         ),
         pytest.param(
-            "unassign", 103, "picked", 9999, False, id="unassign-a-past-account-picked",
+            "unassign", 103, "picked", 9999, True, False, "Conor",
+            id="unassign-a-past-account-picked",
             marks=pytest.mark.xfail(
                 strict=True, reason="#1110: a driver who has left cannot be unassigned"
             ),
@@ -429,17 +435,19 @@ async def test_a_sack_is_refused_outside_the_ongoing_stages(tmp_path, stage):
     ],
 )
 async def test_a_driver_who_has_left_the_server_is_settled_by_any_account(
-    tmp_path, command, user_id, given, current, on_the_server,
+    tmp_path, monkeypatch, command, user_id, given, current, signed_up, on_the_server, named,
 ):
     """A manager can settle a driver who has left, by any account they have held [COR-ACC-003,
     COR-ACC-005, COR-PLC-007]. On a real league, Liam (101) sits at Echo in Pro and at Golf in Am,
     both confirmed, the season ongoing; or Conor (103) at Golf in Am, unconfirmed, in Placements.
     The driver's current account is the one named, or 9999 with that one a past account of theirs,
-    and is not on the server; in one case it is. The league admin runs `/driver sack` typing the
-    mention in `account`, or `/driver sack`, `release` or `unassign`, the last two from Am, picking
-    the past account in `user`. Nothing is refused: one change of the command's kind is asked of
-    the queue, for the driver's profile and current account, the driver named as their signup names
-    them, or as the server does while they are on it. The same for `/driver reject`, and for
+    and is not on the server; in one case it is. The account named goes by "Server name" on the
+    server, unlike the driver's signup; in one case the driver has no signup. The league admin runs
+    `/driver sack` typing the mention in `account`, or `/driver sack`, `release` or `unassign`, the
+    last two from Am, picking the past account in `user`. Nothing is refused: one change of the
+    command's kind is asked of the queue, for the driver's profile and current account, the driver
+    named as their signup names them, by their account ("101") where they have no signup, or as the
+    server does ("Server name") while they are on it. The same for `/driver reject`, and for
     `release` and `unassign` by `account`, is pinned with the change's run in each command's own
     file."""
     import json
@@ -454,8 +462,11 @@ async def test_a_driver_who_has_left_the_server_is_settled_by_any_account(
         "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
         str(current), profile_id(user_id),
     )
+    if not signed_up:
+        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(user_id))
     if not on_the_server:
         league.absent.add(current)
+    monkeypatch.setitem(NAMES, user_id, "Server name")
     fields = (
         {"account": f"<@{user_id}>"} if given == "typed" else {"user": league._member(user_id)}
     )
@@ -471,4 +482,4 @@ async def test_a_driver_who_has_left_the_server_is_settled_by_any_account(
     payload = json.loads(change["payload"])
     assert payload["driver_profile_id"] == profile_id(user_id)
     assert payload["discord_user_id"] == str(current)
-    assert payload["driver_name"] == NAMES[user_id]
+    assert payload["driver_name"] == named
