@@ -9,6 +9,8 @@ Covers:
   6. Event type label from RoundFormat
   7. Non-reserve teams appear before the Reserve team
   8. Teams with no drivers show "(no drivers)" placeholder
+  9. A roster too long for one field carries on in another between teams, and a team too long for
+     a field of its own carries on under its heading again
 """
 from __future__ import annotations
 
@@ -51,6 +53,12 @@ def _roster_field(embed: discord.Embed) -> str | None:
         if "Driver Roster" in f.name:
             return f.value
     return None
+
+
+def _roster_fields(embed: discord.Embed) -> list:
+    """The fields the roster fills: "Driver Roster" and every field after it."""
+    names = [f.name for f in embed.fields]
+    return embed.fields[names.index("🧑‍🤝‍🧑 Driver Roster"):]
 
 
 # ---------------------------------------------------------------------------
@@ -239,3 +247,81 @@ class TestEventTypeLabel:
         embed = _build(round_format=round_format, track_name=track_name)
         et = next(f for f in embed.fields if "Event Type" in f.name)
         assert et.value == label
+
+
+# ---------------------------------------------------------------------------
+# 9. A roster too long for one field
+# ---------------------------------------------------------------------------
+
+
+class TestRosterBlocks:
+    """How a roster past Discord's 1,024 characters a field is divided [ATT-CAL-075]."""
+
+    @pytest.mark.xfail(strict=True, reason="#992: a team can be split across two blocks")
+    def test_a_team_is_never_split_across_two_blocks(self):
+        """Eleven teams of two test drivers and a Reserve team of two outgrow one block. Each team
+        stands whole in one block, and every line is listed once, in the order given."""
+        names = [
+            "Alpha Racing", "Bravo Motorsport", "Charlie GP", "Delta Racing", "Echo Racing",
+            "Foxtrot Motorsport", "Golf GP", "Hotel Racing", "India Motorsport", "Juliett GP",
+            "Kilo Racing", "Reserve",
+        ]
+        teams = [
+            {
+                "name": name,
+                "is_reserve": name == "Reserve",
+                "drivers": [
+                    {
+                        "display_str": f"<@{9000000000000000000 + n}> (Test Driver {n})",
+                        "rsvp_status": "NO_RSVP",
+                    }
+                    for n in (2 * index + 1, 2 * index + 2)
+                ],
+            }
+            for index, name in enumerate(names)
+        ]
+        listed = [
+            "\n".join([
+                "***(Reserve)* Reserve**" if team["is_reserve"] else f"**{team['name']}**",
+                *(f"  {driver['display_str']} ()" for driver in team["drivers"]),
+            ])
+            for team in teams
+        ]
+
+        fields = _roster_fields(_build(teams=teams))
+
+        blocks = [f.value for f in fields]
+        assert len(blocks) > 1
+        assert all(len(block) <= 1024 for block in blocks)
+        assert "\n".join(blocks) == "\n".join(listed)
+        assert [f.name for f in fields[1:]] == ["\N{ZERO WIDTH SPACE}"] * (len(fields) - 1)
+        split = [team for team in listed if not any(team in block for block in blocks)]
+        assert split == []
+
+    @pytest.mark.xfail(
+        strict=True, reason="#992: a team carried on in another block does not repeat its heading"
+    )
+    def test_a_team_too_long_for_one_block_repeats_its_heading(self):
+        """Alpha Racing has two test drivers and the Reserve team forty, too many for one block.
+        Each block the Reserve team carries on in opens with its heading again, and its forty
+        drivers are listed once each, in the order given."""
+        drivers = [
+            {
+                "display_str": f"<@{9000000000000000000 + n}> (Test Driver {n})",
+                "rsvp_status": "ACCEPTED",
+            }
+            for n in range(1, 43)
+        ]
+        teams = [
+            {"name": "Alpha Racing", "is_reserve": False, "drivers": drivers[:2]},
+            {"name": "Reserve", "is_reserve": True, "drivers": drivers[2:]},
+        ]
+
+        blocks = [f.value.split("\n") for f in _roster_fields(_build(teams=teams))]
+
+        assert all(len("\n".join(block)) <= 1024 for block in blocks)
+        lines = [line for block in blocks for line in block if not line.startswith("**")]
+        assert lines == [f"  {driver['display_str']} (✅)" for driver in drivers]
+        assert len(blocks) > 1
+        assert blocks[0][0] == "**Alpha Racing**"
+        assert {block[0] for block in blocks[1:]} == {"***(Reserve)* Reserve**"}

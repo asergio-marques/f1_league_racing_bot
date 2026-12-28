@@ -358,6 +358,47 @@ async def test_the_call_lists_the_teams_by_full_name_ignoring_case_the_reserve_t
     ]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#992: the call lists a team's drivers by profile id, not by seat (#1093)"
+)
+async def test_the_call_lists_a_team_s_drivers_by_seat(tmp_path):
+    """Alpha and the Reserve team each seat a newer driver in seat 1 and, in seat 2, one the bot
+    met first, whose profile id is the lower. Round 1's call is posted: in both teams its roster
+    lists seat 1 before seat 2 [ATT-CAL-015], the lineup's order (#1093)."""
+    db_path = await _make_db(tmp_path)
+    earlier = ((101, 22, 10), (102, 23, 11))
+    async with get_connection(db_path) as db:
+        for profile_id, seat_id, team_id in earlier:
+            await db.execute(
+                "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
+                "VALUES (?, ?, 'ACTIVE')",
+                (profile_id, str(profile_id)),
+            )
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, 2, ?)",
+                (seat_id, team_id, profile_id),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments "
+                "(driver_profile_id, season_id, division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                (profile_id, SEASON_ID, DIVISION_ID, seat_id),
+            )
+        await db.commit()
+    bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
+
+    await _ask(bot)
+
+    assert _roster_lines(bot) == [
+        "**Alpha**",
+        f"  <@{FULL_TIME_PROFILE}> (Full Timer) ()",
+        "  <@101> ()",
+        "***(Reserve)* Reserve**",
+        f"  <@{RESERVE_PROFILE}> (Stand In) ()",
+        "  <@102> ()",
+    ]
+
+
 async def test_a_repost_discards_an_answer_from_a_driver_who_has_left(tmp_path):
     """The counterpart. The delete is "the ones no longer of the division", not "none" —
     a departed driver's name must not appear on the new call."""

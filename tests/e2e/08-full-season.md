@@ -241,11 +241,12 @@ Stefan Sommer for `CHL` in Division 2.
      - an embed titled `Season 1 Round 1 — Silverstone Circuit`, with the fields `📅 Date`
        (`<t:<the race: 20:00 on 2035-03-01>:F>`), `📍 Location` (`Silverstone Circuit`) and
        `🏁 Event Type` (`Normal`); then the roster under `🧑‍🤝‍🧑 Driver Roster`, continued in a
-       field with a blank name where it outgrows one. One block per team, headed
-       `**<full name>**`, `Alpha Racing` to `Kilo Racing`, then `***(Reserve)* Reserve**` last;
-       under each, one line per driver, `  <@<id>> (<name>) ()` — for instance
-       `  <@9000000000000000001> (Adam Archer) ()`. Discord shows a fake mention as an unknown
-       user; the name in brackets is the bot's;
+       field with a blank name where it outgrows one. Every field opens with a team's heading, and
+       no team is divided between two fields unless it outgrows a field alone. One block per team,
+       headed `**<full name>**`, `Alpha Racing` to `Kilo Racing`, then
+       `***(Reserve)* Reserve**` last; under each, one line per driver,
+       `  <@<id>> (<name>) ()` — for instance `  <@9000000000000000001> (Adam Archer) ()`. Discord
+       shows a fake mention as an unknown user; the name in brackets is the bot's;
      - three buttons, **✅ Accept**, **❓ Tentative**, **❌ Decline**.
    - **Log:** any notice block for the check-in picture, headed
      `Image render notices — check-in call of round 1 in Season 1 **Division 1**:`.
