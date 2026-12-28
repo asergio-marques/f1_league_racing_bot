@@ -67,7 +67,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 log = logging.getLogger(__name__)
 
 
-def _doing_notice(payload: dict[str, Any]) -> str:
+def last_notice_what(payload: dict[str, Any]) -> str:
     return (
         f"posting the last check-in notice of round {payload.get('round_number', '?')} in "
         f"**{payload.get('division_name', '?')}**"
@@ -161,7 +161,7 @@ def check_in_last_notice_steps(
         )
 
     async def describe(ctx: StepContext) -> str:
-        return _doing_notice(ctx.payload)
+        return last_notice_what(ctx.payload)
 
     return {
         POST_LAST_NOTICE: Step(POST_LAST_NOTICE, StepKind.ACT, post, still_due=still_due,
@@ -202,7 +202,7 @@ def check_in_last_notice_change(
         steps=check_in_last_notice_steps(service, now=now),
         check=check,
         key=lambda payload: f"{CHECK_IN_LAST_NOTICE}:{payload['round_id']}",
-        doing=_doing_notice,
+        doing=last_notice_what,
         outcome=outcome,
     )
 
@@ -222,4 +222,4 @@ async def ask_check_in_last_notice(
         "round_id": round_id, "division_id": row["division_id"],
         "division_name": row["division_name"], "round_number": row["round_number"],
     }
-    await queue.ask(CHECK_IN_LAST_NOTICE, payload, what=_doing_notice(payload), origin=origin)
+    await queue.ask(CHECK_IN_LAST_NOTICE, payload, what=last_notice_what(payload), origin=origin)

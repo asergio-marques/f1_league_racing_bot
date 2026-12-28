@@ -86,7 +86,7 @@ _MESSAGE_WHAT = {
 }
 
 
-def _doing_clean_up(payload: dict[str, Any]) -> str:
+def clean_up_what(payload: dict[str, Any]) -> str:
     return (
         f"taking down the check-in of round {payload.get('round_number', '?')} in "
         f"**{payload.get('division_name', '?')}** a day after it"
@@ -256,7 +256,7 @@ def check_in_clean_up_change() -> ChangeType:
         steps=check_in_clean_up_steps(),
         check=check,
         key=lambda payload: f"{CHECK_IN_CLEAN_UP}:{payload['round_id']}",
-        doing=_doing_clean_up,
+        doing=clean_up_what,
         outcome=outcome,
     )
 
@@ -276,7 +276,7 @@ async def ask_check_in_clean_up(
         "round_id": round_id, "division_id": row["division_id"],
         "division_name": row["division_name"], "round_number": row["round_number"],
     }
-    await queue.ask(CHECK_IN_CLEAN_UP, payload, what=_doing_clean_up(payload), origin=origin)
+    await queue.ask(CHECK_IN_CLEAN_UP, payload, what=clean_up_what(payload), origin=origin)
 
 
 def earlier_posts(call: RsvpEmbedMessage) -> list[tuple[list[int], str]]:

@@ -109,7 +109,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-def _what(payload: dict[str, Any]) -> str:
+def call_what(payload: dict[str, Any]) -> str:
     """The call, as a line names it mid-sentence."""
     return (
         f"posting the check-in call of round {payload.get('round_number', '?')} in "
@@ -120,7 +120,7 @@ def _what(payload: dict[str, Any]) -> str:
 def _doing(payload: dict[str, Any]) -> str:
     """The call, as the acknowledgement and the repeat refusal open with it: capitalised, as
     every member-facing *doing* is."""
-    what = _what(payload)
+    what = call_what(payload)
     return what[:1].upper() + what[1:]
 
 
@@ -546,7 +546,7 @@ def check_in_steps(
 
     async def describe_post(ctx: StepContext) -> str:
         return (
-            f"{_what(ctx.payload)} (a call discarded is posted by hand with "
+            f"{call_what(ctx.payload)} (a call discarded is posted by hand with "
             f"`/attendance post-check-in division: {ctx.payload.get('division_name', '?')} "
             f"round: {ctx.payload.get('round_number', '?')}`)"
         )
@@ -685,6 +685,6 @@ async def ask_check_in_call(
         "late": late,
     }
     await queue.ask(
-        CHECK_IN_CALL, payload, interaction=interaction, what=_what(payload),
+        CHECK_IN_CALL, payload, interaction=interaction, what=call_what(payload),
         refusal_what=refusal_what, origin=origin,
     )
