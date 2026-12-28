@@ -117,7 +117,8 @@ NONE_SEEN = "no call for this round can be seen, its message or its channel gone
 NOTHING_LEFT = ("no call stands, and no attendance rows are open for this round until this call "
                 "is posted")
 MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it again on its "
-                   "next try, and any second copy is to be deleted by hand")
+                   "next try, while the check-in deadline is ahead, and any second copy is to be "
+                   "deleted by hand")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
 
 
@@ -3087,8 +3088,8 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
     days out; its call is taken down and posted again, and the send times out, and times out
     again on Retry. The stop notice, and the line of the Retry that failed, each say that no call
     stands and the answers are kept, and end that the call may have reached Discord all the same:
-    the bot posts it again on its next try, and any second copy is to be deleted by hand (owner,
-    2026-10-11: "Notice says what's left")."""
+    the bot posts it again on its next try, while the check-in deadline is ahead, and any second
+    copy is to be deleted by hand ([ATT-CAL-040]; owner, 2026-10-11: "Notice says what's left")."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)

@@ -200,7 +200,7 @@
   - [ATT-CAL-037] that the earlier call still stands, and that the answers given to it count;
   - [ATT-CAL-038] that no call stands but answers to an earlier call are kept, which count if a call is posted before the deadline, and that the call is to be posted by hand with "attendance post-check-in"; or
   - [ATT-CAL-039] that there are no answers either, and that the round will count nothing against anyone until its call is posted.
-- [ATT-CAL-040] Where the post timed out, it shall say that it may have landed, that the bot posts the call again on its next try, and that a second copy is to be deleted by hand.
+- [ATT-CAL-040] Where the post timed out, it shall say that it may have landed, that the bot posts the call again on its next try while the deadline is ahead, and that a second copy is to be deleted by hand.
 - [ATT-CAL-041] The log line of a call that could not be posted shall give "attendance post-check-in" with the division and the round already filled in.
 - [ATT-CAL-042] Where a round's deadline passes with no call standing, whether or not the bot restarts, the round shall count nothing against anyone and its check-in shall be over. The log channel shall be told so.
   - [ATT-CAL-043] The answers kept for it from an earlier call, and the reserves placed on them, shall be cleared, and the log channel shall be told so.
