@@ -350,6 +350,10 @@ def pytest_runtest_call(item):
     would otherwise wait on each of their threads (`stop_started_queues`); and where the test
     started no queue, closed all the same.
 
+    A test that leaves a connection open runs that wait out, all five seconds of it, and still
+    passes, so that 61 tests had come to do it unseen (#1159). Each is named by a warning, which the
+    run's summary lists. A warning and not a failure, so that a slow host fails no test for it.
+
     A test whose call went through is then failed where a member's reply was left empty
     (`no_member_reply_left_empty`); one whose call failed already is reported for that failure
     alone, the empty reply forgotten, rather than failed a second time at its teardown.
@@ -362,7 +366,13 @@ def pytest_runtest_call(item):
     finally:
         queues = sys.modules.get("tests.support.change_queue")
         if queues is not None:
-            queues.stop_started_queues(started_before=before)
+            left_open = queues.stop_started_queues(started_before=before)
+            if left_open:
+                item.warn(pytest.PytestWarning(
+                    f"{item.nodeid} left {left_open} database connection(s) open, and its clean-up "
+                    "waited its whole limit for them to close (`stop_started_queues` in "
+                    "tests/support/change_queue.py)"
+                ))
             if not called:
                 queues.forget_refused_empty_replies()
         else:

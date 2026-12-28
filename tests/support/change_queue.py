@@ -208,9 +208,10 @@ async def restart_queue(bot: Any) -> Any:
     return queue
 
 
-def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) -> None:
+def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) -> int:
     """Stop every queue `restart_queue` started, on the loop it runs on, and forget them; then let
-    the test's background work finish, and wait for aiosqlite's threads to end.
+    the test's background work finish, and wait for aiosqlite's threads to end. Returns how many
+    had not ended when the wait ran out, for `tests/conftest.py` to name the test by.
 
     Called by `tests/conftest.py` after the test's call and before its teardown, while the test's
     event loop is open and idle. A worker left running is cancelled only as the loop closes, part
@@ -240,6 +241,7 @@ def stop_started_queues(*, started_before: Collection[threading.Thread] = ()) ->
     close_lent_connections()
     _finish_background_work(started_before, deadline)
     _wait_for_database_threads(started_before, deadline)
+    return len(_database_threads(started_before))
 
 
 def _stop_queues() -> None:
