@@ -442,7 +442,8 @@ def job_notice_lines(named: str, what: str, lines: Iterable[str]) -> tuple[str, 
     not drawn, every line the job hands back. A line already starting with exactly that opening
     (the verdict's fallback line, opened where it is formed) is left as it is, so opening a job's
     lines twice changes nothing. The change is named as the job names it, a command with its code
-    marks ("`/season complete`").
+    marks ("`/season complete`"). An `/images test` preview, which runs in no job, opens the one
+    message holding its notices through it too.
 
     Two designs were rejected. Marking each line at its origin, as `NoticeBlock` marks a block,
     loses the mark wherever a line is rebuilt, and the framework may not import the modules whose

@@ -232,8 +232,8 @@ each pinned by a test in
   other lines, and opening needs no mark. What `ImageDrawing` draws for core (the calendar, the
   lineups and a review's pictures) comes back as the grouped lines alone (`grouped_notice_lines`),
   with no heading and no mark, which core's jobs head and open in one go through
-  `drawn_notices_line`, as does the lineup a command draws; a preview's runner opens its own message
-  (`preview_runner._log_notices`). The framing is done before `StepFailedOnDiscord.carrying` keeps
+  `drawn_notices_line`, as does the lineup a command draws; a preview's runner opens the one
+  message holding its blocks through `job_notice_lines` (`preview_runner._log_notices`). The framing is done before `StepFailedOnDiscord.carrying` keeps
   the lines, because a `str` subclass does not survive being saved in a result; a job that drew
   several pictures keeps each one's label and notices (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a
   stop loses neither which picture a notice belongs to nor the block's opening
