@@ -39,7 +39,7 @@ def judged(
         judge_check_in(
             moment=moment, now=now, windows=attendance, called=called, notified=notified,
             moved=moved,
-        ).part,
+        ),
         judge_forecasts(changes, moment=moment, now=now, windows=weather, drawn=drawn or {}).part,
     )
     return judge_amendment(rnd, changes, now=now, parts=parts)
