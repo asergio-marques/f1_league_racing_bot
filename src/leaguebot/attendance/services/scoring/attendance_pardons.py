@@ -1,7 +1,7 @@
 """A round's attendance pardons: what is recorded, and the putting back of what a recalculation held.
 
-The only code that writes `attendance_pardons` (a pardon is a row of it): the report stage holds a
-round's pardons, and a rewrite leaves the round carrying exactly the ones saved.
+The report stage holds a round's pardons (a pardon is a row of `attendance_pardons`), and a rewrite
+leaves the round carrying exactly the ones saved.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.attendance.stores import attendance_pardon_store
 
 
 async def _rewrite_round_pardons_on(
@@ -17,23 +18,17 @@ async def _rewrite_round_pardons_on(
 ) -> None:
     """Leave the round carrying exactly the pardons the report stage held, on *db*.
 
-    ``INSERT OR IGNORE``, which the first pass uses, cannot express a pardon the manager
+    Granting, which is all the first pass does, cannot express a pardon the manager
     removed, so the round's pardons go first and the approved set is written whole. A pardon
     kept keeps the time it was granted; one staged now takes *now*, the queue's clock. Commits
     nothing: it is a step of the amendment's save.
     """
-    await db.execute(
-        "DELETE FROM attendance_pardons WHERE attendance_id IN "
-        "(SELECT id FROM driver_round_attendance WHERE round_id = ?)",
-        (round_id,),
-    )
+    await attendance_pardon_store.delete_round_pardons(db, round_id)
     for pardon in staged_pardons:
-        await db.execute(
-            "INSERT OR IGNORE INTO attendance_pardons "
-            "(attendance_id, pardon_type, justification, granted_by, granted_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (pardon.attendance_id, pardon.pardon_type, pardon.justification,
-             pardon.grantor_id, getattr(pardon, "granted_at", None) or now.isoformat()),
+        await attendance_pardon_store.grant_pardon(
+            db, pardon.attendance_id, pardon.pardon_type, pardon.justification,
+            granted_by=pardon.grantor_id,
+            granted_at=getattr(pardon, "granted_at", None) or now.isoformat(),
         )
 
 
@@ -82,15 +77,6 @@ async def pardons_of_on(db, round_id: int) -> list[dict[str, Any]]:
 async def put_back_pardons_on(db, round_id: int, saved: list[dict[str, Any]]) -> None:
     """Leave the round carrying exactly the pardons *saved*, which `pardons_of_on` gave, ids and
     times granted as they were, on *db*. Commits nothing: it is a step of the revert's save."""
-    await db.execute(
-        "DELETE FROM attendance_pardons WHERE attendance_id IN "
-        "(SELECT id FROM driver_round_attendance WHERE round_id = ?)",
-        (round_id,),
-    )
+    await attendance_pardon_store.delete_round_pardons(db, round_id)
     for pardon in saved:
-        columns = ", ".join(pardon)
-        placeholders = ", ".join("?" for _ in pardon)
-        await db.execute(
-            f"INSERT INTO attendance_pardons ({columns}) VALUES ({placeholders})",  # noqa: S608
-            list(pardon.values()),
-        )
+        await attendance_pardon_store.restore_pardon(db, pardon)
