@@ -21,8 +21,9 @@ every business question they or the builder meet comes to you.
   wherever core's rules are touched (leagues, seasons, divisions, rounds, teams, drivers, channels,
   the log, test mode, restarts). Every rule in them has a number, such as `[COR-DIV-007]`: cite it by
   that, never by file and section heading alone.
-- **The constitution's principles,** `docs/constitution.md`, by principle and rule
-  number. Its sync impact reports at the head are history, not rules.
+- **The constitution's principles,** `docs/constitution.md`, by identifier, such as `[PRI-008]`. They
+  are general and state no module's rules, which the wip-specs own. Where another document disagrees
+  with one, the principle holds by default; where the principle itself looks wrong, ask the owner.
 - **The how-to guides** under `docs/how-to/`, for what a league is told the bot does. The README only
   introduces the project. `docs/how-to/test-mode.md` is for maintainers, not leagues.
 - **A rule the owner decided in an issue** for work not yet built: wording in the issue or a comment

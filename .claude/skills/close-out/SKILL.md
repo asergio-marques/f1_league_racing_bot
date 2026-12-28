@@ -127,9 +127,9 @@ league-facing guide changed.
 
 ## Then check
 
-1. **Does the constitution still agree?** If the change altered a *governance* rule — one
-   the constitution states — `docs/constitution.md` must be amended too, on the user's
-   decision and in the same pull request, which says why.
+1. **Does the constitution still agree?** If the change goes against a principle of
+   `docs/constitution.md`, or makes one untrue, the pull request says so and why, and a principle that
+   has to change is amended in it, on the user's decision. No rule of a single module goes there.
 2. **Does the README still introduce the bot truly?** Only where the change touched what the bot needs,
    its installation or upgrade, its modules or its permissions.
 3. **Did the change alter the shape of a module?** A new service, a table, a different place
