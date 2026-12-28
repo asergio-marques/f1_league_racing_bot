@@ -451,9 +451,6 @@ async def _profile_deleted(league) -> None:
         ),
         pytest.param(
             _racer_left, "⛔ **`Racer`** has left the server.", [None], id="the driver gone",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#1110: a nationality of a driver who has left is not refused"
-            ),
         ),
     ],
 )

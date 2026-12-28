@@ -177,9 +177,6 @@ async def test_a_fake_driver_is_acted_on_and_never_said_to_have_left(tmp_path, n
     assert not any("left the server" in each for each in [*said(asked), *await log_lines(league)])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: a nationality of a driver who has left is not refused"
-)
 async def test_a_real_driver_who_has_left_is_refused_a_nationality(tmp_path):
     """With test mode on a driver is typed, so one off the server can be named, and is refused all
     the same [COR-PLC-007, COR-TST-018]. Victor, a real driver, has left the server. Admin runs the
