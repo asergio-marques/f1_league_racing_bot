@@ -2,8 +2,8 @@
 
 `audit_entries` is the framework's table, and a module's command records its changes in it all
 the same — a module's channel command sets a channel only its own module reads, and the change is
-still one a league asks about afterwards. So the row is written here, by the framework's service,
-rather than by the module's cog: a cog holds no database code, and a module writes only the tables it
+still one a league asks about afterwards. So the row is asked for here, of the framework's service,
+and written by its store (`audit_store`), rather than by the module's cog: a cog holds no database code, and a module writes only the tables it
 owns [ARC-DAT-001, ARC-DAT-008].
 
 **The row** has the same columns for every command, the old and new values as JSON with their keys

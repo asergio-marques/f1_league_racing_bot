@@ -57,13 +57,13 @@ async def clear_lines(db: aiosqlite.Connection) -> int:
 
 
 def clear_lines_sync(db: sqlite3.Connection) -> None:
-    """`clear_lines`, for a database being put in place before the bot has started."""
+    """`clear_lines`, for a database about to take the live one's place."""
     db.execute(_CLEAR)
 
 
 def restore_lines_sync(db: sqlite3.Connection, rows: Sequence[tuple[Any, ...]]) -> None:
-    """Put back *rows*, whole rows in the order of the columns below, in a database being put in place before
-    the bot has started."""
+    """Put back *rows*, whole rows in the order of the columns below, in a database about to take the live
+    one's place."""
     db.executemany(
         "INSERT INTO pending_messages (id, channel_id, content, failure_reason, enqueued_at, "
         "retry_count, last_attempted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",

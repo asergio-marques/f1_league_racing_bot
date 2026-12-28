@@ -41,8 +41,8 @@ def empty_queue_in(path: str | os.PathLike[str]) -> None:
     """Delete every change, and its steps, and every confirmation left open, from the league
     database at *path*.
 
-    Synchronous, for the restore: it runs at start-up before the swap, on the staged file, when no
-    event loop is running and nothing holds a connection. Where the tables are not there (a file
+    Synchronous, for the restore: it runs at start-up before the swap, on the staged file, when
+    nothing holds a connection. Where the tables are not there (a file
     from before the queue) it does nothing. The confirmations left open go in the same commit: the
     restored league brings back none, and one open at the swap is never recorded as lapsed.
     """

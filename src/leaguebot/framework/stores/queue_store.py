@@ -1,9 +1,10 @@
 """Every write to the change queue's own records: the changes asked for (`queued_changes`) and their jobs
 (`queued_change_steps`).
 
-What is written, and when, is the queue's to decide (`ChangeQueue`), as is the save it goes in. Where a write
-says whether it was made, there may be no row left to take it: a pack or a factory reset removes a change
-under the worker.
+What is written as a change is asked for and carried out, and in which save, is the queue's to decide
+(`ChangeQueue`); what is dropped, emptied or numbered is a pack's, a restore's or a factory reset's, through
+`queue_records`. Where a write says whether it was made, the row may no longer be there or be open to it: the
+change was ended, or a factory reset replaced the database under the worker.
 """
 from __future__ import annotations
 
@@ -227,8 +228,8 @@ async def drop_waiting(db: aiosqlite.Connection, keys: Sequence[str]) -> int:
 
 
 def empty_sync(db: sqlite3.Connection, tables: Collection[str]) -> None:
-    """Delete every job and every change, in a database being put in place before the bot has started.
-    *tables* names those of the two it has."""
+    """Delete every job and every change, in a database about to take the live one's place. *tables*
+    names those of the two it has."""
     if "queued_change_steps" in tables:
         db.execute("DELETE FROM queued_change_steps")
     if "queued_changes" in tables:
@@ -236,7 +237,7 @@ def empty_sync(db: sqlite3.Connection, tables: Collection[str]) -> None:
 
 
 def set_job_numbering_sync(db: sqlite3.Connection, highest: int, *, counted: bool) -> None:
-    """Have the next job numbered after *highest*, in a database being put in place before the bot has started.
+    """Have the next job numbered after *highest*, in a database about to take the live one's place.
     *counted* is whether it holds a count of its jobs already."""
     if not counted:
         db.execute(

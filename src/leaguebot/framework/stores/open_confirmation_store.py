@@ -38,5 +38,5 @@ async def clear(db: aiosqlite.Connection) -> int:
 
 
 def clear_sync(db: sqlite3.Connection) -> None:
-    """`clear`, for a database being put in place before the bot has started."""
+    """`clear`, for a database about to take the live one's place."""
     db.execute(_CLEAR)

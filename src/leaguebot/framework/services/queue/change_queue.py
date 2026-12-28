@@ -2786,9 +2786,8 @@ class ChangeQueue:
         but the connection is awaited in a save.
 
         Returns the ids of the lines queued, and the id of the one `result.linked` names, or None
-        where the mark updated no row: the change
-        was removed under the worker (by a pack, or a factory reset), so nothing of the step is
-        saved and the host's log says so.
+        where the mark updated no row: the change was removed under the worker (by a factory
+        reset), so nothing of the step is saved and the host's log says so.
         """
         if not await queue_store.finish_job(
             db, change["id"], row["position"], result.result, at=self._clock()

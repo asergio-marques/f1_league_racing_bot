@@ -77,14 +77,17 @@ the entry point's (`core.md`, "The entry point").
 | `log_line_store` | the log channel's lines waiting for delivery |
 | `open_confirmation_store` | the confirmations left open |
 
-The queue decides what is written and in which save, and opens, commits and rolls back every one of its
-own; the store says whether there was a row to take the write, by which the queue knows that a change was
-removed under it. Core asks through the framework's services and never the stores [ARC-LAY-040], so a pack
-and a restore reach these tables through a service function each.
+`ChangeQueue` decides what is written of a change as it is asked for and carried out, and in which
+save, and opens, commits and rolls back every one of its own. Where the queue has to know, the store
+says whether the row was still there and still open to the write, since a change can be ended, or a
+factory reset can replace the database, while the worker has it in hand. A pack, a restore and a
+factory reset reach these tables through the framework's service functions, the pack's on its own
+save.
 
-**A store function whose name ends in `_sync` writes in a database being put in place before the bot has
-started** (a restored state, or a fresh one at a factory reset), on a plain `sqlite3` connection its
-service opened: no event loop is running for the usual one.
+**A store function whose name ends in `_sync` writes in a database file that is about to take the live
+one's place** (the staged file of a restore, or the fresh copy a factory reset builds), on a plain
+`sqlite3` connection its service opens and closes. A lent connection would stay idle on the file
+afterwards, and nothing may hold it when it is swapped in or deleted.
 
 ---
 
@@ -604,8 +607,8 @@ holds none of a module's text.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and `confirmation.end`
-as it closes, each one job of the league's lane that has a row of
-`open_confirmations` written or deleted, asked in the background as the bot's own with no interaction, so that no
+as it closes, each one job of the league's lane, whose save writes or deletes a row of
+`open_confirmations`, asked in the background as the bot's own with no interaction, so that no
 acknowledgement lands on the panel (the core specification [COR-RST-027]). The end is asked once the
 open's ask has returned and the press is answered. At the next start `confirmation.lapsed_at_start`,
 asked by a core start-up step inside the sweep, writes one lapse line for each row in its own save
