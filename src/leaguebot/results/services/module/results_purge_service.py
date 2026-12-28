@@ -491,8 +491,8 @@ async def divisions_deleted_on(db: aiosqlite.Connection, division_ids: list[int]
 
 
 async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
-    """Delete results' rows of *season_id* on *db*, committing nothing: the season's own copy of
-    the points configuration, its amendment state and the modifications an amendment holds."""
+    """Delete results' rows of *season_id* on *db*, committing nothing: its links to the points
+    configurations, its own copy of them, its amendment state and the modifications an amendment holds."""
     await points_amendment_store.delete_season(db, season_id)
     await season_points_store.delete_season(db, season_id)
 

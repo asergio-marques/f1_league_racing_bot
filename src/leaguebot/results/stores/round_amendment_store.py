@@ -39,7 +39,8 @@ async def open_amendment(
 async def record_prompt_posted(
     db: aiosqlite.Connection, channel_id: int, posted_at: datetime
 ) -> None:
-    """Record when the prompt for a paste was posted in an amendment's channel."""
+    """Record when an amendment's prompt, for a paste or for a choice of configuration, was posted in its channel:
+    its five minutes run from then."""
     await db.execute(
         "UPDATE round_amend_channels SET prompt_posted_at = ? WHERE channel_id = ?",
         (posted_at.isoformat(), channel_id),

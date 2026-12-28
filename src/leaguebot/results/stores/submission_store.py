@@ -89,8 +89,8 @@ async def delete_rounds(db: aiosqlite.Connection, round_ids: Sequence[int]) -> N
 
 
 async def forget_server(db: aiosqlite.Connection) -> None:
-    """Forget, in every submission, the messages by which its prompts would be edited, and drop every picker: they
-    stand on a server the bot is leaving."""
+    """Forget, in every submission, the messages of its review's prompt and of its resubmission's announcement, by
+    which they would be edited, and drop every picker: they stand on a server the bot is leaving."""
     await db.execute(
         "UPDATE round_submission_channels "
         "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
@@ -230,7 +230,8 @@ async def save_draft(
 async def end_resubmission(
     db: aiosqlite.Connection, round_id: int, *, replaced: bool
 ) -> None:
-    """End a round's resubmission, leaving nothing of it behind, so that the next asks for the first session again.
+    """End a round's resubmission: its mark, its announcement's message and its drafts go, so that the next asks for
+    the first session again.
     *replaced* is whether its results took the place of the earlier ones, which then are still to be posted; one
     cancelled or cut short leaves the earlier ones as they stand. The pickers are left for the review to close."""
     if replaced:

@@ -74,8 +74,8 @@ async def record_session_post(
 async def note_session_channel(
     db: aiosqlite.Connection, division_id: int, channel_id: int
 ) -> None:
-    """Note the channel of each of a division's session postings that recorded none, before the division's
-    results channel moves."""
+    """Note the channel of each of a division's session postings that recorded none, before they are carried to the
+    results channel the division has moved to."""
     await db.execute(
         "UPDATE session_results_posts SET results_message_channel_id = ? "
         "WHERE division_id = ? AND results_message_channel_id IS NULL",
@@ -142,8 +142,8 @@ async def record_classification_post(
 async def note_standings_channel(
     db: aiosqlite.Connection, division_id: int, channel_id: int
 ) -> None:
-    """Note the channel of each of a division's standings postings that recorded none, before the division's
-    standings channel moves."""
+    """Note the channel of each of a division's standings postings that recorded none, before they are carried to
+    the standings channel the division has moved to."""
     for championship, anchor in STANDINGS_ID_COLUMNS.items():
         channel = STANDINGS_CHANNEL_COLUMNS[championship]
         await db.execute(

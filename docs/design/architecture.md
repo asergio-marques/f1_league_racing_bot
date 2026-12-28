@@ -2707,20 +2707,20 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
   point included.
 
 - **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
-  the design files [ARC-DAT-027]. The check of stores in memory, which are no
-  stores of the database's, covers a container set up empty at the top of a file, in a class's body
-  or on `self`, a name rebound through `global` and a function whose answers are kept, and passes
-  over a lock or an event, which holds nothing. It does not see an attribute that starts as anything
-  else, such as `None`, and is given its value later. The check of unread columns names those a
-  specification keeps, `KEPT_UNREAD`. What a check passes over, it names for good with a reason. The
-  check of awaits mid-save reads a function that opens its connection and one handed it. The log
-  channel's check lists the ten places that may name the channel. The posting check passes over the
-  four handler files (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails
-  too on an entry with no reason or no function. The dividing check refuses a call of a function
-  that divides a text for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless
-  its parts are answered to a member privately, and a handler given each part of a loop as its text,
-  and passes over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's
-  and `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
+  the design files [ARC-DAT-027]. The check of stores in memory, which are no stores of the
+  database's, covers a container set up empty at the top of a file, in a class's body or on `self`,
+  a name rebound through `global` and a function whose answers are kept, and passes over a lock or
+  an event, which holds nothing. It does not see an attribute that starts as anything else, such as
+  `None`, and is given its value later. The check of unread columns names those a specification
+  keeps, `KEPT_UNREAD`. What a check passes over, it names for good with a reason. The check of
+  awaits mid-save reads a function that opens its connection and one handed it. The log channel's
+  check lists the ten places that may name the channel. The posting check passes over the four
+  handler files (`POSTING_ALLOWED`) and a function named in `POSTS_OFF_THE_QUEUE`, which fails too
+  on an entry with no reason or no function. The dividing check refuses a call of a function that
+  divides a text for Discord's limit (`chunk_message`, `messages_of`, `paginate_fenced`) unless its
+  parts are answered to a member privately, and a handler given each part of a loop as its text, and
+  passes over the two files that divide a text by design (`DIVIDING_ALLOWED`): the log writer's and
+  `long_posts`. The router is exempt from the job check (`JOB_CHECK_ALLOWED`), and `NOT_A_POST`
   names the two calls that are not posts. The lookup check covers every service and hook `LeagueBot`
   declares but the change queue and what the bot itself holds; a helper the cogs use may, as a cog
   does, and so may the bot's handler of an event's error (`on_event_error`), which the builder

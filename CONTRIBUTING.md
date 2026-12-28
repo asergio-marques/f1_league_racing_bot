@@ -182,9 +182,9 @@ It runs [ruff](https://docs.astral.sh/ruff/), the import contracts in `.importli
 own checks in `tools/lint/`. A check gives the number of the rule it holds, where it has one: an `ARC` rule is in
 [docs/design/architecture.md](docs/design/architecture.md), any other in a specification. Where today's code breaks a rule,
 the check lists the breach with the issue that will fix it. Do not add to such a list: keep to the
-rule. When you fix a listed breach, delete its line in the same commit. A file that writes to a
-database table is named in the design file of the module that owns the table, under "Who writes each
-table".
+rule. When you fix a listed breach, delete its line in the same commit. Each database
+table is written by one store alone, a file of its owner's `stores/` folder, which the owner's design
+file names under "Who writes each table".
 
 **The bot is typed as `LeagueBot`** (`src/leaguebot/framework/utils/league_bot.py`). Declare an
 attribute there before the entry point, `src/leaguebot/__main__.py`, attaches it, annotate a `bot`
