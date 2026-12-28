@@ -12,6 +12,11 @@ passed is refused too where its last notice's moment has passed or its last noti
 drivers could not be expected to answer a call so late; a circuit or format corrected without
 moving the round is not.
 
+The arming of the round is not told here which windows had passed: it judges for itself whether
+the call or the deadline has (`check_in_amendment.amendment_posts`), at the same moments
+(`check_in_moments`). It runs later than this, after a wait or a stop of the queue at times, and
+either can fall due in between [ATT-CHG-027].
+
 **Pure by design**: no database, no Discord, and ``now`` passed in rather than read from the wall
 clock. The windows are the lead times the module is configured with, or none where it is off, in
 which case the round has no check-in to lose and none of its windows are judged.
