@@ -1175,6 +1175,8 @@ def _refusals(league: ReviewLeague) -> list[str]:
                  f"<@{LIAM}>", id="amendment-appeals-stage"),
     pytest.param({}, (10, -5, -5), "#3 (**-5s**) and #2 (**-5s**)", "Race", f"<@{LIAM}>",
                  id="two-to-remove-first"),
+    pytest.param({}, (10, 5, -5, -5), "#4 (**-5s**)", "Race", f"<@{LIAM}>",
+                 id="no-more-named-than-needed"),
     pytest.param({"sprint": True}, (10, -10), "#2 (**-10s**)", "Feature Race", f"<@{LIAM}>",
                  id="sprint-round"),
     pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM_NOW}>",
@@ -1187,7 +1189,8 @@ async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refu
     """[RES-REV-047] Liam, given no penalty in the game, has +10s staged in round 3's race and then
     -10s, or -5s twice. Alex presses Remove #1, on the +10s. He is refused at the press, told which
     negative sanctions to remove first, the newest named first, by their numbers and seconds, and
-    the session as the round names it. Nothing staged changes, the prompt is not redrawn and no
+    the session as the round names it. Only as many are named as are needed: with a +5s staged as
+    well as the +10s, the later -5s alone. Nothing staged changes, the prompt is not redrawn and no
     change is saved; one line in the log channel names Alex, the button, the reason and Liam. Once
     Alex has removed the sanctions named, Remove #1 goes through. It is so in the penalty review,
     in the appeals review and in both stages of an amendment. Where Liam has changed account since
