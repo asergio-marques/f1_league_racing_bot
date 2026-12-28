@@ -135,7 +135,7 @@ def ran_reserves(ctx: StepContext) -> bool:
     return bool(_reading_of(ctx).get(RUNS_RESERVES, True))
 
 
-def _doing_deadline(payload: dict[str, Any]) -> str:
+def deadline_what(payload: dict[str, Any]) -> str:
     return (
         f"running the check-in deadline of round {payload.get('round_number', '?')} in "
         f"**{payload.get('division_name', '?')}**"
@@ -406,7 +406,7 @@ def check_in_deadline_change(
         steps=check_in_deadline_steps(service, now=now),
         check=check,
         key=lambda payload: f"{CHECK_IN_DEADLINE}:{payload['round_id']}",
-        doing=_doing_deadline,
+        doing=deadline_what,
         outcome=outcome,
     )
 
@@ -436,4 +436,4 @@ async def ask_check_in_deadline(
         "division_name": row["division_name"], "round_number": row["round_number"],
         SEATS_AT_DEADLINE: await seats_at_deadline_of(db_path, row["division_id"]),
     }
-    await queue.ask(CHECK_IN_DEADLINE, payload, what=_doing_deadline(payload), origin=origin)
+    await queue.ask(CHECK_IN_DEADLINE, payload, what=deadline_what(payload), origin=origin)
