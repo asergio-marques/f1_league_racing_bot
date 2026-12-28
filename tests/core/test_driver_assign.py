@@ -811,7 +811,6 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: an assignment of a driver who has left is not refused")
 async def test_a_driver_who_left_the_server_before_the_assignment_runs_is_given_no_seat(tmp_path):
     """Nobody who has left the server is given a seat [COR-PLC-007, COR-QUE-014]. The season is
     ongoing; Liam holds a confirmed seat at Echo in Pro. The league admin runs `/driver assign` of
