@@ -64,6 +64,7 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
+from leaguebot.results.stores import round_amendment_store
 from leaguebot.results.utils import mistake_list
 from leaguebot.utils.messages import as_written
 from leaguebot.results.services.round_amendment.amend_changes import (
@@ -453,14 +454,8 @@ def turn_steps(
             # A backstop: two pickers for one session reach the queue, and the first held
             # it. A second press of one picker never gets here, the view refusing it.
             return StepResult(result={"saved": False})
-        await db.execute(
-            "INSERT OR REPLACE INTO amend_drafts (amend_id, session_type, rows_json, config_name) "
-            "VALUES (?, ?, ?, ?)",
-            (
-                amend_id, session.value,
-                json.dumps({"rows": payload["rows"], "fl_override": payload["fl_override"]}),
-                payload["config_name"],
-            ),
+        await round_amendment_store.save_draft(
+            db, amend_id, session, payload["rows"], payload["fl_override"], payload["config_name"]
         )
         lines = (str(payload["choice_line"]),) if payload.get("choice_line") else ()
         upcoming = await submissions.expected_amended_session_on(db, amend_id)
@@ -503,11 +498,7 @@ def turn_steps(
         for carried in ("farewell", "told"):
             if payload.get(carried):
                 closing[carried] = payload[carried]
-        await db.execute("DELETE FROM amend_drafts WHERE amend_id = ?", (amend_id,))
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE id = ? AND closed_at IS NULL",
-            (now().isoformat(), amend_id),
-        )
+        await round_amendment_store.close_unfinished(db, amend_id, now())
         return StepResult(
             result={"ended": True},
             follow_ons=(FollowOn(CLOSE_KIND, closing, "deleting a refused amendment's channel"),),

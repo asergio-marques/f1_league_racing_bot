@@ -127,7 +127,7 @@ from leaguebot.results.services.publishing.results_post_service import (
     set_standings_message_id_on,
     standings_display_names,
 )
-from leaguebot.results.stores import results_post_store, standings_store
+from leaguebot.results.stores import results_post_store, round_amendment_store, standings_store
 from leaguebot.results.stores.results_post_store import (
     STANDINGS_CHANNEL_COLUMNS,
     STANDINGS_ID_COLUMNS,
@@ -1572,9 +1572,8 @@ async def _record_channel_deleted(
     scoped by the channel as well as the round, since a fresh amendment of the round may by now
     hold its own record."""
     payload = ctx.step_payload
-    await db.execute(
-        "DELETE FROM round_amend_channels WHERE round_id = ? AND channel_id = ?",
-        (int(payload["round_id"]), int(payload["channel_id"])),
+    await round_amendment_store.delete_in_channel(
+        db, int(payload["round_id"]), int(payload["channel_id"])
     )
 
 

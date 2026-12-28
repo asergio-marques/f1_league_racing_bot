@@ -156,15 +156,11 @@ code to it.
 | | `resubmission_changes` | the resubmission announcement's message |
 | | `channel_replacement` | the new channel's id, every message of the old one forgotten |
 | | `results_purge_service` | a deleted round's row, and the ids of the review's prompt and the resubmission's announcement cleared by a pack |
-| `round_amend_channels` | `amend_changes` | an amendment opened with its channel, and when its first prompt appeared |
-| | `amendment_writes` | the round as it stood before, the deadline, the announcements superseded, and the claim on an amendment being put back |
-| | `review_posting` | the row of a channel deleted |
-| | `results_purge_service` | a deleted round's or season's row |
+| `round_amend_channels` | `round_amendment_store` | an amendment opened with its channel, and when its first prompt appeared; the round as it stood before, the deadline, and the claim on one being put back; the announcements superseded; its reports approved; closed; and deleted with its channel, its round or its season |
 | `resubmission_drafts` | `submission_turn_change` | a session's paste held |
 | | `resubmission_changes` | a round's drafts cleared as a resubmission starts and as it is swapped in |
 | | `results_purge_service` | a deleted round's drafts |
-| `amend_drafts` | `amend_turn_change` | a session's paste held, and an amendment's drafts deleted as it ends |
-| | `amend_end_changes` | an amendment's drafts deleted as it is cancelled or lapses |
+| `amend_drafts` | `round_amendment_store` | a session's paste held, and an amendment's drafts deleted as it ends unfinished |
 | `review_lock_warnings` | `review_lock_change` | a warning recorded and dropped |
 | `config_choices` | `submission_turn_change` | a picker recorded as it is posted, and the others in its channel dropped |
 | | `submission_steps` | a picker dropped as it is taken down, and a round's pickers as its submission ends |

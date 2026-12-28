@@ -31,7 +31,7 @@ from leaguebot.results.services.submission.result_submission_service import (
     _insert_new_tables_in_tx,
     recompute_former_drivers_for_round,
 )
-from leaguebot.results.stores import session_result_store, verdict_store
+from leaguebot.results.stores import round_amendment_store, session_result_store, verdict_store
 from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
 if TYPE_CHECKING:
@@ -200,11 +200,7 @@ async def _remember_superseded_announcements_on(
                 where=" AND v.announcement_message_id IS NOT NULL",
             )
         )
-    await db.execute(
-        "UPDATE round_amend_channels SET superseded_announcements = ? "
-        "WHERE round_id = ? AND superseded_announcements IS NULL",
-        (_json.dumps(rows) if rows else None, round_id),
-    )
+    await round_amendment_store.keep_superseded_announcements(db, round_id, rows)
 
 
 async def _clear_round_verdict_records_on(
@@ -354,10 +350,8 @@ async def snapshot_before_amendment_on(
     pardons = await attendance.pardons_of_on(db, round_id)
 
     expires = (now + timedelta(seconds=AMENDMENT_STAGE_TIMEOUT_SECONDS)).isoformat()
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = ?, expires_at = ? "
-        "WHERE round_id = ?",
-        (_json.dumps({"sessions": sessions, "pardons": pardons}), expires, round_id),
+    await round_amendment_store.record_snapshot(
+        db, round_id, {"sessions": sessions, "pardons": pardons}, expires
     )
 
 
@@ -413,11 +407,7 @@ async def _restore_from_snapshot_on(
     )
     if "pardons" in snapshot:
         await attendance.put_back_pardons_on(db, round_id, snapshot["pardons"])
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = NULL, expires_at = NULL "
-        "WHERE round_id = ?",
-        (round_id,),
-    )
+    await round_amendment_store.drop_snapshot(db, round_id)
     return True
 
 
@@ -501,12 +491,8 @@ async def _claim_amendment_on(db: aiosqlite.Connection, round_id: int) -> str | 
     ).fetchone()
     if row is None or row["expires_at"] is None:
         return None
-    cursor = await db.execute(
-        "UPDATE round_amend_channels SET expires_at = NULL "
-        "WHERE round_id = ? AND expires_at = ?",
-        (round_id, row["expires_at"]),
-    )
-    return row["expires_at"] if cursor.rowcount == 1 else None
+    claimed = await round_amendment_store.claim(db, round_id, row["expires_at"])
+    return row["expires_at"] if claimed else None
 
 
 async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection, round_id: int) -> None:
@@ -518,7 +504,7 @@ async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection,
     struck out is in no result to be found by, and their flag would stand for ever on a round
     they are no longer in. Commits nothing.
 
-    Must run before :func:`_release_amendment_on`, which drops the snapshot this reads.
+    Must run before `round_amendment_store.drop_snapshot`, which drops the snapshot this reads.
     """
     cursor = await db.execute(
         "SELECT pre_amendment_state FROM round_amend_channels WHERE round_id = ?", (round_id,)
@@ -528,21 +514,6 @@ async def _recompute_former_drivers_after_amendment_on(db: aiosqlite.Connection,
     if row is not None and row["pre_amendment_state"]:
         profiles_before = _json.loads(row["pre_amendment_state"]).get("profiles_before", [])
     await recompute_former_drivers_for_round(db, round_id, also_consider=profiles_before)
-
-
-async def _release_amendment_on(db: aiosqlite.Connection, round_id: int) -> None:
-    """Drop the snapshot and the deadline: the amendment is committed and can no longer revert.
-
-    Done by the appeal stage's save, together with everything the rebuild shows, so that a stop
-    after it leaves no standings or attendance owed. With the snapshot gone, a restart part-way
-    through the rebuild would otherwise have reverted the round from under channels already
-    showing the amendment. Commits nothing.
-    """
-    await db.execute(
-        "UPDATE round_amend_channels SET pre_amendment_state = NULL, expires_at = NULL "
-        "WHERE round_id = ?",
-        (round_id,),
-    )
 
 
 async def _open_amendments_among_on(
@@ -920,10 +891,7 @@ async def amend_round_results_on(
         if snapshot_row is not None and snapshot_row["pre_amendment_state"]:
             snapshot = _json.loads(snapshot_row["pre_amendment_state"])
             snapshot["profiles_before"] = profiles_before
-            await db.execute(
-                "UPDATE round_amend_channels SET pre_amendment_state = ? WHERE round_id = ?",
-                (_json.dumps(snapshot), round_id),
-            )
+            await round_amendment_store.replace_snapshot(db, round_id, snapshot)
 
     # Apply points from the config so points_awarded / fastest_lap_bonus are populated
     # before standings computation. (ParsedRaceRow / ParsedQualifyingRow carry no pts.)

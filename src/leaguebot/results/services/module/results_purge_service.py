@@ -72,6 +72,7 @@ from leaguebot.results.stores import (
     points_amendment_store,
     results_post_store,
     results_settings_store,
+    round_amendment_store,
     season_points_store,
     session_result_store,
     standings_store,
@@ -336,11 +337,7 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
     # deleted below, which the sweep would then fail to revert and retry every five minutes for
     # ever. Nothing is reverted first: the classification the snapshot holds is being destroyed
     # with the rest of the season, so putting it back would be work undone a moment later.
-    placeholders = ", ".join("?" for _ in round_ids)
-    await db.execute(
-        f"DELETE FROM round_amend_channels WHERE round_id IN ({placeholders})",  # noqa: S608
-        round_ids,
-    )
+    await round_amendment_store.delete_rounds(db, round_ids)
     sessions, standings = await _delete_rows(db, round_ids)
     count = lambda *kinds: sum(1 for entry in items if entry["kind"] in kinds)  # noqa: E731
     return SeasonErase(
@@ -478,9 +475,7 @@ async def rounds_deleted_on(db: aiosqlite.Connection, round_ids: list[int]) -> N
     hold them.
     """
     marks = ", ".join("?" for _ in round_ids)
-    await db.execute(
-        f"DELETE FROM round_amend_channels WHERE round_id IN ({marks})", round_ids  # noqa: S608
-    )
+    await round_amendment_store.delete_rounds(db, round_ids)
     await db.execute(
         f"DELETE FROM resubmission_drafts WHERE round_id IN ({marks})", round_ids  # noqa: S608
     )

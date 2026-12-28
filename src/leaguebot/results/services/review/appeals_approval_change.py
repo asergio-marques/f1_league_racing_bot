@@ -105,6 +105,7 @@ from leaguebot.results.services.review.review_posting import (
     posting_steps,
 )
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
+from leaguebot.results.stores import round_amendment_store
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -205,10 +206,7 @@ def appeals_approval_change(
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
         )
         await drop_choices_on(db, round_id)
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
-            (when.isoformat(), round_id, channel_id),
-        )
+        await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
 
         current_of = await current_account_map_for_division(db, division_id)

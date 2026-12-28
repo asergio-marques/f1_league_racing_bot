@@ -104,6 +104,7 @@ from leaguebot.results.services.review.review_posting import (
     display_names,
     posting_steps,
 )
+from leaguebot.results.stores import round_amendment_store
 
 log = logging.getLogger(__name__)
 
@@ -195,11 +196,7 @@ def amend_cancel_change(
         reverted = await amendment_writes.revert_abandoned_amendment_on(
             db, round_id, display_names(ctx, division_id), attendance=attendance
         )
-        await db.execute("DELETE FROM amend_drafts WHERE amend_id = ?", (amend_id,))
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE id = ? AND closed_at IS NULL",
-            (now().isoformat(), amend_id),
-        )
+        await round_amendment_store.close_unfinished(db, amend_id, now())
         what = f"`/{COMMAND}` of round {row.round_number} ({row.division_name})"
         detail = (
             amendment_writes.ROUND_PUT_BACK if reverted
@@ -507,11 +504,7 @@ def amend_lapse_change(
         reverted = await amendment_writes.revert_abandoned_amendment_on(
             db, round_id, display_names(ctx, division_id), attendance=attendance
         )
-        await db.execute("DELETE FROM amend_drafts WHERE amend_id = ?", (amend_id,))
-        await db.execute(
-            "UPDATE round_amend_channels SET closed_at = ? WHERE id = ? AND closed_at IS NULL",
-            (now().isoformat(), amend_id),
-        )
+        await round_amendment_store.close_unfinished(db, amend_id, now())
         what = f"`/{COMMAND}` of round {facts.round_number} ({facts.division_name})"
         # Read in this save, so that a rerun of `record_lapse` after a stop words its line the
         # same: the repost a restart's line names depends on the season's stage (#470).

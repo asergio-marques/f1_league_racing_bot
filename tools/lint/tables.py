@@ -118,12 +118,6 @@ KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
     ("round_submission_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
     ("round_submission_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_appeals"):
         (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_end_changes.py", "amend_cancel_change.revert"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_end_changes.py", "amend_lapse_change.revert"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amend_turn_change.py", "turn_steps.end_amendment"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_reports"): (1, "#1162"),
-    ("round_amend_channels", f"{AMD}amendment_stage_changes.py", "amendment_stage_changes.apply_appeals"): (1, "#1162"),
-    ("round_amend_channels", f"{REV}appeals_approval_change.py", "appeals_approval_change.apply"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.open_review"): (1, "#1162"),
     ("resubmission_drafts", f"{REV}review_open_change.py", "review_open_change.abandon"): (1, "#1162"),
 }
