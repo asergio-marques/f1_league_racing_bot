@@ -1048,14 +1048,16 @@ async def _review_holding(
     tmp_path: Any, entries: Iterable[Any], *, appeals: bool = False, amendment: bool = False,
     sprint: bool = False, kept: Iterable[Any] = (), pardons: Iterable[Any] = (),
     in_game: Mapping[tuple[int, SessionType], int] | None = None,
+    from_reports: Mapping[int, int] | None = None,
 ) -> tuple[ReviewLeague, Any]:
     """Round 3 in its penalty review, or its appeals review (*appeals*), with *entries* staged in
     that order and *pardons* beside them; or, with *amendment*, final and under an amendment at its
     report stage or its appeals stage, in the amendment channel. *kept* are the corrections an
     amendment's report stage keeps for its appeals stage. *in_game* gives a driver seconds of
     penalties in the game in a session, by (driver, session): in the race, or in the Sprint Race,
-    which the round then has. *sprint* makes it a sprint round. Gives the league and the review's
-    state."""
+    which the round then has. *from_reports* gives a driver seconds of penalties from the approved
+    reports in the race, by driver. *sprint* makes it a sprint round. Gives the league and the
+    review's state."""
     if amendment:
         from tests.results.test_amendment_stage_changes import (
             AMEND_APPEALS_PROMPT,
@@ -1103,6 +1105,14 @@ async def _review_holding(
                 "(SELECT id FROM session_results WHERE session_type = ?)",
                 (seconds * 1000, driver, session_type.value),
             )
+        for driver, seconds in (from_reports or {}).items():
+            carried = await db.execute(
+                "UPDATE race_session_results SET postrace_time_penalties_ms = ? "
+                "WHERE driver_user_id = ? AND session_result_id IN "
+                "(SELECT id FROM session_results WHERE session_type = ?)",
+                (seconds * 1000, driver, SessionType.FEATURE_RACE.value),
+            )
+            assert carried.rowcount == 1
         await db.commit()
     return league, state
 
@@ -1221,6 +1231,9 @@ async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refu
                  "Remove #1", [1], id="covered-by-a-penalty-given-in-the-game"),
     pytest.param([_staged(LIAM, 10), _staged(LIAM, 10), _staged(LIAM, -10)], {},
                  "Remove #1", [1, 2], id="covered-by-another-staged-penalty"),
+    pytest.param([_staged(LIAM, 5), _staged(LIAM, -10)],
+                 {"appeals": True, "from_reports": {LIAM: 10}},
+                 "Remove #1", [1], id="covered-by-a-penalty-from-the-approved-reports"),
     pytest.param([_staged(LIAM, 10), _staged(MARCO, -10)],
                  {"in_game": {(MARCO, SessionType.FEATURE_RACE): 10}},
                  "Remove #1", [1], id="another-driver-s-sanction"),
@@ -1244,25 +1257,29 @@ async def test_a_removal_that_leaves_no_more_taken_back_than_penalties_is_carrie
     """[RES-REV-045], [RES-REV-046], [RES-REV-047] Alex presses Remove in round 3's review, and the
     entry is taken off the list and the prompt redrawn, nothing refused. A +10s of Liam's goes
     where his -10s is still covered by 10 seconds he was given in the game, or by a second +10s
-    staged; where the -10s is Marco's, or is Liam's in the Sprint Race. A negative sanction, a
+    staged; where the -10s is Marco's, or is Liam's in the Sprint Race. In the appeals review a +5s
+    of his goes where his -10s is still covered by 10 seconds from the approved reports. A negative sanction, a
     disqualification, no further action or a pardon goes even where the driver already has more
     taken back than penalties, as in an amendment whose corrected classification dropped the
     penalty the sanction was measured against. In an amendment's report stage a +10s goes though a
     -10s correction kept for the appeals stage takes it back: the appeals stage is measured when it
     is approved."""
     league, state = await _review_holding(tmp_path, entries, **review)
+    appeals = bool(review.get("appeals"))
+    remaining = [entries[place] for place in left]
 
-    press = await _press_remove(league, state, label)
+    press = await _press_remove(league, state, label, appeals=appeals)
     assert acknowledgement(press).startswith("⏳")
     await run_queue(league.bot)
 
     [change] = await changes_of(league.db_path, KIND)
     assert change["state"] == "DONE"
     assert "Removed" in updated_reply(press)
-    assert state.staged == [entries[place] for place in left]
-    assert state.staged_appeals == list(review.get("kept", ()))
+    assert state.staged == ([] if appeals else remaining)
+    assert state.staged_appeals == (remaining if appeals else list(review.get("kept", ())))
     assert state.staged_pardons == []
-    assert ("edit", state.submission_channel_id, state.prompt_message_id) in league.events
+    prompt = state.appeals_prompt_message_id if appeals else state.prompt_message_id
+    assert ("edit", state.submission_channel_id, prompt) in league.events
     assert _refusals(league) == []
 
 
