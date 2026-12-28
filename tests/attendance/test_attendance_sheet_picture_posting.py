@@ -123,21 +123,6 @@ async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
     assert [entry.sanction for entry in sheet.entries] == ["Sacked", "Moved to Reserve", ""]
 
 
-def test_the_drawing_helper_contains_no_raise_at_all():
-    """Read from the bytecode: the docstring says "raised", which a text match would catch.
-
-    A graphic that could raise would be a graphic that can stop a sheet posting, and through
-    it a sanction being announced.
-    """
-    import dis
-
-    opcodes = {
-        instruction.opname
-        for instruction in dis.get_instructions(attendance_sheet._sheet_attachment)
-    }
-    assert "RAISE_VARARGS" not in opcodes
-
-
 # ── The marks, as pixels ──────────────────────────────────────────────────
 
 

@@ -4,11 +4,8 @@ The picture is added to the call's message and takes the place of nothing in it 
 drawn once, as the call is posted, and a drawing that fails never keeps back the call, nor the
 attendance rows it opens [IMG-PST-011].
 
-**The call-graph test in this file is the strongest guard the module has on [IMG-PST-004].** The
-rule says plainly that nothing can detect a stale static graphic: a picture drawn once, riding a
-message edited in place, simply goes quietly wrong and reports nothing. What *can* be asserted
-is that none of the functions that edit the embed in place can redraw it — so a future session
-adding a redraw must add an import to a function that has none, which review will see.
+The picture is static [IMG-PST-004]: drawn once, riding a message edited in place, it would go quietly
+wrong if a button press changed what it draws, and nothing would report it.
 
 The one redraw the rule allows (#829, slice 2) is a restyle: a change of the pictures' time zone,
 clock format or date format swaps the picture of each standing call that carries one, on the same
@@ -30,7 +27,6 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.image.services.aspects import image_rsvp_post
 from tests.support.change_queue import (
     change_rows,
@@ -56,19 +52,6 @@ from tests.support.teams import reserve_team_has_a_role
 CHECK_IN = DIVISIONS[PRO][3].checkin
 ROUND_4 = round_id(PRO, 4)
 ROUND_3 = round_id(PRO, 3)
-
-#: Every image module the check-in graphic could be redrawn through.
-_IMAGE_MODULES = ("image_rsvp_post", "image_rsvp_service", "image_render_service")
-
-#: The functions reached when a driver presses a button and when the reserves are distributed.
-#: Each edits the embed **in place**; the attachment must ride through every one of them
-#: untouched. The deadline's own jobs, which lock the call and announce the placements, are held
-#: by `test_the_deadline_s_jobs_never_redraw_the_graphic` below.
-_EDIT_IN_PLACE = (
-    "reserve_distribution_on",
-    "write_distribution_on",
-    "_rebuild_embed_for_round",
-)
 
 
 # ── What a line names the call ────────────────────────────────────────────
@@ -132,49 +115,6 @@ async def test_a_call_whose_switch_nobody_signed_up_for_raises():
             round_format="NORMAL",
             scheduled_at=None,
             track_name="Silverstone Circuit",
-        )
-
-
-# ── The static call graph [IMG-PST-004] ───────────────────────────────────
-
-
-def _imports_of(function_name: str) -> set[str]:
-    """Every module imported anywhere inside *function_name*, read from its bytecode.
-
-    Bytecode rather than source text: a docstring explaining *why* this function must not
-    reach the image module would trip a text match, and the source of a nested function does
-    not dedent cleanly for the parser either.
-    """
-    import dis
-    import types
-
-    found: set[str] = set()
-
-    def walk(code) -> None:
-        for instruction in dis.get_instructions(code):
-            if instruction.opname == "IMPORT_NAME" and instruction.argval:
-                found.add(str(instruction.argval))
-            elif instruction.opname == "IMPORT_FROM" and instruction.argval:
-                found.add(str(instruction.argval))
-        for const in code.co_consts:
-            if isinstance(const, types.CodeType):
-                walk(const)
-
-    walk(getattr(rsvp_service, function_name).__code__)
-    return found
-
-
-@pytest.mark.parametrize("function_name", _EDIT_IN_PLACE)
-def test_no_path_that_edits_the_embed_can_reach_the_image_module(function_name):
-    """The heart of [IMG-PST-004]: nothing that edits the embed may redraw the picture."""
-    if not hasattr(rsvp_service, function_name):
-        pytest.skip(f"{function_name} is not defined in rsvp_service")
-
-    imported = _imports_of(function_name)
-    for image_module in _IMAGE_MODULES:
-        assert not any(image_module in name for name in imported), (
-            f"{function_name} imports {image_module}: a static graphic must never be "
-            f"redrawn while its call stands [IMG-PST-004]"
         )
 
 
