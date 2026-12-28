@@ -257,7 +257,6 @@ class TestEventTypeLabel:
 class TestRosterBlocks:
     """How a roster past Discord's 1,024 characters a field is divided [ATT-CAL-075]."""
 
-    @pytest.mark.xfail(strict=True, reason="#992: a team can be split across two blocks")
     def test_a_team_is_never_split_across_two_blocks(self):
         """Eleven teams of two test drivers and a Reserve team of two outgrow one block. Each team
         stands whole in one block, and every line is listed once, in the order given."""
@@ -298,9 +297,6 @@ class TestRosterBlocks:
         split = [team for team in listed if not any(team in block for block in blocks)]
         assert split == []
 
-    @pytest.mark.xfail(
-        strict=True, reason="#992: a team carried on in another block does not repeat its heading"
-    )
     def test_a_team_too_long_for_one_block_repeats_its_heading(self):
         """Alpha Racing has two test drivers and the Reserve team forty, too many for one block.
         Each block the Reserve team carries on in opens with its heading again, and its forty
