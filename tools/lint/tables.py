@@ -92,29 +92,6 @@ _HEADING_ROW = ("Table", "Written by", "What it writes")
 
 _CODE = re.compile(r"`([^`]+)`")
 
-SUB = "results/services/submission/"
-REV = "results/services/review/"
-AMD = "results/services/round_amendment/"
-
-#: The parts whose writes are yet to move into stores, one to a table [ARC-DAT-027], and the issue that
-#: moves them. The list can only get shorter.
-STILL_SPREAD: dict[str, str] = {
-    part: "#1162" for part in ()
-}
-
-#: Today's writes from a file the design does not name, by what is written, the file and the function: how
-#: many statements, and the issue that will move each into the one place its table is written. The list can
-#: only get shorter.
-KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
-}
-
-
-def writer_name(path: str, cls: str) -> str:
-    """How a design file names a writer: its file's name, and its class where it is one."""
-    stem = path.rsplit("/", 1)[-1].removesuffix(".py")
-    return f"`{stem}.{cls}`" if cls else f"`{stem}`"
-
-
 def _section(owner: str) -> list[tuple[str, ...]] | None:
     """The rows of *owner*'s "Who writes each table", its heading row and rule aside; None where the design
     file has no such section or its table is of another form."""
@@ -125,10 +102,10 @@ def _section(owner: str) -> list[tuple[str, ...]] | None:
     return rows[2:] if heading and rows and rows[0] == _HEADING_ROW else None
 
 
-def writers_named(owner: str) -> tuple[dict[str, set[tuple[str, str]]], list[str]]:
+def writers_named(owner: str) -> tuple[dict[str, set[str]], list[str]]:
     """What *owner*'s design file says of who writes each table: each table, or own column on a core table, as
-    ``table.column``, to its writers, ``(file, class)``; and a line for each thing it says that names nothing,
-    and each table of *owner*'s and own column it leaves out.
+    ``table.column``, to the files named; and a line for each thing it says that names nothing, and each table of
+    *owner*'s and own column it leaves out.
 
     A cell names what it holds in backticks; what stands in brackets after a writer, its functions, is for the
     reader. A row whose first cell is empty goes on with the table above it."""
@@ -142,18 +119,17 @@ def writers_named(owner: str) -> tuple[dict[str, set[tuple[str, str]]], list[str
     wanted = {table for table, its_owner in TABLE_OWNER.items() if its_owner == owner} | {
         f"{table}.{column}" for table, columns in OWN_COLUMNS.get(owner, {}).items() for column in columns
     }
-    named: dict[str, set[tuple[str, str]]] = {}
+    named: dict[str, set[str]] = {}
     faults: list[str] = []
     written: list[str] = []
     for row in rows:
         written = _CODE.findall(row[0]) or written
         writers = set()
         for name in _CODE.findall(re.sub(r"\([^()]*\)", "", row[1])):
-            stem, _dot, cls = name.partition(".")
-            if len(files.get(stem, [])) == 1:
-                writers.add((files[stem][0], cls))
+            if len(files.get(name, [])) == 1:
+                writers.add(files[name][0])
             else:
-                faults.append(f"{where} names `{name}`, which is {'no' if stem not in files else 'more than one'} file of {owner}")
+                faults.append(f"{where} names `{name}`, which is {'no' if name not in files else 'more than one'} file of {owner}")
         for what in written:
             named.setdefault(what, set()).update(writers)
     faults += [f"{where} says nothing of who writes `{what}`" for what in sorted(wanted - set(named))]

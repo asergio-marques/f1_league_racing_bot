@@ -1426,8 +1426,7 @@ Save first, then post, then record what was posted in a save of its own.
   - [ARC-DAT-027] A table, and a module's own column on a core table, shall be written by one store at
     most: the one named for it in the design file of the table's owner or, for such a column, of the
     module.
-    *Held by:* the linter's `table-writers`, which lists the parts yet to move their writes into
-    stores, and today's breaches in them, and names the issue for each.
+    *Held by:* the linter's `table-writers`.
   - [ARC-DAT-009] Its owner alone shall read it. Another part asks the owner, on the connection it
     was itself handed, where it has one.
     *Held by:* the linter's `tables-read-by-their-owner`.
@@ -2708,8 +2707,7 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
   point included.
 
 - **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
-  the design files [ARC-DAT-027]; `STILL_SPREAD` lists the parts whose writes are yet to move into
-  stores, and `KNOWN_WRITES` today's breaches in them. The check of stores in memory, which are no
+  the design files [ARC-DAT-027]. The check of stores in memory, which are no
   stores of the database's, covers a container set up empty at the top of a file, in a class's body
   or on `self`, a name rebound through `global` and a function whose answers are kept, and passes
   over a lock or an event, which holds nothing. It does not see an attribute that starts as anything

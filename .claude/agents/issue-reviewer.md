@@ -109,7 +109,7 @@ Check the branch against:
   them but the issue's markers, removed; and the imports and patched paths a move of the plan's
   rewrites, binding and patching the same names. Any other test change the build needs is proposed to
   the owner rather than made.
-- **The linter's lists.** The `KNOWN_...` lists and `STILL_SPREAD` in `tools/lint/` and `ignore_imports` in
+- **The linter's lists.** The `KNOWN_...` lists in `tools/lint/` and `ignore_imports` in
   `.importlinter` lose only the lines the plan names, and gain none. Its other lists, the owners of
   tables, the stores in memory and the exceptions allowed for good, gain an entry only where the
   plan names it, an exception with its reason. A design file's "Who writes each table" names one store

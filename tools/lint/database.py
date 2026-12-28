@@ -21,7 +21,7 @@ from lint.source import (
     module_of,
     sql_text,
 )
-from lint.tables import DESIGN_FILES, KNOWN_WRITES, OWN_COLUMNS, STILL_SPREAD, TABLE_OWNER, writer_name, writers_named
+from lint.tables import DESIGN_FILES, OWN_COLUMNS, TABLE_OWNER, writers_named
 
 
 # ── Database code lives only in services and stores ─────────────────────────────────────────────
@@ -643,23 +643,13 @@ def what_was_read_by_hand_is_still_what_it_was() -> list[str]:
 
 
 @cache
-def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
-    """Every write in the package, as ``(what is written, file, function)``, to its writer, ``(file,
-    class)``, the class empty for a function outside one, and how many statements write it. A statement is
-    where its text stands: one kept in a constant is its file's, whoever runs it. What is written is the table, or, where the file
-    is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
+def _writes() -> set[tuple[str, str, str]]:
+    """Every write in the package, as ``(what is written, file, function)``. A statement is where its text
+    stands: one kept in a constant is its file's, whoever runs it. What is written is the table, or, where the
+    file is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
     an owner is passed over."""
-    classes = {
-        (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
-    }
     docstrings = docstrings_among(all_nodes())
-    found: dict[tuple[str, str, str], tuple[tuple[str, str], int]] = {}
-
-    def write(what: str, path: str, function: str) -> None:
-        name = function.split(".")[0]
-        _writer, count = found.get((what, path, function), (None, 0))
-        found[(what, path, function)] = ((path, name if (path, name) in classes else ""), count + 1)
-
+    found: set[tuple[str, str, str]] = set()
     for path, function, node in all_nodes():
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
             continue
@@ -668,13 +658,12 @@ def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
             if table not in TABLE_OWNER:
                 continue
             if TABLE_OWNER[table] == module_of(path):
-                write(table, path, function)
+                found.add((table, path, function))
             else:
                 for column in _columns_set(node.value[match.end():]) or ():
-                    write(f"{table}.{column}", path, function)
+                    found.add((f"{table}.{column}", path, function))
     for (path, function), (_count, tables) in TABLES_READ_BY_HAND.items():
-        for table in tables:
-            write(table, path, function)
+        found.update((table, path, function) for table in tables)
     return found
 
 
@@ -682,52 +671,32 @@ def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
 def each_table_is_written_by_the_store_its_design_file_names() -> list[str]:
     """A table is written by one store at most, which the owner's design file names for it under "Who writes
     each table"; a module's own column on a core table is named so in that module's file. A write from
-    anywhere else is a breach, and so are a store named that no longer writes the table and a table the
-    section leaves out.
-
-    A part in `STILL_SPREAD` has yet to move its writes into stores: its design file may name several files
-    for a table, each with its class where the writer is one, and `KNOWN_WRITES` holds today's writes from a
-    file it does not name. Each line of either is under the issue that will move it."""
+    anywhere else is a breach, and so are a file named that is no store, several named for one table, a store
+    named that no longer writes the table, and a table the section leaves out."""
     named, found = {}, []
     for owner in DESIGN_FILES:
-        writers, faults = writers_named(owner)
-        named[owner] = writers
+        named[owner], faults = writers_named(owner)
         found += faults
-        several = [
-            f"docs/design/{DESIGN_FILES[owner]} names {' and '.join(writer_name(*each) for each in sorted(files))} "
+        found += [
+            f"docs/design/{DESIGN_FILES[owner]} names {' and '.join(f'`{path}`' for path in sorted(files))} "
             f"for `{what}`; one store alone may write it"
-            for what, files in sorted(writers.items())
-            if len(files) > 1 or any(cls or kind_of(path) != "stores" for path, cls in files)
+            for what, files in sorted(named[owner].items())
+            if len(files) > 1 or any(kind_of(path) != "stores" for path in files)
         ]
-        if owner not in STILL_SPREAD:
-            found += several
-        elif not several:
-            found.append(f"STILL_SPREAD names {owner}, whose tables are each written by one store ({STILL_SPREAD[owner]}); delete its line")
-    writing: set[tuple[str, str, str]] = set()
-    for (what, path, function), ((_path, cls), count) in sorted(_writes().items()):
-        if (what, path, function) in KNOWN_WRITES:
-            listed, issue = KNOWN_WRITES[(what, path, function)]
-            if count != listed:
-                found.append(f"KNOWN_WRITES: {path} :: {function} writes `{what}` {count} times, {listed} listed ({issue})")
-            continue
-        writing.add((what, path, cls))
+    for what, path, function in sorted(_writes()):
         owner = module_of(path)
-        if (path, cls) not in named.get(owner, {}).get(what, ()):
+        if path not in named.get(owner, {}).get(what, ()):
             found.append(
                 f"{path} :: {function} writes `{what}`; docs/design/{DESIGN_FILES.get(owner, '?')} does not name "
-                f"{writer_name(path, cls)} for it"
+                f"`{path}` for it"
             )
-    for owner, writers in named.items():
-        found += [
-            f"docs/design/{DESIGN_FILES[owner]} names {writer_name(path, cls)} for `{what}`, which it does not write"
-            for what, files in sorted(writers.items())
-            for path, cls in sorted(files)
-            if (what, path, cls) not in writing
-        ]
+    writing = {(what, path) for what, path, _function in _writes()}
     return found + [
-        f"KNOWN_WRITES: {path} :: {function} no longer writes `{what}` ({issue}); delete its line"
-        for (what, path, function), (_count, issue) in sorted(KNOWN_WRITES.items())
-        if (what, path, function) not in _writes()
+        f"docs/design/{DESIGN_FILES[owner]} names `{path}` for `{what}`, which it does not write"
+        for owner, writers in named.items()
+        for what, files in sorted(writers.items())
+        for path in sorted(files)
+        if (what, path) not in writing
     ]
 
 
