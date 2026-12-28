@@ -44,7 +44,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
-from leaguebot.core.stores import season_store, seat_store
+from leaguebot.core.stores import driver_store, season_store, seat_store
 from leaguebot.core.services.seasons.season_service import commit_placements_on
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -791,10 +791,8 @@ async def delete_driver_profiles(
     await seat_store.empty_drivers_seats(db, ids)
     await seat_store.delete_drivers_placements(db, ids)
     if not keep_history:
-        await db.execute(
-            f"DELETE FROM driver_history_entries WHERE driver_profile_id IN ({placeholders})", ids
-        )
-    await db.execute(f"DELETE FROM driver_profiles WHERE id IN ({placeholders})", ids)
+        await driver_store.delete_history(db, ids)
+    await driver_store.delete_drivers(db, ids)
     return accounts
 
 

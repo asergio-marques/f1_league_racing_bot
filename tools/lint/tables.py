@@ -100,14 +100,13 @@ PTS = "results/services/points/"
 #: The parts whose writes are yet to move into stores, one to a table [ARC-DAT-027], and the issue that
 #: moves them. The list can only get shorter.
 STILL_SPREAD: dict[str, str] = {
-    part: "#1162" for part in ("core", "results")
+    part: "#1162" for part in ("results",)
 }
 
 #: Today's writes from a file the design does not name, by what is written, the file and the function: how
 #: many statements, and the issue that will move each into the one place its table is written. The list can
 #: only get shorter.
 KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("driver_profiles", "core/services/test_mode/test_mode_former_driver_change.py", "_save"): (1, "#1162"),
     ("round_submission_channels", f"{SUB}result_submission_service.py", "close_submissions_on"): (1, "#1162"),
     ("round_submission_channels", f"{SUB}result_submission_service.py", "replace_round_results_on"): (1, "#1162"),
     ("round_submission_channels", f"{SUB}resubmission_changes.py", "resubmission_start_change.mark"): (1, "#1162"),

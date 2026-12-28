@@ -97,7 +97,7 @@ division with nobody seated.
 
 ### Who writes each table
 
-The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+The store that holds every write to each table [ARC-DAT-027]; the linter reads this table and holds the
 code to it.
 
 | Table | Written by | What it writes |
@@ -112,16 +112,11 @@ code to it.
 | `team_role_configs` | `team_store` | a team's role set, re-keyed to its new name and removed; every row deleted by a pack |
 | `team_instances` | `team_store` | a division's copy of each team, deleted with the division or season |
 | `team_seats` | `seat_store` | the seats of a division's copy of a team, and a Reserve seat opened; who holds a seat; a merged driver's seats handed to the one kept, and a deleted driver's emptied; the seat of a placement discarded; deleted with the division or season |
-| `driver_profiles` | `driver_service`, `driver_service.DriverService` | a driver created, their state, nationality, former-driver flag and current account, and two drivers merged |
-| | `test_roster_service` | a driver of test mode's created |
-| | `season_lifecycle_service` (`delete_driver_profiles`) | a driver deleted, as a season ends or from test mode's roster |
-| `driver_accounts` | `driver_service` (`_merge`) | a merged driver's accounts handed to the one kept; every other row is the triggers' |
-| `driver_history_entries` | `season_end_service` | an entry for each division a driver took part in, as a season ends |
-| | `driver_service` (`_merge`) | a merged driver's entries handed to the one kept |
-| | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's entries |
-| | `test_roster_service` | the entries of a test driver added again, handed back to them |
+| `driver_profiles` | `driver_store` | a driver created, test mode's among them; their state, nationality, former-driver flag and current account; two drivers merged; a driver deleted, as a season ends or from test mode's roster |
+| `driver_accounts` | `driver_store` | a merged driver's accounts handed to the one kept; every other row is the triggers' |
+| `driver_history_entries` | `driver_store` | an entry for each division a driver took part in, as a season ends; a merged driver's entries handed to the one kept, a deleted driver's deleted, and those of a test driver added again handed back to them |
 | `driver_season_assignments` | `seat_store` | a placement made, moved, committed and taken away; those not committed discarded; a merged driver's placements handed to the one kept, and a deleted driver's taken away; deleted with the division or season |
-| `driver_division_memberships` | `driver_service` (`_merge`) | a merged driver's memberships handed to the one kept; every other row is the triggers' |
+| `driver_division_memberships` | `driver_store` | a merged driver's memberships handed to the one kept; every other row is the triggers' |
 | `season_review_prompts` | `season_store` | a review's question recorded as it is posted, and dropped as it is taken down; deleted with the season; every row deleted by a pack |
 | `round_lineups` | `seat_store` | a round's lineup recorded, a driver marked as kept in it, and one restored to it; a merged driver's rows handed to the one kept |
 
