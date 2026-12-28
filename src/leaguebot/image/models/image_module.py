@@ -93,8 +93,8 @@ class RenderNotice:
     """A non-fatal degradation a render survived [IMG-PST-007, IMG-PST-019]."""
 
     image_type: str
-    #: FONT_SUBSTITUTED | WRAP_TRUNCATED | INLINE_SIZE_TRUNCATED
-    #: | ASSET_FALLBACK_USED | OPTIONAL_FIELD_EMPTIED
+    #: One of the `NOTICE_...` constants of `image_constants`, whose `KIND_WORDS` holds every
+    #: kind with the words a league reads for it.
     notice_kind: str
     detail: str
     field_id: str | None = None
