@@ -96,8 +96,8 @@ def channel_replacement_request(
 def session_prompt(session_type: SessionType, *, is_sprint: bool) -> str:
     """The prompt asking for *session_type*'s results, with its format hint.
 
-    A race's hint says the optional first or last line designates the fastest-lap holder where
-    two drivers share the lap time, in every dialogue alike.
+    A race's hint says that where drivers share the fastest lap an `FL:` line, the first or the
+    last, says whose it is, in every dialogue alike.
     """
     label = results_formatter.format_session_label(session_type, is_sprint=is_sprint)
     if session_type.is_qualifying:
@@ -110,8 +110,8 @@ def session_prompt(session_type: SessionType, *, is_sprint: bool) -> str:
         hint = (
             "Format: `Position, @Driver, Team, TotalTime, FastestLap, TimePenalties`\n"
             "Team: its shorthand.\n"
-            "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
-            "(use when two drivers share the same lap time)."
+            "Where drivers share the fastest lap, add `FL: @Driver` as the first or last line, "
+            "saying whose it is."
         )
     return f"📋 Submit **{label}** results (one driver per line), or type `CANCELLED`.\n{hint}"
 

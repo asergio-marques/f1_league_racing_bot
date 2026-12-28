@@ -259,8 +259,25 @@ def test_the_block_names_the_holder_and_their_lap(rows, session_type, extra, hol
     ]
 
 
-def test_there_is_no_block_where_no_lap_was_set():
-    drawing = _resolve([_race(1, 10, fastest_lap=None)], session_type=SessionType.FEATURE_RACE)
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param([_race(1, 10, fastest_lap=None)], id="no-lap-set"),
+        pytest.param(
+            [
+                _race(1, 10, fastest_lap="1:22.000"),
+                _race(2, 11, fastest_lap="1:22.000"),
+                _race(3, 12, fastest_lap="1:21.000", outcome=OutcomeModifier.DSQ),
+            ],
+            id="holder-disqualified-next-fastest-shared",
+        ),
+    ],
+)
+def test_there_is_no_block_where_nobody_holds_the_fastest_lap(rows):
+    """Nobody set a lap, or the driver with the fastest was disqualified and the two still in the
+    running share the next fastest. The race picture has no fastest-lap block and no row marked
+    as holding the lap [IMG-RES-034, RES-OUT-006]."""
+    drawing = _resolve(rows, session_type=SessionType.FEATURE_RACE)
     assert drawing.fastest_lap is None
     assert not any(entry.holds_fastest_lap for entry in drawing.entries)
 

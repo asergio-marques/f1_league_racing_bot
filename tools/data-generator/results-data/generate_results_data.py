@@ -807,6 +807,9 @@ def generate_race(attending, rng):
     lapped drivers, then DNF, DNS and DSQ - and lap counts only ever grow down the
     order. A retirement may still carry the lap it set before it stopped; a driver who
     never started or was disqualified carries nothing.
+
+    No two drivers are given the same lap: the bot refuses a shared fastest lap that no
+    ``FL:`` line settles, and none is written.
     """
     driver_ids = list(attending)
     rng.shuffle(driver_ids)
@@ -824,9 +827,10 @@ def generate_race(attending, rng):
 
     totals = cumulative_times(len(lead_lap), RACE_LEADER_MS, RACE_STEP_MS, rng)
     session_lap = rng.randint(*RACE_LAP_MS)
+    spreads = iter(rng.sample(range(RACE_LAP_SPREAD_MS + 1), len(driver_ids)))
 
     def lap_time():
-        return format_time(session_lap + rng.randint(0, RACE_LAP_SPREAD_MS))
+        return format_time(session_lap + next(spreads))
 
     def penalty():
         return format_penalty(rng.choices(PENALTY_SECONDS, weights=PENALTY_WEIGHTS, k=1)[0])

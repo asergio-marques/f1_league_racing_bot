@@ -479,6 +479,10 @@ def turn_steps(
             lines, fl_override, current_of
         )
         fl_mistake = None if fl_fault is None else f"FL override <@{fl_override}> {fl_fault}"
+        if not expected.is_qualifying and fl_override is None and fl_refusal is None:
+            shared = paste_reading.shared_fastest_lap_fault(lines, current_of)
+            if shared is not None:
+                errors.append(shared)
         if errors:
             if fl_mistake is not None:
                 errors.append(fl_mistake)

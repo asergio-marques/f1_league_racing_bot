@@ -273,13 +273,14 @@ See [Test mode](test-mode.md) for the whole picture.
 - **No more than two drivers per team**, counting a reserve standing in for it.
 - **Every time written exactly**: a dot and exactly three digits after it (`1:23.456`, `58.123`, `1:02:03.456`), with seconds and minutes after a colon under sixty. `1:75.000` is refused as the typo it is.
 - **On a DNF, DNS or DSQ row, a Fastest Lap that is `N/A` or a time written that way** — anything else is refused, naming the row and the cell.
-- **Positions running 1, 2, 3… with no gaps**, and the order of outcomes respected: classified runners first, then lapped ones, then DNF, then DNS, then DSQ.
+- **Lines running from 1st to last**, positions 1, 2, 3… with no gaps — a paste whose lines are out of order is refused, naming the first line out of place — and the order of outcomes respected: classified runners first, then lapped ones, then DNF, then DNS, then DSQ.
+- **In a race, no total time faster than the winner's.** A gap typed without its `+` is the usual cause: `5.321` reads as a race finished in five seconds, and is refused.
 - **A driver under the team they were seated in when the round started.** Reserves are the exception, and a wide one: a driver who was a reserve then may be submitted under any real team. But not a *different* one in different sessions of the same round — a driver's team must agree across every session of a round, and a submission disagreeing with one already recorded is rejected, naming the driver, the team the earlier session recorded and that session as the round names it (*Race*, or *Feature Race* on a sprint round).
 - **On a qualifying session, a tyre the game actually offers** — `Soft`, `Medium`, `Hard`, `Intermediate` or `Wet`, and nothing else. Write them however suits you: case, spacing and punctuation are ignored, and each answers to its plural and its single letter, so `softs`, `S`, `Inter` and `ExWets` are all understood. Whichever you type, the bot records the proper name and draws the right tyre on the graphic. Leave the column blank, or put `N/A`, where you did not note one — that is not an error.
 
 **Your paste is marked ⏳ at once and answered when its turn comes.** The bot saves it, or refuses it, and asks for the next session on the submission's own lane of the queue, so it holds up no other round, and a stop in the league's queue does not stop a paste. Only one message at a time: if you type again while an earlier one still waits, the new one is deleted at once and a note says the earlier one is still waiting and this one was not taken. A timed wait runs from when the bot showed the prompt, so a paste typed in time counts though its turn comes later. Every button press in the channel is acknowledged to you privately as under way, and the acknowledgement updated with what became of it. If a post Discord refuses stops the submission, the stop notice in the log channel names the channel, and pings the league admins unless another conversation's stop notice already stands; the channel holds still, with your ⏳ messages waiting, until a league admin presses **Retry** or **Discard** (see [When a job stops the queue](configuring-the-core-bot.md#when-a-job-stops-the-queue)). A refused paste, and a paste turned away, are recorded in the log channel with the others, the one turned away without its text.
 
-**A rejected block is answered with every mistake that can be judged, and asked for again.** A row that cannot be read hides no other mistake: every row that can be read is still checked for repeated drivers, seats, teams, the team recorded in another session and more than two drivers in a team, a driver listed twice counting once towards that, and the `FL:` line's driver is listed last among them. A missing position waits until every row can be read, and a wrong order until the positions are sound too, so those two can still turn up on a later try. A list too long for one message arrives over several. Nothing is lost, you correct the message and paste it again, and a submission's or resubmission's paste, accepted or refused, goes to the log channel up to its first 500 characters with the season, division, round and session named — which is what you go back to when somebody disputes what was submitted. The text of a paste sent to an amendment, or turned away because an earlier one waits, is not logged, though its refusal is.
+**A rejected block is answered with every mistake that can be judged, and asked for again.** A row that cannot be read hides no other mistake: every row that can be read is still checked for repeated drivers, seats, teams, the team recorded in another session and more than two drivers in a team, a driver listed twice counting once towards that, and the `FL:` line's driver is listed last among them. A missing position waits until every row can be read, and a wrong order, of the lines or of the outcomes, until the positions are sound too, so those can still turn up on a later try. So can a shared fastest lap, which is mentioned only once every row can be read, and is listed last. A list too long for one message arrives over several. Nothing is lost, you correct the message and paste it again, and a submission's or resubmission's paste, accepted or refused, goes to the log channel up to its first 500 characters with the season, division, round and session named — which is what you go back to when somebody disputes what was submitted. The text of a paste sent to an amendment, or turned away because an earlier one waits, is not logged, though its refusal is.
 
 **Cancelling a whole round is a different thing, done with `/round cancel`.** The results channel then gets a silent note that no results are coming for it, and the standings channel a silent note that the standings do not change for it — they sit in the channels and ping nobody — and no submission channel opens. They are posted at the round's own time, in place of the submission channel's opening, or at once where that time has passed. `/division cancel` and `/season cancel` post the results note for everything still to come, at once. The note is posted only while this module is on. **Each of the three also posts the division's latest standings again**, after the results note where that is posted at once (a round called off ahead of its time has its notes wait, and the repost does not), as pictures with every cancelled round veiled or as text where pictures are off, the old messages deleted once they stand; a division with no round raced yet has its opening classification posted again instead, listing the drivers seated now, and one whose latest raced round's standings were not posted is left alone. One a league admin discards is named in your reply, with `/results standings sync` to run while the season is being raced, or re-running the round's amendment while it is pending completion; for a season's cancellation, and for an opening classification at any time, the earlier post stands and no command posts it again. A round whose start has passed can still be cancelled until its results are entered, and while its submission channel is open only so long as nothing has been accepted in it. `/round cancel`, `/division cancel` and `/season cancel` all refuse once a session's results, or `CANCELLED`, have been accepted, naming the round, so finish the submission if you mean to keep them. Cancelled with nothing accepted, the channel is deleted, and anything typed into it meanwhile is refused.
 
@@ -301,7 +302,7 @@ See [Test mode](test-mode.md) for the whole picture.
 
 One line per driver, six fields to a line, separated by commas. The layout is the same for a first submission, a resubmission and an amendment.
 
-**Every time has a dot and exactly three digits after it,** a penalty or a gap included: `5.000`, not `5.0`. **The drivers go in order:** those who finished, in a race those a lap or more down after the ones on the lead lap, then every `DNF`, then every `DNS`, then every `DSQ`.
+**Every time has a dot and exactly three digits after it,** a penalty or a gap included: `5.000`, not `5.0`. **The drivers go in order, from 1st to last:** those who finished, in a race those a lap or more down after the ones on the lead lap, then every `DNF`, then every `DNS`, then every `DSQ`.
 
 ### A race
 
@@ -325,7 +326,7 @@ position, driver, team, total time, fastest lap, time penalties
 4, @Driver4, ECH, DNF,         1:26.004, N/A
 ```
 
-Among lapped drivers, nobody may stand above a driver who is fewer laps down.
+Among lapped drivers, nobody may stand above a driver who is fewer laps down. Keep the `+` of a gap: a time without one is a total time, and one faster than the winner's is refused.
 
 ### A qualifying session
 
@@ -349,7 +350,7 @@ position, driver, team, tyre, best lap, gap
 
 ### The `FL:` line
 
-Where two drivers share the fastest lap of a race, add one line saying whose it is, either first or last in the paste:
+Where two or more drivers share the fastest lap of a race, add one line saying whose it is, either first or last in the paste:
 
 ```
 FL: @Driver
@@ -358,6 +359,8 @@ FL: @Driver
 ```
 
 It says who holds the fastest lap, whatever the times say. The driver must be in the results with a fastest lap written. Give one such line, not one at each end, and none for a qualifying session: a paste that breaks any of these is refused.
+
+**A race paste in which drivers share the fastest lap, with no `FL:` line, is refused,** naming every driver who shares it, a disqualified one included. The bot never picks one of them. In an amendment this refusal ends the amendment, as any does. A tie on a slower lap needs no line.
 
 ---
 
@@ -433,9 +436,9 @@ The corrections, the recalculated points, every later standing, the round's fina
 
 **Points come from the table you attached, by finishing position.** A driver who did not start, or was disqualified, scores nothing. A driver who retired scores no position points but can still take the fastest-lap bonus, which is deliberate.
 
-**The fastest-lap bonus goes to the lowest lap time in the block you submitted**, provided that driver finished inside the position limit. Where two drivers share the identical time, put `FL: @Driver` (a driver who has a recorded fastest lap; one with `N/A` is refused) on its own line above or below the classification to say who gets it (race pastes only; one such line, not one at each end; a qualifying paste carrying one is refused) — see [the `FL:` line](#the-fl-line). Without it, the tie falls to whichever of them comes first in what you pasted. Disqualifying the holder forfeits the bonus and gives it to nobody.
+**The fastest-lap bonus goes to the lowest lap time in the block you submitted**, provided that driver finished inside the position limit. Where two or more drivers share that time, put `FL: @Driver` (a driver who has a recorded fastest lap; one with `N/A` is refused) on its own line above or below the classification to say who gets it (race pastes only; one such line, not one at each end; a qualifying paste carrying one is refused) — see [the `FL:` line](#the-fl-line). Where they share it and the line is missing, the paste is refused. Disqualifying the holder forfeits the bonus and gives it to nobody.
 
-**The posted table and picture name who set the fastest lap, whether or not it scored.** A driver outside the points, a retirement, or the holder in a sprint that awards no bonus is still shown in the fastest-lap colour; only the points column says whether the bonus was earned. A driver who was disqualified or did not start is passed over, and the next fastest lap is named in their place, with no bonus passed on.
+**The posted table and picture name who set the fastest lap, whether or not it scored.** A driver outside the points, a retirement, or the holder in a sprint that awards no bonus is still shown in the fastest-lap colour; only the points column says whether the bonus was earned. A driver who was disqualified or did not start is passed over, and the next fastest lap is named in their place, with no bonus passed on. Where drivers still in the running share that next lap, nobody is named: the table has no *Fastest lap* line, and the picture no fastest-lap block and no row in the fastest-lap colour.
 
 **Both tables rank on points first**, then on a countback: most wins, then most seconds, then most thirds, and so on. If two are still level, the one who reached the higher position **first** wins the tie, and after that a driver who has raced at all ranks above one who has not.
 

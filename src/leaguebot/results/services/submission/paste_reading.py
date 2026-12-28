@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
-from leaguebot.results.utils.fastest_lap import has_recorded_lap
+from leaguebot.results.utils.fastest_lap import fastest_lap_sharers, has_recorded_lap
 from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.core.services.drivers.team_service import TeamService, resolve_team_reference
 from leaguebot.utils.messages import USER_MENTION
@@ -209,12 +209,14 @@ def _validate_qualifying_row_wizard(line: str) -> ParsedQualifyingRow | str:
     )
 
 
-def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
+def _validate_race_row_wizard(line: str) -> ParsedRaceRow | str:
     """Parse and validate a single race-result line for the main submission wizard (6 fields).
 
     Fields: Position, Driver mention, Team (its shorthand), Total Time, Fastest Lap,
     Ingame Penalties
     Postrace and appeal penalty fields default to N/A; outcome is derived from Total Time.
+    The winner, whose Total Time must be an absolute time, is the driver in position 1, wherever
+    their line stands in the paste [RES-PAS-043].
     """
     parts = [p.strip() for p in line.strip().split(",")]
     if len(parts) != 6:
@@ -237,7 +239,7 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
     team_role_id = parse_role_mention(team_str)
 
     total_upper = total_time.upper()
-    if is_first:
+    if position == 1:
         if parse_time(total_time) is None:
             return (
                 f"1st-place Total Time must be an absolute time (e.g. 1:23:45.678), "
@@ -357,10 +359,7 @@ def fl_override_fault(
     theirs. A driver listed twice has a recorded lap where either row does. A paste with no result
     lines earns neither: it is refused for that alone.
     """
-    read = [
-        _validate_race_row_wizard(line, is_first=(i == 1))
-        for i, line in enumerate((ln for ln in lines if ln.strip()), start=1)
-    ]
+    read = [_validate_race_row_wizard(line) for line in lines if line.strip()]
     if not read:
         return None
     theirs = [
@@ -373,6 +372,32 @@ def fl_override_fault(
     if not any(has_recorded_lap(row.fastest_lap) for row in theirs):
         return FL_NO_RECORDED_LAP
     return None
+
+
+def shared_fastest_lap_fault(lines: list[str], current_of: Mapping[int, int]) -> str | None:
+    """The mistake of a race paste with no `FL:` line whose fastest lap drivers share, or None.
+
+    Only the `FL:` line says whose such a lap is, so the paste is refused without one
+    [RES-PAS-052, RES-PAS-054]; a caller asks this only where no line was given or refused.
+    *lines* are the paste's, read as `fl_override_fault` reads them, each driver moved onto their
+    current account by *current_of*. Every row is compared, whatever its outcome, as scoring
+    compares it. Nothing is said until every line can be read, an unread one perhaps holding a
+    faster lap [RES-PAS-070].
+    """
+    read = [_validate_race_row_wizard(line) for line in lines if line.strip()]
+    rows = [row for row in read if isinstance(row, ParsedRaceRow)]
+    if len(rows) != len(read):
+        return None
+    sharers = fastest_lap_sharers(
+        (current_of.get(row.driver_user_id, row.driver_user_id), row.fastest_lap) for row in rows
+    )
+    if len(sharers) < 2:
+        return None
+    *others, last = [f"<@{driver}>" for driver in sharers]
+    return (
+        f"{', '.join(others)} and {last} share the fastest lap, {next(iter(sharers.values()))}. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.'
+    )
 
 
 _Row = TypeVar("_Row", ParsedQualifyingRow, ParsedRaceRow)
@@ -424,10 +449,11 @@ def validate_submission_block(
     mistake of one kind, ends no check, and every row that can be read is held to the rest. Two
     checks wait, since they would otherwise report mistakes that are not there. A missing
     position is looked for only once every row can be read, an unread row's position being
-    unknown. The finishing or qualifying order is judged only once every row can be read and the
-    positions are sound, the order being read from them.
+    unknown. The order, of the lines and of the outcomes, is judged only once every row can be
+    read and the positions are sound, being read from them.
 
-    Checks: field formats; sequential positions from 1; drivers in the round's lineup; valid
+    Checks: field formats; sequential positions from 1; lines in the order of their positions,
+    from 1st to last; no total time faster than the winner's; drivers in the round's lineup; valid
     team roles; each driver entered under the team they held (reserves may sub for any team);
     max 2 drivers per team per session, a driver listed twice counting once; and, where
     *other_active_assignments* is given, that no driver disagrees with another ACTIVE session of
@@ -475,7 +501,7 @@ def validate_submission_block(
             else:
                 qualifying_rows.append(qualifying)
         else:
-            race = _validate_race_row_wizard(line, is_first=(i == 1))
+            race = _validate_race_row_wizard(line)
             if isinstance(race, str):
                 errors.append(f"Row {i}: {race}")
             else:
@@ -500,6 +526,16 @@ def validate_submission_block(
                     "All positions must be sequential starting from 1."
                 )
                 positions_sound = False
+                break
+
+    # The lines must run from 1st to last; the first one out of place is named [RES-PAS-003]
+    if positions_sound:
+        for i, row in enumerate(parsed_rows, start=1):
+            if row.position != i:
+                errors.append(
+                    f"Line {i}: position {row.position} is out of place. "
+                    "The lines must run in order of position, from 1st to last."
+                )
                 break
 
     # Each driver must appear exactly once
@@ -596,6 +632,21 @@ def validate_submission_block(
             errors.append(
                 f"Team {_team(team)} has {len(drivers)} drivers submitted — maximum is 2."
             )
+
+    # No total time may be faster than the winner's [RES-PAS-044]. It waits for nothing but the
+    # winner's own line: where none can be read, or two claim 1st, there is no time to compare with.
+    winners = [row for row in race_rows if row.position == 1]
+    winner_ms = parse_time(winners[0].total_time) if len(winners) == 1 else None
+    if winner_ms is not None:
+        for row in race_rows:
+            total_ms = parse_time(row.total_time)
+            if total_ms is not None and total_ms < winner_ms:
+                errors.append(
+                    f"Row {row.position}: driver <@{row.driver_user_id}> has a Total Time of "
+                    f"`{row.total_time}`, faster than the winner's `{winners[0].total_time}`. "
+                    # A fixed example: a full time mistyped is no gap, and echoed as one would be taken.
+                    "A gap to the winner is written with a `+`, as in `+5.321`."
+                )
 
     # Race ordering: positions must respect time-type hierarchy.
     # Lead-lap times (abs/delta) → lapped drivers (lap gap) → non-finishers (DNS/DNF/DSQ).

@@ -79,6 +79,16 @@ def test_a_session_nobody_set_a_lap_in_has_no_holder():
     assert result is None
 
 
+def test_a_lowest_lap_two_drivers_share_has_no_holder():
+    """A and B share the lowest lap, C is slower. The bot never picks one of them itself: whose
+    the lap is, an `FL:` line says [RES-PAS-052], so the comparison gives nobody."""
+    result = _detect(
+        [_row(DRIVER_A, "1:22.100"), _row(DRIVER_B, "1:22.100"), _row(DRIVER_C, "1:23.456")]
+    )
+
+    assert result is None
+
+
 def test_an_empty_session_has_no_holder():
     assert _detect([]) is None
 

@@ -142,14 +142,14 @@ def test_a_row_recording_no_compound_is_accepted_and_stores_none(parse, written)
 
 def test_validate_race_row_accepts_delta_format():
     line = "2, <@200>, T300, +1:23.456, 1:23.456, N/A"
-    result = _validate_race_row_wizard(line, is_first=False)
+    result = _validate_race_row_wizard(line)
     assert isinstance(result, ParsedRaceRow)
     assert result.position == 2
 
 
 def test_validate_race_row_first_place_success():
     line = "1, <@100>, T200, 1:23:45.678, 1:23.456, N/A"
-    result = _validate_race_row_wizard(line, is_first=True)
+    result = _validate_race_row_wizard(line)
     assert isinstance(result, ParsedRaceRow)
     assert result.position == 1
 
@@ -419,12 +419,16 @@ _OUT_OF_ORDER = [
 ]
 
 
+@pytest.mark.parametrize(
+    "positions", [(1, 3, 4), (1, 4, 3)], ids=["lines-in-order", "lines-out-of-order"]
+)
 @pytest.mark.parametrize("session_type, rows, _order", _OUT_OF_ORDER)
-def test_a_missing_position_holds_back_only_the_order(session_type, rows, _order):
-    """A race, or a qualifying, has positions 1, 3 and 4: 3 is from outside the division, and
-    retired ahead of a driver who finished. The missing position and the driver from outside are
-    both given. The wrong order is not."""
-    lines = [row.format(position) for row, position in zip(rows, (1, 3, 4))]
+def test_a_missing_position_holds_back_only_the_order(session_type, rows, _order, positions):
+    """A race, or a qualifying, has positions 1, 3 and 4, its lines in that order or with the last
+    two exchanged. The second line is from outside the division, and retired ahead of a driver who
+    finished in the first case. The missing position and the driver from outside are both given.
+    Neither the wrong order of outcomes nor that of the lines is."""
+    lines = [row.format(position) for row, position in zip(rows, positions)]
 
     assert _are_exactly(
         _mistakes(lines, session_type), "expected position 2, got 3", "driver <@999> held no",
@@ -439,6 +443,81 @@ def test_a_wrong_order_is_given_beside_a_seat_mistake(session_type, rows, order)
     lines = [row.format(position) for row, position in zip(rows, (1, 2, 3))]
 
     assert _are_exactly(_mistakes(lines, session_type), "driver <@999> held no", order)
+
+
+#: A session's three lines, sound whatever order they are pasted in, by position.
+_SOUND_RACE = {
+    1: "1, <@100>, T500, 1:30:00.000, 1:25.000, N/A",
+    2: "2, <@200>, T600, 1:30:05.000, 1:26.000, N/A",
+    3: "3, <@300>, T700, +7.000, 1:27.000, N/A",
+}
+_SOUND_QUALIFYING = {
+    1: "1, <@100>, T500, Soft, 1:20.000, N/A",
+    2: "2, <@200>, T600, Soft, 1:20.500, +0.500",
+    3: "3, <@300>, T700, Soft, 1:21.000, +1.000",
+}
+
+
+@pytest.mark.parametrize("session_type, rows, pasted, refusal", [
+    pytest.param(
+        SessionType.FEATURE_RACE, _SOUND_RACE, (2, 1, 3), "Line 1: position 2 is out of place",
+        id="race-second-place-first",
+    ),
+    pytest.param(
+        SessionType.FEATURE_RACE, _SOUND_RACE, (1, 3, 2), "Line 2: position 3 is out of place",
+        id="race-last-two-exchanged",
+    ),
+    pytest.param(
+        SessionType.FEATURE_QUALIFYING, _SOUND_QUALIFYING, (2, 1, 3),
+        "Line 1: position 2 is out of place", id="qualifying-second-place-first",
+    ),
+])
+def test_lines_out_of_order_are_refused_naming_the_first(session_type, rows, pasted, refusal):
+    """Three sound lines are pasted out of the order of their positions. The one mistake given is
+    the first line out of place, by its place in the paste and its position [RES-PAS-003]. A race
+    pasted second place first is not told that second place needs an absolute time, though it
+    stands on the first line (#1027)."""
+    assert _are_exactly(_mistakes([rows[p] for p in pasted], session_type), refusal)
+
+
+def test_the_winner_s_time_is_asked_of_position_1_wherever_it_is_pasted():
+    """Second place is pasted first, with an absolute time, and the winner next, as a gap. The
+    absolute time is asked of the winner's line, and the paste is refused for it [RES-PAS-043]:
+    it was once saved, the winner slower than second (#1027)."""
+    lines = [_SOUND_RACE[2], "1, <@100>, T500, +5.000, 1:25.000, N/A"]
+
+    assert _are_exactly(_mistakes(lines), "Row 2: 1st-place Total Time must be an absolute time")
+
+
+def _second_place_on(total_time: str) -> list[str]:
+    """`_SOUND_RACE`, won in 1:30:00.000, with *total_time* given to second place."""
+    return [_SOUND_RACE[1], f"2, <@200>, T600, {total_time}, 1:26.000, N/A", _SOUND_RACE[3]]
+
+
+@pytest.mark.parametrize("total_time", ["5.321", "1:29:59.999"], ids=["gap-without-plus", "by-1ms"])
+def test_a_total_time_faster_than_the_winner_s_is_refused(total_time):
+    """Second place has a gap typed without its "+", which reads as a total time of five seconds,
+    or a full time one millisecond under the winner's. It is the one mistake given, quoting both
+    times, and says how a gap is written [RES-PAS-024, RES-PAS-044] (#1027)."""
+    found = _mistakes(_second_place_on(total_time))
+
+    assert _are_exactly(found, "Row 2: driver <@200> has a Total Time of")
+    assert f"`{total_time}`, faster than the winner's `1:30:00.000`" in found[0]
+    assert "as in `+5.321`" in found[0]
+
+
+@pytest.mark.parametrize("total_time", ["1:30:00.000", "1:30:00.001"], ids=["equal", "slower"])
+def test_a_total_time_no_faster_than_the_winner_s_is_accepted(total_time):
+    """Second place has the winner's own time, or one a millisecond slower: neither is faster."""
+    assert _mistakes(_second_place_on(total_time)) == []
+
+
+def test_a_time_faster_than_the_winner_s_is_given_beside_an_unreadable_line():
+    """Third place's line is short of a field and second place's gap has no "+". Both mistakes are
+    given, the winner's line being read [RES-PAS-059]."""
+    lines = [*_second_place_on("5.321")[:2], "3, <@300>, T700, +7.000, 1:27.000"]
+
+    assert _are_exactly(_mistakes(lines), "Row 3: Expected 6", "faster than the winner's")
 
 
 # ---------------------------------------------------------------------------
@@ -456,7 +535,7 @@ def test_validate_qualifying_row_accepts_sub10s_gap():
 def test_validate_race_row_accepts_sub10s_gap():
     """+0.202 delta must be accepted for race Total Time."""
     line = "2, <@200>, T300, +0.202, 1:14.532, 0.000"
-    result = _validate_race_row_wizard(line, is_first=False)
+    result = _validate_race_row_wizard(line)
     assert isinstance(result, ParsedRaceRow)
 
 
@@ -468,7 +547,7 @@ def test_validate_race_row_accepts_sub10s_gap():
 def test_validate_race_row_normal_fl_validated():
     """Beside a normal Total Time, a Fastest Lap that is no time is refused, naming the field."""
     line = "2, <@200>, T300, +5.321, BADLAP, 0.000"
-    result = _validate_race_row_wizard(line, is_first=False)
+    result = _validate_race_row_wizard(line)
     assert isinstance(result, str)
     assert "Fastest Lap" in result
 
@@ -750,6 +829,101 @@ def test_extract_fl_override_empty_list():
 
 
 # ---------------------------------------------------------------------------
+# shared_fastest_lap_fault
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "lines, drivers",
+    [
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:21.000, N/A",
+            ],
+            "<@100> and <@200>",
+            id="two drivers",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:20.000, N/A",
+            ],
+            "<@100>, <@200> and <@300>",
+            id="three drivers",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:21.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, DSQ, 1:20.000, N/A",
+            ],
+            "<@200> and <@300>",
+            id="one of them disqualified",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:21.000, N/A",
+                "3, <@300>, T700, +10.000, 1:21.000, N/A",
+            ],
+            None,
+            id="shared below the fastest lap",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@100>, T500, +5.321, 1:20.000, N/A",
+            ],
+            None,
+            id="one driver listed twice",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@109>, T500, +5.321, 1:20.000, N/A",
+            ],
+            None,
+            id="one driver listed by two accounts",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, N/A, N/A",
+                "2, <@200>, T600, +5.321, N/A, N/A",
+            ],
+            None,
+            id="no laps",
+        ),
+        pytest.param(
+            [
+                "1, <@100>, T500, 1:23:45.678, 1:20.000, N/A",
+                "2, <@200>, T600, +5.321, 1:20.000, N/A",
+                "3, <@300>, T700, +10.000, 1:19.000",
+            ],
+            None,
+            id="a line unreadable",
+        ),
+    ],
+)
+def test_a_shared_fastest_lap_names_every_driver_who_shares_it(lines, drivers):
+    """A race paste with no `FL:` line; 109 is an old account of driver 100. Where two or three
+    drivers share the fastest lap, a disqualified one included, the mistake names each of them and
+    the lap, and asks for an `FL:` line [RES-PAS-052, RES-PAS-054]. There is none where the lap
+    shared is not the fastest, where one driver is listed twice, by one account or by two, where
+    nobody set a lap, and while a line cannot be read, since it may hold a faster lap."""
+    from leaguebot.results.services.submission.paste_reading import shared_fastest_lap_fault
+
+    said = shared_fastest_lap_fault(lines, {109: 100})
+
+    assert said == (None if drivers is None else (
+        f"{drivers} share the fastest lap, 1:20.000. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.'
+    ))
+
+
+# ---------------------------------------------------------------------------
 # Race result ordering — lap-gap / outcome hierarchy
 # ---------------------------------------------------------------------------
 
@@ -917,7 +1091,7 @@ def test_race_ordering_dsq_last_accepted():
 def test_a_retirement_in_the_race_time_is_read_as_its_outcome(line, expected):
     """A following race row whose Total Time is DNF, DNS or DSQ (in-game), its Fastest Lap
     N/A and its penalties N/A or 0.000, is read with that outcome."""
-    result = _validate_race_row_wizard(line, is_first=False)
+    result = _validate_race_row_wizard(line)
     assert isinstance(result, ParsedRaceRow)
     assert result.outcome == expected
 

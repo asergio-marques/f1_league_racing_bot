@@ -357,6 +357,10 @@ def turn_steps(
         fl_fault = None if fl_override is None else paste_reading.fl_override_fault(
             lines_raw, fl_override, current_of
         )
+        if not expected.is_qualifying and fl_override is None and fl_refusal is None:
+            shared = paste_reading.shared_fastest_lap_fault(lines_raw, current_of)
+            if shared is not None:
+                errors.append(shared)
         if errors:
             if fl_fault is not None:
                 # Last of the list, its driver named by mention as the rest name theirs (#975).

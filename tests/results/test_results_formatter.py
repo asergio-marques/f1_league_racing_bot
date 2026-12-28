@@ -460,15 +460,6 @@ def _race_entry(
         ),
         pytest.param(
             [
-                _race_entry(1, 100, "1:23.000"),
-                _race_entry(2, 101, "1:23.000"),
-            ],
-            None,
-            100,
-            id="tie-without-override-higher-placed",
-        ),
-        pytest.param(
-            [
                 _race_entry(1, 100, "1:24.500"),
                 _race_entry(2, 101, "1:24.000"),
                 _race_entry(3, 102, "1:23.000", OutcomeModifier.DSQ),
@@ -483,10 +474,11 @@ def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder
     """The row marks who set the fastest lap, whether or not it scored the bonus (#733).
 
     Nobody here scored: the holder is the ``FL:`` line where it names a driver still in the
-    running, else the lowest lap, a tie going to the driver higher in the classification; a
-    retirement counts, and a disqualified driver or a non-starter is passed over for the next
-    fastest. Where a driver did score, that driver is
-    marked (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``).
+    running, else the lowest lap; a retirement counts, and a disqualified driver or a non-starter
+    is passed over for the next fastest. Where a driver did score, that driver is marked
+    (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``), and where the next
+    fastest lap is shared, nobody is
+    (``test_nobody_holds_a_next_fastest_lap_that_drivers_share``).
     """
     if override is None:
         rows = build_race_rows(entries, {})
@@ -497,6 +489,24 @@ def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder
     assert [row.holds_fastest_lap for row in rows] == [
         entry.driver_user_id == holder for entry in entries
     ]
+
+
+@pytest.mark.parametrize("outcome", [OutcomeModifier.DSQ, OutcomeModifier.DNS])
+def test_nobody_holds_a_next_fastest_lap_that_drivers_share(outcome):
+    """The holder, whom the `FL:` line named, is disqualified or did not start, and the two
+    drivers still in the running share the next fastest lap. The posted results name nobody: no
+    row is marked, no holder is found, and the text has no "Fastest lap" line [RES-OUT-006]."""
+    entries = [
+        _race_entry(1, 100, "1:24.000"),
+        _race_entry(2, 101, "1:24.000"),
+        _race_entry(3, 102, "1:23.000", outcome),
+    ]
+
+    rows = build_race_rows(entries, {}, fastest_lap_override=102)
+
+    assert not any(row.holds_fastest_lap for row in rows)
+    assert fastest_lap_holder(rows) is None
+    assert "Fastest lap" not in format_race_table(entries, {}, fastest_lap_override=102)
 
 
 def test_fastest_lap_holder_is_none_where_no_lap_was_set():

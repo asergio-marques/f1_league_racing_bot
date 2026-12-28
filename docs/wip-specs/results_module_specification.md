@@ -431,9 +431,9 @@
 - [RES-PAS-051] Save that no time may be faster than the winner's, the order given is taken as it stands, and not checked against the times.
 
 #### The `FL:` line
-- [RES-PAS-052] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, may say whose it is.
+- [RES-PAS-052] Where two or more drivers share the fastest lap, a line `FL: <@user_id>`, the first or the last of the paste, shall say whose it is.
   - [RES-PAS-053] It overrides the comparison of times entirely, and changes no driver's Fastest Lap.
-  - [RES-PAS-054] Without it, the lap goes to the one placed highest.
+  - [RES-PAS-054] Without it, the paste shall be refused, naming the drivers who share the lap.
 - [RES-PAS-055] A paste with an `FL:` line at both ends shall be refused, saying that only one may be given.
 - [RES-PAS-056] So shall a qualifying paste with one, at either end or both, saying that the line is only for race sessions, with any mistakes in its lines listed after.
 - [RES-PAS-057] So shall one naming a driver who is not in the results, or who has no Fastest Lap recorded.
@@ -447,6 +447,7 @@
   - [RES-PAS-063] the order is judged only once every line can be read and the positions are sound. It names the first driver out of their group and, in a race, also the first lapped driver out of lap order.
 - [RES-PAS-064] A mistake of the `FL:` line's driver shall be listed last, naming the driver by mention.
   - [RES-PAS-065] That the driver is not in the results is said only once every line can be read, and that they have no Fastest Lap, where they are listed twice, only where neither line has one.
+  - [RES-PAS-070] That the fastest lap is shared is said only once every line can be read, and is listed last.
 - [RES-PAS-066] A driver refused shall be told of as the round started, a team being given by its full name:
   - [RES-PAS-067] For a driver with no seat, "driver <@…> held no confirmed seat in this division when the round started."
   - [RES-PAS-068] For a driver entered under another team, "driver <@…> submitted as IND but held a seat in **Echo Racing** when the round started."
@@ -481,7 +482,7 @@
 - [RES-OUT-003] A qualifying table shows, for each driver, the position, the driver, the team, the tyre, the best lap, the gap, the sanction of each review and the points gained.
 - [RES-OUT-004] A race table shows the position, the driver, the team, the time, the fastest lap, the penalties given in the game, the sanction of each review and the points gained, those of the fastest lap included.
   - [RES-OUT-005] It shall name who set the fastest lap, and the lap, whether or not it earned points, so that a lap set outside the points, in a race that confers none for it, or by a driver who did not finish is still shown. The points alone show whether it earned any.
-  - [RES-OUT-006] Where drivers share it and no `FL:` line settles it, the one who earned the points for it is named or, where none did, the one placed higher.
+  - [RES-OUT-006] Where the next fastest lap, named in place of a driver passed over [RES-OUT-007], is shared by drivers still in the running, nobody is named.
   - [RES-OUT-007] The driver named is the one who holds it, save that a driver who did not start or was disqualified is passed over, though the `FL:` line names them, the next fastest lap being named in their place. This passes no points on.
 - [RES-OUT-008] Every posting of results or standings shall name a team by its name, never by a mention of its role.
 - [RES-OUT-009] As text, a table names each driver by a mention, which notifies them, and a driver created by test mode by their test name beside it. It notifies nobody else. A picture notifies nobody.

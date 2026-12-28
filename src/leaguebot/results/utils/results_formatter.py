@@ -328,7 +328,8 @@ def build_race_rows(
 
 
 def fastest_lap_holder(rows: list[RaceRow]) -> RaceRow | None:
-    """The entry that set the fastest lap, scored or not, or None where no lap was set."""
+    """The entry that holds the fastest lap, scored or not, or None where nobody does: no lap was
+    set, or the drivers in the running share it (``track_fastest_lap_holder_id``)."""
     for row in rows:
         if row.holds_fastest_lap:
             return row
@@ -388,8 +389,8 @@ def format_race_table(
     nothing of its own (Constitution XIV.7). A cell the builder returns as ``None`` is drawn as
     :data:`NOT_APPLICABLE` here and emptied on the graphic.
 
-    A fastest-lap footnote naming whoever set the lap is appended whenever someone did, whether
-    or not it scored the bonus.
+    A fastest-lap footnote naming the lap's holder is appended where there is one
+    (:func:`fastest_lap_holder`), whether or not it scored the bonus.
     """
     rows = build_race_rows(
         driver_rows,
