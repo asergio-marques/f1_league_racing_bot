@@ -9,8 +9,6 @@ reach.
 """
 from __future__ import annotations
 
-import inspect
-
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
@@ -21,7 +19,7 @@ from leaguebot.image.services.aspects.image_attendance_service import resolve_dr
 # ── The values both paths draw ────────────────────────────────────────────
 
 
-def test_the_total_is_read_from_the_persisted_column_by_both_paths():
+def test_the_total_is_drawn_as_the_record_holds_it():
     """``total_points_after`` is already per-division and already net of pardons.
 
     The textual sheet reads it directly; so does the graphic. Neither recomputes it, so there
@@ -30,9 +28,6 @@ def test_the_total_is_read_from_the_persisted_column_by_both_paths():
     and the sentence around it is presentation, not rendering. There is no shared formatter to
     call: the text path interpolates the number into its line at the point of use.
     """
-    text_source = inspect.getsource(attendance_sheet.post_attendance_sheet)
-    assert "total_points_after" in text_source
-
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,

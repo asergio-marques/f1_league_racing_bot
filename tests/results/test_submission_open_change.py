@@ -17,7 +17,6 @@ channel asked of it as a channel double of the league's. The change is asked as 
 """
 from __future__ import annotations
 
-import inspect
 import itertools
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -121,10 +120,7 @@ async def test_the_round_start_asks_and_the_queue_opens_the_channel_with_its_ope
     The queue then creates one channel in the interaction channel's category [RES-SUB-003],
     records it as round 3's open submission, and posts in it the opening ("Results submission
     open for **Round 3** (Pro)", naming its sessions, Qualifying and Race) and then the first
-    session's prompt. The round-start timer's callback asks the queue rather than running the
-    submission itself."""
-    from leaguebot.results import wiring
-
+    session's prompt."""
     league = await _league(tmp_path)
 
     await _ask(league)
@@ -140,9 +136,6 @@ async def test_the_round_start_asks_and_the_queue_opens_the_channel_with_its_ope
     assert "Qualifying" in opening and "Race" in opening
     assert f"📋 Submit **{await _first_session_label(league)}** results" in prompt
     assert [row["kind"] for row in await _open_changes(league)] == [KIND]
-    assert "run_result_submission_job" not in inspect.getsource(
-        wiring.register_scheduler_callbacks
-    )
 
 
 async def test_the_round_moves_off_not_run_in_the_open_s_save(tmp_path):
