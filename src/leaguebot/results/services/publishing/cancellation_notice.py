@@ -80,6 +80,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import require_gui
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.results.stores import results_post_store
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -198,21 +199,8 @@ async def record_note_on(
     )
     division_id = int(payload["division_id"])
     kind = NoteChannel.STANDINGS if ctx.step_name == NOTIFY_STANDINGS else NoteChannel.RESULTS
-    if round_id is None:
-        await db.execute(
-            "DELETE FROM called_off_notes WHERE division_id = ? AND round_id IS NULL "
-            "AND channel_kind = ?",
-            (division_id, kind.value),
-        )
-    else:
-        await db.execute(
-            "DELETE FROM called_off_notes WHERE round_id = ? AND channel_kind = ?",
-            (round_id, kind.value),
-        )
-    await db.execute(
-        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id, "
-        "channel_kind) VALUES (?, ?, ?, ?, ?)",
-        (division_id, round_id, str(posted["channel_id"]), str(posted["message_id"]), kind.value),
+    await results_post_store.record_called_off_note(
+        db, division_id, round_id, kind.value, posted["channel_id"], posted["message_id"]
     )
 
 

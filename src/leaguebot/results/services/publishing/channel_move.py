@@ -62,6 +62,7 @@ from leaguebot.results.services.module.channel_settings import (
 from leaguebot.results.services.module.division_channels import channel_needs
 from leaguebot.results.services.review import review_posting
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_division
+from leaguebot.results.stores import results_post_store
 
 if TYPE_CHECKING:
     from leaguebot.core.services.seasons.season_service import SeasonService
@@ -163,21 +164,9 @@ def channel_move_change(
         payload = ctx.payload
         division_id, old = int(payload["division_id"]), int(payload["old_channel_id"])
         if payload["which"] == RESULTS:
-            await db.execute(
-                "UPDATE session_results_posts SET results_message_channel_id = ? "
-                "WHERE division_id = ? AND results_message_channel_id IS NULL",
-                (old, division_id),
-            )
+            await results_post_store.note_session_channel(db, division_id, old)
         else:
-            for anchor, channel in (
-                ("standings_message_id", "standings_message_channel_id"),
-                ("constructor_standings_message_id", "constructor_standings_message_channel_id"),
-            ):
-                await db.execute(
-                    f"UPDATE round_standings_posts SET {channel} = ? WHERE division_id = ? "  # noqa: S608
-                    f"AND {anchor} IS NOT NULL AND {channel} IS NULL",
-                    (old, division_id),
-                )
+            await results_post_store.note_standings_channel(db, division_id, old)
         return StepResult()
 
     async def plan_carry(ctx: StepContext) -> StepResult:

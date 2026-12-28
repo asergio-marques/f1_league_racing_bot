@@ -173,9 +173,7 @@ code to it.
 | | `amendment_writes` | a session as amended, and as put back |
 | | `submission_changes` (`clear_submission_on`) | a round's sessions deleted as its submission is cleared |
 | | `results_purge_service` | a deleted round's sessions |
-| `session_results_posts` | `results_post_service` | where a session's table stands, and the rows of sessions not entered again removed |
-| | `channel_move` | the channel a post stands in, noted before the setting moves |
-| | `results_purge_service` | a deleted round's rows |
+| `session_results_posts` | `results_post_store` | where a session's table stands; the channel of one that recorded none, noted before the setting moves; the postings of sessions not entered again forgotten; and a deleted round's |
 | `qualifying_session_results`, `race_session_results` | `result_submission_service` | the drivers' rows of a session |
 | | `amendment_writes` | an amended session's rows, deleted to be written again, and a session's rows put back as an amendment is undone |
 | | `scoring` | the points a row earns |
@@ -191,14 +189,9 @@ code to it.
 | | `results_purge_service` | a deleted round's banners |
 | `driver_standings_snapshots` | `standings_store` | a round's standings, the places of an account its driver has left dropped, a round's deleted as they are withdrawn or the round goes, a deleted driver's let go of and a merged driver's handed to the one kept |
 | `team_standings_snapshots` | `standings_store` | a round's standings, and a round's deleted |
-| `round_standings_posts` | `results_post_service` | where a round's standings stand |
-| | `channel_move` | the channel a post stands in, noted before the setting moves |
-| | `review_posting` (`withdraw_round_standings_on`) | a round's row withdrawn |
-| | `results_purge_service` | a deleted round's row |
-| `classification_posts` | `results_post_service` | where a division's opening or final classification stands |
-| | `results_purge_service` | a deleted division's or season's rows |
-| `called_off_notes` | `cancellation_notice` | a note recorded, in place of an earlier one |
-| | `results_purge_service` | a deleted round's, division's or season's notes |
+| `round_standings_posts` | `results_post_store` | where each championship's standings after a round stand; the channel of one that recorded none, noted before the setting moves; and a round's deleted as its standings are withdrawn or the round goes |
+| `classification_posts` | `results_post_store` | where a division's opening or final classification stands, and a deleted division's or an erased season's |
+| `called_off_notes` | `results_post_store` | a note recorded in place of an earlier one, and a deleted round's, a deleted division's or an erased season's |
 | `points_config_store` | `league_points_store` | a configuration added and removed |
 | `points_config_entries`, `points_config_fl` | `league_points_store` | what each position pays, and a race session's fastest-lap bonus with its limit |
 | `season_points_links` | `season_points_store` | a configuration attached to a season and detached, one season's or, as the configuration is removed, several's; and a deleted season's links |

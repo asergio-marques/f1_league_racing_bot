@@ -75,7 +75,15 @@ from leaguebot.core.services.settings.channel_registry_service import (
     unpostable_channel_fault,
 )
 from leaguebot.core.services.drivers.team_service import team_names_for_instances
-from leaguebot.results.stores import results_settings_store
+from leaguebot.results.stores import results_post_store, results_settings_store
+from leaguebot.results.stores.results_post_store import (
+    STANDINGS_CHANNEL_COLUMNS,
+    STANDINGS_CONSTRUCTORS,
+    STANDINGS_DRIVERS,
+    STANDINGS_ID_COLUMNS,
+    STANDINGS_IDS_COLUMNS,
+    UNENTERED,
+)
 from leaguebot.results.utils import results_formatter
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
@@ -770,10 +778,6 @@ async def produce_cancelled_session_line(
 # by reposting both.
 # ---------------------------------------------------------------------------
 
-#: The two championships, in the order they are posted.
-STANDINGS_DRIVERS = "drivers"
-STANDINGS_CONSTRUCTORS = "constructors"
-
 #: Championship -> the image template that draws it, in the order the two are posted.
 _STANDINGS_TEMPLATES = {
     STANDINGS_DRIVERS: DRIVERS_TEMPLATE_KEY,
@@ -1256,27 +1260,6 @@ async def remove_part_posted_messages(
     return left, failures
 
 
-#: Championship → the column naming the message that carries it, on the round's row of
-#: ``round_standings_posts``.
-_STANDINGS_ID_COLUMNS = {
-    STANDINGS_DRIVERS: "standings_message_id",
-    STANDINGS_CONSTRUCTORS: "constructor_standings_message_id",
-}
-
-#: The same two, for the chunk list each posting occupies (#345).
-_STANDINGS_IDS_COLUMNS = {
-    STANDINGS_DRIVERS: "standings_message_ids",
-    STANDINGS_CONSTRUCTORS: "constructor_standings_message_ids",
-}
-
-
-#: The same two, for the channel each championship was posted in.
-_STANDINGS_CHANNEL_COLUMNS = {
-    STANDINGS_DRIVERS: "standings_message_channel_id",
-    STANDINGS_CONSTRUCTORS: "constructor_standings_message_channel_id",
-}
-
-
 async def get_standings_message_id(
     db_path: str,
     division_id: int,
@@ -1294,7 +1277,7 @@ async def get_standings_message_id(
     the leader reordered the rows without moving them: the posting became unreachable, and the
     next repost left it standing beside its replacement for good (#345).
     """
-    column = _STANDINGS_ID_COLUMNS[championship]
+    column = STANDINGS_ID_COLUMNS[championship]
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             f"SELECT {column} AS message_id FROM round_standings_posts "  # noqa: S608
@@ -1317,8 +1300,8 @@ async def get_standings_message_ids(
     anchor, and is deleted by that alone; a posting that recorded ``[]`` would be claiming to
     occupy no messages at all.
     """
-    column = _STANDINGS_IDS_COLUMNS[championship]
-    anchor_column = _STANDINGS_ID_COLUMNS[championship]
+    column = STANDINGS_IDS_COLUMNS[championship]
+    anchor_column = STANDINGS_ID_COLUMNS[championship]
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             f"SELECT {column} AS message_ids FROM round_standings_posts "  # noqa: S608
@@ -1337,8 +1320,8 @@ async def get_standings_message_channel_id(
 ) -> int | None:
     """Return the channel *championship*'s posting for the round was recorded as posted in, or
     None where none was recorded (`standing_posts.posted_in` then takes the present channel)."""
-    column = _STANDINGS_CHANNEL_COLUMNS[championship]
-    anchor_column = _STANDINGS_ID_COLUMNS[championship]
+    column = STANDINGS_CHANNEL_COLUMNS[championship]
+    anchor_column = STANDINGS_ID_COLUMNS[championship]
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             f"SELECT {column} AS channel_id FROM round_standings_posts "  # noqa: S608
@@ -1368,57 +1351,20 @@ async def session_post_on(
     return messages, row["results_message_channel_id"]
 
 
-async def set_session_post_on(
-    db: aiosqlite.Connection,
-    round_id: int,
-    division_id: int,
-    session_type: str,
-    message_ids: list[int],
-    channel_id: int,
-) -> None:
-    """Record a session's posting, *message_ids* in channel *channel_id*, committing nothing.
-
-    The row is the posting's: one for each session of a round, and a new posting replaces the old
-    in place. The ids sit on no ``session_results`` row, because a resubmission deletes those rows
-    and writes them again: the record stands through it with nothing copying it across
-    [ARC-PST-008].
-
-    It writes on the connection it is handed, so that the change queue saves a post's ids in the
-    save that marks the post done.
-    """
-    await db.execute(
-        "INSERT INTO session_results_posts (round_id, division_id, session_type, "
-        "results_message_id, results_message_ids, results_message_channel_id) "
-        "VALUES (?, ?, ?, ?, ?, ?) "
-        "ON CONFLICT(round_id, session_type) DO UPDATE SET "
-        "results_message_id = excluded.results_message_id, "
-        "results_message_ids = excluded.results_message_ids, "
-        "results_message_channel_id = excluded.results_message_channel_id",
-        (round_id, division_id, session_type, message_ids[0], json.dumps(message_ids), channel_id),
-    )
-
-
 async def withdraw_unentered_session_posts_on(
     db: aiosqlite.Connection, round_id: int
 ) -> list[tuple[int | None, int]]:
     """Delete the records of a round's postings whose session is no longer in
     ``session_results``, committing nothing, and give each of their messages with the channel it
     was recorded as posted in (None where none was), for the caller to take down."""
-    unentered = (
-        "round_id = ? AND session_type NOT IN "
-        "(SELECT session_type FROM session_results WHERE round_id = ?)"
-    )
     rows = await (
         await db.execute(
             "SELECT results_message_id, results_message_ids, results_message_channel_id "  # noqa: S608
-            f"FROM session_results_posts WHERE {unentered} ORDER BY session_type",
+            f"FROM session_results_posts WHERE {UNENTERED} ORDER BY session_type",
             (round_id, round_id),
         )
     ).fetchall()
-    await db.execute(
-        f"DELETE FROM session_results_posts WHERE {unentered}",  # noqa: S608
-        (round_id, round_id),
-    )
+    await results_post_store.forget_unentered_session_posts(db, round_id)
     return [
         (row["results_message_channel_id"], message_id)
         for row in rows
@@ -1457,15 +1403,9 @@ async def set_standings_message_id_on(
     It writes on the connection it is handed, so that the change queue saves a post's id in the
     save that marks the post done.
     """
-    column = _STANDINGS_ID_COLUMNS[championship]
-    list_column = _STANDINGS_IDS_COLUMNS[championship]
-    channel_column = _STANDINGS_CHANNEL_COLUMNS[championship]
-    await db.execute(
-        f"INSERT INTO round_standings_posts (round_id, division_id, {column}, "  # noqa: S608
-        f"{list_column}, {channel_column}) VALUES (?, ?, ?, ?, ?) "
-        f"ON CONFLICT(round_id) DO UPDATE SET {column} = excluded.{column}, "
-        f"{list_column} = excluded.{list_column}, {channel_column} = excluded.{channel_column}",
-        (round_id, division_id, message_id, message_ids, channel_id if message_id else None),
+    await results_post_store.record_standings_post(
+        db, round_id, division_id, championship, message_id, message_ids=message_ids,
+        channel_id=channel_id,
     )
 
 
@@ -1488,15 +1428,9 @@ async def set_classification_message_id_on(
     is handed, so that the change queue saves the ids in the save that marks the post done.
     *channel_id* is kept beside the id as there, and cleared with it.
     """
-    column = _STANDINGS_ID_COLUMNS[championship]
-    list_column = _STANDINGS_IDS_COLUMNS[championship]
-    channel_column = _STANDINGS_CHANNEL_COLUMNS[championship]
-    await db.execute(
-        f"INSERT INTO classification_posts (division_id, occasion, {column}, "  # noqa: S608
-        f"{list_column}, {channel_column}) VALUES (?, ?, ?, ?, ?) "
-        f"ON CONFLICT(division_id, occasion) DO UPDATE SET {column} = excluded.{column}, "
-        f"{list_column} = excluded.{list_column}, {channel_column} = excluded.{channel_column}",
-        (division_id, occasion.value, message_id, message_ids, channel_id if message_id else None),
+    await results_post_store.record_classification_post(
+        db, division_id, occasion, championship, message_id, message_ids=message_ids,
+        channel_id=channel_id,
     )
 
 
