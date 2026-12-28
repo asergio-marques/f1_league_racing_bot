@@ -187,10 +187,10 @@ Work in the order the plan committed to, at its commit points.
   full runs alike, with `PYTHONPATH=src` in front in a worktree (CLAUDE.md, Testing). Run
   `.venv/bin/mypy` before any commit that touches `src/`.
 - **Stage every path by name**, from `git status --porcelain`.
-- **Write enforcement tests the way the suite's rule-pinning tests are written.** Model them
-  on `tests/repository/test_migration_steps.py` and `test_coverage_scope.py`: a module docstring
-  saying which decision they pin and why, deterministic order (`sorted()`, never `rglob`
-  order), and nothing that depends on the host. A ratchet entry for a new tech-debt issue
+- **Add no check of the code to the test suite** (CLAUDE.md, "Testing"). It belongs to the linter
+  that is to replace `tests/repository/test_architecture_rules.py` (#1157): a docstring saying which
+  decision it pins and why, deterministic order (`sorted()`, never `rglob` order), and nothing that
+  depends on the host. A ratchet entry for a new tech-debt issue
   gets its number in Phase 8, before the pull request opens.
 - **`architecture.md` is a target, not a description of today.** Write it in the register of
   `steward_module.md`. It restates no functional rule. It points to the rules `CLAUDE.md`
