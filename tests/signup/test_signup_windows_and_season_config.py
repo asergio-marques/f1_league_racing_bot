@@ -12,6 +12,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.signup.services.signup_module_service import SignupModuleService
+from leaguebot.signup.stores import signup_window_store
 
 SERVER_ID = 22040
 
@@ -74,7 +75,7 @@ async def test_the_close_time_is_kept_with_the_window(db_path):
     await _open(svc, db_path, 111, [])
 
     async with get_connection(db_path) as db:
-        await svc.set_close_at_on(db, "2026-10-01T20:00:00+00:00")
+        await signup_window_store.set_close_time(db, "2026-10-01T20:00:00+00:00")
         await db.commit()
     await _close(svc, db_path)
 

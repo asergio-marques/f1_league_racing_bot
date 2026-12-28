@@ -190,15 +190,10 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `signup_module_config` | `module_switch_settings` | a bare row, inserted only where none stands |
-| | `channel_setting` | the channel; the Sign Up button's id, and every part's, where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
-| | `signup_module_service.SignupModuleService` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
-| | `signup_module_service.SignupModuleService` (`switch_off_on`) | the window's state cleared by the switch-off, the row and its channel kept |
-| | `signup_module_service` (`bot_packed_on`, `clear_signup_channel_on`) | the ids of Discord objects cleared by a pack; the kept channel another setting took, cleared at a switch-on |
+| `signup_module_config` | `signup_window_store` | a bare row, inserted only where none stands; the channel, set, or cleared at a switch-on where another setting took it; the window opened, its close time, and its state cleared as it closes, by a close or by the switch-off alike (`close_window`); where the information message and the closed notice stand, the switch-off leaving the notice's; every Discord id cleared by a pack |
 | `signup_module_settings` | `signup_settings_store` | the two settings |
 | `signup_availability_slots` | `signup_settings_store` | a slot added or removed |
-| `signup_windows` | `signup_module_service.SignupModuleService` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included |
-| | `signup_module_service` (`season_deleted_on`) | a season's windows deleted |
+| `signup_windows` | `signup_window_store` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included; a season's windows deleted |
 | `signup_wizard_records` | `signup_module_service.SignupModuleService` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`) | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |

@@ -37,6 +37,7 @@ from leaguebot.framework.services.queue.change_types import CheckContext, Step, 
 from leaguebot.framework.services.queue.setting_change import After, Saved, Setting
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.utils.messages import discord_ts
+from leaguebot.signup.stores import signup_window_store
 from leaguebot.signup.services.signup_settings import NOT_ENABLED
 from leaguebot.signup.services.window_close import (
     CLOSE_TIMER,
@@ -180,7 +181,7 @@ def close_time_settings(
     async def save_add(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         close_at = str(payload["close_at"])
         previous = await _stored_on(db)
-        await signup.set_close_at_on(db, close_at)
+        await signup_window_store.set_close_time(db, close_at)
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_ADD", previous or "", close_at),),
@@ -193,7 +194,7 @@ def close_time_settings(
 
     async def save_cancel(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
         previous = await _stored_on(db)
-        await signup.set_close_at_on(db, None)
+        await signup_window_store.set_close_time(db, None)
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_CANCEL", previous, ""),),
@@ -213,7 +214,7 @@ def close_time_settings(
                 ),
                 result={"close_at": previous},
             )
-        await signup.set_close_at_on(db, close_at)
+        await signup_window_store.set_close_time(db, close_at)
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_MODIFY", previous, close_at),),

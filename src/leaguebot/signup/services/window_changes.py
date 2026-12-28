@@ -89,6 +89,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 )
 from leaguebot.core.utils.channel_guard import league_role_faults
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.signup.stores import signup_window_store
 from leaguebot.signup.services.channel_uses import POSTING_NEEDS, base_role_of, ping_needs
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
@@ -323,7 +324,7 @@ def window_open_change(
         )
         await advance_on_window_open_on(db)
         if payload["close_at"]:
-            await signup.set_close_at_on(db, str(payload["close_at"]))
+            await signup_window_store.set_close_time(db, str(payload["close_at"]))
 
     async def not_open(_ctx: StepContext) -> bool:
         return not await signup.get_window_state()

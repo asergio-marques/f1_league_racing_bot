@@ -42,7 +42,7 @@ from leaguebot.signup.models.signup_module import (
     SignupWizardRecord,
     WizardState,
 )
-from leaguebot.signup.stores import signup_settings_store
+from leaguebot.signup.stores import signup_settings_store, signup_window_store
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
@@ -371,16 +371,7 @@ class SignupModuleService:
         with the module's going off, or the next opening would make a second open window, which
         the schema refuses.
         """
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 0, signup_button_message_id = NULL, "
-            "    signup_button_message_ids = NULL, "
-            "    signup_button_message_channel_id = NULL, close_at = NULL"
-        )
-        await db.execute(
-            "UPDATE signup_windows SET closed_at = ? WHERE closed_at IS NULL",
-            (now.isoformat(),),
-        )
+        await signup_window_store.close_window(db, now=now)
         await signup_settings_store.set_module_enabled(db, False)
 
     async def move_base_role_overwrite(
@@ -492,27 +483,13 @@ class SignupModuleService:
         configuration (`keep_season_slots`), since they are fixed from this moment; a later window
         leaves them as the first kept them.
         """
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 1, signup_button_message_id = ?, selected_tracks_json = ?, "
-            "    signup_button_message_channel_id = ?, signup_button_message_ids = ?, "
-            "    signup_closed_message_id = NULL, "
-            "    signup_closed_message_channel_id = NULL "
-            "",
-            (
-                button_message_id, json.dumps(selected_tracks), channel_id,
-                json.dumps([button_message_id] if message_ids is None else list(message_ids)),
-            ),
-        )
         season_id = await self._live_season_id(db)
-        if season_id is not None:
-            if not await _season_has_window_on(db, season_id):
-                await signup_settings_store.keep_season_slots(db, season_id, await slots_on(db))
-            await db.execute(
-                "INSERT INTO signup_windows (season_id, selected_tracks_json, opened_at) "
-                "VALUES (?, ?, ?)",
-                (season_id, json.dumps(selected_tracks), now.isoformat()),
-            )
+        if season_id is not None and not await _season_has_window_on(db, season_id):
+            await signup_settings_store.keep_season_slots(db, season_id, await slots_on(db))
+        await signup_window_store.open_window(
+            db, season_id=season_id, channel_id=channel_id, selected_tracks=selected_tracks, now=now,
+            message_ids=[button_message_id] if message_ids is None else message_ids,
+        )
 
     @staticmethod
     async def _live_season_id(db) -> int | None:
@@ -557,33 +534,9 @@ class SignupModuleService:
         notice from there, and the open window's record is stamped closed at *now*. The
         configuration is the one record of the notice: a switch-off keeps it, so the next
         opening still finds the notice there."""
-        await db.execute(
-            "UPDATE signup_module_config "
-            "SET signups_open = 0, signup_button_message_id = NULL, "
-            "    signup_button_message_ids = NULL, "
-            "    signup_button_message_channel_id = NULL, signup_closed_message_id = ?, "
-            "    signup_closed_message_channel_id = ?, close_at = NULL "
-            "",
-            (closed_msg_id, closed_channel_id if closed_msg_id else None),
-        )
-        # The window record keeps the close time it carried; only its closing is stamped.
-        await db.execute(
-            "UPDATE signup_windows SET closed_at = ? WHERE closed_at IS NULL",
-            (now.isoformat(),),
-        )
-
-    async def set_close_at_on(
-        self, db: aiosqlite.Connection, close_at_iso: str | None
-    ) -> None:
-        """Persist (or clear) the auto-close time on the caller's connection, committing nothing."""
-        await db.execute(
-            "UPDATE signup_module_config SET close_at = ?",
-            (close_at_iso,),
-        )
-        await db.execute(
-            "UPDATE signup_windows SET close_at = ? "
-            "WHERE closed_at IS NULL",
-            (close_at_iso,),
+        await signup_window_store.close_window(db, now=now)
+        await signup_window_store.record_closed_notice(
+            db, closed_msg_id, closed_channel_id if closed_msg_id else None
         )
 
     async def get_season_config(self, season_id: int) -> dict | None:
@@ -1396,7 +1349,7 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     windows they point at.
     """
     await db.execute("DELETE FROM signup_records WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM signup_windows WHERE season_id = ?", (season_id,))
+    await signup_window_store.delete_season_windows(db, season_id)
     await signup_settings_store.delete_season_settings(db, season_id)
 
 
@@ -1413,12 +1366,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     """
     row = await (await db.execute("SELECT signup_channel_id FROM signup_module_config")).fetchone()
     wizards = (await db.execute("DELETE FROM signup_wizard_records")).rowcount
-    await db.execute(
-        "UPDATE signup_module_config SET signup_channel_id = NULL, "
-        "signup_button_message_id = NULL, signup_button_message_ids = NULL, "
-        "signup_button_message_channel_id = NULL, "
-        "signup_closed_message_id = NULL, signup_closed_message_channel_id = NULL"
-    )
+    await signup_window_store.forget_channel_and_posts(db)
     return {
         CLEARED_WIZARDS: wizards,
         CLEARED_SIGNUP_CHANNEL_ID: None if row is None else row["signup_channel_id"],
@@ -1434,7 +1382,7 @@ async def clear_signup_channel_on(db: aiosqlite.Connection) -> int | None:
     row = await cursor.fetchone()
     if row is None or row["signup_channel_id"] is None:
         return None
-    await db.execute("UPDATE signup_module_config SET signup_channel_id = NULL")
+    await signup_window_store.set_channel(db, None)
     return int(row["signup_channel_id"])
 
 
