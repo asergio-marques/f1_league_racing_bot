@@ -369,7 +369,7 @@ code to it.
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `output_router.OutputRouter` | a line queued in the save it belongs to |
 | | `retry_service` | a line that could not be posted, its tries, and a line delivered, cleared, or carried into a restored database |
-| `open_confirmations` | `open_confirmations` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
+| `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
 
 ### What a connection is held to
 

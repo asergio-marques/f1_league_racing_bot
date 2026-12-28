@@ -46,6 +46,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.stores import open_confirmation_store
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -77,33 +78,13 @@ def open_key(token: str) -> str:
     return f"{OPEN}:{token}"
 
 
-async def note_open_on(db: aiosqlite.Connection, payload: dict[str, Any]) -> None:
-    """Write the row of the confirmation *payload* describes. Commits nothing."""
-    await db.execute(
-        "INSERT OR REPLACE INTO open_confirmations "
-        "(token, member_named, member_id, what, detail) VALUES (?, ?, ?, ?, ?)",
-        (
-            payload["token"],
-            payload["member_named"],
-            int(payload["member_id"]),
-            payload["what"],
-            payload["detail"],
-        ),
-    )
-
-
-async def note_end_on(db: aiosqlite.Connection, token: str) -> None:
-    """Delete the row of the confirmation *token*. Commits nothing."""
-    await db.execute("DELETE FROM open_confirmations WHERE token = ?", (token,))
-
-
 async def clear_open_confirmations_on(db: aiosqlite.Connection) -> int:
     """Delete every row, on *db*, and give how many: a pack's, which records no lapse for them.
 
     Written on the caller's connection and transaction, and not committed here, as
     `retry_service.clear_pending_on` is.
     """
-    return (await db.execute("DELETE FROM open_confirmations")).rowcount
+    return await open_confirmation_store.clear(db)
 
 
 def clear_open_confirmations_sync(db: sqlite3.Connection) -> None:
@@ -116,7 +97,7 @@ def clear_open_confirmations_sync(db: sqlite3.Connection) -> None:
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'open_confirmations'"
     ).fetchone()
     if found is not None:
-        db.execute("DELETE FROM open_confirmations")
+        open_confirmation_store.clear_sync(db)
 
 
 async def lapse_lines_on(db: aiosqlite.Connection) -> tuple[str, ...]:
@@ -125,7 +106,7 @@ async def lapse_lines_on(db: aiosqlite.Connection) -> tuple[str, ...]:
         "SELECT member_named, what, detail FROM open_confirmations ORDER BY rowid"
     )
     rows = await cursor.fetchall()
-    await db.execute("DELETE FROM open_confirmations")
+    await open_confirmation_store.clear(db)
     return tuple(
         abandoned_line(
             row["member_named"],
@@ -168,11 +149,11 @@ def open_confirmation_types() -> tuple[ChangeType, ChangeType, ChangeType]:
     """The three change types, for the builder to register."""
 
     async def note_open(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        await note_open_on(db, ctx.payload)
+        await open_confirmation_store.record_open(db, ctx.payload)
         return StepResult(result={"opened": True})
 
     async def note_end(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        await note_end_on(db, str(ctx.payload["token"]))
+        await open_confirmation_store.forget(db, str(ctx.payload["token"]))
         return StepResult(result={"ended": True})
 
     async def lapse(db: aiosqlite.Connection, _ctx: StepContext) -> StepResult:
