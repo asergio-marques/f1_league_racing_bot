@@ -537,9 +537,12 @@ what the other modules ask of a driver in a league whose image module is off.
 
 - [ARC-MOD-014] The image module shall draw what it is handed, and import no other module.
   *Held by:* for the imports, `.importlinter`, `image-uses-no-other-module`.
-  - [ARC-MOD-015] It shall post nothing. Two drawings run in no job, and each shall write its own
-    notices to the log channel: a lineup a command draws, and an `/images test` preview.
-    *Held by:* none.
+  - [ARC-MOD-015] It shall post nothing. The two drawings that run in no job, a lineup a command
+    draws and an `/images test` preview, shall each write their own notices to the log channel.
+    *Held by:* for the two drawings' notices,
+    `test_image_drawing_lineup.py::test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_channel_in_one_message`
+    and `test_image_cog_test_commands.py::test_the_notices_are_logged_as_well_as_shown`; for the
+    rest, none.
   - [ARC-MOD-016] Another module shall reach it only through the drawing it is handed and the models
     image declares.
     *Held by:* in part: `.importlinter`,
@@ -557,13 +560,13 @@ posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST
 module hands back the picture, or none, and the lines saying what the drawing had to report, so the
 module that posts keeps the posting and chooses the kind of post (a standing post for a session's
 table and the standings, a notice for a verdict and the batch's heading), and the lines reach the
-log channel as lines of the job that posts. The two drawings that run in no job have none to hand
-their lines to, so each writes them through the log writer it is handed
-(`ImageDrawing.draw_lineup_for_command`, and `preview_runner` for a preview). The one drawing the
-builder hands every other module carries each picture's gate, drawing and discard. The remedy for a
-fault names the posting part's own command, which image, only drawing, does not know. Image's render
-and its configuration are image's alone, so that the one gate and the fall back to text are the
-image module's to keep and no module reaches round them. The builder joins the parts of
+log channel as lines of the job that posts. The two drawings that run in no job have no job to hand
+their notices to, so each writes them through the log writer it is handed
+(`ImageDrawing.draw_lineup_for_command`, and `preview_runner` for a preview). The one `ImageDrawing`
+the builder hands every other module carries each picture's gate, drawing and discard. The remedy
+for a fault names the posting part's own command, which image, only drawing, does not know. Image's
+render and its configuration are image's alone, so that the one gate and the fall back to text are
+the image module's to keep and no module reaches round them. The builder joins the parts of
 `PreviewSources` and hands them in. The image module implements the protocol core declares, and the
 builder hands it in, as results reaches attendance [ARC-MOD-019]. Core's own graphics (the calendar,
 the lineup) are asked for through it, with the capacity guards, the artwork signature and the checks
