@@ -76,7 +76,7 @@ def mention_ids(*values: str | None) -> list[str]:
 
     `resolve_mentions` is synchronous and the name of a driver is read asynchronously, so the
     ids a text mentions are collected before anything is substituted, resolved together, and
-    handed back as a plain lookup. One read serves however many mentions a steward wrote.
+    handed back as a plain lookup. One read serves however many mentions the texts hold.
 
     Deduplicated across all of *values* at once: a driver named in both the description and
     the justification is read for once, not twice.
@@ -94,10 +94,10 @@ def mention_ids(*values: str | None) -> list[str]:
 def resolve_mentions(value: str | None, resolver: Callable[[str], str]) -> str:
     """Replace every Discord mention in *value* with the name it addresses.
 
-    A mention a person wrote **into** free text is part of what was written, not markup the
-    text path applied afterwards, so it is resolved in place and the text around it drawn as
-    written. The graphic mentions nobody; the message it rides on carries the mention, which
-    is the one place a reader can act on it.
+    A mention **within** a text, whether a person or the bot wrote it, is part of what was
+    written, not markup the text path applied afterwards, so it is resolved in place and the
+    text around it drawn as written. The graphic mentions nobody; the message it rides on
+    carries the mention, which is the one place a reader can act on it.
 
     Where the mention is followed by its own name in brackets — the shape the attendance
     module composes, ``<@123> (Ada Lovelace)`` — the bracketed copy is dropped rather than
