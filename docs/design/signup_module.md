@@ -66,8 +66,8 @@ name alone, which two members can share.
 signup and weather keep theirs; `core.md`, "The modules' own columns on core's tables", says how
 core keeps off it. One function reads it, `signup_module_service.signup_enabled_on`, the switch
 reader signup registers with `ModuleService` (`register_switch`) and the one read
-`READS_OF_OWN_COLUMNS` allows. It is written by the switch-on (`module_switch_settings`) and the
-switch-off (`signup_off_change`), and nothing else.
+`READS_OF_OWN_COLUMNS` allows. `signup_settings_store.set_module_enabled` writes it, for the switch-on
+(`module_switch_settings`) and the switch-off (`signup_off_change`), and nothing else.
 
 The league's base role and driver role are core's (`server_configs.base_role_id`,
 `driver_role_id`), read by signup through core's configuration service and never written by it.
@@ -195,8 +195,8 @@ code to it.
 | | `signup_module_service.SignupModuleService` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
 | | `signup_module_service.SignupModuleService` (`switch_off_on`) | the window's state cleared by the switch-off, the row and its channel kept |
 | | `signup_module_service` (`bot_packed_on`, `clear_signup_channel_on`) | the ids of Discord objects cleared by a pack; the kept channel another setting took, cleared at a switch-on |
-| `signup_module_settings` | `signup_settings` | the two settings |
-| `signup_availability_slots` | `signup_settings` | a slot added or removed |
+| `signup_module_settings` | `signup_settings_store` | the two settings |
+| `signup_availability_slots` | `signup_settings_store` | a slot added or removed |
 | `signup_windows` | `signup_module_service.SignupModuleService` | a window opened, its close time, its closing, the switch-off's (`signup_off_change`) included |
 | | `signup_module_service` (`season_deleted_on`) | a season's windows deleted |
 | `signup_wizard_records` | `signup_module_service.SignupModuleService` | for `wizard_changes`, `wizard_answers`, `review_changes`, `closing_steps` and `window_changes`: the row created and saved, ended, deleted, the replaced account's with its channel (`held_channel_moves`) among them, `correction_offered_at` with `correction_choices_message_id` (`set_correction_choices_on`: written in the record of `post_choices`, cleared by `request_changes`, the choice, the lapse and a signup taking the row over in a new channel, `save_wizard_row_on`), `review_panel_message_id` (written by `post_panel` in its job's own save) |
@@ -204,9 +204,8 @@ code to it.
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`) | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack |
 | `signup_records` | `signup_module_service.SignupModuleService` | for `wizard_answers`, `review_changes` and `fake_signups`: a signup saved or corrected, approved, its lap sum |
 | | `signup_module_service` (`driver_turned_down_on`, `season_deleted_on`) | the approval withdrawn; a season's records deleted |
-| `season_signup_config` | `signup_module_service` (`configuration_confirmed_on`, `_keep_slots_on`, `season_deleted_on`) | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
-| `server_configs.signup_module_enabled` | `module_switch_settings` | raised at the switch-on |
-| | `signup_module_service.SignupModuleService` (`switch_off_on`) | lowered at the switch-off |
+| `season_signup_config` | `signup_settings_store` | the season's copy, written or replaced; its slots, at the season's first window; deleted with the season |
+| `server_configs.signup_module_enabled` | `signup_settings_store` | raised at the switch-on, lowered at the switch-off |
 
 Most writers are `SignupModuleService`'s `*_on` methods [ARC-DAT-005], called by the topic file
 whose change saves; a setting writes its own row in its `Setting`'s save. Every time a writer stores

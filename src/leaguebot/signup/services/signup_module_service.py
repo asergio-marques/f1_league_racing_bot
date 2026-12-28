@@ -42,6 +42,7 @@ from leaguebot.signup.models.signup_module import (
     SignupWizardRecord,
     WizardState,
 )
+from leaguebot.signup.stores import signup_settings_store
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
@@ -380,7 +381,7 @@ class SignupModuleService:
             "UPDATE signup_windows SET closed_at = ? WHERE closed_at IS NULL",
             (now.isoformat(),),
         )
-        await db.execute("UPDATE server_configs SET signup_module_enabled = 0")
+        await signup_settings_store.set_module_enabled(db, False)
 
     async def move_base_role_overwrite(
         self,
@@ -488,7 +489,7 @@ class SignupModuleService:
         command reaches this without one.
 
         The season's first window keeps the time slots as they stand with the season's copy of its
-        configuration (`_keep_slots_on`), since they are fixed from this moment; a later window
+        configuration (`keep_season_slots`), since they are fixed from this moment; a later window
         leaves them as the first kept them.
         """
         await db.execute(
@@ -506,7 +507,7 @@ class SignupModuleService:
         season_id = await self._live_season_id(db)
         if season_id is not None:
             if not await _season_has_window_on(db, season_id):
-                await _keep_slots_on(db, season_id)
+                await signup_settings_store.keep_season_slots(db, season_id, await slots_on(db))
             await db.execute(
                 "INSERT INTO signup_windows (season_id, selected_tracks_json, opened_at) "
                 "VALUES (?, ?, ?)",
@@ -1229,20 +1230,11 @@ async def configuration_confirmed_on(
     it keeps nothing, the hook being called whatever the modules' switches say.
 
     The time slots are not kept here: they may change until the season's signups first open, and
-    that opening keeps them (`_keep_slots_on`).
+    that opening keeps them (`set_window_open_on`).
     """
     if not await signup_enabled_on(db):
         return
-    settings = await settings_on(db)
-    await db.execute(
-        "INSERT INTO season_signup_config "
-        "(season_id, time_type, time_image_required, captured_at) VALUES (?, ?, ?, ?) "
-        "ON CONFLICT(season_id) DO UPDATE SET "
-        "time_type = excluded.time_type, "
-        "time_image_required = excluded.time_image_required, "
-        "captured_at = excluded.captured_at",
-        (season_id, settings.time_type, int(settings.time_image_required), now.isoformat()),
-    )
+    await signup_settings_store.keep_season_settings(db, season_id, await settings_on(db), now=now)
 
 
 async def _season_has_window_on(db: aiosqlite.Connection, season_id: int) -> bool:
@@ -1251,20 +1243,6 @@ async def _season_has_window_on(db: aiosqlite.Connection, season_id: int) -> boo
         "SELECT 1 FROM signup_windows WHERE season_id = ? LIMIT 1", (season_id,)
     )
     return await cursor.fetchone() is not None
-
-
-async def _keep_slots_on(db: aiosqlite.Connection, season_id: int) -> None:
-    """Keep the time slots as they stand with *season_id*'s copy of its signup configuration, on
-    *db*, committing nothing. The copy was made as the configuration was confirmed
-    (`configuration_confirmed_on`); a season that holds none is left without one."""
-    slots = [
-        {"slot_id": slot.slot_id, "day_of_week": slot.day_of_week, "time_hhmm": slot.time_hhmm}
-        for slot in await slots_on(db)
-    ]
-    await db.execute(
-        "UPDATE season_signup_config SET slots_json = ? WHERE season_id = ?",
-        (json.dumps(slots), season_id),
-    )
 
 
 async def driver_signup_on(
@@ -1419,7 +1397,7 @@ async def season_deleted_on(db: aiosqlite.Connection, season_id: int) -> None:
     """
     await db.execute("DELETE FROM signup_records WHERE season_id = ?", (season_id,))
     await db.execute("DELETE FROM signup_windows WHERE season_id = ?", (season_id,))
-    await db.execute("DELETE FROM season_signup_config WHERE season_id = ?", (season_id,))
+    await signup_settings_store.delete_season_settings(db, season_id)
 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:

@@ -40,6 +40,7 @@ from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.core.services.seasons.season_lifecycle_service import configuration_fixed
 from leaguebot.utils.time_parsing import parse_time_of_day
 from leaguebot.signup.models.signup_module import AvailabilitySlot, time_type_label
+from leaguebot.signup.stores import signup_settings_store
 from leaguebot.signup.services.signup_module_service import settings_on, slots_on
 
 if TYPE_CHECKING:
@@ -121,14 +122,7 @@ def _toggle(command: str, field: str, *, modules: "ModuleService") -> Setting:
             if field == "time_type" else not old
         )
         setattr(settings, field, new)
-        await db.execute(
-            "INSERT INTO signup_module_settings "
-            "(id, time_type, time_image_required) VALUES (1, ?, ?) "
-            "ON CONFLICT(id) DO UPDATE SET "
-            "time_type = excluded.time_type, "
-            "time_image_required = excluded.time_image_required",
-            (settings.time_type, int(settings.time_image_required)),
-        )
+        await signup_settings_store.save_settings(db, settings)
         return Saved(
             changed=True,
             audits=(
@@ -224,10 +218,7 @@ def _slot_add(*, modules: "ModuleService", signup: "SignupModuleService") -> Set
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         # The command carries the time as the normalised HH:MM it parsed, which the check judged.
         day, time = payload["day"], payload["time"]
-        await db.execute(
-            "INSERT INTO signup_availability_slots (day_of_week, time_hhmm) VALUES (?, ?)",
-            (day, time),
-        )
+        await signup_settings_store.add_slot(db, day, time)
         return Saved(
             changed=True,
             audits=(
@@ -276,11 +267,7 @@ def _slot_remove(*, modules: "ModuleService", signup: "SignupModuleService") -> 
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         day, time = payload["day"], payload["time"]
-        removed = await db.execute(
-            "DELETE FROM signup_availability_slots WHERE day_of_week = ? AND time_hhmm = ?",
-            (day, time),
-        )
-        if removed.rowcount == 0:
+        if not await signup_settings_store.remove_slot(db, day, time):
             raise Refused(f"❌ Slot #{payload['rank']} no longer exists.")
         return Saved(
             changed=True,

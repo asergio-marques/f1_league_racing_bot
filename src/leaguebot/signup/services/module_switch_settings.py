@@ -105,6 +105,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
     configuration_fixed_refusal,
 )
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
+from leaguebot.signup.stores import signup_settings_store
 from leaguebot.signup.services.channel_uses import kept_channels
 from leaguebot.signup.services.signup_module_service import (
     clear_signup_channel_on,
@@ -381,7 +382,7 @@ def module_on_signup(
             "VALUES (1, NULL, 0, NULL, '[]') "
             "ON CONFLICT(id) DO NOTHING"
         )
-        await db.execute("UPDATE server_configs SET signup_module_enabled = 1")
+        await signup_settings_store.set_module_enabled(db, True)
         audits = [
             AuditRecord(change_type="MODULE_ENABLE", old_value={}, new_value={"module": "signup"})
         ]
