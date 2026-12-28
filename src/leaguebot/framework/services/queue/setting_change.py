@@ -76,7 +76,7 @@ reason, no `SAVE` is planned, and the one line, a ⛔ refusal, is formed here fr
 step writing none. Either way nothing is saved and nothing is audited. **A step that changes
 something on Discord declares an undo** (`Before.undo`), planned as a job of the change where a
 later step before the save halts or faults, or the save does, last step first, so that nothing is
-half-set (Constitution X, rule 2) and a restart finishes it; a step that ends on a fault part-way
+half-set [ARC-MOD-024] and a restart finishes it; a step that ends on a fault part-way
 takes back its own partial work before it raises, and the undo is for work it finished. Where
 Discord refuses the take-back, the step raises `StepFailedOnDiscord` with a notice of what was left
 and how to put it right: the reply to the member and the failure line carry it. *Rejected:* an

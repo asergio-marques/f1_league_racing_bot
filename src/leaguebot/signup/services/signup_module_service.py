@@ -356,8 +356,8 @@ class SignupModuleService:
         record is stamped closed at *now*, the configuration's window state is cleared and the
         module's flag comes down.
 
-        **The configuration is kept**, signup channel included (constitution, Principle X,
-        rule 3): so are the time slots and the three question settings, which no key joins to
+        **The configuration is kept**, signup channel included [COR-MOD-012,
+        SGN-MOD-019]: so are the time slots and the three question settings, which no key joins to
         it, and the closed notice's message (`signup_closed_message_id`) with its channel, which
         the first opening after the module is switched back on takes down. A channel can be
         deleted or given another job while the module is off, which the switch-on checks

@@ -26,8 +26,8 @@ def format_rain_probability(rpc: float) -> str:
     which side of an even number a value happens to fall.
 
     This is the one rendering of the value. The forecast message and the phase 1, 2 and 3
-    graphics all call it, so the picture and the message cannot disagree (Constitution
-    XIV.7).
+    graphics all call it, so the picture and the message cannot disagree
+    [IMG-SHW-003].
     """
     return f"{math.floor(rpc * 100 + 0.5)}%"
 
@@ -36,13 +36,13 @@ def format_session_weather_type(slot_type: str) -> str:
     """The type of weather drawn for a session — ``"mixed"`` → ``"Mixed"``.
 
     One of "Sunny", "Mixed" or "Rain". Shared by the phase 2 message and by the phase 2 and
-    phase 3 graphics (Constitution XIV.7).
+    phase 3 graphics [IMG-SHW-003].
     """
     return str(slot_type).capitalize()
 
 
 #: The description of the phase a forecast stands for — the one naming of a phase, shared by
-#: the message and by the graphic drawn in its place (Constitution XIV.7).
+#: the message and by the graphic drawn in its place [IMG-SHW-003].
 #:
 #: **No forecast names its own horizon** (issue #112, decided 2026-09-20). The wording once
 #: read "(5 days out)", "(2 days out)" and "(2 hours out)", which was right only for a league
@@ -226,9 +226,9 @@ def format_slot_sequence(slots: list[str]) -> str:
 
     This is what a weather graphic draws. The italics the forecast message applies are an
     instruction to Discord rather than part of the value, so they are added by the message
-    and never baked in here — Constitution XIV.16 (v4.7.0) puts the separation in the code
-    that hands the value over, precisely so that no image type has to strip markup back out
-    of a string it was given.
+    and never baked in here (`docs/design/image_module.md`, "Image is asked only to draw"): the
+    separation is made where the value is handed over, so that no image type has to strip markup
+    back out of a string it was given.
     """
     if len(slots) == 1:
         return slots[0]

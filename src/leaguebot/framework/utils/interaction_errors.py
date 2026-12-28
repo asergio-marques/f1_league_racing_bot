@@ -10,8 +10,8 @@ and `LeagueModal` call instead. It does three things, each independent of the ot
   bot's rather than anything they entered. The reply names no exception: a Python type name
   tells a league manager nothing. It says the command may have been partly done, because
   nothing is rolled back and "nothing was changed" would be a promise the bot cannot keep.
-  Naming the command and the kind of fault is what keeps it clear of the constitution's ban
-  on a generic "something went wrong".
+  Naming the command and the kind of fault is what keeps it clear of a generic
+  "something went wrong" [COR-FLT-001, COR-FLT-004].
 - **The log channel gets one line** naming the member, what failed and the exception's type,
   so the league holds something to report. The member is named as every line in the channel
   names them, by display name and mention (`interaction_member`, from

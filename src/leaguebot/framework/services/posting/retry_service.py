@@ -10,8 +10,7 @@ The line is sent through the log writer (`output_router.send_log_text`), which d
 mentions nobody, so a late line is sent as the router sends a fresh one. This module keeps the
 channel lookup, the lock, the count of tries and the lines recording a stuck or delivered entry.
 
-Constitution Principle V: successful and stuck-entry retry outcomes are posted
-to the calculation log channel for full observability.
+A line delivered late and one that is stuck are each recorded in the log channel [COR-LOG-023].
 
 ``attempt_delivery`` NEVER calls ``enqueue`` on its own delivery failures, or each failed try
 would queue a line that fails in its turn, without end. The entry's ``retry_count`` is
