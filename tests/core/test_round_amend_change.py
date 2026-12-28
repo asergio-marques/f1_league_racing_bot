@@ -117,7 +117,8 @@ NONE_SEEN = "no call for this round can be seen, its message or its channel gone
 NOTHING_LEFT = ("no call stands, and no attendance rows are open for this round until this call "
                 "is posted")
 MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it again on its "
-                   "next try, and any second copy is to be deleted by hand")
+                   "next try, while the check-in deadline is ahead, and any second copy is to be "
+                   "deleted by hand")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
 
 
@@ -2654,6 +2655,74 @@ async def test_a_call_given_up_whose_save_fails_stops_the_queue_and_is_given_up_
     assert row["checkin_cleared"] == 1
 
 
+async def test_an_amendment_s_call_whose_record_failed_is_taken_down_and_given_up_past_its_deadline(
+    tmp_path, reposts,
+):
+    """Attendance on, its deadline two hours before the round. Pro's round 3, its call standing,
+    is brought forward to three hours out. The old call is taken down and the new one posted, but
+    its record cannot be saved, so the queue stops with the message standing. On Retry an hour and
+    ten minutes on, past the deadline, that copy is deleted, no other is posted and the call is
+    given up: no message nobody can answer is left in the channel."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    await _amended(league, scheduled_at=_at(league, hours=3))
+    await league.write(
+        "CREATE TRIGGER refuse_the_call BEFORE INSERT ON rsvp_embed_messages "
+        f"WHEN NEW.round_id = {R3} BEGIN SELECT RAISE(ABORT, 'record refused'); END"
+    )
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "post_call"
+    [copy] = [mid for kind, cid, mid in league.events if kind == "send" and cid == PRO_CH.checkin]
+
+    await league.write("DROP TRIGGER refuse_the_call")
+    league.clock.advance(hours=1, minutes=10)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("delete", PRO_CH.checkin, copy) in league.events
+    assert [mid for kind, cid, mid in league.events
+            if kind == "send" and cid == PRO_CH.checkin] == [copy]
+    assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
+    assert len(_given_up_lines(league)) == 1
+    [row] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", R3)
+    assert row["checkin_cleared"] == 1
+
+
+async def test_an_old_call_left_by_a_discarded_take_down_is_not_given_up_past_its_deadline(
+    tmp_path, reposts,
+):
+    """Attendance on, its deadline two hours before the round. Pro's round 3, its call standing
+    and answered, is brought forward to three hours out. Discord refuses to delete the call
+    (7001), stopping the take-down, and an hour and ten minutes on, past the deadline, a league
+    admin discards it. The old call still stands, so it is left as it is: nothing is posted or
+    given up, its record and answers are kept and the round's check-in is not closed
+    [ATT-CHG-032]."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    answers = await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance WHERE round_id = ?", R3)
+    assert answers
+    await _amended(league, scheduled_at=_at(league, hours=3))
+    league.undeletable.add(CALL_MESSAGES[0])
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "take_down_call"
+
+    league.clock.advance(hours=1, minutes=10)
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _job(league, "post_call"))["result"] == {"left": True}
+    assert reposts.posted == []
+    assert _given_up_lines(league) == []
+    [row] = await league.rows("SELECT message_id FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    assert row["message_id"] == str(CALL_MESSAGES[0])
+    assert await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance WHERE round_id = ?", R3
+    ) == answers
+    [row] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", R3)
+    assert row["checkin_cleared"] == 0
+
+
 async def test_a_call_given_up_after_its_take_down_clears_the_round_s_answers_and_placements(
     tmp_path, reposts,
 ):
@@ -3019,8 +3088,8 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
     days out; its call is taken down and posted again, and the send times out, and times out
     again on Retry. The stop notice, and the line of the Retry that failed, each say that no call
     stands and the answers are kept, and end that the call may have reached Discord all the same:
-    the bot posts it again on its next try, and any second copy is to be deleted by hand (owner,
-    2026-10-11: "Notice says what's left")."""
+    the bot posts it again on its next try, while the check-in deadline is ahead, and any second
+    copy is to be deleted by hand ([ATT-CAL-040]; owner, 2026-10-11: "Notice says what's left")."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)

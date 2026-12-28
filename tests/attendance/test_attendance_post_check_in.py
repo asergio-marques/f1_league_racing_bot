@@ -204,10 +204,10 @@ async def _invoke(cog, interaction, *, division="division 1", round=1, now=NOW) 
     return _Posts(cog.bot.change_queue.ask)
 
 
-async def _queue_league(tmp_path) -> SeasonLeague:
+async def _queue_league(tmp_path, *, images: bool = False) -> SeasonLeague:
     """`ongoing_league` with attendance on and its attendance service reading the
     database: Pro's round 4 three days off, its call due and none posted."""
-    league = await ongoing_league(tmp_path, attendance=True)
+    league = await ongoing_league(tmp_path, attendance=True, images=images)
     attendance_from_the_database(league)
     await _round_4_in(league, timedelta(days=3))
     return league
@@ -524,6 +524,63 @@ async def test_post_check_in_whose_deadline_passed_while_queued_is_refused_when_
     assert _sent(league) == []
     assert await _call_record(league) == []
     assert await _call_states(league) == ["REFUSED"]
+
+
+async def test_post_check_in_stopped_and_retried_past_its_deadline_says_it_was_not_posted(tmp_path):
+    """Round 4 starts in 2 hours 10 minutes, so its check-in closes in ten. Discord refuses the
+    call the manager posts, and the queue stops at it. Eleven minutes on Discord would take it and
+    Retry is pressed: the acknowledgement is updated to say the call was not posted, and nothing
+    is posted or recorded [ATT-CAL-044, ATT-CAL-067]."""
+    league = await _queue_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=2, minutes=10))
+    league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                     text="Missing Permissions")
+
+    interaction = await _post_check_in(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is not None
+    league.clock.advance(minutes=11)
+    league.channel(CHECK_IN).send_fails = None
+    await retry_job(league.bot)
+
+    assert _outcome(interaction).startswith(
+        "⛔ The check-in call for round 4 of **Pro** was not posted")
+    assert _sent(league) == []
+    assert await _call_record(league) == []
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_post_check_in_given_up_past_its_deadline_still_lists_its_picture_s_notices(
+    tmp_path, monkeypatch,
+):
+    """As above, with images on: the call's picture is drawn with a notice on the first try, which
+    Discord refuses. The retry past the deadline posts nothing, and the notice is not lost with
+    the call: the log channel holds it once, and the reply lists it under "Image notices"
+    [IMG-PST-021, IMG-PST-028]."""
+    from leaguebot.framework.models.change import NoticeBlock
+
+    league = await _queue_league(tmp_path, images=True)
+    await _round_4_in(league, timedelta(hours=2, minutes=10))
+    notice = "a font was substituted"
+    monkeypatch.setattr(league.bot.image_drawing, "attach_check_in_call", AsyncMock(
+        return_value=(None, (NoticeBlock(f"Image render notices — check-in call:\n  {notice}"),))
+    ))
+    league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                     text="Missing Permissions")
+
+    interaction = await _post_check_in(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is not None
+    assert notice not in league.log()
+    league.clock.advance(minutes=11)
+    league.channel(CHECK_IN).send_fails = None
+    await retry_job(league.bot)
+
+    assert _sent(league) == []
+    assert league.log().count(notice) == 1
+    outcome = _outcome(interaction)
+    assert "was not posted" in outcome
+    assert "⚠️ **Image notices**" in outcome and notice in outcome
 
 
 async def test_post_check_in_while_the_queue_is_stopped_says_so(tmp_path):

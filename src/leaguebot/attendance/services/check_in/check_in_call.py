@@ -13,9 +13,12 @@ by its own jobs:
 - `post_call`: the call is posted (the graphic on the first try alone, text on every later one
   [ATT-CAL-025, ARC-PST-013]) and recorded with the job's mark: its message and channel, and a
   NO_RSVP row for each of the division's seated drivers. A call refused, a check-in channel unset or
-  gone, stops the queue, the notice saying what is left for the round (`left_for_the_queue`). A call
-  that replaces one standing plans a `delete_earlier` job for each of the earlier call's messages,
-  after it, so the earlier call comes down only once the new one has landed and is recorded.
+  gone, stops the queue, the notice saying what is left for the round (`left_for_the_queue`). The
+  deadline is judged again on every try, since a stop can outlast it: past it the call is given up
+  here as `give_up` does, the check-in closed in the save that marks the job done [ATT-CAL-042,
+  ATT-CAL-044]. A call that replaces one standing plans a `delete_earlier` job for each of the
+  earlier call's messages, after it, so the earlier call comes down only once the new one has
+  landed and is recorded.
 
 A round is owed one call: a call asked of a round that has one standing, a cancelled round, a round
 whose results are in or whose check-in is over, or with attendance off is dropped, judged when it
@@ -329,6 +332,13 @@ def check_in_steps(
         )
 
     async def post(ctx: StepContext) -> StepResult:
+        """Post the call, or give it up where the round's deadline has passed by this try.
+
+        The deadline is judged here and never in `call_still_due`, which the queue asks again
+        before the record is saved: a deadline passing while the call was being sent would drop
+        the record and leave a call on Discord that the bot does not know of. It is judged after
+        the copy an earlier try left is deleted, so that a call given up leaves none standing. A
+        call standing by then, or a round owed nothing any more, is left as it is."""
         # What the call's picture said when it was drawn, on the first try, is kept with every
         # stop that follows, so that the try which posts hands it back, never lost with a refused
         # post.
@@ -355,6 +365,22 @@ def check_in_steps(
         division_id: int = row["division_id"]
         division = row["division_name"]
         standing = await service.get_embed_message(round_id, division_id)
+        if not ctx.payload.get("advanced") and now() >= deadline_of(row):
+            # What the picture said on the first try is handed back all the same: the try that
+            # drew it was refused, and no other will [IMG-PST-028].
+            kept = picture_lines.result()
+            reason = (
+                "a check-in call already stands for the round" if standing is not None
+                else round_not_owed(row)
+            )
+            if reason is not None:
+                log.info("check-in call give-up: round %d: %s — nothing given up", round_id, reason)
+                return StepResult(result={"left": True, **kept}, lines=picture_lines.lines,
+                                  linked=picture_lines.linked)
+            log.info("round %d's deadline has passed — its check-in call is given up", round_id)
+            return StepResult(result={"given_up": True, **kept},
+                              lines=picture_lines.plus(given_up_text(row)).lines,
+                              linked=picture_lines.linked)
         # An amendment's repost says in its job's payload whether the call it replaces still
         # stands (``replacing``: a discarded take-down left it), and a call it posts again carries
         # the answers given to the one it took down (``repost``).
@@ -523,7 +549,14 @@ def check_in_steps(
         )
 
     async def record_call(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
+        """The call's record, or the close of a call given up, in the save that marks the job
+        done; a call left as it stood is recorded as nothing."""
         saved = result.result
+        if saved.get("given_up"):
+            await close_check_in_on(db, int(ctx.payload["round_id"]))
+            return
+        if not saved.get("new"):
+            return
         round_id, division_id = int(saved["round_id"]), int(saved["division_id"])
         await check_in_call_store.record_call(
             db, round_id, division_id, str(saved["new"][0]), str(saved["channel_id"]),

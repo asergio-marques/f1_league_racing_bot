@@ -353,8 +353,8 @@ ANSWERS_KEPT = (
 
 #: What a send that timed out adds to the stop notice: it may have landed.
 MAY_HAVE_LANDED = (
-    "; it may have reached Discord all the same: the bot posts it again on its next try, and any "
-    "second copy is to be deleted by hand"
+    "; it may have reached Discord all the same: the bot posts it again on its next try, while the "
+    "check-in deadline is ahead, and any second copy is to be deleted by hand"
 )
 
 
