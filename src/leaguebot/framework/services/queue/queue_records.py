@@ -30,6 +30,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.stores import queue_store
 from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_sync
 
 if TYPE_CHECKING:
@@ -54,10 +55,7 @@ def empty_queue_in(path: str | os.PathLike[str]) -> None:
                 "AND name IN ('queued_changes', 'queued_change_steps')"
             )
         }
-        if "queued_change_steps" in tables:
-            db.execute("DELETE FROM queued_change_steps")
-        if "queued_changes" in tables:
-            db.execute("DELETE FROM queued_changes")
+        queue_store.empty_sync(db, tables)
         clear_open_confirmations_sync(db)
         db.commit()
     finally:
@@ -166,15 +164,6 @@ async def job_waiting(db_path: str, name: str) -> bool:
         return await cursor.fetchone() is not None
 
 
-def _unstopped(change_id: str) -> str:
-    """SQL true where the change whose id is the column *change_id* has no job stopped on a
-    failure."""
-    return (
-        "NOT EXISTS (SELECT 1 FROM queued_change_steps x WHERE x.change_id = "
-        f"{change_id} AND x.done_at IS NULL AND x.failing_since IS NOT NULL)"
-    )
-
-
 async def pending_job_on(
     db: aiosqlite.Connection, *, passing_over: Collection[str] = ()
 ) -> tuple[int, bool, str] | None:
@@ -196,7 +185,7 @@ async def pending_job_on(
     marks = ", ".join("?" for _ in keys)
     passed = (
         f"AND NOT (c.state = 'QUEUED' AND c.dedup_key IN ({marks}) "  # noqa: S608 — marks only
-        f"AND {_unstopped('c.id')}) " if keys else ""
+        f"AND {queue_store.unstopped('c.id')}) " if keys else ""
     )
     row = await (
         await db.execute(
@@ -221,14 +210,7 @@ async def drop_queued_on(db: aiosqlite.Connection, keys: Collection[str]) -> int
     keys = list(keys)
     if not keys:
         return 0
-    marks = ", ".join("?" for _ in keys)
-    cursor = await db.execute(
-        "UPDATE queued_changes SET state = 'DROPPED' "  # noqa: S608 — marks only
-        f"WHERE state = 'QUEUED' AND dedup_key IN ({marks}) "
-        f"AND {_unstopped('queued_changes.id')}",
-        keys,
-    )
-    return cursor.rowcount
+    return await queue_store.drop_waiting(db, keys)
 
 
 async def in_hand_on(db: aiosqlite.Connection, kinds: Collection[str]) -> bool:
@@ -387,16 +369,8 @@ def carry_job_numbering(path: str | os.PathLike[str], highest: int) -> None:
         row = db.execute(
             "SELECT seq FROM sqlite_sequence WHERE name = 'queued_change_steps'"
         ).fetchone()
-        if row is None:
-            db.execute(
-                "INSERT INTO sqlite_sequence (name, seq) VALUES ('queued_change_steps', ?)",
-                (highest,),
-            )
-        elif int(row[0]) < highest:
-            db.execute(
-                "UPDATE sqlite_sequence SET seq = ? WHERE name = 'queued_change_steps'",
-                (highest,),
-            )
+        if row is None or int(row[0]) < highest:
+            queue_store.set_job_numbering_sync(db, highest, counted=row is not None)
         db.commit()
     finally:
         db.close()

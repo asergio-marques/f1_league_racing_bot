@@ -8,7 +8,8 @@ under the worker.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+import sqlite3
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -198,4 +199,52 @@ async def record_stop_notice(
         "UPDATE queued_change_steps SET notice_message_id = ?, notice_channel_id = ? "
         "WHERE id = ? AND done_at IS NULL",
         (message_id, channel_id, job_id),
+    )
+
+
+# ── Dropped, emptied and numbered ───────────────────────────────────────────────────────────────
+
+
+def unstopped(change_id: str) -> str:
+    """SQL true where the change whose id is the column *change_id* has no job stopped on a
+    failure."""
+    return (
+        "NOT EXISTS (SELECT 1 FROM queued_change_steps x WHERE x.change_id = "
+        f"{change_id} AND x.done_at IS NULL AND x.failing_since IS NOT NULL)"
+    )
+
+
+async def drop_waiting(db: aiosqlite.Connection, keys: Sequence[str]) -> int:
+    """Drop each change asked under one of *keys* that is still queued and not stopped; how many."""
+    marks = ", ".join("?" for _ in keys)
+    cursor = await db.execute(
+        "UPDATE queued_changes SET state = 'DROPPED' "  # noqa: S608 — marks only
+        f"WHERE state = 'QUEUED' AND dedup_key IN ({marks}) "
+        f"AND {unstopped('queued_changes.id')}",
+        keys,
+    )
+    return cursor.rowcount
+
+
+def empty_sync(db: sqlite3.Connection, tables: Collection[str]) -> None:
+    """Delete every job and every change, in a database being put in place before the bot has started.
+    *tables* names those of the two it has."""
+    if "queued_change_steps" in tables:
+        db.execute("DELETE FROM queued_change_steps")
+    if "queued_changes" in tables:
+        db.execute("DELETE FROM queued_changes")
+
+
+def set_job_numbering_sync(db: sqlite3.Connection, highest: int, *, counted: bool) -> None:
+    """Have the next job numbered after *highest*, in a database being put in place before the bot has started.
+    *counted* is whether it holds a count of its jobs already."""
+    if not counted:
+        db.execute(
+            "INSERT INTO sqlite_sequence (name, seq) VALUES ('queued_change_steps', ?)",
+            (highest,),
+        )
+        return
+    db.execute(
+        "UPDATE sqlite_sequence SET seq = ? WHERE name = 'queued_change_steps'",
+        (highest,),
     )
