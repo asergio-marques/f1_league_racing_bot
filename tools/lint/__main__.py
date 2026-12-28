@@ -28,7 +28,7 @@ ROOT = TOOLS.parent
 #: checkout's `src/`.
 sys.path[:] = [str(ROOT / "src"), str(TOOLS), *(p for p in sys.path if Path(p or ".").resolve() != TOOLS / "lint")]
 
-from lint import database, errors, lookups, messages, posting, timing  # noqa: E402, F401
+from lint import database, errors, layout, lookups, messages, posting, timing  # noqa: E402, F401
 from lint.report import CHECKS  # noqa: E402
 
 
