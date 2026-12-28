@@ -1556,10 +1556,9 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
     drawn: list[tuple[int, int]] = []
     recorded = league.attendance.post_sheet
 
-    async def _post_sheet(round_id: int, division_id: int, *,
-                          as_text: bool, earlier_lines: tuple[str, ...] = ()) -> None:
+    async def _post_sheet(round_id: int, division_id: int, *, as_text: bool) -> None:
         drawn.append((division_id, round_id))
-        await recorded(round_id, division_id, as_text=as_text, earlier_lines=earlier_lines)
+        await recorded(round_id, division_id, as_text=as_text)
 
     league.attendance.post_sheet = _post_sheet
     await _approve(league)
@@ -1604,10 +1603,9 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
     drawn: list[tuple[int, int]] = []
     recorded = league.attendance.post_sheet
 
-    async def _post_sheet(round_id: int, division_id: int, *,
-                          as_text: bool, earlier_lines: tuple[str, ...] = ()) -> None:
+    async def _post_sheet(round_id: int, division_id: int, *, as_text: bool) -> None:
         drawn.append((division_id, round_id))
-        await recorded(round_id, division_id, as_text=as_text, earlier_lines=earlier_lines)
+        await recorded(round_id, division_id, as_text=as_text)
 
     league.attendance.post_sheet = _post_sheet
     await _approve(league)
