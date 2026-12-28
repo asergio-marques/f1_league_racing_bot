@@ -38,7 +38,9 @@ def _ruff() -> str:
         [sys.executable, "-m", "ruff", "check", "--ignore-noqa", "--output-format", "concise", "src"],
         cwd=ROOT, capture_output=True, text=True,
     )
-    return "" if run.returncode == 0 else (run.stdout + run.stderr).strip()
+    if run.returncode == 0:
+        return ""
+    return (run.stdout + run.stderr).strip() or f"ruff ended with {run.returncode} and said nothing"
 
 
 def _import_contracts() -> str:
@@ -52,7 +54,7 @@ def _import_contracts() -> str:
     report = io.StringIO()
     with contextlib.redirect_stdout(report):
         kept = lint_imports(config_filename=str(ROOT / ".importlinter"), cache_dir=None, no_logo=True)
-    return "" if kept else report.getvalue().strip()
+    return "" if kept else report.getvalue().strip() or "import-linter failed and said nothing"
 
 
 def main() -> int:
