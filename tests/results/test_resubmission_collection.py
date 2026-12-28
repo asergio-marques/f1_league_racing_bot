@@ -37,6 +37,7 @@ from leaguebot.results.services.submission.paste_reading import DivisionValidati
 from tests.results.test_resubmission_changes import (
     QUALIFYING,
     QUALIFYING_TYPE,
+    RACE,
     RACE_PASTE,
     RACE_TYPE,
     REVIEW_OPEN,
@@ -224,17 +225,40 @@ async def test_a_resubmission_s_long_refusal_gives_every_mistake_and_asks_again(
     assert await _drafts(league) == []
 
 
-async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path, monkeypatch):
+@pytest.mark.parametrize("paste, mistake", [
+    pytest.param(
+        "FL: <@999>\n" + RACE_PASTE,
+        "FL override <@999> is not in the submitted results",
+        id="the line names a non-finisher",
+    ),
+    pytest.param(
+        RACE_PASTE.replace("1:21.000", "1:20.000"),
+        "❌ Validation failed:\n"
+        "- <@102> and <@101> share the fastest lap, 1:20.000. "
+        'Add a line "FL: @Driver", the first or the last, saying whose it is.\n'
+        "Please correct and resubmit.",
+        id="fastest lap shared and no line",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#1027: a shared fastest lap with no `FL:` line is not refused",
+        ),
+    ),
+])
+async def test_a_race_refused_over_its_fl_line_is_asked_for_again(
+    tmp_path, monkeypatch, paste, mistake,
+):
     """Qualifying is taken; the race is then typed with a fastest-lap override naming <@999>,
-    who is not in it. The paste is refused naming the override, and only Qualifying is held."""
+    who is not in it, or with no `FL:` line where Marco and Liam share the fastest lap, its only
+    mistake [RES-PAS-052, RES-PAS-054]. The paste is refused naming the override, or both drivers
+    and the lap; only Qualifying is held, and the race is asked for again."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _type(league, QUALI_PASTE)
 
-    await _type(league, "FL: <@999>\n" + RACE_PASTE)
+    await _type(league, paste)
 
-    assert any("FL override <@999> is not in the submitted results" in text
-               for text in _texts(league))
+    *_, refusal, asked = _texts(league)
+    assert mistake in refusal
+    assert asked.startswith(f"📋 Submit **{RACE}** results")
     assert await _drafts(league) == [(QUALIFYING_TYPE.value, "ACTIVE")]
 
 
