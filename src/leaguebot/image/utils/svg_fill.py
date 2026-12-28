@@ -225,7 +225,7 @@ def _mandatory_ids(spec: FillSpec) -> frozenset[str]:
 
 
 def fill(spec: FillSpec) -> FillResult:
-    """Apply the six operations and report what did not resolve."""
+    """Apply the fill operations and report what did not resolve."""
     root = spec.root
     notices: list[RenderNotice] = []
     unresolved: list[str] = []

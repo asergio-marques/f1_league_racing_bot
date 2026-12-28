@@ -192,27 +192,29 @@ The tyre compounds are not here: they are a results datum an image happens to dr
 
 A template is checked and filled through one model of what it declares. Each check and each render
 parses it once (`load_svg`) and indexes its fields by id, and by layer label as the fallback
-(`FieldIndex`, `svg_document`). What an image type
-addresses is its catalogue (`image_catalogues`): the fields it fills, by
-operation, each mandatory or optional. A collection's members are counted from the names a template
-declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
+(`FieldIndex`, `svg_document`). What an image type addresses is its catalogue (`image_catalogues`):
+the fields it fills, by operation, each mandatory or optional. A collection's members are counted
+from the names a template declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
 applies three layers in order (`image_validity_service`): the template resolves and parses (Layer 1,
 for all sixteen), it carries every mandatory field (Layer 2), and every bounded field can be laid
 out (Layer 3), stopping at the first that fails and stating the depth it reached. Each layer assumes
 the one before. A fourth, a trial render, has its name (`LAYER_TRIAL_RENDER`) and is not built. The
 fill then works through its operations: text, picture, recolour, the emptying or removal of a field
 or of its group, the crop down the page and the crop across it, and the fitting of a text
-(`svg_fill`). These are the only operations of the fill. Outside them the bot changes a template in
-two ways: a tier's colours, applied before the fill, and its links, made absolute.
+(`svg_fill`). These are the only operations of the fill. Outside them the bot changes the copy it has
+parsed in three ways: a tier's colours, applied before the fill; the links of its `<image>` elements,
+made absolute; and every `inline-size`, taken out once the texts are laid out, as the rasteriser
+would otherwise flow them again (`_remove_inline_size`).
 
-A template is a file its author draws. No code of the bot generates, assembles or alters one, so its
-layout and its size are changed by editing the file alone, and so are its colours, but for the
-fastest lap's and a tier's [IMG-SET-048, IMG-COL-001].
+A template is a file its author draws. No code of the bot writes, assembles or alters the file, so
+its layout and its size are changed by editing it alone, and so are its colours, but for the fastest
+lap's and a tier's [IMG-SET-048, IMG-COL-001].
 
-A value is placed only on a field the template declares. The fill gives the picture up over one
-placed on a field it does not, which is a fault in the bot's own code and never a league's. The
-catalogue names the class of artwork each picture field draws: a drawing hands the fill a class and a
-value, never a path, and the fill's one lookup finds the file.
+A value is placed only on a field the template declares. The fill reports one placed on a field it
+does not, and the render gives the picture up. Every drawing reads what the template declares first,
+so only a fault in the bot's own code can place one. The catalogue names the class of artwork each
+picture field draws, for the check of a template's slots. A drawing names it again as it hands the
+fill a class and a value, never a path, and the fill's one lookup finds the file.
 
 One catalogue is read by the check and by the fill alike, so a template that passes cannot fail for a
 field the check never asked of it. Image types whose fields are the same share a template, and types
@@ -457,7 +459,8 @@ picture's own [IMG-ATT-014, IMG-ATT-016].
 
 A value is handed to image without the Discord formatting the bot itself adds. The text path puts
 bold or italics on the value once it is made, so that no picture has formatting to strip. A mention
-inside a text a person typed is part of the text, and image replaces it with the name
+inside a text a person typed, or inside one a module composes, as a sanction's justification is
+(`sanction_card_texts`), is part of the text, and image replaces it with the name
 (`resolve_mentions`, [IMG-SHW-013]).
 
 *Rejected:* the sheet's and the banner's shapes declared beside their aspect's resolution in
@@ -606,16 +609,17 @@ lists (`CATCH_ALLS_ALLOWED`, `KNOWN_CATCH_ALLS_OUTSIDE_THE_PLACES`).
 `_draw` hold the render's fallback: a tier's colours that cannot be read or applied are drawn in the
 template's own, with a notice; data that cannot be assembled or a template that cannot be filled
 comes back as a problem, from which the caller falls back to text [IMG-PST-007]. A render's problem
-and its notices are distinct outcomes (`RenderOutcome`, [IMG-PST-007, IMG-PST-019]). Of what the spec build and
-the fill raise, only a `DrawingRefused` is meant as a problem: an error raised on purpose, worded
-for the league, which it can put right, and which keeps its words (`PROBLEM_UNRESOLVED_VALUE`). Any
-other exception is a fault in the bot. A caller with a fallback still takes it as a problem, which
-is the default, but one of an internal kind (`PROBLEM_DRAWING_FAULT`, in `INTERNAL_PROBLEM_KINDS`),
-in plain words: `describe_fault`'s kind of fault, with the detail logged on the host and never in
-the problem, so that `Problem.message` cannot echo it. A caller with no fallback, the preview,
-`/team lineup` and the review's lineup, asks `render` to raise it (`raise_faults`), so that it
-reaches the command's failure path (core specification, "When a command fails" and "The record of
-what changed"): a problem there would be a fallback with nothing to fall back to.
+and its notices are distinct outcomes (`RenderOutcome`, [IMG-PST-007, IMG-PST-019]). Of what the
+spec build and the fill raise, only a `DrawingRefused` is meant as a problem: an error raised on
+purpose, worded for the league, which it can put right, and which keeps its words
+(`PROBLEM_UNRESOLVED_VALUE`). Any other exception is a fault in the bot. A caller with a fallback
+still takes it as a problem, which is the default, but one of an internal kind
+(`PROBLEM_DRAWING_FAULT`, in `INTERNAL_PROBLEM_KINDS`), in plain words: `describe_fault`'s kind of
+fault, with the detail logged on the host and never in the problem, so that `Problem.message` cannot
+echo it. A caller with no fallback, the preview, `/team lineup` and the review's lineup, asks
+`render` to raise it (`raise_faults`), so that it reaches the command's failure path (core
+specification, "When a command fails" and "The record of what changed"): a problem there would be a
+fallback with nothing to fall back to.
 
 **The converter's failures are of the same kind, save two.** A timeout, a converter that could not
 be run, a non-zero exit and a missing output file are faults in the bot, since the league can
@@ -732,15 +736,16 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery datum, so
   that the word has one place; `resolve_drawing` says it where the seating was read and names no
   seat for the driver. The two aspects draw the team folder's fallback for such a row with no notice
-  (`fallback_when_absent`, declared for the team image of both catalogues; [IMG-ART-016]). Attendance reads the seats before it chooses its rows and posts nothing where they
-  cannot be read, so the sheet's drawing of a row seated under no name, which removes the badge, is a
-  guard no posting reaches. Each preview deals a row holding no
-  seat where it has one to deal: the standings preview the driver `fabricate_unseated_driver` picks
-  among the racing drivers, handed through `PreviewSources.standings_drawings`, so that a division
-  seating only reserves deals none [IMG-STA-087], and the attendance preview each driver
-  attendance's rule sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run
-  up to the one named, or at the round run before it where that is the division's last
-  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-054].
+  (`fallback_when_absent`, declared for the team image of both catalogues; [IMG-ART-016]).
+  Attendance reads the seats before it chooses its rows and posts nothing where they cannot be read,
+  so the sheet's drawing of a row seated under no name, which removes the badge, is a guard no
+  posting reaches. Each preview deals a row holding no seat where it has one to deal: the standings
+  preview the driver `fabricate_unseated_driver` picks among the racing drivers, handed through
+  `PreviewSources.standings_drawings`, so that a division seating only reserves deals none
+  [IMG-STA-087], and the attendance preview each driver attendance's rule sanctions
+  (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one named, or at
+  the round run before it where that is the division's last (`build_attendance_preview`); the image
+  specification says when a sanction is drawn [IMG-ATT-054].
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
