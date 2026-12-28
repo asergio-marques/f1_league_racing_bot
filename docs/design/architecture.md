@@ -2684,7 +2684,8 @@ the checks in the test suite, which puts them beside tests of the bot and needs 
 
 - **`tools/lint/`** holds our own checks, one file to a subject. Who writes each table it reads from
   the design files [ARC-DAT-027], and `KNOWN_WRITES` holds today's breaches. The check of stores in
-  memory covers a container set up empty at the top of a file or on `self`, a name rebound through
+  memory covers a container set up empty at the top of a file, in a
+  class's body or on `self`, a name rebound through
   `global` and a function whose answers are kept, and passes over a lock or an event, which holds
   nothing. It does not see an attribute that starts as anything else, such as `None`, and is given
   its value later. The check of unread columns names those a specification keeps, `KEPT_UNREAD`.

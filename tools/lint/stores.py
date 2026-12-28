@@ -114,7 +114,8 @@ HOLDS_NO_LEAGUE_STATE = {
 
 
 def _is_an_empty_container(value: ast.expr) -> bool:
-    """Whether *value* makes a container with nothing in it, the first argument of a `defaultdict` aside."""
+    """Whether *value* makes a container with nothing in it: a keyword, such as a `deque`'s length, puts
+    nothing in it, nor does the first argument of a `defaultdict`."""
     if isinstance(value, ast.Dict):
         return not value.keys
     if isinstance(value, ast.List):
@@ -122,15 +123,30 @@ def _is_an_empty_container(value: ast.expr) -> bool:
     if not isinstance(value, ast.Call):
         return False
     name = call_name(value)
-    return name in _CONTAINERS and (name == "defaultdict" or not value.args and not value.keywords)
+    return name in _CONTAINERS and (name == "defaultdict" or not value.args)
+
+
+def _assigned(node: ast.Assign | ast.AnnAssign) -> list[tuple[ast.expr, ast.expr]]:
+    """Each target of *node* with the value it is given, a tuple given a tuple taken place by place."""
+    if node.value is None:
+        return []
+    pairs = []
+    for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+        if isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple):
+            pairs += zip(target.elts, node.value.elts)
+        else:
+            pairs.append((target, node.value))
+    return pairs
 
 
 def _stores() -> set[tuple[str, str]]:
-    """Every store in the package, as ``(file, name)``: a container set up empty at the top of a file or on
-    `self`, a name a function rebinds through `global`, and a function whose answers are kept. A function's
+    """Every store in the package, as ``(file, name)``: a container set up empty at the top of a file, in
+    a class's body or on `self`, a name a function rebinds through `global`, and a function whose answers are kept. A function's
     own locals die with the call, and are none."""
     found: set[tuple[str, str]] = set()
     for path, tree in all_sources():
+        lasting = {id(each) for each in tree.body}
+        lasting |= {id(each) for cls in walk(tree) if isinstance(cls, ast.ClassDef) for each in cls.body}
         for node in walk(tree):
             if isinstance(node, ast.Global):
                 found |= {(path, name) for name in node.names}
@@ -139,10 +155,10 @@ def _stores() -> set[tuple[str, str]]:
                 if any(ast.unparse(d).split(".")[-1] in _CACHES for d in decorators):
                     found.add((path, node.name))
             elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
-                if not _is_an_empty_container(node.value):
-                    continue
-                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
-                    if isinstance(target, ast.Name) and node in tree.body:
+                for target, value in _assigned(node):
+                    if not _is_an_empty_container(value):
+                        continue
+                    if isinstance(target, ast.Name) and id(node) in lasting:
                         found.add((path, target.id))
                     elif isinstance(target, ast.Attribute) and ast.unparse(target.value) == "self":
                         found.add((path, target.attr))
