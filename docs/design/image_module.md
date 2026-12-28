@@ -419,12 +419,12 @@ the picture opens each with the member and the change (`framework.md`, "How a ch
 out"). What `ImageDrawing` draws for core comes back as the grouped lines alone, for core's jobs to
 head and open. The rules a league reads, the headings in plain words, repeats counted, a lone notice
 naming its field and no template's key, are the image specification's [IMG-PST-020, IMG-PST-023,
-IMG-PST-024]. Two drawings write their own notices, as they run in no job. The lineup a command
-draws is `ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes
-its notices to the log, opening with both, and hands back the link to the message it logs, for the
-command to tell its manager the notices with (`LineupPicture.log_link`). The `/images test` previews
-write theirs through the writer the runner is handed (`preview_runner`), opening with the member and
-the preview's command and naming what each picture drew. A new kind of notice takes its words from
+IMG-PST-024]. Two drawings write their own notices [ARC-MOD-015]. The lineup a command draws is
+`ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes its notices
+to the log, opening with both, and hands back the link to the message it logs, for the command to
+tell its manager the notices with (`LineupPicture.log_link`). The `/images test` previews write
+theirs through the writer the runner is handed (`preview_runner`), opening with the member and the
+preview's command and naming what each picture drew. A new kind of notice takes its words from
 `KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork fell
 back", for a fallback and the bot's own artwork alike, which would state a fallback where the bot's
 own artwork was drawn [IMG-ART-013].
