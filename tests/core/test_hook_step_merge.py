@@ -19,6 +19,7 @@ import pytest
 
 from leaguebot.core.services.drivers.driver_changes import driver_reassign_change
 from leaguebot.core.services.rounds.round_amend_change import round_amend_change, round_rearm_change
+from leaguebot.core.services.seasons.season_end_changes import season_complete_change
 from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
 from leaguebot.framework.services.posting.standing_posts import (
     DELETE_REPLACED,
@@ -79,6 +80,7 @@ _GATHERED = [
     pytest.param(round_amend_change, "amendment_steps", id="round-amend"),
     pytest.param(round_rearm_change, "amendment_steps", id="round-rearm"),
     pytest.param(driver_reassign_change, "driver_account_changed_steps", id="driver-reassign"),
+    pytest.param(season_complete_change, "season_completed_steps", id="season-complete"),
 ]
 
 
