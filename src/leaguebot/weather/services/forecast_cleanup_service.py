@@ -1,5 +1,5 @@
-"""Track and delete per-phase forecast messages: the functions that record where a forecast was
-posted, post a weather occasion, and plan its deletion.
+"""Post, forget and delete per-phase forecast messages: the send of a forecast, the forgetting of its record
+once it is deleted, and the plan of its deletion. Where each stands is `forecast_store`'s to write.
 
 Deletes are the inverse of writes: they use the channel and message ids stored when the forecast was
 posted, whether it went out as text or as a graphic. A forecast is posted from here
@@ -57,11 +57,11 @@ async def forget_forecast_on(
     """Drop the record of the forecast of *phase_number* of *round_id* on *db*, committing
     nothing, once its message is deleted.
 
-    Which row goes is `forecast_store.forget_forecast`'s to say. A mystery round's notice (phase 0) closes the round's notice flag with its record,
-    so that a round that is a mystery round again is owed its notice again, unless
-    *keep_notice_given*: the clean-up a day after the round, and a division's or a season's
-    cancellation, take the notice down and leave the flag set, as they leave `phaseN_done`, so
-    that the round is not read as one whose notice was never given.
+    Which row goes is `forecast_store.forget_forecast`'s to say. A mystery round's notice (phase 0)
+    closes the round's notice flag with its record, so that a round that is a mystery round again is
+    owed its notice again, unless *keep_notice_given*: the clean-up a day after the round, and a
+    division's or a season's cancellation, take the notice down and leave the flag set, as they
+    leave `phaseN_done`, so that the round is not read as one whose notice was never given.
     """
     if phase_number == 0 and not keep_notice_given:
         await forecast_store.set_mystery_notice_given(db, round_id, False)

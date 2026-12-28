@@ -13,7 +13,8 @@ import aiosqlite
 
 from leaguebot.weather.models.forecast import PhaseResultStatus
 
-#: What marks each phase done, or not, on its round.
+#: What marks each phase done, or not, on its round. Each names its column rather than have it spliced in, so
+#: that the linter can read which of core's columns weather writes.
 _MARK_DONE = {
     1: "UPDATE rounds SET phase1_done = ? WHERE id = ?",
     2: "UPDATE rounds SET phase2_done = ? WHERE id = ?",

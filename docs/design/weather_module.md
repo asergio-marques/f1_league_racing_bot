@@ -126,8 +126,9 @@ code to it.
 | `divisions.forecast_channel_id` | `weather_settings_store` | the channel, in the setting's save; cleared at a switch-on, where another setting took the channel meanwhile |
 | `server_configs.weather_module_enabled` | `weather_settings_store` | the flag, naming only it |
 
-The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, the amendment's for
-an amendment's withdrawal, and the setting's for a setting's write.
+The connection a store is handed [ARC-DAT-005] is the queue's save for a draw, or for the record of a
+post made or deleted, the amendment's for an amendment's withdrawal, the setting's for a setting's
+write, and core's own for a deleted round or a pack.
 
 ### The stored copies
 
@@ -135,7 +136,8 @@ Weather keeps one thing twice that cannot be worked out again: **a draw's output
 a random draw, so its figures are not a function of any other row. The draw's `payload` in
 `phase_results` is the record; `sessions.phase2_slot_type` holds phase 2's outputs where phase 3
 reads them, and `rounds.phaseN_done` says the draw stands. It is a stored copy that cannot be
-recomputed [ARC-DAT-018]. `weather_draw_store` writes both, each time for one of these.
+recomputed [ARC-DAT-018]. `weather_draw_store` holds the writes, and each of these calls it for the draw
+and its copy in one save.
 
 | Caller | Writes together | Pinned by |
 |---|---|---|
@@ -191,7 +193,7 @@ Answers to `architecture.md`, "How the code is laid out". Weather's code sits in
 | `draw_guard` | the one reader of a round as weather judges it, the guards a draw holds to, and the switch's reader |
 | `round_phases` | weather's record of the phases a round has had drawn (`phases_drawn_on`), the slot types phase 2 drew, the phases, or a mystery round's notice, due at a moment and whether a round's first horizon is still ahead |
 | `phase_withdrawal` | the withdrawal of phases inside an amendment's save |
-| `forecast_channel` | the forecast channel's readers, and its setting |
+| `forecast_channel` | the forecast channel's readers, and `set_division_forecast_channel`, which sets or clears it where that changes it |
 | `weather_config_service` | the three horizons, their reading and ordering, and what a change of one decides |
 | `weather_settings`, `module_switch_settings` | the two settings and the switch, as `Setting`s |
 | `cancellation_notice` | the note that no forecast is coming |
@@ -297,8 +299,8 @@ with a value already held and with a fault. Their checks run as the command is a
 the change starts. The forecast channel's setting is handed core's `channel_uses_read` hook, as
 results' and attendance's are, so that it asks which job a channel already does without importing
 the module that holds the answer. `channel_uses` asks weather's own switch, which is how the
-forecast channel yields while weather is off; the switch-on's save clears it, if taken, through the
-forecast channel's writer, audited as that setting's change. `core.md`, "Core's change types", and
+forecast channel yields while weather is off; the switch-on's save clears it, if taken, through
+`set_division_forecast_channel`, audited as that setting's change. `core.md`, "Core's change types", and
 `architecture.md`, "Turning a module on and off", give the arrangement; core_specification.md
 [COR-CHN-011], the rules.
 

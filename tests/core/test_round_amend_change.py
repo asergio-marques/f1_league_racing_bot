@@ -325,8 +325,8 @@ def _real_call(league: Any, monkeypatch: Any) -> None:
     """Attendance's own call poster, drawing no picture (the image module's check-in graphic
     gives none) and reading the division's check-in channel as it stands. The call's record —
     its message and the round's NO_RSVP rows — is written by the call's own job in its save
-    (#439, slice 6b, C28): the attendance service's writers on a handed connection (its `_on`
-    forms) are attendance's own, and its committing writers are left as the league's doubles."""
+    (#439, slice 6b, C28), through attendance's stores. The attendance service's forms on a handed
+    connection are attendance's own too, and the rest are left as the league's doubles."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     monkeypatch.setattr(
@@ -340,8 +340,7 @@ def _real_call(league: Any, monkeypatch: Any) -> None:
 
 
 def _attendance_as_it_is(league: Any, monkeypatch: Any) -> None:
-    """`_real_call`, the attendance service's committing writers made real as well, so that the
-    call's record is written whichever of them the code that posts it uses."""
+    """`_real_call`, everything else of the attendance service made real as well."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 
     _real_call(league, monkeypatch)

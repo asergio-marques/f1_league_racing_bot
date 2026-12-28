@@ -2,11 +2,9 @@
 
 `/round amend` is a change on the change queue, and its one save writes the amended round and
 everything the amendment withdraws. What it withdraws for weather is weather's own: each
-withdrawn phase's flag, its results, and the session data it drew. Weather writes it, on the
-connection the save hands it, and commits nothing, so it outlasts nothing the save does not.
-
-Every statement is fixed SQL, each column named in its statement and nothing spliced in, so the
-architecture rules that read the tables and columns a module writes can read them here.
+withdrawn phase's flag, its results, and the session data it drew. Weather writes it, through
+`weather_draw_store` and on the connection the save hands it, and commits nothing, so it outlasts
+nothing the save does not.
 """
 
 from __future__ import annotations

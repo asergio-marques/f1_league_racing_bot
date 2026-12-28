@@ -1,7 +1,8 @@
 """Attendance's settings, and the answers and messages of a round's check-in.
 
-`AttendanceService` reads and writes `attendance_config` and `attendance_division_config`, a
-round's rows in `driver_round_attendance` and its check-in messages in `rsvp_embed_messages`.
+`AttendanceService` reads `attendance_config` and `attendance_division_config`, a round's rows in
+`driver_round_attendance` and its check-in messages in `rsvp_embed_messages`, and judges an answer to a
+call. What it decides is written through attendance's stores.
 The rules of timing are here too: `validate_timing_invariant`, and `derive_checkin_deadline`,
 the moment a round's check-in closes, which the image module also reads. What the module hands
 core's hooks is in `attendance_hooks`, the points a round confers in `attendance_scoring`,
@@ -300,7 +301,7 @@ class AttendanceService:
             ),
         )
 
-    # ── driver_round_attendance CRUD ───────────────────────────────────────
+    # ── The answers to a call, and a round's rows ──────────────────────────
 
     @staticmethod
     async def upsert_rsvp_status_on(
@@ -462,7 +463,7 @@ class AttendanceService:
             row = await cursor.fetchone()
         return _dra_from_row(row) if row is not None else None
 
-    # ── rsvp_embed_messages CRUD ───────────────────────────────────────────
+    # ── The calls standing ─────────────────────────────────────────────────
 
     async def get_embed_message(
         self,

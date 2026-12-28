@@ -1,4 +1,4 @@
-"""weather_config_service.py — CRUD for the weather_pipeline_config table.
+"""The league's phase horizons: their reading and ordering, and what a change of one decides.
 
 Provides the league's configurable phase horizons (Phase 1 in days, Phase 2 in
 days, Phase 3 in hours) with the packaged defaults of 5 / 2 / 2.
