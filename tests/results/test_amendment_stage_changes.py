@@ -46,7 +46,13 @@ from leaguebot.attendance.services.hooks.attendance_after_review import sanction
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
 from tests.results.test_appeals_approval_change import _reply_errors, _told
-from tests.results.test_review_stage_change import TEST_LIAM, _logged, _name_liam, _refusals
+from tests.results.test_review_stage_change import (
+    LIAM_NOW,
+    TEST_LIAM,
+    _logged,
+    _name_liam,
+    _refusals,
+)
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
@@ -1736,6 +1742,8 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     pytest.param("appeals", -10, "SPRINT", "Feature Race", f"<@{LIAM}>",
                  id="appeals-stage-of-a-sprint-round"),
     pytest.param("reports", -5, "NORMAL", "Race", TEST_LIAM, id="test-driver"),
+    pytest.param("appeals", -10, "NORMAL", "Race", f"<@{LIAM_NOW}>",
+                 id="driver-changed-account"),
 ])
 async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_penalties(
     tmp_path, stage, seconds, round_format, session, liam_now,
@@ -1748,7 +1756,8 @@ async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_p
     the session as the round names it, and one line in the log channel records it, naming Liam.
     Nothing is saved or posted and the stage stays open on the same deadline. With the entry gone,
     Alex presses Approve again and the stage is approved. Where test mode created Liam, the reply
-    and the log line name him by his test name beside his mention ([COR-TST-051])."""
+    and the log line name him by his test name beside his mention ([COR-TST-051]); where he has
+    changed account since the round, by the account he uses now."""
     league = await _amend_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
