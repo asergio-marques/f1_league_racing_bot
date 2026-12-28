@@ -16,7 +16,7 @@ league a second lineup post every time somebody ran the command.
 
 **A rejected graphic refuses rather than falling back to text.** The caller is the one person
 able to fix the template, so silently drawing text instead would hide a broken template from
-the only person who could put it right (Constitution XIV.7). `test_a_rejected_graphic_refuses_
+the only person who could put it right [COR-LIN-021, IMG-PST-008]. `test_a_rejected_graphic_refuses_
 rather_than_falling_back` holds the reply, and `test_lineup_command.py` the rule itself and the
 matching resource rule: every file already drawn in the batch is discarded when a later division
 rejects, which is the one leak no posting path accounts for.
@@ -418,16 +418,16 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     alone whatever `public` says, one follow-up listing the notice, grouped as it came, under "Image
     notices", labelled as the log line names the picture (`lineup — Division 1`) and linked to the
     log channel's message holding it
-    ([COR-LIN-020]; Constitution XIV.4: no notice in a channel the drivers read). Where
+    ([COR-LIN-020, IMG-PST-021]: no notice in a channel the drivers read). Where
     Division 2 is then refused (the template is missing a field), no picture is sent, and the
     manager is told the refusal and, seen by them alone, the notice already logged, linked. Asked
     for publicly, the channel is shown neither: the public acknowledgement is deleted before
     anything is sent, and the refusal and then the notice are each seen by the manager alone
-    (Constitution XIV.4; [COR-LIN-022]); where Discord refuses to delete the acknowledgement,
+    [COR-LIN-022]; where Discord refuses to delete the acknowledgement,
     the channel is shown one line naming no problem ("⛔ The lineup could not be shown.") and the
     manager is still told the refusal and the notice privately. Where
     the log channel would not take the notice, which costs the link and nothing else
-    (Constitution XIV.4; [IMG-PST-026]), the picture is still sent privately and the
+    [IMG-PST-026], the picture is still sent privately and the
     follow-up still lists the notice under its label, with no link."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -547,7 +547,7 @@ async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):
     The drawing is handed, with the division, the member named as the log channel names them
     ("`Manager` (<@77>)") and the command (`/team lineup`), so that the log entry holding the
     picture's notices opens with both, as every other entry does (owner decision 2026-11-24;
-    Constitution V)."""
+    [IMG-PST-022])."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     drawing = LineupDrawingStub(picture=png)
@@ -601,7 +601,7 @@ async def test_a_public_lineup_refused_is_told_to_the_manager_alone(tmp_path, re
     does not draw its lineup and Discord refuses the first message of the text, which the bot
     answers, in those last two, with its standard failure reply. The public acknowledgement is
     deleted before anything is sent, and the manager alone is told why, by that one message; the
-    channel is shown nothing (Constitution XIV.4: no problem in a channel the drivers read)."""
+    channel is shown nothing ([COR-LIN-022]: no problem in a channel the drivers read)."""
     from leaguebot.framework.utils.interaction_errors import describe, report_failure
 
     division = None

@@ -29,9 +29,8 @@ def zone_names() -> tuple[tuple[str, str], ...]:
     not lowercase ~600 strings per keystroke.
 
     Memoised for the life of the process, in the same spirit as the font index in
-    `image/utils/font_metrics.py`. This is not the caching layer the constitution cautions about
-    at "Performance & Storage Considerations" — that concerns league data at scale, whereas
-    the zone list is a static enumeration shipped by the operating system.
+    `image/utils/font_metrics.py`: the zone list is a static enumeration shipped by the operating
+    system, and no league data.
     """
     return tuple(sorted((zone, zone.casefold()) for zone in available_timezones()))
 

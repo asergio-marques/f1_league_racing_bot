@@ -2,7 +2,7 @@
 Decline asks `attendance.check_in.answer`, whose jobs save the answer and redraw the call when the
 change's turn comes.
 
-The press is judged at the moment it was made (Constitution XIII: the choice locks at the
+The press is judged at the moment it was made ([ATT-ANS-010, ATT-ANS-013]: the choice locks at the
 threshold), never at the moment its turn comes: a driver who pressed in time has answered in time
 though the queue reaches the press after the deadline. **The lock is judged once, in the answer's
 save, and not in the change's check.** The check refuses what is not the lock (the round gone, the

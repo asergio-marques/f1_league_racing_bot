@@ -2760,7 +2760,7 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     Where *refused*, the picture's channel refuses every send on the first try, the picture and
     then its text, so the queue stops at that post; the channel is let accept and a Retry posts
     the table as text. The notice is still carried once, and still kept on the job's result,
-    never lost with the refused try (issue #635; Constitution V; [IMG-PST-025],
+    never lost with the refused try (issue #635; [IMG-PST-022, IMG-PST-025],
     #550)."""
     league = await _built_league(tmp_path)
     target = RESULTS_CHANNEL if picture == "results" else STANDINGS_CHANNEL

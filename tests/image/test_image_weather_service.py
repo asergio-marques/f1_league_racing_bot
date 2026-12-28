@@ -1,6 +1,6 @@
 """Weather resolution and template selection.
 
-Written against Constitution XIV.7, XIV.10 and XIV.16.
+Written against [IMG-SHW-001 to 004] and [IMG-WEA-004].
 """
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def _drawing(phase, fmt="ENDURANCE", sessions=ENDURANCE_SESSIONS, **kw):
     )
 
 
-# ── 1. Template selection: the selecting datum ([IMG-WEA-004], XIV.10) ────
+# ── 1. Template selection: the selecting datum [IMG-WEA-004] ─────────────
 
 
 @pytest.mark.parametrize(

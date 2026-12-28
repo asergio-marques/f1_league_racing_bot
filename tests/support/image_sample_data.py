@@ -457,7 +457,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
 
     *limits* draws the sheet with a point limit configured or with none, which is the pair the
     command produces -- the second showing the block **removed** rather than merely emptied
-    (XIV.4, a configured absence). One limit and not two: a league can only have one, the two
+    (a configured absence [IMG-ATT-015]). One limit and not two: a league can only have one, the two
     config commands refusing each other, so a sample seeding both would show a sheet no league
     could ever be looking at.
 
@@ -632,7 +632,7 @@ def build_rsvp_drawing(root, *, case: str = "sprint"):
 
     The deadline is produced by ``attendance_service.derive_checkin_deadline`` -- the same
     derivation the real thing calls -- so the preview exercises the arithmetic rather than
-    imitating it (Constitution XIV.7).
+    imitating it (`docs/design/image_module.md`, "Image is asked only to draw").
     """
     from datetime import datetime, timezone
 
@@ -838,7 +838,8 @@ _VERDICT_TEXT_OVER = _VERDICT_TEXT_FULL + (
 _VERDICT_TEXT_HUGE = "\n\n".join([_VERDICT_TEXT_OVER] * 12)
 
 #: What the textual announcement carries where the steward entered neither, **without** the
-#: channel emphasis that message applies (XIV.16).
+#: channel emphasis that message applies (`docs/design/image_module.md`, "Image is asked only to
+#: draw").
 VERDICT_TEXT_NOT_PROVIDED = "(not provided)"
 
 
@@ -956,7 +957,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
 def build_spec(template_key: str, root, *, teams=None, variant=None) -> FillSpec:
     """Build a FillSpec for *template_key* against the template's actual ids.
 
-    The template is the authority on what exists (Constitution XIV.2), so the sample
+    The template is the authority on what exists [IMG-TPL-018 to 020], so the sample
     fills whatever addressable ids it declares that this module knows how to populate,
     rather than assuming a field catalogue that has not been ratified yet. That keeps
     `/images test` useful against a league's own templates from day one.
@@ -1146,7 +1147,7 @@ def build_spec(template_key: str, root, *, teams=None, variant=None) -> FillSpec
             asset_directories=directories,
         )
 
-    # Ids *and* layer labels: a field may be addressed by either (Constitution XIV.2).
+    # Ids *and* layer labels: a field may be addressed by either [IMG-TPL-018 to 020].
     # Indexing ids alone would make a template authored entirely with layer labels look
     # as though it declared nothing, and `/images test` would report every field unknown.
     declared = FieldIndex(root).declared()
@@ -1239,7 +1240,7 @@ def build_standings_drawing(root, template_key: str, teams):
 
     The three movement columns are produced by ``standings_service.derive_movement`` — the same
     derivation the real thing calls — so the preview exercises the arithmetic rather than
-    imitating it (Constitution XIV.7).
+    imitating it (`docs/design/image_module.md`, "Image is asked only to draw").
     """
     from leaguebot.image.models.image_catalogues import CapacityError, catalogue_for
     from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot

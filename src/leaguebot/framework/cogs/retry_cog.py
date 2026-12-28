@@ -1,8 +1,8 @@
 """RetryCog — background worker that retries the log lines the log channel failed to take, every
 5 minutes.
 
-Constitution Principle V: a line that fails to post to the log channel is retried until
-delivered, so the log stays complete even under transient Discord API errors (e.g., 503
+A line that fails to post to the log channel is retried until delivered [COR-LOG-021],
+so the log stays complete even under transient Discord API errors (e.g., 503
 upstream overflows). The posts of a change are not retried here but by the change queue.
 """
 

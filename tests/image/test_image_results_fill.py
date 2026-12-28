@@ -176,7 +176,8 @@ def test_rows_beyond_the_entries_leave_by_their_group():
 
 
 def test_every_field_of_an_undrawn_row_is_off_the_canvas():
-    """A field a group removal took off the canvas is not a field left unfilled (XIV.3)."""
+    """A field a group removal took off the canvas is not a field left unfilled [IMG-TPL-033,
+    IMG-TPL-042]."""
     root = _template(3, _QUALIFYING_ROW)
     spec = build_fill_spec(_drawing(QUALIFYING_TEMPLATE_KEY, [_entry(1)]), root)
     assert "row_3_points" in spec.off_canvas
@@ -209,7 +210,7 @@ def test_a_gap_in_the_row_numbering_is_fatal():
 
 
 def test_a_cell_that_does_not_apply_is_emptied_quietly():
-    """Determined to be nothing, so no notice and no mandatory field offended (XIV.3)."""
+    """Determined to be nothing, so no notice and no mandatory field offended [IMG-TPL-027]."""
     root = _template(1, _QUALIFYING_ROW)
     spec = build_fill_spec(
         _drawing(QUALIFYING_TEMPLATE_KEY, [_entry(1, gap=None)]), root
@@ -362,7 +363,7 @@ def test_exactly_the_holder_of_the_bonus_is_recoloured():
 
 
 def test_a_recoloured_field_is_still_filled():
-    """A recolour does not consume the field (XIV.2)."""
+    """A recolour does not consume the field [IMG-TPL-029]."""
     root = _template(2, _RACE_ROW)
     drawing = _drawing(
         RACE_TEMPLATE_KEY,

@@ -115,7 +115,7 @@ class TestFormatSlotsForLog:
 # ---------------------------------------------------------------------------
 # The three shared renderings
 #
-# Constitution XIV.7 obliges the graphic and the message to draw a shared value from one
+# [IMG-SHW-003] obliges the graphic and the message to draw a shared value from one
 # rendering, so each of the three is a function of its own, tested here without composing a
 # whole Discord message around it.
 # ---------------------------------------------------------------------------

@@ -235,7 +235,7 @@ def test_a_missing_nationality_is_reportable_while_the_league_collects_it():
 
 
 def test_a_missing_nationality_is_not_reportable_when_collection_is_off():
-    """XIV.4, v4.3.0 — a configured absence raises no notice."""
+    """[IMG-ART-036, IMG-SET-060]: a configured absence raises no notice."""
     drawing = _draw(
         [_team("India", [_seat(1, "a", nationality=None)])],
         nationality_collected=False,

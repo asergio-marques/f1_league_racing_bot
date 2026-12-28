@@ -233,10 +233,10 @@ async def test_a_retried_calendar_sync_posts_the_text(tmp_path, monkeypatch):
 async def test_a_calendar_sync_whose_render_fails_posts_nothing_and_says_the_old_calendar_stands(
     tmp_path, monkeypatch, answers, words,
 ):
-    """A commanded posting: the render failing posts nothing and deletes nothing (XIV.7). Pro's
-    calendar synced while its drawing comes back with a template problem, or raises "KeyError:
-    7": the reply and the refusal's line give the template problem in its words, and a raised
-    fault by its kind alone, never its own words."""
+    """A commanded posting: the render failing posts nothing and deletes nothing [COR-CAL-017,
+    IMG-PST-008]. Pro's calendar synced while its drawing comes back with a template problem, or
+    raises "KeyError: 7": the reply and the refusal's line give the template problem in its words,
+    and a raised fault by its kind alone, never its own words."""
     league = await ongoing_league(tmp_path, images=True)
     draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(**answers))
 

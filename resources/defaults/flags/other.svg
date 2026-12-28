@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
   <!-- Drawn for a driver who stated no nationality in particular, recorded as the
-       nationality "Other" and resolved by the ordinary slug rule (Constitution XIV.13),
+       nationality "Other" and resolved by the ordinary slug rule [IMG-ART-033],
        exactly as mystery.svg is. "Other" is a value, not an absence: a driver who chose
        it is drawn with this flag, where a driver with no nationality recorded at all is
        drawn with no flag field at all.
        Same 3:2 aspect as this directory's other assets; plain SVG with no clipPath,
-       gradient or filter, and never padded by the generator (XIV.6).
+       gradient or filter, and never padded by the generator [IMG-ART-025].
        Carries no text: text in an asset font-substitutes and would rasterise differently
        from one machine to the next, so the earth is drawn purely as shapes.
        Every parallel is a true chord of the disc and every landmass sits well inside it,

@@ -218,7 +218,7 @@ def test_the_shipped_compounds_are_exactly_the_vocabulary():
 
     `fallback.svg` is not of the set and is excluded by name rather than by counting: it
     stands in for a value the vocabulary no longer admits — a compound recorded before
-    v7.8.0 bound the field — and is required by
+    the field was bound to the five — and is required by
     `test_every_packaged_asset_directory_exists_and_carries_a_fallback` above.
     """
     directory = PROJECT_ROOT / packaged_directory_for("tyre")

@@ -6,7 +6,7 @@ Covers `resolve_drawing` for both championships:
      [IMG-STA-010, IMG-STA-011].
   3. Names, through the person and team conventions.
   4. The drivers graphic drawing the team seating the driver **now** [IMG-STA-013].
-  5. The three derived columns arriving finished — the utility does no arithmetic (XIV.7).
+  5. The three derived columns arriving finished — the utility does no arithmetic [IMG-SHW-002].
   6. The round grid: cell resolution and the constructors' car allocation.
 """
 from __future__ import annotations
@@ -151,7 +151,7 @@ def test_the_heading_fields_are_carried_through():
 
 
 def test_the_lifecycle_label_is_drawn_on_the_graphic():
-    """XIV.16 (v4.5.0): the split with message text is not exclusive."""
+    """[IMG-STA-003, IMG-STA-009]: the split with message text is not exclusive."""
     assert _drivers_drawing(result_status="FINAL").result_status_label == "Final Results"
     assert (
         _drivers_drawing(result_status="AWAITING_REPORT_VERDICTS").result_status_label
@@ -224,7 +224,7 @@ def test_every_non_reserve_team_is_drawn_including_at_zero_points():
 
 
 def test_entries_are_ordered_by_the_position_the_standings_recorded():
-    """The countback is already applied there; the graphic reads it (XIV.12)."""
+    """The countback is already applied there; the graphic reads it [IMG-SHW-002, IMG-STA-012]."""
     drawing = _drivers_drawing(
         snapshots=[_driver(2, 2, 30), _driver(1, 1, 50)],
         display_names={1: "A", 2: "B"},
@@ -274,7 +274,7 @@ def test_a_nationality_is_carried_where_one_is_recorded():
 
 
 def test_the_movement_record_is_carried_through_untouched():
-    """XIV.7: the composer formats it as the textual standings do and performs no arithmetic of
+    """The composer formats it as the textual standings do and performs no arithmetic of
     its own."""
     movement = Movement(previous_position=3, change=2, direction=MOVEMENT_GAINED)
     drawing = _drivers_drawing(movements={1: movement, 2: None})
@@ -323,7 +323,7 @@ def test_the_points_are_the_recorded_totals_rendered_as_text():
 
 
 def test_the_recorded_position_is_carried_not_the_drawing_order():
-    """XIV.7: the graphic and the table may not disagree about a value both draw.
+    """[IMG-SHW-003]: the graphic and the table may not disagree about a value both draw.
 
     A reserve who raced holds a standing position. With the reserves toggle off they are
     not drawn, so the recorded positions of those below them keep their gaps — exactly as

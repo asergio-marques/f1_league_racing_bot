@@ -10,12 +10,12 @@ by its own jobs:
   round's check-in is closed (``checkin_cleared``), any answers left for it and the reserve
   placements made on them are cleared, and the log channel is told, all in the one save
   [ATT-RST-003].
-- `post_call`: the call is posted (the graphic on the first try alone, text on every later one,
-  Constitution XIV r8) and recorded with the job's mark: its message and channel, and a NO_RSVP row
-  for each of the division's seated drivers. A call refused, a check-in channel unset or gone,
-  stops the queue, the notice saying what is left for the round (`left_for_the_queue`). A call that
-  replaces one standing plans a `delete_earlier` job for each of the earlier call's messages, after
-  it, so the earlier call comes down only once the new one has landed and is recorded.
+- `post_call`: the call is posted (the graphic on the first try alone, text on every later one
+  [ATT-CAL-025, ARC-PST-013]) and recorded with the job's mark: its message and channel, and a
+  NO_RSVP row for each of the division's seated drivers. A call refused, a check-in channel unset or
+  gone, stops the queue, the notice saying what is left for the round (`left_for_the_queue`). A call
+  that replaces one standing plans a `delete_earlier` job for each of the earlier call's messages,
+  after it, so the earlier call comes down only once the new one has landed and is recorded.
 
 A round is owed one call: a call asked of a round that has one standing, a cancelled round, a round
 whose results are in or whose check-in is over, or with attendance off is dropped, judged when it
@@ -420,8 +420,8 @@ def check_in_steps(
             teams=rsvp_service.roster_embed_teams(roster, answers),
         )
         role = row["mention_role_id"]
-        # The check-in graphic is drawn once, on the first try (Constitution XIV r8): a retry
-        # posts the text. It is the one generation call of the module (XIV.17).
+        # The check-in graphic is drawn once, on the first try [ATT-CAL-025, ARC-PST-013]: a retry
+        # posts the text. It is the one generation call of the module [IMG-PST-004].
         attachment = None
         faults: list[str] = []
         drawn_lines: tuple[str, ...] = ()

@@ -6,7 +6,7 @@ decided and nothing is drawn (``leaguebot.results.services.publishing.results_dr
 column groups leave, and which single row is recoloured.
 
 **This module renders nothing and works nothing out.** Every value the graphic and the textual
-table both draw arrives already formatted, which is Constitution XIV.7 as amended at v4.4.0, and
+table both draw arrives already formatted [IMG-SHW-003], which is
 why no lap time, gap, interval, lap count or penalty is formatted below.
 """
 from __future__ import annotations
@@ -84,7 +84,7 @@ def build_fill_spec(
 
         Every emptying here is of a value the data **determined** to be nothing — a
         sanction column of a phase not yet closed, the gap of the entry holding the
-        reference lap — so it is quiet and offends no mandatory field (XIV.3).
+        reference lap — so it is quiet and offends no mandatory field [IMG-TPL-027].
         """
         if field_id not in declared:
             return
@@ -114,7 +114,7 @@ def build_fill_spec(
     put_optional("season_number", drawing.season_number)
     put_optional("division_tier", drawing.division_tier)
 
-    # Column groups (XIV.2, v4.4.0). Each wraps its column's heading and no cell of any
+    # Column groups [IMG-TPL-035]. Each wraps its column's heading and no cell of any
     # row, so it leaves whole while that phase stands open — a heading over a column of
     # empty cells being a heading the generation cannot otherwise reach. A template
     # declaring neither carries its heading over an emptied column, which is meant.
@@ -126,7 +126,7 @@ def build_fill_spec(
     for entry in drawn:
         stem = f"{_ROW_PREFIX}_{entry.ordinal}"
         # Filled from the ordinal itself — the renumbering is already persisted, and a
-        # comparison here could only disagree with a fact (XIV.11, v4.4.0).
+        # comparison here could only disagree with a fact [IMG-RES-010, IMG-TPL-052].
         put(f"{stem}_position", str(entry.ordinal))
         put(f"{stem}_driver_name", entry.driver_name)
         put(f"{stem}_team_name", entry.team_name)
@@ -156,7 +156,7 @@ def build_fill_spec(
             put(f"{stem}_best_lap", entry.best_lap)
             put(f"{stem}_gap", entry.gap)
             # Always offered to the resolver: an absent compound draws the tyre class's
-            # fallback and reports nothing, which the catalogue declares (XIV.13, v4.4.0).
+            # fallback and reports nothing, which the catalogue declares [IMG-ART-016, IMG-RES-022].
             if f"{stem}_tyre" in declared:
                 image_data[f"{stem}_tyre"] = ("tyre", entry.tyre or "")
         else:
@@ -165,7 +165,7 @@ def build_fill_spec(
             put(f"{stem}_ingame_penalty", entry.ingame_penalty)
             # The module's one data-driven recolour, for the driver who set the fastest
             # lap whether or not it scored. It does not consume the field: the fastest lap
-            # is filled above exactly as any other cell is (XIV.2).
+            # is filled above exactly as any other cell is [IMG-TPL-029].
             if (
                 entry.holds_fastest_lap
                 and drawing.fastest_lap_colour
@@ -173,7 +173,7 @@ def build_fill_spec(
             ):
                 recolour[f"{stem}_fastest_lap"] = drawing.fastest_lap_colour
 
-    # The fastest-lap block: a block group (XIV.2, v4.4.0) wrapping fields that stand or
+    # The fastest-lap block: a block group [IMG-TPL-035] wrapping fields that stand or
     # fall together. Removed whole where the session has no fastest lap; where the template
     # declares no group, the fields alone are emptied.
     if not drawing.is_qualifying:
@@ -199,7 +199,7 @@ def build_fill_spec(
 
     # Rows the template declares beyond the session's entries. Each leaves by its group,
     # which this type makes mandatory, and every field it takes with it is off the canvas
-    # and therefore not unresolved (XIV.3).
+    # and therefore not unresolved [IMG-TPL-033, IMG-TPL-042].
     for ordinal in range(len(drawn) + 1, capacity + 1):
         group_id = f"{_ROW_PREFIX}_{ordinal}_group"
         off_canvas.update(_row_fields_declared(declared, ordinal))
@@ -225,7 +225,7 @@ def build_fill_spec(
         image_data=image_data,
         catalogue=catalogue,
         # Shorten the canvas to the rows this division actually fills, carrying the
-        # caption band beneath them up with it (XIV.2, v7.1.0). A template declaring no
+        # caption band beneath them up with it [IMG-TPL-053 to 055, 059]. A template declaring no
         # crop point is drawn at its full height, exactly as before.
         **row_crop_fields(declared, drawn=len(drawn), capacity=capacity),
     )

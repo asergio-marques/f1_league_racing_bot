@@ -81,7 +81,7 @@ def build_fill_spec(
 
         A template composing a fixed label around the season, or a flag inside a plate,
         declares the group so that neither is left standing empty around what is not there
-        (XIV.2).
+        [IMG-TPL-033].
         """
         if field_id not in declared:
             return
@@ -108,8 +108,8 @@ def build_fill_spec(
     put_optional("country_name", drawing.country_name)
 
     # The round's country flag, resolved from the country by the module's slug rule. A
-    # banner heads a round rather than picturing it, so it draws no circuit map: XIV.13
-    # admits a track-class field on the calendar and the check-in graphic alone.
+    # banner heads a round rather than picturing it, so it draws no circuit map: a
+    # track-class field is drawn on the calendar and the check-in graphic alone [IMG-ART-038].
     if "track_flag" in declared:
         if drawing.country_name:
             image_data["track_flag"] = ("flag", drawing.country_name)

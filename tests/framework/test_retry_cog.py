@@ -3,7 +3,7 @@
 Issue #208, where it was one of two small core cogs at under half coverage. The other, the
 reset command, was withdrawn with issue #247 and its tests with it.
 
-**`RetryCog` exists because Discord fails transiently** (Constitution VII). Its loop must
+**`RetryCog` exists because Discord fails transiently** [COR-LOG-021, COR-LOG-024]. Its loop must
 survive a database it cannot read and a message it cannot deliver — a worker that died on the
 first failure would stop retrying everything else queued behind it, which is the one thing it
 is for.
@@ -53,7 +53,7 @@ def _pending(entries, error=None):
 
 
 async def test_every_queued_message_is_retried():
-    """Constitution VII: messages that fail to post are retried until delivered. Each try is
+    """[COR-LOG-021]: messages that fail to post are retried until delivered. Each try is
     handed the change queue's clock, the bot's clock, as its "now"."""
     cog = _retry_cog()
     cog._bot.change_queue.now = MagicMock(return_value=NOW)

@@ -155,7 +155,7 @@ async def read_nationality_collected(db_path: str, drawing: ImageDrawing) -> boo
     The answer is the image module's nationality switch, asked of *drawing* on one connection of
     the reader's own: whatever the image module's own switch says, whatever the signup module's
     state, and test mode or not. Where it is off, a graphic with no flags is exactly what was
-    configured and raises nothing (XIV.4's configured absence). Where it is on, a driver who
+    configured and raises nothing [IMG-ART-036, IMG-SET-060]. Where it is on, a driver who
     holds no nationality is an ordinary emptied optional field and reports as one.
 
     Where the switch cannot be read, flags are drawn: a broken read is not a reason to fail a
@@ -179,7 +179,7 @@ async def read_driver_names(
     *,
     division_id: int | None = None,
 ) -> dict[int, str]:
-    """The name each driver is drawn under (XIV.16, and [IMG-SHW-006]).
+    """The name each driver is drawn under [IMG-SHW-006].
 
     The display name of their Discord account on the server at the moment of generation,
     falling through the names the league recorded for them (in their signup to the season of

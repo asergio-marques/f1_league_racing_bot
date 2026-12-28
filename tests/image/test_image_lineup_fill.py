@@ -150,7 +150,7 @@ def test_an_unoccupied_seat_empties_its_name_and_removes_its_images():
     )
     spec = build_fill_spec(drawing, _template([2]))
     # `empty_quietly`, not `empty`: the value is *determined* to be empty, so it raises no
-    # notice and does not offend the mandatory classification (XIV.3).
+    # notice and does not offend the mandatory classification [IMG-TPL-027].
     assert "team_1_driver_2_name" in spec.empty_quietly
     assert "team_1_driver_2_name" not in spec.empty
     assert "team_1_driver_2_name" not in spec.remove

@@ -114,7 +114,7 @@ async def post_attendance_sheet(
     queue, which would post a second copy beside the retry. A division never given a channel
     raises too, its message naming `/attendance channel attendance`, so the queue stops there and
     does not complete having posted nothing; a cancelled round posts nothing and raises nothing.
-    *as_text* leaves the graphic out, which is how a job retries (Constitution XIV rule 8).
+    *as_text* leaves the graphic out, which is how a job retries [ATT-SHT-056, ARC-PST-013].
     A fault of the name read (`read_driver_names`) is not caught here: it propagates and stops the
     job for Retry, on the text-only path too, since the text sheet is ordered by the same names.
 
@@ -137,7 +137,7 @@ async def post_attendance_sheet(
     picture draws (image's `SANCTION_ANNOTATIONS`), whichever occasion the sheet is for and
     whichever job posts it; the caller hands in no list of the drivers sanctioned.
 
-    **The replacement ordering (Constitution XIV.8).** The replacement is produced and posted
+    **The replacement ordering [COR-QUE-079, ARC-CHG-020].** The replacement is produced and posted
     **before** the message it replaces is deleted, so that at no instant is the channel
     without a sheet. A failed post therefore leaves the division holding the sheet it had,
     rather than none at all.
@@ -168,7 +168,7 @@ async def post_attendance_sheet(
     # whatever the `attendance` toggle says [ATT-SHT-050]. The recording flow already skips a
     # cancelled round upstream; the guard stands here too so the rule holds wherever this is
     # called from, and so that no graphic is ever generated for a posting that will not happen
-    # (XIV.8 — no posting, no graphic).
+    # ([IMG-PST-001]: no posting, no graphic).
     async with get_connection(db_path) as db:
         round_facts = await round_facts_on(db, round_id)
     if (
@@ -280,7 +280,7 @@ async def post_attendance_sheet(
     # Rendered *before* anything is sent or destroyed, and entirely optional: a failure here
     # leaves ``attachment`` None and the textual sheet below is posted exactly as it always
     # was. The graphic never gates this posting, and this posting never gates a sanction
-    # (XIV.7 — image output adds no precondition).
+    # ([IMG-PST-011]: image output adds no precondition).
     faults: list[str] = []
     drawn_lines: list[str] = []
     attachment = (
@@ -306,10 +306,11 @@ async def post_attendance_sheet(
 
     # ── Produce ───────────────────────────────────────────────────────────
     # The one send site, for the graphic and the text alike. Nothing has been destroyed at this
-    # point, so a failure here leaves the previously posted sheet standing (XIV.8).
+    # point, so a failure here leaves the previously posted sheet standing [COR-QUE-079,
+    # ARC-CHG-020].
     try:
         if attachment is not None:
-            # **The graphic replaces the table, not merely decorates it** (XIV.16).
+            # **The graphic replaces the table, not merely decorates it** [ATT-SHT-024].
             # The message carries no text: the heading is drawn on the sheet, so text above it
             # would only say it twice (the text form keeps the heading). Posting the full
             # textual body beside the attachment would tell a league everything twice and ping
@@ -628,7 +629,7 @@ async def _sheet_attachment(
     Nothing raised here escapes but the grid of rounds failing to be read (`_stop_on_unreadable_grid`)
     and a switch nobody signed up for, which the gate raises (a fault in the bot's assembly,
     [ARC-ERR-022]): a graphic must never prevent, delay or condition the posting it rides on,
-    still less the sanctions enforced beside it (XIV.7), but a sheet drawn with an empty grid
+    still less the sanctions enforced beside it [IMG-PST-011], but a sheet drawn with an empty grid
     would replace the standing one with a wrong one.
 
     **A fault the drawing falls back from is returned as well as logged** [ARC-ERR-020]: each
@@ -666,7 +667,7 @@ async def _sheet_attachment(
 
         # The grid: every round the division holds, run or not, and what each
         # conferred on each driver. The points are **read** from the record the module
-        # persisted — already net of pardons — and never recomputed here (XIV.7).
+        # persisted — already net of pardons — and never recomputed here [IMG-SHW-002].
         headings, cells, tracks = await _round_grid(
             db_path, division_id, profile_ids, faults=faults
         )
@@ -736,7 +737,7 @@ async def _sheet_attachment(
             # Where the league switched nationality collection off at its source, a sheet with
             # no flags at all is exactly what was configured and raises nothing — rather than
             # one notice per driver, on every render, reporting a setting back to whoever
-            # chose it (XIV.4's configured absence).
+            # chose it [IMG-ART-036, IMG-SET-060].
             nationality_collected=collected,
         )
 

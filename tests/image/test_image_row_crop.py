@@ -1,10 +1,10 @@
-"""Shortening a row template to the rows a division actually fills (XIV.2, v7.1.0).
+"""Shortening a row template to the rows a division actually fills [IMG-TPL-053 to 055, 059].
 
 The standings and attendance templates provide fifty rows; a division of twenty drivers was
 drawn on all fifty, thirty of them blank. The calendar already cropped itself, and this
 generalises the mechanism to every image type drawn as a list of rows.
 
-The part that needed the constitution amended, and the part most at risk from a refactor:
+The part with a rule of its own [IMG-TPL-059], and the part most at risk from a refactor:
 all four shipped templates carry a caption band **beneath** the last row, so the crop carries
 that band up by the height it is about to remove instead of cutting it off.
 """
@@ -94,7 +94,7 @@ def test_a_full_division_is_final_so_the_off_canvas_notice_may_fire():
 
 
 def test_a_template_declaring_no_crop_point_is_not_cropped():
-    """Every league's own template pre-dates v7.1.0 and must render at full height."""
+    """Every league's own template may pre-date the crop and must render at full height."""
     fields = row_crop_fields({"row_1_name", "row_2_name"}, drawn=2, capacity=4)
     assert fields["crop"] is None
     assert fields["footer"] is None

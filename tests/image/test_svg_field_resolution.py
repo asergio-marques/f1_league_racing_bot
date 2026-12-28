@@ -1,4 +1,4 @@
-"""Field resolution: identifier first, layer label as fallback (Constitution XIV.2).
+"""Field resolution: identifier first, layer label as fallback [IMG-TPL-018 to 020].
 
 Pure tests — no database, no Discord, no rasteriser.
 """
@@ -270,7 +270,7 @@ def test_nested_groups_leave_together():
 
 
 def test_a_field_taken_off_by_its_group_is_not_unresolved():
-    """Constitution XIV.3 — removal is not a failure to fill."""
+    """Removal is not a failure to fill [IMG-TPL-033, IMG-TPL-042]."""
     result, _ = render(
         '<g id="a_group"><text id="a">x</text></g>',
         empty=["a"],
@@ -300,7 +300,7 @@ def test_inline_size_alone_reduces_to_one_line():
 def test_shape_inside_without_inline_size_wraps(tmp_path):
     """A shape-inside is meaningless except as a wrap instruction."""
     # `line-height` is declared because a wrapped field without one is a problem and never
-    # reaches layout (XIV.5, v4.8.0); the wrap this test pins is unaffected by its value.
+    # reaches layout [IMG-TXT-026]; the wrap this test pins is unaffected by its value.
     result, out = render(
         '<rect id="box" x="0" y="0" width="120" height="200"/>'
         '<text id="prose" style="shape-inside:url(#box);font-size:10px;line-height:1.2">x</text>',
@@ -359,7 +359,7 @@ def test_emptying_one_field_of_a_row_leaves_the_rest_of_the_row():
 
 
 def test_unused_rows_are_removed_by_their_groups():
-    """Fewer data than slots: the spare rows leave (Constitution XIV.12)."""
+    """Fewer data than slots: the spare rows leave [IMG-TPL-042]."""
     rows = RowSpec(capacity=5, fields=frozenset({"position", "driver_name"}))
     _, out = render(_rows(5), empty=[rows.row_id(i) for i in (4, 5)])
     index = FieldIndex(out)

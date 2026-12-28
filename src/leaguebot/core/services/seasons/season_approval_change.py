@@ -31,7 +31,7 @@ discarded, since without it no round would ever run, and only Retry moves the qu
 driver's roles, the notice that the season's posts are being made, each division's lineup,
 calendar, opening standings and opening sheet, and the notice's deletion. The closing job writes
 the one line that records the approval and what a league admin discarded. A job tried again posts
-as text (Constitution XIV, rule 8).
+as text [ARC-PST-013, ARC-PST-014].
 """
 from __future__ import annotations
 
@@ -926,6 +926,6 @@ def _drawn_notices(ctx: OutcomeContext) -> tuple[DrawnNotices, ...]:
     (`drawn_notices_in`), labelled and linked as the posting job's own log line is. A picture
     fallen back to text is not reported here — that is the posting's own log line — and the
     notices themselves are a line of the posting's job, in the log channel, so this reply carries
-    them without the approval logging them again (Constitution XIV.4, "where each is reported",
-    "how they are reported")."""
+    them without the approval logging them again
+    [IMG-PST-021, IMG-PST-025, IMG-PST-026]."""
     return drawn_notices_in(ctx.steps)

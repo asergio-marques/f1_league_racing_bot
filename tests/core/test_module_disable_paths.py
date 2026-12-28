@@ -5,13 +5,13 @@ dependency rules on the way *in*, this one covers what each module leaves behind
 — which differs per module, deliberately, and is the part a reader would be most tempted to
 make uniform.
 
-**The image module clears its flag and nothing else**, as Principle X rule 6 asks of every
+**The image module clears its flag and nothing else**, as [COR-MOD-012] asks of every
 module: a disabled module keeps its configuration [COR-MOD-012]. No image configuration value names
 a Discord channel, role, message or scheduled job, so re-enabling has nothing kept to check
 against the server. `test_disabling_images_keeps_the_configuration` is the test a later reader
 clearing a module's setup on the way out would break.
 
-**Attendance keeps its division channels too** (#449). Principle X rule 6 asks the same of it as
+**Attendance keeps its division channels too** (#449). [COR-MOD-012] asks the same of it as
 of every module: a league switching it back on finds each division's check-in and attendance
 channels where it left them. Only each division's attendance-sheet message id goes, as a message
 id is not configuration.
@@ -165,7 +165,7 @@ async def test_disabling_images_clears_the_flag(tmp_path):
 
 
 async def test_disabling_images_keeps_the_configuration(tmp_path):
-    """Principle X rule 6: a disabled module keeps its configuration. No image config value
+    """[COR-MOD-012]: a disabled module keeps its configuration. No image config value
     names a channel, role, message or job, so nothing kept needs checking on the way back in — a
     reader clearing settings on the way out would wipe a league's whole image setup against
     that rule. The reply says the configuration is kept and that every aspect reverts to text,
@@ -307,7 +307,7 @@ async def test_disabling_attendance_clears_the_flag(tmp_path):
 
 
 async def test_disabling_attendance_keeps_its_division_channels(tmp_path):
-    """Principle X rule 6: a disabled module keeps its configuration, the channels it names
+    """[COR-MOD-012]: a disabled module keeps its configuration, the channels it names
     included, so a league switching attendance back on finds each division's check-in channel
     where it left it."""
     league, cog, asked = await _attendance_league(tmp_path, divisions=2)

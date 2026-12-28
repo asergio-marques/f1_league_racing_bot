@@ -4,7 +4,7 @@ These files are the second resolution tier, so on a fresh install every graphic 
 entirely out of them — a fault here reaches every league at once, and reaches them before
 they have supplied anything of their own to mask it.
 
-The contract (resources/README.md, Constitution XIV.6):
+The contract (resources/README.md):
 
 * authored at exactly the aspect declared for the class — the generator never pads, and the
   converter smears edge pixels across any letterbox band rather than leaving it clear;
@@ -87,7 +87,7 @@ def test_every_shipped_asset_declares_its_class_aspect(asset_class, path):
     """A stretched mark is exempt, and its artwork is checked for being drawable instead.
 
     Nothing can be asserted about the ratio of a file whose slot distorts it to fit — the
-    template decides the shape, and two templates may decide differently (XIV.6, v7.5.0).
+    template decides the shape, and two templates may decide differently [IMG-ART-022].
     What still binds is that the file declares a size at all, since a viewBox-less asset has
     no intrinsic geometry to stretch.
 
@@ -118,7 +118,7 @@ def test_no_shipped_asset_carries_text_or_a_forbidden_construct(asset_class, pat
     root = ET.parse(path).getroot()
     tags = {element.tag for element in root.iter()}
 
-    # A gradient is **not** forbidden (Constitution XIV.6, v7.4.0). It was, without a reason
+    # A gradient is **not** forbidden (`resources/README.md`). It was, without a reason
     # ever being recorded, while the templates depended on one throughout; two assets whose
     # gradients share an id were then shown to render independently, the rasteriser treating
     # each referenced file as its own document. Nothing was being protected against.

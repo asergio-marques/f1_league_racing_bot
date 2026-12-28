@@ -1,8 +1,8 @@
 """Nationality-to-country map for flag asset resolution.
 
 The flag asset class is keyed on a **country**, not on a nationality adjective, so
-that one directory serves both a driver's flag and a round's (Constitution XIV.13,
-"The country a flag stands for"). This module carries the correspondence.
+that one directory serves both a driver's flag and a round's [IMG-ART-029 to
+IMG-ART-031]. This module carries the correspondence.
 
 The country names here are spelled exactly as ``tracks.country`` spells them, which
 is what lets a British driver and the British Grand Prix resolve the same file. That

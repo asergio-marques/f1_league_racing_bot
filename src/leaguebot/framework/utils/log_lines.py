@@ -547,9 +547,9 @@ def drawn_notices_section(groups: Iterable[DrawnNotices]) -> str:
     may carry bold of its own (the log line bolds the division's name in it); the section bolds the
     whole label, and a bold inside one would end it early and leave stray asterisks, so the label
     is flattened first and the log line is left as it was. "" where *groups* is empty, so a caller
-    adds it and its separating blank line only when there is something to say (Constitution XIV.4:
-    a command's output carries the notices of what it drew). No line is indented: Discord would
-    draw an indented label inside the list of the picture before it."""
+    adds it and its separating blank line only when there is something to say
+    ([IMG-PST-025]: a command's output carries the notices of what it drew). No line is indented:
+    Discord would draw an indented label inside the list of the picture before it."""
     lines: list[str] = []
     for group in groups:
         label = group.label.replace("**", "")

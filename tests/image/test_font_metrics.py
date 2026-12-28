@@ -1,6 +1,6 @@
 """Font resolution and measurement.
 
-A missing first-choice family is a **notice**, never a problem (Constitution XIV.4): a
+A missing first-choice family is a **notice**, never a problem [IMG-PST-007, IMG-PST-019]: a
 host without a template's preferred face still renders.
 """
 from __future__ import annotations
@@ -324,8 +324,8 @@ def test_the_regular_face_chosen_is_the_nearest_to_400_not_the_first_alphabetica
     ids=["own", "root", "group"],
 )
 def test_measurement_errs_narrow_however_the_family_was_declared(where, template):
-    """A line the measurement admits must be a line the canvas holds (XIV.5), wherever the
-    family was declared.
+    """A line the measurement admits must be a line the canvas holds (`docs/design/image_module.md`,
+    "The template model"), wherever the family was declared.
 
     Compared against the converter's own query rather than against a guess: it reports the
     drawn width of the element, kerning and shaping included, which is exactly the number
@@ -405,7 +405,7 @@ def test_a_condensed_face_never_stands_in_for_its_normal_sibling():
     Indexed on family alone it can win the "Arial" slot outright, and every line is then
     measured narrower than the rasteriser draws it — the direction "errs narrow" forbids.
     Found by rendering a verdict to PNG and watching its justification run off the canvas,
-    which is the whole reason XIV.14 requires the check be made against the raster.
+    which is the whole reason the check is made against the raster.
     """
     from leaguebot.image.utils.font_metrics import face_index  # noqa: PLC0415
 

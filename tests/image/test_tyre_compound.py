@@ -1,6 +1,6 @@
 """The five compounds, and the spellings a steward may write for each.
 
-The vocabulary is a closed set the module defines (Constitution XIV.13, v7.8.0), and it
+The vocabulary is a closed set the module defines [IMG-ART-010, IMG-ART-014], and it
 does two jobs that must stay one rule: it decides what a qualifying submission may record,
 and — through the same normalisation — which file the qualifying graphic draws. A test that
 pinned only the first would let the two drift, so the packaging half is pinned beside it in
@@ -51,7 +51,7 @@ def test_each_accepted_spelling_gives_its_compound(written, expected):
 def test_case_and_punctuation_variants_are_one_alias_and_not_several(written):
     """Keyed on the normalised form, so the table cannot go out of step with the filename.
 
-    Constitution XIV.13 requires one normalisation rule for every class. Reusing it here
+    There is one normalisation rule for every class [IMG-ART-004]. Reusing it here
     is what makes the spelling a steward types and the file it resolves to the same rule,
     rather than two tables that agree today.
     """

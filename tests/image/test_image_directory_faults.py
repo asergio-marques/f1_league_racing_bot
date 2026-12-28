@@ -7,7 +7,7 @@ it nothing to act on.
 
 The reason is now logged and carried onto the ``FillSpec``, so the message names what was
 actually wrong. A directory that merely does not exist is a different case and is still
-passed through: its assets fall back, as Rule XIV.13 requires.
+passed through: its assets fall back [IMG-ART-017].
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class TestResolveConfiguredDirectories:
         assert "flag" in faults
 
     def test_a_directory_that_does_not_exist_still_resolves(self):
-        """Containment is all that is judged; a missing folder falls back per XIV.13."""
+        """Containment is all that is judged; a missing folder falls back [IMG-ART-017]."""
         directories, faults = resolve_configured_directories(
             _config(flag_directory="resources/no_such_folder"), PAIRS
         )

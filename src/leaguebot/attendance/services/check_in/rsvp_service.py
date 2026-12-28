@@ -282,7 +282,7 @@ async def _checkin_attachment(
 
     Every failure returns None and the call posts exactly as the textual flow composes it —
     role mention, embed, three buttons — because a graphic that displaces nothing has no text
-    to restore (XIV.7). The round's attendance rows are opened afterwards either way.
+    to restore [IMG-CHK-002]. The round's attendance rows are opened afterwards either way.
 
     The full error of each fault goes to the host's log, and a clause saying what was left out is
     added to *faults*, if given, for the call's job to write as a line [ARC-ERR-020]. The deadline

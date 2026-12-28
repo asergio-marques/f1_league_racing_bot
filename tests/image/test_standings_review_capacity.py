@@ -4,7 +4,7 @@ templates draw the season? ([IMG-STA-051], #283)
 Both standings catalogues declare ``capacity=None``: their rows are counted from the template
 file, not from a number in the catalogue, so ``declared_capacities()`` cannot see them.
 
-Two ceilings, caught at two moments, as Constitution XIV.12 requires:
+Two ceilings, caught at two moments [COR-PLC-014, COR-PLC-015]:
 
 * **A driver assignment** that would take a division past the drivers template's rows is
   refused with the change unapplied. Core counts and refuses
@@ -181,7 +181,7 @@ async def test_a_calendar_longer_than_the_round_columns_is_reported(tmp_path):
 
 
 async def test_a_template_drawing_no_grid_at_all_is_not_an_overflow(tmp_path):
-    """XIV.3 — a template that draws the classification alone is a legitimate choice."""
+    """[IMG-STA-006]: a template that draws the classification alone is a legitimate choice."""
     drawing = _drawing(
         {DRIVERS: _report(_template_file(tmp_path, DRIVERS, rows=5, rounds=0), DRIVERS)}
     )

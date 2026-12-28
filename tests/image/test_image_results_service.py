@@ -175,7 +175,7 @@ def test_a_team_with_no_name_is_drawn_as_unknown_never_as_a_role():
 
 
 def test_a_driver_with_no_resolvable_name_is_fatal():
-    """A mandatory field whose value cannot be determined aborts the render (XIV.3)."""
+    """A mandatory field whose value cannot be determined aborts the render [IMG-TPL-024]."""
     with pytest.raises(ResultsDataError, match="no name could be resolved"):
         _resolve([_qual(1, 10)], driver_names={})
 

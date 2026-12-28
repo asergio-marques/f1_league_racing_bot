@@ -1,6 +1,6 @@
 """What the sheet and the textual sheet must say identically [IMG-SHW-003].
 
-Constitution XIV.7: where the graphic draws a value the text path also draws, the two are one
+[IMG-SHW-003]: where the graphic draws a value the text path also draws, the two are one
 rendering with two presentations. This file pins the three shared values — the driver's name,
 the team held at generation and the points total — so a later change to either path cannot
 silently part them. The sanction annotation, drawn as the plain literal the message emphasises,

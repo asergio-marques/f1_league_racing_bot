@@ -14,8 +14,9 @@ refusing would leave a league unable to set up the module they are trying to ins
 rasteriser *for*.
 
 **Re-enabling is lossless.** The configuration is created only where it is missing, so an
-existing configuration is left exactly as it was [IMG-MOD-041] — the other half of Principle X
-rule 6, under which the disable keeps the configuration and re-enabling finds it as it stood; `tests/image/test_image_module_flow.py` pins both halves.
+existing configuration is left exactly as it was [IMG-MOD-041] — the other half of
+[COR-MOD-012], under which the disable keeps the configuration and re-enabling finds it as it stood;
+`tests/image/test_image_module_flow.py` pins both halves.
 
 **Every aspect starts disabled on the first switch-on.** A league enabling the module for the
 first time does not thereby start posting graphics; each output aspect is opted into separately,

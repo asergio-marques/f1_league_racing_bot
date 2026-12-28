@@ -1,6 +1,6 @@
 """How render notices are reported — grouping, subject, and the link back to the log.
 
-Notices are a degradation audit (Constitution XIV.4, Principle V). Three things govern how
+Notices are a degradation audit [IMG-PST-019 to 023]. Three things govern how
 they surface, and each is pinned here:
 
 * **Where.** The calculation log on every path; a command's own reply only for
@@ -53,7 +53,7 @@ def test_identical_culprits_are_counted_rather_than_repeated():
 
 
 def test_a_lone_notice_still_names_its_field():
-    """XIV.4: a notice that stands alone says where it happened. Grouping must not cost
+    """[IMG-PST-023]: a notice that stands alone says where it happened. Grouping must not cost
     that — it is only the twenty-way repetition that has nothing to say. It names the field
     and not the template's internal key, which a league never reads."""
     lines = grouped_notice_lines(

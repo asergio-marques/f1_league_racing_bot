@@ -8,7 +8,7 @@ moves the season on (to Waiting with the signup module on, test mode or not, to 
 otherwise), keeps the signup settings the season is confirmed with through the "configuration
 confirmed" hook, signup's subscriber writing on the save's own connection, and writes its audit
 entry and its line. A fault in the save leaves the season in configuration with nothing kept, and
-stops the queue for a retry (core specification [COR-QUE-030]; constitution V).
+stops the queue for a retry (core specification [COR-QUE-030, COR-CFG-021]).
 
 The league is `configuring_league`'s: season 3 in configuration, results on. Admin (77) runs the
 review in channel 610 and presses. Every test drives the real cog and the real queue through

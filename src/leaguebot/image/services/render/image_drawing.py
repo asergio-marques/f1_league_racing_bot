@@ -136,12 +136,12 @@ _DECLARED_REMEDY = (
     "Enlarge that template, or disable the images module, before adding another driver."
 )
 
-#: The season review's own remedies (XIV.9): a warning names the one way out, enlarging the
+#: The season review's own remedies: a warning names the one way out, enlarging the
 #: template, since the aspect is already on and turning it off would lose the picture outright
 #: rather than just the one division it cannot draw.
 _REVIEW_REMEDY = "Enlarge the template to draw it."
 
-#: The round guard's own remedy (XIV.12): naming both ways out, since enlarging the template
+#: The round guard's own remedy [COR-RND-031]: naming both ways out, since enlarging the template
 #: and turning the aspect off are genuinely different decisions a league may reasonably take.
 _ROUND_REMEDY = (
     "Enlarge the template, or turn the `calendar` image aspect off with `/images config toggle`."
@@ -391,7 +391,7 @@ class ImageDrawing:
         return problems
 
     async def round_capacity_problem(self, would_hold: int) -> CapacityProblem | None:
-        """The round guard (XIV.12): naming both ways out, since enlarging the template and
+        """The round guard [COR-RND-031]: naming both ways out, since enlarging the template and
         turning the `calendar` aspect off are genuinely different decisions."""
         path = await self._drawn_template(CALENDAR_ASPECT, CALENDAR_TEMPLATE_KEY)
         if path is None:
@@ -410,7 +410,7 @@ class ImageDrawing:
         return CapacityProblem(problem=problem, remedy=_ROUND_REMEDY)
 
     async def calendar_review_problem(self, longest: Held) -> CapacityProblem | None:
-        """The review's warning (XIV.9): the calendar is posted as text rather than not at
+        """The review's warning: the calendar is posted as text rather than not at
         all, so the division holding the longest calendar is named, never refused.
 
         Gated on the `calendar` aspect and a valid template, not on the module: the warning
@@ -434,8 +434,8 @@ class ImageDrawing:
         return CapacityProblem(problem=problem, remedy=_REVIEW_REMEDY)
 
     async def sheet_review_problem(self, longest: Held) -> CapacityProblem | None:
-        """The sheet's round columns against the season's longest calendar (XIV.9). A
-        template drawing no round grid at all is a legitimate choice (XIV.3), not a problem.
+        """The sheet's round columns against the season's longest calendar. A
+        template drawing no round grid at all is a legitimate choice [IMG-ATT-004], not a problem.
 
         Gated on the `attendance` aspect and a valid template, not on the module
         (`_reviewed_template`), as `calendar_review_problem` is."""
@@ -498,7 +498,7 @@ class ImageDrawing:
                 ))
 
             # Nought round columns means the template draws no season grid, which is a
-            # legitimate choice (XIV.3) and never a divergence.
+            # legitimate choice [IMG-STA-006] and never a divergence.
             if declared_rounds and longest.count > declared_rounds:
                 problems.append(CapacityProblem(
                     problem=(
@@ -511,7 +511,7 @@ class ImageDrawing:
         return problems
 
     async def checkin_review_problem(self, sessions: int) -> CapacityProblem | None:
-        """The check-in call's sessions against the season's most demanding round (XIV.9).
+        """The check-in call's sessions against the season's most demanding round.
 
         Gated on the `rsvp` aspect and a valid template, not on the module
         (`_reviewed_template`), as `calendar_review_problem` is."""
@@ -577,7 +577,7 @@ class ImageDrawing:
         never a phase, without reading the round, and its picture is drawn on phase 1's footing.
         Every reason a graphic is not drawn (the module off, the aspect off, the template invalid,
         the round unreadable, the render failed) hands back no file, and the caller posts the
-        textual forecast it was going to post anyway (XIV.7).
+        textual forecast it was going to post anyway [IMG-MOD-009, IMG-PST-007].
 
         The two switches are asked before anything else is read, so that a picture that was not due
         (the module or its weather aspect off) says nothing, whatever else could not be read. A
@@ -664,15 +664,16 @@ class ImageDrawing:
         The one entry point the check-in call's post job calls, handing the *deadline_at* it
         computed. Every reason a call carries no picture (the module off, the aspect off, the
         template invalid, the render failed) hands back no file, and the call is posted exactly as
-        the textual flow composes it (XIV.7). The lines are the render's notices, named for the
-        call they pertain to, and the fault of a picture that was due and not drawn, headed by
-        the toggle's name; the caller writes them in its own save [ARC-ERR-011].
+        the textual flow composes it [IMG-MOD-009, IMG-PST-007]. The lines are the render's notices,
+        named for the call they pertain to, and the fault of a picture that was due and not drawn,
+        headed by the toggle's name; the caller writes them in its own save [ARC-ERR-011].
 
         A stated exception to the gates: one that cannot be read answers no picture and no line
         (`aspect_wanted`). The catch-all is around the drawing, a graphic riding on a post
         [ARC-ERR-020]: a fault in any of it is a line, never a break in the call or in opening the
-        round's attendance rows (XIV.7); a switch nobody signed up for (`SwitchNotSignedUp`) is not
-        one, being a fault in the bot's assembly, and is raised, as `aspect_wanted` raises it.
+        round's attendance rows [IMG-PST-011]; a switch nobody signed up for (`SwitchNotSignedUp`)
+        is not one, being a fault in the bot's assembly, and is raised, as `aspect_wanted` raises
+        it.
         """
         what = image_rsvp_post.describe(
             season_number=season_number, division_name=division_name, round_number=round_number
@@ -731,8 +732,8 @@ class ImageDrawing:
 
         The catch-all is around the drawing alone, a graphic riding on a post [ARC-ERR-020]: a
         fault in any of it is a line, never a break in the posting or in the sanctions enforced
-        beside it (XIV.7); a switch nobody signed up for (`SwitchNotSignedUp`) is not one, being
-        a fault in the bot's assembly, and is raised.
+        beside it [IMG-PST-011]; a switch nobody signed up for (`SwitchNotSignedUp`) is not one,
+        being a fault in the bot's assembly, and is raised.
         """
         import discord
 
@@ -891,11 +892,11 @@ class ImageDrawing:
         What is drawn is the *drawings* the results module composed, keyed by championship
         ("drivers", "constructors"), after it asked `aspect_wanted` for each template (so that a
         sound drivers template still draws while a faulty constructors template falls back to
-        text: the unit of failure is one graphic, XIV.4) and found a picture due: a championship
-        it did not hand in is not drawn. Each is drawn on its own: its render's notices and the
-        problem of a picture that was due and not drawn come back as lines headed by the toggle's
-        name and naming *subject*, what the standings are of, and a championship that did not
-        draw has no file.
+        text: the unit of failure is one graphic, [IMG-PST-009]) and found a picture due: a
+        championship it did not hand in is not drawn. Each is drawn on its own: its render's notices
+        and the problem of a picture that was due and not drawn come back as lines headed by the
+        toggle's name and naming *subject*, what the standings are of, and a championship that did
+        not draw has no file.
 
         A fault in resolving the directories or the fill of one is raised, for the post to name
         as the reason the text stands, and the picture of the other championship, if already
@@ -943,7 +944,7 @@ class ImageDrawing:
         With no *template_key* the two switches alone are asked, the module and the aspect, so
         that nothing is read for a picture before it is known to be due; with one, the template
         behind the aspect must be valid as well, each template being the unit of failure
-        (XIV.4). A switch nobody signed up for (`SwitchNotSignedUp`) is a fault in the bot's
+        [IMG-PST-009]. A switch nobody signed up for (`SwitchNotSignedUp`) is a fault in the bot's
         assembly and is raised, never read as off.
 
         A stated exception: a gate that cannot be read must never lose a league its picture's
@@ -1220,7 +1221,7 @@ class ImageDrawing:
         """Draw *division_id*'s lineup in *guild* for a season review, which is drawn inside the
         review's job: each seated driver's missing portrait obtained, and the uncommitted
         drivers drawn in where *include_uncommitted*. A commanded drawing rejects rather than
-        falling back (Constitution XIV.7), so a refusal the league can put right comes back as
+        falling back [COR-LIN-021, IMG-PST-008], so a refusal the league can put right comes back as
         the problem's words after "❌", and a lineup not drawn at all (a switch off, no server)
         with no words. A fault in the bot is raised as it is, for the review's job to word by its
         kind. The notices come back for the job to record."""

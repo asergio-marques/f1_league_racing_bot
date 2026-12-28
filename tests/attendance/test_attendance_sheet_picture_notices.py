@@ -4,7 +4,7 @@ Covers a driver's flag in its three states: drawn, missing for a driver who gave
 and left out for a league that collects none; the artwork that falls back; and where a report
 of either may go.
 
-The distinction this file exists to hold is XIV.4's: a **configured** absence has not degraded
+The distinction this file exists to hold is this one: a **configured** absence has not degraded
 and raises nothing. A league that switched nationality collection off has already been told, by
 itself; reporting it back once per driver on every render would bury the notices that mean
 something under the one that cannot.
@@ -89,7 +89,7 @@ def test_a_driver_who_stated_none_is_an_ordinary_emptied_optional_and_reports():
 
 
 def test_collection_switched_off_at_its_source_reports_nothing_at_all():
-    """XIV.4: nothing has degraded — the graphic draws what the league configured."""
+    """Nothing has degraded: the graphic draws what the league configured [IMG-ART-036]."""
     spec = build_fill_spec(
         _drawing(nationalities={1: None}, nationality_collected=False), _sheet()
     )
@@ -141,7 +141,7 @@ def test_a_round_with_no_track_has_its_image_removed():
     assert "round_1_flag" in spec.remove
 
 
-# ── Where a report goes (XIV.4) ───────────────────────────────────────────
+# ── Where a report goes [IMG-PST-021, IMG-PST-025, IMG-PST-026] ───────────
 
 
 def test_neither_hook_can_post_into_a_channel_a_driver_reads():

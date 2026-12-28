@@ -163,7 +163,7 @@ class StepContext(OutcomeContext):
     """What a step reads: the change as `OutcomeContext` gives it, and the step itself.
 
     *tries* is how many times the step has failed on Discord before, so that a posting step can
-    post as text on a retry (Constitution XIV, rule 8). *kept* is what the stopped job's last try
+    post as text on a retry [ARC-PST-013, ARC-PST-014]. *kept* is what the stopped job's last try
     left on it (the `result` of the `StepFailedOnDiscord` it raised, or the result a record that
     raised had been handed), None on a first try: a posting job reads it to remove the messages its
     last try sent before it posts again. *reply_updatable* is whether the change's acknowledgement

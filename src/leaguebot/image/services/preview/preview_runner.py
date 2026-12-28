@@ -185,7 +185,7 @@ async def send_preview(
     drawn_with_notices: list[tuple[str, Sequence[Any]]] = []
     for label, template_key, outcome in outcomes:
         if outcome.problem:
-            # A problem means no image at all: never a partial one (XIV.4).
+            # A problem means no image at all: never a partial one [IMG-PRE-033].
             lines.append(f"❌ {label}: {outcome.problem.message()}")
         else:
             lines.append(f"✅ {label}")

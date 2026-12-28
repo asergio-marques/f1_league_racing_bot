@@ -462,7 +462,7 @@ async def test_the_standings_pictures_are_named_for_the_season_the_division_and_
 # Standings composition
 #
 # post_standings composed one message from both championships inline. It is now split so a
-# per-championship fallback can post one section alone (Constitution XIV.7, v4.5.0). The
+# per-championship fallback can post one section alone [IMG-PST-010, IMG-STA-067, RES-OUT-030]. The
 # split changed *how* the message is assembled and must not have changed what it says.
 # ---------------------------------------------------------------------------
 
@@ -515,7 +515,8 @@ def test_one_championship_alone_carries_neither_the_other_nor_its_heading():
     assert "**Driver Standings**" in only_drivers
     assert "**Team Standings**" not in only_drivers
     assert _TEAMS not in only_drivers
-    # the heading and lifecycle label still ride on it — they are message text (XIV.16)
+    # the heading and lifecycle label still ride on it — they are message text [RES-OUT-021,
+    # RES-OUT-010]
     assert only_drivers.startswith(f"{_HEADING}\n{_LABEL}\n\n")
 
 

@@ -10,7 +10,7 @@ line for each job a league admin discarded, for the outcome and the `Incomplete`
 **Every failure stops the queue** (the owner's rule), and so a job here never swallows what the
 old code reported and went on from. A division with no verdicts channel set, or one given and
 since deleted, fails the job that needs it ("reported, not skipped"): the manager sets the channel
-and presses Retry. A retry posts as text (Constitution XIV, rule 8).
+and presses Retry. A retry posts as text [ARC-PST-013].
 
 **The heading is a job of its own** (`announce_heading`), ahead of the verdicts, and a heading
 Discord refuses stops the queue with no verdict posted ahead of it; once discarded, the verdicts go
@@ -695,9 +695,9 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
         country_name=context.get("country_name"),
         mystery=bool(context.get("mystery")),
     )
-    # The picture is drawn on the first try alone, a retry heading the batch in words (Constitution
-    # XIV, rule 8); what it said is kept with every stop that follows, so that the try which posts
-    # hands it back with its own.
+    # The picture is drawn on the first try alone, a retry heading the batch in words
+    # [ARC-PST-013, RES-VER-010]; what it said is kept with every stop that follows, so that the try
+    # which posts hands it back with its own.
     drawn = framed_picture_lines(ctx.named, ctx.what, (), kept=ctx.kept, label="verdict banner")
     attachment = None
     if ctx.tries == 0:
@@ -1158,7 +1158,7 @@ async def _describe_lineup(ctx: StepContext) -> str:
 
 
 async def _refresh_lineup(ctx: StepContext, hook: AttendanceAfterReview) -> StepResult:
-    """Post the division's lineup, once, as text on a try again (Constitution XIV, rule 8).
+    """Post the division's lineup, once, as text on a try again [ARC-PST-013].
 
     Placement posts none of its own, so this is the one post a sanction owes. The job returns the
     message posted and the one it replaces, saves the new id with its mark and plans the

@@ -7,7 +7,7 @@ The matrix that matters is the per-championship one. The textual standings are a
 message carrying both championships; the graphics are two. So a drivers graphic that will
 not draw must fall back to the drivers section *alone* — falling back to the whole textual
 message would print the constructors table a second time, beside the constructors graphic
-that had just drawn it ([IMG-STA-067], Constitution XIV.4 and XIV.7).
+that had just drawn it [IMG-STA-067, IMG-PST-009].
 """
 from __future__ import annotations
 
@@ -693,7 +693,7 @@ async def test_a_round_drawn_after_two_run_rounds_fills_both_columns(
 
 @pytest.mark.rasteriser
 async def test_the_posting_paths_own_drawings_reach_a_png(tmp_path):
-    """Rule XIV.14 — the check is against the raster, never the SVG.
+    """The check is against the raster, never the SVG.
 
     The preview path is rasterised elsewhere. This takes the **posting** path's own
     resolver — real snapshots, the division's real calendar, real seats — through the
@@ -1434,7 +1434,7 @@ async def test_the_constructors_cars_carry_the_chips_too(tmp_path):
 
 @pytest.mark.rasteriser
 async def test_the_three_marks_reach_the_raster_in_their_own_corners(tmp_path):
-    """Rule XIV.14 — the marks are verified as pixels, never as markup.
+    """The marks are verified as pixels, never as markup.
 
     The tests above prove the right assets were chosen and the hrefs anchored. Only the raster
     proves they were *drawn where the artwork says*: an href the rasteriser cannot follow, a

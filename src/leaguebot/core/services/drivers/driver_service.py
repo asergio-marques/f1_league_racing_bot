@@ -65,7 +65,7 @@ async def write_transition(
 ) -> None:
     """Write *profile_id*'s move from *current* to *new_state*, within the caller's transaction.
 
-    The one place a driver's state is written (Constitution VIII: no code path sets a state
+    The one place a driver's state is written ([COR-DRV-020]: no code path sets a state
     directly). A caller changing a state as part of a larger write — a sack freeing seats in the
     same transaction, the driver pass ending a season — calls this rather than issuing the UPDATE
     itself, so the transition table governs every route alike. Raises InvalidDriverTransition for a

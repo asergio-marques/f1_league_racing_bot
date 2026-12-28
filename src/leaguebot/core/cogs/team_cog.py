@@ -446,7 +446,8 @@ class TeamCog(commands.Cog):
 
         Every refusal is sent to the manager alone, and so first takes down the public
         acknowledgement (`_PublicAcknowledgement`), which would otherwise give the first
-        follow-up its own visibility and show the refusal in the channel (Constitution XIV.4).
+        follow-up its own visibility and show the refusal in the channel [COR-LIN-020, 022,
+        IMG-PST-021].
         """
         season = await self.bot.season_service.get_confirmed_season(
 
@@ -490,7 +491,8 @@ class TeamCog(commands.Cog):
         ) as lineups:
             if lineups.drawn:
                 # The notices are told to the manager alone, whatever `public` says: a channel
-                # the drivers read carries the picture and nothing else (Constitution XIV.4).
+                # the drivers read carries the picture and nothing else [COR-LIN-020, 022,
+                # IMG-PST-021].
                 section = drawn_notices_section(lineups.notices)
                 if lineups.problem is not None:
                     refusal = (
@@ -590,11 +592,12 @@ class _PublicAcknowledgement:
 
     Discord gives the first follow-up after a deferral the deferral's visibility, whatever the
     follow-up asks, so a refusal sent first would be shown in the channel the drivers read
-    (Constitution XIV.4). `take_down` deletes the acknowledgement while it stands, so that the next
-    follow-up is seen as it asks, by the manager alone. Where Discord refuses the deletion, the
-    channel is given one neutral line, naming no problem, as that first follow-up, and the refusal
-    follows privately all the same. `standing` is cleared once anything has been sent, after which
-    there is nothing to take down: deleting the original then would delete what was sent.
+    [COR-LIN-020, 022, IMG-PST-021]. `take_down` deletes the acknowledgement while it stands, so
+    that the next follow-up is seen as it asks, by the manager alone. Where Discord refuses the
+    deletion, the channel is given one neutral line, naming no problem, as that first follow-up, and
+    the refusal follows privately all the same. `standing` is cleared once anything has been sent,
+    after which there is nothing to take down: deleting the original then would delete what was
+    sent.
     """
 
     def __init__(self, interaction: discord.Interaction, *, standing: bool) -> None:

@@ -196,7 +196,7 @@ _VALID_LINEUP_SVG = (
 
 #: A sound results template carries the five whole-graphic mandatory fields and one
 #: complete row. The two kinds share every field but the columns of their rows, and a
-#: template must carry its own kind's alone — a sibling's field is a fault (XIV.3, v4.4.0).
+#: template must carry its own kind's alone — a sibling's field is a fault [IMG-TPL-010].
 def _results_svg(*row_columns: bytes) -> bytes:
     columns = b"".join(
         b'<text id="row_1_%s">x</text>' % name for name in row_columns
@@ -227,7 +227,7 @@ _VALID_RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty
 
 #: A sound standings template carries the three whole-graphic mandatory fields and one
 #: complete row. It declares **no round**, which is sound: the results grid is an optional
-#: unit (XIV.3, v4.5.0) and a template declaring none of it draws a classification alone.
+#: unit [IMG-STA-006] and a template declaring none of it draws a classification alone.
 #: The two championships are siblings whose row catalogues differ, so each gets its own.
 def _standings_svg(*row_extra: bytes) -> bytes:
     extra = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_extra)
@@ -251,8 +251,8 @@ _VALID_STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
 
 #: A sound attendance sheet: the two whole-graphic mandatories and one complete row. It
-#: declares no round at all, the grid being an optional unit (XIV.3), and no position, the row
-#: ordinal of a sheet being a place in the layout and not a datum (XIV.11, v4.6.0).
+#: declares no round at all, the grid being an optional unit [IMG-ATT-004], and no position, the row
+#: ordinal of a sheet being a place in the layout and not a datum [IMG-TPL-052, IMG-ATT-007].
 _VALID_ATTENDANCE_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -264,7 +264,7 @@ _VALID_ATTENDANCE_SVG = (
 )
 
 #: A sound check-in call. No session at all, and none of the values a button press can
-#: change — which is what makes the type static (XIV.17).
+#: change — which is what makes the type static [IMG-PST-004].
 _VALID_RSVP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'

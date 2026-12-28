@@ -7,9 +7,9 @@ bot authored, stopping at someone else's.
 
 That heuristic was wrong as soon as two of the bot's own postings sat next to each other — which is
 exactly what the amendment replay produces, because it posts the replacement **before** destroying
-the original (Constitution XIV.8). Deleting the old anchor walked straight into the new posting and
-deleted it. The columns here are what retired the walk (rule 11 of #345); `_delete_posting` now
-removes what was recorded and nothing else.
+the original [COR-QUE-079, ARC-CHG-020]. Deleting the old anchor walked straight into the new
+posting and deleted it. The columns here are what retired the walk (rule 11 of #345);
+`_delete_posting` now removes what was recorded and nothing else.
 
 The columns pinned here are the fix's foundation: the ids are captured at send time, so deletion
 removes what posting actually created rather than what adjacency suggests. They are nullable

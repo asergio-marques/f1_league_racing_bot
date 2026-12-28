@@ -2,8 +2,8 @@
 
 Pure: no database, no Discord. That is what makes the engine unit-testable without a bot.
 
-Constitution XIV.1 makes the template's declared ``width``/``height`` the authoritative
-canvas — the renderer reads it from the root and assumes no fixed canvas for any image
+The template's declared ``width``/``height`` are the authoritative canvas [IMG-TPL-002,
+IMG-TPL-003] — the renderer reads it from the root and assumes no fixed canvas for any image
 type.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 #: Templates are authored in Inkscape, whose layer label is the fallback address for a
-#: field (Constitution XIV.2): a league manager sets the label and never sees the
+#: field [IMG-TPL-018 to 020]: a league manager sets the label and never sees the
 #: identifier the editor generated.
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 NSMAP = {"svg": SVG_NS, "xlink": XLINK_NS, "inkscape": INKSCAPE_NS}
@@ -45,7 +45,7 @@ _UNIT_TO_PX = {
 
 
 class SvgError(Exception):
-    """Base for template-level problems (Constitution XIV.4 problems, never notices)."""
+    """Base for template-level problems (problems, never notices [IMG-PST-007])."""
 
 
 class SvgParseError(SvgError):
@@ -295,7 +295,7 @@ def length(value: str | None) -> float | None:
 
 
 def canvas_of(root: etree._Element) -> tuple[int, int]:
-    """Return the template's declared canvas in pixels (Constitution XIV.1).
+    """Return the template's declared canvas in pixels [IMG-TPL-002, IMG-TPL-003].
 
     Falls back to the ``viewBox`` when width/height are absent or given as percentages,
     because a template sized entirely by viewBox still declares a canvas. Raises
@@ -323,13 +323,13 @@ def canvas_of(root: etree._Element) -> tuple[int, int]:
     return int(round(width)), int(round(height))
 
 
-#: Suffix marking a removable group (Constitution XIV.2): the chrome around a field
+#: Suffix marking a removable group [IMG-TPL-033]: the chrome around a field
 #: leaves the graphic together with the value it introduces.
 GROUP_SUFFIX = "_group"
 
 
 class FieldIndex:
-    """Resolve a field *name* to an element (Constitution XIV.2).
+    """Resolve a field *name* to an element [IMG-TPL-018 to 020].
 
     Two addresses, in order of authority:
 
@@ -403,8 +403,8 @@ class FieldIndex:
 # ── Style resolution ──────────────────────────────────────────────────────
 #
 # Needed twice: by the fastest-lap contrast check to read the background a
-# template draws behind that field, and by the recolour operation, which XIV.2 requires
-# be merged into inline style precisely *because* a presentation attribute loses to the
+# template draws behind that field, and by the recolour operation, which is
+# merged into inline style precisely *because* a presentation attribute loses to the
 # template's own stylesheet. Same resolution, so it lives here once.
 
 _DECLARATION_RE = re.compile(r"([\w-]+)\s*:\s*([^;]+)")
@@ -426,7 +426,8 @@ def declarations(text: str | None) -> dict[str, str]:
 
 
 def merge_style(element: etree._Element, updates: dict[str, str | None]) -> None:
-    """Merge *updates* into the element's inline ``style`` (XIV.2).
+    """Merge *updates* into the element's inline ``style`` (`docs/design/image_module.md`, "The
+    template model").
 
     Merged, not replaced: overwriting ``style`` would discard whatever else the template
     declared on the same element. A value of ``None`` drops the declaration.
@@ -437,7 +438,7 @@ def merge_style(element: etree._Element, updates: dict[str, str | None]) -> None
 
     Inline is the strongest source, which is why two callers need it and it lives here
     rather than in either of them: :mod:`leaguebot.image.utils.svg_fill` writes a data-driven recolour this
-    way because XIV.2 requires it beat the template's stylesheet, and
+    way because it must beat the template's stylesheet, and
     :mod:`leaguebot.image.utils.svg_palette` writes a gradient stop this way because Inkscape will not apply
     a class rule to a ``<stop>`` at all.
     """
@@ -561,7 +562,7 @@ def computed_style(
     """Resolve an element's effective declarations, weakest source first.
 
     Order: presentation attributes, then matching stylesheet rules, then inline
-    ``style``. Inline wins, which is why XIV.2 requires a recolour be written there.
+    ``style``. Inline wins, which is why a recolour is written there.
     Among the rules, an element name's lose to a class's and a class's to an id's; among
     class rules, the one declared later wins (see :class:`Stylesheet`).
 

@@ -12,7 +12,7 @@ championships; the graphics are two, the driver standings first and the construc
 with its own id column on the round's row in `round_standings_posts`. Every other aspect draws
 one attachment per call and lets its caller loop.
 
-**Failure is per championship** (Constitution XIV.4). A drivers graphic that will not draw
+**Failure is per championship** [IMG-PST-009]. A drivers graphic that will not draw
 falls back to the drivers section **alone** — never to the whole textual message, which
 would print the constructors table a second time beside the graphic that just drew it. That
 is why ``results_post_service`` keeps section formatting and message composition apart, and
@@ -20,7 +20,8 @@ why :class:`StandingsDrawn` says which championships drew rather than simply whe
 
 **The textual path is not reformed by this module.** Where the image flow does not run — no
 drawing in scope, the module disabled, the `standings` toggle off, neither template valid —
-`StandingsDrawn.applicable` is False and the caller's body runs untouched (Constitution XIV.7).
+`StandingsDrawn.applicable` is False and the caller's body runs untouched [IMG-MOD-009,
+IMG-PST-007].
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ Covers:
   2. Byte-identical textual output when the module is off.
   3. The heading both forms share.
   4. Fallback to text on a fatal render for an *uncommanded* posting; rejection with
-     nothing posted for a commanded one (XIV.7).
+     nothing posted for a commanded one [COR-CAL-017, IMG-PST-008].
   5. Posting deletes nothing: the message a calendar replaces is deleted by a job after its
      post (#439, slice 6; `tests/core/test_calendar_steps.py`).
   6. Test mode does not suppress the replacement deletion, which is half of a replacement
@@ -172,7 +172,7 @@ async def test_uncommanded_posting_falls_back_to_text_on_a_fatal_render(monkeypa
 
 @pytest.mark.asyncio
 async def test_commanded_posting_is_rejected_and_posts_nothing(monkeypatch):
-    """XIV.7 — the one person able to fix the template is told, not fobbed off."""
+    """[COR-CAL-017]: the one person able to fix the template is told, not fobbed off."""
     drawing = CalendarDrawingStub(problem="bad template")
     channel, _ = _channel()
     replace = AsyncMock()
@@ -264,7 +264,7 @@ async def test_a_raising_post_raises_and_queues_no_retry(tmp_path, monkeypatch, 
 
 @pytest.mark.asyncio
 async def test_a_post_as_text_draws_nothing(monkeypatch):
-    """A retried post goes as text (Constitution XIV rule 8): with the league drawing its
+    """A retried post goes as text [COR-CAL-022, ARC-PST-013]: with the league drawing its
     calendar, nothing is drawn and the textual calendar is posted."""
     drawing = CalendarDrawingStub(wanted=True)
     monkeypatch.setattr(cps, "replace_calendar_message", AsyncMock(return_value=[555]))

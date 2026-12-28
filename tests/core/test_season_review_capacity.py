@@ -212,7 +212,7 @@ async def test_the_lineup_check_asks_of_each_division_s_race_teams_in_tier_order
     ]
 
 
-# ── The round a division would hold (XIV.12) ──────────────────────────────
+# ── The round a division would hold [COR-RND-031] ─────────────────────────
 
 
 @pytest.mark.parametrize("found,refusal", [
@@ -232,7 +232,7 @@ async def test_a_round_past_the_calendar_is_refused_in_core_s_words(tmp_path, fo
     assert drawing.asked == [("round_capacity_problem", 25)]
 
 
-# ── The review's warnings (Constitution XIV.9) ────────────────────────────
+# ── The review's warnings ─────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("names,longest", [

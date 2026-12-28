@@ -144,7 +144,7 @@ def test_every_clock_has_a_name_a_manager_reads():
 
 
 def test_the_pair_names_the_zone_it_is_drawn_in():
-    """XIV.15: one zone for every reader, and the graphic says which."""
+    """[IMG-SHW-017, IMG-SHW-018]: one zone for every reader, and the graphic says which."""
     date_text, time_text = format_date_and_time(
         SUNDAY, ZoneInfo("Europe/Lisbon"), "DDDD_ORD_MONTH_YYYY", "24H"
     )

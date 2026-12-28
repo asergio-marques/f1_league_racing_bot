@@ -1,7 +1,7 @@
 """Unit tests for posting a session's results as a graphic.
 
 The graphic is an alternative output beside the text, never a replacement for it
-(Constitution XIV.7). Every test here asserts either that the image path ran, or that the
+[IMG-MOD-009, IMG-PST-007]. Every test here asserts either that the image path ran, or that the
 textual body still runs untouched where it did not.
 """
 from __future__ import annotations
@@ -575,8 +575,8 @@ async def test_the_stored_fastest_lap_override_reaches_the_drawing(tmp_path):
 
 
 async def test_a_discord_failure_posting_the_image_falls_back_to_the_text(tmp_path):
-    """XIV.7: a service fault is not a generation fault, and text is what gets posted, in the
-    same try [RES-OUT-029]."""
+    """[IMG-PST-007]: a service fault is not a generation fault, and text is what gets posted, in
+    the same try [RES-OUT-029]."""
     import discord
 
     from leaguebot.image.services.aspects import image_results_post
@@ -628,7 +628,8 @@ async def test_a_discord_failure_posting_the_image_falls_back_to_the_text(tmp_pa
 
 
 async def test_an_unexpected_fault_in_the_image_path_never_blocks_the_posting(tmp_path):
-    """The unit of failure is one graphic (XIV.4): the league still gets its results."""
+    """The unit of failure is one graphic [IMG-PST-007, IMG-PST-011]: the league still gets its
+    results."""
     from leaguebot.image.services.aspects import image_results_post
     from leaguebot.results.services.publishing import results_drawing_composer
     from leaguebot.results.services.publishing.results_post_service import produce_session_results

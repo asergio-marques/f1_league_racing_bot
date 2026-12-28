@@ -182,7 +182,7 @@ async def test_a_check_in_call_s_render_notices_reach_the_log_once_naming_the_ro
     carries the notice once, in a block opening with the bot and the change ("posting the check-in
     call of round 4 in **Pro**"), then a heading naming round 4, season 3 and Pro, and the notice
     grouped beneath under its kind in plain words, naming its field; no block without a heading
-    carries it a second time (issue #635; Constitution V)."""
+    carries it a second time (issue #635; [IMG-PST-022])."""
     league = await _league(tmp_path)
     _draw_with(league, tmp_path, "notice")
 

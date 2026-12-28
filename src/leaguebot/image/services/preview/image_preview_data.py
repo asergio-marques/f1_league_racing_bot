@@ -45,7 +45,8 @@ VERDICT_TEXT_OVER = VERDICT_TEXT_FULL + (
 VERDICT_TEXT_HUGE = "\n\n".join([VERDICT_TEXT_OVER] * 12)
 
 #: What the textual announcement carries where the steward entered neither, **without** the
-#: channel emphasis that message applies (XIV.16).
+#: channel emphasis that message applies (`docs/design/image_module.md`, "Image is asked only to
+#: draw").
 VERDICT_TEXT_NOT_PROVIDED = "(not provided)"
 
 #: The five lengths a verdict preview draws its free text at, shortest first. The fifth is

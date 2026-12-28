@@ -1,7 +1,6 @@
 # Image module
 - [IMG-MOD-001] The image module draws what the bot posts as pictures, from templates a league may make its own, in place of text.
 - [IMG-MOD-002] What a division, a round, a team, a seat and a driver *are*, the stages of a season, the channels a division posts to and how a change is carried out are specified in [the core specification](core_specification.md). What a posting says, and when it is made, belongs to the module it reports: [results and standings](results_module_specification.md), [attendance](attendance_module_specification.md) and [weather](weather_module_specification.md), and to core for the calendar and the lineup. This document says how each is drawn.
-- [IMG-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 - [IMG-MOD-004] Four words are used throughout:
   - [IMG-MOD-005] **output**: one of the nine kinds of posting that may be drawn;
   - [IMG-MOD-006] **template**: the SVG drawing a picture is made from;
@@ -22,7 +21,6 @@
 - [IMG-MOD-019] Every output shall be off by default.
 
 ## Who may do what
-- [IMG-MOD-020] The module shall be switched on by "module enable images" and switched off by "module disable images", each a league admin's command.
 - [IMG-MOD-021] Every "images" command shall be a league manager's.
 - [IMG-MOD-022] Every reply to an "images" command, a preview and its errors included, shall be seen by the member who ran it alone.
 - [IMG-MOD-023] While the module is off every "images" command shall be refused, but for two:
@@ -36,12 +34,9 @@
   - [IMG-MOD-029] It shall be stated as well by "images config view", by every preview and by the reply to switching the module on, and no output shall be switched on without it.
 
 ## Switching the module on and off
-- [IMG-MOD-030] The module shall be off by default.
-- [IMG-MOD-031] Switching on a module already on, or off a module already off, shall be refused.
-- [IMG-MOD-032] When the module may be switched on and off is set out in the core specification [COR-MOD-007].
 
 ### Switching on
-- [IMG-MOD-033] Switching it on shall judge every channel that an output already on posts to, as IMG-SET-016 judges them for an output being switched on. Where one is gone from the server or lacks a permission the posting needs, the module shall stay off.
+- [IMG-MOD-033] Switching the module on shall judge every channel that an output already on posts to, as IMG-SET-016 judges them for an output being switched on. Where one is gone from the server or lacks a permission the posting needs, the module shall stay off.
   - [IMG-MOD-034] The reply shall name each such channel, with what it lacks and the outputs that post there, and shall say to give the bot those permissions, to set those channels again, or to switch those outputs back to text, and then to switch the module on again.
   - [IMG-MOD-035] An output posted as text shall have no channel judged.
   - [IMG-MOD-036] Where the bot cannot tell, nothing shall change and the reply shall say to switch the module on again.
@@ -565,6 +560,7 @@
   - [IMG-PST-016] a fault in the bot is named by its kind in plain words, saying that it is the bot's, that its detail is in the host's log, and what posts the picture once it is cleared; and
   - [IMG-PST-017] where Inkscape is absent, that the host must install it, and what posts the picture once it has.
   - [IMG-PST-018] The raw message of a program shall never be shown.
+- [IMG-PST-038] What kept a picture from being drawn shall be told in the log channel, to the member who asked for the picture, or by a season's review, and never in a channel drivers read.
 
 ### What a picture had to do without
 - [IMG-PST-019] What a picture was drawn without, or drawn differently for, shall be a **notice**. It shall not keep the picture from being posted.
@@ -1125,7 +1121,7 @@
 - [IMG-WEA-009] The templates of Phases 2 and 3 shall have a place for all that a round of theirs can hold:
   - [IMG-WEA-010] four sessions for a sprint round and, in Phase 3, three slots in each; and
   - [IMG-WEA-011] two sessions for any other and, in Phase 3, four slots in each, as an endurance race needs.
-  - [IMG-WEA-012] One that has fewer, or none, is at fault, the round it could not draw being named.
+  - [IMG-WEA-012] One that has fewer, or none, is at fault, how many it has and how many it needs being given.
 - [IMG-WEA-013] A short qualifying holds at most two slots, a sprint race one, a long race three and a full race four.
   - [IMG-WEA-014] A full qualifying holds at most three.
 

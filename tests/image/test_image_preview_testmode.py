@@ -287,7 +287,8 @@ class TestTheNationalityTally:
         self, bot, db_path
     ):
         """The image module's nationality switch is off, and every mock driver holds British,
-        which its signup gave: no flag is drawn for any of them, and none is counted (XIV.4)."""
+        which its signup gave: no flag is drawn for any of them, and none is counted [IMG-ART-036,
+        IMG-SET-060]."""
         await _seed_test_season(db_path, nationalities=("British",))
         async with get_connection(db_path) as db:
             await db.execute("UPDATE image_config SET nationality_accepted = 0")

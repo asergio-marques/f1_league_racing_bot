@@ -40,8 +40,8 @@ TEMPLATE_KEY = "calendar_template"
 
 #: The values a round of the mystery format carries. Its track is concealed until the
 #: round is run, so the record holds none — but the round is drawn all the same and
-#: marked as such, and every mandatory field takes a real value (Constitution XIV.3, and
-#: [IMG-SHW-019]).
+#: marked as such, and every mandatory field takes a real value
+#: [IMG-SHW-019].
 MYSTERY_COUNTRY = MYSTERY_DATUM
 MYSTERY_RACE_NAME = MYSTERY_GRAND_PRIX
 MYSTERY_TRACK_NAME = MYSTERY_DATUM
@@ -116,7 +116,7 @@ def _format_moment(
     """Render *moment* as (date, time) in the configured zone.
 
     A graphic cannot carry a Discord timestamp, so it carries one zone for every reader
-    and says which (Constitution XIV.15).
+    and says which [IMG-SHW-017, IMG-SHW-018].
     """
     return format_date_and_time(moment, _zone(zone_name), date_format, time_format)
 
@@ -304,8 +304,8 @@ def build_fill_spec(
         put(f"{prefix}_date", entry.date_text)
         put(f"{prefix}_time", entry.time_text)
         # A round is pictured two ways and the template chooses, round by round: the
-        # country flag, the circuit map, both, or neither (XIV.13). Each is optional
-        # and answers its own miss with its own class's fallback — a flag that does not
+        # country flag, the circuit map, both, or neither [IMG-ART-038, IMG-TPL-011]. Each is
+        # optional and answers its own miss with its own class's fallback — a flag that does not
         # resolve never draws the map, and the reverse.
         #
         # A mystery round conceals its track and thereby its country, and both data are
@@ -336,7 +336,7 @@ def build_fill_spec(
     for ordinal in range(final_ordinal + 1, capacity + 1):
         group_id = f"{_ROUND_PREFIX}_{ordinal}_group"
         # Every field of a round the division does not hold leaves the canvas one way or
-        # the other, so none of them is an unresolved field (Constitution XIV.3).
+        # the other, so none of them is an unresolved field [IMG-TPL-033, IMG-TPL-042].
         off_canvas.update(_round_fields_declared(declared, ordinal))
         if not _any_field_above(index, ordinal, crop_y):
             continue  # below the cut — the crop removes it

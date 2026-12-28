@@ -5,7 +5,7 @@ updated with the outcome ("synced", or what a league admin discarded). Each sess
 posted, then the message it replaces deleted by a job of its own (`review_posting`'s
 `post_session_results` and `delete_message`), session by session in round order, so each
 replacement stands before its old one goes and the channel ends in round order. A table Discord
-refuses stops the queue and its next try posts the text (Constitution XIV, rule 8).
+refuses stops the queue and its next try posts the text [ARC-PST-013].
 
 **The gates are checked again when the change runs** (core specification [COR-QUE-014]), so a sync
 waiting behind a stopped queue is refused as the command would be: the module, the

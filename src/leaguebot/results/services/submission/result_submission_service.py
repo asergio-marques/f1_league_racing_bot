@@ -294,8 +294,8 @@ async def cancellation_refusal(
     db: aiosqlite.Connection, scope: str, rounds: Iterable[CancellationRound]
 ) -> str | None:
     """What stands in a cancellation's way, as results has it: the refusal where any of *rounds*
-    has an open submission that has accepted results (**owner, 2026-10-08, amending Constitution
-    XII**: a cancellation would lose them, and a round in its review counts), else None.
+    has an open submission that has accepted results (**decided 2026-10-08**: a
+    cancellation would lose them, and a round in its review counts), else None.
 
     Subscribed to core's `cancellation_refused`, which asks it on a connection of its own as the
     cancellation is asked and as it runs, and again inside the save as a backstop. Reads only.

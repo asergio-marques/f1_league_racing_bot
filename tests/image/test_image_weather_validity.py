@@ -1,8 +1,8 @@
 """The declaration floor, refusing at every validity moment.
 
-Written against [IMG-WEA-009] to [IMG-WEA-012] and Constitution XIV.9 and XIV.12 (v4.7.0).
+Written against [IMG-WEA-009] to [IMG-WEA-012] and [IMG-TPL-014].
 
-The floor reads the template and a constant of the module — no data at all — so under XIV.9
+The floor reads the template and a constant of the module — no data at all — so
 it is a **structural** check: complete at every one of the three moments and refusing at each.
 That is what stops a league discovering its phase 3 template is too small two hours before a
 race, and it costs no new call site: ``CatalogueLayer`` already surfaces ``CapacityError``.
@@ -217,7 +217,7 @@ def test_a_gap_in_the_slot_numbering_is_refused(templates, tmp_path):
     assert "gap" in result.reason
 
 
-# ── 4. The same check at every moment (XIV.9) ─────────────────────────────
+# ── 4. The same check at every moment [IMG-TPL-014] ───────────────────────
 
 
 def test_layer_two_applies_to_every_weather_type(templates, tmp_path):
@@ -264,7 +264,7 @@ def test_season_review_names_which_of_the_six_is_at_fault(templates, tmp_path):
 
 
 def test_one_short_template_leaves_the_other_five_valid(templates, tmp_path):
-    """XIV.4 — the unit of failure is one graphic, and weather is drawn from six."""
+    """[IMG-PST-009]: the unit of failure is one graphic, and weather is drawn from six."""
     (templates / TEMPLATE_COLUMNS["weather_p2_template"]).write_bytes(_p2(1))
     reports = evaluate_all_templates(_config(), root=tmp_path)
     assert not reports["weather_p2_template"].valid

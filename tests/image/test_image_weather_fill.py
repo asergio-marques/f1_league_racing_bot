@@ -1,7 +1,7 @@
 """Weather projection onto a template.
 
 Group removal, silent surplus, emptied optionals and the icon families. Written against the
-fields of [IMG-WEA-005] to [IMG-WEA-008] and Constitution XIV.2, XIV.3, XIV.12 and XIV.13.
+fields of [IMG-WEA-005] to [IMG-WEA-012] and [IMG-TPL-018 to 036, IMG-ART-005, IMG-ART-016].
 """
 from __future__ import annotations
 

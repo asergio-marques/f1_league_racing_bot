@@ -1,7 +1,7 @@
 """The six weather field catalogues.
 
-Written against the fields of [IMG-WEA-005] to [IMG-WEA-008] and Constitution XIV.3, XIV.10,
-XIV.11 and XIV.12.
+Written against the fields of [IMG-WEA-005] to [IMG-WEA-012] and
+[IMG-TPL-024 to 028, 037, 038].
 
 Weather is the module's most divided aspect: six templates serve one toggle, across three
 phases, two round-format variants and a kind of round that runs no phase at all.
@@ -112,7 +112,7 @@ def test_the_grand_prix_name_is_mandatory_and_the_circuit_name_optional():
         assert "track_name" not in cat.mandatory, key
         assert "track_name" in cat.optional, key
         assert "track_name_group" in cat.optional, key
-        # XIV.2 — a group may wrap a field of either classification.
+        # [IMG-TPL-033]: a group may wrap a field of either classification.
         assert "race_name_group" in cat.optional, key
 
 
@@ -253,7 +253,7 @@ def test_over_declaring_is_accepted_and_never_a_divergence():
 
 
 def test_a_gap_in_the_session_numbering_is_refused():
-    """XIV.11 requires contiguity from 1."""
+    """Numbering is contiguous from 1 [IMG-TPL-038]."""
     body = HEADING + (
         '<g id="session_1_group"><text id="session_1_name">S</text>'
         '<text id="session_1_slot_type">Mixed</text></g>'
@@ -301,7 +301,7 @@ def test_the_slot_floor_leaves_every_other_image_type_alone():
 def test_the_session_type_field_cannot_be_counted_as_a_slot():
     """`session_1_slot_type` is a field of the session, not a member of its slots.
 
-    The two are told apart by this catalogue and never by parsing an id (XIV.11, v4.7.0).
+    The two are told apart by this catalogue and never by parsing an id.
     This holds mechanically: the nest matches `_slot_(\\d+)` and `type` is not a number.
     """
     nested = catalogue_for("weather_p3_template").rows.nested
@@ -335,7 +335,7 @@ def test_the_two_slot_ids_canonicalise_differently():
 
 
 def test_each_weather_type_is_a_sibling_of_the_other_five():
-    """XIV.3 has named "the six forecasts" since it was written — no code changed here."""
+    """The six forecasts are of one output, and so siblings [IMG-TPL-010]."""
     for key in WEATHER_KEYS:
         assert set(sibling_keys(key)) == set(WEATHER_KEYS) - {key}, key
 

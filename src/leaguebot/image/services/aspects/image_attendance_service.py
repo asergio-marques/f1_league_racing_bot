@@ -4,8 +4,8 @@ The sheet's models, and their resolution from the rows the attendance module com
 image's models (`leaguebot.image.models.attendance_drawing`); this file projects the resolved
 drawing onto the template and declares nothing the attendance module composes.
 
-**The row ordinal is a place in the layout and not a datum** (XIV.11, v4.6.0). The sheet is a
-record and not a classification: rows are in the order the textual sheet lists them, two
+**The row ordinal is a place in the layout and not a datum** [IMG-TPL-052, IMG-ATT-007]. The sheet
+is a record and not a classification: rows are in the order the textual sheet lists them, two
 drivers level on totals stand level, and no position is drawn. A numbered row would publish a
 ranking the module never computed.
 
@@ -72,8 +72,8 @@ def _round_ids(declared, ordinal: int) -> list[str]:
 
     A round's ordinal stands as ``round_<z>_*`` at top level and as
     ``row_<x>_round_<z>_points`` on every row. One capacity decision removes them all
-    (XIV.12) — containment cannot carry the cells, a cell belonging to its row and its column
-    both while a node of an SVG file has one parent (XIV.2).
+    [IMG-ATT-019] — containment cannot carry the cells, a cell belonging to its row and its column
+    both while a node of an SVG file has one parent [IMG-TPL-035].
     """
     ids = set(_ids_bearing(declared, f"{_ROUND_PREFIX}_{ordinal}"))
     suffix = f"_{_ROUND_PREFIX}_{ordinal}"
@@ -111,7 +111,7 @@ def build_fill_spec(
 
     # Rounds of the division in excess of those the template declares are fatal, naming them
     # [IMG-ATT-018]. A template declaring **no** round at all is not overflowing: the grid is an
-    # optional unit and such a template draws the totals alone (XIV.3).
+    # optional unit and such a template draws the totals alone [IMG-ATT-004].
     if round_capacity and len(drawing.rounds) > round_capacity:
         dropped = ", ".join(
             heading.number for heading in drawing.rounds[round_capacity:]
@@ -134,7 +134,7 @@ def build_fill_spec(
 
         Every emptying here is of a value the data **determined** to be nothing — a round that
         conferred no points, a driver carrying no sanction — so it is quiet and offends no
-        mandatory field (XIV.3).
+        mandatory field [IMG-TPL-027].
         """
         if field_id not in declared:
             return
@@ -170,7 +170,7 @@ def build_fill_spec(
     # The one point limit, named by its own label. Both functionalities switched off takes the
     # whole block off the canvas; where the template declares no block group, the two fields
     # alone are emptied. Neither raises a notice — the graphic is drawing exactly what the
-    # league configured (XIV.4).
+    # league configured [IMG-ATT-015].
     if drawing.limit_value:
         put("limit_label", drawing.limit_label)
         put("limit_value", drawing.limit_value)
@@ -201,7 +201,7 @@ def build_fill_spec(
         if f"{stem}_team_image" in declared:
             if not entry.seated:
                 # No seat, so no team to ask for: the catalogue answers the absent datum with
-                # the team folder's fallback and no notice (XIV.13).
+                # the team folder's fallback and no notice [IMG-ART-016, IMG-ATT-009].
                 image_data[f"{stem}_team_image"] = ("team", "")
             elif entry.team_name:
                 image_data[f"{stem}_team_image"] = ("team", entry.team_key or entry.team_name)
@@ -212,7 +212,7 @@ def build_fill_spec(
         # The flag, in its three states. A nationality the league collects but this driver did
         # not state is an ordinary emptied optional and reports as one; a league that switched
         # collection off at its source has configured a graphic with no flags at all, and that
-        # is a legitimate outcome raising nothing (XIV.4).
+        # is a legitimate outcome raising nothing [IMG-ART-036, IMG-SET-060].
         flag_id = f"{stem}_driver_flag"
         if flag_id in declared:
             # The switch is read **first**: a driver who stated a nationality before the
@@ -239,7 +239,7 @@ def build_fill_spec(
         stem = f"{_ROUND_PREFIX}_{heading.ordinal}"
         put(f"{stem}_number", heading.number)
         # A round stands here as a column heading, so it draws its **country flag** and
-        # never a circuit map: no circuit outline survives this size (XIV.13). The
+        # never a circuit map: no circuit outline survives this size [IMG-ART-038, IMG-TPL-011]. The
         # flag stands for the round, not for a driver, so the league's nationality
         # collection switch does not reach it.
         flag_id = f"{stem}_flag"
@@ -257,8 +257,8 @@ def build_fill_spec(
 
     # ── What the template declares beyond the data ────────────────────────
     # Rows beyond the drivers: each leaves by its group, which this type makes mandatory, and
-    # every field it takes with it is off the canvas and therefore not unresolved (XIV.3). No
-    # error is reported.
+    # every field it takes with it is off the canvas and therefore not unresolved [IMG-TPL-033,
+    # IMG-TPL-042]. No error is reported.
     for ordinal in range(len(drawn) + 1, capacity + 1):
         group_id = f"{_ROW_PREFIX}_{ordinal}_group"
         off_canvas.update(_ids_bearing(declared, f"{_ROW_PREFIX}_{ordinal}"))
@@ -300,7 +300,7 @@ def build_fill_spec(
         image_data=image_data,
         catalogue=catalogue,
         # Shorten the canvas to the rows this division actually fills, carrying the
-        # caption band beneath them up with it (XIV.2, v7.1.0). A template declaring no
+        # caption band beneath them up with it [IMG-TPL-053 to 055, 059]. A template declaring no
         # crop point is drawn at its full height, exactly as before.
         **row_crop_fields(declared, drawn=len(drawn), capacity=capacity),
         # Narrow the canvas to the rounds this division actually runs, carrying the

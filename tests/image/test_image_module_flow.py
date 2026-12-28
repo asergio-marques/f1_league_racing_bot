@@ -3,7 +3,7 @@
 Exercises the full migrated schema via ``run_migrations``, then drives the service layer
 the cog handlers call. The gate tests here are:
 
-* ``test_disable_retains_configuration`` — Principle X rule 6: a disabled module keeps its
+* ``test_disable_retains_configuration`` — [COR-MOD-012]: a disabled module keeps its
   configuration [IMG-MOD-041]
 * ``test_toggle_reply_*`` / ``test_aspect_section_footer_*`` — the two surfaces telling a
   manager which aspects actually post, both read from ``LIVE_POSTING_ASPECTS``
@@ -123,7 +123,7 @@ async def test_enable_creates_defaults(tmp_path):
     assert not any(toggles.values())
 
 
-# ── The gate for Principle X rule 6: a disabled module keeps its configuration ─────────
+# ── The gate for [COR-MOD-012]: a disabled module keeps its configuration ─────────────
 
 
 async def test_disable_retains_configuration(tmp_path):
@@ -181,7 +181,7 @@ async def test_disable_preserves_every_settable_column(tmp_path):
 async def test_disabling_disarms_the_daily_portrait_refresh(tmp_path):
     """Images on with portraits refreshed daily: `/module disable images` switches the module
     off and removes the daily refresh, which would otherwise go on firing while the module is
-    off (Constitution X.3)."""
+    off [IMG-MOD-042]."""
     league, cog, _config_service = await _switched(tmp_path)
     await _switch(league, cog, on=True)
     async with get_connection(league.db_path) as db:
@@ -256,7 +256,7 @@ async def test_a_disable_that_cannot_remove_the_daily_refresh_leaves_the_module_
 async def test_a_restart_arms_the_daily_portrait_refresh_only_while_images_is_on(tmp_path, on):
     """Images was switched on with portraits refreshed daily at 07:45, and the bot starts again:
     image's start-up steps run in its turn of the start-up sweep. With images on, the daily refresh
-    is armed at 07:45; with images off, nothing is armed (Constitution X.3). Either way the sweep
+    is armed at 07:45; with images off, nothing is armed [COR-MOD-021]. Either way the sweep
     posts nothing to the log channel."""
     from tests.support.start_up_sweep import run_image_start_up
 
@@ -329,7 +329,7 @@ def _results_svg(*row_columns: bytes) -> bytes:
     """A sound results template, built per kind.
 
     The two results templates are **siblings**, and a field of the other's row catalogue is
-    a fault of the file (XIV.3, v4.4.0) — so one SVG carrying both kinds' columns would be
+    a fault of the file [IMG-TPL-010] — so one SVG carrying both kinds' columns would be
     sound for neither.
     """
     columns = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_columns)
@@ -360,8 +360,8 @@ RESULTS_RACE_SVG = _results_svg(b"time", b"fastest_lap", b"ingame_penalty")
 def _standings_svg(*row_extra: bytes) -> bytes:
     """A sound standings template, built per championship.
 
-    Declares no round at all, which is sound: the results grid is an optional unit (XIV.3,
-    v4.5.0) and a template declaring none of it draws a classification alone. The two are
+    Declares no round at all, which is sound: the results grid is an optional unit
+    [IMG-STA-006] and a template declaring none of it draws a classification alone. The two are
     siblings, so each carries its own row catalogue and never the other's.
     """
     extra = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_extra)
@@ -385,8 +385,8 @@ STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
 
 #: A sound attendance sheet: the two whole-graphic mandatories and one complete row. It
-#: declares no round at all, the grid being an optional unit (XIV.3), and no position, the row
-#: ordinal of a sheet being a place in the layout and not a datum (XIV.11, v4.6.0).
+#: declares no round at all, the grid being an optional unit [IMG-ATT-004], and no position, the row
+#: ordinal of a sheet being a place in the layout and not a datum [IMG-TPL-052, IMG-ATT-007].
 ATTENDANCE_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -398,7 +398,7 @@ ATTENDANCE_SVG = (
 )
 
 #: A sound check-in call. No session at all, and none of the values a button press can
-#: change — which is what makes the type static (XIV.17).
+#: change — which is what makes the type static [IMG-PST-004].
 RSVP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -438,7 +438,8 @@ def _weather_p2_svg(sessions: int) -> bytes:
 
 
 def _weather_p3_svg(sessions: int, slots: int) -> bytes:
-    """A sound phase 3 template, declaring the slot floor its variant requires (XIV.12)."""
+    """A sound phase 3 template, declaring the slot floor its variant requires [IMG-WEA-009 to
+    IMG-WEA-012]."""
     blocks = b""
     for n in range(1, sessions + 1):
         cells = b"".join(
@@ -833,7 +834,7 @@ RICH_TEMPLATE = (
     '<text id="round_2_date">d</text>'
     '<rect id="round_2_vertical_crop_point" x="0" y="400" width="1" height="1"/>'
     '<g id="round_2_cancelled"/>'
-    # The lineup's fields are ordinal since v6.0.0, so one block serves whatever team the
+    # The lineup's fields are ordinal, so one block serves whatever team the
     # division puts at it. The block and the reserve are both carried whatever a league's
     # teams are, there being nothing of a league in either.
     '<g id="team_1_group">'
@@ -890,7 +891,8 @@ async def test_render_without_season(
     # PROJECT_ROOT is patched away from the repository, so the packaged asset directories
     # are not where the samples look for them. A results template declares a team badge and
     # a flag on every row, and an asset class with neither its file nor a fallback is fatal
-    # by design (XIV.13) — so the fallbacks a real deployment ships are recreated here.
+    # by design [IMG-ART-007 to IMG-ART-012] — so the fallbacks a real deployment ships are
+    # recreated here.
     for folder in ("teams", "flags", "tyres", "drivers", "tracks", "weather", "markers"):
         assets = template_dir / "resources" / "defaults" / folder
         assets.mkdir(parents=True, exist_ok=True)
@@ -1164,7 +1166,8 @@ async def test_render_raises_notices_without_failing(
     db_path, module_service, config_service, template_dir, monkeypatch, tmp_path,
     scratch_slot,
 ):
-    """A substituted font and a truncated field are notices, not problems (XIV.4)."""
+    """A substituted font and a truncated field are notices, not problems [IMG-PST-007,
+    IMG-PST-019]."""
     monkeypatch.setattr("leaguebot.framework.utils.paths.PROJECT_ROOT", template_dir, raising=False)
     await _enable(module_service, config_service)
     await saves.set_field(config_service, "template_directory", "templates")
@@ -1187,7 +1190,7 @@ async def test_render_raises_notices_without_failing(
     kinds = {n.notice_kind for n in outcome.notices}
     assert "FIELD_REDUCED" in kinds
 
-    # Every notice is carried on the outcome, which is the whole of what XIV.4 requires:
+    # Every notice is carried on the outcome, which is the whole of what [IMG-PST-019] asks:
     # the render survives, and `post_notices` reports them to the calculation log channel.
     # Nothing is written to the database — the module keeps no audit table.
     assert len(outcome.notices) > 0
@@ -2597,8 +2600,8 @@ def test_every_image_cog_reply_is_ephemeral():
 
 
 def test_the_render_service_writes_only_to_the_log_channel():
-    """It holds no channel of its own and reaches for none (XIV.8): what it has to say goes back to
-    its caller as a line of the job."""
+    """It holds no channel of its own and reaches for none [ARC-PST-019]: what it has to say goes
+    back to its caller as a line of the job."""
     source = (_SRC / "leaguebot" / "image" / "services" / "render" / "image_render_service.py").read_text(encoding="utf-8")
 
     for forbidden in ("post_forecast", "get_channel", "fetch_channel", "send_message"):
@@ -2711,7 +2714,7 @@ async def test_an_approved_penalty_posts_a_graphic_and_only_a_mention(
 
     # PROJECT_ROOT is patched away from the repository, so the packaged asset directories
     # are out of reach. A league carrying a fallback in each class is the ordinary case and
-    # is what the flag and the badge resolve through here (XIV.13).
+    # is what the flag and the badge resolve through here [IMG-ART-007 to IMG-ART-012].
     for asset_class in ("flags", "teams"):
         directory = template_dir / "resources" / "defaults" / asset_class
         directory.mkdir(parents=True, exist_ok=True)

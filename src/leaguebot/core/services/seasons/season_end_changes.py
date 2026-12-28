@@ -713,7 +713,7 @@ def season_complete_change(
         await drivers_returned.call(db, driver_pass.drivers)
         if test_mode:
             await switch_test_mode_off_on(db)
-        # The archive is the last thing written (Constitution, the Season Archive).
+        # The archive is the last thing written [COR-END-029].
         await complete_season_on(db, season_id)
 
         planned = list(

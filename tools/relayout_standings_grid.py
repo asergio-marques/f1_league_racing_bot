@@ -101,7 +101,7 @@ def divider_x(round_ordinal: int) -> int:
 #: Chip height per template, and the old canvas width each is being widened from. The heights
 #: differ because the row bands do — 32px on the drivers grid, 20px per car line on the
 #: constructors one — and they now may: the class is exempt from the one-aspect rule and its
-#: slots stretch (Constitution XIV.6, v7.4.0).
+#: slots stretch [IMG-ART-022, IMG-ART-023].
 TEMPLATES_SPEC = {
     "standings_drivers_template.svg": {"chip_height": 22, "old_right": 1152},
     "standings_constructors_template.svg": {"chip_height": 18, "old_right": 1080},

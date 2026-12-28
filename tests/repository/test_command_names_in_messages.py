@@ -7,8 +7,8 @@ ever asserted as a literal, in the test file for its own cog, and a literal asse
 message has not changed rather than that what it says is true. Worse, both of the tests
 covering the backup replies asserted the *wrong* name, so the suite held the defect in place.
 
-The constitution's Bot Behavior Standards already require an error to "suggest a corrective
-action". What was missing was enforcement, so this reads the whole of `src/` at once.
+A refusal already has to name what puts it right [COR-CHN-029]. What was missing was enforcement, so
+this reads the whole of `src/` at once.
 
 **The rule.** A name in backticks passes if it is a registered command or group, or if it
 extends a registered **leaf** command with its arguments — `/module enable weather` names the

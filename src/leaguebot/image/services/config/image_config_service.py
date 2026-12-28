@@ -1,9 +1,9 @@
 """ImageConfigService — CRUD over image_config and image_aspect_toggles.
 
 Configuration retention [IMG-MOD-041]: disabling the module clears only ``module_enabled``.
-Nothing in this service deletes a configuration row or resets a toggle, as Principle X rule 6
-asks of every module: a disabled module keeps its configuration. No value here names a Discord
-channel, role or message. ``pfp_daily`` and ``pfp_daily_time`` govern a scheduled job
+Nothing in this service deletes a configuration row or resets a toggle, as
+[COR-MOD-012] asks of every module: a disabled module keeps its configuration. No value here names a
+Discord channel, role or message. ``pfp_daily`` and ``pfp_daily_time`` govern a scheduled job
 (the daily portrait update) but name none: the job itself is removed when the module is switched
 off and armed again when it is switched on (``module_switch_settings``), while the stored values
 stay.

@@ -5,7 +5,7 @@ flow and has none of its own, that the sheet and the sanctions never wait on it,
 they are drawn.
 
 The two tests that matter most are the last two. **A graphic must never gate a sanction** and
-must never gate the posting it rides on (Constitution XIV.7, v4.6.0): the natural way to write
+must never gate the posting it rides on [IMG-PST-011]: the natural way to write
 a posting is to build the message and send it whole, which quietly makes a rasteriser the gate
 on a league's autoreserve and autosack enforcement.
 """
@@ -85,7 +85,7 @@ def test_the_graphic_is_rendered_before_anything_is_sent_or_destroyed():
     assert ".delete()" not in source
 
 
-# ── The graphic adds no precondition (XIV.7) ──────────────────────────────
+# ── The graphic adds no precondition [IMG-PST-011] ────────────────────────
 
 
 def test_the_attachment_helper_swallows_every_failure():
@@ -187,8 +187,8 @@ def test_the_sanctions_are_enforced_by_a_flow_the_graphic_cannot_reach(name):
     """Who is owed a sanction, its check and its save import no image module and call none:
     the review's jobs and `/attendance sync`'s change enforce through these three alone.
 
-    XIV.7's precondition clause: the enforcement must complete exactly as it would with the
-    images module disabled, and a render that fails must find that work already done.
+    A picture adds no precondition [IMG-PST-011]: the enforcement must complete exactly as it would
+    with the images module disabled, and a render that fails must find that work already done.
     """
     source = inspect.getsource(getattr(attendance_sanctions, name))
     for forbidden in ("image_attendance_post", "image_attendance_service", "render_sheet"):
@@ -273,7 +273,7 @@ def _lightness(rgb):
 
 @pytest.mark.rasteriser
 def test_the_two_marks_reach_the_raster_and_are_told_apart_by_hue(tmp_path):
-    """Rule XIV.14 — the marks are verified as pixels, never as markup.
+    """The marks are verified as pixels, never as markup.
 
     Only the raster proves the mark was drawn *where and how* the artwork says: an href the
     rasteriser cannot follow, a slot authored after its text rather than before it, or a

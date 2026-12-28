@@ -70,8 +70,8 @@ async def test_a_failure_after_the_reply_began_follows_up():
 
 
 def test_the_reply_names_what_failed_and_no_exception():
-    """The constitution bars a generic "something went wrong": the reply names the command
-    and the kind of fault, and promises nothing it cannot keep."""
+    """A generic "something went wrong" will not do [COR-FLT-001, COR-FLT-004]: the reply names the
+    command and the kind of fault, and promises nothing it cannot keep."""
     reply = failure_reply("`/season approve`")
     assert reply.startswith("❌ `/season approve` stopped on a fault in the bot")
     assert "not on anything you entered" in reply

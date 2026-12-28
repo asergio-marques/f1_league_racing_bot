@@ -167,7 +167,7 @@ carries:
    or a fix is never bundled into a bigger commit.
 7. **The documents owed.** These are `architecture.md`, and the `CLAUDE.md` documentation
    table if `docs/design/` stops being one file per module. The constitution changes only
-   on the user's decision, if a governance rule moved. List any edits to the bodies
+   on the user's decision, if a principle moved. List any edits to the bodies
    of #283–#289, to be shown as diffs and approved separately.
 8. **The branch name**, following `fix-issue`'s convention.
 

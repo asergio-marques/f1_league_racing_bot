@@ -1,6 +1,6 @@
 """Post one verdict as a graphic.
 
-**A verdict is static** (Constitution XIV.17), on the second ground that rule admits: it draws
+**A verdict is static** [IMG-PST-004], on the second ground that rule admits: it draws
 a **record of a decision taken**, not a view of a state. Every value was settled at the moment
 the decision was issued, and a later change of the world does not falsify it — a driver
 renaming their Discord account does not make the verdict wrong. A correction arrives as a
@@ -10,12 +10,12 @@ Two consequences shape this module:
 
 * it **persists nothing**. It records no message id (the job that posts the verdict records the
   message it was posted as, for the review's replay), and nothing is edited, replaced or deleted,
-  so XIV.8's delete-and-repost does not arise in any form. There is no state to reconcile on
+  so delete-and-repost does not arise in any form. There is no state to reconcile on
   the fallback path either — a failed render simply leaves the textual announcement to be sent
   at the same point.
-* the graphic **displaces the whole announcement but the mention** (XIV.7). Heading, driver
+* the graphic **displaces the whole announcement but the mention**. Heading, driver
   line, sanction, description and justification all move onto the canvas; the message keeps the
-  mention alone, a mention being the one thing a picture cannot carry (XIV.16).
+  mention alone, a mention being the one thing a picture cannot carry [IMG-VER-003].
 
 **A verdict never gates a sanction.** Nothing here is reached before the review is finalised or
 the sanction enforced. The graphic is downstream of every state change it depicts.
@@ -220,13 +220,13 @@ async def build_drawing(
     nationality = await _driver_nationality(db_path, driver_names_read, driver_discord_id)
 
     # Whether the league collects nationality at all. A league that switched it off draws no
-    # flag and is told nothing (XIV.4's configured absence); one that collects it and holds
+    # flag and is told nothing [IMG-ART-036, IMG-SET-060]; one that collects it and holds
     # none for this driver has an ordinary emptied optional field, and is told.
     collected = await read_nationality_collected(db_path, drawing)
 
     # A mention a person wrote into free text is resolved in place to the name it addresses —
     # the driver that mention names, and not the driver being sanctioned (#142). The graphic
-    # mentions nobody (XIV.16, v4.8.0).
+    # mentions nobody [IMG-SHW-013].
     names = await _mention_names(
         db_path,
         driver_names_read,

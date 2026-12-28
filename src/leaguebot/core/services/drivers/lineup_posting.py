@@ -6,7 +6,7 @@ what it did, and the post follows. A change on the queue plans the post as a job
 (`lineup_step`), as `/driver move`, `release` and `sack` and the season's approval and the
 mid-season confirmation of placements do; `/driver assign` and `unassign` plan none, the
 placement they write or remove never being confirmed. A lineup Discord refuses stops the queue at
-the `post_lineup` job, to be tried again as text (Constitution XIV, rule 8) or discarded, instead
+the `post_lineup` job, to be tried again as text [ARC-PST-013] or discarded, instead
 of being lost. A division with no lineup channel set stops it too, naming the command that sets
 one.
 
@@ -151,7 +151,7 @@ class LineupPoster:
         new id and a job after it deletes the message replaced.
 
         *as_text* skips the picture and posts the textual lineup: a job tried again goes as text
-        (Constitution XIV, rule 8).
+        [ARC-PST-013].
         """
         return await self._refresh_lineup_post(
             guild, division_id, as_text=as_text, require_channel=True
@@ -169,8 +169,8 @@ class LineupPoster:
         """Post the division's lineup: as a graphic where the drawing draws it, else as the
         embed.
 
-        *as_text* skips asking the drawing altogether, whatever it would answer (Constitution
-        XIV, rule 8: a job tried again goes as text). *require_channel* raises for a division
+        *as_text* skips asking the drawing altogether, whatever it would answer
+        ([ARC-PST-013]: a job tried again goes as text). *require_channel* raises for a division
         never given a lineup channel, as the post job of a change must; without it such a
         division posts nothing, since configuring one is optional.
 
@@ -183,7 +183,7 @@ class LineupPoster:
         its lineup at all, the text embed is the lineup.
 
         Either way the lineup is posted before the message it replaces is deleted, by a job after
-        it (Constitution XIV rule 8; [COR-QUE-079]):
+        it [COR-QUE-079, ARC-CHG-020]:
         this method deletes nothing and saves nothing, and a refusal raises
         `StepFailedOnDiscord` for the queue to stop on. A picture Discord refuses stands aside, so
         the text is posted in the same try, carrying Discord's reason as its problem for the job's

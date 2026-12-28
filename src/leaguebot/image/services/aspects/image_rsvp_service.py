@@ -1,9 +1,10 @@
 """Resolve and project a check-in call graphic — one round of one division.
 
-**This is the module's first static graphic** (Constitution XIV.17, v4.6.0). The call it rides
+**This is the module's first static graphic** [IMG-PST-004]. The call it rides
 on carries three buttons armed against its message and cannot be reposted, so the embed is
 edited in place on every press and the attachment rides through untouched. The graphic is
-generated once, at the moment the call is posted, and never again while that call stands.
+generated once, at the moment the call is posted, and never again while that call stands,
+save where the zone or a format changes [ATT-CAL-071].
 
 What makes that safe is what this module cannot reach. It reads the round, its sessions, its
 date and the moment its check-in locks — and **no driver, no team, no RSVP status, no
@@ -14,7 +15,7 @@ Adding any of those here is an amendment of the static declaration and not a cha
 utility. Nothing in the module can detect the breach: the result is a stale picture under a
 current message, which reports nothing and looks correct.
 
-The graphic **displaces nothing** (XIV.7). The role mention, the embed, its roster, its status
+The graphic **displaces nothing** [IMG-CHK-002]. The role mention, the embed, its roster, its status
 indicators and its three buttons all remain exactly as the textual flow composes them; the
 picture is added beside them, and its fallback is the message posted without it.
 
@@ -77,7 +78,7 @@ class RsvpDataError(DrawingRefused):
     """A fatal disagreement between a round and what a check-in graphic needs.
 
     Raised before anything is drawn. The caller posts the call **without** an attachment —
-    there is no text to restore, the graphic having displaced nothing (XIV.7).
+    there is no text to restore, the graphic having displaced nothing [IMG-CHK-002].
     """
 
 
@@ -151,8 +152,8 @@ def format_moment(
     """Render *moment* as (date, time) in the configured zone, as the calendar does.
 
     A graphic cannot carry a Discord timestamp, so it carries one zone for every reader and
-    says which (XIV.15). The embed renders this same instant as a per-reader timestamp; this
-    is the one respect in which the picture tells a reader less.
+    says which [IMG-SHW-017, IMG-SHW-018]. The embed renders this same instant as a per-reader
+    timestamp; this is the one respect in which the picture tells a reader less.
     """
     zone = _zone(zone_name)
     return format_date_and_time(moment, zone, date_format, time_format)
@@ -179,8 +180,8 @@ def resolve_drawing(
 
     *deadline_at* is the moment the check-in locks, and arrives **already derived** from
     ``attendance_config_service.derive_checkin_deadline``. No arithmetic over times happens in this
-    module: XIV.7 admits the deadline as a derived presentation only on the condition that the
-    derivation lives in the service owning the figures.
+    module: the derivation lives in the service owning the figures
+    (`docs/design/image_module.md`, "Image is asked only to draw").
 
     A round of the mystery format conceals its track and records none. It is drawn all the
     same, and its concealment is a *value* rather than an exemption [IMG-SHW-019].
@@ -313,7 +314,7 @@ def build_fill_spec(
     put_optional("deadline_time", drawing.deadline_time)
 
     # The round's country flag. The check-in graphic is one of the two types that may draw
-    # a circuit map as well (XIV.13); each class is optional and independent, so a
+    # a circuit map as well [IMG-ART-038, IMG-TPL-011]; each class is optional and independent, so a
     # template declares either, both, or neither. A mystery round conceals its country with
     # its track, and both data are already the "Mystery" literal above, so each class
     # resolves its own directory's mystery.svg with no special case here.
@@ -367,7 +368,7 @@ def build_fill_spec(
         remove=remove,
         off_canvas=off_canvas,
         # A template declaring **no** session at all is not overflowing — it has opted out of
-        # the session list entirely, the collection being an optional unit (XIV.3). Reporting
+        # the session list entirely, the collection being an optional unit [IMG-CHK-004]. Reporting
         # the round's session count there would refuse a legitimate template. A template
         # declaring *some* sessions and too few is a different matter and overflows as any
         # other collection does [IMG-CHK-010].

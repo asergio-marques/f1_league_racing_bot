@@ -2,7 +2,7 @@
 
 The point of this file is that a faulty template is named **at the moment it is configured**,
 not at the moment a round is posted. What can be checked against the template alone is checked
-everywhere (XIV.9's structural check); what needs a division is compared against a stand-in at
+everywhere [IMG-TPL-014]; what needs a division is compared against a stand-in at
 season review and warns; what needs the concrete data is checked before the render and refuses.
 """
 from __future__ import annotations
@@ -127,7 +127,7 @@ def test_a_gap_in_the_round_numbering_names_the_rounds():
 
 
 def test_each_numbering_names_which_of_the_three_is_at_fault():
-    """A report naming "a gap" without saying where does not satisfy XIV.9.2."""
+    """A report naming "a gap" without saying where will not do [IMG-REP-037]."""
     row_ids = ["division_name", "row_1_driver_name", "row_3_driver_name"]
     session_ids = _sound_call() + ["session_1_name", "session_3_name"]
 

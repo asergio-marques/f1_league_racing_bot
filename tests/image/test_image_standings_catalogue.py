@@ -2,13 +2,13 @@
 
 Covers:
   1. Both catalogues' declared shape, and the part they share.
-  2. Three-level id construction — row, round, car (XIV.11 nesting).
-  3. Capacity counted from the template, for rows, rounds and cars alike (XIV.12).
+  2. Three-level id construction — row, round, car [IMG-TPL-046].
+  3. Capacity counted from the template, for rows, rounds and cars alike [IMG-TPL-041].
   4. The optional unit: a template declaring no round is not faulty, and one declaring a
-     round owes that round its number (XIV.3, v4.5.0).
-  5. A gap at any of the three levels (XIV.11).
-  6. Sibling detection — a driver field on the constructors template (XIV.3, v4.4.0).
-  7. Asset classes, including the marker class the module now ships (XIV.13, v4.5.0).
+     round owes that round its number [IMG-STA-006].
+  5. A gap at any of the three levels [IMG-TPL-038, IMG-TPL-039].
+  6. Sibling detection — a driver field on the constructors template [IMG-TPL-010].
+  7. Asset classes, including the marker class the module now ships [IMG-ART-005].
   8. The shipped templates satisfying their own catalogues.
 """
 from __future__ import annotations
@@ -106,12 +106,10 @@ def test_both_standings_catalogues_are_registered_and_not_empty():
 
 
 def test_the_two_catalogues_share_their_whole_graphic_fields():
-    """Siblings share the declaration of their common part (XIV.10).
+    """Siblings share the declaration of their common part [IMG-TPL-010].
 
-    The lifecycle label is mandatory on the graphic, XIV.16 (v4.5.0): the split with
-    message text is not exclusive. The label is kept as message text *and* drawn, so a
-    picture forwarded away from the message it rode on still says which phase it stands
-    after.
+    The lifecycle label is mandatory on the graphic [IMG-STA-003, IMG-STA-009], so a picture
+    forwarded away from the channel it was posted in still says which phase it stands after.
     """
     assert (
         STANDINGS_DRIVERS_CATALOGUE.mandatory
@@ -125,7 +123,7 @@ def test_the_two_catalogues_share_their_whole_graphic_fields():
 
 
 def test_an_optional_heading_declares_the_group_that_may_wrap_it():
-    """XIV.2: a declared `<field>_group` leaves wherever the field would be emptied."""
+    """[IMG-TPL-033]: a declared `<field>_group` leaves wherever the field would be emptied."""
     for suffix in ("season_number", "division_tier", "race_name"):
         assert suffix in STANDINGS_DRIVERS_CATALOGUE.optional
         assert f"{suffix}_group" in STANDINGS_DRIVERS_CATALOGUE.optional
@@ -140,7 +138,7 @@ def test_the_constructors_row_carries_no_driver_field():
 
 
 def test_the_movement_block_is_a_group_bearing_its_rows_ordinal():
-    """A block group wrapping fields that stand or fall together (XIV.2)."""
+    """A block group wrapping fields that stand or fall together [IMG-TPL-035]."""
     rows = STANDINGS_DRIVERS_CATALOGUE.rows
     assert {"position_change_group", "position_change", "position_change_marker"} <= rows.fields
     assert "position_change_group" not in rows.mandatory_fields
@@ -200,7 +198,7 @@ def test_row_capacity_and_column_capacity_are_kept_apart(rows, headings):
 
 
 def test_cars_are_counted_per_containing_row():
-    """XIV.12 (v4.5.0): the count belongs to the containing member."""
+    """[IMG-TPL-046]: the count belongs to the containing member."""
     root = _template(
         *_rows(2), *_headings(1), *_cars(2, 1, 2)
     )
@@ -233,7 +231,7 @@ def test_known_ids_reach_the_third_level_on_the_constructors():
 
 
 def test_a_template_declaring_no_round_is_not_faulty():
-    """XIV.3 (v4.5.0): the round portion is optional as a unit.
+    """[IMG-STA-006]: the round portion is optional as a unit.
 
     The classification's own fields are still owed — it is the *round* portion that a
     template may decline entire, drawing a classification alone.
@@ -395,9 +393,9 @@ def test_a_driver_field_belongs_to_the_drivers_row_alone():
 def test_the_drivers_row_inherits_no_field_from_its_championship_sibling():
     """Nothing of the constructors row is foreign to the drivers row, which is its superset.
 
-    The drivers row is not sibling-free outright: constitution v4.6.0 widened the relation to
-    the several graphics of one **source module**, and results, standings and verdicts are all
-    the results module's. What the drivers row inherits from its own championship sibling is
+    The drivers row is not sibling-free outright: the relation reaches
+    the several graphics of one **source module** [IMG-TPL-010], and results, standings and verdicts
+    are all the results module's. What the drivers row inherits from its own championship sibling is
     still nothing, which is what this test pins.
     """
     constructors_fields = set(STANDINGS_CONSTRUCTORS_CATALOGUE.rows.fields)
@@ -414,7 +412,7 @@ def test_a_driver_field_on_the_constructors_template_is_reported():
 
 
 def test_an_id_belonging_to_no_catalogue_is_not_a_sibling_fault():
-    """A hand-authored SVG carries identifiers on every node it holds (XIV.3)."""
+    """A hand-authored SVG carries identifiers on every node it holds [IMG-TPL-017]."""
     declared = [*_rows(1), "row_1_decorative_swoosh", "path4821"]
     assert sibling_fields_declared(CONSTRUCTORS, declared) == []
 
@@ -491,7 +489,7 @@ def test_the_round_heading_draws_a_flag_and_not_a_track_map(catalogue):
     """A round is a column heading here, at a size no circuit outline survives.
 
     Only the calendar and the check-in graphic may declare a track-class field
-    (Constitution XIV.13), and the heading's id names the class it draws (XIV.11).
+    [IMG-ART-038], and the heading's id names the class it draws [IMG-ART-037].
 
     The heading may also draw ``round_<z>_cancelled``, the overlay a cancelled round is veiled
     by: optional, so a template drawing none is still valid, and valueless, since it is kept or

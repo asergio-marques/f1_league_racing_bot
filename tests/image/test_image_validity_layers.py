@@ -1,4 +1,4 @@
-"""Unit tests for the layers a template's validity is judged in (Constitution Principle XIV.9).
+"""Unit tests for the layers a template's validity is judged in [IMG-TPL-004, IMG-TPL-015].
 
 The three failure modes of Layer 1 (Resolution) must be mutually distinguishable, and a
 missing directory must short-circuit rather than produce sixteen identical file-not-found
@@ -51,7 +51,7 @@ def _results_svg(*row_columns: bytes) -> bytes:
     """A sound results template: five whole-graphic fields and one complete row.
 
     Built per kind rather than shared, because the two results templates are **siblings**
-    and a field of the other's row catalogue is a fault of the file (XIV.3, v4.4.0). One
+    and a field of the other's row catalogue is a fault of the file [IMG-TPL-010]. One
     SVG carrying both kinds' columns would be sound for neither.
     """
     columns = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_columns)
@@ -83,7 +83,7 @@ def _standings_svg(*row_extra: bytes) -> bytes:
     """A sound standings template: three whole-graphic fields and one complete row.
 
     It declares **no round at all**, which is sound: the results grid is an optional unit
-    (XIV.3, v4.5.0) and a template declaring none of it draws a classification alone. Built
+    [IMG-STA-006] and a template declaring none of it draws a classification alone. Built
     per championship, the two being siblings whose row catalogues differ.
     """
     extra = b"".join(b'<text id="row_1_%s">x</text>' % name for name in row_extra)
@@ -107,9 +107,9 @@ STANDINGS_CONSTRUCTORS_SVG = _standings_svg()
 
 #: A sound attendance sheet: the two whole-graphic mandatories and one complete row.
 #:
-#: It declares **no round at all**, which is sound — the grid is an optional unit (XIV.3), and
+#: It declares **no round at all**, which is sound — the grid is an optional unit [IMG-ATT-004], and
 #: a template declaring none of it draws the totals alone. It declares no position either: the
-#: row ordinal of a sheet is a place in the layout and not a datum (XIV.11, v4.6.0).
+#: row ordinal of a sheet is a place in the layout and not a datum [IMG-TPL-052, IMG-ATT-007].
 ATTENDANCE_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -122,7 +122,7 @@ ATTENDANCE_SVG = (
 
 #: A sound check-in call. It declares **no session at all**, which is sound for the same
 #: reason, and none of the values a button press can change — which is what makes the type
-#: static (XIV.17).
+#: static [IMG-PST-004].
 RSVP_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
     b'<text id="division_name">D</text>'
@@ -148,7 +148,7 @@ def _weather_p2_svg(sessions: int) -> bytes:
     """A sound phase 2 template: the heading plus *sessions* complete sessions.
 
     It declares no slot and no summary — both belong to the phase 3 catalogue alone, and a
-    phase 2 template carrying either is the wrong file for its slot (XIV.3, [IMG-TPL-010]).
+    phase 2 template carrying either is the wrong file for its slot [IMG-TPL-010].
     """
     blocks = b"".join(
         b'<g id="session_%d_group">'
@@ -170,7 +170,8 @@ def _weather_p3_svg(sessions: int, slots: int) -> bytes:
 
     The slot count is the floor its slot requires — three for the sprint variant (the feature
     race being the longest session a sprint round holds) and four for the plain one (the
-    endurance race). Declaring fewer is refused at every validity moment (XIV.12, v4.7.0).
+    endurance race). Declaring fewer is refused at every validity moment [IMG-WEA-009 to
+    IMG-WEA-012].
     """
     blocks = b""
     for n in range(1, sessions + 1):
@@ -268,7 +269,7 @@ def sound_bytes(template_key: str) -> bytes:
 
 
 #: The image types whose catalogue is populated, and to which Layer 2 therefore applies.
-#: Every other type is checked to Layer 1 alone and must be *reported* as such (XIV.9.4).
+#: Every other type is checked to Layer 1 alone and must be *reported* as such [IMG-REP-034].
 #: That is **all sixteen**.
 POPULATED = {
     "calendar_template",
@@ -290,8 +291,8 @@ POPULATED = {
 }
 
 #: The key a test *empties* when it needs a type with no catalogue at all. No type is
-#: naturally in that state any more, but XIV.9.4's "no silent pass" must still hold for
-#: whichever type is specified next, so the behaviour is staged rather than dropped.
+#: naturally in that state any more, but [IMG-REP-034]'s "claim no check that was not made" must
+#: still hold for whichever type is specified next, so the behaviour is staged rather than dropped.
 UNSPECIFIED_KEY = "verdicts_template"
 VIEWBOX_ONLY_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"></svg>'
 NO_CANVAS_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
@@ -489,7 +490,7 @@ def test_resolution_layer_applies_to_every_template():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# The four extension-point invariants (Constitution XIV.9)
+# The four extension-point invariants [IMG-TPL-004, IMG-TPL-015]
 #
 # These are what stop a later session, adding Layer 2 with a field catalogue,
 # from having to rewrite this feature rather than extend it.
@@ -980,7 +981,7 @@ def test_all_nine_aspects_are_always_reported(tmp_path, templates):
 
 # ── Layer 2 (Catalogue conformance) ───────────────────────────────────────
 #
-# The binding constraint is Constitution XIV.9's "no silent pass": a layer registered but
+# The binding constraint is [IMG-REP-034], no silent pass: a layer registered but
 # skipped has checked nothing, and neither the report nor the summary may imply otherwise.
 
 from dataclasses import replace as _replace  # noqa: E402
@@ -1056,7 +1057,7 @@ def test_only_the_specified_catalogues_are_populated():
 
 
 def test_layer_two_applies_to_a_populated_catalogue_and_skips_an_empty_one(unspecified):
-    """XIV.9.4 — a type checked shallowly must not read as fully valid."""
+    """[IMG-REP-034]: a type checked shallowly must not read as fully valid."""
     layer = CatalogueLayer()
     assert layer.number == LAYER_CATALOGUE
     assert any(isinstance(entry, CatalogueLayer) for entry in LAYERS)
@@ -1074,7 +1075,7 @@ def test_layer_two_applies_to_a_populated_catalogue_and_skips_an_empty_one(unspe
 
 
 def test_empty_catalogue_leaves_depth_at_layer_one(tmp_path, templates, unspecified):
-    """XIV.9.4 — checked to the depth available, never reported as fully valid."""
+    """[IMG-REP-034]: checked to the depth available, never reported as fully valid."""
     report = _evaluate(_config("templates"), tmp_path, UNSPECIFIED_KEY)
     assert report.valid
     assert report.depth_checked == LAYER_RESOLUTION
@@ -1083,7 +1084,7 @@ def test_empty_catalogue_leaves_depth_at_layer_one(tmp_path, templates, unspecif
 def test_depth_summary_claims_layer_two_only_where_a_catalogue_exists(
     tmp_path, templates, unspecified
 ):
-    """XIV.9.3 — the summary states the applied depth, and that it is not uniform."""
+    """[IMG-REP-034]: the summary states the applied depth, and that it is not uniform."""
     reports = evaluate_all_templates(_config("templates"), root=tmp_path)
     summary = ImageValidityService.depth_summary(reports)
 
@@ -1198,7 +1199,7 @@ def test_rowspec_enumerates_only_within_its_capacity():
 
 
 def test_capacity_guard_is_inert_while_catalogues_are_empty():
-    """XIV.12's mechanism exists; no catalogue declares a capacity, so nothing refuses."""
+    """The mechanism exists; no catalogue declares a capacity, so nothing refuses."""
     assert declared_capacities() == {}
     assert catalogue_for("standings_drivers_template").capacity() is None
 
@@ -1234,7 +1235,7 @@ def test_mandatory_row_fields_join_the_mandatory_set(catalogue_override):
 # ── The results templates at the three verification moments ───────────────
 #
 # The row structure is a property of the template alone, so it is complete at every one
-# of the three moments and refuses at each (XIV.9, v4.4.0 — a structural check is neither
+# of the three moments and refuses at each ([IMG-TPL-014]: a structural check is neither
 # a stand-in check nor a real-data check). The entries of a session are not knowable
 # before it is run and are checked only at the render.
 
@@ -1294,7 +1295,7 @@ def test_a_siblings_row_field_is_refused_and_named(tmp_path, templates):
     assert not report.valid
     assert "row_1_gap" in report.reason
     # The refusal names the file actually supplied, not a fixed phrase: the sibling
-    # relation now spans a source module (XIV.3, v4.6.0), so "the other kind of results
+    # relation now spans a source module [IMG-TPL-010], so "the other kind of results
     # template" would be wrong for an attendance slot.
     assert "wrong file for this slot" in report.reason
     assert "qualifying" in report.reason.lower()

@@ -1,6 +1,6 @@
 """The asset slug: the rule that turns a datum into the key its artwork is found by.
 
-Core's own rule (Constitution XIV.13): core's team names are validated against it whether
+Core's own rule [IMG-ART-004, COR-TEA-021]: core's team names are validated against it whether
 or not the image module is on, and the image module's asset lookup asks core for it rather
 than carrying its own copy.
 

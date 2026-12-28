@@ -165,8 +165,8 @@ only when called (`aspect_status`'s module docstring).
 
 `image/models/` holds plain data. `switch` holds `SWITCH_KEY`, the key image's switch is read by
 (`"images"`). `image_module` holds the configuration as read (`ImageConfig`), the render's and the
-validity check's outcomes (`RenderOutcome`, `ValidityReport`), whose shapes Principle XIV constrains
-(its module docstring), with `Problem`, `AspectStatus`, the validity layers' numbers and
+validity check's outcomes (`RenderOutcome`, `ValidityReport`), whose shapes its module docstring
+explains, with `Problem`, `AspectStatus`, the validity layers' numbers and
 `DrawingRefused`, the base of the drawing's errors a league can put right (`CapacityError` and the
 data error of each aspect that has one). `image_constants` holds the static maps: the nine aspects,
 the sixteen templates, which aspect draws which and the plain words each kind of notice is headed by
@@ -176,8 +176,8 @@ the sixteen templates, which aspect draws which and the plain words each kind of
 and core fit together").
 
 `image/utils/` holds the pure work, which reads no database and touches no Discord object:
-`svg_document` (parsing, the canvas, style resolution and `off_the_loop`), `svg_fill` (the six fill
-operations of Principle XIV.2), `svg_palette` (the per-tier colour slots), `font_metrics`,
+`svg_document` (parsing, the canvas, style resolution and `off_the_loop`), `svg_fill` (the fill's
+seven operations), `svg_palette` (the per-tier colour slots), `font_metrics`,
 `asset_resolver`, `palette_import`, `colour`, `country_data`, `image_naming` and `date_formatting`
 (the date and clock format tables, `DATE_FORMATS` and `TIME_FORMATS`, which it renders from, and
 `TIME_FORMAT_NAMES`, the name a manager is shown for each clock, with `format_name`, which names a
@@ -192,16 +192,30 @@ The tyre compounds are not here: they are a results datum an image happens to dr
 
 A template is checked and filled through one model of what it declares. Each check and each render
 parses it once (`load_svg`) and indexes its fields by id, and by layer label as the fallback
-(`FieldIndex`, `svg_document`). What an image type
-addresses is its catalogue (`image_catalogues`, Principle XIV.10): the fields it fills, by
-operation, each mandatory or optional. A collection's members are counted from the names a template
-declares, indexed once into `DeclaredNames` so that each count is a lookup. The validity check
-applies three layers in order (`image_validity_service`): the template resolves and parses (Layer 1,
-for all sixteen), it carries every mandatory field (Layer 2), and every bounded field can be laid
-out (Layer 3), stopping at the first that fails and stating the depth it reached. Each layer assumes
-the one before. A fourth, a trial render, has its name (`LAYER_TRIAL_RENDER`) and is not built. The
-fill then works through its operations: text, picture, recolour, the removal of a group, the crop
-down the page and the crop across it, and the fitting of a text (`svg_fill`).
+(`FieldIndex`, `svg_document`). What an image type addresses is its catalogue (`image_catalogues`):
+the fields it fills, by operation, each mandatory or optional. A collection's members are counted
+from the names a template declares, indexed once into `DeclaredNames` so that each count is a
+lookup. The validity check applies three layers in order (`image_validity_service`): the template
+resolves and parses (Layer 1, for all sixteen), it carries every mandatory field (Layer 2), and
+every bounded field can be laid out (Layer 3), stopping at the first that fails and stating the
+depth it reached. Each layer assumes the one before. A fourth, a trial render, has its name
+(`LAYER_TRIAL_RENDER`) and is not built. The fill then works through its operations: text, picture,
+recolour, the emptying or removal of a field or of its group, the crop down the page and the crop
+across it, and the fitting of a text (`svg_fill`). These are the only operations of the fill.
+Outside them the bot changes the copy it has parsed in three ways: a tier's colours, applied before
+the fill; the links of its `<image>` elements, made absolute; and every `inline-size`, taken out
+once the texts are laid out, as the rasteriser would otherwise flow them again
+(`_remove_inline_size`).
+
+A template is a file its author draws. No code of the bot writes, assembles or alters the file, so
+its layout and its size are changed by editing it alone, and so are its colours, but for the fastest
+lap's and a tier's [IMG-SET-048, IMG-COL-001].
+
+A value is placed only on a field the template declares. The fill reports one placed on a field it
+does not, and the render gives the picture up. Every drawing reads what the template declares first,
+so only a fault in the bot's own code can place one. The catalogue names the class of artwork each
+picture field draws, for the check of a template's slots. A drawing names it again as it hands the
+fill a class and a value, never a path, and the fill's one lookup finds the file.
 
 One catalogue is read by the check and by the fill alike, so a template that passes cannot fail for a
 field the check never asked of it. Image types whose fields are the same share a template, and types
@@ -400,8 +414,12 @@ As the new picture is posted before the old is deleted [ARC-CHG-020], a refused 
 league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014].
 
 Whether a graphic is static, drawn once and never again as the data changes, is declared by its
-author, and nothing can check the declaration. Adding a field to a static type means looking at the
-declaration again.
+author, and nothing can check the declaration. There are two grounds for it [IMG-PST-004]: the
+graphic draws nothing the league's data change while its message stands, or it records an event whose
+corrections come as posts of their own. What is edited in the message beneath the picture does not
+count, nor does a change of the zone or of a format, which draws a call's picture again
+[ATT-CAL-071]. One whose picture must be corrected in place as the data change is not static. Adding
+a field to a static type means looking at the declaration again.
 
 ---
 
@@ -431,9 +449,20 @@ and never one it decides for the league, and dates and times are written in one 
 (`date_formatting`), so that no two pictures write them differently. The attendance sheet's rows are
 drawn in the order attendance hands them: the sheet's own order is attendance's [ATT-SHT-005,
 ATT-SHT-006], and the picture adds none of its own (`attendance_drawing.resolve_drawing`). A
-resolution kept among the models is pure, as the models are, and holds the picture's own rules (the
-attendance sheet's limit plate and marks); the projection onto a template stays in the aspect's
-service.
+resolution kept among the models is pure, as the models are; the projection onto a template stays in
+the aspect's service.
+
+A value the text has no column for, such as the gap between two totals or a change of position, is
+worked out by the module that owns the figures (`derive_gaps`, `derive_movement`,
+`derive_checkin_deadline`), so that its text may take it up without a second copy. The attendance
+limit's plate and marks alone are worked out in image (`active_limit`, `mark_for`), being the
+picture's own [IMG-ATT-014, IMG-ATT-016].
+
+A value is handed to image without the Discord formatting the bot itself adds. The text path puts
+bold or italics on the value once it is made, so that no picture has formatting to strip. A mention
+inside a text a person typed, or inside one a module composes, as a sanction's justification is
+(`sanction_card_texts`), is part of the text, and image replaces it with the name
+(`resolve_mentions`, [IMG-SHW-005, IMG-SHW-013]).
 
 *Rejected:* the sheet's and the banner's shapes declared beside their aspect's resolution in
 `aspects/`, which the callers then imported. No contract could keep a caller out of the rest of an
@@ -443,8 +472,7 @@ with results their only caller.
 *Rejected:* image composing or formatting a classification's values itself. A rule of how a
 classification reads would then be held twice, and a picture could disagree with the text table it
 stands for: every value comes from `results_formatter`'s row builders and is merely placed
-(`results_drawing_composer`'s module docstring, Principle XIV.7), and image imports no other module
-[ARC-MOD-014].
+(`results_drawing_composer`'s module docstring), and image imports no other module [ARC-MOD-014].
 
 ### One drawing
 
@@ -582,16 +610,17 @@ lists (`CATCH_ALLS_ALLOWED`, `KNOWN_CATCH_ALLS_OUTSIDE_THE_PLACES`).
 `_draw` hold the render's fallback: a tier's colours that cannot be read or applied are drawn in the
 template's own, with a notice; data that cannot be assembled or a template that cannot be filled
 comes back as a problem, from which the caller falls back to text [IMG-PST-007]. A render's problem
-and its notices are distinct outcomes (`RenderOutcome`, Principle XIV.4). Of what the spec build and
-the fill raise, only a `DrawingRefused` is meant as a problem: an error raised on purpose, worded
-for the league, which it can put right, and which keeps its words (`PROBLEM_UNRESOLVED_VALUE`). Any
-other exception is a fault in the bot. A caller with a fallback still takes it as a problem, which
-is the default, but one of an internal kind (`PROBLEM_DRAWING_FAULT`, in `INTERNAL_PROBLEM_KINDS`),
-in plain words: `describe_fault`'s kind of fault, with the detail logged on the host and never in
-the problem, so that `Problem.message` cannot echo it. A caller with no fallback, the preview,
-`/team lineup` and the review's lineup, asks `render` to raise it (`raise_faults`), so that it
-reaches the command's failure path (core specification, "When a command fails" and "The record of
-what changed"): a problem there would be a fallback with nothing to fall back to.
+and its notices are distinct outcomes (`RenderOutcome`, [IMG-PST-007, IMG-PST-019]). Of what the
+spec build and the fill raise, only a `DrawingRefused` is meant as a problem: an error raised on
+purpose, worded for the league, which it can put right, and which keeps its words
+(`PROBLEM_UNRESOLVED_VALUE`). Any other exception is a fault in the bot. A caller with a fallback
+still takes it as a problem, which is the default, but one of an internal kind
+(`PROBLEM_DRAWING_FAULT`, in `INTERNAL_PROBLEM_KINDS`), in plain words: `describe_fault`'s kind of
+fault, with the detail logged on the host and never in the problem, so that `Problem.message` cannot
+echo it. A caller with no fallback, the preview, `/team lineup` and the review's lineup, asks
+`render` to raise it (`raise_faults`), so that it reaches the command's failure path (core
+specification, "When a command fails" and "The record of what changed"): a problem there would be a
+fallback with nothing to fall back to.
 
 **The converter's failures are of the same kind, save two.** A timeout, a converter that could not
 be run, a non-zero exit and a missing output file are faults in the bot, since the league can
@@ -660,7 +689,11 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **A picture is judged as PNG, never as SVG in a browser** (CLAUDE.md, "Working conventions"),
   which flows text and substitutes fonts as the rasteriser does not.
 - **What a league chose to leave out raises no notice**, a notice being for what somebody could put
-  right (Principle XIV.4).
+  right [IMG-ART-036, IMG-SET-060, IMG-ATT-015].
+- **Every class of artwork is held to one shape, allowed to stretch, or named with its reason in the
+  test that counts them** (`RATIO_CONSISTENT_ASSET_CLASSES`, `STRETCHABLE_ASSET_CLASSES`,
+  `test_every_asset_class_is_either_held_to_one_shape_or_allowed_to_stretch`), so that none leaves
+  the check by being forgotten, and none is moved between them to suit one template.
 - **`DeclaredNames` is never rewrapped in a plain set** on its way down the member loops: that
   silently restores the quadratic scan (`DeclaredNames`,
   `test_a_template_s_names_are_indexed_once_per_enumeration`).
@@ -704,16 +737,16 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery datum, so
   that the word has one place; `resolve_drawing` says it where the seating was read and names no
   seat for the driver. The two aspects draw the team folder's fallback for such a row with no notice
-  (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and
-  [IMG-ART-016]). Attendance reads the seats before it chooses its rows and posts nothing where they
-  cannot be read, so the sheet's drawing of a row seated under no name, which removes the badge, is a
-  guard no posting reaches. Each preview deals a row holding no
-  seat where it has one to deal: the standings preview the driver `fabricate_unseated_driver` picks
-  among the racing drivers, handed through `PreviewSources.standings_drawings`, so that a division
-  seating only reserves deals none [IMG-STA-087], and the attendance preview each driver
-  attendance's rule sanctions (`PreviewSources.attendance_sanctions`), asked at the latest round run
-  up to the one named, or at the round run before it where that is the division's last
-  (`build_attendance_preview`); the image specification says when a sanction is drawn [IMG-ATT-054].
+  (`fallback_when_absent`, declared for the team image of both catalogues; [IMG-ART-016]).
+  Attendance reads the seats before it chooses its rows and posts nothing where they cannot be read,
+  so the sheet's drawing of a row seated under no name, which removes the badge, is a guard no
+  posting reaches. Each preview deals a row holding no seat where it has one to deal: the standings
+  preview the driver `fabricate_unseated_driver` picks among the racing drivers, handed through
+  `PreviewSources.standings_drawings`, so that a division seating only reserves deals none
+  [IMG-STA-087], and the attendance preview each driver attendance's rule sanctions
+  (`PreviewSources.attendance_sanctions`), asked at the latest round run up to the one named, or at
+  the round run before it where that is the division's last (`build_attendance_preview`); the image
+  specification says when a sanction is drawn [IMG-ATT-054].
 - **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
   (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
   banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published

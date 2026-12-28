@@ -256,7 +256,7 @@ async def test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_chann
     """Pro's lineup drawn with two notices as `/team lineup`'s output, which runs in no job: the
     drawing itself reports them to the log channel, in one message opening with the member and the
     command, as every entry does, then the lineup and the division and the notices grouped by kind,
-    and never to the lineup channel (Constitution XIV.4, "reported in one message"; Constitution V).
+    and never to the lineup channel [IMG-PST-021, IMG-PST-022].
     The same grouped notices come back for the command's reply.
     It hands back the link to that message, for the command's reply to point to [IMG-PST-025,
     IMG-PST-026];
@@ -321,7 +321,7 @@ async def test_a_review_lineup_hands_back_identical_notices_counted_and_a_lone_o
     """Pro's lineup drawn for a season review with twenty-five identical font substitutions, one
     for each name, and one team badge falling back: the drawing hands back one line for the
     twenty-five, counted, and one naming the badge's field, each under its kind's heading, never
-    twenty-six lines of words (Constitution XIV.4, "How they are reported")."""
+    twenty-six lines of words [IMG-PST-020]."""
     from leaguebot.image.models.image_module import RenderNotice
 
     font = [

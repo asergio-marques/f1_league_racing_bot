@@ -112,7 +112,7 @@ def textual_calendar(division_name: str, rounds) -> str:
     """The traditional posting: a heading and one line per round.
 
     A round's time is a Discord timestamp, which every reader sees in their own zone —
-    the one thing the graphic cannot do (Constitution XIV.15).
+    the one thing the graphic cannot do [COR-CAL-002, IMG-SHW-018].
 
     A cancelled round keeps its line, struck through and marked, so the calendar still shows
     the season as it was planned and says which weekend was called off. Every other
@@ -172,8 +172,8 @@ class CalendarPosting:
 NOT_APPLICABLE = "NOT_APPLICABLE"
 #: A graphic was drawn and is the caller's to send and discard.
 DREW = "DREW"
-#: A graphic was wanted and could not be made. Constitution XIV.7 makes a **commanded**
-#: posting reject rather than substitute text, so the message says what is at fault.
+#: A graphic was wanted and could not be made. A **commanded** posting rejects rather than
+#: substitutes text [COR-CAL-017, IMG-PST-008], so the message says what is at fault.
 REJECTED = "REJECTED"
 
 
@@ -296,7 +296,7 @@ async def post_division_calendar(
     """Convey one division's calendar, as a graphic where one can be produced.
 
     *commanded* distinguishes a posting a user asked for from one reached at a schedule or
-    at approval (Constitution XIV.7). An uncommanded posting falls back to the text; a
+    at approval [COR-CAL-017, IMG-PST-008]. An uncommanded posting falls back to the text; a
     commanded one does not — the caller is told what is at fault and nothing is posted, so
     the one person able to fix the template is given the chance.
 
@@ -308,7 +308,7 @@ async def post_division_calendar(
     returns the posting with its problem, there being nothing to retry.
 
     *as_text* posts the textual calendar without drawing: the retry of a job whose picture
-    could not be posted goes as text (Constitution XIV, rule 8).
+    could not be posted goes as text [COR-CAL-022, ARC-PST-013].
     """
     import discord
 
@@ -426,12 +426,11 @@ def _fallen_back_to_text_line(
     ctx: StepContext, division_name: str, problem: str, source: FaultSource
 ) -> str:
     """The `post_calendar` job's own log line where its calendar fell back to text, opening with
-    the member and the change it ran for, as every other job line does (Constitution Principle
-    V), then naming the division, the problem, and what puts it right (Constitution XIV.4:
-    recorded alongside the source's own entry). A season being cancelled by the change this job
-    runs for is read from the change's own kind, there being no command left once the season is
-    cancelled that posts the picture again. Otherwise what puts it right is worded by where the
-    fault lies, *source*."""
+    the member and the change it ran for, as every other job line does [COR-LOG-007],
+    then naming the division, the problem, and what puts it right [COR-CAL-018]. A season being
+    cancelled by the change this job runs for is read from the change's own kind, there being no
+    command left once the season is cancelled that posts the picture again. Otherwise what puts it
+    right is worded by where the fault lies, *source*."""
     put_right = (
         _NOTHING_PUTS_IT_RIGHT if ctx.kind == SEASON_CANCEL
         else picture_remedy(source, template=_FIX_IT, then=_RUN_THE_SYNC)
@@ -495,10 +494,10 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     The payload is `{"division_id", "division_name"}` and the change's `season_id` and
     `season_number`, each the job's own where it carries one. Optional: `"round_ids"`, rounds
     called off, drawn as cancelled; `"only_if_posted": True`, to post again only a calendar
-    already posted; `"commanded": True`, for a posting a member asked for (Constitution XIV.7).
-    The division, its rounds and the calendar it replaces are read as the job runs, a retry
-    posts the text (rule 8), and the new id is saved with the job's mark. A try after a save that
-    failed removes the copy it sent first.
+    already posted; `"commanded": True`, for a posting a member asked for [COR-CAL-017,
+    IMG-PST-008]. The division, its rounds and the calendar it replaces are read as the job runs, a
+    retry posts the text, and the new id is saved with the job's mark. A try after a save
+    that failed removes the copy it sent first.
 
     *drawing* is the image module's answer to core's drawing protocol, the one the builder
     attaches to the bot and hands to every change that plans this job: `post_calendar`

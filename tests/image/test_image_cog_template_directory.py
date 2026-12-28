@@ -161,8 +161,8 @@ async def test_a_folder_missing_a_template_is_refused_and_names_it(tmp_path):
         line for line in reply.splitlines() if line.startswith("  ↳ **Calendar**: ")
     ] != []
     assert await _stored(league) == BEFORE
-    # Principle V: a refused configuration is as much a part of the audit trail. It is
-    # recorded as one "⛔" line naming the command, with the reason it was refused.
+    # [COR-LOG-004, COR-LOG-011]: a refused configuration is as much a part of the audit trail. It
+    # is recorded as one "⛔" line naming the command, with the reason it was refused.
     line = assert_one_refusal(league.bot, f"`/{COMMAND}`")
     assert "does not hold every template" in line
 

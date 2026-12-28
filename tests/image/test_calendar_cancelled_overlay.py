@@ -3,7 +3,7 @@
 A round called off keeps its place on the calendar and is veiled by its
 ``round_<x>_cancelled`` overlay; a round still to be raced loses the overlay and is drawn
 as it always was. Read from the rasterised picture rather than the SVG, which is where a
-veil drawn beneath the text instead of over it would show (XIV.14).
+veil drawn beneath the text instead of over it would show (CLAUDE.md, "Working conventions").
 """
 from __future__ import annotations
 

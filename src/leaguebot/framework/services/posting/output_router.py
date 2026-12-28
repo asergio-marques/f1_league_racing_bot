@@ -6,7 +6,8 @@ module that makes them, so a forecast or a results table never passes through he
 message with buttons that does is the change queue's stop notice, sent to the log channel
 (`post_notice`). The turn-away of a message typed
 while an earlier turn waits is also sent from here (`turn_away`), at once and off the queue.
-Which channels exist, and what each may carry, is Constitution Principle VII and
+Which channels exist, and what each may carry, is the core specification's
+[COR-CHN-001, COR-CHN-002, COR-CHN-004, COR-WHO-026] and
 `core/services/settings/channel_registry_service.py`.
 
 The router is one of four output handlers [ARC-PST-001]: the log writer. The others are the notice
@@ -277,7 +278,7 @@ class OutputRouter:
         """Tell a member that the log channel failed, seen by them alone.
 
         The last resort for a log line, in place of a post in the interaction channel, which
-        the constitution forbids. The member is the one whose interaction the line records:
+        [COR-LOG-026] forbids. The member is the one whose interaction the line records:
         *interaction* where the caller holds it (the change queue, which has judged it still
         answerable, and which is not the interaction's own task, so the warning is sent at
         once), otherwise the one the

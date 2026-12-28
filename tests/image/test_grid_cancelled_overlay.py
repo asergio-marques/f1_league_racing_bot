@@ -4,7 +4,7 @@ A round called off keeps its column on the drivers' and constructors' standings 
 attendance sheet, and its heading is veiled by its ``round_<z>_cancelled`` overlay; a round
 still to be raced loses the overlay and is drawn exactly as it was before any overlay was
 drawn. Read from the rasterised picture rather than the SVG, which is where a veil drawn
-beneath the heading instead of over it would show (XIV.14).
+beneath the heading instead of over it would show (CLAUDE.md, "Working conventions").
 
 What the veil looks like is the template's to decide, so nothing here pins a colour: only
 that the cancelled heading's flag is drawn over, and that nothing else is.

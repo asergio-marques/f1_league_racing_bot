@@ -32,11 +32,12 @@ class ResultsEntry:
 
     ``None`` on a text cell means the value does not apply and the field is emptied quietly:
     it was *determined* to be nothing, so no mandatory field is offended and no notice is
-    raised (Constitution XIV.3).
+    raised [IMG-TPL-027].
     """
 
     #: The row's discriminator, and the value placed on ``row_<x>_position``. Filled from
-    #: the ordinal itself; no comparison is made between it and anything else (XIV.11).
+    #: the ordinal itself; no comparison is made between it and anything else [IMG-RES-010,
+    #: IMG-TPL-052].
     ordinal: int
     driver_name: str
     #: What is drawn: the team's full name (#381).
@@ -85,7 +86,8 @@ class ResultsDrawing:
     fastest_lap: FastestLapBlock | None = None
     fastest_lap_colour: str | None = None
     #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing (XIV.4).
+    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
+    #: IMG-SET-060].
     nationality_collected: bool = True
     entries: list[ResultsEntry] = field(default_factory=list)
     #: Whether the round is a mystery round, which the composer says and never spells: the

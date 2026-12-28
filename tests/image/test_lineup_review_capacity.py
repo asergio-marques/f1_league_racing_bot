@@ -6,7 +6,7 @@ Core counts each division's race teams, in tier order, and the drivers seated in
 reserve team going unhanded are pinned). The image module measures the template and answers
 each problem as a sentence; core refuses the approval on them.
 
-Two checks stood here until v6.0.0, and both are withdrawn with the keyed template: the
+Two checks once stood here, and both are withdrawn with the keyed template: the
 divisions measured against **each other** for uniformity, and the template measured against
 each division's team **names**. What remains is a count, and it is no longer gated on the
 `lineup` toggle: it reports a template that cannot draw the season, which is a fault whether or

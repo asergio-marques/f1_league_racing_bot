@@ -75,7 +75,7 @@ class ParsedQualifyingRow:
     #: The role the team column mentions, where it mentions one — which is refused, a team
     #: being typed by its shorthand (#381). None where the column holds anything else.
     team_role_id: int | None
-    #: The canonical compound, or None where the submission recorded none (v7.8.0).
+    #: The canonical compound, or None where the submission recorded none.
     tyre: str | None
     best_lap: str           # time string or DNS/DNF/DSQ (in-game result)
     gap: str                # delta string or "N/A"
@@ -112,7 +112,7 @@ class ParsedRaceRow:
 def _tyre_error(tyre: str) -> str | None:
     """The error a tyre field earns, or None where it is acceptable.
 
-    The five compounds are a closed set the module defines (Constitution XIV.13, v7.8.0),
+    The five compounds are a closed set the module defines [IMG-ART-010, IMG-ART-014],
     so a submission naming something else names nothing the bot can draw, and is refused
     here rather than resolved to a placeholder six steps later. What is stored is the
     canonical spelling from :func:`canonicalise_tyre`, which is what lets the qualifying
@@ -120,7 +120,7 @@ def _tyre_error(tyre: str) -> str | None:
 
     An **empty** field is not an error and is stored as null: the submission of a session
     does not oblige a compound, and its absence is a state the graphic depicts rather than
-    a gap it reports (XIV.13's per-field absent-datum declaration). `N/A` says the same
+    a gap it reports [IMG-ART-016, IMG-RES-022]. `N/A` says the same
     thing and is accepted for it.
     """
     if records_no_tyre(tyre) or canonicalise_tyre(tyre) is not None:

@@ -9,18 +9,18 @@ functions here post and save nothing, deleting nothing: the calendar's post job 
 and plans the deletion of the old one after itself (`tests/core/test_calendar_steps.py`), so a
 failure can never leave the channel with no calendar at all.
 
-**A commanded posting refuses; an uncommanded one falls back to the text** (Constitution
-XIV.7). When a manager asks for a calendar and the template will not draw, they are told what is
-wrong and nothing is posted — they are the one person able to fix it. When approval or a
-schedule reaches the same fault, the division gets the textual calendar, because the calendar is
-not the thing being commanded and a division with no calendar at all is the worse outcome.
+**A commanded posting refuses; an uncommanded one falls back to the text**
+[COR-CAL-017, IMG-PST-008]. When a manager asks for a calendar and the template will not draw, they
+are told what is wrong and nothing is posted — they are the one person able to fix it. When approval
+or a schedule reaches the same fault, the division gets the textual calendar, because the calendar
+is not the thing being commanded and a division with no calendar at all is the worse outcome.
 
 **A graphic carries no message text.** The picture draws the division's own name and says what
 it is, so a line above it repeats the picture rather than introducing it. The textual calendar
 keeps its heading, where it is the only thing naming the list.
 
 **A Discord fault raises, for the change queue to stop on** (#439, slice 6). The queue's next
-try posts the textual calendar (Constitution XIV, rule 8). This is the one place the two kinds of
+try posts the textual calendar [COR-CAL-022, ARC-PST-013]. This is the one place the two kinds of
 failure are told apart: a render fault is reported, a posting fault is retried.
 
 **The rendered file is discarded whichever way this ends.** Posted, refused to a commanded
@@ -225,7 +225,7 @@ async def test_a_rendered_calendar_is_posted_as_an_attachment(tmp_path):
 
 async def test_an_uncommanded_posting_falls_back_to_the_text(tmp_path):
     """Approval or a schedule reached this, and a division with no calendar at all is the
-    worse outcome — the calendar is not the thing being commanded (XIV.7)."""
+    worse outcome — the calendar is not the thing being commanded [IMG-MOD-009, IMG-PST-007]."""
     db_path = await _make_db(tmp_path, name="cal_fallback")
 
     result, channel, _ = await _post(

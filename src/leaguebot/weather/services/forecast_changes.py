@@ -16,8 +16,8 @@ the amendment gives at once [ARC-TIM-008]. The change's jobs are:
   picture on the first try alone. Its record saves the message's id with the job's mark, and it
   plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2), then
   of the invalidation notice where one stands, whichever phase or mystery round notice it posted.
-  A forecast Discord refuses, or whose forecast channel is unset, stops the queue (XIV.8),
-  nothing deleted.
+  A forecast Discord refuses, or whose forecast channel is unset, stops the queue [WTH-PST-025,
+  WTH-PST-027], nothing deleted.
 - `delete_forecast`: the deletion of one recorded forecast, whose record carries the forgetting
   of the row; a refusal stops the queue and keeps the row. It deletes the part the row names, and
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`

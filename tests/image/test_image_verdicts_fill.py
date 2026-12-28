@@ -1,6 +1,6 @@
 """Projecting a verdict onto its template.
 
-Written against the fields of [IMG-VER-004] and Constitution XIV.3 and XIV.13.
+Written against the fields of [IMG-VER-004] and [IMG-TPL-024 to 028, IMG-ART-005, IMG-ART-016].
 """
 from __future__ import annotations
 
@@ -129,7 +129,7 @@ def test_a_penalty_removes_nothing_and_empties_nothing():
 
 
 def test_no_collection_is_counted():
-    """The verdict declares none, so there is no row count to compare (XIV.12)."""
+    """The verdict declares none, so there is no row count to compare [IMG-TPL-041]."""
     assert build_fill_spec(_penalty(), _root()).row_count is None
 
 
@@ -197,7 +197,8 @@ def test_a_mystery_round_reads_mystery_grand_prix():
 
 
 def test_a_league_that_collects_no_nationality_removes_the_flag_quietly():
-    """XIV.4's configured absence: nothing has degraded, so nothing is reported."""
+    """A configured absence [IMG-ART-036, IMG-SET-060]: nothing has degraded, so nothing is
+    reported."""
     drawing = _penalty(driver_nationality=None, nationality_collected=False)
     spec = build_fill_spec(drawing, _root())
 
@@ -236,7 +237,7 @@ def test_a_sanction_names_no_team_so_its_image_removal_is_quiet():
 
 
 def test_a_field_the_template_does_not_declare_is_not_placed():
-    """An optional field absent from the template is not a failure (XIV.3).
+    """An optional field absent from the template is not a failure [IMG-TPL-024].
 
     A league template declaring no ``verdict_kind`` draws a sanction with no footer and no
     notice about it, its session line still reading "Round" (#731).

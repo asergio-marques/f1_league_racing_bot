@@ -116,8 +116,8 @@ mechanical change qualifies where all of these hold: no rule a league sees is ad
 reply, command or post is new or reworded; and the schema does not change. A traceback kept, a
 helper reused, a refactor, and a test-only or tooling change qualify. A change that only applies a
 decided rule qualifies too, where every rule a league sees in it is already decided and written in a
-wip-spec or the constitution, and the change applies it site by site, as recording each refusal in
-the log channel applies the core specification's rule. A new or reworded rule, a new command, or a
+wip-spec, and the change applies it site by site, as recording each refusal in the log channel
+applies the core specification's rule. A new or reworded rule, a new command, or a
 schema change still does not qualify. Say so in the plan, and the user chooses the path at Gate 1.
 On the light path:
 

@@ -70,7 +70,7 @@ def test_a_disqualification_is_still_described_as_one():
 )
 def test_a_positive_magnitude_adds_and_a_negative_one_removes(penalty_type, seconds, expected):
     """Confirmed by the author on 2026-08-14: positive adds, negative removes. The graphic
-    draws this wording as the announcement carries it (XIV.7's one rendering)."""
+    draws this wording as the announcement carries it [IMG-SHW-003]."""
     assert describe_penalty(penalty_type, seconds) == expected
 
 

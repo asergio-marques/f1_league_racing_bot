@@ -244,7 +244,7 @@ def test_driver_standings_reserve_hidden_when_reserves_off(total_points, race_pa
 
 
 # ---------------------------------------------------------------------------
-# The shared rendering layer (Constitution XIV.7)
+# The shared rendering layer [IMG-SHW-003]
 #
 # These cover the single derivation both the textual table and the results graphic
 # draw from. A cell of None means "does not apply": the table renders NOT_APPLICABLE,

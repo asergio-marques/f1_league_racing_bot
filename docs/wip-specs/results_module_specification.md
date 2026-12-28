@@ -1,16 +1,12 @@
 # Results and standings module
 - [RES-MOD-001] The results and standings module governs what a round produced: the results of its sessions, the points they confer, the penalties and appeals settled on them, and the standings of drivers and teams.
 - [RES-MOD-002] What a division, a round, a team, a seat and a driver *are*, the stages of a season and the states of a round are specified in [the core specification](core_specification.md). What a graphic shows is specified in [the image specification](image_module_specification.md), and attendance in [the attendance specification](attendance_module_specification.md).
-- [RES-MOD-003] Throughout this document, "league admin" and "league manager" are to be understood as the core specification defines them [COR-WHO-002]. A league admin may do whatever a league manager may.
 
 ## Switching the module on and off
-- [RES-MOD-004] The module shall be switched on by "module enable results" and switched off by "module disable results", each a league admin's command.
-- [RES-MOD-005] It is off by default.
-- [RES-MOD-006] While it is off, every command under "results" shall be refused, and so shall a form opened before it was switched off.
+- [RES-MOD-006] While the module is off, every command under "results" shall be refused, and so shall a form opened before it was switched off.
 
 ### Switching on
-- [RES-MOD-007] When the module may be switched on is set out in the core specification [COR-MOD-007].
-- [RES-MOD-008] Switching it on shall check each results, standings and verdicts channel its divisions kept while it was off [COR-MOD-013]:
+- [RES-MOD-008] Switching the module on shall check each results, standings and verdicts channel its divisions kept while it was off [COR-MOD-013]:
   - [RES-MOD-009] one no longer on the server, or given to another setting meanwhile, shall be named for the league to set again, and the latter cleared from the module; and
   - [RES-MOD-010] one lacking what the bot needs of it shall keep the module off, the reply naming what it lacks.
 - [RES-MOD-011] Switching it on, and each start of the bot while it is on, shall arm the undoing of an amendment left unapproved, so that one whose half-hour passes is put back without waiting for the next start.

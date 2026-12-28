@@ -4,7 +4,7 @@ Resolves a CSS ``font-family`` list to the face a renderer would actually land o
 measures a string by summing advance widths.
 
 A field whose first declared family is absent is measured against the substitute and
-raises a ``FONT_SUBSTITUTED`` **notice**, never a problem (Constitution XIV.4): a host
+raises a ``FONT_SUBSTITUTED`` **notice**, never a problem [IMG-PST-007, IMG-PST-019]: a host
 missing a template's preferred face still renders.
 
 Pure: no database, no Discord.
@@ -113,7 +113,7 @@ def face_index() -> dict[tuple[str, bool], list[tuple[int, int, Path]]]:
     ``font_index`` keys on the family alone and keeps the *first* file it meets, which on
     a host carrying ``DejaVuSans-Bold.ttf``, ``DejaVuSans-ExtraLight.ttf`` and
     ``DejaVuSans.ttf`` is whichever sorts first. That is fine for asking whether a family
-    exists and wrong for measuring text: XIV.5 requires the measurement be made against the
+    exists and wrong for measuring text, which is measured against the
     family, **weight and style** the field declares. Measuring a bold field against a
     regular face admits lines the canvas will not hold, which is the one direction the
     "errs narrow" obligation forbids; measuring a regular field against an extra-light one
@@ -233,8 +233,8 @@ def resolve_family(
 ) -> ResolvedFont:
     """Resolve a ``font-family`` list to the face a renderer would land on.
 
-    *bold* and *italic* select among a family's faces (XIV.5). They default to the upright
-    regular so every existing caller keeps its behaviour.
+    *bold* and *italic* select among a family's faces. They default to the upright regular so
+    every existing caller keeps its behaviour.
     """
     families = parse_font_family(declaration)
     requested = families[0] if families else "sans-serif"

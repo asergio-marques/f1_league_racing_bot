@@ -63,7 +63,7 @@ def test_validate_qualifying_row_dns():
 
 
 # ---------------------------------------------------------------------------
-# The tyre compound (Constitution XIV.13, v7.8.0)
+# The tyre compound [IMG-ART-010, IMG-ART-014]
 #
 # The five compounds are a closed set the module defines, so a submission naming
 # something else names nothing the bot can draw. What is stored is always the canonical
@@ -126,7 +126,7 @@ def test_the_refusal_names_every_compound_a_steward_may_write(parse):
 def test_a_row_recording_no_compound_is_accepted_and_stores_none(parse, written):
     """A closed vocabulary constrains what a compound may be, not whether one was given.
 
-    The submission of a session does not oblige a tyre (XIV.13's per-field absent-datum
+    The submission of a session does not oblige a tyre ([IMG-RES-022], the absent-datum
     rule), and the qualifying catalogue declares the field `fallback_when_absent` on that
     basis — so an empty field is a state to draw, never a line to send back.
     """

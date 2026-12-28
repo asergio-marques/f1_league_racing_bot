@@ -1,7 +1,7 @@
 """Unit tests for team-name validation (#741).
 
-A team's shorthand names its artwork file once normalised (Constitution XIV.13), and both its
-names are posted as text and drawn on graphics. Principle IX therefore constrains both names at
+A team's shorthand names its artwork file once normalised [IMG-ART-005, COR-TEA-021], and both its
+names are posted as text and drawn on graphics. [COR-TEA-015] therefore constrains both names at
 the moment they are set, and does so **whether or not the image module is enabled**
 [COR-TEA-021].
 
@@ -277,7 +277,7 @@ def test_a_full_name_of_letters_digits_spaces_underscores_and_hyphens_is_accepte
 
 
 def test_the_key_and_the_asset_filename_come_from_one_rule():
-    """Constitution XIV.13, v4.3.0 — one datum, one spelling in id and filename alike: core's key
+    """[IMG-ART-004]: one datum, one spelling in id and filename alike: core's key
     and the image module's asset file name."""
     from leaguebot.core.utils.asset_slug import normalise
     from leaguebot.image.utils.asset_resolver import filename_for
@@ -404,9 +404,9 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
 
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
-    """Constitution IX: the review fails a season any team of which breaks the naming rules,
-    naming every offending team, by its full name as it stands, as every review names a team, in
-    the order the teams are listed: alphabetically by full name ignoring case, and by shorthand
+    """[COR-REV-016, COR-CNF-006]: the review fails a season any team of which breaks the naming
+    rules, naming every offending team, by its full name as it stands, as every review names a team,
+    in the order the teams are listed: alphabetically by full name ignoring case, and by shorthand
     where two full names are the same (#909). GPX so holds "Golf GP" before GPY, which is the one
     at fault; EQA holds "\u00c9quipe Rouge" before EQB, which types it with a decomposed accent and
     is. ECH, "Echo", stands before the team whose shorthand is "echo", which is at fault, and

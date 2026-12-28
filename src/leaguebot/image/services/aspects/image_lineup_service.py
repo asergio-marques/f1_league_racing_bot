@@ -43,7 +43,7 @@ TEMPLATE_KEY = "lineup_template"
 
 #: The prefix of the ordinal team collection and of the nested seat collection. Read from
 #: the catalogue rather than repeated, so the ids the fill builds and the ids validity
-#: checks cannot drift apart (Constitution XIV.10).
+#: checks cannot drift apart (`docs/design/image_module.md`, "The template model").
 _TEAM_PREFIX = "team"
 _SEAT_PREFIX = "driver"
 
@@ -72,7 +72,7 @@ class LineupSeat:
 
     #: True where the seat is occupied but the driver records no nationality *and* the
     #: league does collect it. Drives the notice; a league that has switched nationality
-    #: collection off raises nothing (Constitution XIV.4, v4.3.0).
+    #: collection off raises nothing [IMG-ART-036, IMG-SET-060].
     flag_missing: bool = False
 
 
@@ -82,7 +82,8 @@ class LineupTeam:
 
     The **ordinal** is the team's 1-based position in the division's team list, the
     reserve excepted, and is a place in the layout rather than anything about the team
-    (XIV.11). It is 0 for the reserve, which is a singleton and occupies no ordinal.
+    [IMG-TPL-052]. It is 0 for the reserve, which is a singleton and occupies no ordinal
+    [IMG-TPL-040].
     """
 
     ordinal: int
@@ -148,8 +149,9 @@ def _seat_of(
         seat_number=seat_number,
         driver_name=name,
         # Resolved from the *datum*; the file is found, fallen back on, or fatal, by the
-        # ordinary rule of Constitution XIV.13. The datum is the driver's **country**,
-        # not their nationality: one flag directory serves a driver and a round alike.
+        # ordinary rule [IMG-ART-007 to 012]. The datum is the driver's **country**
+        # [IMG-ART-029 to 031], not their nationality: one flag directory serves a driver and a
+        # round alike.
         #
         # The switch is read **first**. A driver who stated a nationality before the league
         # turned collection off still holds one, and drawing from the value alone would put
@@ -188,11 +190,11 @@ def resolve_drawing(
     reserve: LineupTeam | None = None
 
     # The ordinal is the team's position in the division's list, counted over the
-    # non-reserve teams alone. Three checks stood here until v6.0.0 — a name normalising
+    # non-reserve teams alone. Three checks once stood here — a name normalising
     # to nothing, to `reserve`, or to the same word as another team — because the
     # normalised name *was* the template field. It names a file now and nothing else, so a
     # bad name can no longer collide with a field. The names are constrained at the command
-    # that sets them and reported at `season review` (Principle IX); a render is not the
+    # that sets them and reported at `season review` [COR-REV-016]; a render is not the
     # place to discover it, and refusing the graphic would punish the wrong moment.
     for record in teams:
         shorthand = (getattr(record, "name", "") or "").strip()
@@ -247,9 +249,10 @@ def build_fill_spec(
     Raises :class:`LineupDataError` on each of the three overflows this graphic can meet:
     teams beyond the template's blocks, drivers beyond a block's seat slots, and reserve
     drivers beyond the reserve block. None is routed through ``row_count`` as the
-    calendar's rounds are: the generic message speaks of "rows" and "slots", and XIV.9.2
-    requires a fault to name *what* is at fault — here the teams or the drivers that would
-    be dropped. ``row_count`` is still set, as a backstop behind the named checks.
+    calendar's rounds are: the generic message speaks of "rows" and "slots", and
+    a fault is to name *what* is at fault — here the teams or the drivers that would
+    be dropped [IMG-LIN-013, IMG-LIN-014, IMG-LIN-019]. ``row_count`` is still set, as a backstop
+    behind the named checks.
     """
     catalogue = catalogue_for(TEMPLATE_KEY)
     index = FieldIndex(root)
@@ -275,8 +278,8 @@ def build_fill_spec(
 
         The template's layout is fixed, so the seat is drawn with its name cleared rather
         than omitted as the textual lineup omits it. Nothing has gone wrong, so
-        no notice is raised and the mandatory classification is not offended: XIV.3 makes
-        a mandatory field fatal when its value cannot be *determined*, and this one was.
+        no notice is raised and the mandatory classification is not offended: a mandatory
+        field is fatal when its value cannot be *determined*, and this one was [IMG-TPL-027].
         """
         if field_id not in declared:
             return
@@ -291,13 +294,14 @@ def build_fill_spec(
         if datum:
             image_data[field_id] = (asset_class, datum)
         else:
-            # No datum means no asset is sought at all — Rule 13's "absent datum", which
+            # No datum means no asset is sought at all [IMG-ART-016], which
             # is governed by the field's classification and not by asset resolution.
             remove.append(field_id)
 
     def put_flag(field_id: str, seat: LineupSeat) -> None:
         """A seat's flag. A driver holding no nationality the league collects is reported;
-        a seat nobody occupies and a league that switched collection off are not (XIV.4)."""
+        a seat nobody occupies and a league that switched collection off are not [IMG-ART-036,
+        IMG-SET-060]."""
         if not seat.flag_missing:
             put_asset(field_id, "flag", seat.flag_datum)
         elif field_id in declared:
@@ -313,7 +317,7 @@ def build_fill_spec(
 
     # ── The team blocks, addressed by ordinal ────────────────────────────
     #
-    # The block count is the template's (XIV.12): a division fielding fewer teams than the
+    # The block count is the template's [IMG-TPL-041]: a division fielding fewer teams than the
     # file declares draws the surplus blocks away in silence, and one fielding more is
     # fatal. The overflow is reported through `row_count` below, which names the teams.
     blocks = catalogue.capacity(root) or 0
@@ -358,7 +362,7 @@ def build_fill_spec(
         if seats_nest is not None:
             slots = seats_nest.declared_capacity(stem, declared)
 
-        # The seats are a **ceiling** (XIV.12, [IMG-TPL-046]), exactly as the constructors
+        # The seats are a **ceiling** [IMG-TPL-046], exactly as the constructors
         # grid's cars are. A slot beyond what the team is configured with is removed and
         # nothing is reported; a slot within them that nobody occupies is drawn empty, a
         # vacancy being worth showing. Only a *driver* who would be dropped is fatal.

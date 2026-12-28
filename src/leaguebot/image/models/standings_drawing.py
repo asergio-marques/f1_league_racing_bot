@@ -23,7 +23,7 @@ class StandingsDataError(DrawingRefused):
     """A fatal disagreement between a classification and what a standings graphic needs.
 
     Raised before anything is drawn. The caller turns it into a Problem, which abandons this
-    graphic — and that graphic alone, the other championship answering for itself (XIV.4).
+    graphic — and that graphic alone, the other championship answering for itself [IMG-PST-009].
     """
 
 
@@ -126,7 +126,7 @@ class CellValue:
     #: The finishing position or outcome literal drawn in the cell. An **empty string** means
     #: the data determined it to be nothing — no session of that type, a round unrun or
     #: cancelled, or a driver who took no part — and is emptied quietly rather than dashed
-    #: (XIV.3).
+    #: [IMG-TPL-027].
     text: str = ""
     #: One of the four background kinds, or None where the cell earns no background.
     highlight: str | None = None
@@ -156,12 +156,14 @@ class StandingsEntry:
     #: Usually the ordinal, and deliberately not filled from it. A reserve driver who raced
     #: holds a standing position but is drawn only where the division's reserves toggle is
     #: on, so with the toggle off the recorded positions run 1, 2, 4 while the rows run
-    #: 1, 2, 3. The textual standings print the recorded position, and XIV.7 forbids the
-    #: graphic and the table disagreeing about a value both draw — so the recorded position
-    #: is what is drawn, and the ordinal addresses the row and nothing else.
+    #: 1, 2, 3. The textual standings print the recorded position, and the
+    #: graphic and the table may not disagree about a value both draw [IMG-SHW-002, IMG-SHW-003] —
+    #: so the recorded position is what is drawn, and the ordinal addresses the row and nothing
+    #: else.
     #:
-    #: XIV.11's "fill from the ordinal" governs a collection whose ordinal genuinely
-    #: coincides with the datum, as a results row's does; here the two can part company.
+    #: A collection is filled from its ordinal only where the ordinal genuinely
+    #: coincides with the datum, as a results row's does; here the two can part company
+    #: [IMG-STA-012].
     position: str
     #: The team drawn on this row. On the drivers graphic that is the team of the division
     #: **seating the driver at the moment of generation** — the reserve team for a reserve —
@@ -187,8 +189,8 @@ class StandingsEntry:
     team_key: str | None = None
     #: False on a drivers row whose driver holds no seat in the division, which the composer
     #: says and never spells: the row reads ``UNSEATED_TEAM_NAME`` in place of a team, and its
-    #: badge draws the team folder's fallback with no notice (XIV.13). Always True on the
-    #: constructors graphic, whose every row is a team.
+    #: badge draws the team folder's fallback with no notice [IMG-ART-016, IMG-STA-014]. Always True
+    #: on the constructors graphic, whose every row is a team.
     seated: bool = True
 
     def __post_init__(self) -> None:
@@ -244,7 +246,8 @@ class StandingsDrawing:
     season_number: str | None = None
     race_name: str | None = None
     #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing (XIV.4).
+    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
+    #: IMG-SET-060].
     nationality_collected: bool = True
     entries: list[StandingsEntry] = field(default_factory=list)
     rounds: list[RoundHeading] = field(default_factory=list)

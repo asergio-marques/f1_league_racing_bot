@@ -7,8 +7,8 @@ and nothing drawn, and :func:`build_drawing` reads the names it needs through co
 readers and hands it back for ``ImageDrawing.draw_results`` to place on a template.
 
 **This module renders nothing, and neither does image.** Every value the graphic and the textual
-table both draw is produced by ``results_formatter``'s row builders and merely placed, which is
-Constitution XIV.7 as amended at v4.4.0, and why no lap time, gap, interval, lap count or penalty
+table both draw is produced by ``results_formatter``'s row builders and merely placed
+[IMG-SHW-003], which is why no lap time, gap, interval, lap count or penalty
 is formatted anywhere else. The one colour a drawing carries is image's own configuration, applied
 where the drawing is rendered, never here.
 """
@@ -130,7 +130,8 @@ def resolve_drawing(
     *driver_rows* are the persisted ``QualifyingSessionResult`` or ``RaceSessionResult``
     rows of the session. *driver_names* and *team_names* are already resolved by the caller,
     which is what keeps this function free of Discord: a graphic carries no mention, and the
-    name that stands in its place is settled before anything reaches here (XIV.16).
+    name that stands in its place is settled before anything reaches here [IMG-SHW-005 to
+    IMG-SHW-012].
 
     *fastest_lap_override* is the driver the session's ``FL:`` line names, who is the holder in
     the fastest-lap block and colour where still in the running (a disqualified driver or a
@@ -167,7 +168,7 @@ def resolve_drawing(
     def named(user_id: int) -> str:
         name = (names.get(user_id) or "").strip()
         if not name:
-            # A mandatory field whose value cannot be determined is fatal (XIV.3). The
+            # A mandatory field whose value cannot be determined is fatal [IMG-TPL-024]. The
             # resolution chain ends at the driver's user id, so reaching here means the
             # caller supplied nothing at all for this driver.
             raise ResultsDataError(

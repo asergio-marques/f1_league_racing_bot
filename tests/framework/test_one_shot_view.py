@@ -11,9 +11,9 @@ Each panel names the thing it decides (`about`), and a newer panel on the same t
 older in place, whoever opened it (#922), so that none is left to lapse saying nothing was done of
 something that was.
 
-Constitution, as decided in #750: one-decision buttons are withdrawn once answered, cancelled or
-timed out, and say in place what became of them; a press on a withdrawn button is refused with a
-reply and recorded.
+[COR-PAN-002, COR-PAN-027], as decided in #750: one-decision buttons are withdrawn once answered,
+cancelled or timed out, and say in place what became of them; a press on a withdrawn button is
+refused with a reply and recorded.
 
 Every test here is `async def`: each constructs a `discord.ui.View`.
 """

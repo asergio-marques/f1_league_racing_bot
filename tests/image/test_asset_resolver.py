@@ -1,4 +1,4 @@
-"""Asset resolution: normalised slug, then the directory's fallback (XIV.13).
+"""Asset resolution: normalised slug, then the directory's fallback [IMG-ART-007 to IMG-ART-012].
 
 The normalisation is asserted against the cases the proof of concept documents, because
 every asset already shipped under `resources/` is named by that rule and a divergence here
@@ -38,7 +38,7 @@ def flags(tmp_path):
 def no_packaged_tier(tmp_path, monkeypatch):
     """Empty the packaged fallback tier, so path 4 can still be reached.
 
-    Since v6.0.0 the repository's own ``resources/defaults/<class>/fallback.svg`` answers
+    The repository's own ``resources/defaults/<class>/fallback.svg`` answers
     a miss the configured directory cannot. A test that means to reach the
     *fatal* outcome must therefore put the packaged tier out of view, or it will quietly
     be testing the third path instead of the fourth.
@@ -373,7 +373,7 @@ def test_an_unknown_image_field_is_reported(flags):
     assert any("row_1_flag" in line for line in result.unresolved)
 
 
-# ── href form: caught only by the rasteriser, never by the SVG (XIV.14) ───
+# ── href form: caught only by the rasteriser, never by the SVG [IMG-ART-003] ───
 #
 # An absolute Windows path is not a URI. Inkscape resolves it to nothing and draws a
 # broken-image icon — which a browser and a structural assertion both miss.
@@ -600,7 +600,7 @@ def test_a_relative_href_draws_exactly_what_a_missing_one_draws(tmp_path):
 
 # --------------------------------------------------------------------------
 # Which classes are held to a shape, and what our own artwork uses
-# (Constitution XIV.6, relaxed 2026-09-01)
+# [IMG-ART-019, IMG-ART-020]
 # --------------------------------------------------------------------------
 
 #: The classes deliberately governed by neither shape rule, and why (2026-09-02).
@@ -733,7 +733,7 @@ def test_the_aspect_tolerance_admits_authoring_noise_and_catches_a_square_flag()
 
 
 # --------------------------------------------------------------------------
-# The marker class answers its data with two fallbacks (v7.5.0)
+# The marker class answers its data with two fallbacks
 # --------------------------------------------------------------------------
 
 def test_the_position_change_data_are_the_standings_services_own():

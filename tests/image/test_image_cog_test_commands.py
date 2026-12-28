@@ -277,8 +277,8 @@ class TestTheReply:
         ("row_1_name", "❌ Lineup: `row_1_name` — the template is invalid"),
     ], ids=["template", "field"])
     async def test_a_problem_is_reported_and_no_picture_attached(self, cog, field_id, said):
-        """A problem means no image at all, never a partial one (XIV.4), and it is said in the
-        league's words, never as the structure that carries it."""
+        """A problem means no image at all, never a partial one [IMG-PRE-033, IMG-PST-007], and it
+        is said in the league's words, never as the structure that carries it."""
         from leaguebot.image.models.image_module import PROBLEM_NOT_FOUND, Problem
 
         problem = Problem(
@@ -671,7 +671,8 @@ class TestTheNoticeBlock:
         """Tester (member 1) runs `/images test standings` for Division 1, which draws with one
         flag falling back. The notice is logged once, in an entry that opens with the member and
         the command, as every other entry does, then a block whose heading names what was
-        drawn: the standings, of Division 1 (owner decision 2026-11-24; Constitution V)."""
+        drawn: the standings, of Division 1 (owner decision 2026-11-24; [IMG-PST-022,
+        IMG-LOG-003])."""
         cog.bot = self._bot()
 
         await self._run(cog, [self._notice("a flag fell back", "row_1_flag")])

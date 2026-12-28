@@ -82,6 +82,13 @@ def _unnumbered(text: str) -> list[str]:
 
 
 def _cited(text: str) -> Iterator[str]:
+    """The number of every rule *text* cites. The line kept in a withdrawn rule's place holds its
+    number and cites nothing."""
+    text = "\n".join(
+        line
+        for line in text.splitlines()
+        if not ((rule := RULE.match(line)) and WITHDRAWN.fullmatch(rule[2]))
+    )
     for brackets in BRACKETS.findall(text):
         section = ""
         for opening, number, leaning in IN_BRACKETS.findall(brackets):
@@ -94,7 +101,10 @@ def _cited(text: str) -> Iterator[str]:
 
 
 def _citing_paths() -> list[Path]:
-    return sorted({*current_text_paths(), *(ROOT / "tests").rglob("*.py"), *INSTRUCTIONS})
+    artwork = (ROOT / "resources" / "defaults").rglob("*.svg")
+    return sorted(
+        {*current_text_paths(), *(ROOT / "tests").rglob("*.py"), *artwork, *INSTRUCTIONS}
+    )
 
 
 def _read(path: Path) -> str:
@@ -118,7 +128,8 @@ def test_every_rule_has_a_number():
 
 def test_every_number_cited_is_a_rule_in_force():
     """In the specifications themselves, the design files, the guides, the README, the manual
-    end-to-end specs, the source, the tests, and the instructions people and agents work from."""
+    end-to-end specs, the source, the tests, the shipped artwork, and the instructions people and
+    agents work from."""
     rules = {rule for path in RULE_DOCUMENTS for rule in _rules_in_force(_read(path))}
     missing = sorted(
         {
@@ -148,6 +159,8 @@ def test_a_withdrawn_rule_keeps_its_number_and_may_not_be_cited():
 
     assert _numbers(text) == [f"{_SECTION}-001", f"{_SECTION}-002"]
     assert _rules_in_force(text) == {f"{_SECTION}-001"}
+    assert list(_cited(text)) == [f"{_SECTION}-001"]
+    assert list(_cited(f"as [{_SECTION}-002] had it")) == [f"{_SECTION}-002"]
 
 
 def test_a_line_without_a_number_is_seen():

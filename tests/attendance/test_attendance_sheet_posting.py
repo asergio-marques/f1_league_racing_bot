@@ -1,7 +1,7 @@
 """The attendance sheet's replacement ordering and the check-in deadline derivation.
 
-Covers Constitution XIV.8 (produce before destroy) and XIV.7 (one derivation, living with the
-data, so that the text and the picture need no second one).
+Covers [COR-QUE-079] (posted before the old one is deleted), and that the one derivation lives
+with the data, so that the text and the picture need no second one.
 
 ``post_attendance_sheet`` used to delete the previously posted sheet at the top of the function
 and send its successor some ninety lines later, so a transient failure to post left the division
@@ -501,7 +501,7 @@ async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
     """A cancelled round distributes no points and produces no sheet [ATT-SHT-050].
 
     The guard stands here as well as upstream so that no graphic is ever generated for a
-    posting that will not happen (XIV.8 — no posting, no graphic).
+    posting that will not happen ([IMG-PST-001]: no posting, no graphic).
     """
     await _config(sheet_db, prior="4242")
     journal: list[str] = []
@@ -906,7 +906,7 @@ async def test_the_sheet_graphic_is_gone_when_the_send_fails(
     sheet_db, monkeypatch, tmp_path
 ):
     """The refused send raises, and the job's next try posts the text; the picture is never
-    kept for it (XIV.8) [ATT-SHT-056]."""
+    kept for it [ARC-PST-013] [ATT-SHT-056]."""
     png = _sheet_artifact(tmp_path)
     monkeypatch.setattr(attendance_sheet, "_sheet_attachment", _real_attachment(png))
     await _config(sheet_db, prior="4242")
@@ -978,7 +978,7 @@ async def test_the_final_sheet_stands_beside_the_last_rounds(sheet_db):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("occasion_name", [None, "SEASON_OPENING", "SEASON_FINAL"])
 async def test_with_a_graphic_the_message_carries_no_text(sheet_db, occasion_name, monkeypatch):
-    """XIV.16: the graphic replaces the table, it does not decorate it [ATT-SHT-024].
+    """The graphic replaces the table, it does not decorate it [ATT-SHT-024].
 
     Division 7's sheet, after round 3 (no occasion) or at a season boundary, drawn as a picture,
     is posted with no message text: not the "Attendance Standings" heading, not the boundary's
