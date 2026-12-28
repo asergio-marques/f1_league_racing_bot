@@ -384,16 +384,16 @@ the design verifier and, in a tests round that cannot pass, the issue reviewer a
 round they have nothing to do in.
 
 **The build changes no test the user did not approve at Gate 2,** but three kinds. From `testsHead`
-it may remove the issue's markers, rewrite the imports and
-patched paths that a move of the plan's rewrites, and adjust a stub, fake, fixture or exact-call
-assertion that the plan's own change breaks, to the new shape and no further. It lists each
-adjustment in `adjusted`, the code reviewer judges each, and Gate 3 shows each to the user (decided
-2026-09-30, #483). And it may add a new test function, never change, delete or move one, nor a
-fixture or helper, that pins a fix it made for an open material finding, listed in `pinned` by that
-finding's id: the code reviewer judges each, and Gate 3 shows each (decided 2026-12-16, #892). Nothing
-else under `tests/`. The tester runs `tools/changed_tests.py` from `testsHead` each round, and any other
-change goes back to the builder to revert. A test change the build needs, including one a checker's
-finding calls for, is proposed in `testChanges`, and the stage stops for the user.
+it may remove the issue's markers, rewrite the imports and patched paths that a move of the plan's
+rewrites, and adjust a stub, fake, fixture or exact-call assertion that the plan's own change
+breaks, to the new shape and no further. It lists each adjustment in `adjusted`, the code reviewer
+judges each, and Gate 3 shows each to the user (decided 2026-09-30, #483). And it may add a new test
+function, never change, delete or move one, nor a fixture or helper, that pins a fix it made for an
+open material finding, listed in `pinned` by that finding's id: the code reviewer judges each, and
+Gate 3 shows each (decided 2026-12-16, #892). Nothing else under `tests/`. The tester runs
+`tools/changed_tests.py` from `testsHead` each round, and any other change goes back to the builder
+to revert. A test change the build needs, including one a checker's finding calls for, is proposed
+in `testChanges`, and the stage stops for the user.
 
 ### What a stage returns
 

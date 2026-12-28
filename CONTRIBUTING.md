@@ -179,8 +179,8 @@ python tools/lint
 ```
 
 It runs [ruff](https://docs.astral.sh/ruff/), the import contracts in `.importlinter`, and the bot's
-own checks in `tools/lint/`. Each check names the rule it holds, which
-[docs/design/architecture.md](docs/design/architecture.md) explains. Where today's code breaks a rule,
+own checks in `tools/lint/`. A check gives the number of the rule it holds, where it has one: an `ARC` rule is in
+[docs/design/architecture.md](docs/design/architecture.md), any other in a specification. Where today's code breaks a rule,
 the check lists the breach with the issue that will fix it. Do not add to such a list: keep to the
 rule. When you fix a listed breach, delete its line in the same commit. A file that writes to a
 database table is named in the design file of the module that owns the table, under "Who writes each

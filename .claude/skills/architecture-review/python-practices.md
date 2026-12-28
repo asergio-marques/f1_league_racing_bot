@@ -234,16 +234,16 @@ CLAUDE.md holds the type-check rules. Beyond them:
 - **A service is testable without Discord.** If its test needs a fake bot, the service
   depends on too much.
 - **Tests mirror the package tree** once services are grouped, so a module's tests are found where
-  its code is. **Settled here:** `tests/<module>/`, beside
-  `tests/support/` for shared helpers [ARC-LAY-014].
+  its code is. **Settled here:** `tests/<module>/`, beside `tests/support/` for shared helpers
+  [ARC-LAY-014].
 
 ## 11. Tooling, for the record
 
 These are current practice, but each is a new dependency and a CI change. A design pass
 raises one as a candidate, with its cost, for the user to decide. It never introduces one on
-its own. **Settled so far:** import-linter, `pyproject.toml` and ruff are adopted (above), ruff for the
-few rules `ruff.toml` selects and without its formatter (architecture.md, "How the rules are checked");
-a lockfile is undecided.
+its own. **Settled so far:** import-linter, `pyproject.toml` and ruff are adopted (above), ruff for
+the few rules `ruff.toml` selects and without its formatter (architecture.md, "How the rules are
+checked"); a lockfile is undecided.
 
 - **ruff** for linting and formatting. It replaces flake8, isort and black, and its
   `C901`/`PLR0912`/`PLR0915` complexity rules, `BLE001`, `ASYNC`, `DTZ`, `RUF006` and

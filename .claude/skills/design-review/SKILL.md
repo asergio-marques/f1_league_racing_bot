@@ -161,7 +161,7 @@ plan carries:
 4. **Amendments to `architecture.md`, `framework.md` or `core.md`**, where the user took any.
 5. **The outline of the design file.** List the contents every module file covers, each
    against the section of `architecture.md` it answers to:
-   - its tables and what each row means, its own columns on core's tables, and any link of its
+   - its tables, what each row means and who writes each, its own columns on core's tables, and any link of its
      own that stops a delete ("The database");
    - its services and what each owns ("How the code is laid out");
    - its changes as the change queue carries them: what starts each, its steps, and which must

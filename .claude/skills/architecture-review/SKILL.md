@@ -188,10 +188,10 @@ Work in the order the plan committed to, at its commit points.
   `.venv/bin/mypy` and `.venv/bin/python tools/lint` before any commit that touches `src/`.
 - **Stage every path by name**, from `git status --porcelain`.
 - **Add no check of the code to the test suite** (CLAUDE.md, "Testing"). It belongs to the linter
-  (`tools/lint/`), which has no tests: a docstring saying which
-  decision it pins and why, deterministic order (`sorted()`, never `rglob` order), and nothing that
-  depends on the host. A ratchet entry for a new tech-debt issue
-  gets its number in Phase 8, before the pull request opens.
+  (`tools/lint/`), which has no tests. Each check has a docstring saying which decision it pins and
+  why, deterministic order (`sorted()`, never `rglob` order), and nothing that depends on the host.
+  A ratchet entry for a new tech-debt issue gets its number in Phase 8, before the pull request
+  opens.
 - **`architecture.md` is a target, not a description of today.** Write it in the register of
   `steward_module.md`. It restates no functional rule. It points to the rules `CLAUDE.md`
   holds instead of copying them, and a threshold copied into it drifts. It cites other

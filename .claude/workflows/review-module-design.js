@@ -42,7 +42,7 @@ const CORE_NOTE = module === 'core'
 // What every module's design file covers. Kept in step with the design-review skill (Phase 5)
 // and the design-verifier (check 6); each maps to a section of architecture.md.
 const CONTENTS = [
-  'its tables and what each row means, its own columns on core\'s tables, and any link of its own that stops a delete',
+  'its tables, what each row means and who writes each, its own columns on core\'s tables, and any link of its own that stops a delete',
   'its services and what each owns',
   'its changes as the change queue will carry them: what starts each, its steps, and which must be all or nothing',
   'its timed events, what each declares when missed, and the start-up work it owes',
