@@ -95,6 +95,58 @@ division with nobody seated.
 **`team_role_configs` is linked to the list by name.** A team's rename re-keys its role through
 `TeamRoleService.rename_team_role_config_on`.
 
+### Who writes each table
+
+The files whose own SQL changes each table [ARC-DAT-027]; the linter reads this table and holds the
+code to it.
+
+| Table | Written by | What it writes |
+|---|---|---|
+| `server_configs` | `config_service`, `config_service.ConfigService` | the claim on the server, and each of core's settings |
+|  | `hub_service` | the hub message's id |
+|  | `test_mode_toggle_change` | test mode switched on |
+|  | `test_mode_service` (`switch_test_mode_off_on`) | test mode switched off, by the toggle and as a season ends |
+|  | `pack_service` | the roles and the hub's ids cleared by a pack |
+| `seasons` | `season_service`, `season_service.SeasonService` | a season opened, made active, ended and deleted |
+|  | `season_lifecycle_service` (`_move_on`) | its stage moved on, with the status that goes with it |
+| `divisions` | `season_service`, `season_service.SeasonService` | a division added, its status, and a division deleted, on its own or with its season |
+|  | `division_settings` | its lineup and calendar channels |
+|  | `lineup_posting` | the lineup's message and the channel it was posted in |
+|  | `calendar_post_service` | the calendar's messages and the channel they were posted in |
+|  | `pack_service` | the ids of both posts cleared by a pack |
+| `rounds` | `season_service`, `season_service.SeasonService` | a round added, copied with its division, renumbered, its status, and a round deleted, on its own or with its division or season |
+|  | `team_service` (`record_round_lineup_on`) | `lineup_recorded_for`, in the save that records the lineup |
+| `sessions` | `season_service`, `season_service.SeasonService` | a round's sessions made from its format, and deleted with it |
+| `tracks` | nobody | seeded by the baseline |
+| `default_teams` | `team_service.TeamService` | a team added to the list, changed and removed |
+| `team_role_configs` | `team_role_service.TeamRoleService` | a team's role set, re-keyed to its new name and removed |
+|  | `pack_service` | every row deleted by a pack |
+| `team_instances` | `team_service.TeamService` | a division's copy of each team |
+|  | `season_service.SeasonService` | deleted with the division or season |
+| `team_seats` | `team_service.TeamService` | the seats of a division's copy of a team |
+|  | `placement_service.PlacementService` | who holds a seat, and a Reserve seat opened |
+|  | `driver_service` (`_merge`) | a merged driver's seats handed to the one kept |
+|  | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's seats emptied |
+|  | `season_service.SeasonService` | deleted with the division or season |
+| `driver_profiles` | `driver_service`, `driver_service.DriverService` | a driver created, their state, nationality, former-driver flag and current account, and two drivers merged |
+|  | `test_roster_service` | a driver of test mode's created |
+|  | `season_lifecycle_service` (`delete_driver_profiles`) | a driver deleted as a season ends |
+| `driver_accounts` | `driver_service` (`_merge`) | a merged driver's accounts handed to the one kept; every other row is the triggers' |
+| `driver_history_entries` | `season_end_service` | an entry for each division a driver took part in, as a season ends |
+|  | `driver_service` (`_merge`) | a merged driver's entries handed to the one kept |
+|  | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's entries |
+|  | `test_roster_service` | the entries of a test driver added again, handed back to them |
+| `driver_season_assignments` | `placement_service.PlacementService` | a placement made, moved and taken away |
+|  | `driver_service` (`_merge`) | a merged driver's placements handed to the one kept |
+|  | `season_lifecycle_service` (`delete_driver_profiles`) | a deleted driver's placements |
+|  | `season_service.SeasonService` | deleted with the division or season |
+| `driver_division_memberships` | `driver_service` (`_merge`) | a merged driver's memberships handed to the one kept; every other row is the triggers' |
+| `season_review_prompts` | `season_review_changes` | a review's question recorded as it is posted, and dropped as it is taken down |
+|  | `season_service.SeasonService` | deleted with the season |
+|  | `pack_service` | every row deleted by a pack |
+| `round_lineups` | `team_service` | a round's lineup recorded, a driver marked as kept in it, and one restored to it |
+|  | `driver_service` (`_merge`) | a merged driver's rows handed to the one kept |
+
 ### The modules' own columns on core's tables
 
 These columns are the modules' own [ARC-DAT-010], and `OWN_COLUMNS` in
