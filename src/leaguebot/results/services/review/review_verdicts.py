@@ -107,7 +107,7 @@ from leaguebot.results.services.publishing.results_post_service import amend_aga
 from leaguebot.results.services.review.review_posting import (
     _AMEND, _channel, _deletes, _league_guild,
 )
-from leaguebot.results.stores import verdict_store
+from leaguebot.results.stores import submission_store, verdict_store
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -582,13 +582,9 @@ def appeals_prompt_step(
     async def record(db: Any, ctx: StepContext, result: StepResult) -> None:
         if result.result.get("channel_deleted"):
             return
-        await db.execute(
-            "UPDATE round_submission_channels SET appeals_prompt_message_id = ?, "
-            "appeals_prompt_message_ids = ? WHERE round_id = ?",
-            (
-                int(result.result["message_id"]), ids_as_text(parts_of(result.result)),
-                int(ctx.step_payload["round_id"]),
-            ),
+        await submission_store.record_appeals_prompt(
+            db, int(ctx.step_payload["round_id"]), int(result.result["message_id"]),
+            ids_as_text(parts_of(result.result)),
         )
 
     return Step(

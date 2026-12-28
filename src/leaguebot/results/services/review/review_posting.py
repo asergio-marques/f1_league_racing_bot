@@ -181,12 +181,7 @@ async def clear_approval_on_the_row(
     row names one of the messages as its ``approval_message_id`` (#637)."""
     payload = ctx.step_payload
     ids = [int(i) for i in payload.get("message_ids") or [payload["message_id"]]]
-    await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL, "
-        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id IN (%s)"
-        % ", ".join("?" * len(ids)),
-        (int(payload["round_id"]), *ids),
-    )
+    await submission_store.forget_approval_question_in(db, int(payload["round_id"]), ids)
 
 
 def delete_message_step(

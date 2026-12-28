@@ -118,6 +118,71 @@ async def mark_results_posted(db: aiosqlite.Connection, round_id: int) -> None:
     )
 
 
+# ── The messages of its prompts ─────────────────────────────────────────────────────────────────
+#
+# A prompt may stand in several messages: the one kept by itself carries the buttons, and the list, as JSON, is every
+# message in order.
+
+
+async def record_review_prompt(
+    db: aiosqlite.Connection, round_id: int, message_id: int | None, message_ids: str | None, *,
+    results_posted: bool,
+) -> None:
+    """Record the messages the penalty review's prompt stands in, None where it stands in none. *results_posted*
+    marks the interim results as posted with it; where it is false the mark is left as it stands."""
+    await db.execute(
+        "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
+        "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
+        (message_id, message_ids, int(results_posted), round_id),
+    )
+
+
+async def record_appeals_prompt(
+    db: aiosqlite.Connection, round_id: int, message_id: int, message_ids: str
+) -> None:
+    """Record the messages the appeals review's prompt stands in."""
+    await db.execute(
+        "UPDATE round_submission_channels SET appeals_prompt_message_id = ?, "
+        "appeals_prompt_message_ids = ? WHERE round_id = ?",
+        (message_id, message_ids, round_id),
+    )
+
+
+async def record_approval_question(
+    db: aiosqlite.Connection, round_id: int, message_id: int, message_ids: str
+) -> None:
+    """Record the messages the approval question stands in: the penalty review's or the appeals', which never stand
+    together (#783)."""
+    await db.execute(
+        "UPDATE round_submission_channels SET approval_message_id = ?, "
+        "approval_message_ids = ? WHERE round_id = ?",
+        (message_id, message_ids, round_id),
+    )
+
+
+async def forget_approval_question(db: aiosqlite.Connection, round_id: int) -> None:
+    """Forget a round's approval question, whichever messages it stands in."""
+    await db.execute(
+        "UPDATE round_submission_channels SET approval_message_id = NULL, "
+        "approval_message_ids = NULL WHERE round_id = ?",
+        (round_id,),
+    )
+
+
+async def forget_approval_question_in(
+    db: aiosqlite.Connection, round_id: int, message_ids: Sequence[int]
+) -> None:
+    """Forget a round's approval question where the message with its buttons is one of *message_ids*, so that a
+    question asked since is left named."""
+    marks = ", ".join("?" for _ in message_ids)
+    await db.execute(
+        "UPDATE round_submission_channels SET approval_message_id = NULL, "
+        "approval_message_ids = NULL WHERE round_id = ? "  # noqa: S608
+        f"AND approval_message_id IN ({marks})",
+        (round_id, *message_ids),
+    )
+
+
 # ── A resubmission ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -225,3 +290,22 @@ async def drop_choice(db: aiosqlite.Connection, message_id: int) -> None:
 
 async def _drop_choices(db: aiosqlite.Connection, round_id: int) -> None:
     await db.execute("DELETE FROM config_choices WHERE round_id = ?", (round_id,))
+
+
+# ── The locked channel's warnings ───────────────────────────────────────────────────────────────
+
+
+async def record_lock_warning(
+    db: aiosqlite.Connection, message_id: int, channel_id: int, due_at: str
+) -> None:
+    """Record a warning posted in a locked channel, and when it is due to be taken down."""
+    await db.execute(
+        "INSERT OR REPLACE INTO review_lock_warnings (message_id, channel_id, due_at) "
+        "VALUES (?, ?, ?)",
+        (message_id, channel_id, due_at),
+    )
+
+
+async def drop_lock_warning(db: aiosqlite.Connection, message_id: int) -> None:
+    """Drop a warning taken down."""
+    await db.execute("DELETE FROM review_lock_warnings WHERE message_id = ?", (message_id,))

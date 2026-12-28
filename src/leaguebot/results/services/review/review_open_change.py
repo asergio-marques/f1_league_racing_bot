@@ -377,20 +377,13 @@ async def _record_prompt(
         posted = bool(ctx.payload.get("publish", True)) and not discarded
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
-        await db.execute(
-            "UPDATE round_submission_channels SET prompt_message_id = NULL, "
-            "prompt_message_ids = NULL, "
-            "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-            (int(posted), int(ctx.payload["round_id"])),
+        await submission_store.record_review_prompt(
+            db, int(ctx.payload["round_id"]), None, None, results_posted=posted
         )
         return
-    await db.execute(
-        "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
-        "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-        (
-            result.result["message_id"], ids_as_text(parts_of(result.result)), int(posted),
-            int(ctx.payload["round_id"]),
-        ),
+    await submission_store.record_review_prompt(
+        db, int(ctx.payload["round_id"]), result.result["message_id"],
+        ids_as_text(parts_of(result.result)), results_posted=posted,
     )
 
 
@@ -1019,11 +1012,7 @@ def review_prompt_change(
         only the question the appeals review holds: a staging, a replacement and a restart's
         put-back read the row for the question to delete, and would otherwise take stage one's
         deleted message for it."""
-        await db.execute(
-            "UPDATE round_submission_channels SET approval_message_id = NULL, "
-            "approval_message_ids = NULL WHERE round_id = ?",
-            (int(ctx.payload["round_id"]),),
-        )
+        await submission_store.forget_approval_question(db, int(ctx.payload["round_id"]))
         if not _appeals_prompt_discarded(ctx):
             return StepResult(
                 result={"closed": True},

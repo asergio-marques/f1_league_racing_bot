@@ -68,6 +68,7 @@ from leaguebot.results.services.review.review_stage_change import (
     conversation_open,
     lane_of,
 )
+from leaguebot.results.stores import submission_store
 
 __all__ = [
     "KIND",
@@ -202,13 +203,8 @@ async def _save_the_id(
     message_id = result.result.get("message_id")
     if message_id is None or ctx.payload.get("amendment"):
         return
-    await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = ?, "
-        "approval_message_ids = ? WHERE round_id = ?",
-        (
-            int(message_id), ids_as_text(parts_of(result.result)),
-            int(ctx.payload["round_id"]),
-        ),
+    await submission_store.record_approval_question(
+        db, int(ctx.payload["round_id"]), int(message_id), ids_as_text(parts_of(result.result))
     )
 
 

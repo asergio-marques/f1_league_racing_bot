@@ -260,10 +260,8 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
         db: aiosqlite.Connection, ctx: StepContext, result: StepResult
     ) -> None:
         """Only the restart sweep reads it, to take the button down."""
-        await db.execute(
-            "UPDATE round_submission_channels SET resubmit_prompt_message_id = ? "
-            "WHERE round_id = ?",
-            (int(result.result["message_id"]), int(ctx.payload["round_id"])),
+        await submission_store.record_resubmission_announcement(
+            db, int(ctx.payload["round_id"]), int(result.result["message_id"])
         )
 
     deletion = posting_steps()[DELETE_MESSAGE]

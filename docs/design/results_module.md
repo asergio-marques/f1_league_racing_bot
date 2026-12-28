@@ -147,17 +147,11 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `round_submission_channels` | `submission_store` | a submission opened, closed, forgotten and moved to another channel; its review opened and its results marked as posted; a resubmission begun and ended |
-| | `review_open_change` | the review prompt's messages, with whether the results are posted, and the approval question's cleared |
-| | `review_verdicts` | the appeals prompt's messages |
-| | `review_stage_change` | the messages of a prompt as it is redrawn, the review's or the appeals', and the approval question's cleared |
-| | `review_confirm_change` | the approval question's messages |
-| | `review_posting` | the approval question's messages cleared |
-| | `resubmission_changes` | the resubmission announcement's message |
+| `round_submission_channels` | `submission_store` | a submission opened, closed, forgotten and moved to another channel; its review opened and its results marked as posted; the messages of the review's and the appeals' prompts, of the approval question and of a resubmission's announcement; a resubmission begun and ended; a deleted round's row; and, by a pack, the messages the prompts would be edited by |
 | `round_amend_channels` | `round_amendment_store` | an amendment opened with its channel, and when its first prompt appeared; the round as it stood before, the deadline, and the claim on one being put back; the announcements superseded; its reports approved; closed; and deleted with its channel, its round or its season |
 | `resubmission_drafts` | `submission_store` | a session of a resubmission held, and a round's drafts dropped as one begins or ends, or as the round goes |
 | `amend_drafts` | `round_amendment_store` | a session's paste held, and an amendment's drafts deleted as it ends unfinished |
-| `review_lock_warnings` | `review_lock_change` | a warning recorded and dropped |
+| `review_lock_warnings` | `submission_store` | a warning recorded as it is posted in a locked channel, and dropped as it is taken down |
 | `config_choices` | `submission_store` | a picker recorded as it is posted and dropped as it is taken down or pressed; a round's dropped as its submission is opened, closed, forgotten or moved to another channel; and every one by a pack |
 | `session_results` | `session_result_store` | a session as entered, its entry as amended or put back, and a round's sessions deleted as they are replaced, cleared or gone |
 | `session_results_posts` | `results_post_store` | where a session's table stands; the channel of one that recorded none, noted before the setting moves; the postings of sessions not entered again forgotten; and a deleted round's |
