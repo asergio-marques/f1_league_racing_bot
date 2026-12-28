@@ -172,6 +172,7 @@
   - [ATT-CAL-013] "🏁 Event Type", the round's format; and
   - [ATT-CAL-014] "🧑‍🤝‍🧑 Driver Roster", the drivers of each team, with the answer of each beside them.
 - [ATT-CAL-015] The teams shall stand in the order core lists teams [COR-TEA-006], the Reserve team last and marked "*(Reserve)*". Within a team, drivers shall stand by seat.
+- [ATT-CAL-075] A roster too long for one block of the call shall carry on in another. A team's name and all its drivers shall stand in the same block. Only a team too long for a block of its own shall be divided, between its drivers, and each block it carries on in shall open with its name again.
 - [ATT-CAL-016] A team with nobody seated shall read "*(no drivers)*".
 - [ATT-CAL-017] A league that runs without reserves shall have no Reserve heading on its calls.
 - [ATT-CAL-018] Each driver shall be shown as a mention, a test driver with their test name beside it.
