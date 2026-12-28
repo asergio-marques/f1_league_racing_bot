@@ -618,20 +618,22 @@ def what_was_read_by_hand_is_still_what_it_was() -> list[str]:
 
 
 @cache
-def _writes() -> dict[tuple[str, str, str], tuple[str, str]]:
+def _writes() -> dict[tuple[str, str, str], tuple[tuple[str, str], int]]:
     """Every write in the package, as ``(what is written, file, function)``, to its writer, ``(file,
-    class)``, the class empty for a function outside one. What is written is the table, or, where the file
+    class)``, the class empty for a function outside one, and how many statements write it. A statement is
+    where its text stands: one kept in a constant is its file's, whoever runs it. What is written is the table, or, where the file
     is not of the table's owner, each column it sets, as ``table.column``. A table the schema does not give
     an owner is passed over."""
     classes = {
         (path, node.name) for path, tree in all_sources() for node in tree.body if isinstance(node, ast.ClassDef)
     }
     docstrings = docstrings_among(all_nodes())
-    found: dict[tuple[str, str, str], tuple[str, str]] = {}
+    found: dict[tuple[str, str, str], tuple[tuple[str, str], int]] = {}
 
     def write(what: str, path: str, function: str) -> None:
         name = function.split(".")[0]
-        found[(what, path, function)] = (path, name if (path, name) in classes else "")
+        _writer, count = found.get((what, path, function), (None, 0))
+        found[(what, path, function)] = ((path, name if (path, name) in classes else ""), count + 1)
 
     for path, function, node in all_nodes():
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
@@ -664,8 +666,11 @@ def each_table_is_written_by_the_files_its_design_file_names() -> list[str]:
         named[owner] = writers
         found += faults
     writing: set[tuple[str, str, str]] = set()
-    for (what, path, function), (_path, cls) in sorted(_writes().items()):
+    for (what, path, function), ((_path, cls), count) in sorted(_writes().items()):
         if (what, path, function) in KNOWN_WRITES:
+            listed, issue = KNOWN_WRITES[(what, path, function)]
+            if count != listed:
+                found.append(f"KNOWN_WRITES: {path} :: {function} writes `{what}` {count} times, {listed} listed ({issue})")
             continue
         writing.add((what, path, cls))
         owner = module_of(path)
@@ -683,7 +688,7 @@ def each_table_is_written_by_the_files_its_design_file_names() -> list[str]:
         ]
     return found + [
         f"KNOWN_WRITES: {path} :: {function} no longer writes `{what}` ({issue}); delete its line"
-        for (what, path, function), issue in sorted(KNOWN_WRITES.items())
+        for (what, path, function), (_count, issue) in sorted(KNOWN_WRITES.items())
         if (what, path, function) not in _writes()
     ]
 
@@ -1068,8 +1073,8 @@ def _names_read(text: str) -> set[str]:
 def every_column_is_read() -> list[str]:
     """Every column of the schema is named by the code somewhere it is read: in a statement, outside the lists
     that only write it, as a row's key, or as an attribute. A column a specification keeps as history is in
-    `KEPT_UNREAD`, with the rule. It is held in part: names are read, not tables, so a column of a name two
-    tables share counts as read where either is."""
+    `KEPT_UNREAD`, with the rule. It is held in part: a column counts as read where its name stands anywhere it could
+    be read, another table's column of the name and an attribute whose value is being written included."""
     docstrings = docstrings_among(all_nodes())
     read: set[str] = set()
     for _path, _function, node in all_nodes():
@@ -1079,8 +1084,9 @@ def every_column_is_read() -> list[str]:
             read |= _names_read(node.value)
     unread = {f"{table}.{column}" for table, columns in schema().items() for column in columns if column not in read}
     return [f"nothing reads `{column}`; remove it" for column in sorted(unread - set(KEPT_UNREAD))] + [
-        f"KEPT_UNREAD names `{column}`, which is read or no longer in the schema"
-        for column in sorted(set(KEPT_UNREAD) - unread)
+        f"KEPT_UNREAD names `{column}`, which is no longer in the schema"
+        for column in sorted(KEPT_UNREAD)
+        if column.split(".")[1] not in schema().get(column.split(".")[0], ())
     ]
 
 
