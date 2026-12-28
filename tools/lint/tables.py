@@ -98,7 +98,8 @@ AMD = "results/services/round_amendment/"
 PTS = "results/services/points/"
 
 #: Today's writes from a file the design does not name, by what is written, the file and the function: how
-#: many statements, and the issue that will move each into the one place its table is written. The list can only get shorter.
+#: many statements, and the issue that will move each into the one place its table is written. The list can
+#: only get shorter.
 KNOWN_WRITES: dict[tuple[str, str, str], tuple[int, str]] = {
     ("divisions", "core/services/rounds/division_edit_changes.py", "_rename_save.save"): (1, "#1162"),
     ("divisions", "core/services/rounds/division_edit_changes.py", "_amend_save.save"): (1, "#1162"),
