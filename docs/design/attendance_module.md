@@ -422,7 +422,8 @@ command's order and words, and are made twice [ARC-CHG-004], since a change ahea
 moved the season or another setting on.
 
 **The rules that compare one setting with another** [ARC-DAT-016] are the timing invariant (the
-first notice before the last, the last before the deadline: `validate_timing_invariant`) and the
+call before the last notice, the last notice before the deadline, and the call before the deadline
+where the last notice is off [ATT-SET-019, ATT-SET-020]: `validate_timing_invariant`) and the
 exclusion of autosack and autoreserve, judged in the setting's check; settings run one at a time on
 the lane, so what the check reads is what the save finds. The refusal of a timing once a season's
 placements are confirmed compares no setting and is the change's check too. Pinned by

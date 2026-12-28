@@ -9,16 +9,16 @@ disables it, is carried as ``None``, as the column stores it. The value, its `AT
 audit entry and its log line are one save, stamped by the queue's clock.
 
 **The refusals are the check, in the command's order and words,** made at the ask and again as the
-change starts: the module on; for the three timings, no season's placements confirmed; the value
-in range; the configuration there; then the rules that compare a setting with another. Those are
-the timing invariant (`validate_timing_invariant`: the first notice before the last, the last
-before the deadline) and the exclusion of auto-sack and auto-reserve; and last, for auto-reserve
-alone, that the Reserve team holds a role, since a league without reserves has nowhere to move a
-driver (switching it off is always allowed). They are judged here, by the service that writes the
-settings, and not in the command alone: a change ahead on the queue may have moved the other
-setting or cleared the role, or a season may have been confirmed, since the command asked
-[ARC-DAT-016]. Settings run one at a time on the league lane, so what the check reads as the
-change starts is what the save finds.
+change starts: the module on; for the three timings, no season's placements confirmed; the value in
+range; the configuration there; then the rules that compare a setting with another. Those are the
+timing invariant (`validate_timing_invariant`: the call before the last notice, the last notice
+before the deadline, and the call before the deadline where the last notice is off) and the
+exclusion of auto-sack and auto-reserve; and last, for auto-reserve alone, that the Reserve team
+holds a role, since a league without reserves has nowhere to move a driver (switching it off is
+always allowed). They are judged here, by the service that writes the settings, and not in the
+command alone: a change ahead on the queue may have moved the other setting or cleared the role, or
+a season may have been confirmed, since the command asked [ARC-DAT-016]. Settings run one at a time
+on the league lane, so what the check reads as the change starts is what the save finds.
 
 **The value held is read in the save,** on the connection that writes, never at the ask: a value
 already held writes nothing and records nothing, and is answered as "Nothing changed".
@@ -180,17 +180,18 @@ SPECS: tuple[_Spec, ...] = (
     _Spec(
         "rsvp-notice", "rsvp_notice_days", "RSVP notice", _days,
         lambda v: f"✅ RSVP notice set to **{v}** day(s) before the race.",
-        True, 1, "❌ `rsvp_notice_days` must be at least 1.", _invariant("notice"),
+        True, 1, "❌ The check-in call must be at least 1 day before the race.",
+        _invariant("notice"),
     ),
     _Spec(
         "rsvp-last-notice", "rsvp_last_notice_hours", "last RSVP reminder", _hours_or_disabled,
-        _last_notice_reply, True, 0, "❌ `rsvp_last_notice_hours` cannot be negative.",
+        _last_notice_reply, True, 0, "❌ The hours of the last notice cannot be negative.",
         _invariant("last"),
     ),
     _Spec(
         "rsvp-deadline", "rsvp_deadline_hours", "RSVP deadline", _hours,
         lambda v: f"✅ RSVP deadline set to **{v}** hour(s) before the race.",
-        True, 0, "❌ `rsvp_deadline_hours` cannot be negative.", _invariant("deadline"),
+        True, 0, "❌ The hours of the deadline cannot be negative.", _invariant("deadline"),
     ),
     _Spec(
         "no-rsvp-penalty", "no_rsvp_penalty", "no-RSVP penalty", _points,
