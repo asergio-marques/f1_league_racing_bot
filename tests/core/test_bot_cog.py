@@ -1270,6 +1270,223 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     hub.edit.assert_not_awaited()
 
 
+#: The roles a league may already have that neither the league admin nor the manager role may be:
+#: the statement that sets role 903 as each, and how a refusal names it.
+_STANDING_HOLDERS = [
+    pytest.param("UPDATE server_configs SET base_role_id = 903", "the base role", id="base"),
+    pytest.param("UPDATE server_configs SET driver_role_id = 903", "the driver role", id="driver"),
+    pytest.param(
+        "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+        "VALUES ('Echo Racing', 903, '2026-10-01T00:00:00+00:00')",
+        'the role of "Echo Racing"', id="team",
+    ),
+    pytest.param(
+        "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+        "VALUES ('Reserve', 903, '2026-10-01T00:00:00+00:00')",
+        'the role of "Reserve"', id="reserve-team",
+    ),
+]
+
+_GOVERNING = [
+    pytest.param("handle_manager_role", "manager_role_id", id="manager"),
+    pytest.param("handle_admin_role", "league_admin_role_id", id="league-admin"),
+]
+
+
+async def _write(db_path: str, sql: str) -> None:
+    async with get_connection(db_path) as db:
+        await db.execute(sql)
+        await db.commit()
+
+
+@pytest.mark.parametrize("when", ["ask", "start"])
+@pytest.mark.parametrize("holds,held", _STANDING_HOLDERS)
+@pytest.mark.parametrize("attribute,column", _GOVERNING)
+async def test_a_governing_role_is_refused_a_role_drivers_or_members_hold(
+    tmp_path, attribute, column, holds, held, when
+):
+    """[COR-ROL-027], [COR-ROL-030], [COR-ROL-031]: the league's server is set up, and role 903 is
+    its base role, its driver role, a team's role or the Reserve team's, either before an
+    administrator gives it to `/bot manager-role` or `/bot admin-role` (*ask*), or once they are
+    acknowledged and before the queue runs the change (*start*). They are refused, told what the
+    role is; the setting keeps its role, no audit entry is written, and the log channel takes the
+    refusal as its one line."""
+    from tests.support.change_queue import acknowledgement, change_rows, run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = await _queued_bot(db_path)
+    command, label = _WORDS[column]
+    interaction = _asking(bot, command[1:])
+    if when == "ask":
+        await _write(db_path, holds)
+
+    await _unwrap(getattr(BotCog, attribute))(BotCog(bot), interaction, _role(903))
+    if when == "start":
+        assert acknowledgement(interaction).startswith(f"⏳ Setting **{label}** to <@&903>.")
+        await _write(db_path, holds)
+    else:
+        assert await change_rows(db_path) == []
+    await run_queue(bot)
+
+    the_role = label[0].lower() + label[1:]
+    reason = f"is already {held}, so it cannot be the {the_role}. Nothing was changed."
+    assert _said(interaction)[-1] == f"⛔ <@&903> {reason}"
+    assert (await _row(db_path))[column] == _AUDITED[column][2]
+    assert await _audit_rows(db_path) == []
+    (line,) = _delivered(bot, CONFIGURED_LOG)
+    assert line.startswith("⛔") and command in line and line.endswith(f"`<@&903>` {reason}")
+
+
+@pytest.mark.parametrize("attribute,column", _GOVERNING)
+async def test_a_governing_role_already_held_is_refused_where_it_is_the_base_role_too(
+    tmp_path, attribute, column
+):
+    """A league set up before the roles were kept apart (#1109): the manager role, or the league
+    admin role, is 222 or 444, and the base role is the same one. An administrator gives the
+    command that role again. They are refused, told it is the base role, rather than answered
+    "Nothing changed", so that the league learns the two must be parted."""
+    from tests.support.change_queue import run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    held = _AUDITED[column][2]
+    await _write(db_path, f"UPDATE server_configs SET base_role_id = {held}")
+    bot = await _queued_bot(db_path)
+    command, label = _WORDS[column]
+    interaction = _asking(bot, command[1:])
+
+    await _unwrap(getattr(BotCog, attribute))(BotCog(bot), interaction, _role(held))
+    await run_queue(bot)
+
+    assert _said(interaction) == [
+        f"⛔ <@&{held}> is already the base role, so it cannot be the "
+        f"{label[0].lower() + label[1:]}. Nothing was changed."
+    ]
+
+
+@pytest.mark.parametrize("attribute,column", _GOVERNING)
+async def test_a_governing_role_is_refused_everyone(tmp_path, attribute, column):
+    """[COR-ROL-027]: `@everyone`, whose id is the server's own, as the league admin role would let
+    every member cancel the season or pack the bot (#1109). The league's server is set up; an
+    administrator gives `/bot manager-role` or `/bot admin-role` `@everyone`. They are refused at
+    once and told why, nothing is asked of the queue, the setting keeps its role, no audit entry is
+    written, and the log channel takes the refusal."""
+    from tests.support.change_queue import change_rows, run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = await _queued_bot(db_path)
+    command, label = _WORDS[column]
+    interaction = _asking(bot, command[1:])
+
+    await _unwrap(getattr(BotCog, attribute))(BotCog(bot), interaction, _role(SERVER_ID))
+    assert await change_rows(db_path) == []
+    await run_queue(bot)
+
+    assert _said(interaction) == [_everyone(label)]
+    assert (await _row(db_path))[column] == _AUDITED[column][2]
+    assert await _audit_rows(db_path) == []
+    (line,) = _delivered(bot, CONFIGURED_LOG)
+    assert line.startswith("⛔") and line.endswith(_reason(_everyone(label)))
+
+
+def _everyone(label: str) -> str:
+    """The refusal of `@everyone` as the role *label* names ("Manager role")."""
+    return (
+        "⛔ `@everyone` is everybody on the server, so it cannot be the "
+        f"{label[0].lower() + label[1:]}. Nothing was changed."
+    )
+
+
+@pytest.mark.parametrize(
+    "attribute,column,other",
+    [
+        pytest.param("handle_manager_role", "manager_role_id", CONFIGURED_ADMIN_ROLE,
+                     id="manager"),
+        pytest.param("handle_admin_role", "league_admin_role_id", CONFIGURED_ROLE,
+                     id="league-admin"),
+    ],
+)
+async def test_one_role_may_be_both_the_league_admin_and_the_manager_role(
+    tmp_path, attribute, column, other
+):
+    """[COR-ROL-029]: the league's server is set up; an administrator gives `/bot manager-role` the
+    league admin role, or `/bot admin-role` the manager role. It is set."""
+    from tests.support.change_queue import run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = await _queued_bot(db_path)
+    command, label = _WORDS[column]
+    interaction = _asking(bot, command[1:])
+
+    await _unwrap(getattr(BotCog, attribute))(BotCog(bot), interaction, _role(other))
+    await run_queue(bot)
+
+    assert _said(interaction)[-1] == f"✅ **{label}** set to <@&{other}>."
+    assert (await _row(db_path))[column] == other
+
+
+@pytest.mark.parametrize("when", ["ask", "claim"])
+@pytest.mark.parametrize("log_unusable", [False, True], ids=["roles-alone", "and-a-channel"])
+@pytest.mark.parametrize(
+    "everyone",
+    [("League admin role",), ("Manager role",), ("League admin role", "Manager role")],
+    ids=["league-admin", "manager", "both"],
+)
+async def test_bot_init_refuses_everyone_for_either_role_and_claims_nothing(
+    tmp_path, caplog, everyone, log_unusable, when
+):
+    """[COR-ROL-027], [COR-ROL-031]: no server is claimed; an administrator gives `/bot init`
+    `@everyone` as the league admin role, the manager role or both, with a log channel the bot can
+    use or one it may not send in. It is refused when asked, each fault on a line of its own, the
+    roles' first; and refused in the same words by the change's own check as it claims (*claim*,
+    the command's judgement passed over). No server is claimed, nothing is audited, no channel is
+    written to, and the bot host's log records the refusal."""
+    from tests.support.change_queue import run_queue
+
+    caplog.set_level(logging.INFO, logger="leaguebot")
+    db_path = await _make_db(tmp_path)
+    bot = await _queued_bot(db_path)
+    answer_attachments(bot.image_drawing)
+    denied = {CONFIGURED_LOG: ("send_messages",)} if log_unusable else {}
+    interaction = _asking(bot, "bot init")
+    interaction.guild = server_holding(unusable=denied)
+    league_server(bot, unusable=denied)
+    roles = {
+        label: _role(SERVER_ID if label in everyone else held)
+        for label, held in (("League admin role", CONFIGURED_ADMIN_ROLE),
+                            ("Manager role", CONFIGURED_ROLE))
+    }
+    refused = [_everyone(label) for label in everyone]
+    if log_unusable:
+        refused.append(_cannot_use(CONFIGURED_LOG, "bot log channel", "Send Messages"))
+
+    if when == "ask":
+        await _unwrap(BotCog.handle_bot_init)(
+            BotCog(bot), interaction, roles["Manager role"], roles["League admin role"],
+            _channel(CONFIGURED_CHANNEL), _channel(CONFIGURED_LOG),
+        )
+        await run_queue(bot)
+        assert _said(interaction) == ["\n".join(refused)]
+        reasons = "; ".join(_reason(line) for line in refused)
+        assert any(r.getMessage().endswith(f": {reasons}") for r in caplog.records)
+    else:
+        verdict = await bot.change_queue.check("core.bot_init", {
+            "server_id": SERVER_ID,
+            "manager_role_id": roles["Manager role"].id,
+            "league_admin_role_id": roles["League admin role"].id,
+            "interaction_channel_id": CONFIGURED_CHANNEL,
+            "log_channel_id": CONFIGURED_LOG,
+        })
+        assert verdict.reply == "\n".join(refused)
+
+    assert await bot.config_service.get_league_server_id() is None
+    assert await _audit_rows(db_path) == []
+    assert all(not channel.sent for channel in bot.test_channels.values())
+
+
 @pytest.mark.parametrize(
     "attribute,column,factory,new_id",
     [pytest.param(*s, id=s[1])

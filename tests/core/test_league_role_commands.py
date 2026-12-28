@@ -809,6 +809,74 @@ async def test_a_server_not_yet_set_up_is_refused(tmp_path, column, change_type)
     assert _lines(bot) == []
 
 
+#: What may already have role 3002 that neither the base nor the driver role may be: the
+#: statements that give it, and how a refusal names it.
+_HOLDERS = [
+    pytest.param(("UPDATE server_configs SET league_admin_role_id = 3002",),
+                 "the league admin role", id="league-admin"),
+    pytest.param(("UPDATE server_configs SET manager_role_id = 3002",), "the manager role",
+                 id="manager"),
+    pytest.param(
+        ("UPDATE server_configs SET league_admin_role_id = 3002, manager_role_id = 3002",),
+        "the league admin role and the manager role", id="league-admin-and-manager",
+    ),
+    pytest.param(
+        ("INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+         "VALUES ('Echo Racing', 3002, '2026-10-01T00:00:00+00:00')",),
+        'the role of "Echo Racing"', id="team",
+    ),
+    pytest.param(
+        ("INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+         "VALUES ('Reserve', 3002, '2026-10-01T00:00:00+00:00')",),
+        'the role of "Reserve"', id="reserve-team",
+    ),
+]
+
+
+@pytest.mark.parametrize("when", ["ask", "start"])
+@pytest.mark.parametrize("holds,held", _HOLDERS)
+@pytest.mark.parametrize("column,change_type", _BOTH)
+async def test_a_role_that_governs_the_bot_or_a_team_s_is_refused(
+    tmp_path, column, change_type, holds, held, when
+):
+    """[COR-ROL-028], [COR-ROL-030], [COR-ROL-031]: the bot grants the driver role itself, so the
+    league admin role set as it would make a league admin of each driver approved (#1109). Role
+    3002 is the league admin role, the manager role, both, a team's role or the Reserve team's,
+    before the manager gives it to the command (*ask*), or once they are acknowledged and before
+    the queue runs the change (*start*). They are refused, told what the role is; the league keeps
+    3001, no audit entry is written, no channel's permissions are touched, and the log channel
+    takes the refusal as its one line."""
+    from tests.support.change_queue import change_rows, run_queue
+
+    async def give() -> None:
+        async with get_connection(db_path) as db:
+            for sql in holds:
+                await db.execute(sql)
+            await db.commit()
+
+    db_path = await _make_db(tmp_path)
+    role = _role()
+    guild = _server(role)
+    bot = await _league(db_path, guild)
+    asked = _asked(bot, column, guild)
+    if when == "ask":
+        await give()
+    await _command(column)(BotCog(bot), asked, role)
+    assert len(await change_rows(db_path)) == (0 if when == "ask" else 1)
+    if when == "start":
+        await give()
+    await run_queue(bot)
+
+    command, label = _WORDS[column]
+    reason = f"is already {held}, so it cannot be the {label.lower()}. Nothing was changed."
+    assert _reply(asked) == f"⛔ <@&3002> {reason}"
+    assert (await _stored(db_path))[column] == OLD_ROLE
+    assert await _audit_rows(db_path) == []
+    assert _permission_calls(guild) == []
+    (line,) = _lines(bot)
+    assert line.startswith("⛔") and command in line and line.endswith(f"`<@&3002>` {reason}")
+
+
 def test_both_commands_are_a_league_manager_s_in_the_interaction_channel():
     """They repair nothing the guards read, so nothing exempts them from the channel rule —
     unlike the four `/bot` settings beside them."""

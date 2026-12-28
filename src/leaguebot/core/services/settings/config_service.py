@@ -10,6 +10,7 @@ module flags — and those travel with it. Deleting the row would lose them. So 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 
 import aiosqlite
 import discord
@@ -40,6 +41,38 @@ async def league_server_id_on(db: aiosqlite.Connection) -> int | None:
     )
     row = await cursor.fetchone()
     return None if row is None else int(row["server_id"])
+
+
+#: The four roles a league sets for itself, by column, as a refusal names each.
+LEAGUE_ROLE_NAMES: dict[str, str] = {
+    "league_admin_role_id": "the league admin role",
+    "manager_role_id": "the manager role",
+    "base_role_id": "the base role",
+    "driver_role_id": "the driver role",
+}
+
+
+async def league_role_held_on(
+    db: aiosqlite.Connection, role_id: int, columns: Iterable[str] = tuple(LEAGUE_ROLE_NAMES)
+) -> str | None:
+    """Which of the league's own roles, of those in *columns*, *role_id* already is, read on *db*
+    and named as a refusal names it ("the base role"), or None where it is none of them. One that
+    is both the league admin role and the manager role, as it may be, is named as both.
+
+    The league admin and manager roles say who governs the bot, and the bot itself grants the
+    driver role and a team's, so one role serving on both sides would make a league admin of a
+    driver the bot approves or places. Every command that sets one of these roles, or a team's,
+    asks here, naming in *columns* those its own role must be kept apart from. It writes nothing
+    and commits nothing."""
+    cursor = await db.execute(
+        "SELECT league_admin_role_id, manager_role_id, base_role_id, driver_role_id "
+        "FROM server_configs WHERE server_id IS NOT NULL"
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    held = [LEAGUE_ROLE_NAMES[column] for column in columns if row[column] == role_id]
+    return " and ".join(held) if held else None
 
 
 class ConfigService:
@@ -81,6 +114,11 @@ class ConfigService:
             hub_channel_id=row["hub_channel_id"],
             hub_message_id=row["hub_message_id"],
         )
+
+    async def league_role_held(self, role_id: int, columns: Iterable[str]) -> str | None:
+        """`league_role_held_on`, on a connection of its own."""
+        async with get_connection(self._db_path) as db:
+            return await league_role_held_on(db, role_id, columns)
 
     async def get_league_server_id(self) -> int | None:
         """The league's server: the one that holds the configuration row, or None.

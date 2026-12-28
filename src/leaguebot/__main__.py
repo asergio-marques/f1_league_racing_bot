@@ -1081,8 +1081,8 @@ def register_change_types(bot: LeagueBot) -> None:
             config=bot.config_service, channel_uses_read=bot.channel_uses_read,
             drawing=bot.image_drawing,
         ),
-        manager_role_setting(config=bot.config_service),
-        admin_role_setting(config=bot.config_service),
+        manager_role_setting(config=bot.config_service, roles=bot.team_role_service),
+        admin_role_setting(config=bot.config_service, roles=bot.team_role_service),
         base_role_setting(
             config=bot.config_service, roles=bot.team_role_service,
             base_role_changed=bot.base_role_changed,

@@ -37,7 +37,9 @@ it, so the check made as the change starts stands. A role given the one it alrea
 collision at all, so it is answered "Nothing changed" by `setting_change`'s own rule for a value
 already held, once the change has run: no refusal, no write, no audit entry, and the hub's
 permissions are not set again, a role re-set to itself changing nothing and so leaving nothing to
-follow from it.
+follow from it. **A role that may not be this one is refused by the check, whether or not it is
+held already**: `@everyone` as the league admin or manager role, and a role that must be kept apart
+from it (`_role_held_refusal`).
 
 **A role setting sets the hub's permissions again as its own follow-on**
 (`hub_service.hub_refresh_after` does not fit here: it asks the hub's *panel* to be refreshed,
@@ -95,6 +97,7 @@ from leaguebot.core.services.modules.hub_service import (
     apply_hub_permissions,
     reapply_hub_permissions,
 )
+from leaguebot.core.services.settings.config_service import LEAGUE_ROLE_NAMES
 from leaguebot.framework.services.queue.setting_change import After, RENAMED_OUTCOME, Saved, Setting
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
@@ -159,23 +162,63 @@ async def _log_channel_needs() -> Needs:
     return LOG_CHANNEL_NEEDS
 
 
-async def init_channel_refusals(
+#: The name of the step, after a role setting's save, that sets the hub's permissions again.
+REAPPLY_HUB = "reapply_hub"
+
+_HUB_NOT_UPDATED = "⚠️ The setting is saved, but the hub's permissions could not be updated."
+
+_SAVE_STEP = "save"
+
+
+def _mention(column: str, value: int) -> str:
+    """*value* as the mention Discord renders for *column*'s kind: a channel or a role."""
+    return f"<#{value}>" if column.endswith("channel_id") else f"<@&{value}>"
+
+
+#: The two roles that say who governs the bot, and the league's two of standing. A role of one pair
+#: may not be of the other; the two of a pair are not kept apart here.
+_GOVERNING_ROLES = ("league_admin_role_id", "manager_role_id")
+_STANDING_ROLES = ("base_role_id", "driver_role_id")
+
+
+def _everyone_refusal(column: str) -> str:
+    """Why `@everyone` is refused as the league admin or manager role *column*: every member would
+    hold it."""
+    return (
+        f"⛔ `@everyone` is everybody on the server, so it cannot be {LEAGUE_ROLE_NAMES[column]}. "
+        "Nothing was changed."
+    )
+
+
+async def init_refusals(
     guild: discord.Guild | None,
     *,
+    server_id: int,
+    league_admin_role_id: int,
+    manager_role_id: int,
     interaction_channel_id: int,
     log_channel_id: int,
     drawing: "ImageDrawing",
 ) -> str | None:
-    """Why `/bot init` cannot take the two channels it was given, or None where it can: each
-    refusal `unusable_refusal` gives, the command channel's first, one to a line, so a manager
-    told of both repairs both before running it again.
+    """Why `/bot init` cannot take the roles and channels it was given, or None where it can: the
+    league admin role's refusal, the manager role's, then each refusal `unusable_refusal` gives,
+    the command channel's first, one to a line, so a manager told of them all repairs them all
+    before running it again.
+
+    A role is refused where it is `@everyone`, whose id is *server_id*, and for nothing else: the
+    league has no base role, driver role or team's role while no server is claimed, a pack having
+    cleared each, so there is none for it to be.
 
     *guild* is the server the channels are on: the interaction's at the ask, the payload's as the
     server is claimed. Each channel is judged as the use `/bot init` will make of it
     (`interaction_channel_needs`, `LOG_CHANNEL_NEEDS`), standing aside where *guild* is None or
     Discord cannot say, as every channel check does.
     """
+    chosen = {"league_admin_role_id": league_admin_role_id, "manager_role_id": manager_role_id}
     refusals = [
+        _everyone_refusal(column) for column, role_id in chosen.items() if role_id == server_id
+    ]
+    refusals += [
         line
         for line in (
             await unusable_refusal(
@@ -191,17 +234,24 @@ async def init_channel_refusals(
     return "\n".join(refusals) if refusals else None
 
 
-#: The name of the step, after a role setting's save, that sets the hub's permissions again.
-REAPPLY_HUB = "reapply_hub"
-
-_HUB_NOT_UPDATED = "⚠️ The setting is saved, but the hub's permissions could not be updated."
-
-_SAVE_STEP = "save"
-
-
-def _mention(column: str, value: int) -> str:
-    """*value* as the mention Discord renders for *column*'s kind: a channel or a role."""
-    return f"<#{value}>" if column.endswith("channel_id") else f"<@&{value}>"
+async def _role_held_refusal(
+    config: "ConfigService", roles: "TeamRoleService", column: str, role_id: int
+) -> str | None:
+    """Why *role_id* cannot be the league's role *column* for what holds it already, or None: a
+    role of the other pair (`_GOVERNING_ROLES`, `_STANDING_ROLES`), or a team, the Reserve team
+    included. Read from the database as the check runs, at the ask and again as the change starts.
+    """
+    apart = _STANDING_ROLES if column in _GOVERNING_ROLES else _GOVERNING_ROLES
+    held = await config.league_role_held(role_id, apart)
+    if held is None:
+        team = await roles.team_holding_role(role_id)
+        held = None if team is None else f'the role of "{team}"'
+    if held is None:
+        return None
+    return (
+        f"⛔ <@&{role_id}> is already {held}, so it cannot be {LEAGUE_ROLE_NAMES[column]}. "
+        "Nothing was changed."
+    )
 
 
 def _bot_setting(
@@ -209,12 +259,15 @@ def _bot_setting(
     config: "ConfigService",
     channel_uses_read: "AwaitedHook | None" = None,
     needs: Callable[[], Awaitable[Needs]] | None = None,
+    roles: "TeamRoleService | None" = None,
 ) -> Setting:
     """One of the four `/bot` repair settings on *column*, *config* reading and writing it.
 
     A channel setting is handed *channel_uses_read*, the hook the builder makes, which its check
     asks which module holds the channel already, and *needs*, which says what the channel's use
-    asks of the bot, judged straight after the in-use refusal; a role setting is handed neither."""
+    asks of the bot, judged straight after the in-use refusal. A role setting is handed neither,
+    but *roles*, which says whether a team has the role: its check refuses `@everyone`, whose id is
+    the server's own, and a role that is the base role, the driver role or a team's."""
     kind_name, command, label, change_type, channel_setting = _SETTINGS[column]
     is_role = channel_setting is None
 
@@ -238,8 +291,16 @@ def _bot_setting(
             )
             if unusable is not None:
                 return Verdict.refuse(unusable)
-        if await config.get_server_config() is None:
+        config_now = await config.get_server_config()
+        if config_now is None:
             return Verdict.refuse(_UNCONFIGURED)
+        if is_role:
+            assert roles is not None  # a role setting is built with the team roles
+            if value == config_now.server_id:
+                return Verdict.refuse(_everyone_refusal(column))
+            held = await _role_held_refusal(config, roles, column, value)
+            if held is not None:
+                return Verdict.refuse(held)
         return Verdict.go()
 
     async def save(db: aiosqlite.Connection, payload: dict[str, Any]) -> Saved:
@@ -330,14 +391,14 @@ def interaction_channel_setting(
     )
 
 
-def manager_role_setting(*, config: "ConfigService") -> Setting:
+def manager_role_setting(*, config: "ConfigService", roles: "TeamRoleService") -> Setting:
     """`/bot manager-role`: the role a league manager holds."""
-    return _bot_setting("manager_role_id", config)
+    return _bot_setting("manager_role_id", config, roles=roles)
 
 
-def admin_role_setting(*, config: "ConfigService") -> Setting:
+def admin_role_setting(*, config: "ConfigService", roles: "TeamRoleService") -> Setting:
     """`/bot admin-role`: the role that governs the bot and may undo a league entire."""
-    return _bot_setting("league_admin_role_id", config)
+    return _bot_setting("league_admin_role_id", config, roles=roles)
 
 
 # ----------------------------------------------------------------------------
@@ -473,6 +534,10 @@ def _league_role_setting(
     role still on the server, and held by every driver, be swept aside while the season stays
     fixed.
 
+    **A role that governs the bot, or a team's, is refused in the same `check`**
+    (`_role_held_refusal`), after the season's lock: the bot grants the driver role, and a replaced
+    base role, to drivers, who would be given the league admin or manager role with it.
+
     **The save reads the role it replaces itself** (`current`, kept in its result as *replaced*),
     never the role the ask saw, for the same reason. `check`'s having passed is `save`'s own proof
     that *current* is gone whenever the season is fixed, since no queued change lands between them
@@ -520,7 +585,8 @@ def _league_role_setting(
             )
             if not replacing_gone:
                 return Verdict.refuse(season_fixed_refusal(command, season_number))
-        return Verdict.go()
+        held = await _role_held_refusal(config, roles, column, int(ctx.payload["value"]))
+        return Verdict.go() if held is None else Verdict.refuse(held)
 
     async def save(db: aiosqlite.Connection, payload: dict[str, Any]) -> Saved:
         value = int(payload["value"])
@@ -870,7 +936,7 @@ __all__ = [
     "base_role_setting",
     "driver_role_setting",
     "hub_channel_setting",
-    "init_channel_refusals",
+    "init_refusals",
     "interaction_channel_needs",
     "interaction_channel_setting",
     "manager_role_setting",
