@@ -475,7 +475,7 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
 
 
 @_HEADED_BY_A_CODE_NAME
-async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch):
+async def test_the_validation_refusal_s_line_in_full(tmp_path, monkeypatch):
     """The admin pastes a qualifying naming Conor, who races in Am. The one
     `Results submitted | Refused` line logged when its turn comes names the admin, then season 3
     and Pro, round 3 and Qualifying as the round names it, then the paste quoted, with no
