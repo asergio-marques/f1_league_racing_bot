@@ -15,6 +15,8 @@ from typing import Any
 
 import discord
 
+from leaguebot.core.models.division import Division
+from leaguebot.core.models.round import Round
 from leaguebot.core.models.season import Season
 from leaguebot.core.models.server_config import ServerConfig
 from leaguebot.core.services.drivers.placement_service import PlacementService
@@ -101,39 +103,12 @@ async def placements_review(
     is anything to tell the reviewer, each fault being one the confirmation refuses on, read
     through the gate the confirmation reads it by.
     """
-    report: list[str] = []
-    pictures: list[dict[str, Any]] = []
-    faults: list[str] = []
-
-    season_num = f" (Season #{season.season_number} — F1 {season.game_edition})" if season.season_number > 0 else (f" (F1 {season.game_edition})" if season.game_edition > 0 else "")
-    # The review is sent as one message per subsection rather than as one block. With
-    # every not-OK image output stating its cause and its remedy it outgrows Discord's
-    # 2000-character limit, and an over-long send loses the whole review rather than its
-    # tail. Splitting by subject also means a manager can scroll back to the part they
-    # are working on instead of hunting through one wall of text.
-    header_lines = [
-        f"**Season Review{season_num}**",
-        "",
-    ]
-    image_lines: list[str] = []
-
-    # Why the approve button must be withheld, if it must. A list rather than a flag
-    # because there is more than one cause and they read differently: a graphic that
-    # could not be drawn is a template or an asset to fix, while an invalid portrait
-    # configuration is a setting to change. A single flag reported the second as the
-    # first, and sent a manager looking for artwork that was not the problem.
-    #
-    # Raised by every fault of the image configuration, and by any division whose lineup
-    # or calendar graphic was wanted and could not be drawn. The section's text still
-    # stands in, so the review is a complete picture of the season, but the approve
-    # button is withheld: a season approved now would post that fault to the league's
-    # own channels, and the manager reading this is the one person able to fix it.
-    approval_blockers: list[str] = []
-
     # The divisions the review shows, read before the modules are asked for their sections
     # and for their lines of each division's configuration, which they hand for each of them.
-    db_divisions = await season_service.get_divisions(season.id)
-    shown_ids = [division.id for division in db_divisions if division.name]
+    divisions = [
+        division for division in await season_service.get_divisions(season.id) if division.name
+    ]
+    shown_ids = [division.id for division in divisions]
     sections = await read_review_sections(
         review_sections_read,
         Review.PLACEMENTS,
@@ -144,239 +119,121 @@ async def placements_review(
         division_lines_read, season_id=season.id, division_ids=shown_ids
     )
 
-    # ── Modules ───────────────────────────────────────────────
     # Each module's line, with the note its section hands to show beside it where it is on.
     images_on = await module_service.is_enabled("images")
-    header_lines += module_review_lines(
-        await _module_states(module_service),
-        {section.module: section.modules_note for section in sections},
+    heading = [
+        f"**Season Review{_season_named(season)}**",
+        "",
+        *module_review_lines(
+            await _module_states(module_service),
+            {section.module: section.modules_note for section in sections},
+        ),
+    ]
+    image_lines, image_faults = await _image_part(
+        season.id,
+        images_on,
+        season_service=season_service,
+        team_service=team_service,
+        image_drawing=image_drawing,
     )
-
-    # ── Image module ──────────────────────────────────────────
-    # When disabled, the section states the nationality switch alone (it governs whatever
-    # the module's switch says) and omits the detail. When enabled, render the
-    # aspect section from the same AspectStatus list `/images config view`
-    # uses, so the two surfaces cannot drift.
-    image_lines += await image_section(
-        image_drawing, images_on
-    )
-    if images_on:
-        # Every fault of the image configuration the section above names as blocking
-        # — the rasteriser, a template a switched-on output draws, a per-tier colour,
-        # the portrait settings — withholds the button, read through the helper the
-        # confirmation refuses on, not read from the section, which draws only the lineup
-        # and the calendar: a broken results or weather template, or a missing rasteriser
-        # with both of those off, would otherwise be named here as blocking and then
-        # approved.
-        approval_blockers += await approval_checks.image_configuration_faults(
-            image_drawing
-        )
-        image_lines += await calendar_capacity_warning(
-            season.id,
-            season_service=season_service,
-            image_drawing=image_drawing,
-        )
-        image_lines += await attendance_capacity_warning(
-            season.id,
-            season_service=season_service,
-            image_drawing=image_drawing,
-        )
-        lineup_problems = await approval_checks.lineup_problems(
-            season.id,
-            season_service=season_service,
-            team_service=team_service,
-            image_drawing=image_drawing,
-        )
-        if lineup_problems:
-            image_lines.append(
-                "❌ **Lineup template** — these block approval:"
-            )
-            image_lines += [f"  ↳ {problem}" for problem in lineup_problems]
-            image_lines.append("")
-            # And they do: the confirmation refuses on the same helper.
-            approval_blockers += [
-                f"Lineup template: {problem}" for problem in lineup_problems
-            ]
-
-    # ── Team names ────────────────────────────────────────────
-    # Outside the `images_on` branch deliberately: a team name is held to the naming rules
-    # whether or not the league draws one today.
+    # A team name is held to the naming rules whether or not the league draws one today, so it is
+    # checked outside the image module's part.
     name_problems = await approval_checks.team_name_problems(team_service, season.id)
     if name_problems:
-        header_lines.append(
-            "❌ **Team names** — these break the naming rules, and block approval:"
-        )
-        header_lines += [f"- {problem}" for problem in name_problems]
-        header_lines.append("")
-
-    # ── What the modules refuse the confirmation on ──────────
+        heading += [
+            "❌ **Team names** — these break the naming rules, and block approval:",
+            *(f"- {problem}" for problem in name_problems),
+            "",
+        ]
     # Read through the hook the approval and the configuration's faults read it by, so the
-    # report and the refusal cannot drift. Each is a private reply, sent below.
+    # report and the refusal cannot drift. Each is told to the reviewer privately.
     module_refusals = await read_refusals(
-        confirmation_refused, season.id, Confirmation.REVIEW,
-        guild=guild,
+        confirmation_refused, season.id, Confirmation.REVIEW, guild=guild
     )
+    roleless = {
+        team["name"]
+        for team in await team_service.get_teams_with_roles()
+        if not team["role_id"] and not team["is_reserve"]
+    }
 
-    # Pre-fetch role configs so we can warn about teams missing a role
-    teams_with_roles = await team_service.get_teams_with_roles(
-
-    )
-    roleless = {t["name"] for t in teams_with_roles if not t["role_id"] and not t["is_reserve"]}
-
-    # ── One post per subsection ─────────────────────────────
+    # In the order a manager reads them: the season and what is switched on, then each module's
+    # own configuration, then the image outputs, then each division.
     #
-    # In the order a manager reads them: the season and what is switched on,
-    # then each module's own configuration, then the image outputs.
-    report += _posted(header_lines, *(section.lines for section in sections), image_lines)
+    # The review is one message per subsection rather than one block. With every not-OK image
+    # output stating its cause and its remedy it outgrows Discord's 2000-character limit, and an
+    # over-long send loses the whole review rather than its tail. Splitting by subject also means
+    # a manager can scroll back to the part they are working on instead of hunting through one
+    # wall of text.
+    report = _posted(heading, *(section.lines for section in sections), image_lines)
 
-    # ── Per-division blocks (4 messages each) ────────────────
     # The rounds are read once here, and the review's calendars are made from them.
-    rounds_by_division = {}
-    for _div in db_divisions:
-        if _div.name:
-            rounds_by_division[_div.id] = (
-                await season_service.get_division_rounds(_div.id)
-            )
+    rounds_by_division = {
+        division.id: await season_service.get_division_rounds(division.id)
+        for division in divisions
+    }
     # The pictures the league will see in place of a section's text are asked of the
     # queue, which draws and posts each after the report sections queued before it
     # (`after_sections`), so a division's pictures stand under its own banner; the section
     # that stands in for each is carried with it (posted only where Discord refuses the file).
+    pictures: list[dict[str, Any]] = []
     draws_calendar = await image_drawing.calendar_wanted()
     draws_lineup = await image_drawing.lineup_wanted()
-
     # The leads both date faults are judged against, read once for the season and reused by
     # every division's calendar below: a league with eight divisions would otherwise pay
     # eight times over for settings that cannot have changed in between.
-    _leads = await read_round_leads(round_leads_read)
+    leads = await read_round_leads(round_leads_read)
     # Raised by any division whose calendar holds a round already run, or one already
     # inside a configured window. Collected rather than acted on in the loop, because
     # the Approve button is decided once for the whole season after it.
-    calendar_faults_found: list[str] = []
+    #
+    # No season-wide report of them: naming every round against every window it had missed runs
+    # to sixty lines where two would do. Each division's calendar carries its own two findings,
+    # where the manager is already looking at the dates they would have to change.
+    date_faults: list[str] = []
 
-    for div in db_divisions:
-        if not div.name:
-            continue
-        tier_tag = f" (Tier {div.tier})" if div.tier > 0 else ""
+    for division in divisions:
+        report += _division_heading(division, module_division_lines)
 
-        # ── Message 0: division banner ─────────────────────────
-        sep = "\u2500" * 35
-        report.append(f"{sep}\n# {div.name.upper()}{tier_tag}\n{sep}")
-
-        # ── Message 1: config (role + channels) ──────────────
-        cal_chan = f"<#{div.calendar_channel_id}>" if div.calendar_channel_id else "*(not set)*"
-        lineup_chan = f"<#{div.lineup_channel_id}>" if div.lineup_channel_id else "*(not set)*"
-        cfg_lines: list[str] = [
-            "\U0001f4c2 **Configuration**",
-            f"  Role: <@&{div.mention_role_id}>",
-            f"  Calendar channel: {cal_chan}",
-            f"  Lineup channel: {lineup_chan}",
-        ]
-        for lines_of_module in module_division_lines:
-            cfg_lines += lines_of_module.get(div.id, [])
-        report.append("\n".join(cfg_lines))
-
-        # ── Message 2: calendar — the graphic, or the text ────
-        #
-        # Whichever form the league actually conveys. The review is what a
-        # manager judges the season by, so showing them text a league will
-        # never see would be showing them the wrong thing.
-        rounds_db = rounds_by_division.get(div.id, [])
-        # The division's date faults, which the graphic cannot show \u2014 a calendar
-        # drawn from the same rounds says nothing about which of them have gone
-        # by. Posted either way, on the roleless-team warning's reasoning below:
-        # it is a review *finding*, and the form the calendar took does not
-        # change whether the manager needs it.
-        fault_lines = calendar_fault_lines(
-            calendar_faults(
-                rounds_db,
-                now=now,
-                leads=_leads,
-            )
-        )
-        calendar_faults_found.extend(fault_lines)
-
-        cal_lines: list[str] = ["\U0001f4c5 **Calendar**"]
-        for r in rounds_db:
-            cal_lines.append(
-                f"  Round {r.round_number}: {r.format.label} "
-                f"@ {r.track_name or 'Mystery'} \u2014 {discord_ts(r.scheduled_at)}"
-            )
+        # Whichever form the league actually conveys. The review is what a manager judges the
+        # season by, so showing them text a league will never see would be showing them the
+        # wrong thing. What the review *finds*, a calendar's date faults and a team with no role,
+        # no picture can show, so it is posted either way, in a section of its own after the
+        # picture and never in the text that stands in for it.
+        rounds = rounds_by_division[division.id]
+        found = calendar_fault_lines(calendar_faults(rounds, now=now, leads=leads))
+        date_faults += found
+        calendar = _calendar_lines(rounds)
         if draws_calendar:
-            # Named with its season as [IMG-PST-022] asks; the lineup
-            # names its division alone.
+            # Named with its season as [IMG-PST-022] asks; the lineup names its division alone.
             pictures.append({
-                "name": f"Season {season.season_number} {div.name} calendar",
-                "division_id": div.id,
-                "kind": "calendar", "text": "\n".join(cal_lines),
+                "name": f"Season {season.season_number} {division.name} calendar",
+                "division_id": division.id,
+                "kind": "calendar", "text": "\n".join(calendar),
                 "season_number": season.season_number or None,
                 "after_sections": len(report),
             })
-            if fault_lines:
-                report.append("\n".join(fault_lines))
+            if found:
+                report.append("\n".join(found))
         else:
-            cal_lines.extend(fault_lines)
-            report.append("\n".join(cal_lines))
+            report.append("\n".join([*calendar, *found]))
 
-        # ── Message 3: lineup — the graphic, or the text ──────
-        #
-        # As with the calendar above: whichever form the league conveys. The
-        # roleless-team warning is a review *finding* the graphic cannot show,
-        # so it is posted either way.
-        teams = await team_service.get_division_teams(div.id)
-        missing_roles = (
-            [t["full_name"] for t in teams if t["name"] in roleless] if teams else []
-        )
-        role_warning = (
-            "  \u26a0\ufe0f **No role assigned:** "
-            + ", ".join(f'"{n}"' for n in missing_roles)
-            + " \u2014 result submission will reject drivers in these teams."
-            if missing_roles
-            else None
-        )
-
-        lineup_lines: list[str] = ["\U0001f3ce\ufe0f **Lineup**"]
-        if teams:
-            lineup_lines.append(
-                "  **Teams:** " + ", ".join(t["full_name"] for t in teams)
-            )
-            # Kept out of a picture's stand-in text, as the calendar's date faults are: the
-            # warning is posted in a section of its own after the picture, and the text
-            # stands in for that picture where it is refused or cannot be drawn.
-            if role_warning is not None and not draws_lineup:
-                lineup_lines.append(role_warning)
-        assignment_rows = await placement_service.division_lineup(div.id)
-        if assignment_rows:
-            regular_teams: dict[str, list[str]] = {}
-            reserve_teams: dict[str, list[str]] = {}
-            for _row in assignment_rows:
-                if _row["is_test_driver"] and _row["test_display_name"]:
-                    label = f"<@{_row['discord_user_id']}> ({_row['test_display_name']})"
-                else:
-                    label = f"<@{_row['discord_user_id']}>"
-                target = reserve_teams if _row["is_reserve"] else regular_teams
-                target.setdefault(_row["team_name"], []).append(label)
-            for t_name, mentions in regular_teams.items():
-                lineup_lines.append(f"  **{t_name}**: {', '.join(mentions)}")
-            if reserve_teams:
-                lineup_lines.append("  ---")
-                for t_name, mentions in reserve_teams.items():
-                    lineup_lines.append(f"  **{t_name}**: {', '.join(mentions)}")
-        else:
-            lineup_lines.append("  *(no drivers assigned)*")
+        teams = await team_service.get_division_teams(division.id)
+        seated = _seated_lines(await placement_service.division_lineup(division.id))
+        warning = _role_warning(teams, roleless)
+        named = _teams_lines(teams)
         if draws_lineup:
             pictures.append({
-                "name": f"{div.name} lineup", "division_id": div.id,
-                "kind": "lineup", "text": "\n".join(lineup_lines),
+                "name": f"{division.name} lineup", "division_id": division.id,
+                "kind": "lineup", "text": "\n".join([*named, *seated]),
                 "after_sections": len(report),
             })
-            if role_warning is not None:
-                report.append(role_warning.strip())
+            if warning is not None:
+                report.append(warning.strip())
         else:
-            report.append("\n".join(lineup_lines))
+            report.append(
+                "\n".join([*named, *([warning] if warning is not None else []), *seated])
+            )
 
-    # ── Server-level unsettled signups ──────────
-    # Named in the public report, every one of them, so that whoever reads the review sees who
-    # is still to be placed or turned down — not merely how many.
     unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
         db_path, season.id, guild,
         driver_names_read=driver_names_read,
@@ -384,51 +241,18 @@ async def placements_review(
     )
     if unsettled:
         report.append(unsettled_section(unsettled))
-    # No season-wide report of rounds already inside a configured window: naming every
-    # round against every window it had missed runs to sixty lines where two would do,
-    # and past Discord's 2000-character limit for a season built wholly in the past,
-    # which loses the whole message rather than its tail. Each division's calendar
-    # carries its own two findings, above, where the manager is already looking at the
-    # dates they would have to change.
-    if calendar_faults_found:
-        # Said once more at the end, briefly, because the per-division notes are
-        # scattered through a review running to a dozen messages and the reason the
-        # button is missing has to be findable from the bottom of it.
-        faults.append(
-            "⛔ **This season's calendar holds dates that have already gone by.**"
-            "\nEach division's calendar above names the round. The season is "
-            "**not** offered for approval while that stands — put the dates right "
-            "with `/round amend`, then run `/season placements-review` again."
-        )
-    if approval_blockers:
-        # De-duplicated: five divisions failing to draw is one thing to fix, and
-        # saying it five times buries anything else in the list. Chunked, because
-        # sixteen templates each with its reason can pass Discord's limit.
-        reasons = list(dict.fromkeys(approval_blockers))
-        body = "\n".join(f"- {reason}" for reason in reasons)
-        faults.append(
-            "\u26d4 **The image module is not correctly configured.**\n"
-            f"{body}\n"
-            "The season is **not** offered for approval while that stands. "
-            "Put it right, then run `/season placements-review` again."
-        )
+
+    faults: list[str] = []
+    if date_faults:
+        faults.append(_DATES_FAULT)
+    if image_faults:
+        faults.append(_image_faults_message(image_faults))
     faults += [refusal.message for refusal in module_refusals]
     if name_problems:
-        # Named in full at the head of the review. No command renames a team once
-        # the configuration is confirmed, which fixes the team list (see
-        # `TeamCog._team_list_lock`), so abandoning the season is the one remedy there
-        # is — and the configuration review refuses these names, so a season reaching
-        # here is rare.
-        faults.append(
-            "\u26d4 **Some team names break the naming rules.** Each is "
-            "named at the head of the review. The season is **not** offered for "
-            "approval while that stands. The team list is fixed once the "
-            "configuration is confirmed, so the season must be cancelled with "
-            "`/season cancel` and configured again."
-        )
+        faults.append(_NAMES_FAULT)
     if unsettled:
         faults.append(
-            "\u26d4 **Every signup must be settled before placements are confirmed.** "
+            "⛔ **Every signup must be settled before placements are confirmed.** "
             f"{len(unsettled)} signup(s) are not, each named in the review above. "
             "Place each driver with `/driver assign`, turn them down with "
             "`/driver reject`, or finish reviewing their signup — then run "
@@ -438,13 +262,11 @@ async def placements_review(
         faults.append(role_faults_message(role_faults))
     if channel_faults:
         faults.append(channel_faults_message(channel_faults))
-    no_divisions = not await approval_checks.season_has_divisions(
-        season.id, season_service=season_service
-    )
-    if no_divisions:
+    if not await approval_checks.season_has_divisions(season.id, season_service=season_service):
         faults.append(
             approval_checks.NO_DIVISIONS_REFUSAL + " Then run `/season placements-review` again."
         )
+
     offered = not faults
     return SeasonReview(
         command=PLACEMENTS_REVIEW,
@@ -454,10 +276,10 @@ async def placements_review(
         pictures=pictures,
         faults=faults,
         question=(
-            f"\U0001f4cb **Do you accept this season configuration?**\n"
+            "\U0001f4cb **Do you accept this season configuration?**\n"
             f"Reviewed by <@{reviewer_id}>. Approval is open to them or to a "
             f"league admin for the next {REVIEW_MINUTES} minutes, "
-            f"after which this review expires and must be run again."
+            "after which this review expires and must be run again."
         ) if offered else None,
         evidence=await _evidence(
             season.id,
@@ -467,6 +289,169 @@ async def placements_review(
             fingerprint_areas_read=fingerprint_areas_read,
         ) if offered else None,
     )
+
+
+#: Said once more after the report, briefly, because the per-division notes are scattered through a
+#: review running to a dozen messages and the reason the button is missing has to be findable from
+#: the bottom of it.
+_DATES_FAULT = (
+    "⛔ **This season's calendar holds dates that have already gone by.**"
+    "\nEach division's calendar above names the round. The season is "
+    "**not** offered for approval while that stands — put the dates right "
+    "with `/round amend`, then run `/season placements-review` again."
+)
+
+#: The names themselves are at the head of the review. No command renames a team once the
+#: configuration is confirmed, which fixes the team list (see `TeamCog._team_list_lock`), so
+#: abandoning the season is the one remedy there is — and the configuration review refuses these
+#: names, so a season reaching here is rare.
+_NAMES_FAULT = (
+    "⛔ **Some team names break the naming rules.** Each is "
+    "named at the head of the review. The season is **not** offered for "
+    "approval while that stands. The team list is fixed once the "
+    "configuration is confirmed, so the season must be cancelled with "
+    "`/season cancel` and configured again."
+)
+
+
+def _season_named(season: Season) -> str:
+    """The season's number and its game's edition, as the placements review is headed with them;
+    a part the season does not hold is left out."""
+    if season.season_number > 0:
+        return f" (Season #{season.season_number} — F1 {season.game_edition})"
+    if season.game_edition > 0:
+        return f" (F1 {season.game_edition})"
+    return ""
+
+
+async def _image_part(
+    season_id: int,
+    images_on: bool,
+    *,
+    season_service: SeasonService,
+    team_service: TeamService,
+    image_drawing: ImageDrawing,
+) -> tuple[list[str], list[str]]:
+    """The placements review's image section, and the faults of it that withhold the button.
+
+    With the module off, the section states the nationality switch alone and nothing is at fault.
+    With it on, every fault of the image configuration that the section names as blocking — the
+    rasteriser, a template a switched-on output draws, a per-tier colour, the portrait settings —
+    withholds the button, as does a lineup the template cannot draw. Each is read through the
+    helper the confirmation refuses on, not from the section, so that nothing is named here as
+    blocking and then approved. The capacity warnings withhold nothing.
+
+    The faults are a list rather than a flag because they read differently: a template or an
+    artwork to fix, or a setting to change.
+    """
+    lines = await image_section(image_drawing, images_on)
+    if not images_on:
+        return lines, []
+    faults = await approval_checks.image_configuration_faults(image_drawing)
+    lines += await calendar_capacity_warning(
+        season_id, season_service=season_service, image_drawing=image_drawing
+    )
+    lines += await attendance_capacity_warning(
+        season_id, season_service=season_service, image_drawing=image_drawing
+    )
+    lineup_problems = await approval_checks.lineup_problems(
+        season_id,
+        season_service=season_service,
+        team_service=team_service,
+        image_drawing=image_drawing,
+    )
+    if lineup_problems:
+        lines += [
+            "❌ **Lineup template** — these block approval:",
+            *(f"  ↳ {problem}" for problem in lineup_problems),
+            "",
+        ]
+    return lines, [*faults, *(f"Lineup template: {problem}" for problem in lineup_problems)]
+
+
+def _image_faults_message(image_faults: list[str]) -> str:
+    """Which faults of the image module withhold the button of the placements review, each said
+    once: five divisions failing to draw is one thing to fix, and saying it five times buries
+    anything else in the list."""
+    body = "\n".join(f"- {fault}" for fault in dict.fromkeys(image_faults))
+    return (
+        "⛔ **The image module is not correctly configured.**\n"
+        f"{body}\n"
+        "The season is **not** offered for approval while that stands. "
+        "Put it right, then run `/season placements-review` again."
+    )
+
+
+def _division_heading(
+    division: Division, module_division_lines: list[dict[int, list[str]]]
+) -> list[str]:
+    """The two sections a division opens with: its banner, then its role and its channels, core's
+    own first and then each module's, as the modules hand them."""
+    tier = f" (Tier {division.tier})" if division.tier > 0 else ""
+    rule = "\u2500" * 35
+
+    def _channel(channel_id: int | None) -> str:
+        return f"<#{channel_id}>" if channel_id else "*(not set)*"
+
+    configuration = [
+        "\U0001f4c2 **Configuration**",
+        f"  Role: <@&{division.mention_role_id}>",
+        f"  Calendar channel: {_channel(division.calendar_channel_id)}",
+        f"  Lineup channel: {_channel(division.lineup_channel_id)}",
+    ]
+    for lines_of_module in module_division_lines:
+        configuration += lines_of_module.get(division.id, [])
+    return [f"{rule}\n# {division.name.upper()}{tier}\n{rule}", "\n".join(configuration)]
+
+
+def _calendar_lines(rounds: list[Round]) -> list[str]:
+    """A division's calendar as text, a round a line."""
+    return [
+        "\U0001f4c5 **Calendar**",
+        *(
+            f"  Round {r.round_number}: {r.format.label} "
+            f"@ {r.track_name or 'Mystery'} — {discord_ts(r.scheduled_at)}"
+            for r in rounds
+        ),
+    ]
+
+
+def _teams_lines(teams: list[dict[str, Any]]) -> list[str]:
+    """How a division's lineup opens as text: its heading, then its teams where it has any."""
+    heading = "\U0001f3ce\ufe0f **Lineup**"
+    if not teams:
+        return [heading]
+    return [heading, "  **Teams:** " + ", ".join(team["full_name"] for team in teams)]
+
+
+def _role_warning(teams: list[dict[str, Any]], roleless: set[str]) -> str | None:
+    """The warning naming each of a division's racing teams that has no role, or None."""
+    missing = [team["full_name"] for team in teams if team["name"] in roleless]
+    if not missing:
+        return None
+    named = ", ".join(f'"{name}"' for name in missing)
+    return (
+        f"  ⚠️ **No role assigned:** {named} — result submission will reject drivers in "
+        "these teams."
+    )
+
+
+def _seated_lines(rows: list[dict[str, Any]]) -> list[str]:
+    """Who sits in each of a division's teams, the Reserve team last beneath a rule."""
+    if not rows:
+        return ["  *(no drivers assigned)*"]
+    regular: dict[str, list[str]] = {}
+    reserve: dict[str, list[str]] = {}
+    for row in rows:
+        driver = f"<@{row['discord_user_id']}>"
+        if row["is_test_driver"] and row["test_display_name"]:
+            driver += f" ({row['test_display_name']})"
+        (reserve if row["is_reserve"] else regular).setdefault(row["team_name"], []).append(driver)
+
+    def _named(teams: dict[str, list[str]]) -> list[str]:
+        return [f"  **{name}**: {', '.join(drivers)}" for name, drivers in teams.items()]
+
+    return [*_named(regular), *(["  ---", *_named(reserve)] if reserve else [])]
 
 
 async def mid_season_review(
