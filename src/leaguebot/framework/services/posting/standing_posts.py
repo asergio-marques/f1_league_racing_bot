@@ -19,8 +19,8 @@ its own id.
 
 A try after a `record` that failed removes the copy it sent first: each post job begins with
 `remove_kept`, which deletes the ids in the job's kept result and raises `StepFailedOnDiscord`,
-keeping what is left, where Discord refuses. A post that is not a standing one hands it the delete
-of its own kind.
+keeping what is left, where Discord refuses. A post that is not a standing one may hand it the
+delete of its own kind, as the heading over a round's verdicts does.
 
 The delete itself is the standing-post handler's (`standing_post_handler.delete_standing`, and
 `delete_standings` for several), which `_delete_replaced` goes through, and `remove_kept` where
