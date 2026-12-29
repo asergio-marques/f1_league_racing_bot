@@ -548,7 +548,10 @@ async def _channel_of(ctx: StepContext, round_id: int) -> tuple[Any, dict[str, A
 async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
     """Remove the heading the job's last try sent and could not save the id of, so that a retry
     leaves no second copy. A heading is one message; a verdict's or a card's may be several
-    (`standing_posts.remove_kept`)."""
+    (`standing_posts.remove_kept`).
+
+    A removal Discord refuses stops the queue again, carrying on what the heading's picture said
+    when it was drawn, for the try that posts to hand back."""
     message_id = (ctx.kept or {}).get("message_id")
     if message_id is None:
         return
@@ -560,10 +563,10 @@ async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
         kind="notice", now=ctx.now, failures=[],
     )
     if left:
-        raise StepFailedOnDiscord(
+        raise drawn_kept(ctx.kept).carried_by(StepFailedOnDiscord(
             "the message the earlier try sent could not be removed",
             result={"message_id": int(message_id)},
-        )
+        ))
 
 
 # ---------------------------------------------------------------------------

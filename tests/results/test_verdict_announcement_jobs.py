@@ -1453,8 +1453,6 @@ async def test_a_stopped_verdict_picture_s_notice_reaches_the_log_once_when_it_i
     await _notice_is_framed_and_kept(league, aspect, interaction)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a banner's notices are lost where its first copy is not removed")
 async def test_a_banner_s_notice_survives_a_retry_that_cannot_remove_the_earlier_copy(tmp_path):
     """Image generation is on with the verdict banner alone switched on. Alex approves a
     five-second penalty for Liam in round 3 of Pro; the banner is drawn with one notice, a flag
