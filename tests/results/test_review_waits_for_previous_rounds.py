@@ -50,11 +50,6 @@ RESULTS, STANDINGS = DIVISIONS[PRO][3].results, DIVISIONS[PRO][3].standings
 #: The submission channels of rounds 2 and 4, round 3's being `SUBMISSION_CHANNEL`.
 CHANNEL_2, CHANNEL_4 = 691, 692
 
-NOT_WAITING = pytest.mark.xfail(
-    strict=True,
-    reason="#1043: a round's results are posted while an earlier round is unfinished",
-)
-
 
 # ---------------------------------------------------------------------------
 # The league and what is done in it
@@ -558,7 +553,6 @@ async def test_a_restart_keeps_a_waiting_round_waiting(tmp_path, monkeypatch, re
         assert len(await change_rows(league.db_path)) == asked
 
 
-@NOT_WAITING
 @pytest.mark.parametrize("stopped", [
     pytest.param(False, id="while the bot runs"),
     pytest.param(True, id="while the bot was stopped"),
@@ -578,10 +572,10 @@ async def test_a_deleted_channel_of_a_waiting_round_is_replaced_and_says_it_wait
     _says_it_waits(league, "round 2")
 
     if stopped:
-        _gone(league)
+        _gone(league, SUBMISSION_CHANNEL)
         await _restart(league)
     else:
-        await _delete_by_hand(league)
+        await _delete_by_hand(league, SUBMISSION_CHANNEL)
 
     assert await stopped_job(league.db_path) is None
     [made] = league.created
