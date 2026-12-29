@@ -395,7 +395,7 @@
 - [COR-QUE-061] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done.
   - [COR-QUE-062] Where a change's check failed before it started, Discard shall drop the whole change, unless its first job is one that may not be discarded.
   - [COR-QUE-063] Where that change is a confirmation of placements whose member can no longer be told, the channel the review was read in shall be told that nothing was confirmed.
-  - [COR-QUE-064] A discarded job that a results review stands on has the review asked for again at once [RES-REV-019, RES-REV-093, RES-REV-123, RES-REV-130].
+  - [COR-QUE-064] A discarded job that a results review stands on has the review asked for again at once [RES-REV-019, RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130].
 - [COR-QUE-065] A stop shall clear by itself where its job is found no longer due, or its request is refused at its check.
 - [COR-QUE-066] A press by a member who may not make it, on a notice whose job no longer stops the lane, or while the job is being tried, shall be refused and recorded, the last saying to press again once the try has ended.
 
