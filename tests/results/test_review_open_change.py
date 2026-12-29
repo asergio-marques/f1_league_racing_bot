@@ -71,6 +71,7 @@ from tests.support.review_league import (
     LIAM_PROFILE,
     MARCO,
     MARCO_PROFILE,
+    OLD_STANDINGS,
     PROMPT,
     ReviewLeague,
     block_queue,
@@ -273,6 +274,11 @@ def _prompt_text(league: ReviewLeague) -> str:
 
 def _at(league: ReviewLeague, kind: str, channel_id: int, message_id: int) -> int:
     return league.events.index((kind, channel_id, message_id))
+
+
+def _in_tables_channels(league: ReviewLeague) -> list[tuple[str, int, int]]:
+    """Every message posted, edited or deleted in the results and standings channels, in order."""
+    return [event for event in league.events if event[1] in (RESULTS_CHANNEL, STANDINGS_CHANNEL)]
 
 
 def _contents(league: ReviewLeague, channel_id: int) -> list[str]:
@@ -1261,19 +1267,37 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert league.sent_to(STANDINGS_CHANNEL) == []
 
 
-@pytest.mark.parametrize("for_alex", [
-    pytest.param(False, id="a-restart-s"), pytest.param(True, id="a-last-paste-s"),
+@pytest.mark.parametrize("opening", [
+    pytest.param("restart", id="a-restart-s"),
+    pytest.param("last paste", id="a-last-paste-s"),
+    pytest.param("resubmission", id="a-resubmission-s"),
 ])
 @pytest.mark.xfail(strict=True, reason="#1104: an opening is dropped while another round is amended")
-async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(tmp_path, for_alex):
+async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
+    tmp_path, opening,
+):
     """Round 2 of Pro is being amended as round 3's review opens: put back by a restart, its tables
-    never posted, or asked for by Alex's last paste. Discord refuses the prompt, a league admin
+    never posted, or asked for by Alex's last paste or by his resubmission, which has replaced
+    results whose race table and standings stand posted. Discord refuses the prompt, a league admin
     discards it and the review is asked for again: one prompt stands, saying that not all the
-    tables were posted, no table is posted and they do not count as posted [RES-REV-024]. The log
-    channel records Alex's opening as Incomplete, once, saying why the tables were held back and
-    what posts them, and never as a Success; of the restart's it says nothing. The amendment then
-    ends and the bot restarts: the race table and the standings are posted once each."""
-    if for_alex:
+    tables were posted, no table is posted, redrawn or taken down, and they do not count as posted
+    [RES-REV-024]. The log channel records Alex's opening as Incomplete, once, saying why the
+    tables were held back and what posts them, and never as a Success; of the restart's it says
+    nothing. The amendment then ends and the bot restarts: the
+    race table and the standings are posted once each, a resubmission's in place of the earlier
+    ones."""
+    for_alex, resubmitted = opening != "restart", opening == "resubmission"
+    if resubmitted:
+        league = await _league(tmp_path, name="open_held_back", in_review=True,
+                               results_posted=True,
+                               round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+        async with get_connection(league.db_path) as db:
+            await set_standings_message_id_on(
+                db, DIVISION_ID, ROUND_ID, OLD_STANDINGS, message_ids=f"[{OLD_STANDINGS}]",
+            )
+            await db.execute("UPDATE round_submission_channels SET results_posted = 0")
+            await db.commit()
+    elif for_alex:
         league = await _league(tmp_path, name="open_held_back")
     else:
         league = await _league(tmp_path, name="open_held_back", in_review=True, prompt=PROMPT,
@@ -1294,8 +1318,7 @@ async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(tmp
     assert await stopped_at(league) is None
     [held] = _prompts(league)
     assert NOT_ALL_POSTED in _prompt_text(league)
-    assert league.sent_to(RESULTS_CHANNEL) == []
-    assert league.sent_to(STANDINGS_CHANNEL) == []
+    assert _in_tables_channels(league) == []
     assert (await _channel_row(league.db_path))["results_posted"] == 0
     assert "Penalty review opened | Success" not in league.log()
     told = [line for line in league.bot.log_channel.sent if HELD_BACK in line]
@@ -1313,9 +1336,18 @@ async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(tmp
     assert await stopped_at(league) is None
     assert _prompts(league) != [held]
     assert TABLES_POSTED in _prompt_text(league)
-    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
-    assert len(league.sent_to(STANDINGS_CHANNEL)) == 1
     assert (await _channel_row(league.db_path))["results_posted"] == 1
+    [race] = league.sent_to(RESULTS_CHANNEL)
+    if resubmitted:
+        assert _in_tables_channels(league) == [
+            ("send", RESULTS_CHANNEL, race), ("delete", RESULTS_CHANNEL, OLD_RESULTS),
+            ("edit", STANDINGS_CHANNEL, OLD_STANDINGS),
+        ]
+    else:
+        [standings] = league.sent_to(STANDINGS_CHANNEL)
+        assert _in_tables_channels(league) == [
+            ("send", RESULTS_CHANNEL, race), ("send", STANDINGS_CHANNEL, standings),
+        ]
 
 
 @pytest.mark.parametrize("by_bot", [
