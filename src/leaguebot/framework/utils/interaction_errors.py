@@ -51,6 +51,7 @@ import logging
 import sqlite3
 from typing import Any, Protocol
 
+import aiohttp
 import discord
 from discord import app_commands
 
@@ -71,6 +72,12 @@ PARTLY_DONE = "It may have been partly done — check before running it again."
 #: The two places a fault is recorded, as a reply names them.
 IN_LOG_CHANNEL = "the log channel"
 IN_HOST_LOG = "the bot host's log"
+
+
+#: What an upload that fails at Discord's end raises: a refusal, or a fault on the connection (a
+#: timeout among them), which the post handles as a refusal. A job catches them around the send
+#: alone, so that a picture file it cannot open is not blamed on Discord.
+UPLOAD_FAULTS = (discord.HTTPException, aiohttp.ClientError, OSError)
 
 
 class _LogDestination(Protocol):

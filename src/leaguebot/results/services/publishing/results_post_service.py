@@ -7,7 +7,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
 
-import aiohttp
 import aiosqlite
 import discord
 
@@ -16,6 +15,7 @@ from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.notice_handler import delete_notice, delete_notices
 from leaguebot.framework.services.posting.owned_channel_handler import (
@@ -153,11 +153,6 @@ class UploadFault(str):
         if isinstance(error, discord.HTTPException):
             return cls(f"Discord refused the picture ({fault_of(error)})")
         return cls(f"the picture's upload failed ({fault_of(error)})")
-
-
-#: What an upload that fails at Discord's end raises: a refusal, or a fault on the connection (a
-#: timeout among them), which the post handles as a refusal.
-UPLOAD_FAULTS = (discord.HTTPException, aiohttp.ClientError, OSError)
 
 
 def picture_fallback_line(
