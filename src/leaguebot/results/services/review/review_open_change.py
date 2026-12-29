@@ -76,9 +76,10 @@ for a member, and the member's conversation is still waiting on its prompt.
 **Its pictures' notices reach the reply it was asked from** (`tell_image_notices`, [IMG-PST-040]):
 the points-configuration button's, pressed for a round's last session, directly or through a
 resubmission's swap, that of an approval whose `apply` was discarded, where the review opened again
-posts the tables, or that of the change that ended the round's wait, an earlier round's cancellation
-or amendment. A last paste holds no reply, and an appeals approval that ends a wait has deleted the
-channel its own stood in, so those stay in the log channel alone.
+posts the tables, or that of the ``/round cancel`` or ``/round amend`` that ended the round's wait.
+A last paste and a round ended as not held hold no reply, and an appeals approval that ends a wait
+has by then deleted the channel its own stood in, unless that deletion was discarded, so those stay
+in the log channel alone.
 
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
