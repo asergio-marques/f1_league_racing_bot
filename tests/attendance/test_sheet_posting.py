@@ -772,9 +772,6 @@ _SEASON_SHEETS = {
                 "season.approve"),
     "final": ("`/season complete`", "final_sheet", SEASON_COMPLETE_KIND),
 }
-_NOT_KEPT = pytest.mark.xfail(
-    strict=True, reason="#1178: only a refusal keeps a season sheet's notices, and a final sheet "
-    "that cannot be recorded is posted twice")
 
 
 @pytest.mark.parametrize(("occasion", "stopped"), [
@@ -783,8 +780,8 @@ _NOT_KEPT = pytest.mark.xfail(
     pytest.param("opening", "dropped", id="opening, connection dropped"),
     pytest.param("final", "dropped", id="final, connection dropped"),
     pytest.param("opening", "not recorded", id="opening, could not be recorded"),
-    pytest.param("final", "not recorded", id="final, could not be recorded", marks=_NOT_KEPT),
-    pytest.param("final", "not recorded, then not deleted", marks=_NOT_KEPT,
+    pytest.param("final", "not recorded", id="final, could not be recorded"),
+    pytest.param("final", "not recorded, then not deleted",
                  id="final, could not be recorded, its copy not deleted at first"),
 ])
 async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept_across_a_stop(

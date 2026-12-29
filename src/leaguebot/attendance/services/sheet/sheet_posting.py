@@ -309,7 +309,7 @@ async def post_final_sheet(
     This always raises and saves nothing: a division with no attendance channel stops the queue,
     its failure naming `/attendance channel attendance`, and so does one given a channel the
     guild no longer holds. The final sheet stands beside the last round's and takes no live slot,
-    so nothing is saved for it and nothing deleted. *as_text* leaves the graphic out, which is
+    so nothing is saved for it and no sheet is replaced. *as_text* leaves the graphic out, which is
     how a job retries; *drawing* is
     `attendance_sheet.post_attendance_sheet`'s.
     """
@@ -346,9 +346,16 @@ def final_steps(
     """Attendance's step definition for the final sheet, signed up to *season_completed_steps*
     beside results' `season_standings_posts.final_steps`. The builder hands in *modules*, as it
     hands the opening sheet's theirs, so that `still_due` reads attendance's switch without
-    looking the service up on the bot [ARC-LAY-035]."""
+    looking the service up on the bot [ARC-LAY-035].
+
+    A try again first deletes the copy an earlier try sent and could not record, so that one final
+    sheet stands [ATT-SHT-043]."""
 
     async def run(ctx: StepContext) -> StepResult:
+        try:
+            await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        except StepFailedOnDiscord as stop:
+            raise _sheet_pictures(ctx).carried_by(stop) from stop.__cause__
         guild = await require_guild(ctx.bot)
         each = ctx.step_payload
         try:
@@ -358,8 +365,8 @@ def final_steps(
             )
         except StepFailedOnDiscord as stop:
             raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
-        # The final sheet stands beside the last round's: nothing is saved for it and nothing
-        # deleted, so it plans no deletion and carries no record.
+        # The final sheet stands beside the last round's: nothing is saved for it and no sheet is
+        # replaced, so it plans no deletion and carries no record.
         drawn = _posted_pictures(ctx, result)
         return StepResult(
             result=_posted_result(result, drawn), lines=drawn.lines, linked=drawn.linked,
