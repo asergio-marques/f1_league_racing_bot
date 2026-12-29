@@ -31,7 +31,8 @@ the amendment gives at once [ARC-TIM-008]. The change's jobs are:
 A round called off is owed no forecast, and its first one's moment (Phase 1, or a mystery round's
 notice) brings its cancellation note in its place (#757): the check lets that phase through while
 the race is ahead and the note not given, the draw plans `notify_forecast` in place of drawing,
-and nothing is drawn, recorded or posted as a forecast. Where the note found no forecast channel
+and nothing is drawn, recorded or posted as a forecast. A note Discord refuses can outlast the
+race's start, so its own job judges that again on every try (`until_race`). Where the note found no forecast channel
 set, or a league admin discarded it, the change's closing line names it in the log channel, there
 being no command to reply to.
 
@@ -286,7 +287,7 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 "division_id": rnd.division.id, "division_name": rnd.division.name,
                 "season_id": rnd.facts.season_id, "round_id": round_id,
                 "round_number": rnd.facts.round_number, "track_name": rnd.facts.track_name,
-            }, called_off=True),))
+            }, called_off=True, until_race=True),))
         if phase == 0:
             drawn: Drawn = await mystery_notice_service.record_mystery_notice_on(db, round_id)
         else:

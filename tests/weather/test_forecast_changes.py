@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import json
+from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -1454,6 +1455,47 @@ async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_pa
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.parametrize("tried_by, minutes, posted", [
+    pytest.param("a manager pressing Retry", 70, False, id="a Retry past the race's start"),
+    pytest.param("the bot's own next try", 70, False, id="the bot's next try past the race's start"),
+    pytest.param("a manager pressing Retry", 30, True, id="a Retry before the race"),
+])
+async def test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_race(
+    tmp_path, tried_by, minutes, posted,
+):
+    """Pro's round 3 is called off with no forecast of it up, its race an hour off. Its kept
+    Phase 1 timer falls due, Discord refuses the note and the queue stops. *minutes* on, Discord
+    would take it and the job is tried again: before the race's start the note is posted and marked
+    given; past it nothing is posted, the note is not marked given and the log channel names none
+    as not posted. Either way the queue runs on [WTH-CAN-006]."""
+    league = await _league(tmp_path)
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', scheduled_at = ? WHERE id = ?",
+        (league.clock.now + timedelta(hours=1)).astimezone(timezone.utc).isoformat(), ROUND,
+    )
+    _refusing(league)
+    await _ask(league, 1)
+    await run_queue(league.bot)
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None and stopped["name"] == "notify_forecast"
+
+    league.clock.advance(minutes=minutes)
+    _accepting(league)
+    if tried_by == "a manager pressing Retry":
+        await retry_job(league.bot)
+    else:
+        await run_queue(league.bot)
+
+    label = "Round 3 (Silverstone Circuit)"
+    assert [send.args[0] for send in _sends(league)[1:]] == (
+        [CALLED_OFF_NOTE.format(label=label)] if posted else []
+    )
+    assert await _note_given(league) == int(posted)
+    assert "cancellation note | NOT POSTED" not in await _said(league)
+    assert await stopped_job(league.db_path) is None
+    assert await _states(league, KIND) == ["DONE"]
+
+
 #: How the log channel names round 3's note where it found no forecast channel set, or a league
 #: admin discarded it, there being no command to reply to (core spec [COR-CAN-030];
 #: #757), naming the command that sets the channel (owner, #757, 2026-12-07).
@@ -1951,8 +1993,6 @@ async def test_a_phase_timer_missed_while_down_and_asked_by_the_restart_draws_on
     the queue draws and posts them; the three timers, armed with no lateness limit, then fire as
     the scheduler is resumed and ask again. Each phase is drawn once, three forecasts are posted
     in Pro's forecast channel, and the timers' asks put no further forecast change on the queue."""
-    from datetime import timedelta
-
     from leaguebot.weather.wiring import start_up_steps
 
     league = await _league(tmp_path)
@@ -1987,8 +2027,6 @@ async def test_a_past_dated_forecast_clean_up_armed_again_takes_down_once(tmp_pa
     again, past-dated, as the re-arming of a raced round does, and with no lateness limit its
     timer fires at once and asks again. 9303 is deleted once, its record is gone, and the timer's
     ask, finding no forecast recorded, is dropped: the queue holds the one clean-up change."""
-    from datetime import timedelta
-
     from leaguebot.weather.wiring import start_up_steps
 
     league = await _league(tmp_path)

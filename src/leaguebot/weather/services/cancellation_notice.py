@@ -21,9 +21,14 @@ kept Phase 1 timer posts the note at the moment the forecast would have come
 itself reads its division from its own payload (`division_id`,
 `division_name`, `season_id`, and a round's `round_number`, `track_name`), through *seasons*, and
 drops itself, as it runs, where weather is off.
+
+A note posted at the forecast's moment is owed only while the race is ahead [WTH-CAN-006], and a stop
+can outlast it: its job carries `until_race`, and judges the race's start on every try. One posted
+with the cancellation carries none, and is posted however late a retry comes [WTH-CAN-008].
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -52,6 +57,8 @@ from leaguebot.weather.services.forecast_channel import forecast_channels_on
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
+
+log = logging.getLogger(__name__)
 
 NOTIFY_FORECAST = "notify_forecast"
 
@@ -105,13 +112,18 @@ async def post_notice(
     )
 
 
-def note_job(scope: str, target: dict[str, Any], *, called_off: bool = False) -> PlannedStep:
+def note_job(
+    scope: str, target: dict[str, Any], *, called_off: bool = False, until_race: bool = False
+) -> PlannedStep:
     """The job that posts weather's note for the division *target* names, carrying *scope* beside
     *target*'s fields, the words core names it by when it finds no channel (`notice_target`,
-    `notice_command`) and, for a round called off, `called_off`, which its record answers to."""
+    `notice_command`) and, for a round called off, `called_off`, which its record answers to.
+    *until_race* marks a note owed only while its round's race is ahead, which its job judges on
+    every try."""
     return PlannedStep(NOTIFY_FORECAST, {
         **target, "scope": scope, "notice_target": "forecast channel",
         "notice_command": "/weather channel", **({"called_off": True} if called_off else {}),
+        **({"until_race": True} if until_race else {}),
     })
 
 
@@ -187,8 +199,29 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
     `cancellation_steps`.
     """
 
+    async def too_late(ctx: StepContext) -> bool:
+        """Whether the job's note is owed only until its round's race (`until_race`) and that has
+        started as this try starts."""
+        if not ctx.step_payload.get("until_race"):
+            return False
+        round_id = int(ctx.step_payload["round_id"])
+        async with get_connection(ctx.db_path) as db:
+            facts = await season_service.round_facts_on(db, round_id)
+        if facts is None:
+            raise LookupError(f"round {round_id} is no longer there")
+        return ctx.now >= facts.scheduled_at
+
     async def notify_forecast(ctx: StepContext) -> StepResult:
+        """Post the note, or nothing where it is too late.
+
+        The race's start is judged here and never in the job's `still_due`, which the queue asks
+        again before the record is saved: a race starting while the note was being sent would drop
+        the record of a note that was posted."""
         payload = ctx.step_payload
+        if await too_late(ctx):
+            log.info("round %s's race time has passed — its cancellation note is not posted",
+                     payload["round_id"])
+            return StepResult(result={"too_late": True})
         guild = await require_guild(ctx.bot)
         division = await require_division(seasons, payload["season_id"], payload["division_id"])
         problem = await post_notice(
@@ -199,10 +232,11 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         )
         return StepResult(result={"unset": True} if problem else {"sent": True})
 
-    async def give_note(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
+    async def give_note(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         """Record the note of a round called off as given, so that the round's kept Phase 1
-        timer, and `/test-mode advance`, find nothing owed."""
-        if ctx.step_payload.get("called_off"):
+        timer, and `/test-mode advance`, find nothing owed. One too late to post is not recorded
+        as given, as one whose first try comes too late is not."""
+        if ctx.step_payload.get("called_off") and not result.result.get("too_late"):
             await forecast_store.record_cancellation_note(db, int(ctx.step_payload["round_id"]))
 
     async def weather_on(_ctx: StepContext) -> bool:
