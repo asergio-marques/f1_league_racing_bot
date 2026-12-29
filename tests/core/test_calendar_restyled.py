@@ -403,7 +403,6 @@ async def test_switching_another_output_reposts_no_calendar(tmp_path, monkeypatc
 
 
 @pytest.mark.parametrize("setting", ["time zone changed", "calendar output switched on"])
-@pytest.mark.xfail(strict=True, reason="#572: the calendars posted again tell no reply of notices")
 async def test_a_restyle_s_reply_gains_the_notices_of_the_calendars_posted_again(
     tmp_path, monkeypatch, setting,
 ):

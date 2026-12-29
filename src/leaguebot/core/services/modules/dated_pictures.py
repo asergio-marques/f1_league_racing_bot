@@ -16,6 +16,9 @@ the league's lane, as the bot's. **A fault in finding the jobs leaves the settin
 ends the setting's part, the reply says the pictures were not posted again and what puts it right,
 and no change is asked.
 
+**The notices of the pictures drawn are added to the setting's reply** once the change is done
+[IMG-PST-040].
+
 **Repeatable, never turned away as a repeat:** each ask carries the jobs found as it was made, so
 two restyles in a row post twice, the second reading what the first left.
 
@@ -44,6 +47,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    tell_image_notices,
 )
 from leaguebot.framework.services.queue.setting_change import After
 
@@ -153,6 +157,7 @@ def dated_pictures_change(
         key=lambda payload: f"{PICTURE_DATES_RESTYLED}|{json.dumps(payload, sort_keys=True)}",
         doing=lambda _payload: _WHAT,
         outcome=lambda _ctx: "",
+        tell_origin=tell_image_notices,
         repeatable=True,
         finished_lines=finished_lines,
     )
