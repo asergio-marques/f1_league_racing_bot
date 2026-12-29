@@ -1151,6 +1151,67 @@ async def test_a_discarded_request_for_a_later_session_ends_the_resubmission_as_
         assert await _rows(league, "SELECT message_id FROM config_choices") == []
 
 
+@pytest.mark.parametrize("job", ["judge", "save_draft", "post_config_choice"])
+async def test_discarding_any_other_job_of_a_resubmitted_paste_leaves_the_resubmission_running(
+    tmp_path, monkeypatch, job,
+):
+    """Alex is resubmitting round 3, Qualifying entered as CANCELLED, and pastes the Feature Race. A
+    job of that paste other than the request for a session fails, and a league admin discards it:
+
+    - **judge:** the reading of the paste;
+    - **save_draft:** the save that holds the session;
+    - **post_config_choice:** the post asking which of the season's two points configurations scores
+      it, which Discord refuses.
+
+    The resubmission goes on: the round is still being resubmitted with Qualifying held and its
+    Cancel button standing, its results are the earlier ones, no review is asked for or stands,
+    and neither the channel nor the log hears of a failure. Alex pastes the Feature Race again,
+    choosing "Heavy" where he is asked, and the resubmission's results replace the round's
+    [RES-SUB-033]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    if job == "post_config_choice":
+        await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    reviews = await _changes(league, REVIEW_OPEN)
+    if job == "post_config_choice":
+        sub.fail_when = lambda content, _kwargs: "Select the points configuration" in str(content)
+    else:
+        await _refuse_the_job(league.db_path, TURN_KIND, True, job=job)
+    await _type(league, RACE_PASTE)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == job
+
+    await discard_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 1
+    assert await _drafts(league) == [(QUALIFYING_TYPE.value, "CANCELLED")]
+    assert await _sessions(league) == [(RACE_TYPE.value, "ACTIVE")]
+    assert _announcement(league).view is not None
+    assert await _changes(league, REVIEW_OPEN) == reviews
+    assert _prompts(league) == []
+    assert _told_of_the_end(league) == []
+    assert _logged(league, "failed before the earlier results") == []
+    assert _logged(league, FAILED_PRESS) == []
+
+    if job == "post_config_choice":
+        sub.fail_when = None
+        await _type(league, RACE_PASTE)
+        [picker] = _pickers(league)
+        await _choose(league, picker, _button(picker, "Heavy"))
+        await run_queue(league.bot)
+    else:
+        await _refuse_the_job(league.db_path, TURN_KIND, False, job=job)
+        await _type(league, RACE_PASTE)
+
+    assert await stopped_job(league.db_path) is None
+    assert sorted(await _sessions(league)) == [
+        (QUALIFYING_TYPE.value, "CANCELLED"), (RACE_TYPE.value, "ACTIVE"),
+    ]
+
+
 @pytest.mark.xfail(strict=True, reason="#792: the last paste keeps its mark after a Cancel")
 async def test_a_cancel_waiting_behind_a_stopped_swap_ends_the_resubmission_once(
     tmp_path, monkeypatch,
