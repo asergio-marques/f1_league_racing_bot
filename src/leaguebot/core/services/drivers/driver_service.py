@@ -345,8 +345,7 @@ async def set_former_drivers_on(db, former: Mapping[int, bool]) -> None:
     The flag is core's, so whoever works out who has raced, results, writes it through here and
     never into the table. Only a row whose value differs is written, and nothing is committed:
     the flag moves with whatever made the round final. No audit row is added; the flag is
-    derived from results, and `/test-mode set-former-driver` sets it by hand, as a change of its own
-    with its own audit entry (`test_mode_former_driver_change`).
+    derived from results, and beside this only the merge of two drivers sets it.
     """
     for profile_id, value in sorted(former.items()):
         await driver_store.set_former_driver(db, profile_id, value)

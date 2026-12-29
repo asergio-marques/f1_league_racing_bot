@@ -479,7 +479,7 @@ its tier.
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, `nationality`, in each |
 | `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup` |
 | `/module` | `module_cog` | `enable`, `disable` |
-| `/test-mode` | `test_mode_cog` | `toggle`, `advance`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
+| `/test-mode` | `test_mode_cog` | `toggle`, `advance`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
 
 Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
@@ -609,7 +609,6 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.driver_nationality` | `/driver nationality` | the profile's nationality and the audit entry, judged again on the save's connection | — |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`; `/team modify` on the Reserve team asks `core.team_reserve_role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
-| `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
 | `core.test_mode_purge` | `/test-mode purge` | `close`, last: a save writing the line | before it: one `choose` for each channel previewed, then one `delete_message` for each message it chose |
 | `core.test_roster_add` | `/test-mode roster add` | the fake driver at Not Signed Up, with no seat, and the audit entry | — |
 | `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file the server does not already hold, created at Not Signed Up with no seat, and an audit entry for each created; a held driver is left as it stands | — |
@@ -1092,7 +1091,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
 | The stores of league state in memory [ARC-MOD-030], and what clears each | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py`, for the stores its tests name |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
-| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the commands that name it are test-mode commands, each refused while test mode is off, and any driver autocomplete among them offering none | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`, `test_the_driver_field_offers_drivers_only_in_test_mode`, `test_each_driver_field_offers_drivers_by_name` (the test-mode `/driver` and `/signup`), `test_the_user_field_offers_fake_drivers_by_name` (`/test-mode roster remove`) |
+| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the commands that name it are test-mode commands, each refused while test mode is off, and any driver autocomplete among them offering none | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`, `test_each_driver_field_offers_drivers_by_name` (the test-mode `/driver` and `/signup`), `test_the_user_field_offers_fake_drivers_by_name` (`/test-mode roster remove`) |
 | The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 | Staging waits for the job in hand a bounded time and never cuts it off: past the bound nothing is restored and the bot carries on | `restore_staging`'s docstring, `STANDSTILL_LIMIT_SECONDS` | `test_a_lapsed_wait_resumes_and_stages_nothing` |
@@ -1353,9 +1352,8 @@ a confirmed clearing a change on the queue; and deleting the chosen messages tog
 messages deleted, which one request, unable to tell a message it deleted from one already gone, can
 do neither of.
 
-**Six more test-mode commands are each a change of their own, in one shape:**
-`/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of
-`test_roster_changes` (`core.test_roster_add`, `core.test_roster_add_bulk`,
+**Five more test-mode commands are each a change of their own, in one shape:** the four roster
+commands of `test_roster_changes` (`core.test_roster_add`, `core.test_roster_add_bulk`,
 `core.test_roster_remove`, `core.test_roster_clear`) and `/test-mode roster sign-up-bulk`
 (`core.test_roster_sign_up_bulk`, `test_roster_sign_up_change`). Each carries what the command was
 given, is judged without a write at the ask and again as it starts, and is one save of its rows and
@@ -1424,9 +1422,9 @@ a fake driver outlives the test season that made it, at Not Signed Up with no li
 driver is hidden from a real league by construction: the readers of a season and of a state pass it
 by, it holds no seat in the live season and sits at Not Signed Up; a reader keyed by a Discord
 account cannot reach it, no member holding its id; and the commands that name one are test-mode
-commands (the roster's, the test-mode `/signup` and `/driver`, `/test-mode set-former-driver` and
-`/attendance test rsvp`), each refused while test mode is off, and any driver autocomplete among
-them offering none. `switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's
+commands (the roster's, the test-mode `/signup` and `/driver`, and `/attendance test rsvp`), each
+refused while test mode is off, and any driver autocomplete among them offering none.
+`switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's
 case included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a
 filter is a second place to forget, and a reader that lacked it would show a fake driver in a real
 league's list, where construction leaves nothing to forget. A fake driver always has its row, so the

@@ -206,11 +206,11 @@ async def why_kept_on(
     the order of `KeptReason`, and **the first that holds is the one returned**, so that the most
     final wins and `/driver sack` is advised only where it frees the driver: it frees a confirmed
     seat and nothing else. Raced: a module asked through *divisions_raced_read* holds a record of
-    them in some division. Former driver: the flag is set, which counts as having raced and may be
-    set by hand. Confirmed seat: they hold a committed placement now. A membership row a
-    confirmed placement once left is no reason: a driver `/driver sack` freed without their racing
-    is removable. A placement of a finished season is that season's record, not a seat held now,
-    so a fake driver kept from one is judged by the live season's placements alone."""
+    them in some division. Former driver: the flag is set, which counts as having raced. Confirmed
+    seat: they hold a committed placement now. A membership row a confirmed placement once left is
+    no reason: a driver `/driver sack` freed without their racing is removable. A placement of a
+    finished season is that season's record, not a seat held now, so a fake driver kept from one
+    is judged by the live season's placements alone."""
     if any(await divisions_raced_read.call(db, [driver.discord_user_id])):
         return KeptReason.RACED
     if driver.former_driver:

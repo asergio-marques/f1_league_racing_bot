@@ -4,10 +4,9 @@ The rule is the core specification's [COR-LOG-011]: a refusal is recorded as one
 line naming the member, what was refused and why, and only a view, a list, a preview and the hub's
 About record nothing. Each case below turns a league admin away at one of the test-mode cog's own
 checks, and expects today's reply, seen by them alone, and exactly one standard refusal line; a
-refusal on the roster import form names the form. A refusal `/test-mode set-former-driver` makes
-is not a case, nor one `/test-mode roster remove`, `clear` or the import
-form makes of what the database holds: each is judged as the change is asked of the queue (#283),
-and is tested with its command in `test_test_mode_former_driver.py`,
+refusal on the roster import form names the form. A refusal `/test-mode roster remove`, `clear` or
+the import form makes of what the database holds is not a case: each is judged as the change is
+asked of the queue (#283), and is tested with its command in
 `test_test_mode_roster_remove.py`, `test_test_mode_roster_clear.py` and
 `test_test_mode_roster_add_bulk.py`. The restore
 confirmation is tested in `test_test_mode_backup.py`;

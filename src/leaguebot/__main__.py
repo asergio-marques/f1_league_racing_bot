@@ -724,9 +724,6 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
     from leaguebot.framework.services.posting.open_confirmations import open_confirmation_types
     from leaguebot.core.services.settings.division_settings import division_channel_settings
-    from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
-        test_mode_former_driver_change,
-    )
     from leaguebot.core.services.test_mode.test_mode_purge_change import test_mode_purge_change
     from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
         test_roster_sign_up_bulk_change,
@@ -1042,7 +1039,6 @@ def register_change_types(bot: LeagueBot) -> None:
             swap_commands=swap_test_mode_commands_step(bot.driver_swap),
         )
     )
-    bot.change_queue.register(test_mode_former_driver_change())
     bot.change_queue.register(
         driver_nationality_change(modules=bot.module_service, drawing=bot.image_drawing)
     )

@@ -414,13 +414,6 @@ async def recompute_former_drivers_for_round(
     round this one knows nothing about is never disturbed. That scoping is
     ``test_a_driver_of_another_round_is_left_alone``.
 
-    The scoping is by *this round's drivers*, though, not by how the flag came to be set: a
-    value put there by hand through ``/test-mode set-former-driver`` is overwritten like any
-    other where the driver does appear in this round. A maintainer who sets the flag and then
-    finalises a round the driver is in — DNS, say — will find it back at 0. The flag is
-    derived from results; the command sets it directly so both branches of the driver pass can
-    be reached without racing, not to pin a value against them.
-
     **A driver struck out entirely must be named by the caller**, through ``also_consider``.
     The scoping above reads the round as it stands *now*, and a driver an amendment removed is
     by then in no result at all — so nothing would ever reconsider the flag the old
