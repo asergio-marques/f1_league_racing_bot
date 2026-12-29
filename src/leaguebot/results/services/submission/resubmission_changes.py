@@ -349,8 +349,8 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         round_id = int(payload["round_id"])
         held = await submissions.resubmission_drafts_on(db, round_id)
         number = payload["round_number"]
-        # What stood, and who started the resubmission, read before the replacement below ends
-        # both: once this save is made nothing else holds them.
+        # The round's sessions, read before the replacement below deletes them: once this save is
+        # made nothing else holds them.
         sessions_before = await round_record_on(db, round_id)
         channel = await (
             await db.execute(
