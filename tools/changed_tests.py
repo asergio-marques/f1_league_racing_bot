@@ -233,16 +233,33 @@ def _test_class(
         _put(support, f"{cls.name}::{CLASS_LEVEL}", None, _shape(shell))
 
 
+def _names_bound(node: ast.AST) -> list[str]:
+    """Every name a module-level statement binds, in a block of it too, once for each binding.
+
+    A function or a class binds its own name: what its body binds is not the module's.
+    """
+    if isinstance(node, (*_DEFS, ast.ClassDef)):
+        return [node.name]
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return [(alias.asname or alias.name).split(".")[0] for alias in node.names]
+    if isinstance(node, ast.Name):
+        return [node.id] if isinstance(node.ctx, ast.Store) else []
+    return [name for child in ast.iter_child_nodes(node) for name in _names_bound(child)]
+
+
 def _module_constants(source: str) -> dict[str, ast.expr]:
     """What each module-level name of a file is bound to, as `_REASON = "#42: ..."` binds one.
 
     Each name an assignment binds is read on its own, so `A = B = "..."` binds both. A name bound
-    more than once is left out: which of its values a marker reads cannot be told without running
-    the module, and reading the wrong one could hide a change. So is one bound to another name.
+    more than once, an import or a block of an `if` counted, is left out: which of its values a
+    marker reads cannot be told without running the module, and reading the wrong one could hide a
+    change. So is one bound to another name.
     """
     values: dict[str, ast.expr] = {}
     bound: dict[str, int] = {}
     for statement in ast.parse(source).body if source else []:
+        for name in _names_bound(statement):
+            bound[name] = bound.get(name, 0) + 1
         if isinstance(statement, ast.Assign):
             targets, value = statement.targets, statement.value
         elif isinstance(statement, (ast.AnnAssign, ast.AugAssign)):
@@ -250,8 +267,6 @@ def _module_constants(source: str) -> dict[str, ast.expr]:
         else:
             continue
         for target in targets:
-            for name in (n.id for n in ast.walk(target) if isinstance(n, ast.Name)):
-                bound[name] = bound.get(name, 0) + 1
             if isinstance(target, ast.Name) and value is not None and not isinstance(value, ast.Name):
                 values[target.id] = value
     return {name: value for name, value in values.items() if bound[name] == 1}
