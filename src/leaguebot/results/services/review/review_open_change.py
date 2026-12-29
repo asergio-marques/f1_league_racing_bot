@@ -66,11 +66,12 @@ for a member, and the member's conversation is still waiting on its prompt.
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
 being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
-and is dropped. Another round's amendment refuses only a publishing request of member origin,
-which nothing asks today: every opening that publishes (a last paste, a swap, a restart, a
-replaced channel, a discarded approval) is the queue's own, and a cancel publishes nothing. So its
-review is still owed, and `open` holds its tables back. The check does not judge whether the channel can be posted in: one that stands and
-cannot be stops the queue at the prompt's post, until it is set right and someone presses Retry.
+and is dropped. Another round's amendment refuses only a publishing request of member origin, which
+nothing asks today: every opening that publishes (a last paste, a swap, a restart, a replaced
+channel, a discarded approval, a discarded opening or prompt) is the queue's own, and a cancel
+publishes nothing. So its review is still owed, and `open` holds its tables back. The check does not
+judge whether the channel can be posted in: one that stands and cannot be stops the queue at the
+prompt's post, until it is set right and someone presses Retry.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
 heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
@@ -79,20 +80,20 @@ cancel's line completes too, and `close` asks for `results.submission.replace_ch
 (`channel_replacement`), which posts the review in a fresh channel. Gone is the channel's absence
 from a cached server that is available (`channel_gone`).
 
-The payload is ``round_id``, ``label``, ``publish`` (whether the interim results go out),
-``returning`` (``"cancelled"`` or ``"failed"`` for a resubmission's return, ``"restart"`` for
-one a restart cut short), ``while_resubmitting`` (set on those first requests: the check finds
-the request no longer due, or refuses it, where the round is no longer resubmitting, as its swap
-may have replaced the results while it waited), ``cancel_message_id``, ``old_prompt_id`` and
-``old_approval_id`` (the approval message a restart left on the row, deleted once the new prompt
-stands, after the old prompt, and the row cleared). ``old_prompt_ids`` and ``old_approval_ids``
-name every part of a prompt or approval question posted in several messages (#722), in the order
-posted, the one carrying the buttons last; the ``_id`` names that part alone, and stands for the
-whole where a request names no parts. Each part is deleted by a job of its own, earlier parts first,
-and the row is cleared with the last. ``cancelled_by_named``
-names who cancelled, for a request that is not that member's own: the one asked after a deleted
-channel was replaced (`channel_replacement`). ``channel_deleted`` marks a resubmission ended
-because its channel was deleted, which the notice then says.
+The payload is ``round_id``, ``label``, ``publish`` (whether the interim results are asked to go
+out; `open` holds them back while another round is being amended), ``returning`` (``"cancelled"`` or
+``"failed"`` for a resubmission's return, ``"restart"`` for one a restart cut short),
+``while_resubmitting`` (set on those first requests: the check finds the request no longer due, or
+refuses it, where the round is no longer resubmitting, as its swap may have replaced the results
+while it waited), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
+message a restart left on the row, deleted once the new prompt stands, after the old prompt, and the
+row cleared). ``old_prompt_ids`` and ``old_approval_ids`` name every part of a prompt or approval
+question posted in several messages (#722), in the order posted, the one carrying the buttons last;
+the ``_id`` names that part alone, and stands for the whole where a request names no parts. Each
+part is deleted by a job of its own, earlier parts first, and the row is cleared with the last.
+``cancelled_by_named`` names who cancelled, for a request that is not that member's own: the one
+asked after a deleted channel was replaced (`channel_replacement`). ``channel_deleted`` marks a
+resubmission ended because its channel was deleted, which the notice then says.
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else

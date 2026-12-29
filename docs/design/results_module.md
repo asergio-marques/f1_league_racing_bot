@@ -613,16 +613,16 @@ round's lane and approved on the league lane:
   one, the prompt is put up by `results.review.prompt` on the round's lane, so a prompt Discord
   refuses stops that round alone.
 - **The opening judges another round's amendment in its own save** (`review_open_change`'s `open`):
-  while one is open it works out no standings and plans no posting job, and the review opens all
-  the same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a
-  restart, a replaced channel, a discarded approval) is the queue's own request, so none is refused
-  for the amendment: the review is owed whatever the amendment does, which may be undone before the
-  opening's turn comes. A resubmission's Cancel publishes nothing. The check's refusal goes by
-  origin, not by whom the opening is for, and no request reaches it today. *Rejected:* asking the review publishing nothing while an
-  amendment is open: that is judged as the change is asked, so a restart, which undoes the amendment
-  ahead of the opening, would leave unposted tables it could post. The prompt's state carries
-  whether the round's tables stand, so that a redraw keeps the sentence that not all were posted
-  [RES-REV-026].
+  while one is open it works out no standings and plans no posting job, and the review opens all the
+  same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a restart, a
+  replaced channel, a discarded approval, a discarded opening or prompt) is the queue's own request,
+  so none is refused for the amendment: the review is owed whatever the amendment does, which may be
+  undone before the opening's turn comes. A resubmission's Cancel publishes nothing. The check's
+  refusal goes by origin, not by whom the opening is for, and no request reaches it today.
+  *Rejected:* asking the review publishing nothing while an amendment is open: that is judged as the
+  change is asked, so a restart, which undoes the amendment ahead of the opening, would leave
+  unposted tables it could post. The prompt's state carries whether the round's tables stand, so
+  that a redraw keeps the sentence that not all were posted [RES-REV-026].
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
   row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). One left on the
@@ -865,9 +865,10 @@ results is on (`core.md`, "Start-up"):
 The amendments come before the submissions so that the standings a recovered submission posts are
 built from the round as it raced, and so that, wherever the restart undoes an amendment, its hold on
 a returning review's tables has ended by the time that review's opening judges it; one that goes on,
-with a stage, a paste or a choice in hand [RES-RST-013], still holds them back [RES-RST-016]. The
-missed starts come last so that a round one of the recoveries asked open again is left to that
-opening (the comments in `start_up_steps`; `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
+with a stage, a paste or a choice in hand [RES-RST-012, RES-RST-013], still holds them back
+[RES-RST-016]. The missed starts come last so that a round one of the recoveries asked open again is
+left to that opening (the comments in `start_up_steps`;
+`test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
 save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
 else of it is in hand unless a replacement of that channel already is, and reads
