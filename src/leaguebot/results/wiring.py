@@ -94,6 +94,15 @@ def sign_up_to_round_armed(bot: "LeagueBot") -> None:
     bot.round_armed.subscribe(round_start.round_armed)
 
 
+def sign_up_to_amendment_judged(bot: "LeagueBot") -> None:
+    """Sign results' refusal of a round with every session in, one waiting for an earlier round
+    among them, up to the hook a round's amendment is judged through, handed the database's path
+    for a judgement asked outside a save."""
+    from leaguebot.results.services.review import review_wait
+
+    bot.amendment_judged.subscribe(partial(review_wait.amendment_judged, db_path=bot.db_path))
+
+
 def sign_up_to_division_rounds_changed(bot: "LeagueBot") -> None:
     """Sign results' release of the next waiting round up to the hook of a division's rounds
     changed, called inside the save that cancels a round or renumbers the division [ARC-MOD-003]:

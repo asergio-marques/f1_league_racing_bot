@@ -294,8 +294,8 @@ def _make_configuration_faults(
 def _sign_up_to_amendments(bot: LeagueBot) -> None:
     """Make the hooks an amended round declares, and sign each module's part up to them, in the
     order core calls them: as the amendment is judged, attendance's judgement of its check-in then
-    weather's of its forecasts, asked when it is offered and again inside the save on its
-    connection; inside the save, weather's withdrawal of the
+    weather's of its forecasts then results' of its sessions entered, asked when it is offered and
+    again inside the save on its connection; inside the save, weather's withdrawal of the
     forecasts the amendment withdraws, then attendance's reopening of its check-in; as the round
     is armed again, the posts and timers each owes, attendance's then weather's then results'
     submission, then the clean-ups due a day after the round,
@@ -305,6 +305,7 @@ def _sign_up_to_amendments(bot: LeagueBot) -> None:
     bot.amendment_judged = AwaitedHook()
     attendance_wiring.sign_up_to_amendment_judged(bot)
     weather_wiring.sign_up_to_amendment_judged(bot)
+    results_wiring.sign_up_to_amendment_judged(bot)
     bot.round_amended = AwaitedHook()
     weather_wiring.sign_up_to_round_amended(bot)
     attendance_wiring.sign_up_to_round_amended(bot)

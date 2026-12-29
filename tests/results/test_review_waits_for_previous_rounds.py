@@ -592,7 +592,6 @@ async def test_a_deleted_channel_of_a_waiting_round_is_replaced_and_says_it_wait
     await _opened(league, channel_id=made)
 
 
-@NOT_WAITING
 async def test_a_waiting_round_cannot_be_amended(tmp_path, monkeypatch):
     """Round 3 waits for round 2 when the admin runs `/round amend` to change its track. The
     command is refused, once, in the words it uses of any round whose results are in, nothing is

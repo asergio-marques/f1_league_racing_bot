@@ -24,14 +24,21 @@ found too.
 round now free, and the message of each round whose message no longer names what it waits for.
 Results' own endings call it, and results signs it up to core's `division_rounds_changed`, for a
 round cancelled or renumbered.
+
+**A waiting round is not amended** (`amendment_judged`) [COR-AMD-013]. It still awaits its results
+by status, which core would allow, so results answers core's `amendment_judged` for it.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
 import aiosqlite
 
-from leaguebot.core.models.round import ROUND_TERMINAL
+from leaguebot.core.models.amendment import AmendmentPart
+from leaguebot.core.models.round import ROUND_CANCELLABLE, ROUND_TERMINAL, Round
+from leaguebot.core.services.rounds.amendment_rules_service import status_refusal
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
@@ -62,8 +69,9 @@ from leaguebot.results.services.submission.submission_steps import (
 from leaguebot.results.stores import submission_store
 
 __all__ = [
-    "KIND", "TAKE_DOWN_WAITING", "named_rounds", "review_wait_change", "review_waits_on",
-    "rounds_waited_for_on", "take_down_waiting_step", "wait_follow_ons_on", "wait_request",
+    "KIND", "TAKE_DOWN_WAITING", "amendment_judged", "named_rounds", "review_wait_change",
+    "review_waits_on", "rounds_waited_for_on", "take_down_waiting_step", "wait_follow_ons_on",
+    "wait_request",
 ]
 
 KIND = "results.review.wait"
@@ -116,6 +124,34 @@ async def review_waits_on(db: aiosqlite.Connection, round_id: int) -> bool:
     return await _in_with_no_review_on(db, round_id) and bool(
         await rounds_waited_for_on(db, round_id)
     )
+
+
+async def amendment_judged(
+    db: aiosqlite.Connection | None,
+    rnd: Round,
+    _changes: Mapping[str, Any],
+    *,
+    db_path: str,
+    **_context: Any,
+) -> AmendmentPart | None:
+    """Results' part of judging an amendment of *rnd*: a round whose every session is in is
+    refused, in the words core uses of a round whose results are in [COR-AMD-013]. Subscribed to
+    core's `amendment_judged`.
+
+    Only while its status is one core would still allow (`ROUND_CANCELLABLE`), so that core's own
+    refusal is not said twice. Read on *db*, the connection of the save that judges it again, or,
+    asked outside a save, on one opened on *db_path*.
+    """
+    if rnd.status not in ROUND_CANCELLABLE:
+        return None
+    if db is None:
+        async with get_connection(db_path) as own:
+            expected = await submissions.expected_session_on(own, rnd.id)
+    else:
+        expected = await submissions.expected_session_on(db, rnd.id)
+    if expected is not None:
+        return None
+    return AmendmentPart(refusals=(status_refusal(rnd.status),))
 
 
 def _as_kept(numbers: list[int]) -> str:

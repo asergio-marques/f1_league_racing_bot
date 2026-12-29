@@ -65,8 +65,6 @@ NOAH, GIANNI, OLIVIER = 111, 112, 113
 #: Marco's account after he changes it.
 MARCO_NOW = 202
 
-#: Why a round waiting for an earlier one still fails here.
-NOT_WAITING = "#1043: a round with every session in, waiting, is given a new lineup"
 
 #: The lineup round 3 starts with.
 FIRST_LINEUP = {LIAM: "Echo", MARCO: "Echo", NOAH: "Reserve"}
@@ -812,8 +810,7 @@ async def _waiting_with_every_session_in(tmp_path: Any, monkeypatch: Any) -> Sea
     pytest.param(_opened_early_and_its_track_amended,
                  id="opened early, its track alone then amended"),
     pytest.param(_its_review_opened, id="postponed, its last session in before the new start"),
-    pytest.param(_waiting_with_every_session_in, id="waiting, its last session in",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_WAITING)),
+    pytest.param(_waiting_with_every_session_in, id="waiting, its last session in"),
 ])
 async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     tmp_path, monkeypatch, before: Any,
@@ -924,8 +921,7 @@ async def _every_session_in_and_waiting(league: SeasonLeague) -> None:
     pytest.param(_moved_on_again, id="moved on again"),
     pytest.param(_status("AWAITING_REPORT_VERDICTS"), id="its last session entered"),
     pytest.param(_status("CANCELLED"), id="cancelled"),
-    pytest.param(_every_session_in_and_waiting, id="waiting, its last session in",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_WAITING)),
+    pytest.param(_every_session_in_and_waiting, id="waiting, its last session in"),
 ])
 async def test_a_new_lineup_no_longer_due_when_its_turn_comes_is_dropped(
     tmp_path, monkeypatch, meanwhile: Change,

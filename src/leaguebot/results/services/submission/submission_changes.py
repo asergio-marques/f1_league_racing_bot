@@ -36,9 +36,10 @@ The change runs on the league lane, whatever asked: a timer, the restart or test
 moved ahead after it started, and still awaiting its results, is judged by the seats held as the
 new start comes. One save (`record`), on the league lane, in order with the seat changes, the
 drivers entered in one of the round's sessions keeping their place. It posts nothing and leaves the
-submission channel alone. It is due while results is on and core's `lineup_owed_on` holds, so a
-round moved again, entered in full or cancelled meanwhile is dropped. It cannot be discarded: the
-round would be judged by the wrong seats.
+submission channel alone. It is due while results is on, core's `lineup_owed_on` holds and a
+session is still to be entered, so a round moved again, entered in full (one waiting for an
+earlier round among them) or cancelled meanwhile is dropped. It cannot be discarded: the round
+would be judged by the wrong seats.
 
 The same change, handed ``judged_teams``, is what a session's save asks where the lineup was taken
 again after its paste was judged (`submission_turn_change`): its one save puts that session's
@@ -477,7 +478,11 @@ def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
         async with get_connection(db_path) as db:
             if "judged_teams" in payload:
                 return await season_service.round_facts_on(db, round_id) is not None
-            return await results_enabled_on(db) and await lineup_owed_on(db, round_id, now())
+            return (
+                await results_enabled_on(db)
+                and await lineup_owed_on(db, round_id, now())
+                and await expected_session_on(db, round_id) is not None
+            )
 
     async def check(ctx: CheckContext) -> Verdict:
         if not await owed(ctx.db_path, ctx.payload):
