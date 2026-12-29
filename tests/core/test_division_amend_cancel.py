@@ -296,7 +296,6 @@ _AMEND_NOT_NOW = (
 )
 #: The same, once the season is raced, where a name or a tier is given.
 _ROLE_ALONE = f"{_AMEND_NOT_NOW} Give `role` alone."
-_STAGE_NOT_WIDENED = "#1111: `/division amend` still names Placements alone"
 
 
 async def _league(tmp_path, *, stage: str | None = "PLACEMENTS", raced: bool = False):
@@ -665,7 +664,6 @@ async def _approve_the_season(db) -> None:
             "amend", {"tier": 3}, None, _approve_the_season, _ROLE_ALONE,
             _STANDING, [],
             id="amend-the-season-approved",
-            marks=pytest.mark.xfail(strict=True, reason=_STAGE_NOT_WIDENED),
         ),
     ],
 )
@@ -840,13 +838,11 @@ async def _amend_asked(league, asked):
         pytest.param(
             "amend", {"raced": True}, {}, _ROLE_ALONE,
             id="amend-a_season_being_raced_and_none_being_set_up",
-            marks=pytest.mark.xfail(strict=True, reason=_STAGE_NOT_WIDENED),
         ),
         *(
             pytest.param(
                 "amend", {"stage": stage}, {}, _AMEND_NOT_NOW,
                 id=f"amend-before_placements_{stage.lower()}",
-                marks=pytest.mark.xfail(strict=True, reason=_STAGE_NOT_WIDENED),
             )
             for stage in ("CONFIGURATION", "WAITING", "SIGNUPS")
         ),
@@ -943,8 +939,6 @@ async def test_amending_to_a_tier_the_rule_refuses_is_refused_in_adds_words(tmp_
 # change starts, and in its save [COR-DIV-026]. A division given the role it already holds is
 # answered that nothing changed, and never refused for holding it, which
 # `test_amending_a_division_to_the_values_that_stand_changes_nothing` pins.
-
-_ROLE_NOT_JUDGED = "#1111: a division's new role is not judged"
 
 
 async def _ask_wanted(league, role_id: int = WANTED, **fields):
@@ -1063,7 +1057,6 @@ async def test_a_division_s_new_role_is_not_judged_grantable_again_as_the_amendm
 # [COR-DIV-031]. These run on `ongoing_league`'s season, holding Pro (tier 1, role 801), where Liam
 # (101) and Marco (102) are seated, and Am (tier 2, role 802), where Conor (103) is.
 
-_NOT_REPLACED = "#1111: a deleted role is not replaced once the season is raced"
 _RACED_STANDING = [("Pro", 1, 801), ("Am", 2, 802)]
 _PRO_S_ROLE_STANDS = (
     "❌ The role of division **Pro** is still on the server, so it cannot be changed while the "
@@ -1149,7 +1142,6 @@ def _replaced_line(given_to: int, *problems: str) -> str:
         pytest.param("ONGOING", "FINISHED", id="the-division-finished"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_a_deleted_role_is_replaced_while_the_season_is_raced(tmp_path, stage, status):
     """[COR-DIV-030], [COR-DIV-031]: nobody holds a deleted role, so its replacement is given to
     the drivers who had it. The season is ongoing, signups or placements being open again or not,
@@ -1197,7 +1189,6 @@ async def test_a_deleted_role_is_replaced_while_the_season_is_raced(tmp_path, st
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_a_driver_the_replaced_role_could_not_be_given_to_is_named_and_the_queue_goes_on(
     tmp_path,
 ):
@@ -1257,7 +1248,6 @@ async def test_a_driver_the_replaced_role_could_not_be_given_to_is_named_and_the
                      id="an-unknown-division"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_what_a_replacement_of_a_division_s_role_is_refused_while_the_season_is_raced(
     tmp_path, arranged, asked, reply
 ):
@@ -1310,7 +1300,6 @@ async def test_what_a_replacement_of_a_division_s_role_is_refused_while_the_seas
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_a_replacement_of_a_division_s_role_is_judged_again_as_it_starts(
     tmp_path, meanwhile, reply
 ):
@@ -1337,7 +1326,6 @@ async def test_a_replacement_of_a_division_s_role_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_a_second_replacement_queued_behind_the_first_is_refused_as_it_starts(tmp_path):
     """The role judged gone is the one the division has as the change starts, never the one it had
     at the ask, or a second replacement would sweep aside a role every driver has just been given.
@@ -1364,7 +1352,6 @@ async def test_a_second_replacement_queued_behind_the_first_is_refused_as_it_sta
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPLACED)
 async def test_a_replacement_is_refused_at_the_ask_alone_where_the_server_cannot_be_found(
     tmp_path,
 ):
@@ -1398,7 +1385,6 @@ async def test_a_replacement_is_refused_at_the_ask_alone_where_the_server_cannot
 
 
 @pytest.mark.parametrize("raced", [False, True], ids=["in-placements", "while-raced"])
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_division_amendment_s_save_refuses_a_role_made_the_league_admin_role_since_its_check(
     tmp_path, raced
 ):
@@ -1564,7 +1550,6 @@ def test_division_rename_describes_itself_as_a_placements_command():
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_STAGE_NOT_WIDENED)
 def test_division_amend_describes_what_it_does_in_placements_and_once_the_season_is_raced():
     """`/division amend` changes a division in Placements, and once the season is raced replaces a
     role deleted from the server and nothing else (#1111): the description Discord shows a manager

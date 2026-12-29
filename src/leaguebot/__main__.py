@@ -1012,7 +1012,9 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(division_rename_change(seasons=bot.season_service))
-    bot.change_queue.register(division_amend_change(seasons=bot.season_service))
+    bot.change_queue.register(
+        division_amend_change(seasons=bot.season_service, roles=bot.team_role_service)
+    )
     bot.change_queue.register(
         division_delete_change(
             seasons=bot.season_service,

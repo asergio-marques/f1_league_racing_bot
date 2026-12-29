@@ -5,7 +5,8 @@ Commands:
   /division duplicate        — copy a division with datetime offset, in placements
   /division delete           — remove a division from the season, in placements
   /division rename           — rename a division while the season is in placements
-  /division amend            — amend a division's name, tier or role while the season is in placements
+  /division amend            — amend a division in placements, or replace its deleted role while
+                               the season is raced
   /division cancel           — cancel a division in the active season
   /division lineup-channel   — set a division's lineup channel
   /division calendar-channel — set a division's calendar channel
@@ -149,7 +150,7 @@ class DivisionCog(commands.Cog):
 
     @division.command(
         name="amend",
-        description="Amend a division's name, tier, or role while the season is in placements.",
+        description="Amend a division in placements, or replace its deleted role while the season is raced.",
     )
     @app_commands.describe(
         name="Current name of the division",
@@ -166,10 +167,10 @@ class DivisionCog(commands.Cog):
         tier: int | None = None,
         role: discord.Role | None = None,
     ) -> None:
-        """Amend a division: ask the change queue for it, which refuses what the command has
-        always refused at the ask and again as the change starts, and changes what was given of
-        the division with its audit entry in one save
-        (`core/services/rounds/division_edit_changes.py`)."""
+        """Amend a division: ask the change queue for it, which refuses at the ask and again as
+        the change starts, and changes what was given of the division with its audit entry in one
+        save; while the season is raced it replaces a deleted role alone, and gives the new one to
+        the division's drivers (`core/services/rounds/division_edit_changes.py`)."""
         await self.bot.change_queue.ask(
             DIVISION_AMEND,
             {

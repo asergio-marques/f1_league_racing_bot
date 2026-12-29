@@ -7,7 +7,7 @@ placement's own write calls once it is committed) and the ones that **raise** wh
 not (`grant_roles`, `revoke_roles`, `grant_to_every_driver`, what a job on the change queue calls,
 the queue stopping where Discord does). It posts nothing. The seats are `PlacementService`'s, which is handed this service by the
 builder, as is every change that gives or takes a role; it reads them only to name who is seated
-(`seated_user_ids_on`). It is handed no bot, since it grants through the guild or member it is
+(`seated_user_ids_on`, `division_user_ids_on`). It is handed no bot, since it grants through the guild or member it is
 given.
 
 The Reserve team's mapping also says whether the league runs with reserves at all
@@ -373,6 +373,30 @@ class TeamRoleService:
         """`runs_reserves_on`, on a connection of its own."""
         async with get_connection(self._db_path) as db:
             return await self.runs_reserves_on(db)
+
+    @staticmethod
+    async def division_user_ids_on(db: aiosqlite.Connection, division_id: int) -> list[int]:
+        """The accounts of the drivers with a confirmed seat in the division *division_id*, read on
+        *db*, in the order of their ids.
+
+        Who is given the role that replaces a division's deleted one. A driver whose placement is
+        not yet confirmed holds no roles, and one created by test mode never does: both are left
+        out.
+        """
+        cursor = await db.execute(
+            f"""
+            SELECT DISTINCT dp.discord_user_id
+            FROM team_seats ts
+            JOIN team_instances ti ON ti.id = ts.team_instance_id
+            JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
+            WHERE ti.division_id = ?
+              AND dp.is_test_driver = 0
+              AND {seat_store.uncommitted_seat_excluded("ts")}
+            ORDER BY dp.discord_user_id
+            """,
+            (division_id,),
+        )
+        return [int(row["discord_user_id"]) for row in await cursor.fetchall()]
 
     @staticmethod
     async def seated_user_ids_on(db: aiosqlite.Connection, team_name: str) -> list[int]:
