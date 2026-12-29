@@ -108,7 +108,7 @@
 | verdict-banner | the heading of a batch of verdicts | verdict_banner_template.svg |
 
 - [IMG-SET-030] A sprint session and a feature session of the same kind shall share a template.
-- [IMG-SET-031] The name shall end in ".svg".
+- [IMG-SET-031] The name shall end in ".svg", whether or not the ending is written in capitals.
   - [IMG-SET-032] It is a file's name and not a path. One holding "/" or "\" shall be refused, pointing to "images config template-directory".
 - [IMG-SET-033] The file shall be looked for in the template folder and judged in full, as IMG-TPL-004 has it, whether its output is on or off. Where it is missing or at fault the command shall be refused, naming the fault, and the file in force kept.
 - [IMG-SET-034] A template that marks a colour slot no division has a colour for shall be accepted.
