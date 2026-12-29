@@ -1262,7 +1262,10 @@ async def test_a_mark_discord_will_not_take_off_does_not_stop_the_league_s_lane(
     """As above, a Cancel ends round 3's resubmission ahead of its replacement, and Discord refuses
     to take the ⏳ off the last paste. The league's lane is not stopped: the round's own is, at the
     job that takes the mark off, the review's prompt already standing. Once Discord allows it, a
-    Retry takes the mark off and no lane is stopped [COR-QUE-040]."""
+    Retry takes the mark off and no lane is stopped.
+
+    The round's lane stops as any conversation's does today where a mark will not come off, which
+    falls short of [COR-QUE-040]: by that rule the mark on a typed message stops no lane."""
     league = await _reviewing(tmp_path, monkeypatch)
     holder, last = await _swap_behind_a_cancel(league)
     last.fails_marks = http_error(discord.Forbidden, status=403, text="Missing Permissions")
