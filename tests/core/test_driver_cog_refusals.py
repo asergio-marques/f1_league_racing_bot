@@ -354,9 +354,6 @@ _GHOST_ID = 9000000000000000001
 _STRANGER_ID = 4040
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: `/driver reject`, `unassign`, `release` and `sack` take no `account`"
-)
 @pytest.mark.parametrize("command", ["reject", "unassign", "release", "sack"])
 @pytest.mark.parametrize(
     "picked, typed, words",

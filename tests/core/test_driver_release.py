@@ -324,7 +324,6 @@ async def test_a_driver_release_asked_again_while_it_waits_is_refused_as_a_repea
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: `/driver release` takes no `account`")
 async def test_a_driver_who_has_left_the_server_is_released(tmp_path):
     """A manager can free one seat of a driver who has left [COR-ACC-005, COR-PLC-007]. The season
     is ongoing; Liam sits at Echo in Pro and at Golf in Am, both confirmed, and has left the

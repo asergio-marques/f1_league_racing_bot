@@ -1,7 +1,9 @@
 """DriverCog — the member `/driver` command group.
 
 Each command's driver field is a Discord member; what the command does with the driver is
-`driver_commands`, shared with the test-mode group (`driver_test_cog`).
+`driver_commands`, shared with the test-mode group (`driver_test_cog`). `/driver reject`,
+`unassign`, `release` and `sack` also take `account`, a typed mention, since Discord's member field
+cannot name a driver who has left the server [COR-ACC-005].
 """
 from __future__ import annotations
 
@@ -14,7 +16,12 @@ from discord.ext import commands
 from leaguebot.core.cogs import driver_commands
 from leaguebot.core.cogs.driver_commands import ResolvedDriver
 from leaguebot.core.services.drivers.driver_names import read_driver_names
-from leaguebot.core.services.drivers.driver_reference import NOT_A_MEMBER, PAST_ACCOUNT_REFUSAL
+from leaguebot.core.services.drivers.driver_reference import (
+    NO_DRIVER,
+    NOT_A_MEMBER,
+    PAST_ACCOUNT_REFUSAL,
+    real_driver_named,
+)
 from leaguebot.core.services.drivers.server_membership import has_left_server
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
@@ -42,7 +49,7 @@ class DriverCog(commands.Cog):
     async def _resolved(
         self, interaction: discord.Interaction, user: discord.Member
     ) -> ResolvedDriver | None:
-        """The driver *user* names, as the commands act on them.
+        """The driver *user* names, as `/driver assign`, `move` and `nationality` act on them.
 
         Any account a driver has held names them, so a manager may give a command one the
         driver has since left. Everything the command does — the roles, the lineup, the
@@ -83,6 +90,62 @@ class DriverCog(commands.Cog):
             self.bot.db_path, self.bot.driver_names_read, guild, [number]
         )
         return ResolvedDriver(current, names[number])
+
+    async def _settled(
+        self,
+        interaction: discord.Interaction,
+        user: discord.Member | None,
+        account: str | None,
+    ) -> ResolvedDriver | None:
+        """The driver `/driver reject`, `unassign`, `release` or `sack` settles, named by *user*
+        or, for an account no longer on the server, by a mention typed in *account*
+        [COR-ACC-005].
+
+        Any account a driver has held names them [COR-ACC-003], and these four act on one who has
+        left the server [COR-PLC-007], so nothing here asks whether they have: the current account
+        is acted on, under the name `real_driver_named` gives. A member holding no driver is
+        returned as they came, for the command to refuse. Returns None, having replied, where
+        neither field or both are given, or *account* is not a mention or names no driver.
+        """
+        if user is not None and account is None:
+            current = await self.bot.driver_service.current_account(user.id)
+            if current != str(user.id):
+                guild = interaction.guild
+                member = guild.get_member(int(current)) if guild is not None else None
+                if member is not None:
+                    return ResolvedDriver(current, member.display_name)
+                driver = await self._named(guild, int(current))
+                if driver is not None:
+                    return driver
+            return ResolvedDriver(str(user.id), user.display_name)
+        if user is None and account is not None:
+            number = parse_user_mention(account)
+            if number is None:
+                refusal = (
+                    "⛔ `account` must be a mention, typed as `<@id>`, of any account of the "
+                    "driver's."
+                )
+            else:
+                driver = await self._named(interaction.guild, number)
+                if driver is not None:
+                    return driver
+                refusal = NO_DRIVER.format(text=account)
+        elif user is None:
+            refusal = "⛔ Give `user`, or `account` for a driver no longer on the server."
+        else:
+            refusal = "⛔ Give `user` or `account`, not both."
+        await refuse(interaction, refusal, what=describe(interaction))
+        return None
+
+    async def _named(self, guild: discord.Guild | None, account: int) -> ResolvedDriver | None:
+        """The real driver holding *account*, on the account they use now, or None."""
+        found = await real_driver_named(
+            self.bot.db_path, self.bot.driver_names_read, guild, account
+        )
+        if found is None:
+            return None
+        reference, name = found
+        return ResolvedDriver(reference.discord_user_id, name)
 
     # ------------------------------------------------------------------
     # /driver reassign
@@ -203,18 +266,20 @@ class DriverCog(commands.Cog):
         description="Remove a driver's placement from a specific division.",
     )
     @app_commands.describe(
-        user="The Discord member to unassign.",
         division="Division tier number or name.",
+        user="The driver. Use account instead for one no longer on the server.",
+        account="A driver no longer on the server: a typed mention `<@id>` of any account of theirs.",
     )
     @league_manager_only
     async def unassign(
         self,
         interaction: discord.Interaction,
-        user: discord.Member,
         division: str,
+        user: discord.Member | None = None,
+        account: str | None = None,
     ) -> None:
         await interaction.response.defer(ephemeral=True)
-        driver = await self._resolved(interaction, user)
+        driver = await self._settled(interaction, user, account)
         if driver is None:
             return
         await driver_commands.unassign(self.bot, interaction, driver, division)
@@ -258,19 +323,21 @@ class DriverCog(commands.Cog):
         description="Release a confirmed driver from one division, keeping their other seats.",
     )
     @app_commands.describe(
-        user="The Discord member to release.",
         division="Division tier number or name to release them from.",
+        user="The driver. Use account instead for one no longer on the server.",
+        account="A driver no longer on the server: a typed mention `<@id>` of any account of theirs.",
     )
     @league_manager_only
     async def release(
         self,
         interaction: discord.Interaction,
-        user: discord.Member,
         division: str,
+        user: discord.Member | None = None,
+        account: str | None = None,
     ) -> None:
         """Release a committed driver from one division, in the ongoing stages."""
         await interaction.response.defer(ephemeral=True)
-        driver = await self._resolved(interaction, user)
+        driver = await self._settled(interaction, user, account)
         if driver is None:
             return
         await driver_commands.release(self.bot, interaction, driver, division)
@@ -283,16 +350,20 @@ class DriverCog(commands.Cog):
         name="reject",
         description="Turn down a driver, returning them to Not Signed Up.",
     )
-    @app_commands.describe(user="The driver to turn down.")
+    @app_commands.describe(
+        user="The driver. Use account instead for one no longer on the server.",
+        account="A driver no longer on the server: a typed mention `<@id>` of any account of theirs.",
+    )
     @league_manager_only
     async def reject(
         self,
         interaction: discord.Interaction,
-        user: discord.Member,
+        user: discord.Member | None = None,
+        account: str | None = None,
     ) -> None:
         """Turn down a driver (`driver_commands.reject`)."""
         await interaction.response.defer(ephemeral=True)
-        driver = await self._resolved(interaction, user)
+        driver = await self._settled(interaction, user, account)
         if driver is None:
             return
         await driver_commands.reject(self.bot, interaction, driver)
@@ -306,16 +377,18 @@ class DriverCog(commands.Cog):
         description="Sack a driver: revoke all roles, clear assignments, revert to Not Signed Up.",
     )
     @app_commands.describe(
-        user="The Discord member to sack.",
+        user="The driver. Use account instead for one no longer on the server.",
+        account="A driver no longer on the server: a typed mention `<@id>` of any account of theirs.",
     )
     @league_admin_only
     async def sack(
         self,
         interaction: discord.Interaction,
-        user: discord.Member,
+        user: discord.Member | None = None,
+        account: str | None = None,
     ) -> None:
         await interaction.response.defer(ephemeral=True)
-        driver = await self._resolved(interaction, user)
+        driver = await self._settled(interaction, user, account)
         if driver is None:
             return
         await driver_commands.sack(self.bot, interaction, driver)

@@ -398,39 +398,26 @@ async def test_a_sack_is_refused_outside_the_ongoing_stages(tmp_path, stage):
     [
         pytest.param(
             "sack", 101, "typed", 101, True, False, "Liam", id="sack-the-account-typed",
-            marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
             "sack", 101, "typed", 9999, True, False, "Liam", id="sack-a-past-account-typed",
-            marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
             "sack", 101, "typed", 101, False, False, "101", id="sack-one-with-no-signup-typed",
-            marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
             "sack", 101, "typed", 101, True, True, "Server name",
             id="sack-an-account-still-on-the-server-typed",
-            marks=pytest.mark.xfail(strict=True, reason="#1110: `/driver sack` takes no `account`"),
         ),
         pytest.param(
             "sack", 101, "picked", 9999, True, False, "Liam", id="sack-a-past-account-picked",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#1110: a driver who has left cannot be sacked"
-            ),
         ),
         pytest.param(
             "release", 101, "picked", 9999, True, False, "Liam", id="release-a-past-account-picked",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#1110: a driver who has left cannot be released"
-            ),
         ),
         pytest.param(
             "unassign", 103, "picked", 9999, True, False, "Conor",
             id="unassign-a-past-account-picked",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#1110: a driver who has left cannot be unassigned"
-            ),
         ),
     ],
 )

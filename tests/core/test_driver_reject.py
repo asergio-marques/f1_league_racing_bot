@@ -404,7 +404,6 @@ async def test_a_driver_rejection_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: `/driver reject` takes no `account`")
 async def test_a_driver_who_has_left_the_server_is_rejected(tmp_path):
     """An approved driver who leaves can still be settled [COR-ACC-005, COR-PLC-007]. The season is
     in Placements; Victor is Unassigned and approved, and has left the server. The league admin
@@ -430,9 +429,6 @@ async def test_a_driver_who_has_left_the_server_is_rejected(tmp_path):
     assert last_said(asked) == f"{_turned_down()} They have left the server."
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: a rejection refuses a driver whose current account has left"
-)
 @pytest.mark.parametrize(
     "left_before_the_ask, logged_account",
     [
@@ -643,7 +639,6 @@ async def test_with_signup_off_a_rejection_removes_every_unconfirmed_placement(t
     assert last_said(asked) == _turned_down("Conor")
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: `/driver reject` takes no `account`")
 async def test_with_signup_off_a_driver_who_has_left_the_server_is_rejected(tmp_path):
     """The season is in Placements, the signup module off; Conor sits at Golf in Am and at Echo in
     Pro, neither placement confirmed, and has left the server. The league admin runs `/driver

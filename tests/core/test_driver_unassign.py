@@ -257,7 +257,6 @@ async def test_a_driver_unassignment_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#1110: `/driver unassign` takes no `account`")
 async def test_a_driver_who_has_left_the_server_is_unassigned(tmp_path):
     """A manager can free the seat of a driver who has left [COR-ACC-005, COR-PLC-007]. The season
     is in Placements, the signup module on; Conor sits at Golf in Am, unconfirmed, and has left the
