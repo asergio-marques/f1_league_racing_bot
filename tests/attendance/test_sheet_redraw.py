@@ -364,7 +364,8 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     the picture says the same whatever the fault, with no word of where it lies: "To put it
     right: nothing does; no command posts the picture again now the season is cancelled, and the
     text attendance sheet stands". It names no sync command and no amendment, both of which a
-    cancelled season refuses."""
+    cancelled season refuses. Only where the drawing fails before the render may a full stop
+    come between the fault and those words."""
     from leaguebot.image.models.image_module import Problem, RenderOutcome
     from leaguebot.image.services.aspects.image_attendance_post import ATTENDANCE_TEMPLATE_KEY
 
@@ -387,7 +388,10 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
 
     assert league.channel(SHEET).files == [None]
     [line] = [line for line in result.lines if detail in line]
-    assert line.split(detail, 1)[1].removeprefix(".") == (
+    said = line.split(detail, 1)[1]
+    if kind == "raises":
+        said = said.removeprefix(".")
+    assert said == (
         " To put it right: nothing does; no command posts the picture again now the season is "
         "cancelled, and the text attendance sheet stands"
     ), line
