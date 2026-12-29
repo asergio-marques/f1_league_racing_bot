@@ -296,6 +296,7 @@ def test_a_module_s_switch_is_its_own_settings_signed_up_by_the_builder(
             assert sorted(switch.writes) == sorted(writes), kind
 
 
+@pytest.mark.xfail(strict=True, reason="#792: a resubmission has no closing jobs yet")
 def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
     """Over every change type the builder registers, the jobs marked as never to be discarded are
     exactly those whose loss could stop a season from being started or completed, or would leave
@@ -307,7 +308,9 @@ def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
     round's deleted submission channel, and the last job of a penalty
     review's opening and of its prompt's posting, both jobs of an appeals review's reopening, and
     the last job of a reports approval and of an appeals approval, the marking of a round's
-    resubmission, and the placing of a round's reserves and the marking of its check-in over,
+    resubmission, the last job of a resubmission's start, of its replacing of the round's results,
+    of a paste of it and of its points configuration's choice, each of which asks for the review
+    again where the resubmission failed (#792), and the placing of a round's reserves and the marking of its check-in over,
     an amended round's included, and the posting of a driver's review panel, on submission and on
     a correction's lapse, and the lapse itself, the arming of a correction's five minutes, the
     choice of what to correct, the arming of a signup's 24 hours on each answer and on a
@@ -336,7 +339,11 @@ def test_the_undiscardable_jobs_are_those_whose_loss_could_stop_a_season():
         ("results.appeals.open", "close"),
         ("results.appeals.open", "open"),
         ("results.reports.approve", "close"),
+        ("results.resubmission.config", "close"),
+        ("results.resubmission.start", "close"),
         ("results.resubmission.start", "mark"),
+        ("results.resubmission.swap", "close"),
+        ("results.resubmission.turn", "close"),
         ("results.review.open", "close"),
         ("results.review.prompt", "close"),
         ("results.submission.all_cancelled", "end_round"),

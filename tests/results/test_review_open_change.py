@@ -110,6 +110,18 @@ NOT_ALL_POSTED = (
     "⚠️ Not all of this round's interim results and standings were posted with its review. "
     "Approving posts them all. Apply any penalties below before approving."
 )
+#: What the channel reads once a failed resubmission's review is back, and a cancelled one's.
+FAILED_LINE = (
+    "⚠️ **Resubmission failed.** The earlier results stand, and any session entered again was not "
+    "kept. Press **🔄 Resubmit Initial Results** to start over."
+)
+CANCELLED_LINE = "↩️ **Resubmission cancelled.** The earlier results stand."
+#: The log's entry of a resubmission that failed as its first session was asked for: the failure of
+#: the button Alex pressed, by the name and the round its request carries.
+ALEX = f"`Alex` (`<@{MEMBER_ID}>`)"
+FAILED_PRESS = (
+    f"❌ {ALEX} | the “Resubmit Initial Results” button of round 3 (Pro) | Failed"
+)
 #: What the log channel says of round 3's tables while round 2 is being amended.
 HELD_BACK = (
     "⚠️ Round 3's results and standings were not posted, as round 2 is being amended. "
@@ -1062,14 +1074,21 @@ async def test_a_cancelled_resubmission_is_recorded_once_the_review_is_back(tmp_
     assert row["resubmit_prompt_message_id"] is None
 
 
-async def test_a_cancelled_resubmission_whose_prompt_was_discarded_is_recorded_once_it_is_back(
-    tmp_path,
+@pytest.mark.parametrize("returning, said, recorded", [
+    pytest.param("cancelled", CANCELLED_LINE, f"cancelled by {ALEX}", id="cancelled"),
+    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed", marks=pytest.mark.xfail(
+        strict=True, reason="#792: a failed return posts no line, and is not carried on",
+    )),
+])
+async def test_a_resubmission_s_return_whose_prompt_was_discarded_is_told_once_it_is_back(
+    tmp_path, returning, said, recorded,
 ):
-    """A league admin discards the prompt's post of a cancel's return. The cancel's line in the
-    channel and in the log still wait for a prompt to stand: the first change posts neither, and
-    the review it asks for again carries the cancel on, posting both once its own prompt is up,
-    naming the manager who cancelled, and taking the Cancel button off."""
-    league = await _league(tmp_path, name="open_cancelled_discarded", in_review=True,
+    """A league admin discards the prompt's post of a cancel's return, or of the return of a
+    resubmission that failed as its first session was asked for. The line in the channel and in the
+    log still wait for a prompt to stand: the first change posts neither, and the review it asks
+    for again carries the return on, posting both once its own prompt is up, naming the manager who
+    cancelled, or who pressed Resubmit, and taking the Cancel button off."""
+    league = await _league(tmp_path, name="open_returned_discarded", in_review=True,
                            results_posted=True, resubmitting=True,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
     submission = league.channel(SUBMISSION_CHANNEL)
@@ -1078,7 +1097,12 @@ async def test_a_cancelled_resubmission_whose_prompt_was_discarded_is_recorded_o
     submission.fail_when = (
         lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
     )
-    await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+    failed = returning == "failed"
+    await _open(
+        league, for_alex=failed, publish=False, returning=returning,
+        cancel_message_id=CANCEL_MESSAGE, started_by_named=ALEX if failed else None,
+        round_label="round 3 (Pro)" if failed else None,
+    )
     assert await stopped_at(league) == "post_review_prompt"
 
     await discard_job(league.bot)
@@ -1088,26 +1112,23 @@ async def test_a_cancelled_resubmission_whose_prompt_was_discarded_is_recorded_o
     assert len(asked) == 2
     assert await stopped_at(league) == "post_review_prompt"
     assert _prompts(league) == []
-    assert not any("Resubmission cancelled" in text for text in _contents(league, SUBMISSION_CHANNEL))
-    assert not any("cancelled by" in line for line in league.bot.log_channel.sent)
+    assert said not in _contents(league, SUBMISSION_CHANNEL)
+    assert not any(recorded in line for line in league.bot.log_channel.sent)
 
     submission.fail_when = None
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    prompt = _prompts(league)[0]
-    cancel_lines = [mid for mid in league.sent_to(SUBMISSION_CHANNEL)
-                    if "Resubmission cancelled" in submission.messages[mid].content]
-    assert len(cancel_lines) == 1
-    assert submission.messages[cancel_lines[0]].content == (
-        "↩️ **Resubmission cancelled.** The earlier results stand."
-    )
+    [prompt] = _prompts(league)
+    [line] = [mid for mid in league.sent_to(SUBMISSION_CHANNEL)
+              if "**Resubmission " in submission.messages[mid].content]
+    assert submission.messages[line].content == said
     assert _at(league, "send", SUBMISSION_CHANNEL, prompt) < _at(
-        league, "send", SUBMISSION_CHANNEL, cancel_lines[0]
+        league, "send", SUBMISSION_CHANNEL, line
     )
-    [cancel] = [line for line in league.bot.log_channel.sent if "cancelled by" in line]
-    assert f"cancelled by `Alex` (`<@{MEMBER_ID}>`)" in cancel.split("\n", 1)[0]
-    assert "The earlier results stand." in cancel
+    [entry] = [line for line in league.bot.log_channel.sent if recorded in line]
+    assert recorded in entry.split("\n", 1)[0]
+    assert "The earlier results stand." in entry
     assert submission.messages[CANCEL_MESSAGE].view is None
     assert (await _channel_row(league.db_path))["resubmitting"] == 0
 
@@ -1159,9 +1180,11 @@ async def test_a_cancel_button_already_gone_completes_its_take_down(tmp_path):
     assert (await _channel_row(league.db_path))["resubmitting"] == 0
 
 
+@pytest.mark.xfail(strict=True, reason="#792: a failed resubmission's channel is told nothing")
 async def test_a_resubmission_that_fails_before_the_swap_returns_to_review_and_says_so(tmp_path):
     """A resubmission that failed before its results were swapped in leaves the earlier results
-    standing: the bot asks for the review back, and the log says the resubmission ended."""
+    standing: the bot asks for the review back, the channel is told once, after the prompt, that
+    the resubmission failed, and the log says the resubmission ended [RES-REV-069]."""
     league = await _league(tmp_path, name="open_failed", in_review=True, results_posted=True,
                            resubmitting=True,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
@@ -1169,9 +1192,15 @@ async def test_a_resubmission_that_fails_before_the_swap_returns_to_review_and_s
     await _open(league, by_bot=True, publish=False, returning="failed")
 
     assert await stopped_at(league) is None
-    assert len(_prompts(league)) == 1
+    [prompt] = _prompts(league)
     assert (await _channel_row(league.db_path))["resubmitting"] == 0
     assert "resubmission of round 3" in league.log()
+    messages = league.channel(SUBMISSION_CHANNEL).messages
+    [line] = [mid for mid in league.sent_to(SUBMISSION_CHANNEL)
+              if messages[mid].content == FAILED_LINE]
+    assert _at(league, "send", SUBMISSION_CHANNEL, prompt) < _at(
+        league, "send", SUBMISSION_CHANNEL, line
+    )
 
 
 AMENDED_ROUND_ID = 19
@@ -1199,7 +1228,11 @@ async def _amend_round_two(league: ReviewLeague) -> None:
 
 
 @pytest.mark.parametrize("returning, unposted", [
-    ("cancelled", False), ("failed", False), ("recovery", False),
+    ("cancelled", False),
+    pytest.param("failed", False, marks=pytest.mark.xfail(
+        strict=True, reason="#792: a failed resubmission's channel is told nothing",
+    )),
+    ("recovery", False),
     pytest.param("cancelled", True),
     pytest.param("recovery", True),
 ])
@@ -1213,7 +1246,8 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     of a round whose tables were not all posted, which asks to publish them: the review comes back
     and they are held back. Where a table had been discarded before Alex pressed Cancel, his Cancel
     posts none either. Whether the tables count as posted is left as it stood, and the prompt
-    says which. A paste of round 3, which publishes, is still refused."""
+    says which. The channel is told of the cancel, or of the failure. A paste of round 3, which
+    publishes, is still refused."""
     restarted = returning == "recovery"
     league = await _league(tmp_path, name=f"open_held_{returning}", in_review=True,
                            results_posted=not unposted, resubmitting=not restarted,
@@ -1244,12 +1278,11 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert (NOT_ALL_POSTED if unposted else TABLES_POSTED) in _prompt_text(league)
     if returning == "cancelled":
         assert submission.messages[CANCEL_MESSAGE].view is None
-        assert "↩️ **Resubmission cancelled.** The earlier results stand." in _contents(
-            league, SUBMISSION_CHANNEL
-        )
+        assert CANCELLED_LINE in _contents(league, SUBMISSION_CHANNEL)
         assert any("cancelled by" in line for line in league.bot.log_channel.sent)
     elif returning == "failed":
         assert "resubmission of round 3" in league.log()
+        assert FAILED_LINE in _contents(league, SUBMISSION_CHANNEL)
     else:
         assert PROMPT not in submission.messages
 

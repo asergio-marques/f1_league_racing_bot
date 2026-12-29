@@ -17,6 +17,11 @@ review opening's own jobs (`abandon_resubmission`, `take_down_cancel`, `post_res
 drafts surviving until then; where the channel is gone the resubmission still ends, the prompt and
 the notice standing in a fresh channel [RES-RST-010].
 
+**A resubmission fails** where a league admin discards the job that replaces the round's results, or
+one that asks for a session (#792). It ends as a cancelled one does: the review's prompt comes back,
+the channel is told and the log channel records it [RES-REV-069, RES-REV-070]. A request left on the
+queue by a resubmission that has ended acts on no later one.
+
 The league, its channels and its queue are `test_review_open_change.py`'s: round 3 of Pro, a Normal
 round, its Feature Race won by Liam (101) ahead of Marco (102), its review open in submission channel
 702. The division's seats, as a paste's validation reads them, are Liam and Marco at team 3001,
@@ -41,6 +46,9 @@ from leaguebot.results.services.submission.result_submission_service import (
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
 from leaguebot.results.utils import results_formatter
 from tests.results.test_review_open_change import (
+    CANCELLED_LINE,
+    FAILED_LINE,
+    FAILED_PRESS,
     RESULTS_CHANNEL,
     SUBMISSION_CHANNEL,
     _league,
@@ -61,6 +69,8 @@ from tests.support.change_queue import (
     http_error,
     member_interaction,
     queued_log_lines,
+    refuse_the_job,
+    register,
     restart_queue,
     retry_job,
     run_queue,
@@ -71,7 +81,15 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.drawn_notices import linked_section, logged_notices
-from tests.support.review_league import DIVISION_ID, NOW, ReviewLeague, audited, block_queue
+from tests.support.review_league import (
+    DIVISION_ID,
+    LIAM,
+    NOW,
+    ReviewLeague,
+    audited,
+    block_queue,
+    penalty,
+)
 from tests.support.session_posts import session_post
 
 START_KIND = "results.resubmission.start"
@@ -906,3 +924,515 @@ async def test_starting_a_resubmission_takes_down_every_part_of_a_split_prompt_a
         "delete_prompt": [[EARLIER_PROMPT_PART, prompt]], "delete_approval": [approval],
     }
     assert sub.bulk_calls == [approval]
+
+
+# ---------------------------------------------------------------------------
+# A resubmission that fails, and one that ends while a job of it waits (#792)
+# ---------------------------------------------------------------------------
+
+#: The log's line of a resubmission that failed once its first session had been asked for.
+FAILED_ENTRY = (
+    "❌ the resubmission of round 3 (Pro) failed before the earlier results were replaced\n"
+    "  The earlier results stand.\n"
+    "  Press 🔄 Resubmit Initial Results to start again."
+)
+#: Who pressed Resubmit is told so where the resubmission had ended before its first session was
+#: asked for.
+START_ENDED = (
+    "ℹ️ The resubmission of round 3 (Pro) had already ended. The earlier results stand."
+)
+
+
+async def _press_cancel(league: ReviewLeague) -> Any:
+    """Alex presses Cancel on the resubmission's announcement and the queue is run."""
+    from tests.results.test_resubmission_collection import _press_cancel as press
+
+    return await press(league)
+
+
+def _refuse_the_request_for(league: ReviewLeague, session: str = "") -> None:
+    """Discord refuses the post asking for *session*, or for any session."""
+    league.channel(SUBMISSION_CHANNEL).fail_when = (
+        lambda content, _kwargs: f"📋 Submit **{session}" in str(content)
+    )
+
+
+async def _stop_the_league(league: ReviewLeague, name: str) -> dict[str, Any]:
+    """Ask for a league change of the test's own, *name*, which fails while the `fail` it gives is
+    set, and run the queue: whatever is asked of the league's lane after it waits behind it."""
+    from leaguebot.framework.models.change import (
+        PlannedStep, StepFailedOnDiscord, StepKind, StepResult, Verdict,
+    )
+    from leaguebot.framework.services.queue.change_types import ChangeType, Step
+
+    holder: dict[str, Any] = {"fail": True}
+    kind = f"test.stop.{name}"
+
+    async def act(_ctx: Any) -> Any:
+        if holder["fail"]:
+            raise StepFailedOnDiscord("Missing Access")
+        return StepResult()
+
+    async def check(_ctx: Any) -> Any:
+        return Verdict.go()
+
+    register(league.bot, ChangeType(
+        kind=kind, opening=(PlannedStep(name),), steps={name: Step(name, StepKind.ACT, act)},
+        check=check, key=lambda _payload: kind, doing=lambda _payload: "Stopping the league",
+        outcome=lambda _ctx: "Done.",
+    ))
+    await league.bot.change_queue.ask(
+        kind, {}, interaction=member_interaction(league.bot), what=f"the test's {name}",
+    )
+    await run_queue(league.bot)
+    return holder
+
+
+async def _let_go(league: ReviewLeague, holder: dict[str, Any], name: str) -> None:
+    """Retry the change *name* the league's lane is stopped at, which now goes through, and run the
+    queue."""
+    stopped = await stopped_job(league.db_path, "league")
+    assert stopped is not None and stopped["name"] == name
+    holder["fail"] = False
+    await retry_job(league.bot, lane="league")
+
+
+def _told_of_the_end(league: ReviewLeague) -> list[str]:
+    """What channel 702 was told of a resubmission's end, oldest first."""
+    return [text for text in _texts(league) if "**Resubmission " in text]
+
+
+def _logged(league: ReviewLeague, words: str) -> list[str]:
+    return [line for line in league.bot.log_channel.sent if words in line]
+
+
+async def _assert_the_review_is_back(league: ReviewLeague, line: str) -> None:
+    """No lane is stopped, round 3 is not being resubmitted and nothing entered again is kept, its
+    results are the earlier ones, the announcement has no Cancel button, and one review prompt
+    stands, followed by *line*, the one line the channel is told of the resubmission's end."""
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    assert await _drafts(league) == []
+    assert await _sessions(league) == [(RACE_TYPE.value, "ACTIVE")]
+    assert _announcement(league).view is None
+    [prompt] = _prompts(league)
+    assert _told_of_the_end(league) == [line]
+    sub = league.channel(SUBMISSION_CHANNEL)
+    [told] = [mid for mid in league.sent_to(SUBMISSION_CHANNEL)
+              if mid in sub.messages and sub.messages[mid].content == line]
+    sent = league.sent_to(SUBMISSION_CHANNEL)
+    assert sent.index(prompt) < sent.index(told)
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a discarded swap brings no review back")
+async def test_a_discarded_swap_brings_the_review_back_as_failed(tmp_path, monkeypatch):
+    """Liam has a penalty staged in round 3's review when Alex presses Resubmit and enters every
+    session again: CANCELLED for Qualifying, and the Feature Race's results. The save that replaces
+    the round's results is refused, and a league admin discards it. The round's results are the
+    earlier ones, with no table posted again, nothing entered again is kept and the round is not
+    being resubmitted. The announcement's Cancel button is gone, one review prompt stands with
+    nothing staged in it, the channel is then told that the resubmission failed, and the ⏳ on the
+    last paste is gone. The log says that the resubmission failed and the earlier results stand,
+    and still holds the penalty the press discarded [RES-REV-066, RES-REV-069]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    _prompt_view(league).state.staged.append(penalty(LIAM))
+    tables = league.sent_to(RESULTS_CHANNEL)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+    last = await _type(league, RACE_PASTE)
+    stopped = await stopped_job(league.db_path, "league")
+    assert stopped is not None and stopped["name"] == "swap"
+
+    await discard_job(league.bot, lane="league")
+
+    await _assert_the_review_is_back(league, FAILED_LINE)
+    assert league.sent_to(RESULTS_CHANNEL) == tables
+    assert _prompt_view(league).state.staged == []
+    assert MARK not in last.marks
+    [entry] = _logged(league, "failed before the earlier results")
+    assert entry.startswith(FAILED_ENTRY)
+    assert len(_logged(league, "penalties discarded: 1")) == 1
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a discarded first request ends no resubmission")
+@pytest.mark.parametrize("job", ["first_prompt", "post_prompt"])
+async def test_a_resubmission_whose_first_session_cannot_be_asked_for_ends_as_failed(
+    tmp_path, monkeypatch, job,
+):
+    """Alex presses Resubmit on round 3's review prompt. The announcement is posted, and then the
+    job that works out the first session, or the one that posts the request for it, is refused, and
+    a league admin discards it. The review's prompt is back, followed by the line saying that the
+    resubmission failed, the Cancel button is gone and the round is not being resubmitted. The log
+    records the button's failure, naming Alex, the round and the division, and saying that the
+    earlier results stand. Alex's private reply says that it failed, and not that the resubmission
+    started [RES-REV-070]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    if job == "first_prompt":
+        await _refuse_the_job(league.db_path, START_KIND, True, job=job)
+    else:
+        _refuse_the_request_for(league)
+    press = await _press_resubmit(league)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == job
+
+    await discard_job(league.bot, lane=LANE)
+
+    await _assert_the_review_is_back(league, FAILED_LINE)
+    [entry] = _logged(league, FAILED_PRESS)
+    assert entry.splitlines()[0] == FAILED_PRESS
+    assert "The first session could not be asked for. The earlier results stand." in entry
+    assert "Press 🔄 Resubmit Initial Results to start again." in entry
+    assert _logged(league, "failed before the earlier results") == []
+    reply = updated_reply(press)
+    assert (
+        "❌ The resubmission of round 3 (Pro) failed: its first session could not be asked for. "
+        "The earlier results stand, and the penalty review is being opened again."
+    ) in reply
+    assert "Resubmission started" not in reply
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a discarded request for a later session ends nothing")
+@pytest.mark.parametrize("after", ["accepted paste", "refused paste", "configuration chosen"])
+async def test_a_discarded_request_for_a_later_session_ends_the_resubmission_as_failed(
+    tmp_path, monkeypatch, after,
+):
+    """Alex is resubmitting round 3 when Discord refuses the post asking for a session, and a
+    league admin discards it. It asked:
+
+    - **accepted paste:** for the Feature Race, Qualifying having been entered as CANCELLED;
+    - **refused paste:** for Qualifying again, a paste of it having been refused while the picker of
+      an earlier one, asking which of the season's two points configurations scores it, stands;
+    - **configuration chosen:** for the Feature Race, Alex having pressed "Heavy" on Qualifying's
+      picker.
+
+    The review's prompt is back, followed by the line saying that the resubmission failed; what was
+    entered again is gone, the earlier results stand, and the log says so. A picker still standing
+    is closed, saying that the resubmission ended. Alex's reply to his choice says first that
+    Qualifying is held, and then that the resubmission failed [RES-REV-068, RES-REV-069]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    if after != "accepted paste":
+        await _two_configs(league)
+    await _press_resubmit(league)
+    pickers: list[Any] = []
+    press: Any = None
+    if after != "accepted paste":
+        await _type(league, QUALI_PASTE)
+        pickers = _pickers(league)
+        assert len(pickers) == 1
+    _refuse_the_request_for(league, QUALIFYING if after == "refused paste" else RACE)
+    if after == "configuration chosen":
+        press = await _choose(league, pickers[0], _button(pickers[0], "Heavy"))
+        await run_queue(league.bot)
+    else:
+        typed = await _type(league, "CANCELLED" if after == "accepted paste" else "garbage")
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_prompt"
+
+    await discard_job(league.bot, lane=LANE)
+
+    await _assert_the_review_is_back(league, FAILED_LINE)
+    [entry] = _logged(league, "failed before the earlier results")
+    assert entry.startswith(FAILED_ENTRY)
+    if press is None:
+        assert MARK not in typed.marks
+    else:
+        reply = updated_reply(press)
+        held = f"✅ The {QUALIFYING} of round 3 is held, scored by **Heavy**."
+        failed = (
+            "❌ The resubmission then failed: the next session could not be asked for. The earlier "
+            "results stand, and the penalty review is being opened again."
+        )
+        assert held in reply and failed in reply, reply
+        assert reply.index(held) < reply.index(failed)
+    if after == "refused paste":
+        assert pickers[0].content == "ℹ️ This choice is closed: the resubmission ended."
+        assert pickers[0].view is None
+        assert await _rows(league, "SELECT message_id FROM config_choices") == []
+
+
+@pytest.mark.xfail(strict=True, reason="#792: the last paste keeps its mark after a Cancel")
+async def test_a_cancel_waiting_behind_a_stopped_swap_ends_the_resubmission_once(
+    tmp_path, monkeypatch,
+):
+    """Alex has entered every session of round 3 again, and the save that replaces the round's
+    results is refused, which stops the league's lane. Alex presses Cancel, which waits behind it,
+    and a league admin discards the save. The Cancel ends the resubmission: one review prompt
+    stands, and the channel and the log hear of the cancel alone and of no failure. The ⏳ on the
+    last paste is gone [RES-REV-066, RES-REV-067]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+    last = await _type(league, RACE_PASTE)
+    await _press_cancel(league)
+
+    await discard_job(league.bot, lane="league")
+
+    await _assert_the_review_is_back(league, CANCELLED_LINE)
+    assert len(_logged(league, "cancelled by")) == 1
+    assert _logged(league, "failed before the earlier results") == []
+    assert MARK not in last.marks
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a resubmission has no closing jobs yet")
+@pytest.mark.parametrize("kind, lane", [
+    pytest.param(SWAP_KIND, "league", id="swap"),
+    pytest.param(START_KIND, LANE, id="start"),
+    pytest.param(TURN_KIND, LANE, id="turn"),
+])
+async def test_a_resubmission_s_closing_jobs_cannot_be_discarded(
+    tmp_path, monkeypatch, kind, lane,
+):
+    """Round 3's resubmission is failing: a league admin has discarded the save that replaces its
+    results, the request for the first session, or the request for the Feature Race after an
+    accepted Qualifying. The job after it, which asks for the review again, is refused and stops
+    its lane in turn. A Discard on it is refused, saying that round 3 in Pro could be left with no
+    penalty review prompt until the bot restarts, and it stays stopped. Once the fault is lifted, a
+    Retry brings the review back, and the channel is told that the resubmission failed
+    [RES-REV-022]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await refuse_the_job(league.db_path, kind, "close", True)
+    if kind == START_KIND:
+        _refuse_the_request_for(league)
+    await _press_resubmit(league)
+    if kind == TURN_KIND:
+        _refuse_the_request_for(league, RACE)
+    if kind != START_KIND:
+        await _type(league, "CANCELLED")
+    if kind == SWAP_KIND:
+        await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+        await _type(league, RACE_PASTE)
+    await discard_job(league.bot, lane=lane)
+    stopped = await stopped_job(league.db_path, lane)
+    assert stopped is not None and stopped["name"] == "close"
+
+    refused = await discard_job(league.bot, lane=lane)
+
+    assert acknowledgement(refused) == (
+        "⛔ This job can't be discarded: without it round 3 in **Pro** could be left with no "
+        "penalty review prompt until the bot restarts. Fix what stopped it and press **Retry**."
+    )
+    still = await stopped_job(league.db_path, lane)
+    assert still is not None and still["id"] == stopped["id"]
+    assert _prompts(league) == []
+
+    await refuse_the_job(league.db_path, kind, "close", False)
+    await retry_job(league.bot, lane=lane)
+
+    await _assert_the_review_is_back(league, FAILED_LINE)
+
+
+async def _swap_behind_a_cancel(league: ReviewLeague) -> tuple[dict[str, Any], Any]:
+    """The league's lane is stopped when Alex, one session of round 3 left to enter again, presses
+    Cancel and then types that session: the Cancel waits, and the swap behind it. Gives what stops
+    the lane and the last paste."""
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    holder = await _stop_the_league(league, "stop")
+    await _press_cancel(league)
+    last = await _type(league, RACE_PASTE)
+    assert [swap["state"] for swap in await _changes(league, SWAP_KIND)] == ["QUEUED"]
+    assert MARK in last.marks
+    return holder, last
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a swap no longer due leaves the last paste's mark")
+async def test_a_swap_whose_resubmission_has_ended_replaces_nothing(tmp_path, monkeypatch):
+    """The league's lane is stopped when Alex presses Cancel on round 3's resubmission and then
+    still types its last session. Once the lane is cleared, the Cancel runs first and ends the
+    resubmission. The replacement behind it replaces nothing and asks for no second review: the
+    earlier results stand, one prompt stands, the channel hears of the cancel alone, and nothing is
+    audited as resubmitted. The ⏳ on the last paste is taken off."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    holder, last = await _swap_behind_a_cancel(league)
+
+    await _let_go(league, holder, "stop")
+
+    await _assert_the_review_is_back(league, CANCELLED_LINE)
+    assert _logged(league, "failed before the earlier results") == []
+    assert await audited(league.db_path, "ROUND_RESUBMITTED") == []
+    assert MARK not in last.marks
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a swap no longer due leaves the last paste's mark")
+async def test_a_mark_discord_will_not_take_off_does_not_stop_the_league_s_lane(
+    tmp_path, monkeypatch,
+):
+    """As above, a Cancel ends round 3's resubmission ahead of its replacement, and Discord refuses
+    to take the ⏳ off the last paste. The league's lane is not stopped: the round's own is, at the
+    job that takes the mark off, the review's prompt already standing. Once Discord allows it, a
+    Retry takes the mark off and no lane is stopped [COR-QUE-040]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    holder, last = await _swap_behind_a_cancel(league)
+    last.fails_marks = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+
+    await _let_go(league, holder, "stop")
+
+    assert await stopped_job(league.db_path, "league") is None
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "clear_mark"
+    assert len(_prompts(league)) == 1
+
+    last.fails_marks = None
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert MARK not in last.marks
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a waiting request acts on any resubmission it finds")
+@pytest.mark.parametrize("left", ["swap", "failed return", "cancel"])
+async def test_a_request_left_by_an_ended_resubmission_leaves_the_next_one_alone(
+    tmp_path, monkeypatch, left,
+):
+    """Round 3's first resubmission ends while a request of its own still waits behind a stopped job
+    of the league's:
+
+    - **swap:** the replacement of the round's results, Alex having typed the last session after
+      pressing Cancel;
+    - **failed return:** the review asked for as failed, the request for the Feature Race having
+      been discarded after Alex pressed Cancel;
+    - **cancel:** Alex's Cancel, pressed after that request had been discarded and the review asked
+      for as failed.
+
+    The review is back, and Alex presses Resubmit again and enters Qualifying as CANCELLED. When the
+    waiting request runs, it leaves the new resubmission alone: the round is still being
+    resubmitted, Qualifying is held, the round's results are the earlier ones, no review prompt is
+    posted and the channel is told of no second end. Where it was his Cancel, Alex is told that the
+    resubmission had already ended."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    if left == "swap":
+        await _type(league, "CANCELLED")
+    ahead = await _stop_the_league(league, "ahead")
+    if left != "swap":
+        _refuse_the_request_for(league, RACE)
+        await _type(league, "CANCELLED")
+        league.channel(SUBMISSION_CHANNEL).fail_when = None
+    if left == "cancel":
+        await discard_job(league.bot, lane=LANE)
+    else:
+        await _press_cancel(league)
+    between = await _stop_the_league(league, "between")
+    cancel: Any = None
+    if left == "swap":
+        await _type(league, RACE_PASTE)
+    elif left == "failed return":
+        await discard_job(league.bot, lane=LANE)
+    else:
+        cancel = await _press_cancel(league)
+
+    await _let_go(league, ahead, "ahead")
+    waiting = [change["kind"] for change in await change_rows(league.db_path)
+               if change["state"] == "QUEUED"]
+    assert waiting == [SWAP_KIND if left == "swap" else REVIEW_OPEN]
+    assert (await _row(league))["resubmitting"] == 0
+    ended = _told_of_the_end(league)
+    assert len(ended) == 1
+    await _press_resubmit(league)
+    if left != "swap":
+        await _type(league, "CANCELLED")
+
+    await _let_go(league, between, "between")
+    if left == "swap":
+        # A paste is turned away while the replacement waits, so it is entered only now.
+        await _type(league, "CANCELLED")
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 1
+    assert await _drafts(league) == [(QUALIFYING_TYPE.value, "CANCELLED")]
+    assert await _sessions(league) == [(RACE_TYPE.value, "ACTIVE")]
+    assert _prompts(league) == []
+    assert _told_of_the_end(league) == ended
+    if cancel is not None:
+        assert "The resubmission has already ended." in updated_reply(cancel)
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#792: a stopped request for a session is posted, or told as started, after "
+                        "a Cancel",
+)
+@pytest.mark.parametrize("request_of, cleared_by", [
+    pytest.param("start", retry_job, id="start-retried"),
+    pytest.param("start", discard_job, id="start-discarded"),
+    pytest.param("turn", retry_job, id="turn-retried"),
+    pytest.param("configuration", retry_job, id="configuration-retried"),
+])
+async def test_a_request_for_a_session_is_not_posted_once_cancel_has_ended_the_resubmission(
+    tmp_path, monkeypatch, request_of, cleared_by,
+):
+    """Discord refuses the post asking for a session of round 3's resubmission, which stops the
+    round's lane: the first session's, as Alex presses Resubmit, or the Feature Race's, after he
+    enters Qualifying as CANCELLED or chooses "Heavy" to score it. Alex presses Cancel, which ends
+    the resubmission. The fault has passed when the stopped post is retried, or the first session's
+    is discarded. No session is asked for, one review prompt stands, and the channel and the log
+    hear of the cancel alone. Alex's reply to Resubmit says that the resubmission had already
+    ended, and not that it started; his reply to the choice says so too."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    if request_of == "configuration":
+        await _two_configs(league)
+    _refuse_the_request_for(league, QUALIFYING if request_of == "start" else RACE)
+    press = await _press_resubmit(league)
+    if request_of == "turn":
+        await _type(league, "CANCELLED")
+    elif request_of == "configuration":
+        await _type(league, QUALI_PASTE)
+        [picker] = _pickers(league)
+        press = await _choose(league, picker, _button(picker, "Heavy"))
+        await run_queue(league.bot)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_prompt"
+    await _press_cancel(league)
+    assert (await _row(league))["resubmitting"] == 0
+    asked = [text for text in _texts(league) if "📋 Submit" in text]
+    sub.fail_when = None
+
+    await cleared_by(league.bot, lane=LANE)
+
+    await _assert_the_review_is_back(league, CANCELLED_LINE)
+    assert [text for text in _texts(league) if "📋 Submit" in text] == asked
+    assert _logged(league, "failed before the earlier results") == []
+    assert _logged(league, FAILED_PRESS) == []
+    if request_of == "start":
+        assert START_ENDED in updated_reply(press)
+        assert "Resubmission started" not in updated_reply(press)
+    elif request_of == "configuration":
+        assert (
+            "ℹ️ The resubmission had already ended. The earlier results stand."
+        ) in updated_reply(press)
+
+
+@pytest.mark.xfail(strict=True, reason="#792: a swap that cannot be judged is dropped whole")
+async def test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded(
+    tmp_path, monkeypatch,
+):
+    """Every session of round 3 is entered again and its replacement waits behind a stopped job of
+    the league's. As that job is cleared, the database cannot read whether the resubmission still
+    stands (the table that says so is away). The league's lane stops at the replacement, and
+    nothing is replaced. With the table back, a league admin discards that job, and the review
+    comes back as after any failed replacement: its prompt, then the line saying that the
+    resubmission failed, the earlier results standing [RES-REV-069]."""
+    async def rename(old: str, new: str) -> None:
+        async with get_connection(league.db_path) as db:
+            await db.execute(f"ALTER TABLE {old} RENAME TO {new}")
+            await db.commit()
+
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    holder = await _stop_the_league(league, "stop")
+    last = await _type(league, RACE_PASTE)
+
+    await rename("round_submission_channels", "channels_away")
+    await _let_go(league, holder, "stop")
+    stopped = await stopped_job(league.db_path, "league")
+    assert stopped is not None and stopped["name"] == "swap"
+    await rename("channels_away", "round_submission_channels")
+    await discard_job(league.bot, lane="league")
+
+    await _assert_the_review_is_back(league, FAILED_LINE)
+    [entry] = _logged(league, "failed before the earlier results")
+    assert entry.startswith(FAILED_ENTRY)
+    assert MARK not in last.marks
