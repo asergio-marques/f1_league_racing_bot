@@ -395,7 +395,11 @@ def check_in_steps(
             """The stop this failure makes, saying what it leaves for the round. Where the earlier
             call cannot be seen either, what is left of it is deleted and its record dropped in the
             stop's own save (`StepFailedOnDiscord.record`), a message that cannot be deleted named
-            in the log channel for deletion by hand, its answers kept."""
+            in the log channel for deletion by hand, its answers kept.
+
+            An amendment's call names no command in its job's name, as the call's own change does
+            (`describe_post`), so the stop gives it here [ATT-CAL-041], save where the earlier call
+            still stands: the command is refused while one does [ATT-CAL-062]."""
             vanished = earlier is not None and await rsvp_service._call_vanished(ctx.bot, earlier)
             forget: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None
             if vanished:
@@ -408,6 +412,8 @@ def check_in_steps(
                 left = rsvp_service.left_for_the_queue(
                     earlier is not None, answers_kept, vanished, timed_out=timed_out
                 )
+                if ctx.kind != CHECK_IN_CALL and (earlier is None or vanished):
+                    left += f"; {rsvp_service.posted_by_hand(division, row['round_number'])}"
             return picture_lines.carried_by(StepFailedOnDiscord(
                 reason,
                 result={"earlier_left": earlier is not None and not vanished,
