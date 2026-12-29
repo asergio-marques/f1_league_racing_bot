@@ -3,8 +3,10 @@
 The bot's own part of the roles a driver holds. It owns the `team_role_configs` table (each team's
 shorthand mapped to the Discord role the league made for it) and the helpers that give and take
 Discord roles, which a job on the change queue calls: `grant_roles` and `revoke_roles` **raise**
-where Discord will not, the queue stopping where Discord does, and `grant_to_every_driver` records
-each driver Discord refuses and goes on to the rest. It posts nothing. The seats are
+where Discord will not, and the job that calls them settles whether the queue stops there
+(`season_approval_change.driver_roles_step`) or goes on, naming the roles
+(`role_moves.role_move_step`); `grant_to_every_driver` records each driver Discord refuses and goes
+on to the rest. It posts nothing. The seats are
 `PlacementService`'s, which is handed this service by the builder, as is every change that gives or
 takes a role; it reads them only to name who is seated (`seated_user_ids_on`,
 `division_user_ids_on`). It is handed no bot, since it grants through the guild it is given.
@@ -66,13 +68,12 @@ class TeamRoleService:
     ) -> bool:
         """Grant *role_ids* to the member *user_id*, **raising** where it could not be done.
 
-        What a job on the change queue calls: a driver's roles are theirs to give and the queue
-        stops where Discord will not. A member Discord reports absent (`NotFound`) has left the
-        server and is passed over: nothing is given, nothing raises, and the result is False.
-        Anything else stops the job with
-        `StepFailedOnDiscord`, raised from the Discord fault where there is one: the member could
-        not be fetched for another reason, a role is no longer on the server (checked before any is
-        given, so no driver is left with half), or Discord refuses the grant. *reason* is what
+        What a job on the change queue calls. A member Discord reports absent (`NotFound`) has
+        left the server and is passed over: nothing is given, nothing raises, and the result is
+        False. Anything else raises `StepFailedOnDiscord`, from the Discord fault where there is
+        one: the member could not be fetched for another reason, a role is no longer on the server
+        (checked before any is given, so no driver is left with half), or Discord refuses the
+        grant. The queue stops on it unless the job that calls this answers it. *reason* is what
         Discord's audit log is given for the grant. Granting is idempotent, so a retry gives again
         what is already held.
         """
@@ -103,11 +104,11 @@ class TeamRoleService:
     ) -> bool:
         """Take *role_ids* from the member *user_id*, **raising** where it could not be done.
 
-        What a job on the change queue calls when a season's end takes a driver's roles back:
-        the queue stops where Discord will not. The mirror of `grant_roles`. A member Discord
-        reports absent (`NotFound`) has left the server, and their roles went with them: nothing is taken, nothing raises, and the
-        result is False. A member who cannot be fetched for any other reason, or a removal
-        Discord refuses, stops the job with `StepFailedOnDiscord`, raised from the fault.
+        What a job on the change queue calls, the mirror of `grant_roles`. A member Discord reports
+        absent (`NotFound`) has left the server, and their roles went with them: nothing is taken,
+        nothing raises, and the result is False. A member who cannot be fetched for any other
+        reason, or a removal Discord refuses, raises `StepFailedOnDiscord` from the fault, and the
+        queue stops on it unless the job that calls this answers it.
 
         A role no longer on the server is passed over, and only the roles the member holds are
         asked of Discord: a driver without the driver role is not asked to lose it. Taking is

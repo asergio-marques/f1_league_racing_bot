@@ -1087,9 +1087,9 @@ async def test_the_driver_role_touches_no_channel(tmp_path):
 
 
 async def test_a_driver_role_the_bot_cannot_grant_is_refused(tmp_path):
-    """It is granted at every approval, and `wizard_service.approve_signup` only logs a grant
-    Discord refuses — so a role the bot cannot grant costs every driver of the window their
-    role with nobody told (#374). Setting it is the moment a league is there to choose another,
+    """It is granted at every approval, which stands without it where Discord refuses
+    [SGN-REV-018] — so a role the bot cannot grant costs every driver of the window their
+    role (#374). Setting it is the moment a league is there to choose another,
     as `/team role` holds since #381."""
     db_path = await _make_db(tmp_path)
 

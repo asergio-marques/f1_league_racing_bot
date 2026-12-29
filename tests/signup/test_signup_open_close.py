@@ -341,8 +341,8 @@ async def test_a_role_gone_from_the_server_is_refused(tmp_path, gone, expected):
 
 
 async def test_a_driver_role_the_bot_cannot_grant_is_refused(tmp_path):
-    """`wizard_service.approve_signup` only logs a grant Discord refuses, so every approval of
-    the window would grant nothing with nobody told."""
+    """An approval stands without the role where Discord refuses it [SGN-REV-018], so every
+    approval of the window would leave its driver without it."""
     db_path = await _seed(tmp_path)
     interaction = _interaction(driver_role_above_the_bot=True)
 

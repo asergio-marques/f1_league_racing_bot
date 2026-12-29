@@ -110,8 +110,7 @@ class PlacementService:
         #: handed no drawing where a unit test exercises placement alone: no guard asks anything.
         self._capacity = capacity if capacity is not None else TemplateCapacityService(db_path)
         #: The team-role service the builder hands every caller of the roles, the one on the bot.
-        #: A seat's write reads the role mapping through it, and a placement made
-        #: or sacked outside the queue gives and takes the roles through its logging helpers.
+        #: A seat's write reads the role mapping through it, and gives and takes no role.
         #: Built over the same database where a unit test exercises placement alone.
         self._roles = roles if roles is not None else TeamRoleService(db_path)
 

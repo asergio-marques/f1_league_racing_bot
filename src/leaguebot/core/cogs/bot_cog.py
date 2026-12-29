@@ -456,8 +456,8 @@ class BotCog(commands.Cog):
             )
             return
 
-        # The driver role is granted at every approval, and the `signup.approve` change
-        # only logs a grant Discord refuses. The base role is granted by the league.
+        # The driver role is granted at every approval, which stands without it where Discord
+        # refuses [SGN-REV-018]. The base role is granted by the league.
         if column == "driver_role_id":
             refusal = role_grant_refusal(
                 role,

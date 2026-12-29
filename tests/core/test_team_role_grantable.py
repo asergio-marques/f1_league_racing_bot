@@ -1,9 +1,9 @@
 """A team's role must be one the bot can grant (#381).
 
-A team's role is granted to every driver placed in it, and a job that cannot grant one stops the
-change queue (`TeamRoleService.grant_roles`) — so a role Discord will not let the bot grant would
-stop it at every driver placed in the team. The four cases are refused where the role is chosen,
-which is the one moment a league is there to choose another.
+A team's role is granted to every driver placed in it. One Discord will not let the bot grant would
+stop the change queue at each of them when the season's placements are confirmed, and leave the
+driver a later command places without it [COR-QUE-048]. The four cases are refused where the role is
+chosen, which is the one moment a league is there to choose another.
 """
 from __future__ import annotations
 
