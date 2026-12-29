@@ -152,6 +152,10 @@ class PenaltyReviewState:
     #:
     #: Read by the finalisers, which hand an amendment's stages to functions of their own.
     is_amendment: bool = False
+    #: False where not all of the round's interim results and standings stand posted, a table held
+    #: back by another round's amendment or discarded: the report prompt says so, and every redraw
+    #: of it reads this.
+    results_posted: bool = True
     #: True where the round is a sprint round, which is how its sessions are named: "Feature
     #: Race" beside the sprint's own, where a normal round's are "Qualifying" and "Race" (#720).
     #: Read from the round's format wherever a review's state is built, `session_label` names

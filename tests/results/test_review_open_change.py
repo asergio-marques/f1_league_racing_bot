@@ -872,7 +872,6 @@ async def test_the_review_prompt_waits_for_the_interim_results(tmp_path):
     assert _at(league, "send", STANDINGS_CHANNEL, league.sent_to(STANDINGS_CHANNEL)[0]) < prompt
 
 
-@pytest.mark.xfail(strict=True, reason="#1104: the prompt says the tables are posted when one was discarded")
 async def test_a_discarded_interim_post_leaves_results_unposted_and_the_prompt_still_comes(
     tmp_path,
 ):
@@ -1201,12 +1200,8 @@ async def _amend_round_two(league: ReviewLeague) -> None:
 
 @pytest.mark.parametrize("returning, unposted", [
     ("cancelled", False), ("failed", False), ("recovery", False),
-    pytest.param("cancelled", True, marks=pytest.mark.xfail(
-        strict=True, reason="#1104: the prompt says the tables are posted when one was not",
-    )),
-    pytest.param("recovery", True, marks=pytest.mark.xfail(
-        strict=True, reason="#1104: the bot's request to publish is dropped during an amendment",
-    )),
+    ("cancelled", True),
+    ("recovery", True),
 ])
 async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is_amended(
     tmp_path, returning, unposted,
@@ -1273,7 +1268,6 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     pytest.param("resubmission", False, id="a-resubmission-s"),
     pytest.param("last paste", True, id="a-last-paste-s-approved"),
 ])
-@pytest.mark.xfail(strict=True, reason="#1104: an opening is dropped while another round is amended")
 async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
     tmp_path, opening, approved,
 ):

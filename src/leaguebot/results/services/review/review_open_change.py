@@ -21,7 +21,8 @@ It is now a list of jobs the queue saves and resumes:
 4. **`post_review_prompt`**, after them ("Prompt waits"): a post Discord refuses stops the queue
    and is tried again, and the prompt is not posted until the results are up. Its `record` saves
    the prompt's message id, and `results_posted` where the results were published, none held back
-   and none of their jobs discarded.
+   and none of their jobs discarded. The prompt says that not all the tables were posted where
+   neither this opening nor the round's row says they stand.
 5. For a restart, **`delete_message`** for the old prompt, once the new one stands; for a
    resubmission's return, **`take_down_cancel`** (an `EDIT`) taking the Cancel button off its
    announcement, and **`take_down_choice`** (an `EDIT`, `submission_steps`) closing each
@@ -319,6 +320,7 @@ class _RoundAndChannel(TypedDict):
     channel_id: int | None
     closed: int | None
     resubmitting: int | None
+    results_posted: int | None
 
 
 async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | None:
@@ -328,8 +330,8 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
             return None
         channel = await (
             await db.execute(
-                "SELECT channel_id, closed, resubmitting FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT channel_id, closed, resubmitting, results_posted "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
@@ -339,6 +341,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
         "channel_id": None if channel is None else channel["channel_id"],
         "closed": None if channel is None else channel["closed"],
         "resubmitting": None if channel is None else channel["resubmitting"],
+        "results_posted": None if channel is None else channel["results_posted"],
     }
 
 
@@ -363,6 +366,8 @@ async def _post_review_prompt(
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
+        # They stand where this opening posted them or the round's row already said so.
+        results_posted=_posted_by_this_opening(ctx) or bool(row["results_posted"]),
     )
     parts = await send_review_prompt(ctx.bot, channel, state)
     return StepResult(result={
@@ -394,11 +399,7 @@ async def _record_prompt(
     Where the channel was found gone no prompt stands, so the row is left naming none: a
     resubmission deletes its review's prompt and leaves it named, and the replacement reads a
     named prompt as a review that had opened (`channel_replacement`)."""
-    if "results_posted" in ctx.payload:
-        # Asked of the round's lane: the opening on the league lane said what it posted.
-        posted = bool(ctx.payload["results_posted"])
-    else:
-        posted = _posted(ctx)
+    posted = _posted_by_this_opening(ctx)
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
         await submission_store.record_review_prompt(
@@ -526,6 +527,14 @@ def _posted(ctx: StepContext | OutcomeContext) -> bool:
         and _withheld(ctx) is None
         and not _tables_discarded(ctx)
     )
+
+
+def _posted_by_this_opening(ctx: StepContext) -> bool:
+    """`_posted`, for a job of either change that puts the prompt up: asked of the round's lane,
+    the opening on the league lane said what it posted."""
+    if "results_posted" in ctx.payload:
+        return bool(ctx.payload["results_posted"])
+    return _posted(ctx)
 
 
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:

@@ -1224,7 +1224,6 @@ async def test_a_prompt_left_in_an_earlier_deleted_channel_does_not_hide_that_st
 
 
 @pytest.mark.parametrize("case", ["prompt-standing", "prompt-stopped", "prompt-stopped-held-back"])
-@pytest.mark.xfail(strict=True, reason="#1104: the prompt says the tables are posted when one was not")
 async def test_a_review_replaced_while_another_round_is_amended_comes_back_publishing_nothing(
     tmp_path, case,
 ):
