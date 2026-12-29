@@ -535,8 +535,8 @@ def amendment_stage_changes(
         when = now()
         channel_id = await _amend_channel_of(db, round_id)
         round_number, division_name, season_number, is_sprint = await _round_names(db, round_id)
-        # What stood before the amendment, read before the snapshot is dropped below and the
-        # pardons rewritten: once this save is made nothing else holds it.
+        # What the amendment replaced, for the audit's entry below, read before this save drops
+        # the snapshot and rewrites the pardons [RES-LOG-014]: nothing else holds either after it.
         amendment = await (
             await db.execute(
                 "SELECT pre_amendment_state, started_by, reports_approved_by, "
@@ -546,8 +546,6 @@ def amendment_stage_changes(
         ).fetchone()
         if amendment is None or amendment["pre_amendment_state"] is None:
             raise LookupError(f"round {round_id} has no amendment to approve")
-        # What the amendment replaced, for the audit's entry below, read before this save drops
-        # the snapshot and rewrites the pardons [RES-LOG-014]: nothing else holds either after it.
         sessions_before = snapshot_record(json.loads(amendment["pre_amendment_state"]))
         pardons_before = await attendance.recorded_pardons_on(db, round_id)
 
