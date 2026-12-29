@@ -47,6 +47,7 @@ from tests.support.change_queue import (
 )
 from tests.support.session_posts import record_session_post
 from tests.support.teams import seed_team_instances
+from tests.support.settings_league import audit_rows, unruled
 from tests.support.switches import answer_switch
 
 NOW = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
@@ -235,7 +236,8 @@ class AttendanceDouble:
     `attendance_row_of` reads the driver's attendance row of the round,
     `latest_scored_round` a division's latest round with a recorded total, and `recorded_pardons`
     the round's pardons for the staged review, as attendance's own do, whatever the switch, a read
-    writing nothing. `pardons_of_on` keeps no pardons, and `put_back_pardons_on` writes none,
+    writing nothing, and `recorded_pardons_on` the same on the connection it is handed.
+    `pardons_of_on` keeps no pardons, and `put_back_pardons_on` writes none,
     `rewrite_pardons_on` having written none to put back. `lineup_as_text` holds, call by call,
     whether `refresh_lineup` was asked for the text. `post_sheet` returns `sheet_posted`, what the
     sheet's posting gives back (none by default). `record_sheet_on` records that the sheet's id was
@@ -322,15 +324,19 @@ class AttendanceDouble:
         grantor, time, and the driver's profile and Discord account."""
         self.calls.append(("recorded_pardons", round_id))
         async with get_connection(self.league.db_path) as db:
-            rows = await (await db.execute(
-                "SELECT p.attendance_id, p.pardon_type, p.justification, p.granted_by, "
-                "p.granted_at, a.driver_profile_id AS driver_profile_id, "
-                "d.discord_user_id AS discord_user_id FROM attendance_pardons p "
-                "JOIN driver_round_attendance a ON a.id = p.attendance_id "
-                "JOIN driver_profiles d ON d.id = a.driver_profile_id "
-                "WHERE a.round_id = ? ORDER BY p.id",
-                (round_id,),
-            )).fetchall()
+            return await self.recorded_pardons_on(db, round_id)
+
+    async def recorded_pardons_on(self, db: Any, round_id: int) -> list[dict[str, Any]]:
+        """`recorded_pardons` on *db*, a save's own connection."""
+        rows = await (await db.execute(
+            "SELECT p.attendance_id, p.pardon_type, p.justification, p.granted_by, "
+            "p.granted_at, a.driver_profile_id AS driver_profile_id, "
+            "d.discord_user_id AS discord_user_id FROM attendance_pardons p "
+            "JOIN driver_round_attendance a ON a.id = p.attendance_id "
+            "JOIN driver_profiles d ON d.id = a.driver_profile_id "
+            "WHERE a.round_id = ? ORDER BY p.id",
+            (round_id,),
+        )).fetchall()
         return [dict(row) for row in rows]
 
     async def check_in_read_on(self, db: Any, target: dict[str, Any]) -> list[Any]:
@@ -978,6 +984,57 @@ def logged_drivers(line: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]
         for part in line.splitlines() if part.strip().startswith(("old=", "new="))
     }
     return values["old"]["affected_drivers"], values["new"]["affected_drivers"]
+
+
+async def audited(db_path: str, change_type: str) -> list[dict[str, Any]]:
+    """The audit entries of *change_type*, oldest first, their values decoded (`audit_rows`)."""
+    return [row for row in await audit_rows(db_path) if row["change_type"] == change_type]
+
+
+async def points_for_the_places(db_path: str) -> None:
+    """Season 1's "Standard" scale pays the first two places as round 3's race was seeded, 25 and
+    18, and pole 3, so that a penalty that moves a driver moves the points too."""
+    async with get_connection(db_path) as db:
+        await db.executemany(
+            "INSERT INTO season_points_entries (season_id, config_name, session_type, "
+            "position, points) VALUES (?, 'Standard', ?, ?, ?)",
+            [(SEASON_ID, "FEATURE_RACE", 1, 25), (SEASON_ID, "FEATURE_RACE", 2, 18),
+             (SEASON_ID, "FEATURE_QUALIFYING", 1, 3)],
+        )
+        await db.commit()
+
+
+async def liam_on_pole(db_path: str) -> None:
+    """Round 3 gains its Qualifying, scored by "Standard": Liam alone, first, on 3 points."""
+    async with get_connection(db_path) as db:
+        session = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status, "
+            "config_name) VALUES (?, ?, 'FEATURE_QUALIFYING', 'ACTIVE', 'Standard')",
+            (ROUND_ID, DIVISION_ID),
+        )
+        await db.execute(
+            "INSERT INTO qualifying_session_results (session_result_id, driver_user_id, "
+            "team_instance_id, finishing_position, best_lap, points_awarded, driver_profile_id) "
+            "VALUES (?, ?, 3001, 1, '1:19.000', 3, ?)",
+            (session.lastrowid, LIAM, LIAM_PROFILE),
+        )
+        await db.commit()
+
+
+async def a_test_driver(db_path: str, profile: int, name: str) -> None:
+    """The driver of *profile* is one test mode created, by the test name *name*."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = ? WHERE id = ?",
+            (name, profile),
+        )
+        await db.commit()
+
+
+def as_read(line: str) -> str:
+    """*line* as a league reads it: its mentions without the backticks the log channel puts round
+    them, and without the rule drawn beneath it."""
+    return unruled(line).replace("`<@", "<@").replace(">`", ">")
 
 
 async def penalty_records(db_path: str) -> list[dict[str, Any]]:
