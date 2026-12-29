@@ -107,6 +107,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    tell_image_notices,
     with_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
@@ -666,7 +667,9 @@ def check_in_call_change(
     def outcome(ctx: OutcomeContext) -> str:
         """What a member who posted the call by hand is told: it was posted, or why it was not,
         and where its picture drew with notices, the section listing them (`with_image_notices`)
-        after a blank line. The bot's own request tells nobody."""
+        after a blank line. The bot's own request has no outcome to tell; where
+        `/test-mode advance` asked it, the command's reply gains the picture's notices
+        (`tell_image_notices`)."""
         if ctx.actor_id is None:
             return ""
         return with_image_notices(ctx, _told(ctx))
@@ -714,6 +717,7 @@ def check_in_call_change(
         doing=_doing,
         outcome=outcome,
         finished_lines=notice_not_given_lines,
+        tell_origin=tell_image_notices,
     )
 
 

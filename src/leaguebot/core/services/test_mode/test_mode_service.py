@@ -32,6 +32,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook
 
 if TYPE_CHECKING:
     from leaguebot.core.services.rounds.round_jobs import RoundJobs
+    from leaguebot.framework.services.queue.change_queue import LentReply
 
 log = logging.getLogger(__name__)
 
@@ -142,9 +143,10 @@ class AdvanceStepFailed(Exception):
         self.track = track
 
 
-#: A kind's step, handed the entry it was picked for. It raises `AdvanceStepFailed` for a fault,
-#: from the fault, to be named.
-AdvanceStep = Callable[[PhaseEntry], Awaitable[AdvanceOutcome]]
+#: A kind's step, handed the entry it was picked for and the command's reply, to lend to a change
+#: it asks that draws a picture, which adds the picture's notices to it (`ChangeQueue.ask`'s
+#: *lent*). It raises `AdvanceStepFailed` for a fault, from the fault, to be named.
+AdvanceStep = Callable[[PhaseEntry, "LentReply"], Awaitable[AdvanceOutcome]]
 
 class AdvanceSteps:
     """Each round job kind's `/test-mode advance` step, one for each kind.
@@ -174,7 +176,7 @@ class AdvanceSteps:
 
 
 async def run_advance_step(
-    round_jobs: RoundJobs, entry: PhaseEntry, *, advance_steps: AdvanceSteps
+    round_jobs: RoundJobs, entry: PhaseEntry, *, advance_steps: AdvanceSteps, lent: LentReply
 ) -> AdvanceOutcome:
     """Run the step *advance_steps* holds for the *entry*'s kind and return what became of it.
 
@@ -190,7 +192,7 @@ async def run_advance_step(
     except LookupError as exc:
         raise AdvanceStepFailed(kind) from exc
     round_jobs.cancel_round(entry["round_id"], only=frozenset({kind}))
-    return await step(entry)
+    return await step(entry, lent)
 
 
 @dataclass(frozen=True)
@@ -217,10 +219,11 @@ async def advance_next_step(
     announce: Callable[[PhaseEntry, list[PhaseEntry]], Awaitable[None]],
     pending_steps_read: AwaitedHook,
     advance_steps: AdvanceSteps,
+    lent: LentReply,
 ) -> AdvanceRun:
     """Pick the next step and the steps passed over at the one moment *now*, announce them, take
     the step's job down and run its kind's step (`run_advance_step`) from *advance_steps*, the
-    steps read through *pending_steps_read*.
+    steps read through *pending_steps_read*. *lent* is the command's reply, handed to the step.
 
     One moment judges both, so that a race time falling between two readings cannot leave a step
     both offered and named, or neither. *announce* is awaited with the entry and the steps passed
@@ -239,7 +242,9 @@ async def advance_next_step(
         return AdvanceRun(None, passed_over)
     await announce(entry, passed_over)
     try:
-        outcome = await run_advance_step(round_jobs, entry, advance_steps=advance_steps)
+        outcome = await run_advance_step(
+            round_jobs, entry, advance_steps=advance_steps, lent=lent
+        )
     except AdvanceStepFailed as exc:
         return AdvanceRun(entry, passed_over, failure=exc)
     return AdvanceRun(entry, passed_over, outcome=outcome)

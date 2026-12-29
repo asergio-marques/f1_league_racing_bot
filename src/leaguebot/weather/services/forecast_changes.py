@@ -77,6 +77,7 @@ from leaguebot.framework.services.posting.standing_post_handler import post_stan
 from leaguebot.framework.utils.log_lines import framed_picture_lines
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
+    LentReply,
 )
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -85,6 +86,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    tell_image_notices,
 )
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
@@ -733,6 +735,7 @@ def forecast_change(
         doing=_doing,
         outcome=outcome,
         finished_lines=note_not_given_lines,
+        tell_origin=tell_image_notices,
     )
 
 
@@ -748,7 +751,7 @@ class ForecastAsked:
 
 
 async def ask_forecast(
-    queue: ChangeQueue, db_path: str, round_id: int, phase: int
+    queue: ChangeQueue, db_path: str, round_id: int, phase: int, lent: LentReply | None = None
 ) -> ForecastAsked | None:
     """Ask the queue to draw, post and supersede *phase* of *round_id*, as its timer does, and
     return what was asked; None where nothing was.
@@ -756,7 +759,8 @@ async def ask_forecast(
     The mystery rule is weather's: a mystery round's phase 1 is asked as its notice (phase 0),
     and its phases 2 and 3 asked of nothing. A round that is not there asks nothing either. The
     change's check drops a request that is no longer due (a format amended meanwhile, a phase
-    done, a race run).
+    done, a race run). *lent* is the reply of the `/test-mode advance` asking, which the change
+    adds its picture's notices to.
     """
     async with get_connection(db_path) as db:
         facts = await round_facts_on(db, round_id)
@@ -775,7 +779,9 @@ async def ask_forecast(
         "round_id": round_id, "phase": phase, "division_name": facts.division_name,
         "round_number": facts.round_number,
     }
-    change = await queue.ask(FORECAST, payload, what=_doing(payload), origin=ChangeOrigin.BOT)
+    change = await queue.ask(
+        FORECAST, payload, what=_doing(payload), origin=ChangeOrigin.BOT, lent=lent
+    )
     return ForecastAsked(phase, change, called_off(facts))
 
 
@@ -929,11 +935,11 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
     """
 
     def phase_step(phase: int) -> AdvanceStep:
-        async def step(entry: PhaseEntry) -> AdvanceOutcome:
+        async def step(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
             division, number = entry["division_name"], entry["round_number"]
             notice = entry["phase_number"] == 0
             try:
-                asked = await ask_forecast(queue, db_path, entry["round_id"], phase)
+                asked = await ask_forecast(queue, db_path, entry["round_id"], phase, lent)
             except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
                 if notice:
                     raise AdvanceStepFailed("the Mystery Round notice") from exc
@@ -981,7 +987,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
 
         return step
 
-    async def clean_up(entry: PhaseEntry) -> AdvanceOutcome:
+    async def clean_up(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
         division, number = entry["division_name"], entry["round_number"]
         try:
             asked = await ask_forecast_clean_up(queue, db_path, entry["round_id"])

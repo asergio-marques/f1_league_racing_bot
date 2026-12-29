@@ -340,7 +340,6 @@ async def test_an_empty_queue_says_so_and_names_what_comes_next(tmp_path):
 # Each kind's own step
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="#572: a kind's step is not handed the command's reply")
 @pytest.mark.parametrize("job_id", ["queued_job", None], ids=["from-the-job-store", "from-state"])
 @pytest.mark.parametrize(
     "phase_number",
@@ -1410,7 +1409,6 @@ async def _ask_as_advance(
     pytest.param(0, id="mystery notice"),
     pytest.param(5, id="check-in call"),
 ])
-@pytest.mark.xfail(strict=True, reason="#572: the change advance asks has no reply to note")
 async def test_advance_s_reply_gains_the_notices_of_the_picture_its_step_drew(
     tmp_path, monkeypatch, phase,
 ):

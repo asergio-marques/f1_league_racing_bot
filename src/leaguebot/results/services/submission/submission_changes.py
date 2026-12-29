@@ -96,6 +96,7 @@ from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
+    LentReply,
 )
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -580,7 +581,8 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     a held queue first, so the check above can be stale by then.
     """
 
-    async def step(entry: PhaseEntry) -> AdvanceOutcome:
+    async def step(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
+        # *lent* is for a step that draws a picture; opening a submission draws none.
         division, number = entry["division_name"], entry["round_number"]
         async with get_connection(db_path) as db:
             facts = await season_service.round_facts_on(db, entry["round_id"])
