@@ -102,6 +102,7 @@ from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.services.points import season_points_service
 from leaguebot.results.services.review import review_open_change, review_wait
+from leaguebot.results.services.submission import resubmission_failure
 from leaguebot.results.services.submission.submission_changes import (
     ALL_CANCELLED_KIND,
     LINEUP_KIND,
@@ -892,26 +893,6 @@ def turn_steps(
             for view in ctx.steps
         )
 
-    async def still_resubmitting(ctx: StepContext) -> bool:
-        """A resubmission's picker is posted only while the round is still being resubmitted: one
-        that Cancel or a restart ended while this job waited would stand with live buttons, after
-        the opening that closes a resubmission's pickers had read its rows.
-
-        A post already under way when that opening reads the rows is not caught: it lands after
-        the read, and its record is dropped as this is asked again at the save, so the picker
-        stands untracked with live buttons. A press on it is refused by the choice's check, which
-        refuses a resubmission's picker that is not recorded, so it cannot enter its paste into a
-        later resubmission (`_picker_recorded`). Pinned, for the waiting post, by
-        `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`."""
-        async with get_connection(ctx.db_path) as db:
-            row = await (
-                await db.execute(
-                    "SELECT resubmitting FROM round_submission_channels WHERE channel_id = ?",
-                    (int(ctx.step_payload["channel_id"]),),
-                )
-            ).fetchone()
-        return row is not None and bool(row["resubmitting"])
-
     return {
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         SETTLE: Step(SETTLE, StepKind.ACT, settle, describe=describe_settle),
@@ -924,7 +905,7 @@ def turn_steps(
                 POST_CONFIG_CHOICE, choice_view,
                 describing="posting the points configuration choice", record=record_choice,
             ),
-            still_due=still_resubmitting if resubmission else None,
+            still_due=resubmission_failure.still_resubmitting if resubmission else None,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
         POST_OPENING_REVIEW: Step(

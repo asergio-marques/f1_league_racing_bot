@@ -18,7 +18,10 @@ own lane (``channel:<submission channel>``), the conversation it begins. Its job
 3. **`post_announcement`** posts the announcement with its Cancel button and saves its id with the
    job's mark (a restart takes the button down by it).
 4. **`first_prompt`** reads the first session the resubmission expects and plans the
-   **`post_prompt`** that asks for it.
+   **`post_prompt`** that asks for it. Both are due only while the round is still being
+   resubmitted.
+5. **`close`**, where either of those was discarded, ends the resubmission as failed
+   [RES-REV-069, RES-REV-070]. It cannot be discarded, and the press's reply is read from it.
 
 **The pastes that follow** are `results.resubmission.turn`s on the same lane
 (`submission_turn_change`), each held as a draft. The last hands **`results.resubmission.swap`**
@@ -30,9 +33,9 @@ cancelled sessions posted and the channel closed instead. **Cancel** asks the re
 cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on the resubmission
 they were asked for, never on a later one of the round (`resubmission_failure`).
 
-**The swap's Discard fails the resubmission** [RES-REV-069]: its change's last job asks the review
-back as failed (`resubmission_failure`). Wherever the swap replaced nothing, that job also asks the
-last paste's ⏳ taken off.
+**The swap's Discard fails the resubmission** [RES-REV-069], as the start's request for the first
+session does: the change's last job asks the review back as failed (`resubmission_failure`).
+Wherever the swap replaced nothing, its last job also asks the last paste's ⏳ taken off.
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
@@ -185,6 +188,7 @@ def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
     steps.append(PlannedStep(FIRST_PROMPT, {
         "channel_id": channel_id, "round_id": int(payload["round_id"]),
     }))
+    steps.append(PlannedStep(resubmission_failure.CLOSE))
     return tuple(steps)
 
 
@@ -226,6 +230,11 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
     The payload is ``round_id``, ``division_id``, ``round_number``, ``division_name``,
     ``channel_id`` (the submission channel), ``started_by``, ``prompt_message_id`` and
     ``approval_message_id`` (each None where none stands) and what the press discards, ``discarded`` penalties and ``discarded_pardons``.
+
+    **A Discard of ``first_prompt`` or ``post_prompt`` fails the resubmission** [RES-REV-069]:
+    ``close``, the last job, asks for the review again as failed, naming who pressed
+    [RES-REV-070] (`resubmission_failure.close_step`). The press's reply says that it failed, or,
+    where the resubmission had ended before those jobs ran, that it had already ended.
     """
 
     async def mark(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -289,7 +298,19 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
         record=record_announcement,
     )
 
-    def outcome(_ctx: OutcomeContext) -> str:
+    def outcome(ctx: OutcomeContext) -> str:
+        closed = next(
+            (view.result or {} for view in ctx.steps if view.name == resubmission_failure.CLOSE),
+            {},
+        )
+        which = f"round {ctx.payload['round_number']} ({ctx.payload['division_name']})"
+        if closed.get("failed"):
+            return (
+                f"❌ The resubmission of {which} failed: its first session could not be asked "
+                "for. The earlier results stand, and the penalty review is being opened again."
+            )
+        if closed.get("ended"):
+            return f"ℹ️ The resubmission of {which} had already ended. The earlier results stand."
         return "🔄 Resubmission started. Please re-enter the session results in the submission channel."
 
     return ChangeType(
@@ -304,8 +325,16 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
             DELETE_PROMPT: dataclasses.replace(deletion, name=DELETE_PROMPT),
             DELETE_APPROVAL: dataclasses.replace(deletion, name=DELETE_APPROVAL),
             POST_ANNOUNCEMENT: announcement,
-            FIRST_PROMPT: Step(FIRST_PROMPT, StepKind.SAVE, first_prompt, describe=describe_first_prompt),
-            POST_PROMPT: post_prompt_step(),
+            FIRST_PROMPT: Step(
+                FIRST_PROMPT, StepKind.SAVE, first_prompt, describe=describe_first_prompt,
+                still_due=resubmission_failure.still_resubmitting,
+            ),
+            POST_PROMPT: dataclasses.replace(
+                post_prompt_step(), still_due=resubmission_failure.still_resubmitting
+            ),
+            resubmission_failure.CLOSE: resubmission_failure.close_step(
+                (FIRST_PROMPT, POST_PROMPT), starting=True
+            ),
         },
         check=_check,
         key=lambda payload: f"{KIND}:{payload['round_id']}",

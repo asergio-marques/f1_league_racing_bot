@@ -4,7 +4,8 @@ request left on the queue belongs to.
 **A resubmission fails** where a league admin discards the job that replaces the round's results,
 or one that asks for a session [RES-REV-069]. The change that carried the job ends with
 `close_step`, which asks for the review again as failed (`failed_return`,
-`review_open_change`), in its own save.
+`review_open_change`), in its own save. A request for a session is itself due only while the round
+is still being resubmitted (`still_resubmitting`).
 
 A request can wait behind a stopped job while its resubmission ends and another starts on the same
 round. The round's submission row names the change that started the resubmission in hand
@@ -24,6 +25,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.core.services.seasons import season_service
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.services.queue import typed_turns
 from leaguebot.framework.services.queue.change_types import (
@@ -37,6 +39,7 @@ from leaguebot.results.services.submission.submission_steps import REVIEW_OPEN_K
 
 __all__ = [
     "CLEAR_MARK_KIND", "CLOSE", "clear_mark_change", "close_step", "failed_return", "in_hand",
+    "still_resubmitting",
 ]
 
 #: The last job of a change of a resubmission that can fail.
@@ -52,12 +55,41 @@ def in_hand(payload: dict[str, Any], resubmitting: int | None, change: int | Non
     return bool(resubmitting) and (asked is None or asked == change)
 
 
+async def still_resubmitting(ctx: StepContext) -> bool:
+    """The `still_due` of a job of a resubmission that asks something of the league manager, a
+    session or a points configuration, read by the job's ``channel_id``: it is due only while
+    the round is still being resubmitted.
+
+    One that Cancel or a restart ended while the job waited would otherwise ask for a session
+    nobody can enter, or stand with live buttons after the opening that closes a resubmission's
+    pickers had read its rows.
+
+    A picker's post already under way when that opening reads the rows is not caught: it lands
+    after the read, and its record is dropped as this is asked again at the save, so the picker
+    stands untracked with live buttons. A press on it is refused by the choice's check, which
+    refuses a resubmission's picker that is not recorded, so it cannot enter its paste into a
+    later resubmission (`submission_turn_change._picker_recorded`). Pinned, for the waiting
+    post, by `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`
+    and `test_a_request_for_a_session_is_not_posted_once_cancel_has_ended_the_resubmission`."""
+    async with get_connection(ctx.db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT resubmitting FROM round_submission_channels WHERE channel_id = ?",
+                (int(ctx.step_payload["channel_id"]),),
+            )
+        ).fetchone()
+    return row is not None and bool(row["resubmitting"])
+
+
 async def failed_return(
     db: aiosqlite.Connection, round_id: int, resubmission_change: int | None,
+    *, pressed_by: str | None = None,
 ) -> FollowOn:
     """The request for round *round_id*'s penalty review back, its resubmission
     (*resubmission_change*) failed: nothing is published, the announcement's Cancel button comes
-    down, and the request is due only while that resubmission is still in hand."""
+    down, and the request is due only while that resubmission is still in hand. *pressed_by* is
+    who pressed Resubmit, as the log names them, given where the failure is that press's own
+    [RES-REV-070]."""
     facts = await season_service.round_facts_on(db, round_id)
     row = await (
         await db.execute(
@@ -67,6 +99,10 @@ async def failed_return(
     ).fetchone()
     if facts is None or row is None:
         raise LookupError(f"round {round_id} has no resubmission to end")
+    press = {} if pressed_by is None else {
+        "started_by_named": pressed_by,
+        "round_label": f"round {facts.round_number} ({facts.division_name})",
+    }
     return FollowOn(
         REVIEW_OPEN_KIND,
         {
@@ -78,15 +114,17 @@ async def failed_return(
             "cancel_message_id": row["resubmit_prompt_message_id"],
             "while_resubmitting": True,
             "resubmission_change": resubmission_change,
+            **press,
         },
         f"the penalty review of round {facts.round_number}, its resubmission having failed",
     )
 
 
-def close_step(ending_jobs: tuple[str, ...]) -> Step:
+def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
     """The `close` job of a change of a resubmission, its last, so that it runs whatever a league
     admin discarded before it. *ending_jobs* are the jobs of the change whose Discard ends the
-    resubmission.
+    resubmission. *starting* is set for the start's: its resubmission is the change itself, and a
+    failure of it is the press's own, naming who pressed.
 
     Where one of them was discarded and the resubmission is still in hand, it asks for the review
     back as failed, and its result says ``failed``; where the resubmission is no longer in hand,
@@ -107,15 +145,19 @@ def close_step(ending_jobs: tuple[str, ...]) -> Step:
                 (round_id,),
             )
         ).fetchone()
-        if row is None or not in_hand(
-            ctx.payload, row["resubmitting"], row["resubmission_change"]
-        ):
+        payload = ctx.payload
+        if starting:
+            payload = {**payload, "resubmission_change": ctx.change_id}
+        if row is None or not in_hand(payload, row["resubmitting"], row["resubmission_change"]):
             return StepResult(result={"ended": True})
         if not any("discarded" in (view.result or {}) for view in watched):
             return StepResult()
         return StepResult(
             result={"failed": True},
-            follow_ons=(await failed_return(db, round_id, row["resubmission_change"]),),
+            follow_ons=(await failed_return(
+                db, round_id, row["resubmission_change"],
+                pressed_by=ctx.named if starting else None,
+            ),),
         )
 
     async def describe(_ctx: StepContext) -> str:

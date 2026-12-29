@@ -1058,7 +1058,6 @@ async def test_a_discarded_swap_brings_the_review_back_as_failed(tmp_path, monke
     assert len(_logged(league, "penalties discarded: 1")) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a discarded first request ends no resubmission")
 @pytest.mark.parametrize("job", ["first_prompt", "post_prompt"])
 async def test_a_resubmission_whose_first_session_cannot_be_asked_for_ends_as_failed(
     tmp_path, monkeypatch, job,
