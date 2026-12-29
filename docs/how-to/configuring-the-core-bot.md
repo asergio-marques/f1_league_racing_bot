@@ -741,7 +741,8 @@ Things to know before you run it:
   withdrawn, then run the command.
 - **The new account must be in the server,** and it cannot be another driver's past account.
   The command is refused also where the account leaves while the change waits its turn.
-  Nothing is changed by a refusal.
+  Nothing is changed by a refusal. Where the account leaves later still, as the change is being
+  made, the change stands and the reply says that they have left the server.
 - **If the new account has signed up already, the two merge.** This is the usual case: the
   driver signed up again on the new account before you noticed. Deal with that signup first —
   reject it if the driver is still seated on the old account — then run the command. The two
@@ -750,8 +751,8 @@ Things to know before you run it:
   took part in the same division of the same season, since one person cannot stand twice in
   one season's standings.
 - **It answers at once** ("Making @TheirNewAccount the current account of the driver on …")
-  and updates that reply once it has run. A refusal is judged again as the change saves, so a
-  signup begun meanwhile still refuses it, and nothing is changed. If the save fails it stops the
+  and updates that reply once it has run. Every refusal is judged again as the change starts, so
+  a signup begun meanwhile still refuses it, and nothing is changed. If the save fails it stops the
   queue; if a league admin discards it, no account was changed, and the reply says so and to run
   the command again.
 - **The roles follow the account.** The signed-up, division and team roles move to the new
