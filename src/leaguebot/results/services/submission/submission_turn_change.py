@@ -771,8 +771,8 @@ def turn_steps(
         drafted = await submissions.resubmission_drafts_on(db, round_id)
         announcement = await (
             await db.execute(
-                "SELECT resubmit_prompt_message_id FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT resubmit_prompt_message_id, resubmission_change "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
@@ -790,6 +790,9 @@ def turn_steps(
             "division_name": payload["division_name"],
             "cancel_message_id": (
                 None if announcement is None else announcement["resubmit_prompt_message_id"]
+            ),
+            "resubmission_change": (
+                None if announcement is None else announcement["resubmission_change"]
             ),
             "all_cancelled": everything_cancelled,
         }

@@ -107,7 +107,8 @@ out; `open` holds them back while another round is being amended), ``returning``
 ``"failed"`` for a resubmission's return, ``"restart"`` for one a restart cut short),
 ``while_resubmitting`` (set on those first requests: the check finds the request no longer due, or
 refuses it, where the round is no longer resubmitting, as its swap may have replaced the results
-while it waited), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
+while it waited, or is being resubmitted under another change than the ``resubmission_change`` the
+request names, a later resubmission it must leave alone), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
 message a restart left on the row, deleted once the new prompt stands, after the old prompt, and the
 row cleared). ``old_prompt_ids`` and ``old_approval_ids`` name every part of a prompt or approval
 question posted in several messages (#722), in the order posted, the one carrying the buttons last;
@@ -192,6 +193,7 @@ from leaguebot.framework.services.queue import typed_turns
 from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
+from leaguebot.results.services.submission import resubmission_failure
 from leaguebot.results.services.submission.result_submission_service import (
     CANCELLED_LINE,
     FAILED_LINE,
@@ -363,6 +365,7 @@ class _RoundAndChannel(TypedDict):
     channel_id: int | None
     closed: int | None
     resubmitting: int | None
+    resubmission_change: int | None
     results_posted: int | None
 
 
@@ -373,7 +376,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
             return None
         channel = await (
             await db.execute(
-                "SELECT channel_id, closed, resubmitting, results_posted "
+                "SELECT channel_id, closed, resubmitting, resubmission_change, results_posted "
                 "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
@@ -384,6 +387,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
         "channel_id": None if channel is None else channel["channel_id"],
         "closed": None if channel is None else channel["closed"],
         "resubmitting": None if channel is None else channel["resubmitting"],
+        "resubmission_change": None if channel is None else channel["resubmission_change"],
         "results_posted": None if channel is None else channel["results_posted"],
     }
 
@@ -839,7 +843,9 @@ def review_open_change(
                       f"penalty review cannot be opened.")
         if row["channel_id"] is None or row["closed"]:
             return no("The round's submission channel is closed.")
-        if ctx.payload.get("while_resubmitting") and not row["resubmitting"]:
+        if ctx.payload.get("while_resubmitting") and not resubmission_failure.in_hand(
+            ctx.payload, row["resubmitting"], row["resubmission_change"]
+        ):
             # The resubmission this would end has ended already: its swap replaced the results
             # (or another return ended it) while this waited. Ending it again would say the earlier
             # results stand over the replaced ones. A request a Discard asks again does not carry

@@ -27,7 +27,8 @@ audit, in that same save, who started the resubmission and each session's full r
 after [RES-LOG-012, RES-LOG-015], and asks the review again, naming the announcement so that its
 Cancel button comes down with the prompt's posting; with every session cancelled it asks the round's
 cancelled sessions posted and the channel closed instead. **Cancel** asks the review back as
-cancelled (`ask_resubmission_cancel`).
+cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on the resubmission
+they were asked for, never on a later one of the round (`resubmission_failure`).
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
@@ -66,6 +67,7 @@ from leaguebot.framework.services.queue.change_types import (
     tell_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
+from leaguebot.results.services.submission import resubmission_failure
 from leaguebot.results.services.submission import result_submission_service as submissions
 from leaguebot.results.services.submission.results_record import round_record_on
 from leaguebot.results.models.points_config import SessionType
@@ -317,6 +319,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     The payload is ``round_id``, ``channel_id``, ``division_id``, ``season_id``, ``round_number``,
     ``division_name``, ``cancel_message_id`` (the announcement, None where unrecorded),
+    ``resubmission_change`` (the resubmission it belongs to, `resubmission_failure`),
     ``all_cancelled`` and the last paste's ``mark``. Its one job, ``swap``, is one save: the
     round's results replaced by the drafts (`replace_round_results_on`, which clears the
     resubmission's flag), the drafts deleted, and the next request asked in the same save. *now* is
@@ -336,11 +339,14 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         async with get_connection(ctx.db_path) as db:
             row = await (
                 await db.execute(
-                    "SELECT resubmitting FROM round_submission_channels WHERE round_id = ?",
+                    "SELECT resubmitting, resubmission_change FROM round_submission_channels "
+                    "WHERE round_id = ?",
                     (int(ctx.payload["round_id"]),),
                 )
             ).fetchone()
-        if row is None or not row["resubmitting"]:
+        if row is None or not resubmission_failure.in_hand(
+            ctx.payload, row["resubmitting"], row["resubmission_change"]
+        ):
             return Verdict.not_due("the resubmission has ended")
         return Verdict.go()
 
@@ -499,8 +505,8 @@ async def ask_resubmission_cancel(
     async with get_connection(ref.db_path) as db:
         row = await (
             await db.execute(
-                "SELECT resubmit_prompt_message_id FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT resubmit_prompt_message_id, resubmission_change "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (ref.round_id,),
             )
         ).fetchone()
@@ -517,6 +523,7 @@ async def ask_resubmission_cancel(
             "returning": "cancelled",
             "cancel_message_id": announcement,
             "while_resubmitting": True,
+            "resubmission_change": None if row is None else row["resubmission_change"],
         },
         interaction=interaction,
         what=f"cancelling round {ref.round_number}'s resubmission",
