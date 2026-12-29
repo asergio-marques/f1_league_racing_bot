@@ -60,6 +60,7 @@ from tests.support.season_league import (
     TEST_DRIVER,
     DIVISIONS,
     approval_changes,
+    division_role_above_the_bot,
     leads_armed,
     post_review,
     press_approve,
@@ -258,6 +259,11 @@ _REFUSALS = {
         _delete_division_role, {},
         "**Pro**'s role is no longer on the server — `/division amend`.",
     ),
+    "a division's role moved above the bot's": (
+        division_role_above_the_bot, {},
+        f"**Pro**'s role: <@&{PRO_ROLE}> sits at or above my own highest role, so Discord will "
+        "not let me grant it. Move my role above it in the server's role list, then try again.",
+    ),
     "the rasteriser gone": (
         _lose_rasteriser, {"images": True},
         "- Inkscape is not installed on this host.",
@@ -270,12 +276,12 @@ _REFUSALS = {
 
 
 def _changes(cases: Any) -> list[Any]:
-    """The names of *cases*, each a case of a parametrised test, that of a division's role marked
+    """The names of *cases*, each a case of a parametrised test, those of a division's role marked
     as failing until the approval judges it again."""
     return [
         pytest.param(change, marks=pytest.mark.xfail(
             strict=True, reason="#1111: a queued approval does not judge the divisions' roles",
-        )) if change == "a division's role deleted" else change
+        )) if change.startswith("a division's role") else change
         for change in sorted(cases)
     ]
 
@@ -2056,6 +2062,10 @@ _WHILE_STOPPED = {
     "a round edited": (None, _edit_round, _REFUSALS["a round edited"][2]),
     "a division's role deleted": (
         None, _delete_division_role, _REFUSALS["a division's role deleted"][2],
+    ),
+    "a division's role moved above the bot's": (
+        None, division_role_above_the_bot,
+        _REFUSALS["a division's role moved above the bot's"][2],
     ),
     "a window passed": (_window_opening_soon, _pass_the_window, _REFUSALS["a date passed"][2]),
     "a signup channel deleted": (

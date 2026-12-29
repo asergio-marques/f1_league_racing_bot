@@ -1648,6 +1648,14 @@ async def approved_unplaced(league: SeasonLeague, user_id: int = UNASSIGNED) -> 
     league.roles_held.setdefault(user_id, set()).add(DRIVER_ROLE)
 
 
+async def division_role_above_the_bot(league: SeasonLeague) -> None:
+    """Pro's role moved above the bot's highest in the server's role list, so that the bot can no
+    longer grant it; the stored role is untouched, so the season's fingerprint does not see it."""
+    role = league._role(PRO_ROLE)
+    role.mention = f"<@&{PRO_ROLE}>"
+    role.guild.me.top_role.__gt__ = lambda _self, _other: False
+
+
 async def driver_role_set(league: SeasonLeague) -> None:
     """The league's driver role (820) stored, on the server and one the bot can grant, the signup
     module left as it stands."""
