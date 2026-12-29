@@ -808,6 +808,8 @@ async def test_a_server_not_yet_set_up_is_refused(tmp_path, column, change_type)
     assert _lines(bot) == []
 
 
+_DIVISION_S_ROLE = "#1111: the league's roles are not kept apart from a division's"
+
 #: What may already have role 3002 that neither the base nor the driver role may be: the
 #: statements that give it, and how a refusal names it.
 _HOLDERS = [
@@ -829,6 +831,14 @@ _HOLDERS = [
          "VALUES ('Reserve', 3002, '2026-10-01T00:00:00+00:00')",),
         'the role of "Reserve"', id="reserve-team",
     ),
+    pytest.param(
+        ("INSERT INTO seasons (start_date, status, season_number, stage) "
+         "VALUES ('2026-01-01', 'SETUP', 4, 'PLACEMENTS')",
+         "INSERT INTO divisions (season_id, name, mention_role_id) "
+         "VALUES ((SELECT id FROM seasons), 'Pro', 3002)"),
+        "the role of division **Pro**", id="division",
+        marks=pytest.mark.xfail(strict=True, reason=_DIVISION_S_ROLE),
+    ),
 ]
 
 
@@ -838,11 +848,13 @@ _HOLDERS = [
 async def test_a_role_that_governs_the_bot_or_a_team_s_is_refused(
     tmp_path, column, change_type, holds, held, when
 ):
-    """[COR-ROL-028], [COR-ROL-030], [COR-ROL-031]: the bot grants the driver role itself, so the
-    league admin role set as it would make a league admin of each driver approved (#1109). Role
-    3002 is the league admin role, the manager role, both, a team's role or the Reserve team's,
-    before the manager gives it to the command (*ask*), or once they are acknowledged and before
-    the queue runs the change (*start*). They are refused, told what the role is; the league keeps
+    """[COR-ROL-028], [COR-ROL-030], [COR-ROL-031], [COR-ROL-032]: the bot grants the driver role
+    itself, so the league admin role set as it would make a league admin of each driver approved
+    (#1109). Role 3002 is the league admin role, the manager role, both, a team's role, the Reserve
+    team's or that of Pro, a division of Season 4, in Placements (#1111), before the manager gives
+    it to the command (*ask*), or once they are acknowledged and before the queue runs the change
+    (*start*). The league's 3001 is no longer on the server, so a season whose configuration is
+    fixed does not refuse its replacement. They are refused, told what the role is; the league keeps
     3001, no audit entry is written, no channel's permissions are touched, and the log channel
     takes the refusal as its one line."""
     from tests.support.change_queue import change_rows, run_queue
@@ -855,7 +867,7 @@ async def test_a_role_that_governs_the_bot_or_a_team_s_is_refused(
 
     db_path = await _make_db(tmp_path)
     role = _role()
-    guild = _server(role)
+    guild = _server(role, old_role_gone=True)
     bot = await _league(db_path, guild)
     asked = _asked(bot, column, guild)
     if when == "ask":

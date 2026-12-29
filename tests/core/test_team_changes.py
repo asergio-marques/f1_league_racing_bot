@@ -21,6 +21,7 @@ import dataclasses
 import pytest
 
 from tests.core.test_driver_move import _ADMIN, _as_logged
+from tests.support.division_roles import make_grantable
 
 DELTA_ROLE, FOXTROT_ROLE = 813, 814
 #: The Reserve team's role where a test gives it one, and the role a test moves it to.
@@ -53,8 +54,22 @@ def _league_has(*columns: str, role_id: int = DELTA_ROLE):
     return write
 
 
+def _division_has(role_id: int = DELTA_ROLE):
+    """What makes *role_id* the role of Pro, a division of season 3, written directly."""
+
+    async def write(league):
+        await league.write("UPDATE divisions SET mention_role_id = ? WHERE name = 'Pro'", role_id)
+
+    return write
+
+
+#: How a refusal names a role that is Pro's.
+_PRO_S_ROLE = "the role of division **Pro**"
+_NOT_KEPT_APART = "#1111: a team is not refused a division's role"
+
 #: The league's own roles, which no team's may be: the settings holding the role, and how a
-#: refusal names them. One role may be both of the first two.
+#: refusal names them. One role may be both of the first two. Pro's role, which no setting holds
+#: (None), is refused in the same words.
 _LEAGUE_ROLES = [
     pytest.param(("league_admin_role_id",), "the league admin role", id="league-admin"),
     pytest.param(("manager_role_id",), "the manager role", id="manager"),
@@ -64,6 +79,8 @@ _LEAGUE_ROLES = [
     ),
     pytest.param(("base_role_id",), "the base role", id="base"),
     pytest.param(("driver_role_id",), "the driver role", id="driver"),
+    pytest.param(None, _PRO_S_ROLE, id="division",
+                 marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART)),
 ]
 
 
@@ -94,13 +111,9 @@ async def _the_server_list(league):
 
 def _grantable(league, role_id: int, name: str):
     """Role *role_id*, named *name*, on the server and one the bot can grant."""
-    role = league._role(role_id)
+    role = make_grantable(league._role(role_id))
     role.name = name
     role.mention = f"<@&{role_id}>"
-    role.managed = False
-    role.is_default.return_value = False
-    role.guild.me.guild_permissions.manage_roles = True
-    role.guild.me.top_role.__gt__ = lambda _self, _other: True
     return role
 
 
@@ -449,13 +462,19 @@ async def _delta_added_meanwhile(league):
             _league_has("league_admin_role_id"), _is_the("the league admin role", DELTA_ROLE),
             _STANDING, id="the-role-made-the-league-admin-role",
         ),
+        pytest.param(
+            _division_has(), _is_the(_PRO_S_ROLE, DELTA_ROLE), _STANDING,
+            id="the-role-made-a-division-s",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
+        ),
     ],
 )
 async def test_a_team_add_is_judged_again_as_it_starts(tmp_path, meanwhile, reply, standing):
     """The season is in Configuration. Admin submits the "Add a team" form for Delta, role 813,
     and is acknowledged; before the queue runs it, the season's configuration is confirmed,
     Golf is given 813, another team takes the shorthand Delta, 813 is deleted from the
-    server, or 813 is made the league admin role (#1109). The queue runs. The add is
+    server, or 813 is made the league admin role (#1109) or the role of Pro, a division of the
+    season (#1111). The queue runs. The add is
     refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
     them. The server's list stands as the meanwhile left it, no audit entry is written, the log
     channel holds the refusal, naming the form, alone, and the queue is not stopped."""
@@ -1250,6 +1269,12 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
             id="the-role-made-the-league-admin-role",
         ),
         pytest.param(
+            {"role_id": DELTA_ROLE}, _division_has(),
+            f"{_is_the(_PRO_S_ROLE, DELTA_ROLE)} Nothing was written.", _STANDING,
+            id="the-role-made-a-division-s",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
+        ),
+        pytest.param(
             {"shorthand": "GLF"}, _glf_added_meanwhile,
             '⛔ A default team named "GLF" already exists.',
             {**_STANDING, "GLF": ("GLF Racing", None)}, id="the-shorthand-taken",
@@ -1278,7 +1303,8 @@ async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, mean
     full name to "Golf Racing" or "Links", its shorthand to GLF, or its role to Delta's, 813, and is
     acknowledged; before the queue runs it, the season's configuration is confirmed, Golf is taken
     off the list by other means, Echo is given 813, an integration takes over 813, 813 is deleted
-    from the server or made the league admin role (#1109), another team takes the shorthand GLF or
+    from the server or made the league admin role (#1109) or the role of Pro, a division of the
+    season (#1111), another team takes the shorthand GLF or
     the full name "Golf Racing", another team, Links, takes as its shorthand the full name "Links"
     Golf was to take (#744), or every division is done (the season Pending completion). The queue
     runs. The change is refused as it starts, in the words it would meet at the ask, its
@@ -1852,6 +1878,11 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
             _is_the("the league admin role", RESERVES_ROLE), _RESERVE_STANDING,
             id="the-role-made-the-league-admin-role",
         ),
+        pytest.param(
+            _division_has(RESERVES_ROLE), _is_the(_PRO_S_ROLE, RESERVES_ROLE), _RESERVE_STANDING,
+            id="the-role-made-a-division-s",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
+        ),
     ],
 )
 async def test_a_team_reserve_role_is_judged_again_as_it_starts(tmp_path, meanwhile, reply,
@@ -1859,7 +1890,8 @@ async def test_a_team_reserve_role_is_judged_again_as_it_starts(tmp_path, meanwh
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin submits the
     Reserve team's `/team modify` form with 816 and is acknowledged; before the queue runs it, every
     division is done (the season Pending completion), Echo is given 816, an integration takes over
-    816, or 816 is deleted from the server or made the league admin role (#1109). The queue runs.
+    816, or 816 is deleted from the server or made the league admin role (#1109) or the role of
+    Pro, a division of the season (#1111). The queue runs.
     The change is refused as it starts, in the words it would meet at the ask, the season's naming
     `/team modify`, its acknowledgement updated to them. The server's list stands as the meanwhile
     left it, the Reserve team keeping 815, no audit entry is written, no role is given or taken, the
@@ -1926,12 +1958,14 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
 @pytest.mark.parametrize("columns, held", _LEAGUE_ROLES)
 @pytest.mark.parametrize("command", ["add", "modify", "reserve"])
 async def test_a_team_is_refused_a_role_the_league_has_as_its_own(tmp_path, command, columns, held):
-    """[COR-ROL-030], [COR-TEA-025]: the bot grants a team's role to each driver it places, so one
-    that is the league admin or manager role would give them that power (#1109). The season is in
-    Configuration, the Reserve team is mapped to 815, and a grantable role is the league admin
-    role, the manager role, both, the base role or the driver role. Admin submits it in the "Add a
+    """[COR-ROL-030], [COR-ROL-032], [COR-TEA-025]: the bot grants a team's role to each driver it
+    places, so one that is the league admin or manager role would give them that power (#1109), and
+    one that is a division's would be given to, and taken from, drivers by both (#1111). The season
+    is in Configuration, the Reserve team is mapped to 815, and a grantable role is the league admin
+    role, the manager role, both, the base role, the driver role or the role of Pro, a division of
+    the season. Admin submits it in the "Add a
     team" form for Delta, in the "Modify a team" form of Golf, or in the Reserve team's. They are
-    refused at once, told which of the league's roles it is, and the log channel takes the refusal
+    refused at once, told what the role is already, and the log channel takes the refusal
     as its one line. Nothing is asked of the queue, the server's list stands and no audit entry is
     written."""
     from tests.support.change_queue import change_rows
@@ -1939,7 +1973,10 @@ async def test_a_team_is_refused_a_role_the_league_has_as_its_own(tmp_path, comm
 
     league = await _reserve_team_league(tmp_path)
     role_id = RESERVES_ROLE if command == "reserve" else DELTA_ROLE
-    await _league_has(*columns, role_id=role_id)(league)
+    if columns is None:
+        await _division_has(role_id)(league)
+    else:
+        await _league_has(*columns, role_id=role_id)(league)
     reply = _is_the(held, role_id)
     if command == "add":
         asked, form = await _ask_add(league), _ADD_FORM
@@ -1954,6 +1991,31 @@ async def test_a_team_is_refused_a_role_the_league_has_as_its_own(tmp_path, comm
     assert await change_rows(league.db_path) == []
     assert await _server_list(league) == _RESERVE_STANDING
     assert await _team_audits(league) == []
+
+
+@pytest.mark.parametrize("command", ["add", "modify", "reserve"])
+async def test_a_team_may_have_the_role_a_division_of_an_ended_season_had(tmp_path, command):
+    """[COR-ROL-032]: a division's role is kept apart while its season is live, and is free once it
+    has ended (#1111). Season 3 is completed, no season is live, the Reserve team is mapped to 815,
+    and the role of the season's Pro division is a grantable role, 813 or 816. Admin submits that role in
+    the "Add a team" form for Delta, in the "Modify a team" form of Golf, or in the Reserve team's.
+    They are not refused: the queue runs the change, and the team is mapped to the role."""
+    from tests.support.change_queue import run_queue
+
+    league = await _reserve_team_league(tmp_path)
+    role_id = RESERVES_ROLE if command == "reserve" else DELTA_ROLE
+    await _division_has(role_id)(league)
+    await _no_live_season(league)
+    if command == "add":
+        await _ask_add(league)
+    elif command == "modify":
+        await _ask_modify(league, role_id=role_id)
+    else:
+        await _ask_reserve_role(league, role_id)
+    await run_queue(league.bot)
+
+    team = {"add": "Delta", "modify": "Golf", "reserve": "Reserve"}[command]
+    assert (await _mappings(league))[team] == role_id
 
 
 @pytest.mark.parametrize("command", ["add", "modify", "reserve"])
