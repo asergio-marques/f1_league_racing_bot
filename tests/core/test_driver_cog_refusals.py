@@ -412,13 +412,19 @@ async def test_a_command_that_settles_a_driver_refuses_what_names_none(
     assert await change_rows(league.db_path) == []
 
 
-async def test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver_has_left(tmp_path):
+@pytest.mark.parametrize("fault", ["a-server-error", "a-dropped-connection", "a-timeout"])
+async def test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver_has_left(
+    tmp_path, fault
+):
     """Only Discord's answer that it knows no such member says that a driver has left. The season is
     ongoing; Liam sits at Echo in Pro, and his current account is 9999, 101 being a past one.
-    Discord fails (a server error) whenever it is asked for 9999. The league admin runs `/driver
-    move` picking 101, into Golf in Am. The move is not refused as one of a driver who has left: it
-    is asked of the queue for account 9999, Liam named as his signup names him."""
+    Discord fails (a server error, a dropped connection or a timeout) whenever it is asked for 9999.
+    The league admin runs `/driver move` picking 101, into Golf in Am. The move is not refused as
+    one of a driver who has left: it is asked of the queue for account 9999, Liam named as his
+    signup names him."""
     import json
+
+    import aiohttp
 
     from tests.core.test_driver_move import _ask_move, _ongoing
     from tests.support.change_queue import change_rows, http_error
@@ -429,7 +435,11 @@ async def test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver
     await league.write(
         "UPDATE driver_profiles SET discord_user_id = '9999' WHERE id = ?", profile_id(LIAM)
     )
-    league.fetch_fails[9999] = http_error(status=500)
+    league.fetch_fails[9999] = {
+        "a-server-error": http_error(status=500),
+        "a-dropped-connection": aiohttp.ServerDisconnectedError(),
+        "a-timeout": TimeoutError(),
+    }[fault]
 
     await _ask_move(league, LIAM)
 

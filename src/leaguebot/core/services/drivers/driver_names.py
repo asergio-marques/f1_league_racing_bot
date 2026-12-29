@@ -18,6 +18,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import aiohttp
 import discord
 
 from leaguebot.framework.db.database import get_connection
@@ -184,7 +185,9 @@ async def read_driver_names(
     The display name of their Discord account on the server at the moment of generation,
     falling through the names the league recorded for them (in their signup to the season of
     *division_id*, where one is named) and ending at the user id. A graphic carries no mention,
-    so this is what stands in its place.
+    so this is what stands in its place. Where Discord does not answer, the recorded names stand in
+    too: a dropped connection or a timeout, which discord.py hands on as aiohttp raises it, no less
+    than an error of its own.
     """
     records = await read_driver_records(
         db_path,
@@ -198,7 +201,7 @@ async def read_driver_names(
         if member is None and guild is not None:
             try:
                 member = await guild.fetch_member(user_id)
-            except (discord.NotFound, discord.HTTPException):
+            except (discord.HTTPException, aiohttp.ClientError, OSError):  # a timeout is an OSError
                 member = None
         record = records.get(str(user_id))
         names[user_id] = resolve_driver_name(
