@@ -20,12 +20,15 @@ season reaches pending completion ahead of is dropped, the log channel saying wh
 from __future__ import annotations
 
 import json
+from contextlib import ExitStack
 from typing import Any
 
 import discord
 import pytest
 
 from leaguebot.core.models.season import SeasonStage, status_of_stage
+from leaguebot.image.models.image_module import RenderNotice
+from tests.results.test_rounds_sync_change import _results_drawn
 from tests.support.change_queue import (
     change_rows,
     discard_job,
@@ -34,6 +37,11 @@ from tests.support.change_queue import (
     run_queue,
     step_rows,
     stopped_job,
+)
+from tests.support.drawn_notices import (
+    linked_section,
+    logged_notices,
+    standings_drawn_with_a_notice,
 )
 from tests.support.review_league import (
     AMEND_CHANNEL,
@@ -57,7 +65,7 @@ from tests.support.review_league import (
 )
 from tests.support.session_posts import record_session_post, session_post
 from tests.support.settings_league import interaction as member_asks
-from tests.support.settings_league import last_said
+from tests.support.settings_league import last_said, said
 from tests.support.switches import answer_switch
 from tests.support.undecorate import undecorate
 
@@ -288,6 +296,41 @@ async def test_a_standings_move_carries_each_round_s_standings_to_the_new_channe
                if "| Success" in line and "/results channel standings" not in line]
     assert any(str(STANDINGS_CHANNEL) in line and str(NEW_STANDINGS) in line
                for line in carried), lines
+
+
+@pytest.mark.parametrize("which", ["results", "standings"])
+async def test_the_move_s_reply_gains_the_notices_of_the_tables_carried(
+    tmp_path, monkeypatch, which,
+):
+    """Images are on, and round 3's Feature Race picture, or its two standings pictures, are drawn
+    with a font substituted. Admin moves Pro's results channel to 703, or its standings channel to
+    704, and the queue runs: the setting is saved and the posts already up are carried. The reply
+    says at first what it says today, that the channel was updated and the posts are being moved,
+    and once they are up gains, after a blank line, the "Image notices" section naming each
+    picture carried, linked to the log message holding its notice and with it beneath
+    ([IMG-PST-025, RES-CHN-028])."""
+    league = await _league(tmp_path)
+    if which == "results":
+        stack, render = _results_drawn(league, tmp_path)
+        render.return_value.notices = [RenderNotice(
+            image_type="results_race_template", notice_kind="FONT_SUBSTITUTED",
+            field_id="driver_name_1", detail="a substitute font was drawn",
+        )]
+    else:
+        stack = ExitStack()
+        standings_drawn_with_a_notice(league, monkeypatch, tmp_path)
+
+    with stack:
+        interaction = await _move(league, which)
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert [row["state"] for row in await _carries(league)] == ["DONE"]
+    notices = logged_notices(league.bot.log_channel)
+    assert len(notices) == {"results": 1, "standings": 2}[which], notices
+    _on_the_queue, words, *noted = said(interaction)
+    assert words.startswith(_updated(which)), words
+    assert noted == [f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
 
 
 @pytest.mark.parametrize("which", sorted(MOVES))

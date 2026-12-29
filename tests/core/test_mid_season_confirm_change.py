@@ -36,6 +36,8 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
 )
+from tests.support.drawn_notices import GROUPED_NOTICE, ZARA_FALLBACKS, logged_block
+from tests.support.lineup_drawing import LineupDrawingStub, draw_lineups_with
 from tests.support.season_league import (
     ADMIN_ID,
     AM,
@@ -857,7 +859,18 @@ async def test_the_confirmation_s_review_channel_line_notifies_only_the_member_i
 async def test_a_confirmation_whose_reply_can_no_longer_be_updated_tells_the_review_s_channel(
     tmp_path, monkeypatch, cut_off,
 ):
+    """Lineups are drawn as pictures, Pro's with two notices and Am's with one. The league admin
+    confirms season 3's mid-season placements, and the reply can no longer be updated once the
+    confirmation is done: the bot restarted, or the queue stood stopped at Pro's lineup for
+    fifteen minutes. The review's channel is told once that the placements are confirmed, and
+    nothing in it lists an image notice: the log channel alone holds each lineup's
+    ([COR-CNF-053, IMG-PST-021])."""
     league = await _league(tmp_path, monkeypatch)
+    png = tmp_path / "lineup.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    notices = {PRO: ZARA_FALLBACKS, AM: GROUPED_NOTICE}
+    draw_lineups_with(league.bot, monkeypatch, LineupDrawingStub(
+        picture=png, by_division={each: {"notices": told} for each, told in notices.items()}))
     await _pressed(league)
     if cut_off == "a restart":
         await league.restart()
@@ -872,6 +885,11 @@ async def test_a_confirmation_whose_reply_can_no_longer_be_updated_tells_the_rev
 
     assert _told(league, CHANNEL_CONFIRMED) == 1
     assert "tell_review_channel" in [job["name"] for job in await _jobs(league)]
+    for division, told in notices.items():
+        block = logged_block(f"lineup — {DIVISIONS[division][0]}", told)
+        assert any(block in line for line in _log_lines(league)), _log_lines(league)
+        assert not any(_told(league, line) for line in told)
+    assert not _told(league, "Image notices")
 
 
 async def test_a_confirmation_whose_reply_is_updated_tells_the_channel_nothing(

@@ -79,7 +79,6 @@ from leaguebot.attendance.services.hooks.cancellation_notice import NOTIFY_CHECK
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.log_lines import (
-    drawn_notices_section,
     framed_picture_lines,
     unposted_picture_lines,
 )
@@ -108,7 +107,8 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
-    drawn_notices_in,
+    tell_image_notices,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
@@ -666,13 +666,13 @@ def check_in_call_change(
 
     def outcome(ctx: OutcomeContext) -> str:
         """What a member who posted the call by hand is told: it was posted, or why it was not,
-        and where its picture drew with notices, the section listing them (`drawn_notices_section`)
-        after a blank line. The bot's own request tells nobody."""
+        and where its picture drew with notices, the section listing them (`with_image_notices`)
+        after a blank line. The bot's own request has no outcome to tell; where
+        `/test-mode advance` asked it, the command's reply gains the picture's notices
+        (`tell_image_notices`)."""
         if ctx.actor_id is None:
             return ""
-        told = _told(ctx)
-        section = drawn_notices_section(drawn_notices_in(ctx.steps))
-        return f"{told}\n\n{section}" if section else told
+        return with_image_notices(ctx, _told(ctx))
 
     def _told(ctx: OutcomeContext) -> str:
         name, number = ctx.payload.get("division_name", "?"), ctx.payload.get("round_number", "?")
@@ -717,6 +717,7 @@ def check_in_call_change(
         doing=_doing,
         outcome=outcome,
         finished_lines=notice_not_given_lines,
+        tell_origin=tell_image_notices,
     )
 
 

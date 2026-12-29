@@ -370,7 +370,10 @@ last.
 
 It also contributes the `swap_check_in_picture` jobs to core's change
 `core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
-(`check_in_restyled`).
+(`check_in_restyled`). A swap's result names its picture and the line holding its notices, so that
+the setting's reply lists them with a link to it; where the picture cannot be drawn again, the
+line saying that the old one stands goes ahead of them, and the link is still to the line holding
+the notices.
 
 **A round called off keeps the call's timer, and it carries the notice.** Attendance marks
 `rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
@@ -484,7 +487,9 @@ are ordered by what each may fail at:
 The change's reply ends, after the sanctions applied and not applied, with the notices of the
 pictures its jobs drew (`drawn_notices_in`), each with the link to the log message holding it. The
 change of a penalty that recalculates the season, which posts the same sheets, and a hand-posted
-check-in call end their replies with the section as well; the bot's own call tells nobody.
+check-in call end their replies with the section as well. The bot's own call has no reply of its
+own to tell, and one `/test-mode advance` asked adds its picture's notices to the command's reply
+(`tell_image_notices`).
 
 The cards, lineups and sheets are jobs of the change and not work done after it, so a stop between
 the sanctions and their cards is finished by the queue when the bot is back. A second sync plans no

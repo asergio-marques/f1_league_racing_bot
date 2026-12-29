@@ -47,7 +47,6 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     AuditRecord,
     ChangeOrigin,
-    DrawnNotices,
     FollowOn,
     GuildUnavailable,
     PlannedStep,
@@ -80,7 +79,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.seasons.season_fingerprint_service import SeasonFingerprint, take_fingerprint
@@ -93,7 +92,7 @@ from leaguebot.core.services.seasons.season_service import (
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
 from leaguebot.core.services.seasons.season_lifecycle_service import kept_line, steps_of_the_modules
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import drawn_notices_section, refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -758,10 +757,7 @@ def season_approval_change(
             f"(ID: {applied.get('season_id', ctx.payload['season_id'])})"
         )
         text += approval_checks.not_done_section(_left(ctx, steps, told=False))
-        section = drawn_notices_section(_drawn_notices(ctx))
-        if section:
-            text += "\n\n" + section
-        return text
+        return with_image_notices(ctx, text)
 
     def doing(payload: dict[str, Any]) -> str:
         return f"Approving season {payload['season_number']}"
@@ -918,14 +914,3 @@ def _left(ctx: OutcomeContext, steps: Mapping[str, Step], *, told: bool = True) 
     if ungranted_at is not None:
         lines[ungranted_at] = ungranted_line(ungranted, driver_role=driver_role)
     return lines
-
-
-def _drawn_notices(ctx: OutcomeContext) -> tuple[DrawnNotices, ...]:
-    """The notices of the pictures the approval drew, for the reply's one "Image notices" section:
-    every calendar, lineup, opening standings and opening attendance sheet any job of it drew
-    (`drawn_notices_in`), labelled and linked as the posting job's own log line is. A picture
-    fallen back to text is not reported here — that is the posting's own log line — and the
-    notices themselves are a line of the posting's job, in the log channel, so this reply carries
-    them without the approval logging them again
-    [IMG-PST-021, IMG-PST-025, IMG-PST-026]."""
-    return drawn_notices_in(ctx.steps)

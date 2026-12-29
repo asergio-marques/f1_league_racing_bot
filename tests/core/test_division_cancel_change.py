@@ -31,11 +31,19 @@ from tests.support.change_queue import (
     acknowledgement,
     change_rows,
     discard_job,
+    followup_edits,
     http_error,
     retry_job,
     run_queue,
     step_rows,
     stopped_job,
+)
+from tests.support.drawn_notices import (
+    TRACK_NOTICE,
+    drawn_with_a_notice,
+    forecast_picture,
+    linked_section,
+    logged_notices,
 )
 from tests.support.season_league import (
     offered_a_panel,
@@ -1295,6 +1303,44 @@ async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_agai
     assert not {rid for which, ids in league.armed if which == "cleanups" for rid in ids} & {
         R3, R4}
     assert run_at_once(round_jobs) == [(R4, "results")]
+
+
+async def test_a_refused_cancellation_s_reply_gains_the_notices_of_the_forecast_its_re_arming_posts(
+    tmp_path, monkeypatch,
+):
+    """Weather on, Phase 1 five days before a round, and each forecast is drawn with a notice, the
+    track's name set smaller. Pro's round 3 awaits its results, its submission open with nothing
+    accepted; round 4 is five days and five minutes out. `/division cancel Pro` passes its check
+    and removes the rounds' timed work. Ten minutes go by, in which round 4's Phase 1 falls due
+    and round 3's submission accepts a session, so the save refuses the cancellation and the bot
+    arms the rounds again, posting round 4's forecast at once. The reply says that Pro was not
+    cancelled for round 3 and that rounds 3 and 4 are being armed again; once the forecast is
+    posted it gains, after a blank line, one "Image notices" section with the forecast's notice,
+    linked to the log message holding it, the words above it unchanged
+    ([IMG-PST-025, IMG-PST-040])."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=(5, 2, 2))
+    drawn_with_a_notice(league, monkeypatch)
+    await _awaiting_results(league, R3)
+    await open_submission(league, R3)
+    await league.write(
+        "UPDATE rounds SET track_name = 'Silverstone Circuit', scheduled_at = ? WHERE id = ?",
+        (league.clock.now + timedelta(days=5, minutes=5)).astimezone(timezone.utc).isoformat(),
+        R4,
+    )
+    interaction = await _asked(league)
+    await _run_through(league, "unarm")
+    league.clock.advance(minutes=10)
+    await accept_session(league, R3)
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) is None
+    assert await _division(league) == "ACTIVE"
+    drawn = logged_notices(league.bot.log_channel)
+    assert drawn == {forecast_picture(4, 1): TRACK_NOTICE}
+    section = linked_section(league.bot.log_channel, drawn)
+    words, *noted = followup_edits(interaction)
+    assert _accepted(3) in words and words.endswith(REARMING_ROUNDS), words
+    assert noted == [f"{words}\n\n{section}"]
 
 
 async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_the_clean_ups_of_a_round_that_ended_cancelled_as_not_held(

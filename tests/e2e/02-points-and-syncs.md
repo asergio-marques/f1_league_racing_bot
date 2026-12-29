@@ -649,7 +649,7 @@ Both post the division's latest standings again, so they come once a round has b
     `/results channel standings name:Division 1 channel:#d1-standings-new`
 
     **Expect:**
-    - **Reply:** `✅ Standings channel for **Division 1** updated to <#<d1-standings-new id>>. The standings already up are being moved across.`
+    - **Reply:** `✅ Standings channel for **Division 1** updated to <#<d1-standings-new id>>. The standings already up are being moved across.` Then, once the pictures are up, where one drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts:** drivers and teams again in `#d1-standings-new`, as step 34 left them, then that
       step's pair deleted from `#d1-standings`.
     - **Log:** the setting's line, then the move's:

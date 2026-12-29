@@ -90,7 +90,7 @@ from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import ChangeOrigin, PlannedStep, StepKind, StepResult
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads, check_in_moments
 from leaguebot.core.models.round import Round, RoundStatus
-from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.framework.services.queue.change_queue import ChangeQueue, LentReply
 from leaguebot.framework.services.queue.change_types import Step, StepContext, StepView
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.core.services.rounds.round_steps import judge_kept, named_now
@@ -582,7 +582,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
         kind: str, *, step: str, what: Callable[[dict[str, Any]], str], emoji: str, name: str,
         job: str, taken_down: str | None,
     ) -> AdvanceStep:
-        async def run(entry: PhaseEntry) -> AdvanceOutcome:
+        async def run(entry: PhaseEntry, lent: LentReply) -> AdvanceOutcome:
             division, number = entry["division_name"], entry["round_number"]
             payload: dict[str, Any] = {
                 "round_id": entry["round_id"], "division_name": division,
@@ -609,7 +609,7 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 )
             try:
                 change = await queue.ask(
-                    kind, payload, what=what(payload), origin=ChangeOrigin.BOT,
+                    kind, payload, what=what(payload), origin=ChangeOrigin.BOT, lent=lent,
                 )
             except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
                 raise AdvanceStepFailed(step) from exc

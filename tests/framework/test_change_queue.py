@@ -32,6 +32,7 @@ from tests.support.change_queue import (
     attach_queue,
     change_rows,
     discard_job,
+    followup_edits,
     forget_refused_empty_replies,
     http_error,
     league_double,
@@ -855,6 +856,53 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     assert _lost_reply_errors(caplog) == []
 
 
+@pytest.mark.parametrize("note", [
+    pytest.param("ℹ️ The other thing is done.", id="a note with room"),
+    pytest.param("ℹ️ " + "a" * 1980, id="a note with no room"),
+])
+async def test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone(env, caplog, note):
+    """A member presses in channel 707 for a change that asks for another, stops at its next job,
+    and once retried takes channel 707 down, as an appeals approval that frees a waiting round
+    does. The reply told of the stop while the channel stood. The other change is then done with a
+    note for that reply: the reply, gone with its channel, is not edited, no follow-up is sent to
+    the press and no error is logged for it."""
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    api = _api()
+    holder: dict[str, Any] = {"fail": RuntimeError("boom")}
+
+    async def _ask_for_more(db, _ctx):
+        return api.StepResult(follow_ons=(api.FollowOn("other", {}, "Doing more"),))
+
+    _queue(
+        env,
+        _taking_down(_type(steps=[
+            api.Step("a", api.StepKind.SAVE, _ask_for_more), _fails_while(holder, "post"),
+            _act("take_down", []),
+        ])),
+        dataclasses.replace(_type("other", steps=[_act("o", [])]), tell_origin=lambda _ctx: note),
+        channel_tell_change(),
+    )
+    interaction = member_interaction(env.bot)
+    interaction.channel_id = TAKEN_DOWN
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+    assert (await stopped_job(env.db_path))["name"] == "post"
+    assert "is stopped at job #" in updated_reply(interaction)
+    edits = interaction.edit_original_response.await_count
+    reply_lost(interaction)
+
+    with caplog.at_level(logging.INFO):
+        holder["fail"] = None
+        await retry_job(env.bot)
+
+    assert set(await _states(env)) == {"DONE"}
+    assert env.bot.interaction_channel.sent == [TOLD]
+    assert interaction.edit_original_response.await_count == edits
+    assert interaction.followup.send.await_count == 0
+    assert _lost_reply_errors(caplog) == []
+
+
 @pytest.mark.parametrize("refused", ["a line delivered", "the stop notice"])
 async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
     env, caplog, refused,
@@ -1269,6 +1317,176 @@ async def test_a_follow_on_s_note_that_cannot_be_worded_leaves_the_reply_unnoted
     assert ran == ["o"]
     assert updated_reply(interaction) == "✅ Done."
     assert any(str(r.exc_info[1]) == "the note broke" for r in _host_errors(caplog))
+
+
+#: The note a dummy change has for the reply that asked for it.
+NOTE = "ℹ️ The other thing is done."
+#: What a command tells the member of the change it asked for.
+ASKED = "✅ It is on the queue."
+
+
+def _sent_apart(interaction: Any) -> list[str]:
+    """Every follow-up the member was sent, in order; each must be for them alone."""
+    calls = interaction.followup.send.await_args_list
+    assert all(call.kwargs.get("ephemeral") is True for call in calls)
+    return [str(call.args[0] if call.args else call.kwargs["content"]) for call in calls]
+
+
+@pytest.mark.parametrize(("reply", "note_length"), [
+    pytest.param("✅ " + "a" * 1900, 200, id="a reply with no room for the note"),
+    pytest.param("✅ " + "a" * 1900 + "\n" + "b" * 1900, 200, id="a reply of two messages"),
+    pytest.param("✅ " + "a" * 1900, 3000, id="a note longer than a message"),
+])
+async def test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own(env, reply, note_length):
+    """A member's change is done and its reply is long; it asked for two more changes, and each
+    has a note for that reply (`ChangeType.tell_origin`) that does not fit the message with it.
+    The queue runs them. The reply is left as it was, and each note comes in a private message of
+    its own, in more than one where it is itself too long: everything the member is sent is there
+    once, nothing repeated, and every follow-up is for them alone ([IMG-PST-040])."""
+    api = _api()
+
+    async def _ask_for_more(db, _ctx):
+        return api.StepResult(follow_ons=tuple(
+            api.FollowOn("other", {"x": x}, f"Doing {x}") for x in ("1", "2")))
+
+    def _note(ctx) -> str:
+        line = ctx.payload["x"] * 99
+        return "\n" + "\n".join([line] * (note_length // 100))
+
+    _queue(
+        env,
+        _type(steps=[api.Step("a", api.StepKind.SAVE, _ask_for_more)], outcome=reply),
+        dataclasses.replace(_type("other", steps=[_act("o", [])]), tell_origin=_note),
+    )
+    interaction = member_interaction(env.bot)
+
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+
+    first, *rest = reply.split("\n")
+    assert [str(call.kwargs["content"]).strip()
+            for call in interaction.edit_original_response.await_args_list] == [first]
+    lines = [line for part in _sent_apart(interaction) for line in part.strip().split("\n")]
+    assert lines == [*rest, *["1" * 99] * (note_length // 100), *["2" * 99] * (note_length // 100)]
+
+
+@pytest.mark.parametrize("late", [
+    pytest.param(False, id="while the reply can be updated"),
+    pytest.param(True, id="fourteen minutes on"),
+])
+async def test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks(env, late):
+    """A member's change asks for a second, which asks for a third, and the third has a note for
+    the member's reply; the second has none. The queue runs all three. The member's reply gains
+    the third's note, as it would the second's. Where the third is done fourteen minutes after the
+    member was acknowledged, the reply is past updating and keeps its own words."""
+    api = _api()
+
+    def _asking(kind: str) -> Any:
+        async def _run(db, _ctx):
+            return api.StepResult(follow_ons=(api.FollowOn(kind, {}, f"Doing the {kind}"),))
+
+        return api.Step("a", api.StepKind.SAVE, _run)
+
+    async def _last(_ctx):
+        if late:
+            env.clock.advance(minutes=14)
+        return api.StepResult()
+
+    _queue(
+        env,
+        _type(steps=[_asking("second")]),
+        dataclasses.replace(_type("second", steps=[_asking("third")]),
+                            tell_origin=lambda _ctx: None),
+        dataclasses.replace(_type("third", steps=[api.Step("a", api.StepKind.ACT, _last)]),
+                            tell_origin=lambda _ctx: NOTE),
+    )
+    interaction = member_interaction(env.bot)
+
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+
+    assert await _states(env) == ["DONE", "DONE", "DONE"]
+    assert interaction.edit_original_response.await_args.kwargs["content"] == (
+        "✅ Done." if late else f"✅ Done.\n{NOTE}")
+    assert _sent_apart(interaction) == []
+
+
+async def _lent(env) -> tuple[Any, Any]:
+    """A command deferred its answer and lends its reply to the queue (`ChangeQueue.lend_reply`):
+    the member's interaction and the reply lent."""
+    interaction = member_interaction(env.bot)
+    await interaction.response.defer(ephemeral=True)
+    return interaction, env.bot.change_queue.lend_reply(interaction)
+
+
+async def _ask_lent(env, reply: Any) -> int | None:
+    """A change of the bot's asked with *reply* lent to it: its id, None where it was not asked."""
+    return await env.bot.change_queue.ask(
+        "dummy", {}, what=WHAT, origin=_api().ChangeOrigin.BOT, actor=member(), lent=reply)
+
+
+@pytest.mark.parametrize(("when", "sent", "edits"), [
+    pytest.param("after", [ASKED], [f"{ASKED}\n{NOTE}"], id="after the reply is sent"),
+    pytest.param("before", [f"{ASKED}\n{NOTE}"], [], id="before the reply is sent"),
+    pytest.param("during", [ASKED], [f"{ASKED}\n{NOTE}"], id="while the reply is being sent"),
+    pytest.param("late", [ASKED], [], id="fourteen minutes on"),
+])
+async def test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done(env, when, sent, edits):
+    """A command defers its answer, asks the queue for a change of the bot's, lending it the reply
+    it is about to send, and then sends that reply, as `/test-mode advance` does. The change, once
+    done, has a note for the reply. The reply gains it once: by an edit where the change is done
+    after the reply was sent, or while Discord was still taking it, and in the reply's own words
+    where it was done before. Fourteen minutes after the command deferred, ten of them spent
+    before the change was even asked, the reply is past updating and nothing is added
+    ([COR-QUE-008])."""
+    queue = _queue(env, dataclasses.replace(
+        _type(steps=[_act("a", [])]), tell_origin=lambda _ctx: NOTE))
+    interaction, reply = await _lent(env)
+    if when == "late":
+        env.clock.advance(minutes=10)
+
+    assert await _ask_lent(env, reply) is not None
+    if when == "before":
+        await run_queue(env.bot)
+    if when == "during":
+        taking = interaction.followup.send.side_effect
+
+        async def _done_meanwhile(*args, **kwargs):
+            await run_queue(env.bot)
+            return await maybe_await(taking(*args, **kwargs))
+
+        interaction.followup.send.side_effect = _done_meanwhile
+    await queue.send_lent(reply, ASKED)
+    if when == "late":
+        env.clock.advance(minutes=4)
+    await run_queue(env.bot)
+
+    assert await _states(env) == ["DONE"]
+    assert _sent_apart(interaction) == sent
+    assert followup_edits(interaction) == edits
+    interaction.edit_original_response.assert_not_awaited()
+
+
+async def test_a_change_not_asked_leaves_its_lent_reply_alone(env):
+    """A command lends the queue its reply as it asks for a change of the bot's, whose check finds
+    it no longer due: nothing is asked. The command then sends its reply, and the queue runs: the
+    member reads the reply as the command worded it, sent once and never edited."""
+    api = _api()
+
+    async def _not_due(_ctx):
+        return api.Verdict.not_due("the season has ended")
+
+    queue = _queue(env, dataclasses.replace(
+        _type(steps=[_act("a", [])], check=_not_due), tell_origin=lambda _ctx: NOTE))
+    interaction, reply = await _lent(env)
+
+    assert await _ask_lent(env, reply) is None
+    await queue.send_lent(reply, ASKED)
+    await run_queue(env.bot)
+
+    assert await change_rows(env.db_path) == []
+    assert _sent_apart(interaction) == [ASKED]
+    assert followup_edits(interaction) == []
 
 
 # ---------------------------------------------------------------------------
@@ -4401,3 +4619,51 @@ async def test_resuming_leaves_the_start_up_hold_in_place(env):
         pass
     asked = await asyncio.wait_for(asking, 5)
     assert [row["id"] for row in await change_rows(env.db_path)] == [asked]
+
+
+@pytest.mark.parametrize(("outcome", "final", "apart"), [
+    pytest.param("✅ Done.", f"✅ Done.\n{NOTE}", [], id="a reply with room for the note"),
+    pytest.param("✅ " + "a" * 1975, "✅ " + "a" * 1975, [NOTE], id="a reply with no room"),
+])
+async def test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again(
+    env, outcome, final, apart,
+):
+    """A member's change on a channel's lane asks for a second change and is then stopped at its
+    next job; the second, on the league's lane, is done while it is stopped and has a note for the
+    member's reply. The stopped job is retried and goes through. The reply's final update holds
+    the outcome and the note, once; where the two no longer fit one message, the note comes in a
+    private message of its own, once ([IMG-PST-040])."""
+    api = _api()
+    held = {"fail": api.StepFailedOnDiscord("Missing Access")}
+
+    async def _ask_for_more(db, _ctx):
+        return api.StepResult(follow_ons=(api.FollowOn("other", {}, "Doing more"),))
+
+    async def _post(_ctx):
+        if held["fail"] is not None:
+            raise held["fail"]
+        return api.StepResult()
+
+    _queue(
+        env,
+        dataclasses.replace(
+            _type(steps=[api.Step("a", api.StepKind.SAVE, _ask_for_more),
+                         api.Step("post", api.StepKind.ACT, _post)], outcome=outcome),
+            lane=lambda _payload: "channel:7"),
+        dataclasses.replace(_type("other", steps=[_act("o", [])]),
+                            tell_origin=lambda _ctx: NOTE),
+    )
+    interaction = member_interaction(env.bot)
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+    assert await _states(env) == ["RUNNING", "DONE"]
+
+    held["fail"] = None
+    await retry_job(env.bot)
+
+    assert await _states(env) == ["DONE", "DONE"]
+    edits = [call.kwargs["content"] for call in interaction.edit_original_response.await_args_list]
+    stopped = edits[0]
+    assert "is stopped at job #" in stopped
+    assert edits == [stopped, f"{stopped}\n{NOTE}", final]
+    assert _sent_apart(interaction) == apart

@@ -322,7 +322,8 @@ core's own, rather than carrying them as steps of the setting, whose steps after
 fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
 the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
 again.", as the core specification asks [COR-CAL-013]; a redraw
-of check-in pictures alone adds nothing. Only a value that changes is planned.
+of check-in pictures alone adds no such line. The notices of the pictures drawn again are added to
+the setting's reply once they are up [IMG-PST-040]. Only a value that changes is planned.
 
 The nationality switch (`image.setting.nationality`, a `Setting` built like the per-tier colours') is
 refused while `configuration_fixed` (core's, `season_lifecycle_service`) names a season, the lock the

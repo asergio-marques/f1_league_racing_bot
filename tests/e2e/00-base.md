@@ -940,9 +940,19 @@ picture **reports** what it fell back on, as image notices:
   A division logo's fallback is blank by design and raises no notice.
 - **A command that draws** (a review, the approval, the completion, a results approval or
   amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
-  mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
-  picture under its name with a *see them in the log* link and its notices beneath, as
-  steps 31 and 33 say.
+  mid-season attendance penalty change, a driver assigned, moved, released or sacked mid-season,
+  `/driver assign-bulk`, the mid-season confirmation of the placements, `/round rearm` of one
+  round) ends its reply with `⚠️ **Image notices**`, each picture under its name with a *see them in
+  the log* link and its notices beneath, as steps 31 and 33 say.
+- **A command whose pictures are drawn once it has replied** (`/test-mode advance`, `/round rearm`
+  of a division, `/season rearm`, a cancellation refused at its save, `/results standings keep`, a
+  results or standings channel moved, the pictures' time zone, clock or date format changed, the
+  calendar output switched on, and the points-configuration button pressed for a round's last
+  session) replies as its step quotes, and that reply is then edited to gain the same section once
+  the pictures are up. Each change of the queue adds a section under a heading of its own: one a
+  division for `/results standings keep`, one a round for a re-arming. A section the reply has no
+  room left for comes as a further message only you see. A picture up more than fourteen minutes
+  after the command, or after a restart, has its notices in `#bot-log` alone.
 - **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
   name and a link to the same block in `#bot-log`.
 

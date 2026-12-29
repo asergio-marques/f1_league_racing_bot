@@ -19,6 +19,7 @@ the check-in graphic stood in for by a double of the image drawing's `attach_che
 """
 from __future__ import annotations
 
+import dataclasses
 from collections import Counter
 from datetime import timedelta, timezone
 from typing import Any
@@ -39,6 +40,7 @@ from tests.support.change_queue import (
     run_queue,
     stopped_job,
 )
+from tests.support.drawn_notices import linked_section, logged_notices
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -48,7 +50,7 @@ from tests.support.season_league import (
     ongoing_league,
     round_id,
 )
-from tests.support.settings_league import last_said
+from tests.support.settings_league import last_said, said
 from tests.support.switches import answer_switch
 from tests.support.teams import reserve_team_has_a_role
 
@@ -777,6 +779,48 @@ async def test_a_stopped_redraw_is_drawn_again_by_a_retry_which_tells_the_new_pi
     assert "check-in call of round 3 in Season 3 **Pro**" in told, told
 
 
+def _reply_gained_the_notices(league: SeasonLeague, asked: Any) -> None:
+    """The reply to the time zone's change says at first what it says today, and then the same
+    with, after a blank line, the "Image notices" section naming round 3's call of Pro alone,
+    linked to the log message holding its notice and with it beneath."""
+    notices = logged_notices(league.bot.log_channel)
+    assert list(notices) == ["check-in call of round 3 in Season 3 **Pro**"], notices
+    _on_the_queue, words, *noted = said(asked)
+    assert words.startswith("✅ Time zone set to `Europe/Lisbon`."), words
+    assert noted == [f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
+
+
+@pytest.mark.parametrize("redraw", ["drawn again", "could not be drawn"])
+async def test_a_restyle_s_reply_gains_the_notices_of_the_check_in_pictures_drawn_again(
+    tmp_path, monkeypatch, redraw,
+):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture is drawn again with one notice and swapped in; or it meets that notice and
+    then a fault in its template, so that it cannot be drawn and the old picture stands. Once the
+    queue has run, the reply keeps its words and gains, after a blank line, the "Image notices"
+    section naming the call, linked to the log message that holds the notice, not to the one
+    saying that the old picture stands, and with the notice beneath
+    ([IMG-PST-025, IMG-PST-028, ATT-CAL-072])."""
+    from leaguebot.image.models.image_module import Problem
+
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    _drawn_by_the_image_module(league, tmp_path, drawing, "notice")
+    render = league.bot.image_render_service.render
+    if redraw == "could not be drawn":
+        render.return_value = dataclasses.replace(render.return_value, png_paths=[], problem=Problem(
+            kind="TEMPLATE_INVALID", detail="the template declares no `round_number` field",
+            template_key="rsvp_template",
+        ))
+
+    asked = await _restyle(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert call.edit.await_count == (1 if redraw == "drawn again" else 0)
+    assert ("The old picture stands" in await _logged(league)) == (redraw == "could not be drawn")
+    _reply_gained_the_notices(league, asked)
+
+
 @pytest.mark.parametrize("then", [
     "discarded", "its call is gone", "its call goes as it is edited", "its season is over",
     "its picture is gone",
@@ -787,13 +831,15 @@ async def test_a_discarded_restyled_call_s_notices_are_told(tmp_path, monkeypatc
     at the swap. A league admin discards it, or Retry finds the call deleted, deleted just as it
     is edited, its season completed, or carrying no picture any more. The queue goes on, and the
     notice is in the log channel once, in a block opening with the bot and the change and naming
-    the call."""
+    the call. The reply to the setting gains, after a blank line, the "Image notices" section
+    naming the call, linked to that log message and with the notice beneath
+    ([IMG-PST-025, IMG-PST-028])."""
     from tests.attendance.test_check_in_call_graphic_fault import NOTICE_DETAIL
 
     league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
     _drawn_by_the_image_module(league, tmp_path, drawing, "notice")
     call.edit.side_effect = http_error(discord.Forbidden, status=403, text="Missing Permissions")
-    await _restyle(league)
+    asked = await _restyle(league)
     await run_queue(league.bot)
     job = await stopped_job(league.db_path, "league")
     assert job is not None and job["name"] == "swap_check_in_picture", job
@@ -815,6 +861,7 @@ async def test_a_discarded_restyled_call_s_notices_are_told(tmp_path, monkeypatc
     assert len(told) == 1 and told[0].count(NOTICE_DETAIL) == 1, told
     assert " | Image render notices — " in told[0], told
     assert "check-in call of round 3 in Season 3 **Pro**" in told[0], told
+    _reply_gained_the_notices(league, asked)
 
 
 @pytest.mark.parametrize("calendar", ["calendar output off", "no calendar posted"])

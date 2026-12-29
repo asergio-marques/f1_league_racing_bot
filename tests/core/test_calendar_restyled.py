@@ -34,6 +34,7 @@ from tests.support.change_queue import (
     run_queue,
     stopped_job,
 )
+from tests.support.drawn_notices import GROUPED_NOTICE, ZARA_FALLBACKS, linked_section
 from tests.support.season_league import (
     AM,
     CALENDAR_MESSAGE,
@@ -394,3 +395,43 @@ async def test_switching_another_output_reposts_no_calendar(tmp_path, monkeypatc
     assert POSTED_AGAIN not in last_said(asked)
     assert stub.drawn == []
     assert _events(league, PRO_CALENDAR) == []
+
+
+# ---------------------------------------------------------------------------
+# The notices of the calendars posted again
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("setting", ["time zone changed", "calendar output switched on"])
+async def test_a_restyle_s_reply_gains_the_notices_of_the_calendars_posted_again(
+    tmp_path, monkeypatch, setting,
+):
+    """Pro's and Am's calendars both stand, and each picture is drawn with notices of its own.
+    Admin changes the time zone to Europe/Lisbon with the calendar output on, or switches that
+    output on. The reply says at first what it says today, that the calendars are being posted
+    again; once the queue has posted them it gains, after a blank line, one "Image notices"
+    section naming both calendars, each linked to the log message holding its notices and with
+    them beneath ([IMG-PST-025, IMG-PST-040])."""
+    switched_on = setting == "calendar output switched on"
+    league, stub = await _league(tmp_path, monkeypatch, calendar_on=not switched_on)
+    await league.write("UPDATE divisions SET calendar_message_ids = ? WHERE id = ?",
+                       json.dumps([AM_CALENDAR_MESSAGE]), AM)
+    league.channel(AM_CALENDAR).seed(AM_CALENDAR_MESSAGE, "Am's calendar")
+    notices = {"Pro": GROUPED_NOTICE, "Am": ZARA_FALLBACKS}
+
+    async def _drawn(division: Any, *args: Any, **kwargs: Any) -> Any:
+        stub.notices = notices[division.name]
+        return await stub.draw_calendar(division, *args, **kwargs)
+
+    monkeypatch.setattr(league.bot.image_drawing, "draw_calendar", _drawn)
+
+    asked = await (_toggle(league) if switched_on else _restyle(league))
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    section = linked_section(league.bot.log_channel, {
+        f"calendar — Season 3 {name}": told for name, told in notices.items()
+    })
+    words = f"{TOGGLED[True] if switched_on else TODAY['time-zone']}\n{POSTED_AGAIN_LINE}"
+    _on_the_queue, *told = said(asked)
+    assert told == [words, f"{words}\n\n{section}"]

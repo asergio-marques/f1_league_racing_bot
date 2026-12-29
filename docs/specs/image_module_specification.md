@@ -584,6 +584,7 @@
   - [IMG-PST-027] It shall list those of every picture it drew.
   - [IMG-PST-028] The notices of a picture that then had to be posted as text, or whose command was refused for it, shall be listed all the same.
   - [IMG-PST-039] "team lineup" is the exception [COR-LIN-020]: the notices of its pictures, those of a lineup it refused included, shall be recorded [IMG-PST-021] and not listed in its reply.
+  - [IMG-PST-040] Notices of a picture drawn once the reply has been given shall be added to that reply while it can be updated [COR-QUE-008], under a heading of their own for each change of the queue that drew them [COR-QUE-002]. Where they no longer fit it, they shall come in a further message to the same member alone.
 
 ### The name of the file
 - [IMG-PST-033] The file of a picture shall be named for what it shows, by these parts in this order, joined by underscores, one that is not known being left out:

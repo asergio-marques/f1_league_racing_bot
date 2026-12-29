@@ -183,6 +183,8 @@ class TestModeCog(commands.Cog):
 
         # Defer because phase execution posts to Discord channels (can take seconds)
         await interaction.response.defer(ephemeral=True)
+        # The reply is lent to the change the step asks, which adds its picture's notices to it.
+        lent = self.bot.change_queue.lend_reply(interaction)
 
         # One moment for the step offered and the steps passed over, so that a race time falling
         # between two readings cannot leave a step both offered and named, or neither.
@@ -193,6 +195,7 @@ class TestModeCog(commands.Cog):
             announce=functools.partial(self._announce_advance, interaction),
             pending_steps_read=self.bot.pending_steps_read,
             advance_steps=self.bot.advance_steps,
+            lent=lent,
         )
         entry = run.entry
 
@@ -239,7 +242,7 @@ class TestModeCog(commands.Cog):
         if outcome.status is AdvanceStatus.REFUSED:
             await refuse(interaction, outcome.reply, what=describe(interaction))
             return
-        await interaction.followup.send(outcome.reply, ephemeral=True)
+        await self.bot.change_queue.send_lent(lent, outcome.reply)
         if outcome.status is AdvanceStatus.ASKED:
             await self.bot.output_router.post_log(
                 f"{interaction_member(interaction)} | /test-mode advance | Success\n"

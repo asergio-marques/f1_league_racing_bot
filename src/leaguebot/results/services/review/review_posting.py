@@ -86,7 +86,7 @@ from leaguebot.core.services.modules.image_drawing import picture_remedy, with_h
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.services.queue.change_types import (
-    OutcomeContext, Step, StepContext, drawn_notices_in,
+    OutcomeContext, Step, StepContext,
 )
 from leaguebot.framework.utils.channels import as_text_channel, channel_gone
 from leaguebot.framework.utils.league_server import league_guild
@@ -95,7 +95,6 @@ from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.log_lines import (
-    drawn_notices_section,
     framed_picture_lines,
     unposted_picture_lines,
 )
@@ -756,16 +755,6 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
             f"Repair the cause, then run `{_RESULTS_SYNC}` and `{_STANDINGS_SYNC}`."
         )
     return lines
-
-
-def with_drawn_notices(ctx: OutcomeContext, reply: str) -> str:
-    """*reply* with the section its change ends in for the pictures its jobs drew with render
-    notices (`drawn_notices_in`), each under the label its log line gives it with the link to the
-    message holding it, after a blank line; *reply* as it stood where none was. The reply a
-    results change that posts pictures (an approval, an amendment's rebuild, a sync) ends with
-    ([IMG-PST-025]: a command's output carries the notices of what it drew)."""
-    section = drawn_notices_section(drawn_notices_in(ctx.steps))
-    return f"{reply}\n\n{section}" if section else reply
 
 
 def channel_taken_down(ctx: OutcomeContext) -> int | None:

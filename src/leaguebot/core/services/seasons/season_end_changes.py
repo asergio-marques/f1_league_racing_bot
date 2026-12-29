@@ -90,7 +90,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons.season_end_service import (
     DISCARD_BACKUP,
@@ -140,7 +140,6 @@ from leaguebot.core.services.test_mode.test_mode_service import (
 )
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.log_lines import (
-    drawn_notices_section,
     refusal_line,
     reply_reason,
 )
@@ -819,8 +818,7 @@ def season_complete_change(
         )
         # The final classifications and sheets drew their pictures with notices, which the posting
         # jobs hold in the log channel: the reply lists them beneath, each with its link.
-        section = drawn_notices_section(drawn_notices_in(ctx.steps))
-        return (text + "\n\n" + section if section else text) + reload_reply(ctx.steps)
+        return with_image_notices(ctx, text) + reload_reply(ctx.steps)
 
     # ── How each job is named, in the lines that say it stopped the queue ──────
 

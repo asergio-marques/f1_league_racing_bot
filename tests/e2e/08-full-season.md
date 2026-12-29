@@ -25,7 +25,10 @@ mention.
 ```
 
 A step writes **Log:** with its own lines beneath the first. The step itself — the post — follows
-a moment later, as the change queue reaches it.
+a moment later, as the change queue reaches it. Where that post is a picture drawn with notices (a
+forecast, a mystery round's notice or a check-in call), the reply is then edited: its words stay,
+and a blank line and the `⚠️ **Image notices**` section follow them, as in `00-base.md` step 33. A
+step below writes "any notices section" for it.
 
 **Pictures.** Every image output is on (`00-base.md` step 13), so every timed posting is a
 picture. With no league artwork in `resources/league/`, each draws the packaged fallbacks and
@@ -141,7 +144,7 @@ nothing is recalculated.
    **Do:** `/driver assign user:<@9000000000000000011> division:Division 2 team:BRV`
 
    **Expect:**
-   - **Reply:** ``✅ Assigned **`Kevin Keller`** to **Bravo Motorsport** in **Division 2**, confirmed at once.``
+   - **Reply:** ``✅ Assigned **`Kevin Keller`** to **Bravo Motorsport** in **Division 2**, confirmed at once.`` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
    - **Posts** (`#d2-lineup`): Division 2's lineup, as a picture, `Bravo Motorsport` with Kevin
      Keller and a blank seat, and the lineup the base posted there deleted. Nothing in
      `#d1-lineup`: he keeps his seat at `Foxtrot Motorsport` in Division 1.
@@ -187,7 +190,7 @@ Stefan Sommer for `CHL` in Division 2.
 4. **Do:** `/test-mode advance`
 
    **Expect:**
-   - **Reply:** ``⏩ **Phase 1** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+   - **Reply:** ``⏩ **Phase 1** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
    - **Posts** (`#d1-weather`), a moment later: one message, its text the role mention
      `<@&<Division 1 role id>>` and nothing else, with the Phase 1 forecast picture attached:
      headed `Initial chance of rain`, the track `Silverstone Circuit`, the rain probability as a
@@ -224,7 +227,7 @@ Stefan Sommer for `CHL` in Division 2.
 5. **Do:** `/test-mode advance`
 
    **Expect:**
-   - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+   - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` Then, once the picture is up, any notices section.
    - **Log:**
      ```
      <you> | /test-mode advance | Success
@@ -317,7 +320,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 7. **Do:** `/test-mode advance`
 
    **Expect:** as step 4, for Division 2:
-   - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+   - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
    - **Posts** (`#d2-weather`): the Phase 1 picture, its text `<@&<Division 2 role id>>`, the
      track `Autodromo Nazionale Monza` and the flag of Italy where `resources/league/flags/`
      holds it, else the packaged fallback flag, reported as an image notice. Nothing new in
@@ -331,7 +334,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
    **Then do:** `/test-mode advance`
 
    **Expect:** as step 5, for Division 2:
-   - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+   - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` Then, once the picture is up, any notices section.
    - **Log:** as step 5, with `division: Division 2`.
    - **Posts** (`#d2-rsvp`): `<@&<Division 2 role id>>`, the picture (`Italian Grand Prix` over
      `Autodromo Nazionale Monza`, check-in closing at 19:00 on `2035-03-01`), and the embed
@@ -385,7 +388,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 9. **Do:** `/test-mode advance`
 
    **Expect:**
-   - **Reply:** ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+   - **Reply:** ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
    - **Posts** (`#d1-weather`): the Phase 2 picture, its text `<@&<Division 1 role id>>`, headed
      `Initial session forecast`, with one row for each of the round's two sessions, `Qualifying`
      and `Race`, each `Sunny`, `Mixed` or `Rain`. **Then the Phase 1 message of step
@@ -491,7 +494,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 13. **Do:** `/test-mode advance`
 
     **Expect:**
-    - **Reply:** ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+    - **Reply:** ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
     - **Posts** (`#d1-weather`): the Phase 3 picture, its text `<@&<Division 1 role id>>`, headed
       `Final session forecast`, each session with its weather slot by slot — `Qualifying` up to
       two slots, `Race` up to three. Then the Phase 2 message of step 9 is deleted.
@@ -697,7 +700,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
     **Expect:**
     - The choice edited to `🔧 Config selected: **Standard**`.
-    - **Reply:** `✅ The Race of round 1 is saved, scored by **Standard**.`
+    - **Reply:** `✅ The Race of round 1 is saved, scored by **Standard**.` Then, once the provisional pictures are up, any notices section.
     - **Posts**, in this order:
       - submission channel: `✅ **Race** results saved.`, then
         `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
@@ -1013,7 +1016,8 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     the three scores; each still counts as having raced for his attendance, a row in any session
     being enough.
 
-    **Expect:** as step 18, for Division 2:
+    **Expect:** as step 18, for Division 2, the reply to the race's **Standard** gaining any notices
+    section:
     - `#d2-results`: the two pictures, `Provisional Results`.
     - `#d2-standings`: drivers — Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 26, Bastien Blanc
       21, Lucas Lambert 19, Diego Duarte 15, Hugo Hartley 13, Jonas Janssen 11, Noah Novak 9, Pablo
@@ -1400,7 +1404,7 @@ ahead of the two teams with an empty seat.
     then step 39's race again, for `Feature Race`, and press **Standard**.
 
     **Expect:**
-    - **Reply:** `✅ The Feature Race of round 2 is saved, scored by **Standard**.`
+    - **Reply:** `✅ The Feature Race of round 2 is saved, scored by **Standard**.` Then, once the provisional pictures are up, any notices section.
     - **Posts:**
       - submission channel: `✅ **Feature Race** results saved.`, then
         `⏳ Posting the provisional results and standings; the penalty review follows (job #<n>).`;
@@ -1799,7 +1803,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       turn — "received", not "saved" — each followed by the next prompt; each paste's
       `RESULT_SUBMISSION_ACCEPTED` line in the log.
       Each press answers you alone with `✅ The <session> of round 2 is held, scored by **Standard**.`,
-      "held" where a first submission says "saved".
+      "held" where a first submission says "saved". The fourth's reply gains any notices section once
+      the pictures below are up.
     - After the fourth "received" line, the submission channel says, as at the first submission,
       `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the job that replaces the round's results>).`
     - Once the fourth is in, the round's results are replaced: the four results pictures and the
@@ -1977,6 +1982,10 @@ on the change queue for each division of the season.
       ```
       and the same for Division 2, each followed, where a picture drew with notices, by the
       `⚠️ **Image notices**` section.
+    - **The reply again:** as each division's pictures go up, where one drew with notices, the reply
+      gains a blank line and a `⚠️ **Image notices**` section for that division, Division 1's and
+      then Division 2's, each under a heading of its own. Where the reply has no room left for one,
+      it comes as a further message only you see.
 
     **Then do**, the league having changed its mind: `/results standings keep rounds:Every round`
 
@@ -1987,6 +1996,7 @@ on the change queue for each division of the season.
       the pair before them deleted. The opening classification is not brought back.
     - **Log:** as above, with `standings kept: every round (was only the latest)` and
       `kept: every round`.
+    - **The reply again:** as above, a section for each division.
 
 ---
 
@@ -2010,7 +2020,7 @@ scores it.
 62. **Do:** `/test-mode advance`
 
     **Expect:**
-    - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
+    - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
     - **Posts** (`#d1-weather`): the mystery notice, a picture with **no text**: no role is
       mentioned, the conditions being unknown to everyone. As text, which is a failure here:
       ```
@@ -2031,7 +2041,7 @@ scores it.
     **Then do:** `/test-mode advance`
 
     **Expect:**
-    - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 3** (**Mystery**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 3** (**Mystery**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` Then, once the picture is up, any notices section.
     - **Log:** as step 5, with `round: 3`.
     - **Posts** (`#d1-rsvp`): as step 5, the embed titled
       `Season 1 Round 3 — Mystery`, `📍 Location` `Mystery`, `🏁 Event Type` `Mystery`.

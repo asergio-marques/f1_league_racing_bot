@@ -68,6 +68,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.utils.log_lines import drawn_notices_section
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -148,6 +149,30 @@ def drawn_notices_in(steps: Iterable[StepView]) -> tuple[DrawnNotices, ...]:
     `drawn_notices_of` has them: for the outcome of a change whose jobs draw pictures of several
     kinds (an approval's calendars, lineups, standings and sheets) to list in one section."""
     return tuple(picture for each in steps for picture in _drawn_by(each, each.name))
+
+
+def image_notices_section(ctx: "OutcomeContext") -> str:
+    """The "Image notices" section for every picture the change's jobs drew with notices
+    (`drawn_notices_in`), each under the label its log line gives it with the link to the message
+    holding it; "" where none was. The notices are a line of the drawing job's own in the log
+    channel, so a reply carries them without logging them again."""
+    return drawn_notices_section(drawn_notices_in(ctx.steps))
+
+
+def with_image_notices(ctx: "OutcomeContext", reply: str) -> str:
+    """*reply* with the change's image notices (`image_notices_section`) after a blank line;
+    *reply* as it stood where none was. What the reply of a command that drew a picture ends in
+    ([IMG-PST-025], [IMG-PST-027])."""
+    section = image_notices_section(ctx)
+    return f"{reply}\n\n{section}" if section else reply
+
+
+def tell_image_notices(ctx: "OutcomeContext") -> str | None:
+    """A `ChangeType.tell_origin` for a change that draws after the reply of the change that asked
+    for it: its image notices (`image_notices_section`) after a blank line, to be added to that
+    reply ([IMG-PST-040]); None, which adds nothing, where none was."""
+    section = image_notices_section(ctx)
+    return f"\n{section}" if section else None
 
 
 @dataclass(frozen=True)
@@ -334,11 +359,15 @@ class ChangeType:
     no member waits on (a bot's); or the line of a job whose own was discarded with it. They are
     written in the save that marks the change done.
 
-    *tell_origin* says from what became of a change asked for by another's step (a follow-on) a
-    note for the reply of the member who made that other change, where it is still held to update:
-    a prompt the league discarded, which the member's reply has no other way of hearing of. None,
-    or a note of None, tells nothing; the note is added beneath what the reply already says, or
-    stands in the log alone once the reply can no longer be updated.
+    *tell_origin* says from what became of a change a note for a member's reply that is not its
+    own: the reply of the member who made the change whose step asked for it (a follow-on), or one
+    a command lent it (`ChangeQueue.lend_reply`). It tells what that reply has no other way of
+    hearing of, such as a prompt the league discarded, or the image notices of what the change
+    drew (`tell_image_notices`). The note is added beneath what the reply already says, or sent
+    to the same member alone where the reply has no room for it; once the reply can no longer be
+    updated it stands in the log alone. Only a kind with the hook is lent a reply, or passes the
+    one it was lent on to its own follow-ons, so a kind that draws nothing declares it for that
+    alone (`results.resubmission.swap`). A note of None tells nothing.
 
     *reply_taken_down*, on a change one of whose jobs deletes a channel the member may have pressed
     in (an approval deletes the channel it was pressed in), says from what became of the change

@@ -1,14 +1,13 @@
-"""A division's lineup, asked of the change queue.
+"""A division's lineup, posted by the changes on the queue.
 
-A change made outside the queue that moves or sacks a driver (attendance's sanctions) asks the
-queue, as the bot's and repeatably, to post each lineup it touched (`lineup.post`): its reply says
-what it did, and the post follows. A change on the queue plans the post as a job of its own
-(`lineup_step`), as `/driver move`, `release` and `sack` and the season's approval and the
-mid-season confirmation of placements do; `/driver assign` and `unassign` plan none, the
-placement they write or remove never being confirmed. A lineup Discord refuses stops the queue at
-the `post_lineup` job, to be tried again as text [ARC-PST-013] or discarded, instead
-of being lost. A division with no lineup channel set stops it too, naming the command that sets
-one.
+A change that moves or sacks a driver plans the post as a job of its own (`lineup_step`), as
+`/driver move`, `release` and `sack`, `/attendance sync`, the season's approval and the mid-season
+confirmation of placements do. `/driver assign` and `assign-bulk` plan it where the seat is
+confirmed at once, the driver already holding a confirmed one, and none otherwise; `/driver
+unassign` plans none, the placement it removes never having been confirmed. A lineup Discord
+refuses stops the queue at the `post_lineup` job, to be tried again as text [ARC-PST-013] or
+discarded, instead of being lost. A division with no lineup channel set stops it too, naming the
+command that sets one.
 
 The post and the deletion of the lineup it replaces are two jobs (`standing_posts`): the post job
 saves the new id and the audit with its mark, and plans the deletion after it. The same job
@@ -39,7 +38,6 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
-    ChangeOrigin,
     GuildUnavailable,
     PlannedStep,
     RESULT_DRAWN,
@@ -47,7 +45,6 @@ from leaguebot.framework.models.change import (
     StepFailedOnDiscord,
     StepKind,
     StepResult,
-    Verdict,
     DrawnKept,
     DrawnNotices,
     PictureMissed,
@@ -57,13 +54,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.models.fault_source import FaultSource
 from leaguebot.core.stores import division_store
 from leaguebot.core.services.drivers.division_seating import SeatOccupant, division_seating
-from leaguebot.framework.services.queue.change_queue import (
-    ChangeQueue,
-)
 from leaguebot.framework.services.queue.change_types import (
-    ChangeType,
-    CheckContext,
-    OutcomeContext,
     Step,
     StepContext,
 )
@@ -92,9 +83,6 @@ POST_LINEUP = "post_lineup"
 #: notices and the problem that put the text in place of a picture) and which send it was, for the
 #: job to keep on its stop (`carry_lineup_lines`). A stop before any send carries none.
 LINEUP_DRAWN_ATTRIBUTE = "lineup_drawn"
-LINEUP_POST = "lineup.post"
-
-_LIVE = ("SETUP", "ACTIVE")
 
 
 @dataclass(frozen=True)
@@ -613,76 +601,3 @@ def lineup_step(
         await record_lineup_on(db, ctx, result, now=now())
 
     return Step(name, StepKind.ACT, run, describe=describe, record=record)
-
-
-def lineup_post_change(lineups: LineupPoster, *, now: Callable[[], datetime]) -> ChangeType:
-    """`lineup.post`: the bot's change, repeatable, that posts one division's lineup, its audit
-    stamped by *now*, the queue's clock.
-
-    The check drops the request where the division is gone or its season is no longer live, and
-    refuses where it has no lineup channel set: the bot's change so refused stops the queue with
-    the reason, to be put right and retried.
-    """
-
-    async def check(ctx: CheckContext) -> Verdict:
-        async with get_connection(ctx.db_path) as db:
-            cursor = await db.execute(
-                "SELECT d.name, d.lineup_channel_id, s.status FROM divisions d "
-                "JOIN seasons s ON s.id = d.season_id WHERE d.id = ?",
-                (int(ctx.payload["division_id"]),),
-            )
-            row = await cursor.fetchone()
-        if row is None or row["status"] not in _LIVE:
-            return Verdict.not_due("the division is no longer in a live season")
-        if row["lineup_channel_id"] is None:
-            return Verdict.refuse(
-                f"**{row['name']}** has no lineup channel set: set one with "
-                f"`/division lineup-channel`, then press Retry."
-            )
-        return Verdict.go()
-
-    def outcome(_ctx: OutcomeContext) -> str:
-        return ""
-
-    return ChangeType(
-        kind=LINEUP_POST,
-        opening=(PlannedStep(POST_LINEUP),),
-        steps={
-            POST_LINEUP: lineup_step(lineups, now=now),
-            standing_posts.DELETE_REPLACED: standing_posts.delete_replaced_step(),
-        },
-        check=check,
-        key=lambda payload: f"{LINEUP_POST}:{payload['division_id']}",
-        doing=lambda payload: f"posting the lineup of **{payload.get('division_name', 'the division')}**",
-        outcome=outcome,
-        repeatable=True,
-    )
-
-
-async def ask_lineup_posts(
-    queue: ChangeQueue, db_path: str, division_ids: Sequence[int]
-) -> None:
-    """Ask the queue to post the lineup of each division in *division_ids*, in the order given and
-    each once.
-
-    A change made outside the queue that wants a standing post after it asks the queue for that
-    post as a change of the bot's, of a kind that may be repeated; its reply is unchanged and the
-    post follows. The names are read here, on a connection of its own.
-    """
-    wanted = list(dict.fromkeys(int(each) for each in division_ids))
-    if not wanted:
-        return
-    async with get_connection(db_path) as db:
-        names: dict[int, str] = {}
-        for division_id in wanted:
-            cursor = await db.execute("SELECT name FROM divisions WHERE id = ?", (division_id,))
-            row = await cursor.fetchone()
-            names[division_id] = row["name"] if row is not None else str(division_id)
-    for division_id in wanted:
-        payload: dict[str, Any] = {"division_id": division_id, "division_name": names[division_id]}
-        await queue.ask(
-            LINEUP_POST,
-            payload,
-            what=f"posting the lineup of **{names[division_id]}**",
-            origin=ChangeOrigin.BOT,
-        )

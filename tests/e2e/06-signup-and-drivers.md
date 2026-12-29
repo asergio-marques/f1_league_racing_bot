@@ -691,7 +691,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 34. **Do:** within five minutes, press **✅ Confirm placements**.
 
     **Expect:**
-    - **Reply:** `✅ 3 placement(s) confirmed, and the updated lineups posted in the lineup channel of each division that gained a driver.`
+    - **Reply:** `✅ 3 placement(s) confirmed, and the updated lineups posted in the lineup channel of each division that gained a driver.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts:** every message of step 33 is deleted. `#d2-lineup`: Division 2's lineup as a
       picture, as step 33 drew it, and the lineup the base posted there is deleted. Nothing in
       `#d1-lineup`.
@@ -712,7 +712,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 35. **Do:** `/driver sack user:<@9000000000000000049>`
 
     **Expect:**
-    - **Reply:** ``✅ **`Zeno Zappa`** has been sacked. All roles and season assignments removed.``
+    - **Reply:** ``✅ **`Zeno Zappa`** has been sacked. All roles and season assignments removed.`` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts** (`#d2-lineup`): Division 2's lineup again, `Charlie GP` with Aaron Abbott alone,
       and step 34's deleted.
     - **Log:**
@@ -725,7 +725,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 36. **Do:** `/driver move user:<@9000000000000000046> from_division:Division 2 team:CHL`
 
     **Expect:**
-    - **Reply:** ``✅ Moved **`Wade Walsh`** from **Bravo Motorsport** in **Division 2** to **Charlie GP** in **Division 2**.``
+    - **Reply:** ``✅ Moved **`Wade Walsh`** from **Bravo Motorsport** in **Division 2** to **Charlie GP** in **Division 2**.`` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts** (`#d2-lineup`): Division 2's lineup once, `Bravo Motorsport` with Yuri Yashin
       alone and `Charlie GP` with Aaron Abbott and Wade Walsh, and step 35's deleted.
     - **Log:**
@@ -762,7 +762,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     ```
 
     **Expect:**
-    - **Reply:** `✅ Assigned **1** driver(s), **1** confirmed at once.`
+    - **Reply:** `✅ Assigned **1** driver(s), **1** confirmed at once.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
     - **Posts** (`#d1-lineup`): Division 1's lineup once, Yuri Yashin among the reserves with
       Willem Wouters and Xavier Xu, and the lineup the base posted there deleted. Nothing in
       `#d2-lineup`: he keeps his seat at `Bravo Motorsport`.

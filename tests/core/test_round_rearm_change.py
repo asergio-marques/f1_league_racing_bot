@@ -33,6 +33,13 @@ from tests.support.change_queue import (
     stopped_job,
     tier_member,
 )
+from tests.support.drawn_notices import (
+    TRACK_NOTICE,
+    call_picture,
+    drawn_with_a_notice,
+    forecast_picture,
+    linked_section,
+)
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -407,6 +414,35 @@ async def test_a_manager_s_re_arming_replies_and_logs_what_it_armed(tmp_path, ca
         assert "reason: no timed work left to arm" in line
     assert "\n  round 3 in **Pro**\n" in line
     assert "round_id" not in line
+
+
+async def test_a_manager_s_re_arming_s_reply_names_the_pictures_it_drew_with_notices(
+    tmp_path, monkeypatch,
+):
+    """Weather on (Phase 1 five days before a round) and attendance on (the call five days before
+    it). Pro's round 3 is four days out, no phase drawn and no call standing, and its check-in
+    call and its forecast are each drawn with a notice, the track's name set smaller. A league
+    manager runs `/round rearm` for it: the call and the Phase 1 forecast that fell due are posted
+    at once. The reply says the round's timed work is armed again and ends, after a blank line, in
+    one "Image notices" section naming both pictures, each linked to the log message holding its
+    notice and with it beneath ([IMG-PST-025, IMG-PST-027])."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
+    _real_attendance(league, monkeypatch)
+    drawn_with_a_notice(league, monkeypatch)
+    await league.write("DELETE FROM rsvp_embed_messages WHERE round_id = ?", R3)
+    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", R3)
+    await _place(league, days=4)
+
+    interaction = await _manager_rearm(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    section = linked_section(league.bot.log_channel, {
+        call_picture(3): TRACK_NOTICE, forecast_picture(3, 1): TRACK_NOTICE,
+    })
+    assert interaction.edit_original_response.await_args.kwargs["content"] == (
+        f"✅ The timed work of round 3 in **Pro** is armed again.\n\n{section}"
+    )
 
 
 async def _season_ended(league: Any, ended: str) -> None:

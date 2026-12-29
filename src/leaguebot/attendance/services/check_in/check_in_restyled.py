@@ -30,6 +30,10 @@ other, **the job stops the league's lane for a Retry or a Discard** [ARC-CHG-023
 picture stands meanwhile. A call whose message is gone is passed over (an `EDIT` step completes
 where the message is not found).
 
+**The notices also reach the reply to the setting** ([IMG-PST-025], [IMG-PST-028]): the job's
+result names its pictures and the line holding their notices, the line saying that the old picture
+stands going ahead of it.
+
 **What the picture had to say is kept with a stop** (`StepResult.drawn`, or the stop's own
 result), for a Discard to tell. A try draws the picture again, so a retry tells the new picture's
 notices alone and keeps nothing of the earlier one; a try that ends with nothing to draw, the call
@@ -176,7 +180,10 @@ def check_in_restyled_steps(
                     "picture stands.",
                 ))
                 return StepResult(
-                    result={"kept": True}, lines=(*stands, *missed.lines), drawn=missed.drawn()
+                    result={"kept": True, **missed.result()},
+                    lines=(*stands, *missed.lines),
+                    linked=None if missed.linked is None else len(stands) + missed.linked,
+                    drawn=missed.drawn(),
                 )
             pictured = framed_picture_lines(ctx.named, ctx.what, drawn, label="check-in call")
             try:
@@ -197,7 +204,12 @@ def check_in_restyled_steps(
                 )) from exc
         finally:
             drawing.discard_attachment(attachment)
-        return StepResult(result={"swapped": True}, lines=pictured.lines, drawn=pictured.drawn())
+        return StepResult(
+            result={"swapped": True, **pictured.result()},
+            lines=pictured.lines,
+            linked=pictured.linked,
+            drawn=pictured.drawn(),
+        )
 
     async def describe(ctx: StepContext) -> str:
         payload = ctx.step_payload
@@ -215,7 +227,10 @@ def _ended(ctx: StepContext, outcome: str) -> StepResult:
     log is still owed of an earlier try's picture (`unposted_picture_lines`)."""
     kept = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
     return StepResult(
-        result={outcome: True}, lines=kept.lines, linked=kept.linked, drawn=kept.drawn()
+        result={outcome: True, **kept.result()},
+        lines=kept.lines,
+        linked=kept.linked,
+        drawn=kept.drawn(),
     )
 
 

@@ -56,7 +56,6 @@ from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.drivers import lineup_posting
 from leaguebot.core.services.drivers.role_moves import role_move_step
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.framework.utils.log_lines import drawn_notices_section
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -64,7 +63,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
@@ -521,8 +520,7 @@ def attendance_sync_change(
         reply += sanction_reply_lines(saved["applied"], saved["failed"])
         # The banners, cards, lineups and sheets the sync drew with notices are listed beneath,
         # each with the link to the log message holding its notices.
-        section = drawn_notices_section(drawn_notices_in(ctx.steps))
-        return "\n".join(reply) + (f"\n\n{section}" if section else "")
+        return with_image_notices(ctx, "\n".join(reply))
 
     steps = {
         CHECK_RESERVE: Step(CHECK_RESERVE, StepKind.ACT, check_reserve, describe=describe_check),

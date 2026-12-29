@@ -22,6 +22,7 @@ import asyncio
 import json
 import logging
 import sqlite3
+from contextlib import ExitStack
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -31,15 +32,18 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import Verdict
 from leaguebot.core.models.round import RoundFormat
+from leaguebot.image.models.image_module import RenderNotice
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.result_submission_service import get_sessions_for_format
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
 from leaguebot.results.utils import results_formatter
+from tests.results.test_rounds_sync_change import _results_drawn
 from tests.support.change_queue import (
     MANAGER_ROLE_ID,
     MARK,
     change_rows,
+    followup_edits,
     held_on,
     http_error,
     member_interaction,
@@ -49,6 +53,11 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
     typed_message,
+)
+from tests.support.drawn_notices import (
+    linked_section,
+    logged_notices,
+    standings_drawn_with_a_notice,
 )
 from tests.support.review_league import block_queue
 from tests.support.season_league import (
@@ -69,6 +78,7 @@ KIND = "results.submission.turn"
 REVIEW_OPEN = "results.review.open"
 ROUND_3 = round_id(PRO, 3)
 RESULTS = DIVISIONS[PRO][3].results
+STANDINGS = DIVISIONS[PRO][3].standings
 LANE = f"channel:{SUBMISSION_CHANNEL}"
 
 
@@ -832,6 +842,74 @@ async def test_a_configuration_choice_is_acknowledged_and_updated_and_kept_while
 
     assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
     assert press.acknowledged.edit.await_args_list or press.edit_original_response.await_args_list
+
+
+def tables_drawn_with_notices(league: Any, monkeypatch: Any, tmp_path: Any) -> ExitStack:
+    """Images are on: a round's race table and its two standings pictures are each drawn with one
+    font substituted. Gives the patches, to enter as the pictures are drawn."""
+    stack, render = _results_drawn(league, tmp_path)
+    render.return_value.notices = [RenderNotice(
+        image_type="results_race_template", notice_kind="FONT_SUBSTITUTED",
+        field_id="driver_name_1", detail="a substitute font was drawn",
+    )]
+    standings_drawn_with_a_notice(league, monkeypatch, tmp_path)
+    return stack
+
+
+async def test_the_points_button_s_reply_gains_the_notices_of_the_provisional_tables(
+    tmp_path, monkeypatch,
+):
+    """Images are on, each table drawn with a font substituted, and the season has two points
+    configurations attached. Round 3's qualifying is saved; the admin pastes the race, its last
+    session, and presses "Heavy". The race is saved and the provisional results and standings are
+    posted. The admin's private reply says at first what it says today, that the race is saved,
+    scored by "Heavy", and once the tables are up gains, after a blank line, one "Image notices"
+    section naming the race's picture and the two standings pictures, each linked to the log
+    message holding its notice and with it beneath ([IMG-PST-025, IMG-PST-040])."""
+    league = await _league(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
+    await _type(league, RACE_PASTE)
+    await run_queue(league.bot)
+
+    with tables_drawn_with_notices(league, monkeypatch, tmp_path):
+        press = await _press(league)
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    notices = logged_notices(league.bot.log_channel)
+    assert len(notices) == 3, notices
+    words = f"✅ The {RACE} of round 3 is saved, scored by **{HEAVY}**."
+    assert followup_edits(press) == [
+        words, f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
+
+
+async def test_a_last_session_pasted_alone_keeps_its_tables_notices_to_the_log_channel(
+    tmp_path, monkeypatch,
+):
+    """Images are on, each table drawn with a font substituted, and the season has one points
+    configuration attached, so no button is offered. Round 3's qualifying is saved; the admin
+    pastes the race, its last session. It is saved at once and the provisional results and
+    standings are posted. A paste has no reply to add to: the log channel holds the notice of the
+    race's picture and of the two standings pictures, and nothing in the submission channel, nor
+    in Pro's results and standings channels, lists one ([IMG-PST-021]; the owner, 2026-12-29)."""
+    league = await _league(tmp_path, monkeypatch)
+    await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
+
+    with tables_drawn_with_notices(league, monkeypatch, tmp_path):
+        await _type(league, RACE_PASTE)
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("FEATURE_RACE", "ACTIVE") in await _sessions(league)
+    notices = logged_notices(league.bot.log_channel)
+    # The stand-in race drawing names no season, division or round: each is known by its end.
+    assert [label.partition(" — ")[2] for label in notices] == [
+        "Race", "drivers standings", "constructors standings"], notices
+    assert f"✅ **{RACE}** results saved." in _said(league)
+    public = [*league.texts(SUBMISSION_CHANNEL), *league.texts(RESULTS), *league.texts(STANDINGS)]
+    kept_out = ["Image notices", *(line for told in notices.values() for line in told)]
+    assert [text for text in public if any(each in text for each in kept_out)] == []
 
 
 #: The season's other points configuration, attached beside "Heavy".

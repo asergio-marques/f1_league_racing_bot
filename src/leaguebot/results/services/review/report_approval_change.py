@@ -78,6 +78,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_service import round_called, set_round_status_on
@@ -368,7 +369,7 @@ def report_approval_change(
         )
         reply += " Its appeals review is posted below."
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
-        return review_posting.with_drawn_notices(ctx, "\n".join([reply, *left]))
+        return with_image_notices(ctx, "\n".join([reply, *left]))
 
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),

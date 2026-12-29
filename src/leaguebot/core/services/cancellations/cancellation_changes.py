@@ -171,7 +171,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.core.services.seasons.season_end_changes import (
@@ -221,7 +221,7 @@ from leaguebot.core.services.test_mode.driver_commands import (
 )
 from leaguebot.core.services.test_mode.test_mode_service import switch_test_mode_off_on
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
-from leaguebot.framework.utils.log_lines import drawn_notices_section, refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
 if TYPE_CHECKING:
     from leaguebot.core.services.rounds.round_jobs import RoundJobs
@@ -519,22 +519,6 @@ def _unarm_called_off_step(round_jobs: "RoundJobs") -> Step:
 def _view(ctx: OutcomeContext, name: str) -> StepView:
     """The last job named *name*, or an empty view where the change has none."""
     return next((view for view in reversed(ctx.steps) if view.name == name), _EMPTY)
-
-
-def _image_notices(ctx: OutcomeContext) -> str:
-    """The "Image notices" section a reply ends in for the pictures the cancellation drew again:
-    the calendars, and every table a module reposted (a job whose payload carries a
-    `picture_target`, read without naming the module or the job), each linked to the log message
-    holding its notices, in the order of the jobs, with the blank line that parts it from the
-    reply; "" where none was drawn with a notice. The notices are a line of the posting job's
-    own, in the log channel, so the reply carries them without logging them again
-    [IMG-PST-021, IMG-PST-025, IMG-PST-026]."""
-    drawn = drawn_notices_in([
-        view for view in ctx.steps
-        if view.name == POST_CALENDAR or "picture_target" in view.payload
-    ])
-    section = drawn_notices_section(drawn)
-    return "\n\n" + section if section else ""
 
 
 def _discarded(view: StepView) -> bool:
@@ -1114,10 +1098,10 @@ def round_cancel_change(
         refused = _refusal_of(ctx)
         if refused:
             return refused + _rearming_sentence(ctx, one=True)
-        return (
+        return with_image_notices(
+            ctx,
             f"✅ Round **{words['number']}** in **{words['division']}** cancelled."
-            + notices.failure_lines(not_notified(ctx))
-            + _image_notices(ctx)
+            + notices.failure_lines(not_notified(ctx)),
         )
 
     steps: dict[str, Step] = {
@@ -1371,10 +1355,9 @@ def division_cancel_change(
         refused = _refusal_of(ctx)
         if refused:
             return refused + _rearming_sentence(ctx)
-        return (
-            f"✅ Division **{name}** cancelled."
-            + notices.failure_lines(not_notified(ctx))
-            + _image_notices(ctx)
+        return with_image_notices(
+            ctx,
+            f"✅ Division **{name}** cancelled." + notices.failure_lines(not_notified(ctx)),
         )
 
     steps: dict[str, Step] = {
@@ -1735,18 +1718,12 @@ def season_cancel_change(
             shared_not_done(ctx, steps), discarded=anything_discarded(ctx)
         )
         if not _season_ended(ctx):
-            return (
-                SEASON_END_DISCARDED.format(number=number)
-                + discarded_on_the_way
-                + _image_notices(ctx)
+            return with_image_notices(
+                ctx, SEASON_END_DISCARDED.format(number=number) + discarded_on_the_way
             )
-        return (
-            SEASON_CANCELLED
-            + discarded_on_the_way
-            + swap_not_done_reply(ctx.steps)
-            + _image_notices(ctx)
-            + reload_reply(ctx.steps)
-        )
+        return with_image_notices(
+            ctx, SEASON_CANCELLED + discarded_on_the_way + swap_not_done_reply(ctx.steps)
+        ) + reload_reply(ctx.steps)
 
     def describing(text: str) -> Callable[[StepContext], Awaitable[str]]:
         async def describe(ctx: StepContext) -> str:

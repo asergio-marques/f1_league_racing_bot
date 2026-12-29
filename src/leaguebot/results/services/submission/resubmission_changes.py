@@ -54,6 +54,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    tell_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
@@ -316,6 +317,9 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     resubmission, so that the round's standings are withdrawn with it, and the tables of the
     earlier sessions the resubmission does not enter are taken down, their records deleted in the
     same save (`withdraw_unentered_session_posts_on`).
+
+    It draws nothing itself. Its `tell_origin` is what has the queue lend it the points button's
+    reply, which it passes on to the review it asks (`ChangeQueue._ask_on`).
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -389,6 +393,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         doing=lambda payload: f"Replacing round {payload['round_number']}'s results",
         outcome=lambda _ctx: "",
         turn_channel=lambda payload: int(payload["channel_id"]),
+        tell_origin=tell_image_notices,
         writes=(
             "session_results", "session_results_posts", "qualifying_session_results",
             "race_session_results",

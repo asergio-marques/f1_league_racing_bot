@@ -572,6 +572,8 @@ nothing and raises no notice.
       ✅ **Calendar** image output **enabled**.
       The calendars already up are being posted again.
       ```
+      then, once the calendars are up, where one drew with notices, a blank line and the
+      `⚠️ **Image notices**` section, naming each calendar.
     - **Log:**
       ```
       <you> | /images config toggle | Success

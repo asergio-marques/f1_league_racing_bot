@@ -147,7 +147,7 @@ back on while the season runs, so nothing withdrawn comes back.
 
    **Expect:** as `08-full-season.md` step 5: the check-in call of Division 1's Round 1, not
    its Phase 2, which is no longer anyone's to post.
-   - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+   - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` Then, once the picture is up, where it drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33.
    - **Log:**
      ```
      <you> | /test-mode advance | Success

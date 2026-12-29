@@ -104,6 +104,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    with_image_notices,
 )
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -378,7 +379,7 @@ def driver_assign_bulk_change(
         problems = not_done(ctx)
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
-        return reply
+        return with_image_notices(ctx, reply)
 
     return ChangeType(
         kind=DRIVER_ASSIGN_BULK,

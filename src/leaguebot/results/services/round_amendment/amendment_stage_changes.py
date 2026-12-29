@@ -101,6 +101,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     TakenDown,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons.season_service import round_facts_on, rounds_from_on
 from leaguebot.framework.utils.channels import as_text_channel
@@ -582,7 +583,7 @@ def amendment_stage_changes(
             )
         else:
             text = "✅ Amendment applied, and the division's channels rebuilt in round order."
-        return review_posting.with_drawn_notices(ctx, text)
+        return with_image_notices(ctx, text)
 
     def appeals_taken_down(ctx: OutcomeContext) -> TakenDown | None:
         """The approval deletes the amendment channel it was pressed in, and the reply with it:
@@ -603,7 +604,7 @@ def amendment_stage_changes(
             text = "\n".join([f"⚠️ {stage}, but some of it could not be posted:", *left])
         else:
             text = f"✅ {stage}, and the division's channels are rebuilt in round order."
-        return TakenDown(channel_id, review_posting.with_drawn_notices(ctx, text))
+        return TakenDown(channel_id, with_image_notices(ctx, text))
 
     # ── The rebuild's own jobs ────────────────────────────────────────────
 
