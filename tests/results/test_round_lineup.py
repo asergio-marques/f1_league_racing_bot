@@ -53,6 +53,7 @@ from tests.support.season_league import (
     PRO,
     SEASON_ID,
     SeasonLeague,
+    accept_session,
     amend_round,
     profile_id,
     round_id,
@@ -63,6 +64,9 @@ IND, RESERVE = 33, 34
 NOAH, GIANNI, OLIVIER = 111, 112, 113
 #: Marco's account after he changes it.
 MARCO_NOW = 202
+
+#: Why a round waiting for an earlier one still fails here.
+NOT_WAITING = "#1043: a round with every session in, waiting, is given a new lineup"
 
 #: The lineup round 3 starts with.
 FIRST_LINEUP = {LIAM: "Echo", MARCO: "Echo", NOAH: "Reserve"}
@@ -536,6 +540,13 @@ async def _postponed(league: SeasonLeague) -> None:
     assert row["scheduled_at"].startswith(week_on)
 
 
+async def _round_2_unfinished(league: SeasonLeague) -> None:
+    """Round 2, final since `_started`, awaits its results again."""
+    await league.write(
+        "UPDATE rounds SET status = 'AWAITING_RESULTS' WHERE id = ?", round_id(PRO, 2)
+    )
+
+
 async def _new_start_comes(league: SeasonLeague, monkeypatch: Any) -> None:
     """The week passes and round 3's `results` job fires at its new start; the queue is not run."""
     league.clock.advance(days=7, minutes=1)
@@ -783,12 +794,26 @@ async def _its_review_opened(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     return league
 
 
+async def _waiting_with_every_session_in(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
+    """Moved a week on, round 3's last session is entered while round 2 awaits its results, so
+    round 3 waits for it and goes on awaiting its own [RES-SUB-048]."""
+    league = await _started(tmp_path, monkeypatch)
+    await _postponed(league)
+    await _round_2_unfinished(league)
+    await _both_sessions_in(league, LIAM, MARCO)
+    [row] = await league.rows("SELECT status FROM rounds WHERE id = ?", ROUND_3)
+    assert row["status"] == "AWAITING_RESULTS"
+    return league
+
+
 @pytest.mark.parametrize("before", [
     pytest.param(_started, id="never moved, its job fired again"),
     pytest.param(_opened_early, id="opened before its start by the advance"),
     pytest.param(_opened_early_and_its_track_amended,
                  id="opened early, its track alone then amended"),
     pytest.param(_its_review_opened, id="postponed, its last session in before the new start"),
+    pytest.param(_waiting_with_every_session_in, id="waiting, its last session in",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_WAITING)),
 ])
 async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     tmp_path, monkeypatch, before: Any,
@@ -796,7 +821,8 @@ async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     """Round 3 has started, and was either never moved; or opened a week before its start, as
     `/test-mode advance` opens one; or opened so and its track alone then changed with
     `/round amend`, which arms its `results` job again; or moved a week on and its last session
-    entered before then. Marco is then sacked and Olivier seated at IND, the week passes, and the
+    entered before then; or the same with round 2 still awaiting its results, so that round 3
+    waits, still awaiting its own results, with every session in. Marco is then sacked and Olivier seated at IND, the week passes, and the
     round's `results` job fires. No lineup is asked of the queue, and the round keeps the one it
     started with."""
     league = await before(tmp_path, monkeypatch)
@@ -885,19 +911,29 @@ def _status(status: str) -> Change:
     return change
 
 
+async def _every_session_in_and_waiting(league: SeasonLeague) -> None:
+    """Both of round 3's sessions are in and it waits for round 2, so it still awaits its
+    results."""
+    await _round_2_unfinished(league)
+    for session in ("FEATURE_QUALIFYING", "FEATURE_RACE"):
+        await accept_session(league, ROUND_3, session=session)
+
+
 @pytest.mark.parametrize("meanwhile", [
     pytest.param(_results_off, id="results turned off"),
     pytest.param(_moved_on_again, id="moved on again"),
     pytest.param(_status("AWAITING_REPORT_VERDICTS"), id="its last session entered"),
     pytest.param(_status("CANCELLED"), id="cancelled"),
+    pytest.param(_every_session_in_and_waiting, id="waiting, its last session in",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_WAITING)),
 ])
 async def test_a_new_lineup_no_longer_due_when_its_turn_comes_is_dropped(
     tmp_path, monkeypatch, meanwhile: Change,
 ):
     """Round 3, moved a week on, comes to its new start while the queue is stopped at another job, so
     its lineup is asked and waits. Meanwhile results is turned off, or the round is moved a week on
-    again, or its last session is entered, or it is cancelled. Once the stopped job is retried the
-    lineup is dropped as no longer due: the queue runs on, and the round keeps the lineup it had."""
+    again, or its last session is entered, or it is cancelled, or its last session is entered while it waits
+    for round 2, still awaiting its results. Once the stopped job is retried the lineup is dropped as no longer due: the queue runs on, and the round keeps the lineup it had."""
     league = await _started(tmp_path, monkeypatch)
     await _postponed(league)
     await _olivier_for_marco(league)
