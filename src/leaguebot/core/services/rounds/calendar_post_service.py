@@ -323,8 +323,8 @@ async def post_division_calendar(
 
     A job on the change queue calls this, so a Discord fault raises `StepFailedOnDiscord` from
     the fault for the queue to stop on: a calendar channel that is set and no longer on the
-    server, or a send Discord refuses or does not answer (`UPLOAD_FAULTS`). Nothing goes to the old retry queue, the queue's own
-    stop and retry being the retry. The posting saves nothing and deletes nothing: the id is the
+    server, or a send Discord refuses or does not answer (`UPLOAD_FAULTS`). Nothing goes to the
+    old retry queue, the queue's own stop and retry being the retry. The posting saves nothing and deletes nothing: the id is the
     job's `record` and the old calendar the job's after it. A calendar channel never set still
     returns the posting with its problem, there being nothing to retry.
 

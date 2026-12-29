@@ -115,11 +115,12 @@ async def post_attendance_sheet(
     where nothing was posted.
 
     **A sheet that cannot be posted is raised** (#439): a channel the division was given and the
-    guild no longer holds, or a send Discord refuses or does not answer, raises `StepFailedOnDiscord`, so the queue
-    stops on the job that called this and tries it again, and nothing is put on the old retry
-    queue, which would post a second copy beside the retry. A division never given a channel
-    raises too, its message naming `/attendance channel attendance`, so the queue stops there and
-    does not complete having posted nothing; a cancelled round posts nothing and raises nothing.
+    guild no longer holds, or a send Discord refuses or does not answer, raises
+    `StepFailedOnDiscord`, so the queue stops on the job that called this and tries it again, and
+    nothing is put on the old retry queue, which would post a second copy beside the retry. A
+    division never given a channel raises too, its message naming
+    `/attendance channel attendance`, so the queue stops there and does not complete having posted
+    nothing; a cancelled round posts nothing and raises nothing.
     *as_text* leaves the graphic out, which is how a job retries [ATT-SHT-056, ARC-PST-013].
     A fault of the name read (`read_driver_names`) is not caught here: it propagates and stops the
     job for Retry, on the text-only path too, since the text sheet is ordered by the same names.

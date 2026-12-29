@@ -572,7 +572,8 @@ class AnnouncedVerdict(NamedTuple):
     """What :func:`announce_verdict` or :func:`announce_sanction` posted: the id of every message,
     in order, and its channel's, which the job keeps so that a try that could not save them is
     cleared before the next, and *fallback*, the line the job writes to the log where the post's
-    picture went out as text (``None`` where it did not; [RES-VER-021]). *missed* is the picture where it was never\n    posted (`_verdict_missed`)."""
+    picture went out as text (``None`` where it did not; [RES-VER-021]). *missed* is the picture
+    where it was never posted (`_verdict_missed`)."""
 
     message_ids: list[int]
     channel_id: int

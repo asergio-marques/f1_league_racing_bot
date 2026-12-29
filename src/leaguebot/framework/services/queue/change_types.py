@@ -109,8 +109,8 @@ def _drawn_by(step: StepView, name: str) -> tuple[DrawnNotices, ...]:
     (`RESULT_NOTICES`, `RESULT_DRAWN`, labelled *name* where none is given) and then each of the
     several of another (`RESULT_PICTURES`), every one carrying the job's `log_link`. A job
     discarded, or ended with what its stop kept (dropped, or its message gone), lists what was
-    kept (`DRAWN_PICTURES`) and
-    that alone, so that none is listed twice. A picture that came back with no notice has none."""
+    kept (`DRAWN_PICTURES`) and that alone, so that none is listed twice. A picture that came back
+    with no notice has none."""
     result = step.result or {}
     found: list[DrawnNotices] = []
     pictures = result.get(RESULT_PICTURES)
