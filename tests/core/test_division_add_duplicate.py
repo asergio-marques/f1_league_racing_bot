@@ -858,8 +858,8 @@ async def test_a_new_division_s_save_refuses_a_role_made_the_league_admin_role_s
     runs `/division add` of Am, or `/division duplicate` of Pro as Am, and then `/division add` of
     Rookie at tier 3 with another role. The first change's check passes as it starts, and its role
     is made the league admin role before its save. It ends refused in the words the ask would give,
-    the log channel taking the refusal, with no Am, no team of it and no audit entry of it; the
-    queue is not stopped, and Rookie, asked after, is added."""
+    the log channel taking the refusal, with no Am and no audit entry of it; the queue is not
+    stopped, and Rookie, asked after, is added."""
     from tests.core.test_team_changes import _check_then
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import audit_rows, last_said, log_lines
