@@ -106,6 +106,9 @@ class DriverCog(commands.Cog):
         is acted on, under the name `real_driver_named` gives. A member holding no driver is
         returned as they came, for the command to refuse. Returns None, having replied, where
         neither field or both are given, or *account* is not a mention or names no driver.
+
+        Both given are refused, rather than *user* winning as `old_user` does in `/driver
+        reassign`: sacking or rejecting the wrong person is worse than a second try.
         """
         if user is not None and account is None:
             current = await self.bot.driver_service.current_account(user.id)
