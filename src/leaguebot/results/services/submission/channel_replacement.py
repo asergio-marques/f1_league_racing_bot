@@ -270,9 +270,9 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         if not publish and not row["results_posted"]:
             await submission_store.mark_results_posted(db, round_id)
         # Another round's amendment holds the tables back. The opening's save judges that for
-        # itself; it is read here only to word the lines carried over from a stopped prompt.
-        held = publish and (
-            await another_round_amended_on(db, round_id, facts.division_id) is not None
+        # itself; it is read here only to word this entry's lines.
+        amendment = (
+            await another_round_amended_on(db, round_id, facts.division_id) if publish else None
         )
 
         staged = (
@@ -281,7 +281,7 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         )
         # The lines naming a table not posted: as posted again with the review, or, where the
         # review posts none or holds them back, with what posts it.
-        posted_again = publish and not held
+        posted_again = publish and amendment is None
         left = [] if unposted is None else unposted["left_reposted" if posted_again else "left"]
         line = (
             f"⚠️ The submission channel of round {number} ({division}) was deleted.\n"
@@ -325,6 +325,17 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                 asked.update(
                     returning="cancelled",
                     cancelled_by_named=cancelled.get("cancelled_by_named"),
+                )
+            # Said once: a stopped prompt's own line says it where it is carried over, and an
+            # opening asked for a member records it as Incomplete.
+            if (
+                amendment is not None and ctx.actor_id is None
+                and not (unposted or {}).get("tables_withheld")
+            ):
+                line += (
+                    f"\n  ⚠️ Not all of round {number}'s results and standings were posted, and "
+                    f"they are held back while round {int(amendment['round_number'])} is being "
+                    f"amended. Approving round {number}'s reports posts them all."
                 )
             follow_on = FollowOn(
                 review_open_change.KIND, asked,

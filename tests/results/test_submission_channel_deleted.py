@@ -87,7 +87,6 @@ STILL_HELD_BACK = (
     "⚠️ Not all of round 3's results and standings were posted, and they are held back while "
     "round 2 is being amended. Approving round 3's reports posts them all."
 )
-NOT_SAID_YET = "#1104: the replacement's log line does not say that the tables are held back"
 
 
 # ---------------------------------------------------------------------------
@@ -296,8 +295,7 @@ async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_re
 
 @pytest.mark.parametrize("amended", [
     pytest.param(False, id="no-amendment"),
-    pytest.param(True, id="another-round-amended",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_SAID_YET)),
+    pytest.param(True, id="another-round-amended"),
 ])
 async def test_a_channel_deleted_during_a_resubmission_brings_back_the_tables_left_unposted(
     tmp_path, amended,
@@ -1306,8 +1304,8 @@ async def test_a_prompt_left_in_an_earlier_deleted_channel_does_not_hide_that_st
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param("prompt-standing", marks=pytest.mark.xfail(strict=True, reason=NOT_SAID_YET)),
-    pytest.param("prompt-stopped", marks=pytest.mark.xfail(strict=True, reason=NOT_SAID_YET)),
+    pytest.param("prompt-standing"),
+    pytest.param("prompt-stopped"),
     "prompt-stopped-held-back",
 ])
 async def test_a_review_replaced_while_another_round_is_amended_comes_back_publishing_nothing(
