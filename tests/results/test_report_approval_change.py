@@ -431,10 +431,13 @@ async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions
 
     assert await stopped_at(league) is None
     assert ("apply_sanction", MARCO_PROFILE) in league.attendance.calls
-    reply = updated_reply(interaction)
-    assert "attendance sheet" in reply.lower()
-    assert "/attendance sync" in reply
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    told = (
+        "⚠️ The attendance sheet of Pro was not posted. Repair the cause, then run "
+        "`/attendance sync division:Pro round:4`."
+    )
+    log = league.log()
+    assert told in updated_reply(interaction).splitlines()
+    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
 
 
 async def test_the_sheet_is_not_put_on_the_old_retry_queue(tmp_path):
@@ -890,18 +893,18 @@ async def test_an_approval_whose_cascade_reaches_a_later_round_heads_its_sanctio
 
 def _cards_posted_for_real(league: ReviewLeague) -> None:
     """Make the double's announcement post the card as the real hook does, through
-    `announce_sanction`, beneath the banner of the round it is handed, and post nothing while
-    attendance is off."""
+    `announce_sanction`, beneath the banner of the round it is handed, giving back the messages it
+    was announced in, and post nothing while attendance is off."""
     from leaguebot.results.services.review import verdict_announcement_service
 
     recorded = league.attendance.announce_sanction
 
     async def _announce(round_id: int, division_id: int, owed: dict[str, Any], *,
-                        as_text: bool) -> None:
+                        as_text: bool) -> Any:
         await recorded(round_id, division_id, owed, as_text=as_text)
         if not league.attendance_on:
-            return
-        await verdict_announcement_service.announce_sanction(
+            return None
+        return await verdict_announcement_service.announce_sanction(
             league.bot, AwaitedHook(), league.db_path, round_id, owed["driver_user_id"], None,
             *sanction_card_texts(
                 owed["sanction"], f"<@{owed['driver_user_id']}>", 10
@@ -1653,10 +1656,13 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
 
     assert await stopped_at(league) is None
     assert MARCO_PROFILE in league.attendance.applied
-    reply = updated_reply(interaction)
-    assert "lineup" in reply.lower()
-    assert "next change" in reply.lower()
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    told = (
+        "⚠️ The lineup of Pro was not posted. It is posted with the next change to that division's "
+        "drivers."
+    )
+    log = league.log()
+    assert told in updated_reply(interaction).splitlines()
+    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
 
 
 async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):

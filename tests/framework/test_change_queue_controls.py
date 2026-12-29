@@ -83,13 +83,16 @@ def _private(interaction: Any) -> list[str]:
     ]
 
 
-async def _stop(env, holder: dict, ran: list, *, later: bool = True) -> dict:
+async def _stop(
+    env, holder: dict, ran: list, *, later: bool = True, outcome: Any = "✅ Done.",
+) -> dict:
     """A request of two jobs, its first failing with `holder["fail"]` while set, and a change
-    asked after it; run until the queue stops. Gives the stopped job."""
+    asked after it; run until the queue stops. Gives the stopped job. *outcome* is the request's,
+    a text or a function of what an outcome is given."""
     _queue(
         env,
         _type(steps=[_fails_while(holder, ran=ran, describe=_described("posting the dummy")),
-                     _act("after", ran)]),
+                     _act("after", ran)], outcome=outcome),
         _type("later", steps=[_act("later", ran)]),
     )
     await _ask(env)
@@ -200,13 +203,24 @@ async def test_a_retry_whose_try_fails_is_recorded_naming_the_presser(env):
 # ---------------------------------------------------------------------------
 
 
+def _keeping_steps(kept: list[Any]) -> Any:
+    """An outcome saying the change is done, putting the jobs it is given in *kept*."""
+    def _outcome(ctx: Any) -> str:
+        kept[:] = ctx.steps
+        return "✅ Done."
+
+    return _outcome
+
+
 async def test_discard_by_a_league_admin_drops_the_job_and_the_queue_runs_on(env):
     """A league admin's Discard drops the stopped job alone: one line names the admin, job #N and
     what was not done for which request, an audit record keeps it, the notice loses its buttons,
-    and the request's later job and the change behind it run."""
+    and the request's later job and the change behind it run. The job had sent nothing, so the
+    request's outcome is given no message left standing."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
-    job = await _stop(env, holder, ran)
+    steps: list[Any] = []
+    job = await _stop(env, holder, ran, outcome=_keeping_steps(steps))
     notice = _notice(env, job)
 
     interaction = await discard_job(env.bot, user=_admin())
@@ -226,26 +240,32 @@ async def test_discard_by_a_league_admin_drops_the_job_and_the_queue_runs_on(env
         )
         audits = [dict(row) for row in await cursor.fetchall()]
     assert audits == [{"actor_id": ADMIN["member_id"], "change_type": "CHANGE_JOB_DISCARDED"}]
+    assert [list(step.left_standing) for step in steps] == [[], []]
 
 
 async def test_a_discarded_post_s_line_names_each_message_it_left_standing(env):
     """A post job fails with two of its messages, 7001 and 7002 in channel 601, still standing
     because Discord would not delete them. A league admin discards it: the log channel's line for
-    the Discard, which says the post was not done, links both, for deletion by hand."""
+    the Discard, which says the post was not done, links both, for deletion by hand, and the
+    request's outcome is given the same two links for that job and none for the one after it."""
     from leaguebot.framework.models.change import note_left_standing
 
     error = http_error()
     note_left_standing(error, 601, [7001, 7002])
-    job = await _stop(env, {"fail": error}, [])
+    steps: list[Any] = []
+    job = await _stop(env, {"fail": error}, [], outcome=_keeping_steps(steps))
 
     await discard_job(env.bot, user=_admin())
 
     line = f"{ADMIN_NAMED} | Discard job #{job['id']} | Discarded"
     [said] = [text for text in await _lines(env) if line in text]
     assert f"not done: posting the dummy for {WHAT}" in said
-    for message_id in (7001, 7002):
-        assert f"https://discord.com/channels/{SERVER_ID}/601/{message_id}" in said
+    links = [f"https://discord.com/channels/{SERVER_ID}/601/{message_id}"
+             for message_id in (7001, 7002)]
+    for link in links:
+        assert link in said
     assert "by hand" in said
+    assert [list(step.left_standing) for step in steps] == [links, []]
 
 
 async def test_discard_by_a_league_manager_is_refused(env):

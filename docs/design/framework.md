@@ -179,6 +179,12 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   complete, while an extra message of it is left standing
   (`test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept`,
   `test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing`).
+  The Discard forms those links once, for its log line, and saves them in its discard mark as
+  `standing`, which `StepView.left_standing` hands the change's outcome, so that a reply can name
+  the messages the log does (`test_a_discarded_post_s_line_names_each_message_it_left_standing`).
+  An outcome that does not read it gives none of these links; some name the messages by their
+  ids, from `new` (`review_posting.not_done`). *Rejected:* each outcome forming links from `new`,
+  a second place to form them.
 - **A post's id is saved with its mark** (`Step.record`). *Rejected:* a `SAVE` job after each post
   to write its id, which doubles the jobs a change numbers and stops on (`change_types`' docstring).
 - **A change starts only if it is still queued:** the claim that sets it running is conditioned
@@ -523,7 +529,8 @@ takes them down.
 
 The job that deletes a replaced standing post [ARC-CHG-020] is built by `standing_posts`
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
-(`remove_kept`). Its docstring holds the shape.
+(`remove_kept`, deleting as a standing post's delete does unless the post's job hands it the delete
+of its own kind). Its docstring holds the shape.
 
 `replaced` takes one id or the list of a post's messages and plans one job either way. The job
 keeps only the messages Discord refused, with a link to each, and whatever names a deletion left

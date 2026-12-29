@@ -5,7 +5,12 @@ The approvals of a round's reports and appeals, and an amendment's replay, plan 
 this module, as they plan their posts from `review_posting`: `plan_verdicts` gives the heading and
 one verdict for each record an approval saved, `plan_attendance` the sheet and the sanctions after
 it, `verdict_steps(now, attendance, drawing)` the jobs themselves for a change type's `steps`, and `not_done(ctx)` one
-line for each job a league admin discarded, for the outcome and the `Incomplete` line.
+line for each job a league admin discarded, for the outcome and the `Incomplete` line. Where a
+discarded heading, verdict, sanction card, sheet or lineup job left a message standing
+(`StepView.left_standing`), its line says that it was posted and that the bot has no record of the
+post, links each message and asks for deletion by hand, and says "not posted" or "not announced"
+only where nothing stands. The appeals prompt's line says "not posted" whatever stands, as the
+prompt is posted again.
 
 **Every failure stops the queue** (the owner's rule), and so a job here never swallows what the
 old code reported and went on from. A division with no verdicts channel set, or one given and
@@ -17,7 +22,9 @@ Discord refuses stops the queue with no verdict posted ahead of it; once discard
 out beneath none, and the outcome says so. It posts the banner `ImageDrawing.draw_banner` draws, or the
 words where none is drawn, and a refusal of Discord's stops the queue naming it. Its `record` saves the
 banner row, so the sanctions that follow read the heading back from its row and a stop and a restart
-between a verdict and a sanction post no second one. **The
+between a verdict and a sanction post no second one. A try that posted and failed to save the row
+left the heading standing, kept as every other post keeps its message, which the next try removes
+first from `ctx.kept`. **The
 sanction cards' own heading is the same job** (owner, 2026-10-06, "Yes, it stops too"): where
 the round's banner does not stand last in its verdicts channel, whether no penalty was applied or
 another round's banner was posted since, the first `apply_sanction` that applies plans one ahead
@@ -101,18 +108,17 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.services.drivers import lineup_posting
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.core.services.seasons import season_service
-from leaguebot.framework.services.posting.notice_handler import send_notice
+from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import OutcomeContext, Step, StepContext
-from leaguebot.framework.utils.channels import as_text_channel, channel_gone
+from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.image.models import verdict_banner_drawing
 from leaguebot.results.services.review import verdict_announcement_service as vas
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_appeals_prompt
-from leaguebot.results.services.publishing.results_post_service import _delete_posting
 from leaguebot.results.services.publishing.results_post_service import amend_again_line
 from leaguebot.results.services.review.review_posting import (
     _AMEND, _channel, _deletes, _league_guild,
@@ -198,7 +204,7 @@ def verdict_steps(
     async def record_heading(db: Any, ctx: StepContext, result: StepResult) -> None:
         await verdict_store.record_banner(
             db, int(ctx.step_payload["round_id"]), result.result["channel_id"],
-            int(result.result["message_id"]), now(),
+            int(result.result["new"]), now(),
         )
 
     async def record_verdict(db: Any, ctx: StepContext, result: StepResult) -> None:
@@ -380,8 +386,22 @@ def _discarded(view: Any) -> bool:
     return "discarded" in (view.result or {})
 
 
+def _amend_hint(payload: dict[str, Any]) -> str:
+    """The line naming amending the round again, with the division and the round the change
+    concerns where the job's *payload* holds them."""
+    command = _AMEND
+    if "division" in payload and _SUBJECT_NUMBER in payload:
+        command += f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
+    return amend_again_line(command)
+
+
 def _hint(view: Any) -> str:
-    return (view.result or {}).get("hint") or _SYNC
+    """How the manager finishes a discarded job: the line its failure kept, else, for a job whose
+    save failed, the amendment while the season is pending completion and the sync otherwise."""
+    kept = (view.result or {}).get("hint")
+    if kept:
+        return str(kept)
+    return _amend_hint(view.payload) if view.payload.get(_PENDING) else _SYNC
 
 
 def _sanction_name(candidate: dict[str, Any]) -> str:
@@ -417,6 +437,16 @@ def _roles_not_changed(candidate: dict[str, Any], roles: dict[str, Any]) -> str:
     )
 
 
+def _unrecorded(posted: str, links: tuple[str, ...], then: str) -> str:
+    """The line for a discarded job that left messages standing: *posted* says what was posted,
+    each of *links* is named for deletion by hand, and *then* ends the line with what follows."""
+    stands, it = ("It still stands", "it") if len(links) == 1 else ("They still stand", "them")
+    return (
+        f"⚠️ {posted}, but the bot has no record of the post. {stands} ({', '.join(links)}): "
+        f"delete {it} by hand{then}"
+    )
+
+
 def not_done(ctx: OutcomeContext) -> list[str]:
     """One line for each job of this module a league admin discarded, in the order the jobs stood:
     what was not done, and what the manager does about it where there is something to do."""
@@ -425,31 +455,40 @@ def not_done(ctx: OutcomeContext) -> list[str]:
         if not _discarded(view):
             continue
         payload = view.payload
-        if view.name == ANNOUNCE_HEADING and payload.get("over") == _OVER_SANCTIONS:
-            lines.append(
-                f"⚠️ The heading over round {payload.get('round_number', '?')}'s attendance "
-                "sanctions was not posted: their cards stand beneath none."
+        standing = view.left_standing
+        if view.name == ANNOUNCE_HEADING:
+            over_sanctions = payload.get("over") == _OVER_SANCTIONS
+            heading = (
+                f"The heading over round {payload.get('round_number', '?')}'s "
+                f"{'attendance sanctions' if over_sanctions else 'verdicts'}"
             )
-        elif view.name == ANNOUNCE_HEADING:
+            beneath = "their cards" if over_sanctions else "the verdicts"
             lines.append(
-                f"⚠️ The heading over round {payload.get('round_number', '?')}'s verdicts was "
-                "not posted: the verdicts stand beneath none."
+                _unrecorded(f"{heading} was posted", standing, ".") if standing
+                else f"⚠️ {heading} was not posted: {beneath} stand beneath none."
             )
         elif view.name == ANNOUNCE_VERDICT:
             record = payload["record"]
             kind = "appeal" if payload["table"] == "appeal_records" else "penalty"
+            verdict = f"The {kind} verdict for <@{record['driver_user_id']}>"
             lines.append(
-                f"⚠️ The {kind} verdict for <@{record['driver_user_id']}> was not announced. "
-                "Post it in the verdicts channel yourself."
+                _unrecorded(
+                    f"{verdict} was posted, in whole or in part", standing,
+                    ", then post it in the verdicts channel yourself.",
+                ) if standing
+                else f"⚠️ {verdict} was not announced. Post it in the verdicts channel yourself."
             )
         elif view.name == POST_APPEALS_PROMPT:
             lines.append(
                 "⚠️ The appeals review prompt was not posted. It is being posted again."
             )
         elif view.name == ATTENDANCE_SHEET:
+            sheet = f"The attendance sheet of {payload.get('division', 'the division')}"
             lines.append(
-                f"⚠️ The attendance sheet of {payload.get('division', 'the division')} was not "
-                f"posted. {_hint(view)}"
+                _unrecorded(
+                    f"{sheet} was posted, in whole or in part", standing, f". {_hint(view)}"
+                ) if standing
+                else f"⚠️ {sheet} was not posted. {_hint(view)}"
             )
         elif view.name == PLAN_SANCTIONS:
             lines.append(
@@ -467,14 +506,24 @@ def not_done(ctx: OutcomeContext) -> list[str]:
             lines.append(_roles_not_changed(candidate, payload["roles"]))
         elif view.name == ANNOUNCE_SANCTION:
             candidate = payload["candidate"]
+            applied = (
+                f"The {_sanction_name(candidate)} of <@{candidate['driver_user_id']}> was applied"
+            )
             lines.append(
-                f"⚠️ The {_sanction_name(candidate)} of <@{candidate['driver_user_id']}> was "
-                "applied but not announced. Post its card in the verdicts channel yourself."
+                _unrecorded(
+                    f"{applied}. Its card was posted, in whole or in part", standing,
+                    ", then post it in the verdicts channel yourself.",
+                ) if standing
+                else f"⚠️ {applied} but not announced. Post its card in the verdicts channel "
+                "yourself."
             )
         elif view.name == REFRESH_LINEUP:
+            lineup = f"The lineup of {payload.get('division', 'the division')}"
+            later = "It is posted with the next change to that division's drivers."
             lines.append(
-                f"⚠️ The lineup of {payload.get('division', 'the division')} was not posted. It "
-                "is posted with the next change to that division's drivers."
+                _unrecorded(f"{lineup} was posted, in whole or in part", standing, f". {later}")
+                if standing
+                else f"⚠️ {lineup} was not posted. {later}"
             )
     return lines
 
@@ -507,12 +556,7 @@ async def _sync_hint(
     is refused, the line names amending the round again, as a discarded repost's does, with the
     division and the round the change concerns where the payload holds them."""
     if payload.get(_PENDING):
-        command = _AMEND
-        if "division" in payload and _SUBJECT_NUMBER in payload:
-            command += (
-                f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
-            )
-        return amend_again_line(command)
+        return _amend_hint(payload)
     try:
         return await hook.sync_hint(division_id, round_id)
     except sqlite3.Error:
@@ -552,30 +596,6 @@ async def _channel_of(ctx: StepContext, round_id: int) -> tuple[Any, dict[str, A
             f"{context['division_name']}'s verdicts channel (id {int(raw)}) is not in the server"
         )
     return channel, context
-
-
-async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
-    """Remove the heading the job's last try sent and could not save the id of, so that a retry
-    leaves no second copy. A heading is one message; a verdict's or a card's may be several
-    (`standing_posts.remove_kept`).
-
-    A removal Discord refuses stops the queue again, carrying on what the heading's picture said
-    when it was drawn, for the try that posts to hand back."""
-    message_id = (ctx.kept or {}).get("message_id")
-    if message_id is None:
-        return
-    text_channel = as_text_channel(channel)
-    if text_channel is None:
-        return
-    left = await _delete_posting(
-        text_channel, int(message_id), [int(message_id)], label="verdict",
-        kind="notice", now=ctx.now, failures=[],
-    )
-    if left:
-        raise drawn_kept(ctx.kept).carried_by(StepFailedOnDiscord(
-            "the message the earlier try sent could not be removed",
-            result={"message_id": int(message_id)},
-        ))
 
 
 # ---------------------------------------------------------------------------
@@ -699,7 +719,13 @@ async def _heading_still_due(ctx: StepContext, hook: AttendanceAfterReview) -> b
 async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResult:
     round_id = int(ctx.step_payload["round_id"])
     channel, context = await _channel_of(ctx, round_id)
-    await _take_down_kept(channel, ctx)
+    # The heading a try posted and failed to record. It comes down as the notice it is, and a
+    # removal Discord refuses stops the queue again, keeping what the picture said when it was
+    # drawn for the try that posts to hand back.
+    try:
+        await standing_posts.remove_kept(ctx.bot, ctx.kept, delete=delete_notice)
+    except StepFailedOnDiscord as stop:
+        raise drawn_kept(ctx.kept).carried_by(stop) from stop.__cause__
     heading = verdict_banner_drawing.resolve_drawing(
         season_number=context.get("season_number"),
         division_name=context["division_name"],
@@ -753,7 +779,7 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
     if attachment is None:
         drawn = drawn.text_now(TextOutcome.SENT)
     return StepResult(
-        result={"message_id": message.id, "channel_id": channel.id, **drawn.result()},
+        result={"new": message.id, "channel_id": channel.id, **drawn.result()},
         lines=drawn.lines, linked=drawn.linked, drawn=drawn.drawn(),
     )
 

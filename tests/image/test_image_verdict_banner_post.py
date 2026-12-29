@@ -197,7 +197,8 @@ async def test_the_attachment_is_named_for_the_round_it_heads():
 
 
 async def test_a_text_heading_is_returned_so_it_can_be_taken_down(flow):
-    """The message is what an amendment records and later removes (#345).
+    """The message is what an amendment records and later removes (#345), kept under `new`, where
+    a Discard looks for what a post left standing.
 
     A heading that went unrecorded would be left standing over the empty space where the run
     it headed used to be.
@@ -207,7 +208,7 @@ async def test_a_text_heading_is_returned_so_it_can_be_taken_down(flow):
 
     result = await _head(flow, channel)
 
-    assert result.result == {"message_id": 777, "channel_id": channel.id}
+    assert result.result == {"new": 777, "channel_id": channel.id}
     assert channel.sent == [("**Season 5 Pit Wall Premier Round 8**", None)]
 
 
