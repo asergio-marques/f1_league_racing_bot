@@ -8,8 +8,8 @@ resolved to a driver through any account they have held (`driver_reference`), an
 then does is `driver_commands`', as for the member group, so a fake driver is acted on as a real
 one is. Since any account's mention can be typed here, no command of this group takes the member
 group's `account`; a real driver who has left the server is refused, or said to have left, by the
-change itself, and a fake driver never is. `/driver assign-bulk` takes a mention a line in its pasted list, as the member group does,
-and finds each through `resolve_driver`.
+change itself, and a fake driver never is. `/driver assign-bulk` takes a mention a line in its
+pasted list, as the member group does, and finds each through `resolve_driver`.
 
 **Which group the server shows is the swap's** (`test_mode/driver_commands.py`): the member group is
 global and this one is put on the league's server only while test mode is on. So that the two never
