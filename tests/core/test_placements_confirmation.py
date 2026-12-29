@@ -77,14 +77,16 @@ def _cog(db_path, *, weather=False, results=False, attendance=False) -> SeasonCo
 async def _faults(cog, guild=None) -> tuple[list[str], list[str]]:
     """What stops the season's placements being confirmed: the gate both confirmations run,
     handed the league's database, *guild* to look its channels up on, and every hook
-    it asks the modules through off the bot."""
-    return await run_check(
+    it asks the modules through off the bot. Answers the unsettled signups and the channels at
+    fault, leaving out the divisions' roles, which `test_approval_checks.py` reads."""
+    unsettled, channels, *_ = await run_check(
         "placement_confirmation_faults",
         cog.bot,
         cog.bot.db_path,
         SEASON_ID,
         guild,
     )
+    return unsettled, channels
 
 
 async def _approve(cog, interaction) -> None:
@@ -390,6 +392,61 @@ async def test_the_confirmation_names_every_missing_channel_at_once_and_commits_
     assert "**Pro** has no results channel — `/results channel results`." in refusal
     assert "**Am** has no standings channel" in refusal
     assert "**Am** has no verdicts channel — `/results channel verdicts`." in refusal
+    cog.bot.season_service.transition_to_active.assert_not_awaited()
+
+
+@pytest.mark.parametrize("others", [
+    pytest.param(False, id="nothing-else-wrong"),
+    pytest.param(True, id="between-an-unsettled-signup-and-a-missing-channel"),
+])
+async def test_the_confirmation_refuses_a_deleted_division_role_and_commits_nothing(
+    db_path, others,
+):
+    """The role of Pro and Am has been deleted from the server, and so has that of Gone, which is
+    cancelled. A manager presses ✅ Approve on the placements review: the season is not started, and
+    the refusal and its line in the log channel name Pro's role and Am's, with the command that
+    sets another, and say nothing of Gone's [COR-CNF-054]. Where Alice is also not yet placed and Am
+    has no lineup channel, the one refusal names all four faults: Alice, the roles, the channel."""
+    faults = [
+        "**Pro**'s role is no longer on the server — `/division amend`.",
+        "**Am**'s role is no longer on the server — `/division amend`.",
+    ]
+    if others:
+        await _driver(db_path, "1", "UNASSIGNED", "Alice")
+        faults = [
+            "**`Alice`** — not yet placed", *faults,
+            "**Am** has no lineup channel — `/division lineup-channel`.",
+        ]
+    else:
+        async with get_connection(db_path) as db:
+            await db.execute("UPDATE divisions SET lineup_channel_id = 200 WHERE id = 2")
+            await db.commit()
+    cog = _cog(db_path)
+    hold_setup(cog.bot.season_service, SimpleNamespace(season_id=SEASON_ID, season_number=1))
+    cog.bot.season_service.get_stage = AsyncMock(return_value=SeasonStage.PLACEMENTS)
+    cog.bot.season_service.get_divisions = AsyncMock(
+        return_value=[SimpleNamespace(id=1, name="Pro", status="SETUP")]
+    )
+    cog.bot.season_service.validate_division_tiers = AsyncMock()
+    cog.bot.season_service.get_division_rounds = AsyncMock(return_value=[])
+    cog.bot.season_service.transition_to_active = AsyncMock()
+    cog.bot.output_router.post_log = AsyncMock()
+    interaction = MagicMock()
+    interaction.guild = server_holding(roles_gone=(1,))
+    interaction.guild_id = SERVER_ID
+    interaction.user.id = USER_ID
+    interaction.response.defer = AsyncMock()
+    interaction.followup.send = AsyncMock()
+    interaction.client = cog.bot
+
+    await _approve(cog, interaction)
+
+    (call,) = interaction.followup.send.await_args_list
+    assert call.args[0].splitlines() == [
+        "⛔ Season cannot be approved:", *(f"- {fault}" for fault in faults)
+    ]
+    [line] = [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
+    assert line.splitlines()[1:] == faults
     cog.bot.season_service.transition_to_active.assert_not_awaited()
 
 

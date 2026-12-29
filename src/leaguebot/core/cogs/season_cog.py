@@ -720,7 +720,7 @@ class SeasonCog(commands.Cog):
         # ── Server-level unsettled signups ──────────
         # Named in the public report, every one of them, so that whoever reads the review sees who
         # is still to be placed or turned down — not merely how many.
-        unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
+        unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
             driver_names_read=self.bot.driver_names_read,
             division_channel_faults_read=self.bot.division_channel_faults_read,
@@ -786,6 +786,8 @@ class SeasonCog(commands.Cog):
                 "`/season placements-review` again.",
                 ephemeral=True,
             )
+        if role_faults:
+            await self._send_role_faults(poster, role_faults)
         if channel_faults:
             await self._send_channel_faults(poster, channel_faults)
         no_divisions = not await approval_checks.season_has_divisions(
@@ -802,6 +804,7 @@ class SeasonCog(commands.Cog):
             and not module_refusals
             and not name_problems
             and not unsettled
+            and not role_faults
             and not channel_faults
             and not no_divisions
         )
@@ -809,6 +812,20 @@ class SeasonCog(commands.Cog):
             interaction, "/season placements-review", season.id, report, pictures,
             offered=offered, view="approve",
         )
+
+    @staticmethod
+    async def _send_role_faults(poster: _ReviewPoster, role_faults: list[str]) -> None:
+        """Tell the reviewer, privately, which division roles withhold the button.
+
+        One message for both reviews, each fault saying what puts it right.
+        """
+        body = "\n".join(f"- {line}" for line in role_faults)
+        for chunk in chunk_message(
+            "⛔ **Every division needs a role the bot can give its drivers.**\n"
+            f"{body}\n"
+            "Put each right, then run `/season placements-review` again."
+        ):
+            await poster.reply(chunk, ephemeral=True)
 
     @staticmethod
     async def _send_channel_faults(poster: _ReviewPoster, channel_faults: list[str]) -> None:
@@ -844,9 +861,9 @@ class SeasonCog(commands.Cog):
         is the one the league receives.
 
         **It withholds its button on what would stop the confirmation**, as the first
-        review does: an unsettled signup, a channel a division posts to that is not set or no
-        longer on the server, a fault of the image configuration, and any lineup the review
-        shows that will not draw.
+        review does: an unsettled signup, a division's role the bot cannot give its drivers, a
+        channel a division posts to that is not set or no longer on the server, a fault of the
+        image configuration, and any lineup the review shows that will not draw.
         """
         await interaction.response.defer(ephemeral=True)
         poster = _ReviewPoster(interaction)
@@ -905,7 +922,7 @@ class SeasonCog(commands.Cog):
         lines.append("")
         report.append("\n".join(lines))
 
-        unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
+        unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
             driver_names_read=self.bot.driver_names_read,
             division_channel_faults_read=self.bot.division_channel_faults_read,
@@ -925,6 +942,8 @@ class SeasonCog(commands.Cog):
                 "Settle them, then run `/season placements-review` again.",
                 ephemeral=True,
             )
+        if role_faults:
+            await self._send_role_faults(poster, role_faults)
         if channel_faults:
             await self._send_channel_faults(poster, channel_faults)
         if configuration_faults:
@@ -938,7 +957,7 @@ class SeasonCog(commands.Cog):
                 await poster.reply(chunk, ephemeral=True)
         await self._ask_review(
             interaction, "/season placements-review", season.id, report, pictures,
-            offered=not (unsettled or channel_faults or configuration_faults),
+            offered=not (unsettled or role_faults or channel_faults or configuration_faults),
             view="mid_season",
             question=(
                 "\U0001f4cb **Do you confirm these placements?**\n"

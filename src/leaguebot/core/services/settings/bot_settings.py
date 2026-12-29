@@ -97,7 +97,9 @@ from leaguebot.core.services.modules.hub_service import (
     apply_hub_permissions,
     reapply_hub_permissions,
 )
+from leaguebot.core.services.seasons.season_service import division_role_held_on
 from leaguebot.core.services.settings.config_service import LEAGUE_ROLE_NAMES
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.services.queue.setting_change import After, RENAMED_OUTCOME, Saved, Setting
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
@@ -235,17 +237,22 @@ async def init_refusals(
 
 
 async def _role_held_refusal(
-    config: "ConfigService", roles: "TeamRoleService", column: str, role_id: int
+    db_path: str, config: "ConfigService", roles: "TeamRoleService", column: str, role_id: int
 ) -> str | None:
     """Why *role_id* cannot be the league's role *column* for what holds it already, or None: a
-    role of the other pair (`_GOVERNING_ROLES`, `_STANDING_ROLES`), or a team, the Reserve team
-    included. Read from the database as the check runs, at the ask and again as the change starts.
+    role of the other pair (`_GOVERNING_ROLES`, `_STANDING_ROLES`), a team, the Reserve team
+    included, or a division of the live season. Read from the database as the check runs, at the
+    ask and again as the change starts.
     """
     apart = _STANDING_ROLES if column in _GOVERNING_ROLES else _GOVERNING_ROLES
     held = await config.league_role_held(role_id, apart)
     if held is None:
         team = await roles.team_holding_role(role_id)
         held = None if team is None else f'the role of "{team}"'
+    if held is None:
+        async with get_connection(db_path) as db:
+            division = await division_role_held_on(db, role_id)
+        held = None if division is None else f"the role of division **{division}**"
     if held is None:
         return None
     return (
@@ -267,7 +274,8 @@ def _bot_setting(
     asks which module holds the channel already, and *needs*, which says what the channel's use
     asks of the bot, judged straight after the in-use refusal. A role setting is handed neither,
     but *roles*, which says whether a team has the role: its check refuses `@everyone`, whose id is
-    the server's own, and a role that is the base role, the driver role or a team's."""
+    the server's own, and a role that is the base role, the driver role, a team's or a division's
+    of the live season."""
     kind_name, command, label, change_type, channel_setting = _SETTINGS[column]
     is_role = channel_setting is None
 
@@ -298,7 +306,7 @@ def _bot_setting(
             assert roles is not None  # a role setting is built with the team roles
             if value == config_now.server_id:
                 return Verdict.refuse(_everyone_refusal(column))
-            held = await _role_held_refusal(config, roles, column, value)
+            held = await _role_held_refusal(ctx.db_path, config, roles, column, value)
             if held is not None:
                 return Verdict.refuse(held)
         return Verdict.go()
@@ -534,9 +542,10 @@ def _league_role_setting(
     role still on the server, and held by every driver, be swept aside while the season stays
     fixed.
 
-    **A role that governs the bot, or a team's, is refused in the same `check`**
-    (`_role_held_refusal`), after the season's lock: the bot grants the driver role, and a replaced
-    base role, to drivers, who would be given the league admin or manager role with it.
+    **A role that governs the bot, a team's, or a division's of the live season, is refused in the
+    same `check`** (`_role_held_refusal`), after the season's lock: the bot grants the driver role,
+    and a replaced base role, to drivers, who would be given the league admin or manager role with
+    it, or a team's or a division's role that is not theirs.
 
     **The save reads the role it replaces itself** (`current`, kept in its result as *replaced*),
     never the role the ask saw, for the same reason. `check`'s having passed is `save`'s own proof
@@ -585,7 +594,9 @@ def _league_role_setting(
             )
             if not replacing_gone:
                 return Verdict.refuse(season_fixed_refusal(command, season_number))
-        held = await _role_held_refusal(config, roles, column, int(ctx.payload["value"]))
+        held = await _role_held_refusal(
+            ctx.db_path, config, roles, column, int(ctx.payload["value"])
+        )
         return Verdict.go() if held is None else Verdict.refuse(held)
 
     async def save(db: aiosqlite.Connection, payload: dict[str, Any]) -> Saved:

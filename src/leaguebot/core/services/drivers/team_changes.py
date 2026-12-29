@@ -64,7 +64,13 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
-from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, role_move_step
+from leaguebot.core.services.drivers.role_moves import (
+    MOVE_ROLES,
+    drivers_moved,
+    problems_reported,
+    role_move_step,
+    with_problems,
+)
 from leaguebot.core.services.seasons.season_service import live_season, live_season_on
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME, TeamService, resolve_team_reference
 from leaguebot.core.utils.asset_slug import normalise
@@ -198,8 +204,9 @@ async def _role_refusal(
     other_than: str | None = None, suffix: str = "",
 ) -> Verdict | None:
     """The refusal of the role *role_id* for a team, or None: a role no longer on the server, one
-    the bot cannot grant, or one a team other than *other_than* holds or the league has as one of
-    its own four roles (`TeamRoleService.held_refusal`), each in its words, *suffix* following it.
+    the bot cannot grant, or one already held, by a team other than *other_than*, by the league as
+    one of its own four roles, or by a division of the live season
+    (`TeamRoleService.held_refusal`), each in its words, *suffix* following it.
 
     Where the league's server is not in the cache the role cannot be looked up and is not refused
     for it: only what holds it is checked, and a role job that finds no server ends with the problem
@@ -426,32 +433,6 @@ def _moves(
     )
 
 
-def _moved(ctx: OutcomeContext) -> int:
-    """How many drivers the role moves moved in full: not one Discord refused, nor one who has
-    left the server."""
-    return sum(
-        1 for view in ctx.steps
-        if view.name == MOVE_ROLES and view.done
-        and not (view.result or {}).get("problem") and not (view.result or {}).get("gone")
-    )
-
-
-def _problems(ctx: OutcomeContext) -> list[str]:
-    """What the role moves left undone, in the order they ran: a role Discord refused."""
-    return [
-        str(view.result["problem"]) for view in ctx.steps
-        if view.name == MOVE_ROLES and view.result and view.result.get("problem")
-    ]
-
-
-def _with_problems(reply: str, ctx: OutcomeContext) -> str:
-    """*reply*, and beneath it what Discord refused, where it refused any."""
-    problems = _problems(ctx)
-    if not problems:
-        return reply
-    return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
-
-
 def _role_was_to(
     was_id: int | None, payload: dict[str, Any], new_id: int | None, new_name: str | None
 ) -> str:
@@ -486,7 +467,7 @@ def _close_step(command: str, details: Callable[[StepContext], str]) -> Step:
             return StepResult(result={"closed": True})
         line = (
             f"{ctx.named} | {command} | Success\n{details(ctx)}"
-            + "".join(f"\n  not done: {each}" for each in _problems(ctx))
+            + "".join(f"\n  not done: {each}" for each in problems_reported(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
 
@@ -633,7 +614,7 @@ def team_modify_change(
         )
         return (
             f"  team: {full_name}\n  shorthand: {shorthand}\n{role}"
-            f"  seated drivers moved: {_moved(ctx)}"
+            f"  seated drivers moved: {drivers_moved(ctx)}"
         )
 
     def outcome(ctx: OutcomeContext) -> str:
@@ -661,10 +642,10 @@ def team_modify_change(
             lines.append("  Role: " + _role_was_to(
                 saved["was_role_id"], payload, int(payload["role_id"]), payload["role_name"]
             ))
-            moved = _moved(ctx)
+            moved = drivers_moved(ctx)
             if moved:
                 lines.append(f"  {moved} seated driver(s) moved to the new role.")
-        return _with_problems("\n".join(lines), ctx)
+        return with_problems("\n".join(lines), ctx)
 
     return ChangeType(
         kind=TEAM_MODIFY,
@@ -780,10 +761,10 @@ def team_reserve_role_change(
         reply = "✅ Reserve team role: " + _role_was_to(
             saved["was_role_id"], payload, role_id, payload["role_name"]
         ) + "."
-        moved = _moved(ctx)
+        moved = drivers_moved(ctx)
         if moved:
             reply += f" {moved} seated driver(s) moved to the new role."
-        return _with_problems(reply, ctx)
+        return with_problems(reply, ctx)
 
     return ChangeType(
         kind=TEAM_RESERVE_ROLE,

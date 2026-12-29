@@ -4,7 +4,8 @@ Issue #208. The four commands that change a division after it exists. They divid
 and the division is the point of the file.
 
 **Delete, rename and amend are for a season being set up, in Placements. Cancel is for a season
-already running.** A season being set up has nothing armed — no jobs, no roles granted, no lineups
+already running**, as is one amendment alone: a division's role deleted from the server is replaced
+there, nobody holding it any longer (#1111). A season being set up has nothing armed — no jobs, no roles granted, no lineups
 posted — so a division in it can simply go. Once the season is under way that is no longer true,
 and `/division cancel` is the irreversible, confirmation-guarded alternative: it stands the
 division down, cancels every scheduled job it owns and tells the drivers, rather than removing rows
@@ -50,6 +51,19 @@ import pytest
 from leaguebot.core.cogs.division_cog import DivisionCog
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.seasons.season_service import SeasonImmutableError
+from tests.support.division_roles import (
+    HELD,
+    LOST_MEANWHILE,
+    MADE_THE_LEAGUE_ADMIN_ROLE,
+    UNGRANTABLE,
+    WANTED,
+    as_logged,
+    held_by_an_ended_season,
+    refused_as,
+    refused_as_the_role_of,
+    role_server,
+    write_each,
+)
 from tests.support.setup_rounds import (
     NAMED,
     NOW,
@@ -274,6 +288,14 @@ _STANDING = [("Pro", 1, 555), ("Am", 2, 556)]
 _RENAME = "`/division rename`"
 _AMEND = "`/division amend`"
 _DELETE = "`/division delete`"
+
+#: `/division amend` refused where the season is neither in Placements nor being raced.
+_AMEND_NOT_NOW = (
+    "❌ `/division amend` is only permitted while the season is in placements or, to replace a role "
+    "no longer on the server, while it is being raced."
+)
+#: The same, once the season is raced, where a name or a tier is given.
+_ROLE_ALONE = f"{_AMEND_NOT_NOW} Give `role` alone."
 
 
 async def _league(tmp_path, *, stage: str | None = "PLACEMENTS", raced: bool = False):
@@ -639,8 +661,7 @@ async def _approve_the_season(db) -> None:
             id="amend-the-division-deleted-and-another-given-its-name",
         ),
         pytest.param(
-            "amend", {"tier": 3}, None, _approve_the_season,
-            "❌ `/division amend` is only permitted while the season is in placements.",
+            "amend", {"tier": 3}, None, _approve_the_season, _ROLE_ALONE,
             _STANDING, [],
             id="amend-the-season-approved",
         ),
@@ -815,14 +836,12 @@ async def _amend_asked(league, asked):
             id="amend-no_option",
         ),
         pytest.param(
-            "amend", {"raced": True}, {},
-            "❌ `/division amend` is only permitted while the season is in placements.",
+            "amend", {"raced": True}, {}, _ROLE_ALONE,
             id="amend-a_season_being_raced_and_none_being_set_up",
         ),
         *(
             pytest.param(
-                "amend", {"stage": stage}, {},
-                "❌ `/division amend` is only permitted while the season is in placements.",
+                "amend", {"stage": stage}, {}, _AMEND_NOT_NOW,
                 id=f"amend-before_placements_{stage.lower()}",
             )
             for stage in ("CONFIGURATION", "WAITING", "SIGNUPS")
@@ -909,6 +928,495 @@ async def test_amending_to_a_tier_the_rule_refuses_is_refused_in_adds_words(tmp_
     assert await _divisions(league.db_path) == _STANDING
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [refusal_line(_AMEND, reply)]
+
+
+# ---------------------------------------------------------------------------
+# The role a division is amended to (#1111)
+# ---------------------------------------------------------------------------
+#
+# In Placements the new role is judged as a new division's is (`test_division_add_duplicate.py`):
+# what the bot can grant at the ask and not again, what holds the role at the ask, again as the
+# change starts, and in its save [COR-DIV-026]. A division given the role it already holds is
+# answered that nothing changed, and never refused for holding it, which
+# `test_amending_a_division_to_the_values_that_stand_changes_nothing` pins.
+
+
+async def _ask_wanted(league, role_id: int = WANTED, **fields):
+    """`/division amend` of Pro giving it the role *role_id*, named Pro drivers, and *fields*: the
+    interaction."""
+    return await _ask_amend(league, role=_role(role_id, "Pro drivers"), **fields)
+
+
+def _amend_refused(reply: str) -> str:
+    """The log channel's line for `/division amend` refused with *reply*, its mentions in code."""
+    return as_logged(refusal_line(_AMEND, reply))
+
+
+@pytest.mark.parametrize("when", ["ask", "start"])
+@pytest.mark.parametrize("holds, reply", HELD)
+async def test_a_division_amendment_is_refused_a_role_something_else_has(
+    tmp_path, when, holds, reply
+):
+    """[COR-DIV-026], [COR-ROL-031], [COR-ROL-032]: the bot gives a division's role to each driver
+    it places there, so the league admin role given a division would make a league admin of each of
+    them. The season is in Placements, holding Pro (role 555) and Am. The manager runs `/division
+    amend` of Pro with a role that is the league admin role, the manager role, both, the base role,
+    the driver role, a team's, the Reserve team's or that of another division, Rookie: before they
+    ask (*ask*), or once they are acknowledged and before the queue runs the change (*start*). They
+    are refused, told what has the role; Pro keeps 555, no audit entry is written, the log channel
+    takes the refusal as its one line, and the queue is not stopped."""
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _league(tmp_path)
+    if when == "ask":
+        await write_each(league.db_path, holds)
+    asked = await _ask_wanted(league)
+    assert len(await change_rows(league.db_path)) == (0 if when == "ask" else 1)
+    if when == "start":
+        await write_each(league.db_path, holds)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == reply
+    assert (await _divisions(league.db_path))[:2] == _STANDING
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_amend_refused(reply)]
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_division_may_be_given_the_role_a_division_of_an_ended_season_had(tmp_path):
+    """[COR-DIV-026], [COR-ROL-032]: a division's role is kept from the other divisions of its own
+    season alone, so a league may use last season's roles again. The season is in Placements,
+    holding Pro (role 555) and Am, and the season before it, completed, had Rookie. The manager runs
+    `/division amend` of Pro with Rookie's role. They are not refused: the queue runs the change,
+    and Pro has the role."""
+    from tests.support.change_queue import run_queue
+
+    league = await _league(tmp_path)
+    await write_each(league.db_path, held_by_an_ended_season())
+    await _ask_wanted(league)
+    await run_queue(league.bot)
+
+    assert await _divisions(league.db_path) == [
+        ("Pro", 1, WANTED), ("Am", 2, 556), ("Rookie", 9, WANTED),
+    ]
+
+
+@pytest.mark.parametrize("server, reply", UNGRANTABLE)
+async def test_a_division_amendment_is_refused_a_role_the_bot_cannot_grant(
+    tmp_path, server, reply
+):
+    """[COR-DIV-026], [COR-ROL-009]: a role the bot cannot grant would stop the queue at every
+    driver placed in the division. The season is in Placements, holding Pro (role 555) and Am. The
+    manager runs `/division amend` of Pro with `@everyone`, a role an integration manages, one above
+    the bot's highest, any role while the bot lacks Manage Roles, or one no longer on the server.
+    They are refused at once, told why and what to do; nothing is asked of the queue, Pro keeps 555,
+    no audit entry is written, and the log channel takes the refusal as its one line."""
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _league(tmp_path)
+    role_server(league.bot, **server)
+    asked = await _ask_wanted(league)
+
+    assert last_said(asked) == reply
+    assert await change_rows(league.db_path) == []
+    assert await _divisions(league.db_path) == _STANDING
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_amend_refused(reply)]
+
+
+@pytest.mark.parametrize("server", LOST_MEANWHILE)
+async def test_a_division_s_new_role_is_not_judged_grantable_again_as_the_amendment_starts(
+    tmp_path, server
+):
+    """[COR-ROL-009]: whether the bot can grant a role is judged as it is given and not again. The
+    season is in Placements, holding Pro and Am. The manager runs `/division amend` of Pro with a
+    role the bot can grant, and is acknowledged; before the queue runs it, an integration takes over
+    the role, it is moved above the bot's highest, the bot loses Manage Roles, or the role is
+    deleted from the server. The queue runs, and Pro has the role: the confirmation of placements
+    judges it later."""
+    from tests.support.change_queue import run_queue
+
+    league = await _league(tmp_path)
+    role_server(league.bot)
+    await _ask_wanted(league)
+    role_server(league.bot, **server)
+    await run_queue(league.bot)
+
+    assert await _divisions(league.db_path) == [("Pro", 1, WANTED), ("Am", 2, 556)]
+
+
+# ---------------------------------------------------------------------------
+# A deleted role replaced while the season is raced (#1111)
+# ---------------------------------------------------------------------------
+#
+# Once the season is raced, `/division amend` replaces a role no longer on the server and changes
+# nothing else, and gives the new role to every driver with a confirmed seat in the division, a
+# job each [COR-DIV-030], naming in its reply and its line each it could not be given to
+# [COR-DIV-031]. These run on `ongoing_league`'s season, holding Pro (tier 1, role 801), where Liam
+# (101) and Marco (102) are seated, and Am (tier 2, role 802), where Conor (103) is.
+
+_RACED_STANDING = [("Pro", 1, 801), ("Am", 2, 802)]
+_PRO_S_ROLE_STANDS = (
+    "❌ The role of division **Pro** is still on the server, so it cannot be changed while the "
+    "season is being raced."
+)
+_SERVER_NOT_SEEN = (
+    "❌ I cannot see the league's server just now, so I cannot tell whether the role of division "
+    "**Pro** is gone. Try again in a moment."
+)
+_PRO_CANCELLED = "❌ Division **Pro** is cancelled, so its role cannot be replaced."
+
+
+async def _raced_league(tmp_path, *, gone: bool = True):
+    """`ongoing_league`'s season, its test driver Tester (104) seated at Golf in Am; with *gone*,
+    Pro's role 801 deleted from the server."""
+    from tests.support.season_league import PRO_ROLE, ongoing_league
+
+    league = await ongoing_league(tmp_path, test_mode=True)
+    if gone:
+        league.roles_gone.add(PRO_ROLE)
+    return league
+
+
+async def _placed_in_pro(league, user_id: int) -> None:
+    """The driver *user_id*, seated in Am, seated at Echo in Pro instead."""
+    from tests.support.season_league import ECHO, PRO, profile_id
+
+    await league.write(
+        "UPDATE team_seats SET team_instance_id = ?, seat_number = 3 WHERE driver_profile_id = ?",
+        ECHO, profile_id(user_id),
+    )
+    await league.write(
+        "UPDATE driver_season_assignments SET division_id = ? WHERE driver_profile_id = ?",
+        PRO, profile_id(user_id),
+    )
+
+
+async def _placed_unconfirmed_in_pro(league, user_id: int) -> None:
+    """A driver of account *user_id*, placed at Echo in Pro, their placement not yet confirmed."""
+    from tests.support.season_league import ECHO, PRO, SEASON_ID, profile_id
+
+    await league.write(
+        "INSERT INTO driver_profiles (id, discord_user_id, current_state) VALUES (?, ?, 'ASSIGNED')",
+        profile_id(user_id), str(user_id),
+    )
+    await league.write(
+        "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+        "VALUES (?, 4, ?)", ECHO, profile_id(user_id),
+    )
+    await league.write(
+        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+        "team_seat_id, committed) "
+        "SELECT driver_profile_id, ?, ?, id, 0 FROM team_seats WHERE driver_profile_id = ?",
+        SEASON_ID, PRO, profile_id(user_id),
+    )
+
+
+def _replaced_reply(given_to: int, *problems: str) -> str:
+    """`/division amend`'s reply once Pro's deleted role is replaced, word for word: how many
+    drivers were given the new one, then each it could not be given to, then the divisions."""
+    refused = "".join(f"\n- {each}" for each in problems)
+    return (
+        f"✅ Division **Pro** amended. Its role is now <@&{WANTED}>, given to {given_to} driver(s)."
+        + (f"\n⚠️ Done, but on Discord:{refused}" if problems else "")
+        + "\n\n" + _listed([("Pro", 1, WANTED), ("Am", 2, 802)])
+    )
+
+
+def _replaced_line(given_to: int, *problems: str) -> str:
+    """Its line in the log channel, word for word, its mentions in code."""
+    return as_logged(_amend_line(
+        "Pro", "role: Pro drivers (was <@&801>)", f"given to: {given_to} driver(s)",
+        *(f"not done: {each}" for each in problems),
+    ))
+
+
+@pytest.mark.parametrize(
+    "stage, status",
+    [
+        pytest.param("ONGOING", "ACTIVE", id="ongoing"),
+        pytest.param("ONGOING_SIGNUPS", "ACTIVE", id="ongoing-signups"),
+        pytest.param("ONGOING_PLACEMENTS", "ACTIVE", id="ongoing-placements"),
+        pytest.param("ONGOING", "FINISHED", id="the-division-finished"),
+    ],
+)
+async def test_a_deleted_role_is_replaced_while_the_season_is_raced(tmp_path, stage, status):
+    """[COR-DIV-030], [COR-DIV-031]: nobody holds a deleted role, so its replacement is given to
+    the drivers who had it. The season is ongoing, signups or placements being open again or not,
+    Pro raced or finished, and Pro's role, 801, has been deleted from the server. Liam and Marco are
+    seated in Pro, their placements confirmed; the test driver Tester is too; a driver 106 is placed
+    there, their placement not yet confirmed; Conor is seated in Am. The manager runs `/division
+    amend` of Pro with a new role alone, 870, "Pro drivers". They are acknowledged, and the queue
+    runs the change. Pro has the role 870 and is otherwise as it was; one audit entry,
+    `DIVISION_AMENDED`, by Admin, on Pro, stamped with the queue's clock, holds the division as it
+    stood and as it stands; Liam and Marco are each given 870, each by a job of their own, and
+    nobody else has a job, is given a role or has one taken; the log channel holds one line, naming
+    the role, the one it replaced and the two drivers given it; and the reply says so and lists the
+    season's divisions."""
+    import json
+
+    from tests.support.change_queue import run_queue, step_rows, stopped_job
+    from tests.support.season_league import LIAM, MARCO, PRO, TEST_DRIVER
+    from tests.support.settings_league import audit_rows, last_said, log_lines, said
+
+    league = await _raced_league(tmp_path)
+    await _placed_in_pro(league, TEST_DRIVER)
+    await _placed_unconfirmed_in_pro(league, 106)
+    await league.write("UPDATE seasons SET stage = ?", stage)
+    await league.write("UPDATE divisions SET status = ? WHERE id = ?", status, PRO)
+    asked = await _ask_wanted(league)
+    assert said(asked)[0].startswith(acknowledged(_amending("Pro")))
+    await run_queue(league.bot)
+
+    assert await _divisions(league.db_path) == [("Pro", 1, WANTED), ("Am", 2, 802)]
+    [entry] = await audit_rows(league.db_path)
+    assert (entry["change_type"], entry["actor_id"], entry["division_id"]) == (
+        "DIVISION_AMENDED", 4242, PRO
+    )
+    assert entry["old_value"] == {"name": "Pro", "tier": 1, "mention_role_id": 801}
+    assert entry["new_value"] == {"name": "Pro", "tier": 1, "mention_role_id": WANTED}
+    assert entry["timestamp"] == league.clock.now.isoformat()
+    assert sorted(
+        json.loads(row["payload"])["user_id"]
+        for row in await step_rows(league.db_path) if row["name"] == "move_roles"
+    ) == [LIAM, MARCO]
+    assert league.granted == {LIAM: [WANTED], MARCO: [WANTED]}
+    assert league.revoked == {}
+    assert await log_lines(league) == [_replaced_line(2)]
+    assert last_said(asked) == _replaced_reply(2)
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_driver_the_replaced_role_could_not_be_given_to_is_named_and_the_queue_goes_on(
+    tmp_path,
+):
+    """[COR-DIV-031], [COR-QUE-048]: a role Discord refuses a driver is given to them by hand, and
+    holds up nobody else's. The season is ongoing and Pro's role, 801, has been deleted from the
+    server. Liam, Marco and Conor are seated in Pro; Discord refuses to give Liam a role, and Conor
+    has left the server. The manager runs `/division amend` of Pro with the new role 870, and the
+    queue runs it. Pro has 870 and Marco is given it; the reply and the log channel's one line say
+    that one driver was given it and name Liam as not given it, with the kind of fault; Conor is
+    passed over, and named in neither; and the queue is not stopped."""
+    import discord
+
+    from tests.support.change_queue import http_error, run_queue, stopped_job
+    from tests.support.season_league import CONOR, LIAM, MARCO
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _raced_league(tmp_path)
+    await _placed_in_pro(league, CONOR)
+    league.grant_fails[LIAM] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    league.absent.add(CONOR)
+    asked = await _ask_wanted(league)
+    await run_queue(league.bot)
+
+    problem = (
+        f"the role <@&{WANTED}> could not be given to <@{LIAM}>: Discord refused or failed a "
+        "request from the bot"
+    )
+    assert await _divisions(league.db_path) == [("Pro", 1, WANTED), ("Am", 2, 802)]
+    assert league.granted == {MARCO: [WANTED]}
+    assert last_said(asked) == _replaced_reply(1, problem)
+    assert await log_lines(league) == [_replaced_line(1, problem)]
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize(
+    "arranged, asked, reply",
+    [
+        pytest.param((), {"new_name": "Elite", "role": None}, _ROLE_ALONE, id="a-name"),
+        pytest.param((), {"new_name": "Elite"}, _ROLE_ALONE, id="a-name-with-a-role"),
+        pytest.param((), {"tier": 3}, _ROLE_ALONE, id="a-tier-with-a-role"),
+        pytest.param("role-stands", {}, _PRO_S_ROLE_STANDS, id="the-role-still-on-the-server"),
+        pytest.param(
+            ("UPDATE divisions SET status = 'CANCELLED' WHERE name = 'Pro'",), {}, _PRO_CANCELLED,
+            id="the-division-cancelled",
+        ),
+        pytest.param(
+            ("UPDATE seasons SET stage = 'PENDING_COMPLETION'",), {}, _AMEND_NOT_NOW,
+            id="the-season-pending-completion",
+        ),
+        pytest.param(
+            ("UPDATE divisions SET status = 'CANCELLED' WHERE name = 'Am'",),
+            {"role": 802}, refused_as_the_role_of("Am", 802), id="a-cancelled-division-s-role",
+        ),
+        pytest.param((), {"role": "managed"}, UNGRANTABLE[1].values[1],
+                     id="a-role-the-bot-cannot-grant"),
+        pytest.param((), {"name": "Rookie"}, "❌ Division `Rookie` not found.",
+                     id="an-unknown-division"),
+    ],
+)
+async def test_what_a_replacement_of_a_division_s_role_is_refused_while_the_season_is_raced(
+    tmp_path, arranged, asked, reply
+):
+    """[COR-DIV-007], [COR-DIV-030]: once the season is raced a division's role is replaced only
+    where it is gone from the server. The season is ongoing, holding Pro and Am, and Pro's role,
+    801, has been deleted. The manager runs `/division amend` of Pro giving a new name alone; a new
+    name, or a tier, with a new role; or a new role alone, 870: while 801 is still on the server;
+    Pro being cancelled; the season being in Pending completion; the role being Am's, which is
+    cancelled but holds its role until the season ends; the role being managed by an integration;
+    or naming Rookie, which does not exist. They are refused at once, told why; nothing is asked of
+    the queue, both divisions stand as they were, no role is given, no audit entry is written, and
+    the log channel takes the refusal as its one line."""
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _raced_league(tmp_path, gone=arranged != "role-stands")
+    if arranged != "role-stands":
+        await write_each(league.db_path, arranged)
+    asked = {"role": WANTED, **asked}
+    if asked["role"] == "managed":
+        league._role(WANTED).managed = True
+        league._role(WANTED).mention = f"<@&{WANTED}>"
+        asked["role"] = WANTED
+    if asked["role"] is not None:
+        asked["role"] = _role(asked["role"], "Pro drivers")
+    replied = await _ask_amend(league, **asked)
+
+    assert last_said(replied) == reply
+    assert await change_rows(league.db_path) == []
+    assert await _divisions(league.db_path) == _RACED_STANDING
+    assert league.granted == {}
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_amend_refused(reply)]
+
+
+@pytest.mark.parametrize(
+    "meanwhile, reply",
+    [
+        pytest.param(
+            ("UPDATE divisions SET status = 'CANCELLED' WHERE name = 'Pro'",), _PRO_CANCELLED,
+            id="the-division-cancelled",
+        ),
+        pytest.param(
+            ("UPDATE seasons SET stage = 'PENDING_COMPLETION'",), _AMEND_NOT_NOW,
+            id="the-season-pending-completion",
+        ),
+        pytest.param(
+            MADE_THE_LEAGUE_ADMIN_ROLE, refused_as("the league admin role"),
+            id="the-role-made-the-league-admin-role",
+        ),
+    ],
+)
+async def test_a_replacement_of_a_division_s_role_is_judged_again_as_it_starts(
+    tmp_path, meanwhile, reply
+):
+    """The season is ongoing and Pro's role, 801, has been deleted from the server. The manager runs
+    `/division amend` of Pro with a new role, 870, and is acknowledged; before the queue runs it,
+    Pro is cancelled, every division is done (the season Pending completion), or 870 is made the
+    league admin role. The queue runs. The change is refused as it starts, in the words it would
+    meet at the ask; Pro keeps 801, nobody is given a role, no audit entry is written, the log
+    channel takes the refusal as its one line, and the queue is not stopped."""
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _raced_league(tmp_path)
+    asked = await _ask_wanted(league)
+    assert len(await change_rows(league.db_path)) == 1
+    await write_each(league.db_path, meanwhile)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == reply
+    assert await _divisions(league.db_path) == _RACED_STANDING
+    assert league.granted == {}
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_amend_refused(reply)]
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_second_replacement_queued_behind_the_first_is_refused_as_it_starts(tmp_path):
+    """The role judged gone is the one the division has as the change starts, never the one it had
+    at the ask, or a second replacement would sweep aside a role every driver has just been given.
+    The season is ongoing and Pro's role, 801, has been deleted from the server. The manager runs
+    `/division amend` of Pro with the new role 870, and, before the queue runs it, again with 871;
+    both are acknowledged. The queue runs them. The first replaces the role, Liam and Marco being
+    given 870; the second is refused as it starts, the role of Pro being on the server, and gives
+    nobody 871. The log channel holds the first's line and then the refusal."""
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+    from tests.support.season_league import LIAM, MARCO
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _raced_league(tmp_path)
+    first = await _ask_wanted(league)
+    second = await _ask_wanted(league, 871)
+    assert len(await change_rows(league.db_path)) == 2
+    await run_queue(league.bot)
+
+    assert last_said(first) == _replaced_reply(2)
+    assert last_said(second) == _PRO_S_ROLE_STANDS
+    assert await _divisions(league.db_path) == [("Pro", 1, WANTED), ("Am", 2, 802)]
+    assert league.granted == {LIAM: [WANTED], MARCO: [WANTED]}
+    assert await log_lines(league) == [_replaced_line(2), _amend_refused(_PRO_S_ROLE_STANDS)]
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_replacement_is_refused_at_the_ask_alone_where_the_server_cannot_be_found(
+    tmp_path,
+):
+    """[ARC-ERR-021]: with the league's server out of the bot's cache nobody can tell whether a
+    division's role is gone, as `/bot base-role` and `/bot driver-role` have it. The season is
+    ongoing and Pro's role, 801, has been deleted from the server. The manager runs `/division
+    amend` of Pro with a new role, 870, while the server is out of the cache: they are refused at
+    once, told that the bot cannot see the server and to try again, the log channel takes the
+    refusal as its one line, and nothing is asked of the queue. The server is back, they run it again and are
+    acknowledged, and the server drops out of the cache once more before the queue runs. The change
+    is not refused as it starts, the ask having found the role gone: Pro has 870, and the queue is
+    not stopped."""
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _raced_league(tmp_path)
+    league.bot.get_guild.return_value = None
+    refused = await _ask_wanted(league)
+    assert last_said(refused) == _SERVER_NOT_SEEN
+    assert await log_lines(league) == [_amend_refused(_SERVER_NOT_SEEN)]
+    assert await change_rows(league.db_path) == []
+
+    league.bot.get_guild.return_value = league.guild
+    await _ask_wanted(league)
+    assert len(await change_rows(league.db_path)) == 1
+    league.bot.get_guild.return_value = None
+    await run_queue(league.bot)
+
+    assert await _divisions(league.db_path) == [("Pro", 1, WANTED), ("Am", 2, 802)]
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("raced", [False, True], ids=["in-placements", "while-raced"])
+async def test_a_division_amendment_s_save_refuses_a_role_made_the_league_admin_role_since_its_check(
+    tmp_path, raced
+):
+    """`/bot admin-role` overtakes a stop on the league lane, so it may take a role after an
+    amendment has passed its check. The season is in Placements, or ongoing with Pro's role deleted
+    from the server. The manager runs `/division amend` of Pro with a new role, 870; the change's
+    check passes as it starts, and 870 is made the league admin role before its save. The change
+    ends refused in the words the ask would give, the log channel taking the refusal as its one
+    line: Pro keeps its role, no audit entry is written, nobody is given the role, and the queue is
+    not stopped."""
+    from tests.core.test_team_changes import _check_then
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    async def _taken(league) -> None:
+        await write_each(league.db_path, MADE_THE_LEAGUE_ADMIN_ROLE)
+
+    league = await (_raced_league(tmp_path) if raced else _league(tmp_path))
+    standing = await _divisions(league.db_path)
+    asked = await _ask_wanted(league)
+    taken = _check_then(league, "core.division_amend", _taken)
+    await run_queue(league.bot)
+
+    reply = refused_as("the league admin role")
+    assert taken == [True]
+    assert last_said(asked) == reply
+    assert await _divisions(league.db_path) == standing
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_amend_refused(reply)]
+    if raced:
+        assert league.granted == {}
+    assert await stopped_job(league.db_path) is None
 
 
 # ---------------------------------------------------------------------------
@@ -1034,11 +1542,20 @@ async def test_a_division_typed_in_another_case_is_named_as_it_is_named(tmp_path
 
 
 def test_division_rename_describes_itself_as_a_placements_command():
-    """`/division rename` runs in Placements alone, as `/division amend` does, and the description
-    Discord shows a manager beside the command says so, as amend's does, rather than "(setup
-    only)": a season being set up but not yet in Placements refuses it."""
+    """`/division rename` runs in Placements alone, and the description Discord shows a manager
+    beside the command says so, rather than "(setup only)": a season being set up but not yet in
+    Placements refuses it."""
     assert DivisionCog.division_rename.description == (
         "Rename a division while the season is in placements."
+    )
+
+
+def test_division_amend_describes_what_it_does_in_placements_and_once_the_season_is_raced():
+    """`/division amend` changes a division in Placements, and once the season is raced replaces a
+    role deleted from the server and nothing else (#1111): the description Discord shows a manager
+    beside the command says both."""
+    assert DivisionCog.division_amend.description == (
+        "Amend a division in placements, or replace its deleted role while the season is raced."
     )
 
 

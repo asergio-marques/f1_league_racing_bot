@@ -52,6 +52,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
 from tests.support.channel_faults import answer_attachments, league_server, server_holding
 from tests.support.channel_uses import sign_up_channel_uses_read, sign_up_setting_channels_read
+from tests.support.division_roles import held_by_an_ended_season
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 4242
@@ -1268,19 +1269,28 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
 
 
 #: The roles a league may already have that neither the league admin nor the manager role may be:
-#: the statement that sets role 903 as each, and how a refusal names it.
+#: the statements that set role 903 as each, and how a refusal names it.
 _STANDING_HOLDERS = [
-    pytest.param("UPDATE server_configs SET base_role_id = 903", "the base role", id="base"),
-    pytest.param("UPDATE server_configs SET driver_role_id = 903", "the driver role", id="driver"),
+    pytest.param(("UPDATE server_configs SET base_role_id = 903",), "the base role", id="base"),
     pytest.param(
-        "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
-        "VALUES ('Echo Racing', 903, '2026-10-01T00:00:00+00:00')",
+        ("UPDATE server_configs SET driver_role_id = 903",), "the driver role", id="driver"
+    ),
+    pytest.param(
+        ("INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+         "VALUES ('Echo Racing', 903, '2026-10-01T00:00:00+00:00')",),
         'the role of "Echo Racing"', id="team",
     ),
     pytest.param(
-        "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
-        "VALUES ('Reserve', 903, '2026-10-01T00:00:00+00:00')",
+        ("INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+         "VALUES ('Reserve', 903, '2026-10-01T00:00:00+00:00')",),
         'the role of "Reserve"', id="reserve-team",
+    ),
+    pytest.param(
+        ("INSERT INTO seasons (start_date, status, season_number, stage) "
+         "VALUES ('2026-10-01', 'ACTIVE', 4, 'ONGOING')",
+         "INSERT INTO divisions (season_id, name, mention_role_id) "
+         "VALUES ((SELECT id FROM seasons), 'Pro', 903)"),
+        "the role of division **Pro**", id="division",
     ),
 ]
 
@@ -1290,9 +1300,10 @@ _GOVERNING = [
 ]
 
 
-async def _write(db_path: str, sql: str) -> None:
+async def _write(db_path: str, *statements: str) -> None:
     async with get_connection(db_path) as db:
-        await db.execute(sql)
+        for sql in statements:
+            await db.execute(sql)
         await db.commit()
 
 
@@ -1302,8 +1313,9 @@ async def _write(db_path: str, sql: str) -> None:
 async def test_a_governing_role_is_refused_a_role_drivers_or_members_hold(
     tmp_path, attribute, column, holds, held, when
 ):
-    """[COR-ROL-027], [COR-ROL-030], [COR-ROL-031]: the league's server is set up, and role 903 is
-    its base role, its driver role, a team's role or the Reserve team's, either before an
+    """[COR-ROL-027], [COR-ROL-030], [COR-ROL-031], [COR-ROL-032]: the league's server is set up,
+    and role 903 is its base role, its driver role, a team's role, the Reserve team's or that of
+    Pro, a division of Season 4, being raced (#1111), either before an
     administrator gives it to `/bot manager-role` or `/bot admin-role` (*ask*), or once they are
     acknowledged and before the queue runs the change (*start*). They are refused, told what the
     role is; the setting keeps its role, no audit entry is written, and the log channel takes the
@@ -1316,12 +1328,12 @@ async def test_a_governing_role_is_refused_a_role_drivers_or_members_hold(
     command, label = _WORDS[column]
     interaction = _asking(bot, command[1:])
     if when == "ask":
-        await _write(db_path, holds)
+        await _write(db_path, *holds)
 
     await _unwrap(getattr(BotCog, attribute))(BotCog(bot), interaction, _role(903))
     if when == "start":
         assert acknowledgement(interaction).startswith(f"⏳ Setting **{label}** to <@&903>.")
-        await _write(db_path, holds)
+        await _write(db_path, *holds)
     else:
         assert await change_rows(db_path) == []
     await run_queue(bot)
@@ -1333,6 +1345,29 @@ async def test_a_governing_role_is_refused_a_role_drivers_or_members_hold(
     assert await _audit_rows(db_path) == []
     (line,) = _delivered(bot, CONFIGURED_LOG)
     assert line.startswith("⛔") and command in line and line.endswith(f"`<@&903>` {reason}")
+
+
+@pytest.mark.parametrize("attribute,column", _GOVERNING)
+async def test_a_governing_role_may_be_the_role_a_division_of_an_ended_season_had(
+    tmp_path, attribute, column
+):
+    """[COR-ROL-032]: a division's role is kept apart while its season is live, and is free once it
+    has ended (#1111). The league's server is set up, no season is live, and role 903 is that of
+    Rookie, a division of Season 1, completed. An administrator gives 903 to `/bot manager-role` or
+    `/bot admin-role`. They are not refused: the queue runs the change, and the setting holds 903."""
+    from tests.support.change_queue import run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    await _write(db_path, *held_by_an_ended_season(903))
+    bot = await _queued_bot(db_path)
+
+    await _unwrap(getattr(BotCog, attribute))(
+        BotCog(bot), _asking(bot, _WORDS[column][0][1:]), _role(903)
+    )
+    await run_queue(bot)
+
+    assert (await _row(db_path))[column] == 903
 
 
 @pytest.mark.parametrize("attribute,column", _GOVERNING)

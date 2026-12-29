@@ -14,7 +14,9 @@ Placements (no season being set up reads the same), a tier below 1, a name the l
 refuse, a name the season holds already (compared as Python lowercases it, so that an accented
 letter's case is judged too), and a tier the season holds already. The second of two adds of one
 name or tier, asked together, is thus refused as it starts, in the words it would have met at the
-ask. The schema holds the name once per season without regard to ASCII case as the backstop
+ask. The role is judged last (`division_role.py`): what the bot can grant at the ask alone, and
+what else holds it each time and again in the save, which then writes nothing but the refusal's
+line. The schema holds the name once per season without regard to ASCII case as the backstop
 (`001_baseline.sql`): SQLite folds no other letter, so a name differing in an accented letter's
 case reaches the check alone.
 """
@@ -44,6 +46,11 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+)
+from leaguebot.core.services.rounds.division_role import (
+    held_refusal_on,
+    refused_in_save,
+    role_refusal,
 )
 from leaguebot.core.services.seasons.season_service import validate_division_name, validate_division_tier
 from leaguebot.core.utils.formatting import format_division_list
@@ -93,7 +100,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
         refusal = validate_division_tier(tier, [d.tier for d in held])
         if refusal is not None:
             return Verdict.refuse(f"⛔ {refusal}")
-        return Verdict.go()
+        return await role_refusal(ctx, int(ctx.payload["role_id"])) or Verdict.go()
 
     return check
 
@@ -102,8 +109,12 @@ def _save(
     seasons: "SeasonService", teams: "TeamService"
 ) -> Callable[[aiosqlite.Connection, StepContext], Awaitable[StepResult]]:
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Insert the division, seed its teams, and write its audit entry and its line, one save."""
+        """Insert the division, seed its teams, and write its audit entry and its line, one save.
+        A role something else has taken since the check writes nothing but the refusal."""
         payload = ctx.payload
+        held = await held_refusal_on(db, int(payload["role_id"]))
+        if held is not None:
+            return refused_in_save(ctx, held)
         division = await seasons.add_division_on(
             db, name=str(payload["name"]), role_id=int(payload["role_id"]),
             tier=int(payload["tier"]),
@@ -146,6 +157,8 @@ def _outcome(ctx: OutcomeContext) -> str:
     saved = next(
         (view.result for view in ctx.steps if view.name == SAVE and view.result is not None), {}
     )
+    if saved.get("refused"):
+        return str(saved["refused"])
     if saved.get("outcome") != "added":
         return DISCARDED
     listed = [

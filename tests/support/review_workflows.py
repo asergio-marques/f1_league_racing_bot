@@ -23,6 +23,7 @@ none was.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Sequence
 from typing import Any
 
 
@@ -139,6 +140,19 @@ async def run_workflow(name: str, bot: Any, interaction: Any, **given: Any) -> A
 
     workflow = getattr(season_review_workflows, name)
     return await workflow(interaction, **_services(workflow, bot, given), **given)
+
+
+def placement_faults(
+    unsettled: Sequence[str] = (), channels: Sequence[str] = (), roles: Sequence[str] = ()
+) -> Any:
+    """What `approval_checks.placement_confirmation_faults` answers, for a stand-in of it: the
+    signups not settled, the divisions' channels at fault and the divisions' roles at fault (#1111).
+    The gate's own type, `PlacementFaults`, holds the three."""
+    from leaguebot.core.services.seasons.approval_checks import PlacementFaults
+
+    return PlacementFaults(
+        unsettled=list(unsettled), channels=list(channels), roles=list(roles)
+    )
 
 
 def build_view(name: str, bot: Any, **given: Any) -> Any:

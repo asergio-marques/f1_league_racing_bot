@@ -374,7 +374,7 @@
   - [COR-QUE-045] a fault in work that follows the save leaves the setting saved, and says what was not done.
   - [COR-QUE-046] Posts made again after a setting are a change of the bot's own, and stop the lane as any other, an attendance penalty's recalculation among them [ATT-SET-032].
   - [COR-QUE-047] Switching the results or the signup module off, and switching test mode, are not settings for this purpose.
-- [COR-QUE-048] The roles that follow a driver or team command's change shall not stop it where Discord refuses to give or take them. The change stands, and its reply and its line in the log channel name each role not given or taken, to be put right by hand.
+- [COR-QUE-048] The roles that follow a driver, team or division command's change shall not stop it where Discord refuses to give or take them. The change stands, and its reply and its line in the log channel name each role not given or taken, to be put right by hand.
   - [COR-QUE-049] So it is with the driver role an approved signup gives [SGN-REV-018].
   - [COR-QUE-050] The roles given as placements are confirmed, and those taken as a season ends, do stop it.
   - [COR-QUE-051] The roles an attendance sanction moves are the attendance specification's.
@@ -623,6 +623,7 @@
 | Switch test mode | no | yes | no | no | no | no | no |
 | Open a signup window | no | no | yes | no | no | in Ongoing alone | no |
 | Create, copy, rename, amend or delete a division | no | no | no | no | yes | no | no |
+| Replace a division's role no longer on the server | no | no | no | no | yes | yes | no |
 | Add, import or delete a round | no | no | no | no | yes | no | no |
 | Amend a round | no | no | no | no | yes | yes | no |
 | Cancel a round or a division | no | no | no | no | no | yes | no |
@@ -779,7 +780,7 @@
 - [COR-CNF-019] A cancelled round shall be exempt from both rules of dates.
 - [COR-CNF-020] The refusal over dates shall name, for each division, the two rounds of [COR-REV-026] and no other, giving for the second the earliest due of its moments that have passed, whichever module's, and when it was due. One refusal answers for every module.
 - [COR-CNF-021] A confirmation failing any requirement shall be refused with nothing committed. It may name the first kind of fault alone, the review being what names them all.
-- [COR-CNF-022] What can change while it waits on the queue shall be judged again as it is carried out, and each time its save is tried again: the state of the season, its dates, its channels, whether pictures can be drawn, and every refusal of a module. One refused then confirms nothing, is told as any refusal is, and the queue goes on.
+- [COR-CNF-022] What can change while it waits on the queue shall be judged again as it is carried out, and each time its save is tried again: the state of the season, its dates, its channels, the roles of its divisions, whether pictures can be drawn, and every refusal of a module. One refused then confirms nothing, is told as any refusal is, and the queue goes on.
 
 ### Faults of pictures
 - [COR-CNF-023] Until a season's placements have been first confirmed, these withhold both confirmations, each being judged at the review that can judge it: Inkscape absent; a template at fault that an output switched on draws; a folder of artwork that leads outside the bot's own; a missing tier colour; settings of driver portraits under which none would be fetched; a template too small for a division; and a calendar or a lineup of the season that will not draw.

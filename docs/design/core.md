@@ -210,7 +210,7 @@ service by its file, not its folder.
 | Area | Services | Owns |
 |---|---|---|
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
-| Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
+| Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`), `division_role` (`role_refusal`, `held_refusal_on`, `grant_refusal`) | seasons, divisions, rounds, sessions; reads `tracks`; nothing for `division_role`, the one judgement of whether a role may be a division's, asked by the changes that set one and, for what the bot can grant, by `approval_checks.division_role_faults`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
 | Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; a round's lineup, `round_lineups` and `rounds.lineup_recorded_for`, in `team_service`, save that a merge (`DriverService._merge`) moves a row of the table (`record_round_lineup_on`, `keep_in_lineup_on`, `restore_to_lineup_on`, `lineup_holds_on`, `lineup_owed_on`, `rounds_owed_a_lineup` for a restart, and `TeamService.get_round_lineup`; the posted lineup, `LineupPoster` and `division_seating`, reads the seats held now); the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
 | Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference`, `server_membership` | profiles, accounts, memberships, and the state machine; the profile's nationality is set by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and filled by `_merge` (a merge); history is worked out by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names`, names the real driver a typed account stands for (`real_driver_named`, never a fake one) and holds the words that refuse an account not on the server; nothing for `server_membership`, which asks Discord whether an account has left the server (`has_left_server`), the one judge of whether a driver has left, for core's `/driver` refusals and replies and the placements reviews |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
@@ -378,7 +378,10 @@ after the division channels and before the drawing program, and gives the first 
 press does; a retried save judges through it too (`season_approval_change`'s docstring holds the
 order). Asking the hook, not a list of modules' rules, keeps core free of any module's rule.
 *Rejected:* re-judging only the channels the check already names, which leaves a module's refusals
-(signup's channel, results' points configurations) judged only at the press.
+(signup's channel, results' points configurations) judged only at the press. The divisions' roles
+are core's own, so no hook asks them: the check reads `approval_checks.division_role_faults`
+straight before the channels, as the press does, and the mid-season confirmation's check reads it
+with them [COR-CNF-054].
 
 **Core's models** (`core/models/`) are plain data and the enums the schema ties to: the season's
 status and stage, a division's and a round's status, the driver's state and the dependency table
@@ -564,17 +567,33 @@ Core's settings, each of kind `core.setting.<name>`:
 | `/bot hub-channel` | yes | the old hub stood down and the new one's permissions set, then the panel's refresh asked |
 | `/division lineup-channel`, `/division calendar-channel` | yes | none |
 
-**The league's roles are kept apart in one place** [COR-ROL-027], [COR-ROL-030].
-`league_role_held_on` (`config_service`) says which of the league admin, manager, base and driver
-roles a role already is, and `TeamRoleService.team_holding_role` which team has it. Each command that
-sets a role names the ones its own must not be, and judges them in its change's check, as a rule that
-compares one setting with another is [ARC-DAT-016]. A team's save judges them once more
-(`set_team_role_config_on`): `/bot admin-role` and `/bot manager-role` overtake a stop, so one may
-take the role while a team's save that has passed its check stands stopped, and a Retry would then
-give it to the team. A setting's save needs no such second look, since it ends on a fault and is never
-a stopped head. `/bot init` judges `@everyone` alone, there being no base role, driver role or team's
-role while no server is claimed. The alternative rejected: a constraint in the schema, which cannot
-compare a column with another table's rows, nor name in the refusal what holds the role.
+**The league's roles are kept apart in one place** [COR-ROL-027], [COR-ROL-030], [COR-ROL-031],
+[COR-ROL-032], [COR-DIV-026]. `league_role_held_on` (`config_service`) says which of the league
+admin, manager, base and driver roles a role already is, `TeamRoleService.team_holding_role_on`
+which team has it, and `division_role_held_on` (`season_service`) which division of the live season
+has it, a cancelled one included. Each command that sets a role names the ones its own must not be,
+and judges them in its change's check, as a rule that compares one setting with another is
+[ARC-DAT-016]. A team's save and a division's judge them once more (`set_team_role_config_on`,
+`division_role.held_refusal_on`): `/bot admin-role` and `/bot manager-role` overtake a stop, so one
+may take the role while a save that has passed its check stands stopped, and a Retry would then
+give it to the team or the division. A setting's save needs no such second look, since it ends on a
+fault and is never a stopped head. `/bot init` judges `@everyone` alone, there being no base role,
+driver role, team's role or live season while no server is claimed. The alternative rejected: a
+constraint in the schema, which cannot compare a column with another table's rows, nor name in the
+refusal what holds the role. A team's role has a unique index besides, since a team is found by its
+role; nothing finds a division by its role, so a division's has none.
+
+**Whether the bot can grant a division's role is judged as it is set, and by the confirmations of
+placements** [COR-ROL-009], [COR-CNF-054]. The division change judges it at the ask and not as it
+starts; `approval_checks.division_role_faults` judges it again as placements are confirmed, before
+the confirmation gives it to anyone. A replacement's grants, and those of a `/driver` command (a
+seat confirmed at once, a move, a reassignment), are not judged again: a role Discord refuses there
+ends the job [ARC-CHG-026]. A role deleted once the season is saved, while the confirmation's grants
+are running, is judged by neither: each grant stops the lane [COR-QUE-050], and `/division amend`
+waits behind the stop. A league admin discards those jobs, and the replacement then gives the new
+role to every confirmed driver of the division. A discarded job gives none of that driver's roles,
+so their team's role, and with signups off the driver role, are given by hand, and the
+confirmation's reply names each driver.
 
 Which settings overtake a stop is `Setting.repairs_the_bot` [ARC-CHG-028], set in `bot_settings.py`
 and `division_settings.py`. A step that carries the save's line writes it only once it has succeeded
@@ -590,7 +609,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.bot_init` | `/bot init` | the claim, the four settings and the audit entry | — |
 | `core.season_setup` | `/season setup` | the season and its audit entry | — |
 | `core.division_add`, `core.division_duplicate` | `/division add`, `duplicate` | the division with its teams (and, duplicated, its rounds) | — |
-| `core.division_rename`, `core.division_amend` | `/division rename`, `amend` | the division's fields, audited as a whole state | — |
+| `core.division_rename` | `/division rename` | the division's name, audited as a whole state | — |
+| `core.division_amend` | `/division amend` | the division's fields, audited as a whole state | while the season is raced, where the role alone is replaced: the new role given to each confirmed driver of the division, a job each (`role_moves.role_move_step`), then `close`, which writes the line with the number given it and each refusal |
 | `core.division_delete` | `/division delete` | the division, its rounds and teams, and each module's rows through the delete hooks | — |
 | `core.round_add`, `core.round_import` | `/round add`, `add-bulk`, `add-xml` | the round or the whole import, renumbered | — |
 | `core.round_amend` | `/round amend` while the season is set up | the round, renumbered | — |
@@ -662,9 +682,9 @@ recur:
 
 - **A save that judges again.** A change whose state may move between its check and its save judges
   again on the save's connection; a refusal found there writes nothing and ends the change rather
-  than stopping the lane (`core.round_amend`, `core.driver_reassign`, `season.round.amend`). An
-  approval or a mid-season confirmation retried after a fault plans its judgement again before it
-  saves.
+  than stopping the lane (`core.round_amend`, `core.driver_reassign`, `season.round.amend`,
+  `core.division_add`, `core.division_duplicate`, `core.division_amend`). An approval or a
+  mid-season confirmation retried after a fault plans its judgement again before it saves.
 - **An amendment is judged by core and by each module, as it will be saved.**
   `judged_with_the_modules` derives the changes through `as_saved` once, and the save derives them
   again, so every module's part and the write see the same changes: a round made a mystery round

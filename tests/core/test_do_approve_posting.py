@@ -26,6 +26,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.review_workflows import (
+    placement_faults,
     run_workflow,
     sign_up_confirmation_refused,
     sign_up_signup_refusals,
@@ -161,7 +162,7 @@ def _cog(
     from leaguebot.core.models.season import SeasonStage
 
     cog.bot.season_service.get_stage = AsyncMock(return_value=SeasonStage.PLACEMENTS)
-    cog.placement_confirmation_faults = AsyncMock(return_value=([], []))
+    cog.placement_confirmation_faults = AsyncMock(return_value=placement_faults())
     # A season with no division is refused on its own terms, pinned in test_placements_confirmation.py.
     cog.season_has_divisions = AsyncMock(return_value=True)
     cog.team_name_problems = AsyncMock(return_value=[])

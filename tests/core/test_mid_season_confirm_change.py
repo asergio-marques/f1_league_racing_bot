@@ -53,6 +53,7 @@ from tests.support.season_league import (
     REVIEW_CHANNEL,
     SEASON_ID,
     TEST_DRIVER,
+    division_role_above_the_bot,
     placing_league,
     post_mid_season_review,
     press_approve,
@@ -234,6 +235,12 @@ async def _delete_lineup_channel(league: Any) -> None:
     league.remove_channel(PRO_CH.lineup)
 
 
+async def _delete_division_role(league: Any) -> None:
+    """Delete Pro's role from the server; the stored role is untouched, so the season's
+    fingerprint does not see it."""
+    league.roles_gone.add(PRO_ROLE)
+
+
 async def _lose_rasteriser(league: Any) -> None:
     league.rasteriser_on = False
 
@@ -250,9 +257,23 @@ _REFUSALS = {
         _delete_lineup_channel, {},
         "**Pro**'s lineup channel is no longer on the server — `/division lineup-channel`.",
     ),
+    "a division's role deleted": (
+        _delete_division_role, {},
+        "**Pro**'s role is no longer on the server — `/division amend`.",
+    ),
+    "a division's role moved above the bot's": (
+        division_role_above_the_bot, {},
+        f"**Pro**'s role: <@&{PRO_ROLE}> sits at or above my own highest role, so Discord will "
+        "not let me grant it. Move my role above it in the server's role list, then try again.",
+    ),
     "the rasteriser gone": (_lose_rasteriser, {"images": True},
                             "- Inkscape is not installed on this host."),
 }
+
+
+def _changes(cases: Any) -> list[Any]:
+    """The names of *cases*, each a case of a parametrised test, in order."""
+    return sorted(cases)
 
 
 # ── The defects ─────────────────────────────────────────────────────────────────────
@@ -676,7 +697,7 @@ async def test_the_confirmation_s_check_takes_the_fingerprint_with_the_image_mod
         assert SEASON_ID in (*each["args"], each.get("season_id")), each
 
 
-@pytest.mark.parametrize("change", sorted(_REFUSALS))
+@pytest.mark.parametrize("change", _changes(_REFUSALS))
 async def test_a_refusal_found_when_the_confirmation_runs_updates_the_reply_and_the_queue_goes_on(
     tmp_path, monkeypatch, change,
 ):
@@ -741,19 +762,27 @@ async def test_a_season_no_longer_placing_when_the_confirmation_runs_is_refused_
     assert league.granted == {}
 
 
+@pytest.mark.parametrize("change", _changes([
+    "a round edited", "a division's role deleted", "a division's role moved above the bot's",
+]))
 async def test_a_retried_save_judges_the_confirmation_again_and_refuses_what_changed_while_it_was_stopped(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, change,
 ):
+    """The save fails once and the queue stops at it; while it is stopped a round is edited, or
+    Pro's role is deleted from the server or moved above the bot's highest; then Retry. The retry
+    judges the confirmation again before it saves, and refuses it with the check's own words,
+    writing nothing."""
+    alter, _, words = _REFUSALS[change]
     league = await _league(tmp_path, monkeypatch)
     press = await _pressed(league)
     with _failing_save(times=1):
         await run_queue(league.bot)
         assert await _stopped_at(league) == "apply"
-        await _edit_round(league)
+        await alter(league)
 
         await retry_job(league.bot)
 
-    assert CHANGED in reply(press)
+    assert words in reply(press)
     assert "placement(s) confirmed" not in reply(press)
     assert "judge" in [job["name"] for job in await _jobs(league)]
     assert len(_refusal_lines(league)) == 1

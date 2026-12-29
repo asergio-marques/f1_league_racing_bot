@@ -1211,6 +1211,25 @@ async def live_season_on(db: aiosqlite.Connection) -> Season | None:
     return _row_to_season(row)
 
 
+async def division_role_held_on(
+    db: aiosqlite.Connection, role_id: int, *, other_than: int | None = None
+) -> str | None:
+    """The name of the division of the live season that has *role_id* as its role, read on *db*, or
+    None where none has, or no season is live. A cancelled division counts, its role being kept
+    apart until the season ends. *other_than* is the id of a division left out: the one the role is
+    being set on. It writes nothing and commits nothing."""
+    season = await live_season_on(db)
+    if season is None:
+        return None
+    cursor = await db.execute(
+        "SELECT name FROM divisions WHERE season_id = ? AND mention_role_id = ? AND id IS NOT ? "
+        "ORDER BY id LIMIT 1",
+        (season.id, role_id, other_than),
+    )
+    row = await cursor.fetchone()
+    return None if row is None else str(row["name"])
+
+
 async def season_exists(db_path: str, season_id: int) -> bool:
     """Whether the season *season_id* can be read from the league database at *db_path*, for a
     reader that checks it before writing anything."""

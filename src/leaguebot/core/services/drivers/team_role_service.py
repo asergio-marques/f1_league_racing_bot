@@ -5,10 +5,10 @@ shorthand mapped to the Discord role the league made for it) and the helpers tha
 Discord roles: the ones that **log and carry on** (`_grant_roles`, `_revoke_roles`, what a
 placement's own write calls once it is committed) and the ones that **raise** where Discord will
 not (`grant_roles`, `revoke_roles`, `grant_to_every_driver`, what a job on the change queue calls,
-the queue stopping where Discord does). It posts nothing. The seats are `PlacementService`'s, which is handed this service by the
-builder, as is every change that gives or takes a role; it reads them only to name who is seated
-(`seated_user_ids_on`). It is handed no bot, since it grants through the guild or member it is
-given.
+the queue stopping where Discord does). It posts nothing. The seats are `PlacementService`'s, which
+is handed this service by the builder, as is every change that gives or takes a role; it reads them
+only to name who is seated (`seated_user_ids_on`, `division_user_ids_on`). It is handed no bot,
+since it grants through the guild or member it is given.
 
 The Reserve team's mapping also says whether the league runs with reserves at all
 (`runs_reserves_on`), which everything that would seat, list or announce a reserve asks here.
@@ -29,6 +29,7 @@ from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.team import TeamRoleConfig
 from leaguebot.core.stores import seat_store, team_store
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME
+from leaguebot.core.services.seasons.season_service import division_role_held_on
 from leaguebot.core.services.settings.config_service import league_role_held_on
 
 log = logging.getLogger(__name__)
@@ -245,10 +246,13 @@ class TeamRoleService:
         """The full name of the team of the server's list mapped to *role_id*, or None. *other_than*
         is the shorthand of a team left out: the one the role is being set on."""
         async with get_connection(self._db_path) as db:
-            return await self._team_holding_role(db, role_id, other_than)
+            return await self.team_holding_role_on(db, role_id, other_than=other_than)
 
     @staticmethod
-    async def _team_holding_role(db, role_id: int, other_than: str | None) -> str | None:
+    async def team_holding_role_on(
+        db: aiosqlite.Connection, role_id: int, *, other_than: str | None = None
+    ) -> str | None:
+        """`team_holding_role` on *db*, a connection the caller holds."""
         cursor = await db.execute(
             "SELECT COALESCE(dt.full_name, trc.team_name) AS shown FROM team_role_configs trc "
             "LEFT JOIN default_teams dt ON dt.name = trc.team_name "
@@ -267,9 +271,10 @@ class TeamRoleService:
         self, db: aiosqlite.Connection, role_id: int, other_than: str | None
     ) -> str | None:
         """Why *role_id* cannot be a team's role for what holds it already, read on *db*, or None:
-        a team other than *other_than*, or the league itself, as its league admin, manager, base
-        or driver role. The one judgement, asked by the check and again by the save."""
-        holder = await self._team_holding_role(db, role_id, other_than)
+        a team other than *other_than*, the league itself, as its league admin, manager, base or
+        driver role, or a division of the live season. The one judgement, asked by the check and
+        again by the save."""
+        holder = await self.team_holding_role_on(db, role_id, other_than=other_than)
         if holder is not None:
             return (
                 f'<@&{role_id}> is already the role of "{holder}". A role belongs to '
@@ -278,6 +283,12 @@ class TeamRoleService:
         held = await league_role_held_on(db, role_id)
         if held is not None:
             return f"<@&{role_id}> is already {held}, so it cannot be a team's role."
+        division = await division_role_held_on(db, role_id)
+        if division is not None:
+            return (
+                f"<@&{role_id}> is already the role of division **{division}**, so it cannot be "
+                "a team's role."
+            )
         return None
 
     async def set_team_role_config_on(
@@ -292,10 +303,10 @@ class TeamRoleService:
         ``Refused`` naming the team that holds it, and writes nothing; re-setting a team's own role
         is allowed. The schema's unique index on ``role_id`` is the backstop.
 
-        **Nor may it be one of the league's own four roles,** refused in the same way. It is judged
-        here, and not in the check alone, because `/bot admin-role` and `/bot manager-role`
-        overtake a stop on the league lane: one may take the role while a team's save that has
-        passed its check stands stopped, to be retried.
+        **Nor may it be one of the league's own four roles, or the role of a division of the live
+        season,** refused in the same way. Both are judged here, and not in the check alone, because
+        `/bot admin-role` and `/bot manager-role` overtake a stop on the league lane: one may take
+        the role while a team's save that has passed its check stands stopped, to be retried.
         """
         refusal = await self._held_refusal_on(db, role_id, team_name)
         if refusal is not None:
@@ -362,6 +373,30 @@ class TeamRoleService:
         """`runs_reserves_on`, on a connection of its own."""
         async with get_connection(self._db_path) as db:
             return await self.runs_reserves_on(db)
+
+    @staticmethod
+    async def division_user_ids_on(db: aiosqlite.Connection, division_id: int) -> list[int]:
+        """The accounts of the drivers with a confirmed seat in the division *division_id*, read on
+        *db*, in the order of their ids.
+
+        Who is given the role that replaces a division's deleted one. A driver whose placement is
+        not yet confirmed holds no roles, and one created by test mode never does: both are left
+        out.
+        """
+        cursor = await db.execute(
+            f"""
+            SELECT DISTINCT dp.discord_user_id
+            FROM team_seats ts
+            JOIN team_instances ti ON ti.id = ts.team_instance_id
+            JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
+            WHERE ti.division_id = ?
+              AND dp.is_test_driver = 0
+              AND {seat_store.uncommitted_seat_excluded("ts")}
+            ORDER BY dp.discord_user_id
+            """,
+            (division_id,),
+        )
+        return [int(row["discord_user_id"]) for row in await cursor.fetchall()]
 
     @staticmethod
     async def seated_user_ids_on(db: aiosqlite.Connection, team_name: str) -> list[int]:

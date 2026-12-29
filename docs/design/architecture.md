@@ -1045,8 +1045,8 @@ deletion that is discarded leaves both messages standing.
     `test_setting_change.py::test_a_fault_before_or_in_the_save_saves_nothing_says_to_run_it_again_and_the_lane_goes_on`.
   - [ARC-CHG-025] So shall `/bot init`.
     *Held by:* `test_bot_cog.py::test_bot_init_ends_on_a_fault_without_stopping_the_queue`.
-  - [ARC-CHG-026] So shall roles moved after a driver's or a team's change, and the permissions and
-    buttons of a signup's channel that Discord refuses.
+  - [ARC-CHG-026] So shall roles moved after a driver's, a team's or a division's change, and the
+    permissions and buttons of a signup's channel that Discord refuses.
     *Held by:* for the roles,
     `test_role_moves.py::test_the_role_step_takes_then_gives_and_a_refusal_ends_the_job`; for the
     rest, none.
@@ -1136,18 +1136,18 @@ league. While none does, there is no log channel, and the host's log holds eithe
 stopping the lane on a fault in `/bot init`, as any other job does, which would leave a stop nobody
 yet holds the role to clear.
 
-**A member's roles, moved after their driver's or their team's change** [ARC-CHG-026]. A `/driver`
-or `/team` change saves the driver's or the team's rows and their audit record in one step, and the
-role changes Discord makes after it are work that save does not need and nothing later on the lane
-waits on. Each such step carries `Step.on_fault`, so a role Discord refuses is reported and the
-queue goes on; what the member and the log channel are told is the core specification's. The move of
-a held signup channel's permissions after a driver's account changes is likewise work the save does
-not need and nothing later on the lane waits on, but its step carries no `Step.on_fault`: it catches
-Discord's refusal of the permissions itself and ends with the problem in its result, so the queue
-goes on, and any other fault in it stops the lane as any job's does; what the member and the log
-channel are told is the core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a
-refused role, as other jobs do, which would hold every change behind one lost permission until Retry
-or Discard was pressed.
+**A member's roles, moved after their driver's, their team's or their division's change**
+[ARC-CHG-026]. A `/driver`, `/team` or `/division amend` change saves the driver's, the team's or the
+division's rows and their audit record in one step, and the role changes Discord makes after it are
+work that save does not need and nothing later on the lane waits on. Each such step carries
+`Step.on_fault`, so a role Discord refuses is reported and the queue goes on; what the member and
+the log channel are told is the core specification's. The move of a held signup channel's
+permissions after a driver's account changes is likewise work the save does not need and nothing
+later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal of
+the permissions itself and ends with the problem in its result, so the queue goes on, and any other
+fault in it stops the lane as any job's does; what the member and the log channel are told is the
+core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a refused role, as other jobs
+do, which would hold every change behind one lost permission until Retry or Discard was pressed.
 
 Taking a driver's signup buttons down is the same kind of work: the signup is saved before it, and
 nothing later on the lane waits on it. Its step catches `discord.HTTPException` by name, as the

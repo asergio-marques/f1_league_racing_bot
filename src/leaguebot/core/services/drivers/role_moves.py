@@ -1,21 +1,24 @@
-"""The step that moves a member's roles after their driver's change, ended by a fault, not stopping
-the lane.
+"""The step that moves a member's roles after their driver's, their team's or their division's
+change, ended by a fault, not stopping the lane.
 
 A driver's seat is the league's record, and the roles that follow it are Discord's copy: a role
 Discord refuses to give or take leaves nothing half-done and nothing waiting on it, the member
 being able to be given or relieved of it by hand. [ARC-CHG-026] makes such a step end the job on
-its fault (`Step.on_fault`), so the change that planned it goes on to its lineups and its line and
-reports what was not done, rather than the lane stopping for a Retry or a Discard that could
-change nothing a league sees.
+its fault (`Step.on_fault`), so the change that planned it goes on to its line, and to its lineups
+where it posts them, and reports what was not done, rather than the lane stopping for a Retry or a
+Discard that could change nothing a league sees.
 
 `role_move_step` takes a member's roles first and gives theirs after. A step planned for each member
 carries `{"user_id", "revoke", "grant"}`, the roles' ids as the change read them inside its save. A
 member Discord cannot find has left the server, and their roles went with them: the step completes,
 nothing taken or given. A refusal ends the job with `{"problem": ...}`, in plain words and naming
 the roles and the kind of fault, never Discord's own message, for the change's reply and line to
-carry (`not_done`). Where taking is refused, nothing is given, and the problem names both. A role no
-longer on the server is, for a change that asks it (`give_what_remains`), passed over and named, the
-roles still there given.
+carry (`problems_reported`, `with_problems`). Where taking is refused, nothing is given, and the
+problem names both. A role no longer on the server is, for a change that asks it
+(`give_what_remains`), passed over and named, the roles still there given.
+
+What the steps of one change came to is read back from its outcome by `drivers_moved`,
+`problems_reported` and `with_problems`.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDiscord, StepKind, StepResult
-from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.framework.services.queue.change_types import OutcomeContext, Step, StepContext
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 
@@ -155,5 +158,39 @@ def role_move_step(
     return Step(name, StepKind.ACT, run, describe=describe, on_fault=on_fault)
 
 
-__all__ = ["MOVE_ROLES", "PLACEMENT_REASON", "problem_of", "role_move_step"]
+def drivers_moved(ctx: OutcomeContext) -> int:
+    """How many drivers the role moves moved in full: not one Discord refused, nor one who has
+    left the server."""
+    return sum(
+        1 for view in ctx.steps
+        if view.name == MOVE_ROLES and view.done
+        and not (view.result or {}).get("problem") and not (view.result or {}).get("gone")
+    )
+
+
+def problems_reported(ctx: OutcomeContext) -> list[str]:
+    """What the role moves left undone, in the order they ran: a role Discord refused."""
+    return [
+        str(view.result["problem"]) for view in ctx.steps
+        if view.name == MOVE_ROLES and view.result and view.result.get("problem")
+    ]
+
+
+def with_problems(reply: str, ctx: OutcomeContext) -> str:
+    """*reply*, and beneath it what Discord refused, where it refused any."""
+    problems = problems_reported(ctx)
+    if not problems:
+        return reply
+    return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
+
+
+__all__ = [
+    "MOVE_ROLES",
+    "PLACEMENT_REASON",
+    "drivers_moved",
+    "problem_of",
+    "problems_reported",
+    "role_move_step",
+    "with_problems",
+]
 

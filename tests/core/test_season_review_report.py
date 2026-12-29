@@ -52,7 +52,8 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.drivers.placement_service import PlacementService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.review_workflows import (
-    record_review_views, run_workflow, sign_up_confirmation_refused, sign_up_division_lines_read,
+    placement_faults, record_review_views, run_workflow, sign_up_confirmation_refused,
+    sign_up_division_lines_read,
 )
 from tests.support.setup_reads import hold_setup
 
@@ -331,7 +332,7 @@ def _cog(
 
     bot.season_service.get_stage = AsyncMock(return_value=SeasonStage.PLACEMENTS)
     bot.season_service.get_confirmed_season = AsyncMock(return_value=None)
-    cog.placement_confirmation_faults = AsyncMock(return_value=([], []))
+    cog.placement_confirmation_faults = AsyncMock(return_value=placement_faults())
     # A season with no division is refused on its own terms, pinned in test_placements_confirmation.py.
     cog.season_has_divisions = AsyncMock(return_value=True)
     # The approval judges the dates on the queue's clock, here the host's.
@@ -829,7 +830,9 @@ async def test_every_unsettled_signup_is_named_in_the_public_report(db_path):
     """Whoever reads the review sees who is still to be placed or turned down (#220)."""
     cog = _cog(db_path)
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=(["**Racer** — not yet placed", "**Rookie** — awaiting approval"], [])
+        return_value=placement_faults(
+            unsettled=["**Racer** — not yet placed", "**Rookie** — awaiting approval"]
+        )
     )
     messages = await _review(cog, _interaction())
 
@@ -882,7 +885,7 @@ async def test_an_unsettled_signup_withholds_approval_and_is_named(db_path):
     """Every signup is placed or rejected before placements are confirmed (issue #220)."""
     cog = _cog(db_path)
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=(["**Racer** — not yet placed"], [])
+        return_value=placement_faults(unsettled=["**Racer** — not yet placed"])
     )
     messages = await _review(cog, _interaction())
 
@@ -898,7 +901,9 @@ async def test_a_division_missing_a_channel_it_posts_to_withholds_approval(db_pa
     on what the press would refuse."""
     cog = _cog(db_path)
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=([], ["**Pro** has no results channel — `/results channel results`."])
+        return_value=placement_faults(
+            channels=["**Pro** has no results channel — `/results channel results`."]
+        )
     )
     messages = await _review(cog, _interaction())
 
@@ -907,13 +912,38 @@ async def test_a_division_missing_a_channel_it_posts_to_withholds_approval(db_pa
     assert "**Pro** has no results channel — `/results channel results`." in _private(messages)
 
 
+async def test_a_division_s_role_the_bot_cannot_give_withholds_approval(db_path):
+    """Pro's role has been deleted from the server, and Am's sits above the bot's own highest
+    role. The placements review tells the reviewer both privately, in one message of its own, with
+    what puts each right, and offers no Approve: a driver confirmed in either would be given
+    nothing [COR-CNF-054, COR-REV-028]."""
+    faults = [
+        "**Pro**'s role is no longer on the server \u2014 `/division amend`.",
+        "**Am**'s role: <@&802> sits at or above my own highest role, so Discord will not let me "
+        "grant it. Move my role above it in the server's role list, then try again.",
+    ]
+    cog = _cog(db_path)
+    cog.placement_confirmation_faults = AsyncMock(return_value=placement_faults(roles=faults))
+
+    messages = await _review(cog, _interaction())
+
+    assert [text for text, private in messages if private] == [
+        "\u26d4 **Every division needs a role the bot can give its drivers.**\n"
+        f"- {faults[0]}\n- {faults[1]}\n"
+        "Put each right, then run `/season placements-review` again."
+    ]
+    assert not _offered(cog)
+
+
 async def test_a_missing_channel_and_a_phantom_config_are_named_together(db_path):
     """A manager with two things wrong is told both and fixes them in one pass. The
     approval's results gate once carried both faults in one refusal; the channel is judged
     with every other division channel now (#374), and the review is where both are named."""
     cog = _cog(db_path, results=True, phantoms=["Standrad"])
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=([], ["**Pro** has no standings channel — `/results channel standings`."])
+        return_value=placement_faults(
+            channels=["**Pro** has no standings channel — `/results channel standings`."]
+        )
     )
     messages = await _review(cog, _interaction())
 
@@ -925,7 +955,7 @@ async def test_a_missing_channel_and_a_phantom_config_are_named_together(db_path
 async def test_the_review_judges_the_channels_upon_its_own_server(db_path):
     """A channel deleted from the server is found only where the server is asked (#374)."""
     cog = _cog(db_path)
-    cog.placement_confirmation_faults = AsyncMock(return_value=([], []))
+    cog.placement_confirmation_faults = AsyncMock(return_value=placement_faults())
     interaction = _interaction()
 
     await _review(cog, interaction)

@@ -19,6 +19,8 @@ Placements, a tier below 1, the source not found, a name the league's rules refu
 season holds already and a tier it holds already. A name or a tier taken by a copy asked just
 before is thus refused as it starts, in the words it would have met at the ask, rather than
 reaching the schema's rule that holds each once per season (`001_baseline.sql`).
+The role is judged last (`division_role.py`): what the bot can grant at the ask alone, and what
+else holds it each time and again in the save, which then writes nothing but the refusal's line.
 An offset that moves a round of the source beyond the dates a datetime holds is no refusal: the
 check works the shifted moments out, so it raises at the ask, to the general failure reply, with
 nothing queued and the lane running, rather than faulting the save and stopping the lane.
@@ -58,6 +60,11 @@ from leaguebot.core.services.rounds.division_edit_changes import (
     held_division,
     listed,
     listing,
+)
+from leaguebot.core.services.rounds.division_role import (
+    held_refusal_on,
+    refused_in_save,
+    role_refusal,
 )
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.seasons.season_service import validate_division_name, validate_division_tier
@@ -123,7 +130,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
             rnd.scheduled_at + delta
             for rnd in await seasons.get_division_rounds(payload["division_id"])
         ]
-        return Verdict.go()
+        return await role_refusal(ctx, int(payload["role_id"])) or Verdict.go()
 
     return check
 
@@ -150,8 +157,12 @@ def _save(
     seasons: "SeasonService", teams: "TeamService", now: Callable[[], datetime]
 ) -> Callable[[aiosqlite.Connection, StepContext], Awaitable[StepResult]]:
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Copy the division, seed its teams, and write its audit entry and its line, one save."""
+        """Copy the division, seed its teams, and write its audit entry and its line, one save. A
+        role something else has taken since the check writes nothing but the refusal."""
         payload = ctx.payload
+        held = await held_refusal_on(db, int(payload["role_id"]))
+        if held is not None:
+            return refused_in_save(ctx, held)
         source = await held_division(seasons, db, payload)
         division = await seasons.duplicate_division_on(
             db, source.id, name=str(payload["new_name"]), role_id=int(payload["role_id"]),
@@ -208,6 +219,8 @@ def _doing(payload: dict[str, Any]) -> str:
 
 def _outcome(ctx: OutcomeContext) -> str:
     saved = saved_result(ctx)
+    if saved.get("refused"):
+        return str(saved["refused"])
     if saved.get("outcome") != "duplicated":
         return DISCARDED
     warned = "".join(f"\n{warning}" for warning in saved["warnings"])

@@ -21,13 +21,14 @@ from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.drivers.placement_service import PlacementService
 from tests.support.change_queue import acknowledgement
 from tests.support.review_workflows import (
+    placement_faults,
     record_review_views,
     run_workflow,
     sign_up_division_channel_faults_read,
     sign_up_driver_names_read,
 )
 from tests.support.season_league import PLACEMENTS_CONFIRM_KIND as KIND
-from tests.support.channel_faults import answer_attachments
+from tests.support.channel_faults import answer_attachments, server_holding
 from tests.support.setup_reads import hold_setup
 from tests.support.undecorate import undecorate
 from tests.attendance.test_uncommitted_drivers_outside_attendance import (
@@ -233,7 +234,9 @@ def _cog(db_path, stage: SeasonStage) -> SeasonCog:
 
 
 def _interaction():
+    """Manager 42's interaction on the league's server, which holds every channel and role."""
     interaction = MagicMock()
+    interaction.guild = server_holding()
     interaction.guild_id = SERVER_ID
     interaction.user.id = 42
     interaction.response.defer = AsyncMock()
@@ -346,6 +349,26 @@ async def test_confirming_refuses_a_deleted_channel_and_commits_nothing(db_path)
     assert await _uncommitted(db_path) == ["1002"]
 
 
+async def test_confirming_refuses_a_deleted_division_role_and_commits_nothing(db_path):
+    """Every signup is settled and every channel is there, and Pro's role has been deleted from the
+    server since the review. A manager presses ✅ Confirm placements: nothing is confirmed, and the
+    refusal names Pro's role and `/division amend`, which replaces it [COR-CNF-054]."""
+    await _settle_every_signup(db_path)
+    cog = _cog(db_path, SeasonStage.ONGOING_PLACEMENTS)
+    interaction = _pressing()
+    interaction.guild = server_holding(roles_gone=(1,))
+
+    await _confirm(cog, interaction)
+
+    assert _asked(cog) == []
+    assert acknowledgement(interaction) == (
+        "⛔ Placements cannot be confirmed:\n"
+        "- **Pro**'s role is no longer on the server — `/division amend`.\n"
+        "**Nothing has been confirmed.**"
+    )
+    assert await _uncommitted(db_path) == ["1002"]
+
+
 async def test_confirming_refuses_an_image_fault_and_commits_nothing(db_path):
     await _settle_every_signup(db_path)
     cog = _cog(db_path, SeasonStage.ONGOING_PLACEMENTS)
@@ -429,8 +452,8 @@ _TODAY_S_DRAWING = (
 )
 
 
-def _report_cog(*, placements, unsettled=(), channels=(), configuration=(), divisions=None,
-                images=False):
+def _report_cog(*, placements, unsettled=(), channels=(), roles=(), configuration=(),
+                divisions=None, images=False):
     import leaguebot.core.cogs.season_cog as season_cog
 
     cog = _cog(":memory:", SeasonStage.ONGOING_PLACEMENTS)
@@ -452,7 +475,7 @@ def _report_cog(*, placements, unsettled=(), channels=(), configuration=(), divi
         ]
     )
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=(list(unsettled), list(channels))
+        return_value=placement_faults(unsettled=unsettled, channels=channels, roles=roles)
     )
     cog.mid_season_configuration_faults = AsyncMock(return_value=list(configuration))
     for name in _TODAY_S_DRAWING:
@@ -649,6 +672,23 @@ async def test_a_deleted_channel_withholds_the_mid_season_button(monkeypatch):
 
     assert "Every division needs every channel it posts to" in _private(messages)
     assert gone in _private(messages)
+    assert not _offered(cog)
+
+
+async def test_a_deleted_division_role_withholds_the_mid_season_button(monkeypatch):
+    """A driver waits to be confirmed in Pro, whose role has been deleted from the server. The
+    mid-season review tells the reviewer privately, in one message of its own, with the command
+    that replaces the role, and offers no button [COR-CNF-054, COR-REV-037]."""
+    gone = "**Pro**'s role is no longer on the server — `/division amend`."
+    cog = _report_cog(placements=[_placement("1002")], roles=[gone])
+
+    messages = await _mid_season_report(cog, monkeypatch)
+
+    assert [text for text, private in messages if private] == [
+        "⛔ **Every division needs a role the bot can give its drivers.**\n"
+        f"- {gone}\n"
+        "Put each right, then run `/season placements-review` again."
+    ]
     assert not _offered(cog)
 
 
@@ -910,7 +950,7 @@ def _real_confirmation(env, monkeypatch, *, stage=SeasonStage.ONGOING_PLACEMENTS
         return_value=SimpleNamespace(id=1, season_number=1, stage=stage)
     )
     monkeypatch.setattr(approval_checks, "placement_confirmation_faults",
-                        AsyncMock(return_value=([], [])))
+                        AsyncMock(return_value=placement_faults()))
     monkeypatch.setattr(approval_checks, "mid_season_configuration_faults",
                         AsyncMock(return_value=[]))
     return _approve_view_for(env.bot)({"view": "mid_season", "reviewer_id": REVIEWER})
@@ -1074,7 +1114,10 @@ def _moved_on(cog):
 
 def _faults_on_every_count(cog):
     cog.placement_confirmation_faults = AsyncMock(
-        return_value=(["**Racer** — awaiting approval"], ["**Pro** has no lineup channel set"])
+        return_value=placement_faults(
+            unsettled=["**Racer** — awaiting approval"],
+            channels=["**Pro** has no lineup channel set"],
+        )
     )
     cog.mid_season_configuration_faults = AsyncMock(
         return_value=["Inkscape is not installed on this host."]
