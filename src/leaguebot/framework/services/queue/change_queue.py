@@ -327,8 +327,9 @@ class _Held:
     where the interaction was already answered (a deferred command, a form), None where the
     acknowledgement was its response.
 
-    *told* is what the reply last said, and *notes* what follow-ons added to it before it was
-    first updated (`ChangeType.tell_origin`). A follow-on's own entry is *borrowed* from the
+    *told* is what the reply last said, and *notes* what follow-ons have added to it
+    (`ChangeType.tell_origin`), which each later update of the change's own carries again; a note
+    sent on its own is not among them. A follow-on's own entry is *borrowed* from the
     change that asked for it, or from the one that change was lent it by: the same reply, to add a note to and never to update, as of
     *acknowledged*. A reply *kept* is one the change that was acknowledged with it has finished
     with, held for the later change of kind and key *keep_for* (`ChangeQueue.keep_reply`); the
@@ -1178,6 +1179,7 @@ class ChangeQueue:
                 held.keep_for = None
                 held.kept = False
                 held.told = None
+                held.notes = []
                 self._held[change_id] = held
                 return
 
@@ -3265,6 +3267,7 @@ class ChangeQueue:
         together = "\n".join([reply.told, note])
         if fits_one_chunk(together):
             reply.told = together
+            reply.notes.append(note)
             await self._update_reply(change, together, onto=reply)
         else:
             await self._update_reply(change, note, onto=reply, apart=True)
@@ -3277,9 +3280,11 @@ class ChangeQueue:
 
         Only while the interaction is held and under 14 minutes old. A failed update is logged
         and never fails the change: the queue's own telling of a change's outcome never does. A
-        reply carries the notes follow-ons added to it before it
-        was first updated (`ChangeType.tell_origin`), and what it says is kept for the notes that
-        follow; *onto* is the reply of the change that asked for *change*, or one a command lent,
+        reply carries the notes follow-ons have added to it (`ChangeType.tell_origin`), one added
+        between two updates of the change's own included, and what it says is kept for the notes
+        that follow. Where *text* and those notes no longer fit one message, each note is sent as
+        a private follow-up of its own, once. Pinned by
+        `test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`. *onto* is the reply of the change that asked for *change*, or one a command lent,
         which a note is added to without the reply being updated as its own. *apart* sends *text*
         as a private follow-up of its own and leaves the reply as it stands. *change* is None only
         for a lent reply (`send_lent`).
@@ -3299,22 +3304,23 @@ class ChangeQueue:
         taken_down = None if change is None else await self._taken_down_now(change)
         if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             return
+        own_messages = [text] if apart else []
         if onto is None:
+            if held.notes and not fits_one_chunk("\n".join([text, *held.notes])):
+                own_messages, held.notes = held.notes, []
             text = "\n".join([text, *held.notes])
-            held.notes = []
             held.told = text
         interaction = held.interaction
         try:
-            if apart:
-                for part in chunk_message(text.strip("\n")):
-                    await interaction.followup.send(part, ephemeral=True)
-                return
-            for number, part in enumerate(chunk_message(text)):
+            for number, part in enumerate([] if apart else chunk_message(text)):
                 if number == 0 and held.message is not None:
                     await held.message.edit(content=part)
                 elif number == 0:
                     await interaction.edit_original_response(content=part)
                 else:
+                    await interaction.followup.send(part, ephemeral=True)
+            for message in own_messages:
+                for part in chunk_message(message.strip("\n")):
                     await interaction.followup.send(part, ephemeral=True)
         except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
             log.error(

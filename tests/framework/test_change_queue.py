@@ -4572,3 +4572,51 @@ async def test_resuming_leaves_the_start_up_hold_in_place(env):
         pass
     asked = await asyncio.wait_for(asking, 5)
     assert [row["id"] for row in await change_rows(env.db_path)] == [asked]
+
+
+@pytest.mark.parametrize(("outcome", "final", "apart"), [
+    pytest.param("✅ Done.", f"✅ Done.\n{NOTE}", [], id="a reply with room for the note"),
+    pytest.param("✅ " + "a" * 1975, "✅ " + "a" * 1975, [NOTE], id="a reply with no room"),
+])
+async def test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again(
+    env, outcome, final, apart,
+):
+    """A member's change on a channel's lane asks for a second change and is then stopped at its
+    next job; the second, on the league's lane, is done while it is stopped and has a note for the
+    member's reply. The stopped job is retried and goes through. The reply's final update holds
+    the outcome and the note, once; where the two no longer fit one message, the note comes in a
+    private message of its own, once ([IMG-PST-040])."""
+    api = _api()
+    held = {"fail": api.StepFailedOnDiscord("Missing Access")}
+
+    async def _ask_for_more(db, _ctx):
+        return api.StepResult(follow_ons=(api.FollowOn("other", {}, "Doing more"),))
+
+    async def _post(_ctx):
+        if held["fail"] is not None:
+            raise held["fail"]
+        return api.StepResult()
+
+    _queue(
+        env,
+        dataclasses.replace(
+            _type(steps=[api.Step("a", api.StepKind.SAVE, _ask_for_more),
+                         api.Step("post", api.StepKind.ACT, _post)], outcome=outcome),
+            lane=lambda _payload: "channel:7"),
+        dataclasses.replace(_type("other", steps=[_act("o", [])]),
+                            tell_origin=lambda _ctx: NOTE),
+    )
+    interaction = member_interaction(env.bot)
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+    assert await _states(env) == ["RUNNING", "DONE"]
+
+    held["fail"] = None
+    await retry_job(env.bot)
+
+    assert await _states(env) == ["DONE", "DONE"]
+    edits = [call.kwargs["content"] for call in interaction.edit_original_response.await_args_list]
+    stopped = edits[0]
+    assert "is stopped at job #" in stopped
+    assert edits == [stopped, f"{stopped}\n{NOTE}", final]
+    assert _sent_apart(interaction) == apart
