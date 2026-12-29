@@ -133,10 +133,10 @@ def role_grant_refusal(
 ) -> str | None:
     """Why the bot could not grant *role* to a driver, or None where it can.
 
-    A team's role is granted to every driver placed in it and revoked when they leave, and
-    `team_role_service._grant_roles` only logs a failure — so a role the bot cannot grant costs
-    a whole team their role with nobody told. The four cases are refused where the role is set,
-    which is the one moment a league is there to choose another:
+    A team's role is granted to every driver placed in it and revoked when they leave, and a job
+    that cannot grant one stops the change queue (`TeamRoleService.grant_roles`) — so a role the bot
+    cannot grant would stop it at every driver placed in the team. The four cases are refused where
+    the role is set, which is the one moment a league is there to choose another:
 
     * **@everyone**, which is everybody on the server and is granted to nobody;
     * a role **managed by Discord or a bot** — a bot's own, Server Booster, a linked role — which

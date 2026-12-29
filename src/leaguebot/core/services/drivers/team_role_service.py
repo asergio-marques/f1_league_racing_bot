@@ -2,13 +2,12 @@
 
 The bot's own part of the roles a driver holds. It owns the `team_role_configs` table (each team's
 shorthand mapped to the Discord role the league made for it) and the helpers that give and take
-Discord roles: the ones that **log and carry on** (`_grant_roles`, `_revoke_roles`, what a
-placement's own write calls once it is committed) and the ones that **raise** where Discord will
-not (`grant_roles`, `revoke_roles`, `grant_to_every_driver`, what a job on the change queue calls,
-the queue stopping where Discord does). It posts nothing. The seats are `PlacementService`'s, which
-is handed this service by the builder, as is every change that gives or takes a role; it reads them
-only to name who is seated (`seated_user_ids_on`, `division_user_ids_on`). It is handed no bot,
-since it grants through the guild or member it is given.
+Discord roles, which a job on the change queue calls: `grant_roles` and `revoke_roles` **raise**
+where Discord will not, the queue stopping where Discord does, and `grant_to_every_driver` records
+each driver Discord refuses and goes on to the rest. It posts nothing. The seats are
+`PlacementService`'s, which is handed this service by the builder, as is every change that gives or
+takes a role; it reads them only to name who is seated (`seated_user_ids_on`,
+`division_user_ids_on`). It is handed no bot, since it grants through the guild it is given.
 
 The Reserve team's mapping also says whether the league runs with reserves at all
 (`runs_reserves_on`), which everything that would seat, list or announce a reserve asks here.
@@ -55,20 +54,8 @@ class TeamRoleService:
         self._db_path = db_path
 
     # ------------------------------------------------------------------
-    # Internal role helpers
+    # Role helpers
     # ------------------------------------------------------------------
-
-    async def _grant_roles(self, member: discord.Member, *role_ids: int) -> None:
-        """Grant Discord roles to member. Logs failures but does not raise."""
-        for role_id in role_ids:
-            role = member.guild.get_role(role_id)
-            if role is None:
-                log.warning("_grant_roles: role %s not found in guild %s", role_id, member.guild.id)
-                continue
-            try:
-                await member.add_roles(role, reason="Driver placement")
-            except discord.HTTPException as exc:
-                log.warning("_grant_roles: failed to add role %s to %s: %s", role_id, member.id, exc)
 
     async def grant_roles(
         self,
@@ -80,9 +67,9 @@ class TeamRoleService:
         """Grant *role_ids* to the member *user_id*, **raising** where it could not be done.
 
         What a job on the change queue calls: a driver's roles are theirs to give and the queue
-        stops where Discord will not, where `_grant_roles` logs and carries on. A member Discord
-        reports absent (`NotFound`) has left the server and is passed over: nothing is given,
-        nothing raises, and the result is False. Anything else stops the job with
+        stops where Discord will not. A member Discord reports absent (`NotFound`) has left the
+        server and is passed over: nothing is given, nothing raises, and the result is False.
+        Anything else stops the job with
         `StepFailedOnDiscord`, raised from the Discord fault where there is one: the member could
         not be fetched for another reason, a role is no longer on the server (checked before any is
         given, so no driver is left with half), or Discord refuses the grant. *reason* is what
@@ -117,9 +104,8 @@ class TeamRoleService:
         """Take *role_ids* from the member *user_id*, **raising** where it could not be done.
 
         What a job on the change queue calls when a season's end takes a driver's roles back:
-        the queue stops where Discord will not, where `_revoke_roles` logs and carries on. The
-        mirror of `grant_roles`. A member Discord reports absent (`NotFound`) has left
-        the server, and their roles went with them: nothing is taken, nothing raises, and the
+        the queue stops where Discord will not. The mirror of `grant_roles`. A member Discord
+        reports absent (`NotFound`) has left the server, and their roles went with them: nothing is taken, nothing raises, and the
         result is False. A member who cannot be fetched for any other reason, or a removal
         Discord refuses, stops the job with `StepFailedOnDiscord`, raised from the fault.
 
@@ -204,18 +190,6 @@ class TeamRoleService:
             else:
                 outcome.granted += 1
         return outcome
-
-    async def _revoke_roles(self, member: discord.Member, *role_ids: int) -> None:
-        """Revoke Discord roles from member. Logs failures but does not raise."""
-        for role_id in role_ids:
-            role = member.guild.get_role(role_id)
-            if role is None:
-                log.warning("_revoke_roles: role %s not found in guild %s", role_id, member.guild.id)
-                continue
-            try:
-                await member.remove_roles(role, reason="Driver placement")
-            except discord.HTTPException as exc:
-                log.warning("_revoke_roles: failed to remove role %s from %s: %s", role_id, member.id, exc)
 
     # ------------------------------------------------------------------
     # team_role_configs DB layer

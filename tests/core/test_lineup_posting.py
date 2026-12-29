@@ -452,8 +452,6 @@ async def _review_approved(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tup
 
     def _hook(bot: Any, db_path: str) -> Any:
         roles = TeamRoleService(db_path)
-        roles._grant_roles = AsyncMock()
-        roles._revoke_roles = AsyncMock()
         roles.grant_roles = AsyncMock()
         roles.revoke_roles = AsyncMock()
         placement = PlacementService(
