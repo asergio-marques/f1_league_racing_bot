@@ -1114,6 +1114,35 @@ async def test_only_raced_rounds_are_reposted_each_under_its_own_label(tmp_path)
                for job in await _jobs(league))
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1043: a round still awaiting its results is posted again as raced",
+)
+async def test_a_round_awaiting_its_results_is_rescored_and_not_reposted(tmp_path):
+    """Pro's round 3 has its race in and still awaits its results, nothing of it posted yet. P1
+    raised from 25 to 26 is approved: Liam's win there is worth 26 like every other, while Pro's
+    channels are sent the results and standings of rounds 1 and 2 alone [RES-SUB-062]."""
+    league = await points_league(tmp_path)
+    waiting = round_id(PRO, 3)
+    await write(league, "UPDATE rounds SET status = 'AWAITING_RESULTS' WHERE id = ?", waiting)
+    for table in (
+        "session_results_posts", "round_standings_posts", "driver_standings_snapshots",
+    ):
+        await write(league, f"DELETE FROM {table} WHERE round_id = ?", waiting)
+    del league.channel(PRO_RESULTS).messages[old_results(PRO, 3)]
+    del league.channel(PRO_STANDINGS).messages[old_standings(PRO, 3)]
+
+    press = await press_approve(league)
+    await run_queue(league.bot)
+
+    assert updated_reply(press) == SUCCESS
+    assert await race_points(league, PRO, 3) == {LIAM: 26, MARCO: 18}
+    for channel_id in (PRO_RESULTS, PRO_STANDINGS):
+        channel = league.channel(channel_id)
+        posted = [channel.messages[mid].content for mid in league.sent_to(channel_id)]
+        assert len(posted) == 2
+        assert "Round 1 " in posted[0] and "Round 2 " in posted[1]
+
+
 async def test_every_division_is_reposted_a_cancelled_one_included(tmp_path):
     """Beta, cancelled, has its raced round 1 reposted in its own channels (results 721,
     standings 720), after Am's, and its old messages deleted."""
