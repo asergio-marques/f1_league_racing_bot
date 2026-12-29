@@ -134,8 +134,8 @@ async def reassign(
     has held goes on identifying them. Nothing the league holds is rewritten.
 
     The reassignment, its roles, the held signup channel and the portrait are a change on
-    the queue, which refuses again as it starts what the service refuses
-    (`core/services/drivers/driver_changes.py`).
+    the queue, which refuses as it is asked, and again as it starts, what the service refuses and
+    a new account that has left the server (`core/services/drivers/driver_changes.py`).
     """
     await bot.change_queue.ask(
         DRIVER_REASSIGN,
