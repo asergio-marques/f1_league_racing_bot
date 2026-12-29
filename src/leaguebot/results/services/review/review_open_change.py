@@ -8,8 +8,9 @@ It is now a list of jobs the queue saves and resumes:
 
 **A round that waits for an earlier one is not opened** (`review_wait`). `open` judges it again
 in its own save, as a `/round amend` asked ahead of the opening can put an unfinished round before
-this one: it then writes and posts nothing, takes the last paste's ⏳ off and asks
-`results.review.wait` for the channel to say what it waits for [RES-SUB-048, RES-SUB-049].
+this one: it then writes and posts nothing and asks `results.review.wait` for the channel to say
+what it waits for, handing it the last paste's ⏳ to take off on the round's lane
+[RES-SUB-048, RES-SUB-049].
 
 **The message saying that a round waited comes down with its prompt**: where the request
 ``waited``, or the row names such a message, one job after the prompt's
@@ -828,13 +829,11 @@ def review_open_change(
             raise LookupError(f"round {round_id} has no submission channel to open a review in")
         division_id = facts.division_id
         if await review_wait.review_waits_on(db, round_id):
-            mark = payload.get("mark")
             return StepResult(
                 result={"opened": False, "waiting": True, "round_number": facts.round_number},
-                then=() if mark is None else (PlannedStep(typed_turns.CLEAR_MARK, mark),),
                 follow_ons=(review_wait.wait_request(
                     round_id, int(row["channel_id"]), round_number=facts.round_number,
-                    division_name=facts.division_name,
+                    division_name=facts.division_name, mark=payload.get("mark"),
                 ),),
             )
         publish = bool(payload.get("publish", True))
@@ -1033,7 +1032,6 @@ def review_open_change(
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
         review_wait.TAKE_DOWN_WAITING: review_wait.take_down_waiting_step(),
-        typed_turns.CLEAR_MARK: typed_turns.clear_mark_step(),
         review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job, still_due=_prompt_not_discarded,

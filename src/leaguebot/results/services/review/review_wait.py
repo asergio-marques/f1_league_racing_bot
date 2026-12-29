@@ -11,6 +11,10 @@ its submission channel says which rounds it waits for [RES-SUB-049].
    saved on the round's submission row with the post's mark.
 2. **`delete_message`**, planned by it where the row named an earlier message, so that the old one
    goes once its replacement stands [ARC-CHG-020].
+3. **`clear_mark`**, where the request carries a ``mark``: a last paste's opening that found the
+   round waiting hands its ⏳ over, so that a refusal to take it off stops the round's lane alone
+   [COR-QUE-023]. Such a request is due while the channel stands, whether or not the round still
+   waits, as nothing else would take the ⏳ off; its post says nothing that is already said.
 
 Whether the round still waits is judged in the check and again as the post runs, never in a
 `still_due`, which the queue asks before a post's record: a message posted as the wait ends is
@@ -49,6 +53,7 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.framework.services.posting import standing_posts
+from leaguebot.framework.services.queue import typed_turns
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -177,15 +182,20 @@ def _message(numbers: list[int]) -> str:
 
 def wait_request(
     round_id: int, channel_id: int, *, round_number: int, division_name: str,
+    mark: Mapping[str, int] | None = None,
 ) -> FollowOn:
     """The request to say in *channel_id*, *round_id*'s submission channel, which rounds it waits
-    for: its payload and what the queue calls it."""
+    for: its payload and what the queue calls it. *mark* names a typed message there whose ⏳ the
+    change takes off."""
+    payload: dict[str, Any] = {
+        "round_id": round_id, "channel_id": channel_id,
+        "round_number": round_number, "division_name": division_name,
+    }
+    if mark is not None:
+        payload["mark"] = dict(mark)
     return FollowOn(
         KIND,
-        {
-            "round_id": round_id, "channel_id": channel_id,
-            "round_number": round_number, "division_name": division_name,
-        },
+        payload,
         f"saying that round {round_number} ({division_name}) waits for earlier rounds",
     )
 
@@ -246,6 +256,8 @@ async def _check(ctx: CheckContext) -> Verdict:
         row = await _submission_row(db, round_id)
         if row is None or row["closed"] or int(row["channel_id"]) != int(ctx.payload["channel_id"]):
             return Verdict.not_due("The round's submission channel is closed.")
+        if ctx.payload.get("mark"):
+            return Verdict.go()
         if not await review_waits_on(db, round_id):
             return Verdict.not_due("The round no longer waits.")
         if row["waiting_message_id"] is not None and row["waiting_for"] == _as_kept(
@@ -279,7 +291,8 @@ async def _record_waiting(
 
 def _post_waiting_step() -> Step:
     """The job that says in the submission channel which rounds the round waits for. It posts
-    nothing where the channel is gone, or the round no longer waits."""
+    nothing where the channel is gone, the round no longer waits, or the channel's message already
+    names them."""
     post = post_step(_POST_WAITING)
 
     async def run(ctx: StepContext) -> StepResult:
@@ -294,7 +307,11 @@ def _post_waiting_step() -> Step:
                 await rounds_waited_for_on(db, round_id)
                 if await review_waits_on(db, round_id) else []
             )
-        if row is None or not waited:
+        said = (
+            row is not None and row["waiting_message_id"] is not None
+            and row["waiting_for"] == _as_kept(waited)
+        )
+        if row is None or not waited or said:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
             return StepResult(result={"posted": False})
         posted = await post.run(replace(
@@ -351,18 +368,27 @@ def take_down_waiting_step() -> Step:
 
 def review_wait_change() -> ChangeType:
     """The change that says in a round's submission channel that its initial results cannot be
-    posted yet; see the module. The payload is ``round_id``, ``channel_id``, ``round_number``
-    and ``division_name``."""
+    posted yet; see the module. The payload is ``round_id``, ``channel_id``, ``round_number``,
+    ``division_name`` and, where a last paste's ⏳ is to be taken off, ``mark``."""
 
     def outcome(_ctx: OutcomeContext) -> str:
         return ""
 
+    def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
+        clear = (
+            (PlannedStep(typed_turns.CLEAR_MARK, dict(payload["mark"])),)
+            if payload.get("mark") else ()
+        )
+        return (PlannedStep(_POST_WAITING), *clear)
+
     return ChangeType(
         kind=KIND,
-        opening=(PlannedStep(_POST_WAITING),),
+        opening=(),
+        plan=plan,
         steps={
             _POST_WAITING: _post_waiting_step(),
             review_posting.DELETE_MESSAGE: review_posting.delete_message_step(),
+            typed_turns.CLEAR_MARK: typed_turns.clear_mark_step(),
         },
         check=_check,
         key=lambda payload: f"{KIND}:{payload['round_id']}",

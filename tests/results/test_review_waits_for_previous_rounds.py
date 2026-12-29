@@ -502,11 +502,7 @@ async def test_a_round_put_back_to_waiting_before_its_opening_runs_goes_on_waiti
 
 @pytest.mark.parametrize("refused", [
     pytest.param(False, id="Discord takes the hourglass off"),
-    pytest.param(True, id="Discord refuses to", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#1043: an hourglass Discord will not take off stops the league's lane, not the "
-               "round's own channel's",
-    )),
+    pytest.param(True, id="Discord refuses to"),
 ])
 async def test_a_last_paste_whose_round_is_put_to_waiting_by_an_amendment_queued_ahead(
     tmp_path, monkeypatch, refused,
