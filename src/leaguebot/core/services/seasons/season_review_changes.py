@@ -16,7 +16,11 @@ question) and ``evidence`` (what the report was computed from, kept with the que
   per picture slotted in after the sections it follows, and `delete_drawing_notice` straight after
   the last picture, so a picture stands under the division it belongs to. A picture is drawn by
   the callable the builder hands the factory, off the event loop, and posted with its text in
-  place of it where Discord refuses the file (the same try). A picture that will not draw (a render fault, not Discord's) stops nothing: its
+  place of it where Discord refuses the file (the same try). A send the connection drops on stops
+  the queue too, the text not tried after a picture's. What the picture said (its notices, why it
+  was not drawn, what became of its text) goes with the result and with every stop
+  (`DrawnKept`); every try draws it again, so a try that posts tells its own picture's alone. A
+  picture that will not draw (a render fault, not Discord's) stops nothing: its
   text stands in, the fault is kept on the job, and the question is withheld. The
   reviewer is told which pictures did not draw in their reply, and the fault is written to the log
   channel besides, since the queue does not say whether a reply could be updated;
@@ -80,9 +84,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 import aiosqlite
 import discord
 
-from leaguebot.core.models.fault_source import FaultSource
+from leaguebot.core.models.fault_source import FaultSource, FaultWords
 from leaguebot.core.stores import season_store
-from leaguebot.core.services.modules.image_drawing import picture_remedy
+from leaguebot.core.services.modules.image_drawing import picture_remedy, why_not_drawn
 from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
@@ -95,6 +99,10 @@ from leaguebot.framework.models.change import (
     StepKind,
     StepResult,
     Verdict,
+    DrawnNotices,
+    PictureMissed,
+    TextOutcome,
+    drawn_kept,
 )
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.queue_records import (
@@ -116,10 +124,10 @@ from leaguebot.framework.services.posting.notice_handler import (
     delete_notice, delete_notices, send_notice,
 )
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.utils.interaction_errors import describe_fault
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import (
-    abandoned_line, drawn_notices_line, drawn_notices_section, name_of_member,
+    PictureLines, abandoned_line, drawn_notices_line, drawn_notices_section, name_of_member,
 )
 
 if TYPE_CHECKING:
@@ -159,7 +167,9 @@ class PictureNotDrawn(RuntimeError):
     before it failed, which the job that posts the picture records among its own lines beside the
     fault: what a drawing noticed is not lost with the picture. *fault* is the drawing's own
     words for why, and *source* says where the fault lies: the league's own template or artwork
-    unless the drawing said otherwise. Whatever else a drawing raises is a fault in the bot."""
+    unless the drawing said otherwise. Words marked with their bare reason (`FaultWords`) give it
+    as `reason`, for what says why in words of its own, the stop notice; else `reason` is *fault*.
+    Whatever else a drawing raises is a fault in the bot."""
 
     def __init__(
         self, fault: str, notices: tuple[str, ...] = (),
@@ -168,6 +178,7 @@ class PictureNotDrawn(RuntimeError):
         super().__init__(fault)
         self.notices = notices
         self.source = source
+        self.reason = fault.reason if isinstance(fault, FaultWords) else fault
 
 
 #: Draws a review's picture to a file, raising where it will not draw: the file alone, or the file
@@ -587,10 +598,16 @@ def season_review_post_change(
 
     @posts_in_a_job
     async def draw_and_post(ctx: StepContext) -> StepResult:
-        await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        channel = await _channel_of(ctx)
+        try:
+            await standing_posts.remove_kept(ctx.bot, ctx.kept)
+            channel = await _channel_of(ctx)
+        except StepFailedOnDiscord as stop:
+            # Stopped before anything was drawn: what an earlier try's picture said stands.
+            raise drawn_kept(ctx.kept).carried_by(stop) from stop.__cause__
         picture = ctx.step_payload["picture"]
+        name = str(picture["name"])
         fault: str | None = None
+        reason = ""
         fault_source = FaultSource.BOT
         drawn: Path | None = None
         notices: tuple[str, ...] = ()
@@ -600,52 +617,86 @@ def season_review_post_change(
             made = await asyncio.to_thread(drawing, picture)
             drawn, notices = (made.path, made.notices) if isinstance(made, DrawnPicture) else (made, ())
         except Exception as exc:  # noqa: BLE001 — a render fault is no stop, it withholds Approve
-            log.error("season review: %s did not draw: %s", picture["name"], exc, exc_info=True)
+            log.error("season review: %s did not draw: %s", name, exc, exc_info=True)
             if isinstance(exc, PictureNotDrawn):
                 # The drawing's own words, and where it says the fault lies.
                 fault, fault_source, notices = str(exc), exc.source, exc.notices
+                reason = exc.reason
             else:
                 # Anything else raised is a fault in the bot, named by its kind: the exception's
                 # own words are in the host's log, above.
-                fault = describe_fault(exc)
+                fault = reason = describe_fault(exc)
+
+        # What the picture said when it was drawn is a line of this job, once, naming the picture:
+        # the drawing writes nothing to the log channel itself. It is the job's first line, which
+        # the reply links to.
+        lines: tuple[str, ...] = (
+            (drawn_notices_line(ctx.named, str(ctx.payload["review"]), name, notices),)
+            if notices else ()
+        )
+        if fault is not None:
+            lines += (
+                f"{ctx.named} | {ctx.payload['review']} | Picture not drawn\n"
+                f"  picture: {name}\n  fault: {fault}",
+            )
+        linked = 0 if notices else None
+        pictured = PictureLines(
+            lines, (DrawnNotices(name, notices),) if notices else (), linked
+        )
+        # The picture, where it was not posted: every try draws it again, so only what this try's
+        # says is kept.
+        missed: PictureMissed | None = None
+        if fault is not None:
+            missed = PictureMissed(
+                label=name,
+                why=why_not_drawn(reason, fault_source, template=str(picture["kind"])),
+                text=TextOutcome.NEXT, line=len(lines) - 1,
+            )
+
+        def stopped(exc: BaseException, keeping: PictureLines) -> StepFailedOnDiscord:
+            """The stop for the send that failed with *exc*, *keeping* what the picture said."""
+            return keeping.carried_by(StepFailedOnDiscord(
+                f"{name} could not be posted: {str(exc) or type(exc).__name__}"
+            ))
+
         messages: list[discord.Message] = []
         if drawn is not None:
             attachment = discord.File(str(drawn), filename=drawn.name)
             try:
                 messages = await send_notice(
-                    channel, PICTURE_HEADINGS.get(str(picture["kind"]), str(picture["name"])),
+                    channel, PICTURE_HEADINGS.get(str(picture["kind"]), name),
                     mentions=_NO_MENTIONS, file=attachment,
                 )
             except discord.HTTPException as exc:
                 # Discord refused the picture: the text stands in, in the same try.
-                log.warning("season review: %s was refused as a picture: %s", picture["name"], exc)
+                log.warning("season review: %s was refused as a picture: %s", name, exc)
+                missed = PictureMissed(label=name, why=None, text=TextOutcome.NEXT)
+            except UPLOAD_FAULTS as exc:
+                # The connection dropped: the queue stops, and a further try draws it again.
+                raise stopped(exc, pictured.missing(
+                    PictureMissed(label=name, why=None, text=TextOutcome.REDRAWN)
+                )) from exc
             finally:
                 attachment.close()
                 discard_drawn(drawn)
+        if missed is not None:
+            pictured = pictured.missing(missed)
         if not messages:
-            messages = await send_notice(channel, str(picture["text"]), mentions=_NO_MENTIONS)
+            try:
+                messages = await send_notice(
+                    channel, str(picture["text"]), mentions=_NO_MENTIONS
+                )
+            except UPLOAD_FAULTS as exc:
+                raise stopped(exc, pictured.text_failed(exc)) from exc
+            pictured = pictured.text_now(TextOutcome.SENT)
         result: dict[str, Any] = {
             "new": [message.id for message in messages], "channel_id": channel.id,
-            RESULT_NOTICES: list(notices), RESULT_DRAWN: str(picture["name"]),
+            RESULT_NOTICES: list(notices), RESULT_DRAWN: name,
         }
-        # What the picture said when it was drawn is a line of this job, once, naming the picture:
-        # the drawing writes nothing to the log channel itself. It is the job's first line, which
-        # the reply links to.
-        lines: tuple[str, ...] = (
-            (drawn_notices_line(
-                ctx.named, str(ctx.payload["review"]), str(picture["name"]), notices),)
-            if notices else ()
-        )
-        linked = 0 if notices else None
-        if fault is None:
-            return StepResult(result=result, lines=lines, linked=linked)
-        result["fault"] = fault
-        result["fault_source"] = fault_source.value
-        line = (
-            f"{ctx.named} | {ctx.payload['review']} | Picture not drawn\n"
-            f"  picture: {picture['name']}\n  fault: {fault}"
-        )
-        return StepResult(result=result, lines=(*lines, line), linked=linked)
+        if fault is not None:
+            result["fault"] = fault
+            result["fault_source"] = fault_source.value
+        return StepResult(result=result, lines=lines, linked=linked, drawn=pictured.drawn())
 
     shared_delete = standing_posts.delete_replaced_step(DELETE_DRAWING_NOTICE)
 

@@ -47,7 +47,7 @@ from leaguebot.framework.models.change import (
     TextOutcome,
     drawn_kept,
 )
-from leaguebot.core.models.fault_source import FaultSource
+from leaguebot.core.models.fault_source import FaultSource, FaultWords
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.models.season import ONGOING_STAGES, STAGES_OF_STATUS, SeasonStage, SeasonStatus
 from leaguebot.framework.services.posting import standing_posts
@@ -230,7 +230,7 @@ async def render_for_command(
         log.exception("calendar: command render raised for division %s", division.id)
         return CalendarCommandOutcome(
             action=REJECTED,
-            message=f"\u274c The calendar image could not be drawn \u2014 {describe_fault(exc)}",
+            message=_not_drawn_words(describe_fault(exc), FaultSource.BOT),
             fault_source=FaultSource.BOT,
         )
 
@@ -238,7 +238,7 @@ async def render_for_command(
     if picture.problem is not None:
         return CalendarCommandOutcome(
             action=REJECTED,
-            message=f"\u274c The calendar image could not be drawn \u2014 {picture.problem}",
+            message=_not_drawn_words(picture.problem, picture.fault_source),
             notices=notices,
             fault_source=picture.fault_source,
         )
@@ -250,6 +250,14 @@ async def render_for_command(
         )
 
     return CalendarCommandOutcome(action=DREW, notices=notices, png_path=picture.path)
+
+
+def _not_drawn_words(reason: str, source: FaultSource) -> FaultWords:
+    """The command's words for a calendar that could not be drawn, carrying *reason* bare
+    (`FaultWords`) for what says why in words of its own."""
+    return FaultWords(
+        f"\u274c The calendar image could not be drawn \u2014 {reason}", source, reason=reason
+    )
 
 
 @posts_in_a_job

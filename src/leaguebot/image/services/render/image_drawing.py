@@ -1230,8 +1230,12 @@ class ImageDrawing:
         notices = tuple(grouped_notice_lines(outcome.notices))
         if outcome.problem is not None:
             return LineupPicture(
-                path=None, problem=f"❌ {outcome.problem.message('the lineup')}", notices=notices,
-                fault_source=outcome.problem.source,
+                path=None,
+                problem=FaultWords(
+                    f"❌ {outcome.problem.message('the lineup')}", outcome.problem.source,
+                    reason=outcome.problem.detail,
+                ),
+                notices=notices, fault_source=outcome.problem.source,
             )
         path = outcome.png_paths[0] if outcome.png_paths else None
         return LineupPicture(path=path, problem=None, notices=notices)
