@@ -89,7 +89,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED
-from leaguebot.framework.utils.interaction_errors import failure_reply
+from leaguebot.framework.utils.interaction_errors import IN_HOST_LOG, failure_reply
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason, reply_reasons
 
 if TYPE_CHECKING:
@@ -290,7 +290,7 @@ def _fault_reply(what: str) -> str:
     """The member's reply to a fault: nothing saved, `/bot init` to run again, and the fault
     recorded in the host's log, the only place it goes before a log channel is claimed."""
     return failure_reply(
-        what, NOTHING_SAVED.format(command=COMMAND), recorded="the bot host's log"
+        what, NOTHING_SAVED.format(command=COMMAND), recorded=IN_HOST_LOG
     )
 
 

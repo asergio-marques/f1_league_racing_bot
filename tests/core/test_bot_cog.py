@@ -2365,6 +2365,95 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     assert "buttons now refuse" in reply
 
 
+def _logging_for_real(bot: MagicMock) -> Any:
+    """Give *bot* the real log writer, reading the real configuration, and hand back the
+    configured log channel, which records what it is sent."""
+    from leaguebot.framework.services.posting.output_router import OutputRouter
+    from tests.support.change_queue import text_channel
+
+    channel = text_channel(CONFIGURED_LOG)
+    bot.get_channel = MagicMock(side_effect={CONFIGURED_LOG: channel}.get)
+    bot.output_router = OutputRouter(bot, bot.config_service, now=lambda: NOW)
+    return channel
+
+
+@pytest.mark.parametrize(
+    "fails, served, recorded",
+    [
+        pytest.param("before its save", SERVER_ID, "the log channel", id="before its save"),
+        pytest.param(
+            "after its save",
+            None,
+            "the bot host's log",
+            id="after its save",
+        ),
+    ],
+)
+async def test_a_bot_pack_that_fails_says_where_its_fault_is_recorded(
+    tmp_path, fails, served, recorded
+):
+    """The admin runs /bot pack and presses "📦 Pack", and the pack fails. Where a module's part of
+    it raises, before its save, nothing is cleared: the server is still claimed, and the reply
+    names the log channel, which gets the failure's line. Where clearing the scheduled jobs raises,
+    after its save, the server is no longer claimed and there is no log channel left: it gets no
+    line, and the reply names the bot host's log."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    log_channel = _logging_for_real(bot)
+    if fails == "before its save":
+        bot.bot_packed.call = AsyncMock(side_effect=RuntimeError("a module's part"))
+    else:
+        bot.scheduler_service.cancel_all = MagicMock(side_effect=RuntimeError("the job store"))
+    cog = BotCog(bot)
+
+    press = await _pack(
+        cog, _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    )
+
+    assert await bot.config_service.get_league_server_id() == served
+    reply = _outcome(press)
+    assert reply.startswith("❌ `/bot pack` stopped on a fault in the bot")
+    assert reply.endswith(f"The fault is recorded in {recorded}.")
+    # The line the pack wrote as it began, then the failure's where there is a channel to take it.
+    under_way, *after = log_channel.sent
+    assert "Pack under way" in under_way
+    assert [line.startswith("❌ `/bot pack` failed for `admin`") for line in after] == (
+        [True] if served else []
+    )
+
+
+async def test_a_failure_reply_waits_a_second_at_most_for_the_database(tmp_path, monkeypatch):
+    """A command fails on a configured server. The reply is worded by where the log goes, which the
+    log writer reads from the settings in the database, and Discord gives an unanswered command
+    three seconds: the one read made before the reply waits a second at most for a locked database,
+    not the ordinary five."""
+    from leaguebot.core.services.settings import config_service
+    from leaguebot.framework.db.database import AUTOCOMPLETE_TIMEOUT_SECONDS
+    from leaguebot.framework.utils.interaction_errors import report_failure
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _bot(db_path)
+    _logging_for_real(bot)
+    interaction = _interaction()
+    interaction.client = bot
+    waits: list[float | None] = []
+
+    def recorded(path: str, *, timeout: float | None = None) -> Any:
+        if not interaction.response.send_message.await_count:
+            waits.append(timeout)
+        return get_connection(path, timeout=timeout)
+
+    monkeypatch.setattr(config_service, "get_connection", recorded)
+
+    await report_failure(interaction, KeyError("x"), what="`/season approve`")
+
+    assert waits == [AUTOCOMPLETE_TIMEOUT_SECONDS]
+    reply = interaction.response.send_message.await_args.args[0]
+    assert reply.endswith("The fault is recorded in the log channel.")
+
+
 async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypatch):
     """The admin runs /bot pack and presses "📦 Pack"; season 4 is set up between the checks and
     the pack's own, and is in its Configuration: the press is told season 4 is under way and to
@@ -2782,12 +2871,22 @@ async def test_bot_factory_reset_refuses_an_administrator_who_is_not_the_owner(t
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
-async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "configured",
+    [
+        pytest.param(True, id="configured"),
+        pytest.param(False, id="never set up"),
+    ],
+)
+async def test_bot_factory_reset_erases_nothing_without_a_backup(
+    tmp_path, monkeypatch, configured
+):
     """A backup that cannot be taken is a fault in the bot, so the reset is a failure, not a
     refusal (owner, 2026-09-29): the standard failure reply stating that nothing was erased, with
     no raw error in Discord, and a failure line in the log channel, whose configuration is still
     there to find it (#482). The owner runs /bot factory-reset and presses "💥 Erase everything";
-    the failure answers the press."""
+    the failure answers the press. On a bot never set up there is no log channel, and the reply
+    names the bot host's log instead."""
     from leaguebot.core.services.upkeep import backup_service, factory_reset_service
     from leaguebot.framework.utils.interaction_errors import failure_reply
 
@@ -2796,8 +2895,11 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
 
     monkeypatch.setattr(factory_reset_service, "take_backup", fail)
     db_path = await _make_db(tmp_path)
-    await _seed_config(db_path)
+    if configured:
+        await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
+    if not configured:
+        bot.output_router.log_destination = AsyncMock(return_value=None)
     cog = BotCog(bot)
     interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
 
@@ -2805,7 +2907,9 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
 
     reply = _outcome(press)
     assert reply == failure_reply(
-        "`/bot factory-reset`", "Nothing was erased: the backup could not be taken."
+        "`/bot factory-reset`",
+        "Nothing was erased: the backup could not be taken.",
+        recorded="the log channel" if configured else "the bot host's log",
     )
     assert "the disk is full" not in reply
     [line] = _log_lines(bot)
@@ -2813,7 +2917,9 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
         f"❌ `/bot factory-reset` failed for `admin` (<@{OWNER_ID}>) — the bot hit an internal fault."
     )
     assert "the disk is full" not in line
-    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    assert await ConfigService(db_path).get_league_server_id() == (
+        SERVER_ID if configured else None
+    )
     assert cog._clean_up is None
     interaction.user.send.assert_not_awaited()
 

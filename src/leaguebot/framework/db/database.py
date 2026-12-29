@@ -23,7 +23,8 @@ _MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), "migrations")
 #: write lock for the length of a whole transaction — the factory reset among them — and a
 #: timeout shorter than the longest of those would turn a slow admin command into a failed one,
 #: which is a worse fault than the one being fixed. Callers that genuinely cannot wait ask for
-#: less; see `AUTOCOMPLETE_TIMEOUT_SECONDS`.
+#: less, an autocomplete and the read that words a failure's reply (`where_recorded`); see
+#: `AUTOCOMPLETE_TIMEOUT_SECONDS`.
 #:
 #: This is passed to `aiosqlite.connect` rather than issued as a PRAGMA: it is a
 #: connect-time argument, so it costs no round trip. Left unset, `sqlite3` defaults it to
@@ -32,7 +33,8 @@ _MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), "migrations")
 #: never lent to a caller that asked for this one.
 _BUSY_TIMEOUT_SECONDS = 5.0
 
-#: The busy timeout for a Discord autocomplete callback.
+#: The busy timeout for a Discord autocomplete callback, and for the one read made before a
+#: failure's reply (`where_recorded`, `framework/utils/interaction_errors.py`).
 #:
 #: Discord gives autocomplete three seconds and provides no way to defer, so a reader that
 #: waited the full `_BUSY_TIMEOUT_SECONDS` would answer into an interaction token that had
@@ -161,7 +163,8 @@ async def get_connection(
     and ``PRAGMA foreign_keys = ON`` run on every checkout, so what a caller does to either does not
     pass on (`test_a_lent_connection_has_its_foreign_keys_on_again`). The timeout is part of the
     key, so an autocomplete's connection, which gives up on a lock after a second, is lent only to
-    another autocomplete (`test_an_autocomplete_connection_is_never_lent_with_the_longer_timeout`).
+    a caller that asked for the same wait
+    (`test_an_autocomplete_connection_is_never_lent_with_the_longer_timeout`).
 
     **A connection is kept only when it is clean:** the block ended without an exception (a
     cancellation counts as one), nothing is pending (``in_transaction`` false), the isolation level

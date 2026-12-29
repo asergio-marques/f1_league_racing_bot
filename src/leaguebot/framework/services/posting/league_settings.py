@@ -22,8 +22,9 @@ class LeagueSettings(Protocol):
         """The league's server, or None while none is claimed."""
         ...
 
-    async def get_server_config(self) -> SettingsRow | None:
-        """The league's settings row, or None while no server is claimed."""
+    async def get_server_config(self, *, timeout: float | None = None) -> SettingsRow | None:
+        """The league's settings row, or None while no server is claimed. *timeout*, where given,
+        is how long a locked database is waited for (`get_connection`)."""
         ...
 
     async def get_server_config_on(self, db: aiosqlite.Connection) -> SettingsRow | None:

@@ -279,8 +279,9 @@ Both need the spare channels of step 1.
 
 `!sync` is a prefix command, not a slash command: typed as a message, hidden from the slash menu,
 and for the owner of the bot's Discord application alone (`commands.is_owner`, in
-`leaguebot.__main__`), whatever their roles on the server. It reads no configuration, so it is
-neither held to the interaction channel nor recorded in the log channel.
+`leaguebot.__main__`), whatever their roles on the server. It is not held to the interaction
+channel. One that succeeds is not recorded in the log channel; one that Discord refuses is, or in
+the bot host's log alone while the bot serves no server, and the answer says which.
 
 17. **Needs the application's owner; skip it where you are not.** **Do**, in `#bot-commands`, as
     the owner of the bot's application in the Discord Developer Portal (or a member of the team

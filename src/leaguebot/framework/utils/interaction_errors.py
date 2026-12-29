@@ -11,7 +11,9 @@ and `LeagueModal` call instead. It does three things, each independent of the ot
   tells a league manager nothing. It says the command may have been partly done, because
   nothing is rolled back and "nothing was changed" would be a promise the bot cannot keep.
   Naming the command and the kind of fault is what keeps it clear of a generic
-  "something went wrong" [COR-FLT-001, COR-FLT-004].
+  "something went wrong" [COR-FLT-001, COR-FLT-004]. It ends by saying where the fault is
+  recorded, as `where_recorded` finds it: the log channel, or the bot host's log where there is
+  none or which it is cannot be read [COR-FLT-014].
 - **The log channel gets one line** naming the member, what failed and the exception's type,
   so the league holds something to report. The member is named as every line in the channel
   names them, by display name and mention (`interaction_member`, from
@@ -20,8 +22,8 @@ and `LeagueModal` call instead. It does three things, each independent of the ot
 
 **The handler never raises.** It runs where the failure already happened: the interaction's
 token may have expired, or the fault may be the database `post_log` reads its channel from.
-The reply and the log line are therefore each attempted on their own, and a failure of
-either is logged and leaves the other to go ahead.
+`where_recorded` answers whatever that read does, and the reply and the log line are each
+attempted on their own, a failure of either being logged and leaving the other to go ahead.
 
 **Two kinds of caller.** Almost every failure reaches this through the base classes: the
 command lets the error propagate, and one failure makes one line. A command, button or form
@@ -47,11 +49,12 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from typing import Any
+from typing import Any, Protocol
 
 import discord
 from discord import app_commands
 
+from leaguebot.framework.db.database import AUTOCOMPLETE_TIMEOUT_SECONDS
 from leaguebot.framework.models.recovery import RoundsFailed
 from leaguebot.framework.utils.member_names import interaction_member
 
@@ -65,10 +68,21 @@ FAILURE_REPLY = (
 )
 #: The outcome of a failure the command did not undo.
 PARTLY_DONE = "It may have been partly done — check before running it again."
+#: The two places a fault is recorded, as a reply names them.
+IN_LOG_CHANNEL = "the log channel"
+IN_HOST_LOG = "the bot host's log"
+
+
+class _LogDestination(Protocol):
+    """The log writer, as far as `where_recorded` asks it: a helper may not import a service."""
+
+    async def log_destination(self, *, timeout: float | None = None) -> int | None:
+        """The log channel's id, or None while there is none."""
+        ...
 
 
 def failure_reply(
-    what: str, outcome: str | None = None, *, recorded: str = "the log channel"
+    what: str, outcome: str | None = None, *, recorded: str = IN_LOG_CHANNEL
 ) -> str:
     """The reply for *what*, its first letter raised to open the sentence.
 
@@ -207,6 +221,25 @@ def control_named(interaction: discord.Interaction) -> str:
     return custom_id
 
 
+async def where_recorded(router: _LogDestination | None) -> str:
+    """Where a failure is recorded, for the reply that tells of it: `IN_LOG_CHANNEL` where
+    *router*, the log writer, names a log channel, and `IN_HOST_LOG` where it names none, where
+    there is no log writer, or where the read raises [COR-FLT-013, COR-FLT-014].
+
+    The read is made before the reply, so it waits `AUTOCOMPLETE_TIMEOUT_SECONDS` at most for a
+    locked database: an unanswered interaction has three seconds. It never raises, and the error
+    of a read that does goes to the host's log, which holds the fault itself either way.
+    """
+    if router is None:
+        return IN_HOST_LOG
+    try:
+        channel = await router.log_destination(timeout=AUTOCOMPLETE_TIMEOUT_SECONDS)
+    except Exception as exc:  # noqa: BLE001 — a reply is owed whatever the read does
+        log.error("could not read where the log goes: %s", exc, exc_info=True)
+        return IN_HOST_LOG
+    return IN_HOST_LOG if channel is None else IN_LOG_CHANNEL
+
+
 async def report_failure(
     interaction: discord.Interaction,
     error: BaseException,
@@ -218,14 +251,16 @@ async def report_failure(
 
     *outcome*, where given, is what became of the change, in place of "It may have been partly
     done". A command that calls this itself, to add context to *what* or to state *outcome*,
-    returns without raising again (see the module docstring).
+    returns without raising again (see the module docstring). The reply names where the fault
+    is recorded as `where_recorded` finds it, read before the reply is sent.
     """
     if isinstance(error, app_commands.CommandInvokeError):
         error = error.original
     user_id = getattr(interaction.user, "id", None)
     log.error("%s failed for user %s", what, user_id, exc_info=error)
 
-    reply = failure_reply(what, outcome)
+    router = getattr(interaction.client, "output_router", None)
+    reply = failure_reply(what, outcome, recorded=await where_recorded(router))
     try:
         if interaction.response.is_done():
             await interaction.followup.send(reply, ephemeral=True)
@@ -234,7 +269,6 @@ async def report_failure(
     except Exception as exc:  # noqa: BLE001 — the handler must never raise
         log.error("could not tell user %s that %s failed: %s", user_id, what, exc, exc_info=True)
 
-    router = getattr(interaction.client, "output_router", None)
     if router is None:
         return
     try:

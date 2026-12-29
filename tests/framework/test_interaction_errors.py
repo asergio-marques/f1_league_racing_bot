@@ -34,6 +34,7 @@ def _interaction(*, done: bool = False, command_name: str | None = "season appro
     interaction.response.send_message = AsyncMock()
     interaction.followup.send = AsyncMock()
     interaction.client.output_router.post_log = AsyncMock()
+    interaction.client.output_router.log_destination = AsyncMock(return_value=99)
     if command_name is None:
         interaction.command = None
     else:
@@ -164,12 +165,41 @@ async def test_a_log_channel_that_cannot_be_written_still_replies():
 
 
 async def test_a_client_without_a_router_is_only_replied_to():
+    """With nothing to write the log channel through, the host's log alone holds the fault, and
+    the reply names it."""
     interaction = _interaction()
     interaction.client = object()
 
     await report_failure(interaction, KeyError("x"), what="`/season approve`")
 
-    interaction.response.send_message.assert_awaited_once_with(COMMAND_REPLY, ephemeral=True)
+    interaction.response.send_message.assert_awaited_once_with(
+        failure_reply("`/season approve`", recorded="the bot host's log"), ephemeral=True
+    )
+
+
+@pytest.mark.parametrize(
+    "destination",
+    [
+        pytest.param({"return_value": None}, id="no log channel is set"),
+        pytest.param(
+            {"side_effect": sqlite3.OperationalError("database is locked")},
+            id="the log channel cannot be read",
+        ),
+    ],
+)
+async def test_a_failure_with_no_log_channel_to_record_it_names_the_host_s_log(destination):
+    """A command fails while the bot serves no server, or while its database cannot say which the
+    log channel is. The member is not sent to a channel that may hold nothing: the reply names the
+    bot host's log, which always holds the fault."""
+    interaction = _interaction()
+    interaction.client.output_router.log_destination = AsyncMock(**destination)
+
+    await report_failure(interaction, KeyError("x"), what="`/season approve`")
+
+    interaction.response.send_message.assert_awaited_once()
+    reply = interaction.response.send_message.await_args.args[0]
+    assert reply.endswith("The fault is recorded in the bot host's log.")
+    assert "log channel" not in reply
 
 
 # ── Naming what failed ────────────────────────────────────────────────────

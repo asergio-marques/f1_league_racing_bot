@@ -100,7 +100,7 @@ class OutputRouter:
     # Public API
     # ------------------------------------------------------------------
 
-    async def log_destination(self) -> "Optional[int]":
+    async def log_destination(self, *, timeout: float | None = None) -> "Optional[int]":
         """Where the log goes now: the log channel's id, or ``None`` before the bot is set up.
 
         The one place outside the configuration that names the log channel. A caller about to
@@ -110,9 +110,14 @@ class OutputRouter:
         It is a query, not a line posted, so a database that refuses the read **raises** and is
         not contained as :meth:`post_log` contains it: the callers act on the answer (the retry
         worker and the queued delivery choose a channel by it, the factory reset erases on it),
-        and read ``None`` as a bot not yet set up.
+        and read ``None`` as a bot not yet set up. One caller only words a reply by the answer:
+        `where_recorded` (`framework/utils/interaction_errors.py`), for a failure.
+
+        *timeout*, where given, is how long a locked database is waited for (`get_connection`):
+        `where_recorded` asks for a shorter wait, its reply being owed within Discord's three
+        seconds.
         """
-        config = await self._config.get_server_config()
+        config = await self._config.get_server_config(timeout=timeout)
         return None if config is None else config.log_channel_id
 
     async def _read_config(self, caller: str) -> "Optional[SettingsRow]":

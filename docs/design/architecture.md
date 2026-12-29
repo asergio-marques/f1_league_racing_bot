@@ -2175,8 +2175,8 @@ Every post keeps three things, whichever handler sends it:
   which records the one a task is answering, or takes the one the change queue holds, and the host's
   log alone records the failure where none can still be answered.
 
-- [ARC-PST-012] Every log line shall be kept until it is delivered, the factory reset's closing line
-  and the retry worker's own excepted [COR-LOG-021].
+- [ARC-PST-012] While the bot serves a server, every log line shall be kept until it is delivered, the
+  factory reset's closing line and the retry worker's own excepted [COR-LOG-021].
   *Held by:*
   `test_output_router_log_message.py::test_a_line_whose_log_channel_cannot_be_fetched_is_kept_and_the_member_warned`,
   `test_retry_worker.py::test_its_own_line_the_log_channel_cannot_take_is_not_queued`.
@@ -2257,8 +2257,16 @@ message of the part that posts it.
 ### One failure path for each starting point
 
 - [ARC-ERR-001] Whatever fails in the end shall be logged in full on the host and, an autocomplete
-  excepted, reported in one line to the log channel. Reporting it shall never raise.
-  *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006].
+  excepted, reported in one line to the log channel, save while the bot serves no server, when there
+  is no log channel and the host's log holds it alone [COR-FLT-013], the factory reset's closing
+  line, posted in the log channel found before the wipe, excepted [COR-FAC-013]. Reporting it shall
+  never raise.
+  *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006]; while no server is
+  served, `test_bot_cog.py::test_a_bot_pack_that_fails_says_where_its_fault_is_recorded` and, for
+  the log writer,
+  `test_output_router_log_message.py::test_post_log_returns_none_when_the_server_has_no_config`; for
+  the factory reset's closing line,
+  `test_bot_cog.py::test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_ends`.
   - [ARC-ERR-002] A change shall be reported by the queue.
     *Held by:*
     `test_change_queue.py::test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host`.
@@ -2287,9 +2295,9 @@ message of the part that posts it.
 
 A job the bot is trying again is reported as it first fails, again after the last of the bot's own
 tries, and at each Retry that fails, and not at the bot's other tries. A change that succeeds is
-recorded in the log channel as its specification asks; a failure always is. A command that asks for
-a change meets two in turn: `report_failure` if the request itself fails, and the queue once the
-change is under way.
+recorded in the log channel as its specification asks; a failure always is, save while the bot
+serves no server [ARC-ERR-001]. A command that asks for a change meets two in turn: `report_failure`
+if the request itself fails, and the queue once the change is under way.
 
 - **Changes**, from whatever starting point, are reported by the queue: the outcome to whoever asked
   while their reply can still be updated, and otherwise to the log channel, and to the log channel
@@ -2444,7 +2452,10 @@ A catch-all is `except Exception`. Of the six places:
    (`log_lines.name_of_member`) are this place's too, a line that can be neither posted nor kept
    being logged on the host and dropped, a refusal's record that fails not being answered a second
    time, and a member who cannot be looked up being named by mention alone, because a line to the
-   log channel must not fail the work it records (their docstrings say so);
+   log channel must not fail the work it records; so is finding where a failure is recorded for the
+   reply that tells of it (`where_recorded`), a read that fails being logged on the host and the
+   reply naming the host's log, because it must not cost the member that reply (their docstrings
+   say so);
 4. **Raised again** [ARC-ERR-018]: work run in another thread has its error handed back across the
    thread and raised again, afresh, on the loop that waited for it (`off_the_loop`, in
    `image/utils/svg_document.py`, whose worker catches what the function raises and nothing parsed
