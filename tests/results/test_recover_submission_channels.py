@@ -856,7 +856,6 @@ async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_
 @pytest.mark.parametrize("deleted", [
     pytest.param(False, id="channel-standing"), pytest.param(True, id="channel-deleted"),
 ])
-@pytest.mark.xfail(strict=True, reason="#1104: a resubmission a restart ends posts no unposted table")
 async def test_a_restart_that_ends_a_resubmission_posts_the_tables_a_discard_left_unposted(
     tmp_path, deleted,
 ):

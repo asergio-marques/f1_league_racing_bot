@@ -315,7 +315,7 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                 # The resubmission's collection is in the deleted channel: it ends, as at a
                 # restart, the earlier results standing.
                 asked.update(
-                    channel_id=channel_id, publish=False, returning="restart",
+                    channel_id=channel_id, returning="restart",
                     while_resubmitting=True, channel_deleted=True,
                     started_by_named=made.get("started_by_named"),
                     round_label=f"round {number} ({division})",
