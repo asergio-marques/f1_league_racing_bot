@@ -931,6 +931,36 @@ cp bot.db* scheduler.db* /your/backup/location/
 
 ---
 
+## What the bot keeps about a member
+
+If a member asks what the bot holds about them, point them to this section.
+
+**What is kept:**
+
+- every Discord account they have raced under, and their username and display name as they stood at each signup;
+- their answers to each signup they submitted: nationality, platform and platform ID, availability, whether they race full-time or as a reserve, preferred teams and teammate, lap times and notes;
+- the nationality they hold now;
+- their check-in answers, attendance, placements, results, standings and penalties;
+- their profile picture, only where your league draws portraits from Discord (`/images use-pfp toggle`). Switching that off keeps the pictures already obtained; and
+- what they did with the bot, in your log channel and in its own audit. The log channel shows what they chose with a button or a menu during a signup.
+
+**What is not kept:** lap time screenshots. They go when the signup channel is deleted. A signup never submitted is not kept with the season either.
+
+> **One exception.** The bot also keeps a record of the work it has carried out, which nobody can read from Discord. It holds everything typed or pressed during a signup, even one never submitted, and links to the screenshots but not the pictures. Of the bot's commands, only `/bot factory-reset` clears it for good.
+
+**For how long:**
+
+- A submitted signup is kept with its season, even one rejected or withdrawn. It is deleted only if the season is aborted, or cancelled before it was raced.
+- The profile of a driver who has raced is never deleted, even if they leave the server.
+- A driver who never raced loses their profile when the season ends, with any picture the bot obtained for them. Their signup stays with the season.
+- `/bot factory-reset` erases all of it from the bot, but takes a backup first, which stays on the computer running the bot until whoever hosts it deletes it.
+
+**Who can see it:** what the bot posts in your league's channels is for everyone who can see the channel: lineups, check-in calls, results, standings, verdicts and attendance sheets, with a driver's flag or picture where your pictures draw one. The rest is for your league managers and admins, and for whoever hosts the bot, on whose computer it is stored, backups included. Keep the log channel to them. A driver also sees their own signup channel until it is deleted. The bot sends nothing to any service but Discord.
+
+**What a member can ask for:** their nationality to be cleared. With the signup module off, a league manager does it with `/driver nationality user:@Alice`, giving no nationality, as long as your league accepts nationalities. With the module on, only a newly approved signup changes it, and `other` is an answer they can give. Either way, their earlier signups keep the answer they gave. Their history in the league always stays linked to their account.
+
+---
+
 ## Starting over
 
 There are two ways, and they are very different. **`/bot pack`** moves your league to another
