@@ -217,6 +217,12 @@ async def _delete_lineup_channel(league: Any) -> None:
     league.remove_channel(PRO_CH.lineup)
 
 
+async def _delete_division_role(league: Any) -> None:
+    """Delete Pro's role from the server; the stored role is untouched, so the season's
+    fingerprint does not see it."""
+    league.roles_gone.add(PRO_ROLE)
+
+
 async def _lose_rasteriser(league: Any) -> None:
     league.rasteriser_on = False
 
@@ -248,6 +254,10 @@ _REFUSALS = {
         _delete_lineup_channel, {},
         "**Pro**'s lineup channel is no longer on the server — `/division lineup-channel`.",
     ),
+    "a division's role deleted": (
+        _delete_division_role, {},
+        "**Pro**'s role is no longer on the server — `/division amend`.",
+    ),
     "the rasteriser gone": (
         _lose_rasteriser, {"images": True},
         "- Inkscape is not installed on this host.",
@@ -257,6 +267,17 @@ _REFUSALS = {
         "is no longer on the server — `/signup channel`",
     ),
 }
+
+
+def _changes(cases: Any) -> list[Any]:
+    """The names of *cases*, each a case of a parametrised test, that of a division's role marked
+    as failing until the approval judges it again."""
+    return [
+        pytest.param(change, marks=pytest.mark.xfail(
+            strict=True, reason="#1111: a queued approval does not judge the divisions' roles",
+        )) if change == "a division's role deleted" else change
+        for change in sorted(cases)
+    ]
 
 
 async def _league_for(
@@ -531,7 +552,7 @@ async def test_the_press_runs_every_gate_before_asking_and_asks_nothing_when_one
     assert (await league.season())["stage"] == "PLACEMENTS"
 
 
-@pytest.mark.parametrize("change", sorted(_REFUSALS))
+@pytest.mark.parametrize("change", _changes(_REFUSALS))
 async def test_a_refusal_found_when_the_approval_runs_updates_the_reply_and_the_queue_goes_on(
     tmp_path, monkeypatch, change,
 ):
@@ -2033,6 +2054,9 @@ async def _pass_the_window(league: Any) -> None:
 #: changes it, and the reply's words for the refusal.
 _WHILE_STOPPED = {
     "a round edited": (None, _edit_round, _REFUSALS["a round edited"][2]),
+    "a division's role deleted": (
+        None, _delete_division_role, _REFUSALS["a division's role deleted"][2],
+    ),
     "a window passed": (_window_opening_soon, _pass_the_window, _REFUSALS["a date passed"][2]),
     "a signup channel deleted": (
         signup_channel_set, _delete_signup_channel, _REFUSALS["a signup channel deleted"][2],
@@ -2044,7 +2068,7 @@ async def _points_copied(league: Any) -> list[dict[str, Any]]:
     return await league.rows("SELECT * FROM season_points_entries WHERE season_id = ?", SEASON_ID)
 
 
-@pytest.mark.parametrize("change", sorted(_WHILE_STOPPED))
+@pytest.mark.parametrize("change", _changes(_WHILE_STOPPED))
 async def test_a_retried_save_judges_the_approval_again_and_refuses_what_changed_while_it_was_stopped(
     tmp_path, monkeypatch, change,
 ):
@@ -2290,7 +2314,7 @@ def _late_notices(league: Any) -> list[str]:
     return [text for text in league.texts(REVIEW_CHANNEL) if text.startswith(LATE_REFUSAL_HEAD)]
 
 
-@pytest.mark.parametrize("change", sorted(_REFUSALS))
+@pytest.mark.parametrize("change", _changes(_REFUSALS))
 async def test_a_refusal_at_run_after_the_reply_expired_is_told_in_the_review_s_channel(
     tmp_path, monkeypatch, change,
 ):
