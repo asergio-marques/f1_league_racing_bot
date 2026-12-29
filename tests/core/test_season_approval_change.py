@@ -276,12 +276,8 @@ _REFUSALS = {
 
 
 def _changes(cases: Any) -> list[Any]:
-    """The names of *cases*, each a case of a parametrised test, those of a division's role marked
-    as failing until the approval judges it again."""
-    return [
-        pytest.param(change) if change.startswith("a division's role") else change
-        for change in sorted(cases)
-    ]
+    """The names of *cases*, each a case of a parametrised test, in order."""
+    return sorted(cases)
 
 
 async def _league_for(
