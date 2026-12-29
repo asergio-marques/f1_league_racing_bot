@@ -389,7 +389,10 @@ A note Discord refuses can stand stopped on the queue until the race has started
 the start again on every try, in the job itself and not in its `still_due`, which the queue asks
 again before it saves the record of a note already posted. The job planned here carries `until_race`;
 one planned by the cancellation itself does not, a note that replaces a standing forecast being owed
-however late it is retried [WTH-CAN-008]. Pinned by
+however late it is retried [WTH-CAN-008]. One `/test-mode advance` asks for is judged by the race too,
+unlike attendance's: weather's advance passes over a round already raced [WTH-TST-006, WTH-TST-007].
+A note too late is `dropped`, so that the queue's line in the log channel does not read as though it
+was posted, and is not marked given. Pinned by
 `test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_race`.
 The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is drawn for one.
 Where a forecast or notice stands, the cancellation plans the note and the deletion of each at once,
