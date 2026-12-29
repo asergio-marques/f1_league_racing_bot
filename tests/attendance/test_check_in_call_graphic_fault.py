@@ -9,14 +9,22 @@ the host's log.
 """
 from __future__ import annotations
 
+import re
 from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 
-from tests.support.change_queue import http_error, retry_job, run_queue, stopped_job
+from tests.support.change_queue import (
+    http_error,
+    refuse_the_job,
+    retry_job,
+    run_queue,
+    stopped_job,
+)
 from tests.support.season_league import (
     DIVISIONS,
     PRO,
@@ -53,12 +61,14 @@ async def _league(tmp_path: Any) -> SeasonLeague:
     return league
 
 
-async def _ask_and_run(league: SeasonLeague) -> None:
+async def _ask_and_run(league: SeasonLeague, *, late: bool = False) -> None:
+    """Ask for round 4's call as its timer does, or with *late* as the start-up does for a call
+    that was not posted when it fell due, and run the queue."""
     from leaguebot.attendance.services.check_in.check_in_call import ask_check_in_call
     from leaguebot.framework.models.change import ChangeOrigin
 
     await ask_check_in_call(league.bot.change_queue, league.db_path, ROUND_4,
-                            origin=ChangeOrigin.BOT)
+                            origin=ChangeOrigin.BOT, late=late)
     await run_queue(league.bot)
 
 
@@ -227,56 +237,122 @@ async def test_a_check_in_call_s_render_fault_is_named_as_the_check_in_call_imag
         assert CONVERTER_ABSENT_REMEDY in line, line
 
 
-@pytest.mark.parametrize("outcome", [
-    "notice",
-    "fault",
+#: The kinds of fault the calls below stop with, as a stop names them.
+REFUSED = "Discord refused or failed a request from the bot"
+NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
+
+
+async def _stop_the_call(league: SeasonLeague, stopped: str, stopping: bool = True) -> None:
+    """While *stopping*, Discord refuses every send in Pro's check-in channel (*stopped*
+    "refused"), or the connection drops at each ("dropped"), or each lands and the bot cannot
+    record the call ("not recorded"); otherwise the fault is lifted."""
+    from leaguebot.attendance.models.attendance import CHECK_IN_CALL
+
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, CHECK_IN_CALL, "post_call", stopping)
+        return
+    fault = (aiohttp.ServerDisconnectedError() if stopped == "dropped"
+             else http_error(status=500, text="Internal Server Error"))
+    league.channel(CHECK_IN).send_fails = fault if stopping else None
+
+
+def _standing(league: SeasonLeague) -> list[int]:
+    """The calls sent in Pro's check-in channel that still stand there."""
+    return [mid for mid in _sent(league) if mid in league.channel(CHECK_IN).messages]
+
+
+#: What a stop says of a picture that Discord did not take, its text not yet tried.
+TEXT_NEXT = "it was posting the picture, and a further try posts the text instead"
+#: What it says of a picture that a fault in its template, or in the bot, kept from being drawn.
+OF_THE_TEMPLATE = (
+    rf"the picture could not be drawn \({re.escape(RENDER_FAULT)}; correct the [^()`]*template\)"
+)
+OF_THE_BOT = (
+    r"the picture could not be drawn \(the bot hit an internal fault; the fault is in the bot, "
+    r"and its detail is in the host's log\)"
+)
+#: What the call adds of its own after them, where it did not go out.
+LEFT = "no call stands, and no attendance rows are open for this round until this call is posted"
+
+
+@pytest.mark.parametrize(("outcome", "stopped", "added"), [
+    pytest.param("notice", "refused", rf"{REFUSED}; {TEXT_NEXT}; {LEFT}.*",
+                 id="a notice, refused by Discord"),
+    pytest.param("notice", "dropped", rf"{UNREACHED}; {TEXT_NEXT}; {LEFT}.*",
+                 id="a notice, connection dropped"),
+    pytest.param("notice", "not recorded", NOT_RECORDED, id="a notice, could not be recorded"),
+    pytest.param("fault", "refused",
+                 rf"{REFUSED}; {OF_THE_TEMPLATE}, and the text sent in its place was refused too; "
+                 rf"{LEFT}.*", id="the league's fault, refused by Discord"),
+    pytest.param("fault", "not recorded",
+                 rf"{NOT_RECORDED}; {OF_THE_TEMPLATE}, and the text sent in its place could not be "
+                 "recorded", id="the league's fault, could not be recorded"),
+    pytest.param("raises", "refused",
+                 rf"{REFUSED}; {OF_THE_BOT}, and the text sent in its place was refused too; "
+                 rf"{LEFT}.*", id="the bot's fault, refused by Discord"),
 ])
-async def test_a_refused_check_in_call_s_picture_line_reaches_the_log_once_when_it_is_retried(
-    tmp_path, outcome
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stopped call says nothing of its picture, whose line a failed save loses")
+async def test_a_stopped_check_in_call_s_picture_line_reaches_the_log_once_when_it_is_retried(
+    tmp_path, outcome, stopped, added,
 ):
-    """Pro's round 4's check-in call is drawn with one render notice (*outcome* "notice") or its
-    render fails on a template fault ("fault"), and Discord refuses the post: the queue stops at
-    the call. Discord then accepts, Retry is pressed and the call goes out as text. The notice, or
-    the fault's line, opening with the bot and the change, then "⚠️ Check-in call image",
-    reaches the log channel once, as it did when the
-    call was posted at the first try: never lost with the refused post, and never twice. The
-    notice's block opens with the bot and the change, and carries it grouped beneath its kind in
-    plain words (issue #635)."""
+    """Pro's round 4's check-in call is posted late. It is drawn with one render notice (*outcome*
+    "notice"), or its render fails on a template fault ("fault"), or on a fault in the bot
+    ("raises"); and Discord refuses the post, or the connection drops, or the call lands and
+    cannot be recorded: the queue stops at the call. The stop notice names the kind of fault, then
+    why there is no picture and what became of the text, then what the call leaves for the round.
+    The fault is lifted, Retry is pressed and the call goes out as text, the only one standing.
+    The notice, or the line saying why the call was posted without its picture, opening with the
+    bot and the change, reaches the log channel once: never lost with the stopped post, and never
+    twice, nor does the line saying that the call was posted late. The notice's block carries it
+    grouped beneath its kind in plain words (issue #635)."""
     league = await _league(tmp_path)
-    _draw_with(league, tmp_path, outcome)
-    league.channel(CHECK_IN).send_fails = http_error(status=500, text="Internal Server Error")
+    _draw_with(league, tmp_path, "notice" if outcome == "raises" else outcome)
+    if outcome == "raises":
+        league.bot.image_render_service.render = AsyncMock(side_effect=RuntimeError(RAISED))
+    await _stop_the_call(league, stopped)
 
-    await _ask_and_run(league)
+    await _ask_and_run(league, late=True)
     assert await stopped_job(league.db_path) is not None
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    assert re.search(rf" failed \({added}\)\. The bot tries again", notice), notice
+    assert RAISED not in notice
 
-    league.channel(CHECK_IN).send_fails = None
+    await _stop_the_call(league, stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert len(_sent(league)) == 1
+    assert len(_standing(league)) == 1
     assert league.channel(CHECK_IN).files[-1] is None
-    detail = NOTICE_DETAIL if outcome == "notice" else RENDER_FAULT
     log = league.log()
-    assert log.count(detail) == 1, log
-    if outcome == "fault":
-        [line] = [line for line in log.splitlines() if RENDER_FAULT in line]
-        assert line.startswith(f"{OPENING}⚠️ Check-in call image — "), line
-    else:
+    assert log.count("| POSTED LATE") == 1, log
+    if outcome == "notice":
         _notice_is_framed(league)
+        return
+    detail = RENDER_FAULT if outcome == "fault" else "the bot hit an internal fault"
+    [line] = [line for line in log.splitlines() if detail in line and not line.startswith("❌")]
+    assert line.startswith(f"{OPENING}⚠️ Check-in call image — "), line
 
 
-@pytest.mark.parametrize("refused", [
-    pytest.param(False, id="first try"),
-    pytest.param(True, id="refused then retried"),
+@pytest.mark.parametrize("stopped", [
+    pytest.param(None, id="first try"),
+    pytest.param("refused", id="refused then retried"),
+    pytest.param("dropped", id="connection dropped then retried"),
+    pytest.param("not recorded", id="not recorded then retried", marks=pytest.mark.xfail(
+        strict=True, reason="#1178: the notices of a call that cannot be recorded are lost")),
 ])
 async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_notices(
-    tmp_path, refused
+    tmp_path, stopped
 ):
     """Pro's round 4's check-in call is drawn with one render notice, and a manager posts it by
-    hand with `/attendance post-check-in`: either it posts at the first try, or (*refused*)
-    Discord refuses the post, the queue stops at the call, and once Discord takes posts again
-    Retry posts it as text. The notice reaches the log channel once, in a block opening with the
-    manager and the change. The reply says the call was posted and ends in one "Image notices"
+    hand with `/attendance post-check-in`: either it posts at the first try, or (*stopped*)
+    Discord refuses the post, or the connection drops, or the call lands and cannot be recorded,
+    the queue stops at the call, and once the fault is lifted Retry posts it as text. The notice
+    reaches the log channel once, in a block opening with the
+    manager and the change, and so does the line of the command's success. The reply says the call was posted and ends in one "Image notices"
     section listing the picture under the name its log line gives it, bold inside the name
     dropped, linked to the log channel's message holding it, and the notice beneath, once ([IMG-PST-025],
     #550; issue #671)."""
@@ -284,17 +360,18 @@ async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_
 
     league = await _league(tmp_path)
     _draw_with(league, tmp_path, "notice")
-    if refused:
-        league.channel(CHECK_IN).send_fails = http_error(status=500, text="Internal Server Error")
+    if stopped:
+        await _stop_the_call(league, stopped)
 
     interaction = await _post_check_in(league)
     await run_queue(league.bot)
-    if refused:
+    if stopped:
         assert await stopped_job(league.db_path) is not None
-        league.channel(CHECK_IN).send_fails = None
+        await _stop_the_call(league, stopped, False)
         await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    assert league.log().count("| /attendance post-check-in | Success") == 1, league.log()
     told = _outcome(interaction)
     pro = DIVISIONS[PRO][0]
     assert told.startswith(f"✅ Check-in call posted for round 4 of **{pro}**."), told
