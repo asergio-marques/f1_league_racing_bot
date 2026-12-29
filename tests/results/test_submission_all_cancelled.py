@@ -284,7 +284,8 @@ async def test_a_resubmission_entering_every_session_cancelled_ends_the_round_ca
     `end_round` (the round holding standings to withdraw), round 3 is
     CANCELLED and marked as not held, and one `round.status` audit records it moving from
     AWAITING_REPORT_VERDICTS to CANCELLED; the resubmission closes channel 702 rather than
-    asking the review again (core specification [COR-RND-018])."""
+    asking the review again (core specification [COR-RND-018]). No review following, the channel
+    was never told that the results are being posted."""
     from leaguebot.framework.db.database import get_connection
     from tests.results.test_resubmission_changes import (
         REVIEW_OPEN,
@@ -322,6 +323,9 @@ async def test_a_resubmission_entering_every_session_cancelled_ends_the_round_ca
     ]
     assert ("delete_channel", REVIEW_CHANNEL, REVIEW_CHANNEL) in league.events
     assert len(await _changes(league, REVIEW_OPEN)) == asked_before
+    said = [str(message.content)
+            for message in league.channel(REVIEW_CHANNEL).held_at_deletion.values()]
+    assert said and not [text for text in said if text.startswith("⏳ Posting")]
 
 
 async def test_the_last_round_ending_cancelled_finishes_the_division_and_winds_the_season_down(

@@ -368,7 +368,9 @@ async def test_the_last_resubmitted_paste_swaps_the_results_takes_cancel_down_an
     has run, the round's results are replaced by the resubmission's (Qualifying cancelled), the
     drafts are gone, the channel is no longer resubmitting, the announcement's Cancel button is
     taken down, the swap ran on the league lane, the review was asked again after it, and a
-    fresh review prompt stands in channel 702."""
+    fresh review prompt stands in channel 702. After the Feature Race's "received" line the channel
+    was told once that the results are being posted, the review following, with the number of the
+    swap's first job and no mention of a stopped queue [RES-SUB-053]."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
 
@@ -384,6 +386,14 @@ async def test_the_last_resubmitted_paste_swaps_the_results_takes_cancel_down_an
     assert (swap["lane"] or "league") == "league" and swap["state"] == "DONE"
     assert [change["id"] for change in await _changes(league, REVIEW_OPEN)][-1] > swap["id"]
     assert len(_prompts(league)) == 1
+    said = _texts(league)
+    first_job = min(step["id"] for step in await step_rows(league.db_path, swap["id"]))
+    posting = (
+        "⏳ Posting the provisional results and standings; the penalty review follows "
+        f"(job #{first_job})."
+    )
+    assert [text for text in said if text.startswith("⏳ Posting")] == [posting]
+    assert said.index(posting) > said.index(f"✅ **{RACE}** results received.")
 
 
 async def test_a_resubmission_s_drafts_survive_a_restart_until_it_is_abandoned(
@@ -479,12 +489,16 @@ async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
 async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path, monkeypatch):
     """The league lane is stopped at another job when the manager types the last paste. The
     paste's turn still runs on the round's lane, but the swap waits on the league: the round is
-    still resubmitting and the message keeps its ⏳ mark. Once the stopped job is retried and goes
-    through, the swap runs and the channel is no longer resubmitting."""
+    still resubmitting and the message keeps its ⏳ mark. The channel is told meanwhile that the
+    results are being posted, with the number of the swap's first job, and that they are posted
+    once the job the queue is stopped at is cleared [RES-SUB-053]. Once the stopped job is retried
+    and goes through, the swap runs and the channel is no longer resubmitting."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
     await _type(league, "CANCELLED")
     holder = await block_queue(league, lane="league")
+    blocker = await stopped_job(league.db_path, "league")
+    assert blocker is not None
 
     message = await _type(league, RACE_PASTE)
 
@@ -495,6 +509,12 @@ async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path,
     assert swap["state"] == "QUEUED"
     assert (await _row(league))["resubmitting"] == 1
     assert MARK in message.marks
+    first_job = min(step["id"] for step in await step_rows(league.db_path, swap["id"]))
+    assert [text for text in _texts(league) if text.startswith("⏳ Posting")] == [
+        "⏳ Posting the provisional results and standings; the penalty review follows "
+        f"(job #{first_job}). The queue is stopped at job #{blocker['id']}, "
+        "so they are posted once that job is cleared."
+    ]
 
     holder["fail"] = False
     await retry_job(league.bot, lane="league")

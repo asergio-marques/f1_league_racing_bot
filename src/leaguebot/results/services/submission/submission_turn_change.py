@@ -29,10 +29,11 @@ that change settles and saves it. The picker's buttons live in memory: a restart
 dead, and the restart's own recovery clears a first paste cut short. What the picker stands for is
 kept in the database (below), not in the view.
 
-**The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
-the channel told that the provisional results and standings are being posted, the review following,
-with the number of its first job [RES-SUB-053]. Its ⏳ stays: the review's prompt change clears it
-once the prompt appears, the member seeing nothing else meanwhile.
+**The last paste hands the posting to the league** (a follow-on of the save: `results.review.open`
+for a first submission, the swap for a resubmission), the channel told that the provisional results
+and standings are being posted, the review following, with the number of its first job
+[RES-SUB-053]. Its ⏳ stays: the review's prompt change clears it once the prompt appears, the
+member seeing nothing else meanwhile.
 
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
 `config_choices` row (`post_config_choice`'s record). The save that enters the session
@@ -711,7 +712,8 @@ def turn_steps(
 
     async def save_draft(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Hold the session as a draft of the resubmission, then ask for the next session, or, with
-        every session drafted, hand the swap of the round's results to the league."""
+        every session drafted, hand the swap of the round's results to the league and, unless every
+        one is cancelled, say in the channel that the results are being posted."""
         payload = ctx.step_payload
         round_id = int(payload["round_id"])
         channel_id = int(payload["channel_id"])
@@ -756,6 +758,10 @@ def turn_steps(
             )
         ).fetchone()
         everything_cancelled = all(each.status == "CANCELLED" for each in drafted)
+        if not everything_cancelled:
+            then.append(PlannedStep(
+                POST_OPENING_REVIEW, {"channel_id": channel_id, "round_id": round_id}
+            ))
         asked: dict[str, Any] = {
             "round_id": round_id,
             "channel_id": channel_id,
@@ -781,11 +787,21 @@ def turn_steps(
 
     async def post_opening_review(ctx: StepContext) -> StepResult:
         """Say in the channel that the provisional results and standings are being posted and the
-        review follows, with its first job's number and, where the league's queue is stopped, the
-        job it is stopped at [RES-SUB-053]."""
+        review follows, with a job number and, where the league's queue is stopped, the job it is
+        stopped at [RES-SUB-053].
+
+        The number is of the first job of the change that starts the posting: the review's opening
+        for a first submission, the swap (`SWAP_KIND`) for a resubmission. The swap does not say
+        the line itself: it waits on the league's lane, so the line would wait behind a stopped
+        league queue, and a post Discord refused would stop that lane.
+
+        One case is accepted. With the league's queue stopped, a manager who presses Cancel and
+        then still pastes the last session is told that the results will be posted, though the
+        cancel, ahead in the queue, ends the resubmission first."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
-            ctx.db_path, review_open_change.KIND, int(payload["round_id"])
+            ctx.db_path, SWAP_KIND if resubmission else review_open_change.KIND,
+            int(payload["round_id"]),
         )
         if change is None or change.first_job is None:
             return StepResult(result={"line": None})
@@ -844,7 +860,7 @@ def turn_steps(
         return f"holding the {payload['label']} of round {payload['round_number']}'s resubmission"
 
     async def describe_opening_review(_ctx: StepContext) -> str:
-        return "working out the number of the penalty review's first job"
+        return "working out the number of the job that posts the results"
 
     async def still_marked(ctx: StepContext) -> bool:
         """The last paste's ⏳ stays until the review's prompt appears and clears it."""
@@ -957,10 +973,10 @@ def submission_turn_change(
     """The `results.submission.turn` change type, for the builder to register; with
     *resubmission*, `results.resubmission.turn`, a resubmission's paste held as a draft.
 
-    *queue* is the change queue, which tells the review's stopped job; *server_config* reads the
-    server configuration the points-configuration picker checks its presser against; *teams* is
-    the team service the paste's validation reads the round's lineup from; *now* is the
-    queue's clock, which dates the session saved. The payload
+    *queue* is the change queue, which tells the job the last paste's line says it is stopped at
+    [RES-SUB-053]; *server_config* reads the server configuration the points-configuration picker
+    checks its presser against; *teams* is the team service the paste's validation reads the
+    round's lineup from; *now* is the queue's clock, which dates the session saved. The payload
     is ``channel_id``, ``message_id``, ``author_id``, ``content``, ``attachments`` and
     ``typed_at`` of the pasted message.
     """
