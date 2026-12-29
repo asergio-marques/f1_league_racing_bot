@@ -321,10 +321,9 @@ def _cog(
     bot.image_drawing.portrait_fault = AsyncMock(return_value=None)
     bot.image_drawing.calendar_wanted = AsyncMock(return_value=False)
     bot.image_drawing.lineup_wanted = AsyncMock(return_value=False)
-    # Signup's section asks the drawing whether a nationality is accepted (#878), through core's
-    # reader on the league's database: the switch is off.
-    bot.signup_module_service._db_path = db_path
-    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
+    # Signup's section asks the drawing whether a nationality is accepted (#878): the switch is
+    # off.
+    bot.image_drawing.nationality_accepted = AsyncMock(return_value=False)
     # With the image module off, the review's image section states the switch's line alone,
     # as the drawing words it (#878): the switch is off.
     bot.image_drawing.nationality_review_lines = AsyncMock(

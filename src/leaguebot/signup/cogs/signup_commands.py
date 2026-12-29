@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 
-from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
@@ -347,7 +346,7 @@ async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
     cfg = await bot.signup_module_service.get_config()
     settings = await bot.signup_module_service.get_settings()
     # Whether a nationality is asked is the image module's switch, not a signup setting.
-    nationality_accepted = await read_nationality_collected(bot.db_path, bot.image_drawing)
+    nationality_accepted = await bot.image_drawing.nationality_accepted()
 
     guild = interaction.guild
     assert guild is not None

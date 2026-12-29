@@ -23,7 +23,6 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
-from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
@@ -59,7 +58,7 @@ async def post_information(
 ) -> list[int]:
     """Post the information message and its Sign Up button in *channel_id*, and give the ids of
     the messages posted, in order, the last carrying the button. Whether it says a nationality is
-    asked is the image module's switch, asked of *drawing* (`read_nationality_collected`).
+    asked is the image module's switch, asked of *drawing* (`nationality_accepted`).
 
     Raises `StepFailedOnDiscord` where the channel cannot be found or Discord refuses a message
     (`post_standing_message`). The caller records the ids, in the save that marks its job done.
@@ -79,7 +78,7 @@ async def post_information(
     else:
         tracks_display = "No tracks specified"
     settings = await signup.get_settings()
-    nationality_asked = await read_nationality_collected(bot.db_path, drawing)
+    nationality_accepted = await drawing.nationality_accepted()
     slots = await signup.get_slots()
     close_line = ""
     ahead = close_time_ahead(close_at, queue.now())
@@ -97,7 +96,7 @@ async def post_information(
         "",
         f"**Time type:** {time_type}"
         f"\n**Time image proof:** {'Required' if settings.time_image_required else 'Not required'}"
-        f"\n**Nationality:** {'Required' if nationality_asked else 'Not required'}"
+        f"\n**Nationality:** {'Required' if nationality_accepted else 'Not required'}"
         + close_line,
     ]
     if base_role:

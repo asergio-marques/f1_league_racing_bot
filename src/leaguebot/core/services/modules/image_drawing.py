@@ -32,9 +32,10 @@ unreadable; and `colour_shortfall_problems` and `portrait_fault` are read behind
 switch nobody signed up for (`SwitchNotSignedUp`) is let out of each, and core raises it: a fault
 in the bot's assembly is not a reading.
 
-`nationality_accepted_on` answers the image module's nationality switch: whether a driver's
-nationality is accepted at all. It is read on the connection the caller holds, whatever the
-module's own switch says, and is on where the league holds no image configuration.
+`nationality_accepted` answers the image module's nationality switch: whether a driver's
+nationality is accepted at all, whatever the module's own switch says, and on where the league
+holds no image configuration. `nationality_accepted_on` answers the same on the connection the
+caller holds.
 """
 from __future__ import annotations
 
@@ -252,6 +253,11 @@ class ImageDrawing(Protocol):
     async def checkin_review_problem(self, sessions: int) -> CapacityProblem | None:
         """Whether a round run over *sessions* sessions would outgrow the configured check-in
         call template, or None. Nothing where the call is not drawn."""
+
+    async def nationality_accepted(self) -> bool:
+        """Whether a driver's nationality is accepted at all, as `nationality_accepted_on` has it,
+        read on a connection of the drawing's own, for a caller that holds none. A switch that
+        cannot be read answers True, its default."""
 
     async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
         """Whether a driver's nationality is accepted at all, read on *db*: the image module's

@@ -99,6 +99,7 @@ from leaguebot.image.services.config.image_config_service import (
     nationality_accepted,
     portrait_setting_lines,
     read_config_on,
+    read_nationality_accepted,
 )
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
 from leaguebot.image.services.render.image_render_service import (
@@ -1028,6 +1029,13 @@ class ImageDrawing:
         """Whether the lineup could cause a file to be attached to a posting: the answer
         `aspect_attaches_files` gives for the `lineup` aspect, for core's channel checks."""
         return await self.aspect_attaches_files("lineup")
+
+    async def nationality_accepted(self) -> bool:
+        """Whether a driver's nationality is accepted at all
+        (core/services/modules/image_drawing.py): `nationality_accepted_on`, read on a connection
+        of its own, and the switch's default where it cannot be read
+        (`read_nationality_accepted`)."""
+        return await read_nationality_accepted(self._db_path)
 
     async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
         """Whether a driver's nationality is accepted at all, read on *db*

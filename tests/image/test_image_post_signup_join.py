@@ -289,9 +289,9 @@ class TestSignupRecordsJoin:
 # ── The suppression switch ────────────────────────────────────────────────
 
 
-class TestNationalityCollected:
-    """Whether a nationality is accepted is the image module's nationality switch, asked of the
-    drawing the caller hands core's reader; signup's state and test mode play no part."""
+class TestNationalityAccepted:
+    """Whether a nationality is accepted is the image module's nationality switch, asked of
+    its drawing; signup's state and test mode play no part."""
 
     @pytest.mark.parametrize(
         ("signup_on", "test_mode_on"),
@@ -300,8 +300,6 @@ class TestNationalityCollected:
     )
     @pytest.mark.parametrize("accepted", [True, False], ids=["switch-on", "switch-off"])
     async def test_the_image_switch_decides(self, db_path, accepted, signup_on, test_mode_on):
-        from leaguebot.core.services.drivers.driver_names import read_nationality_collected
-
         async with get_connection(db_path) as db:
             await db.execute(
                 "UPDATE server_configs SET signup_module_enabled = ?, test_mode_active = ? "
@@ -312,20 +310,16 @@ class TestNationalityCollected:
             await db.execute("UPDATE image_config SET nationality_accepted = ?", (int(accepted),))
             await db.commit()
 
-        assert await read_nationality_collected(db_path, _drawing(db_path)) is accepted
+        assert await _drawing(db_path).nationality_accepted() is accepted
 
-    async def test_a_league_with_no_row_collects(self, db_path):
+    async def test_a_league_with_no_row_accepts_one(self, db_path):
         """The switch's default, for a league that holds no image configuration."""
-        from leaguebot.core.services.drivers.driver_names import read_nationality_collected
-
         async with get_connection(db_path) as db:
             await db.execute("DELETE FROM image_config")
             await db.commit()
 
-        assert await read_nationality_collected(db_path, _drawing(db_path)) is True
+        assert await _drawing(db_path).nationality_accepted() is True
 
-    async def test_an_unreadable_switch_collects(self, db_path):
+    async def test_an_unreadable_switch_reads_as_accepted(self, db_path):
         """A broken reader is not a reason to fail a render."""
-        from leaguebot.core.services.drivers.driver_names import read_nationality_collected
-
-        assert await read_nationality_collected("no/such/database.db", _drawing(db_path)) is True
+        assert await _drawing("no/such/database.db").nationality_accepted() is True

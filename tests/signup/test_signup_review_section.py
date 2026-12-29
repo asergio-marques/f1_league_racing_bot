@@ -25,8 +25,6 @@ _LINES = [
 
 def _service(*, configured: bool = True, channel_id: int | None = 900) -> MagicMock:
     service = MagicMock()
-    # The league's database, which core's reader opens to ask the drawing on.
-    service._db_path = ":memory:"
     service.get_config = AsyncMock(
         return_value=SimpleNamespace(signup_channel_id=channel_id) if configured else None
     )
@@ -48,7 +46,7 @@ def _modules(on: bool) -> MagicMock:
 def _drawing(accepted: bool = False) -> MagicMock:
     """The image drawing, answering whether the image module's nationality switch is on."""
     drawing = MagicMock()
-    drawing.nationality_accepted_on = AsyncMock(return_value=accepted)
+    drawing.nationality_accepted = AsyncMock(return_value=accepted)
     return drawing
 
 
@@ -103,7 +101,7 @@ async def test_signup_hands_nothing_while_it_is_off(review):
 
     assert await _section(service, False, review, drawing) is None
     service.get_config.assert_not_awaited()
-    drawing.nationality_accepted_on.assert_not_awaited()
+    drawing.nationality_accepted.assert_not_awaited()
 
 
 async def test_the_nationality_line_states_the_image_switch():
