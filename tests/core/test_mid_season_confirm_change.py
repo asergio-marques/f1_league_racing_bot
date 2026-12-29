@@ -888,7 +888,7 @@ async def test_a_confirmation_whose_reply_can_no_longer_be_updated_tells_the_rev
     for division, told in notices.items():
         block = logged_block(f"lineup — {DIVISIONS[division][0]}", told)
         assert any(block in line for line in _log_lines(league)), _log_lines(league)
-        assert not _told(league, told[0]) and not _told(league, told[1])
+        assert not any(_told(league, line) for line in told)
     assert not _told(league, "Image notices")
 
 
