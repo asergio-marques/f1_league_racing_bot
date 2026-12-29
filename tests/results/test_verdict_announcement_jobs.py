@@ -79,6 +79,10 @@ from tests.support.teams import reserve_team_has_a_role
 
 APPEALS_PROMPT = 8902
 
+_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
+    strict=True, reason="#1149: the log line of a round's reports approved is not headed in words",
+)
+
 
 
 def _nfa(driver: int) -> StagedPenalty:
@@ -551,6 +555,7 @@ async def _announced(league: ReviewLeague) -> int:
     )
 
 
+@_HEADED_BY_A_CODE_NAME
 async def test_a_heading_discord_refuses_stops_the_queue_before_the_verdicts(tmp_path):
     """The verdicts channel refuses the written heading alone. The heading is a job of its own,
     so the queue stops at it and no verdict goes out ahead of it (owner, Gate 2, 2026-10-05:
@@ -576,7 +581,7 @@ async def test_a_heading_discord_refuses_stops_the_queue_before_the_verdicts(tmp
     assert verdict_headings(league) == []
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 2
     assert await _announced(league) == 2
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
     assert "heading" in updated_reply(interaction).lower(), (
         "the reply does not name the heading that was not posted"
     )

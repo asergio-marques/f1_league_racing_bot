@@ -83,6 +83,7 @@ from tests.support.review_league import (
     VERDICTS_CHANNEL,
     ReviewLeague,
     appeals_prompts,
+    as_read,
     block_queue,
     candidate as league_candidate,
     changes_of,
@@ -107,6 +108,10 @@ SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 21
 STEWARD = 77
+
+_NOT_IN_WORDS = pytest.mark.xfail(
+    strict=True, reason="#1149: the log line of a review's approval, or an amendment's, is not in words",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -403,21 +408,23 @@ async def test_the_results_are_reposted_as_post_race_penalty_results(tmp_path):
     assert OLD_RESULTS not in posted
 
 
+@_NOT_IN_WORDS
 async def test_the_approval_is_logged_with_its_penalty_count(tmp_path):
     league = await review_league(tmp_path)
 
     await _approve_reports(league, staged=[league_penalty(LIAM), league_penalty(MARCO)])
 
-    assert "PENALTY_REVIEW_APPROVED" in league.log()
-    assert "penalties: 2" in league.log()
+    assert "Penalty review approved" in league.log()
+    assert "penalties applied: 2" in league.log()
 
 
+@_NOT_IN_WORDS
 async def test_a_review_with_no_penalties_says_none(tmp_path):
     league = await review_league(tmp_path)
 
     await _approve_reports(league)
 
-    assert "penalties: none" in league.log()
+    assert "penalties applied: none" in league.log()
 
 
 async def test_a_failing_audit_log_does_not_stop_the_review(tmp_path):
@@ -479,6 +486,7 @@ async def test_without_a_guild_the_round_still_moves_on(tmp_path):
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
+@_NOT_IN_WORDS
 async def test_an_appeals_review_that_cannot_be_posted_is_reported(tmp_path):
     """The reports are approved, but Discord refuses the appeals prompt: it stops the round's lane
     like any job. Once a league admin discards it, Alex's reply, still open to update, says the
@@ -497,7 +505,7 @@ async def test_an_appeals_review_that_cannot_be_posted_is_reported(tmp_path):
     assert "approved" in said
     assert "appeals review" in said
     assert "posted again" in said
-    incomplete = _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
+    incomplete = _after(league.log(), "Penalty review approved | Incomplete")
     assert incomplete.startswith("\n  round: 3 (Pro)\n")
     assert "The appeals review prompt was not posted. It is being posted again." in incomplete
 
@@ -600,6 +608,7 @@ async def test_incomplete_sanctions_are_told_to_the_approving_manager(tmp_path):
     assert "/attendance sync" in told
 
 
+@_NOT_IN_WORDS
 async def test_a_sanction_run_that_raises_reaches_the_log_channel(tmp_path):
     """#239. A sanction run that failed outright never logged anything a league could read. A
     sanction that raises stops the queue, the stop notice reaching the log channel; once a league
@@ -612,7 +621,7 @@ async def test_a_sanction_run_that_raises_reaches_the_log_channel(tmp_path):
     assert await stopped_at(league) == "apply_sanction"
     await discard_job(league.bot)
 
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
     assert "/attendance sync" in league.log()
 
 
@@ -817,6 +826,7 @@ async def test_a_failed_appeal_announcement_does_not_un_approve_them(tmp_path):
     ]
 
 
+@_NOT_IN_WORDS
 async def test_an_appeals_review_with_no_corrections_applies_nothing(tmp_path):
     league = await _appeals_league(tmp_path)
 
@@ -824,7 +834,7 @@ async def test_an_appeals_review_with_no_corrections_applies_nothing(tmp_path):
 
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
     assert league.sent_to(VERDICTS_CHANNEL) == []
-    assert "corrections: none" in league.log()
+    assert "corrections applied: none" in league.log()
 
 
 async def test_a_second_appeals_approval_while_the_first_runs_is_refused(tmp_path):
@@ -1091,6 +1101,7 @@ async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_f
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
+@_NOT_IN_WORDS
 async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commits_it(tmp_path):
     """**S2-4, S2-6; c1 of #783.** Round 3's amendment (Pro) is at its appeals stage in the
     amendment channel, Liam's correction staged. Alex presses No Changes / Confirm and "🗑️ Clear
@@ -1119,13 +1130,13 @@ async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commit
     assert clear["state"] == "DONE"
     assert state.staged_appeals == []
     assert await changes_of(league.db_path, AMEND_APPEALS) == []
-    assert "RESULT_AMENDED | Success" not in league.log()
+    assert "Round amended | Success" not in league.log()
 
     await _approve_on_the_question(league, AMENDMENT_CHANNEL)
     await run_queue(league.bot)
 
     assert [row["state"] for row in await changes_of(league.db_path, AMEND_APPEALS)] == ["DONE"]
-    assert "RESULT_AMENDED | Success" in league.log()
+    assert "Round amended | Success" in league.log()
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
@@ -1178,6 +1189,7 @@ async def _results_post_discarded(league: ReviewLeague, approve: Any) -> Any:
     return interaction
 
 
+@_NOT_IN_WORDS
 async def test_a_missing_guild_is_reported_rather_than_skipped(tmp_path):
     """`if guild:` used to skip both reposts without a word (#237). Without the server the posts
     stop the queue; once a league admin discards them, the approval's line is `| Incomplete`."""
@@ -1188,22 +1200,24 @@ async def test_a_missing_guild_is_reported_rather_than_skipped(tmp_path):
     assert await stopped_at(league) is not None
     await _discard_until_clear(league)
 
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
-    assert "PENALTY_REVIEW_APPROVED | Success" not in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
+    assert "Penalty review approved | Success" not in league.log()
 
 
+@_NOT_IN_WORDS
 async def test_the_appeals_approval_reports_an_unpostable_repost(tmp_path):
     """The same, on the approval that takes a round to FINAL."""
     league = await _appeals_league(tmp_path)
 
     interaction = await _results_post_discarded(league, _approve_appeals)
 
-    assert "APPEALS_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Appeals review approved | Incomplete" in league.log()
     said = updated_reply(interaction)
     assert "/results rounds sync" in said
     assert "/results standings sync" in said
 
 
+@_NOT_IN_WORDS
 async def test_a_fault_both_reposts_found_is_reported_once(tmp_path):
     """The manager repairs what is named, so reading the same thing twice is a false count of the
     problems in front of them (#237 review). Round 3's results post is discarded while its
@@ -1217,9 +1231,9 @@ async def test_a_fault_both_reposts_found_is_reported_once(tmp_path):
     assert "⚠️" in updated_reply(interaction)
     assert updated_reply(interaction).count("/results rounds sync") == 1
     assert _after(
-        league.log(), "PENALTY_REVIEW_APPROVED | Incomplete"
+        league.log(), "Penalty review approved | Incomplete"
     ).count("/results rounds sync") == 1
-    assert "PENALTY_REVIEW_APPROVED | Success" not in league.log()
+    assert "Penalty review approved | Success" not in league.log()
 
 
 async def test_a_log_channel_that_refuses_still_tells_the_manager(tmp_path):
@@ -1235,6 +1249,7 @@ async def test_a_log_channel_that_refuses_still_tells_the_manager(tmp_path):
     assert "Round 3's reports are approved" in updated_reply(interaction)
 
 
+@_NOT_IN_WORDS
 async def test_a_reply_that_fails_does_not_stop_the_approval(tmp_path):
     """The manager may have dismissed the interaction; the approval still stands."""
     league = await review_league(tmp_path)
@@ -1245,7 +1260,7 @@ async def test_a_reply_that_fails_does_not_stop_the_approval(tmp_path):
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
-    assert "PENALTY_REVIEW_APPROVED | Success" in league.log()
+    assert "Penalty review approved | Success" in league.log()
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
@@ -1266,6 +1281,7 @@ async def _verdict_discarded(league: ReviewLeague, approve: Any) -> Any:
     return interaction
 
 
+@_NOT_IN_WORDS
 async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
     """Nothing of the verdict reached the channel, so Alex's reply and the approval's `Incomplete`
     line both say that it was not announced, and to post it."""
@@ -1281,7 +1297,7 @@ async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
     assert (
         f"⚠️ The penalty verdict for `<@{LIAM}>` was not announced. Post it in the verdicts channel "
         "yourself."
-    ) in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
+    ) in _after(league.log(), "Penalty review approved | Incomplete")
 
 
 async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
@@ -1296,6 +1312,7 @@ async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
     assert "/results rounds sync" not in said
 
 
+@_NOT_IN_WORDS
 async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tmp_path):
     """The counterpart: every verdict announced leaves nothing to report, and the approval's line
     is `| Success`, so `| Incomplete` cannot be the answer to everything."""
@@ -1304,11 +1321,12 @@ async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tm
     interaction = await _approve_reports(league, staged=[league_penalty(LIAM)])
 
     assert await stopped_at(league) is None
-    assert "PENALTY_REVIEW_APPROVED | Success" in league.log()
+    assert "Penalty review approved | Success" in league.log()
     assert "| Incomplete" not in league.log()
     assert "⚠️" not in updated_reply(interaction)
 
 
+@_NOT_IN_WORDS
 async def test_an_appeal_verdict_that_was_not_announced_is_reported(tmp_path):
     """The same of an appeal's verdict, which the reply and the `Incomplete` line name as one."""
     league = await _appeals_league(tmp_path)
@@ -1322,7 +1340,7 @@ async def test_an_appeal_verdict_that_was_not_announced_is_reported(tmp_path):
     assert (
         f"⚠️ The appeal verdict for `<@{LIAM}>` was not announced. Post it in the verdicts channel "
         "yourself."
-    ) in _after(league.log(), "APPEALS_REVIEW_APPROVED | Incomplete")
+    ) in _after(league.log(), "Appeals review approved | Incomplete")
 
 
 async def test_attendance_that_was_not_recorded_is_reported(tmp_path):
@@ -1804,7 +1822,7 @@ async def test_the_appeal_stage_of_an_amendment_no_longer_open_changes_nothing(t
     assert "no longer open" in acknowledgement(interaction)
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
     assert league.sent_to(RESULTS_CHANNEL) == []
-    assert "RESULT_AMENDED" not in league.log()
+    assert "Round amended" not in league.log()
 
 
 async def test_a_kept_report_keeps_its_author_and_its_time(tmp_path):
@@ -1901,16 +1919,17 @@ async def test_a_committed_amendment_clears_a_driver_it_struck_out(tmp_path):
     assert await _profile_former(league.db_path, 33) == 0, "a driver struck out kept their flag"
 
 
+@_NOT_IN_WORDS
 async def test_a_committed_amendment_is_logged_as_result_amended(tmp_path):
-    """The results guide tells a league to look for `RESULT_AMENDED`; the amendment is not logged as an
+    """The results guide tells a league to look for `Round amended`; the amendment is not logged as an
     ordinary appeals approval."""
     league = await amend_league(tmp_path, reports_approved=True)
 
     await _amend_appeals(league)
 
-    line = _line_of(league, "RESULT_AMENDED")
-    assert "RESULT_AMENDED | Success" in line
-    assert "APPEALS_REVIEW_APPROVED" not in league.log()
+    line = _line_of(league, "Round amended")
+    assert "Round amended | Success" in line
+    assert "Appeals review approved" not in league.log()
 
 
 async def test_the_amendment_rewrites_the_rounds_pardons_at_its_last_stage(tmp_path):
@@ -2033,7 +2052,7 @@ async def test_a_failed_amendment_appeals_stage_names_the_kind_of_fault(tmp_path
     assert "the points could not be calculated" not in notice
     row = await amend_row(league)
     assert row is not None and row["pre_amendment_state"] is not None
-    assert "RESULT_AMENDED" not in notice
+    assert "Round amended" not in notice
 
 
 @pytest.mark.parametrize(
@@ -2087,16 +2106,17 @@ def _line_of(league: ReviewLeague, heading: str) -> str:
     return lines[0]
 
 
+@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "stage, token",
     [
-        pytest.param("reports", "PENALTY_REVIEW_APPROVED", id="reports"),
-        pytest.param("appeals", "APPEALS_REVIEW_APPROVED", id="appeals"),
+        pytest.param("reports", "Penalty review approved", id="reports"),
+        pytest.param("appeals", "Appeals review approved", id="appeals"),
     ],
 )
 async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token):
     """Alex approves the reports (or the appeals) of round 3 (Pro) with one penalty staged:
-    the approval's line reads "`Alex` (<@77>) | <TOKEN> | Success"."""
+    the approval's line reads "`Alex` (<@77>) | <heading> | Success"."""
     if stage == "reports":
         league = await review_league(tmp_path)
         await _approve_reports(league, staged=[league_penalty(LIAM)])
@@ -2107,6 +2127,7 @@ async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | Success")
 
 
+@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "discarded",
     [
@@ -2119,7 +2140,7 @@ async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_
     """Alex's approval of round 3 (Pro)'s reports, one penalty staged and attendance on with Marco
     owed an autoreserve, stops at the results post, Liam's verdict or Marco's sanction, and a
     league admin discards it. The approval's line names Alex, who pressed, not the admin:
-    "`Alex` (<@77>) | PENALTY_REVIEW_APPROVED | Incomplete"."""
+    "`Alex` (<@77>) | Penalty review approved | Incomplete"."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     if discarded == "post_session_results":
@@ -2135,11 +2156,12 @@ async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_
     await discard_job(league.bot)
     assert await stopped_at(league) is None
 
-    assert _line_of(league, "PENALTY_REVIEW_APPROVED").startswith(
-        f"{_ALEX} | PENALTY_REVIEW_APPROVED | Incomplete"
+    assert _line_of(league, "Penalty review approved").startswith(
+        f"{_ALEX} | Penalty review approved | Incomplete"
     )
 
 
+@_NOT_IN_WORDS
 async def test_an_approval_with_penalties_writes_one_line(tmp_path):
     """Alex approves round 3 (Pro)'s reports with Liam disqualified from the Feature Race, the
     penalty applied for real: the log channel gets the approval's one line, written as it
@@ -2156,9 +2178,9 @@ async def test_an_approval_with_penalties_writes_one_line(tmp_path):
 
     await _approve_reports(league, staged=[dsq])
 
-    line = _line_of(league, "PENALTY_REVIEW_APPROVED")
-    assert "PENALTY_REVIEW_APPROVED | Success" in line
-    assert "penalties: 1" in line
+    line = _line_of(league, "Penalty review approved")
+    assert "Penalty review approved | Success" in line
+    assert "penalties applied: 1" in line
     assert "PENALTIES_APPLIED" not in league.log()
 
 
@@ -2166,7 +2188,7 @@ async def _amendment_stage(tmp_path: Any, token: str, outcome: str) -> ReviewLea
     """Alex takes round 3 (Pro)'s amendment through one stage, Liam's report staged: the report
     stage approved, or the appeals stage approved, cleanly or with its results post refused and
     discarded by a league admin."""
-    if token == "AMEND_STAGE_2":
+    if token == "Amendment's reports approved":
         league = await amend_league(tmp_path)
         await _amend_reports(league)
         return league
@@ -2180,57 +2202,49 @@ async def _amendment_stage(tmp_path: Any, token: str, outcome: str) -> ReviewLea
     return league
 
 
+@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "token, outcome",
     [
-        ("AMEND_STAGE_2", "Recorded"),
-        ("RESULT_AMENDED", "Success"),
-        ("RESULT_AMENDED", "Incomplete"),
+        ("Amendment's reports approved", "Recorded"),
+        ("Round amended", "Success"),
+        ("Round amended", "Incomplete"),
     ],
 )
 async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path, token, outcome):
     """Alex approves the report stage of round 3 (Pro)'s amendment, or its appeals stage, which
     runs clean or has its results post discarded by a league admin: the line each writes reads
-    "`Alex` (<@77>) | <TOKEN> | <outcome>", naming Alex who pressed and not the admin."""
+    "`Alex` (<@77>) | <heading> | <outcome>", naming Alex who pressed and not the admin."""
     league = await _amendment_stage(tmp_path, token, outcome)
 
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | {outcome}")
 
 
+@_NOT_IN_WORDS
 @pytest.mark.parametrize("round_format, session", [
     pytest.param("NORMAL", "Race", id="normal"),
     pytest.param("SPRINT", "Feature Race", id="sprint"),
 ])
-@pytest.mark.parametrize(
-    "token, carries",
-    [
-        pytest.param(
-            "AMEND_STAGE_2", "applied: +5s for `<@101>` in {session}", id="amend-reports",
-        ),
-        pytest.param(
-            "RESULT_AMENDED", "appeals applied: +10s for `<@102>` in {session}",
-            id="amend-appeals",
-        ),
-        pytest.param(
-            "APPEALS_REVIEW_APPROVED", "applied: +10s for `<@102>` in {session}", id="appeals",
-        ),
-    ],
-)
+@pytest.mark.parametrize("token", [
+    pytest.param("Amendment's reports approved", id="amend-reports"),
+    pytest.param("Round amended", id="amend-appeals"),
+    pytest.param("Appeals review approved", id="appeals"),
+])
 async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
-    tmp_path, token, carries, round_format, session,
+    tmp_path, token, round_format, session,
 ):
     """The line of the stage that applied the verdicts says what was applied. Alex approves the
-    report stage of round 3 (Pro)'s amendment with +5s for Liam (101) in the race, or its
-    appeals stage with a +10s correction for Marco (102); or approves the appeals of round 3 (Pro),
-    not an amendment, with that correction. Round 3 is a normal round or a sprint round. The
-    stage's one line names the penalty or correction, the driver and the session as the round
-    names it, "in Race" on a normal round and "in Feature Race" on a sprint round, not
-    "in FEATURE_RACE" (#720); the mention is wrapped in backticks as the log router writes every
-    mention in a line. An amendment's stage line lists the amended sessions the same way,
-    "sessions: Race" or "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
-    if token == "APPEALS_REVIEW_APPROVED":
+    report stage of round 3 (Pro)'s amendment with 5 seconds for Liam (101) in the race, or its
+    appeals stage with a correction of 10 seconds for Marco (102); or approves the appeals of round
+    3 (Pro), not an amendment, with that correction. Round 3 is a normal round or a sprint round.
+    The stage's one line counts the penalty or the correction and gives its driver, its session as
+    the round names it, "Race" on a normal round and "Feature Race" on a sprint round (#720), its
+    sanction in words, its description and its justification [RES-LOG-008, RES-LOG-010]. An
+    amendment's stage line lists the amended sessions the same way, "sessions: Race" or
+    "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
+    if token == "Appeals review approved":
         league = await _appeals_league(tmp_path)
-    elif token == "AMEND_STAGE_2":
+    elif token == "Amendment's reports approved":
         league = await amend_league(tmp_path)
     else:
         league = await amend_league(tmp_path, reports_approved=True)
@@ -2238,14 +2252,28 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
         await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
         await db.commit()
 
-    if token == "APPEALS_REVIEW_APPROVED":
+    if token == "Appeals review approved":
         await _approve_appeals(league, staged=[_correction()])
-    elif token == "AMEND_STAGE_2":
+    elif token == "Amendment's reports approved":
         await _amend_reports(league)
     else:
         await _amend_appeals(league, staged=[_correction()])
 
-    line = _line_of(league, token)
-    assert carries.format(session=session) in line
-    if token != "APPEALS_REVIEW_APPROVED":
+    line = as_read(_line_of(league, token))
+    if token == "Amendment's reports approved":
+        carries = (
+            "  penalties applied: 1\n"
+            f"    <@{LIAM}> — {session}: 5 seconds added\n"
+            "      description: Corner cutting\n"
+            "      justification: Turn 4, lap 12"
+        )
+    else:
+        carries = (
+            "  corrections applied: 1\n"
+            f"    <@{MARCO}> — {session}: 10 seconds added\n"
+            "      description: Track limits\n"
+            "      justification: Appeal upheld, lap 7"
+        )
+    assert carries in line, line
+    if token != "Appeals review approved":
         assert f"sessions: {session}\n" in f"{line}\n"

@@ -8,12 +8,12 @@ after its classification stage as changes:
   amended sessions' verdict records cleared, the approved reports applied and the points
   recalculated, `round_amend_channels.reports_approved_at` set while the amendment is still
   unclaimed), the take-down of the stage's prompt and approval message, the amendment's appeals
-  prompt, and `close`, writing `AMEND_STAGE_2 | Recorded`;
+  prompt, and `close`, writing `Amendment's reports approved | Recorded`;
 - `results.amendment.appeals.approve`: `names`, then `apply`, one save (the upheld appeals, the
   points, the pardons, the former drivers, the cascade of standings snapshots, the attendance
   recalculation, the release and the amend row's `closed_at`), then the division's replay between
   the batch notices, the superseded announcements' take-downs, the amendment channel's deletion and
-  `close`, writing `RESULT_AMENDED`.
+  `close`, writing `Round amended`.
 
 Nothing is undone because a stage's job failed: it stops the queue and is retried ("Retry like any
 job"). While a stage's job is in hand, stopped included, the amendment neither lapses nor can be
@@ -88,6 +88,7 @@ from tests.support.review_league import (
     STANDINGS_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
+    as_read,
     block_queue,
     candidate,
     changes_of,
@@ -105,6 +106,10 @@ from tests.support.review_league import (
 
 #: Only the half-hour lapse's log line says this: the amendment's stages were not approved in time.
 LAPSED = "were not approved in time"
+
+_NOT_IN_WORDS = pytest.mark.xfail(
+    strict=True, reason="#1149: the log lines of an amendment are not in words",
+)
 
 REPORTS = "results.amendment.reports.approve"
 APPEALS = "results.amendment.appeals.approve"
@@ -171,9 +176,10 @@ async def _amend_league(
     return league
 
 
-def _manager(league: ReviewLeague) -> Any:
+def _manager(league: ReviewLeague, by: Any = None) -> Any:
+    """An interaction of the league manager Alex's, or of the member *by*."""
     return member_interaction(
-        league.bot, user=tier_member("manager", display_name="Alex", name="Alex#0001"),
+        league.bot, user=by or tier_member("manager", display_name="Alex", name="Alex#0001"),
     )
 
 
@@ -202,11 +208,12 @@ async def _approve_reports(league: ReviewLeague, *, staged: Any = None, appeals:
 
 
 async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = None,
-                           staged: Any = ()) -> Any:
-    """Press Approve on the amendment's appeals stage as Alex, with no correction staged, or
-    *staged*; the queue is not yet run. Gives Alex's interaction, answered in the interaction channel, or in the
-    channel *pressed_in* where given (the amendment channel, as the stage's buttons stand there)."""
-    interaction = _manager(league)
+                           staged: Any = (), by: Any = None) -> Any:
+    """Press Approve on the amendment's appeals stage as Alex, or as the member *by*, with no
+    correction staged, or *staged*, and no pardon kept; the queue is not yet run. Gives the
+    presser's interaction, answered in the interaction channel, or in the channel *pressed_in*
+    where given (the amendment channel, as the stage's buttons stand there)."""
+    interaction = _manager(league, by)
     if pressed_in is not None:
         interaction.channel_id = pressed_in
     await league.bot.change_queue.ask(
@@ -301,6 +308,7 @@ async def test_the_report_stage_is_approved_once_across_a_restart(tmp_path):
     assert "already approved" in acknowledgement(again)
 
 
+@_NOT_IN_WORDS
 async def test_the_report_stage_writes_the_reports_the_manager_approved(tmp_path):
     league = await _amend_league(tmp_path)
     await _approve_reports(league)
@@ -316,7 +324,7 @@ async def test_the_report_stage_writes_the_reports_the_manager_approved(tmp_path
     assert len(_amend_appeals_prompts(league)) == 1
     for published in (RESULTS_CHANNEL, STANDINGS_CHANNEL, VERDICTS_CHANNEL):
         assert league.sent_to(published) == []
-    assert "AMEND_STAGE_2 | Recorded" in league.log()
+    assert "Amendment's reports approved | Recorded" in league.log()
 
 
 async def test_a_report_stage_whose_points_cannot_be_recalculated_writes_nothing_and_stays_open(
@@ -357,6 +365,7 @@ async def test_a_discarded_report_stage_apply_leaves_its_prompt_to_approve_again
     assert AMEND_PROMPT not in league.channel(AMEND_CHANNEL).messages
 
 
+@_NOT_IN_WORDS
 async def test_a_discarded_amendment_appeals_prompt_says_so_in_the_reply(tmp_path):
     """The amendment's appeals prompt is the amendment's lane's, yet Alex's reply to the approval,
     still open to update, hears of its discard; the log channel carries the warning too."""
@@ -373,12 +382,45 @@ async def test_a_discarded_amendment_appeals_prompt_says_so_in_the_reply(tmp_pat
     assert "appeals" in reply.lower()
     assert "/results rounds amend" in reply
     log = league.log()
-    assert "AMEND_STAGE_2 | Incomplete" in log
-    line = log[log.index("AMEND_STAGE_2 | Incomplete"):]
+    assert "Amendment's reports approved | Incomplete" in log
+    line = log[log.index("Amendment's reports approved | Incomplete"):]
     assert "⚠️" in line
     assert "appeals" in line.lower()
     assert "/results rounds amend" in line
     assert _amend_appeals_prompts(league) == []
+
+
+@_NOT_IN_WORDS
+async def test_a_discarded_stage_prompt_is_headed_by_the_stage_it_followed(tmp_path):
+    """Round 3's amendment has its corrected results entered, and Discord refuses its report
+    stage's prompt, which a league admin discards. The log line that says so is headed "Amended
+    results entered | Incomplete", the stage behind it, not the approval of reports nobody has
+    been shown, and names round 3 of Pro and `/results rounds amend`. The appeals stage's prompt
+    is pinned by test_a_discarded_amendment_appeals_prompt_says_so_in_the_reply."""
+    league = await _amend_league(tmp_path)
+    league.channel(AMEND_CHANNEL).fail_when = (
+        lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
+    )
+    await league.bot.change_queue.ask(
+        "results.amend.prompt",
+        {
+            "stage": "reports", "round_id": ROUND_ID, "division_id": DIVISION_ID,
+            "channel_id": AMEND_CHANNEL, "session_types": ["FEATURE_RACE"],
+            "round_number": 3, "division_name": "Pro",
+        },
+        interaction=_manager(league),
+        what="the stage-two prompt of round 3's amendment",
+    )
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "post_reports_prompt"
+
+    await discard_job(league.bot)
+
+    [line] = [line for line in league.bot.log_channel.sent if "| Incomplete" in line]
+    assert as_read(line).startswith(
+        f"`Alex` (<@{MEMBER_ID}>) | Amended results entered | Incomplete\n  round: 3 (Pro)\n"
+    ), line
+    assert "/results rounds amend" in line
 
 
 async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
@@ -746,6 +788,7 @@ async def test_recovery_leaves_alone_an_amendment_whose_stage_is_in_hand(tmp_pat
 # ---------------------------------------------------------------------------
 
 
+@_NOT_IN_WORDS
 async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_restart(tmp_path):
     """Round 3's amendment is at its appeals stage, a points-configuration picker of the round
     still recorded in the amendment channel. The stage is approved and the bot stops just after
@@ -772,9 +815,10 @@ async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_rest
     assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
     assert len(league.sent_to(RESULTS_CHANNEL)) == 1
     assert _amend_channel_deleted(league)
-    assert "RESULT_AMENDED | Success" in league.log()
+    assert "Round amended | Success" in league.log()
 
 
+@_NOT_IN_WORDS
 async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded(tmp_path):
     league = await _amend_league(tmp_path, reports_approved=True)
     # The heading goes first and is a job of its own (owner, Gate 2): only Liam's verdict, the
@@ -792,7 +836,7 @@ async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded
     assert await stopped_at(league) is None
     assert OLD_VERDICT in league.channel(VERDICTS_CHANNEL).messages
     assert f"/{VERDICTS_CHANNEL}/{OLD_VERDICT}" in updated_reply(interaction)
-    assert "RESULT_AMENDED | Incomplete" in league.log()
+    assert "Round amended | Incomplete" in league.log()
 
 
 #: A superseded verdict announcement in four chunks: the anchor and its first continuation
@@ -843,6 +887,7 @@ async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_dis
     assert f"/{VERDICTS_CHANNEL}/{young}" not in line
 
 
+@_NOT_IN_WORDS
 async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     league = await _amend_league(tmp_path, reports_approved=True)
     results = league.channel(RESULTS_CHANNEL)
@@ -859,9 +904,10 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     assert OLD_RESULTS not in results.messages
     assert len(league.sent_to(RESULTS_CHANNEL)) == 1
     assert _amend_channel_deleted(league)
-    assert "RESULT_AMENDED | Success" in league.log()
+    assert "Round amended | Success" in league.log()
 
 
+@_NOT_IN_WORDS
 async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog):
     """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
     in the amendment channel. Discord refuses the results channel's repost, which a league admin
@@ -892,7 +938,7 @@ async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog
     ), updated_reply(interaction)
     assert _reply_errors(caplog) == []
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
-    assert "RESULT_AMENDED | Incomplete" in league.log()
+    assert "Round amended | Incomplete" in league.log()
 
 
 async def test_a_discarded_repost_during_pending_completion_names_results_rounds_amend(tmp_path):
@@ -1739,10 +1785,10 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
 @pytest.mark.parametrize("stage, seconds, round_format, session, liam_now", [
     pytest.param("reports", -5, "NORMAL", "Race", f"<@{LIAM}>", id="report-stage"),
     pytest.param("appeals", -10, "SPRINT", "Feature Race", f"<@{LIAM}>",
-                 id="appeals-stage-of-a-sprint-round"),
+                 id="appeals-stage-of-a-sprint-round", marks=_NOT_IN_WORDS),
     pytest.param("reports", -5, "NORMAL", "Race", TEST_LIAM, id="test-driver"),
     pytest.param("appeals", -10, "NORMAL", "Race", f"<@{LIAM_NOW}>",
-                 id="driver-changed-account"),
+                 id="driver-changed-account", marks=_NOT_IN_WORDS),
 ])
 async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_penalties(
     tmp_path, stage, seconds, round_format, session, liam_now,
@@ -1802,7 +1848,7 @@ async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_p
     if stage == "reports":
         assert (await _amend_row(league))["reports_approved_at"] is not None
     else:
-        assert "RESULT_AMENDED | Success" in league.log()
+        assert "Round amended | Success" in league.log()
 
 
 #: The earlier part of the amendment's report-stage prompt and of its approval question, each

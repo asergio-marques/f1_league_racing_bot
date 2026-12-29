@@ -96,6 +96,10 @@ LANE = f"channel:{AMEND_CHANNEL}"
 STALE_CHANNEL = 706
 HEAVY = "Heavy"
 
+_NOT_IN_WORDS = pytest.mark.xfail(
+    strict=True, reason="#1149: the log line of an amendment's results entered is not in words",
+)
+
 #: Marco ahead of Liam: the amended Feature Race.
 RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
@@ -747,14 +751,15 @@ async def test_a_message_typed_while_stage_one_is_in_hand_is_turned_away(tmp_pat
     assert logged.count("⛔") == 1, logged
 
 
+@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     ("round_format", "sessions"),
     [
         pytest.param(
-            "NORMAL", '  round: 3, sessions: Race=Standard', id="normal",
+            "NORMAL", '  round: 3, sessions: Race (Standard)', id="normal",
         ),
         pytest.param(
-            "SPRINT", '  round: 3, sessions: Feature Race=Standard', id="sprint",
+            "SPRINT", '  round: 3, sessions: Feature Race (Standard)', id="sprint",
         ),
     ],
 )
@@ -762,11 +767,11 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
     tmp_path, monkeypatch, round_format, sessions,
 ):
     """Alex pastes the amended Feature Race, scored under Standard. When the queue runs, stage
-    one's change writes one line to the log channel: "AMEND_STAGE_1 | Recorded", naming Alex by
+    one's change writes one line to the log channel: "Amended results entered | Recorded", naming Alex by
     mention, round 3, the session with the configuration it was scored under, and that nothing
     is published until the report and appeal stages are approved. The session is named in words
-    as the round names it, never by its stored code (#720): "sessions: Race=Standard" on a
-    normal round, "sessions: Feature Race=Standard" on a sprint round. No "RESULT_AMENDED" is
+    as the round names it, never by its stored code (#720): "sessions: Race (Standard)" on a
+    normal round, "sessions: Feature Race (Standard)" on a sprint round. No "Round amended" is
     written: that belongs to the final stage (#345)."""
     league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
@@ -774,11 +779,11 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
     await _type(league)
 
     [line] = [sent for sent in league.bot.log_channel.sent
-              if "AMEND_STAGE_1 | Recorded" in str(sent)]
+              if "Amended results entered | Recorded" in str(sent)]
     assert f"<@{MEMBER_ID}>" in line
     assert sessions in line.splitlines(), line
     assert "Nothing is published until" in line
-    assert "RESULT_AMENDED" not in league.log()
+    assert "Round amended" not in league.log()
 
 
 async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_ends_the_amendment(
@@ -822,7 +827,7 @@ async def test_a_stage_one_leaving_out_a_driver_with_a_verdict_is_refused_and_en
     assert any("<@102>" in text and "leaves out" in text for text in _texts(league))
     [refusal] = [line for line in league.bot.log_channel.sent if str(line).startswith("⛔ ")]
     assert "<@102>" in str(refusal)
-    assert "AMEND_STAGE_1" not in league.log()
+    assert "Amended results entered" not in league.log()
     assert _deleted(league)
     assert await _rows(league, "SELECT id FROM penalty_records") != []
     assert len(league.bot.interaction_channel.sent) == 1, league.bot.interaction_channel.sent

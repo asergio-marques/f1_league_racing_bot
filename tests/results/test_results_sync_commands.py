@@ -450,7 +450,7 @@ async def test_a_sync_waits_while_a_round_of_the_division_is_amended(tmp_path, l
 @pytest.mark.parametrize("label,run", SYNCS_ON_THE_QUEUE)
 async def test_an_ended_amendment_does_not_hold_a_sync(tmp_path, label, run):
     """One that ended but could not delete its channel keeps its row; it is not open. The
-    `RESULT_AMENDED | Incomplete` entry sends a manager to exactly these commands."""
+    `Round amended | Incomplete` entry sends a manager to exactly these commands."""
     db_path = await _make_db(tmp_path, name=f"sync_not_held_{label}")
     await _open_amendment(db_path, ended=True)
     cog = _make_cog(db_path)
