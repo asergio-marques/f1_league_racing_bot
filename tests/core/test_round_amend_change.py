@@ -120,8 +120,8 @@ MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it
                    "next try, while the check-in deadline is ahead, and any second copy is to be "
                    "deleted by hand")
 #: What the stop notice adds where no call stands: the command that posts one, filled in.
-POST_BY_HAND = ("; a call discarded is posted by hand with `/attendance post-check-in "
-                "division: Pro round: 3`")
+POST_BY_HAND = ("; once the cause is cleared, a call discarded is posted by hand with "
+                "`/attendance post-check-in division: Pro round: 3`")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
 
 
