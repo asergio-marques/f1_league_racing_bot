@@ -36,6 +36,7 @@ from leaguebot.framework.models.change import (
     PlannedStep,
     StepKind,
     StepFailedOnDiscord,
+    DRAWN_KEYS,
     RESULT_DRAWN,
     RESULT_NOTICES,
     StepResult,
@@ -527,7 +528,9 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     already posted; `"commanded": True`, for a posting a member asked for [COR-CAL-017,
     IMG-PST-008]. The division, its rounds and the calendar it replaces are read as the job runs, a
     retry posts the text, and the new id is saved with the job's mark. A try after a save
-    that failed removes the copy it sent first.
+    that failed removes the copy it sent first. A commanded posting whose picture could not be
+    drawn posted nothing, so a try after its save failed gives that refusal again and posts
+    nothing either [COR-CAL-017, IMG-PST-008].
 
     *drawing* is the image module's answer to core's drawing protocol, the one the builder
     attaches to the bot and hands to every change that plans this job: `post_calendar`
@@ -558,6 +561,13 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
         # follows, so that the try which posts hands it back, never lost with a stopped post.
         kept = drawn_kept(ctx.kept)
         earlier = kept.lines
+        # A picture no text ever stands for is a commanded posting's refusal, which only the save
+        # after it can have failed: given again as it was, never drawn again or posted as text.
+        if any(each.text is TextOutcome.NONE for each in kept.missed):
+            return StepResult(
+                result={k: v for k, v in (ctx.kept or {}).items() if k not in DRAWN_KEYS},
+                lines=earlier, linked=kept.linked, drawn=kept,
+            )
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
         except StepFailedOnDiscord as stop:
