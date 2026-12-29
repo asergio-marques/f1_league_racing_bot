@@ -78,7 +78,11 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
 from leaguebot.attendance.services.check_in.check_in_clean_up import earlier_posts, forget_vanished_call
 from leaguebot.attendance.services.hooks.cancellation_notice import NOTIFY_CHECKIN, notify_checkin_steps
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    drawn_notices_section,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     PictureMissed,
@@ -375,22 +379,24 @@ def check_in_steps(
         division = row["division_name"]
         standing = await service.get_embed_message(round_id, division_id)
         if not ctx.payload.get("advanced") and now() >= deadline_of(row):
-            # What the picture said on the first try is handed back all the same: the try that
-            # drew it was refused, and no other will [IMG-PST-028].
-            kept = picture_lines.result()
-            drawn = picture_lines.drawn()
+            # What the picture said on the first try is handed back all the same, as the try that
+            # drew it was refused and no other will [IMG-PST-028], save that nothing was posted
+            # and that a reason a stop has given is not given again (`unposted_picture_lines`).
+            unposted = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
+            kept = unposted.result()
+            drawn = unposted.drawn()
             reason = (
                 "a check-in call already stands for the round" if standing is not None
                 else round_not_owed(row)
             )
             if reason is not None:
                 log.info("check-in call give-up: round %d: %s — nothing given up", round_id, reason)
-                return StepResult(result={"left": True, **kept}, lines=picture_lines.lines,
-                                  linked=picture_lines.linked, drawn=drawn)
+                return StepResult(result={"left": True, **kept}, lines=unposted.lines,
+                                  linked=unposted.linked, drawn=drawn)
             log.info("round %d's deadline has passed — its check-in call is given up", round_id)
             return StepResult(result={"given_up": True, **kept},
-                              lines=picture_lines.plus(given_up_text(row)).lines,
-                              linked=picture_lines.linked, drawn=drawn)
+                              lines=unposted.plus(given_up_text(row)).lines,
+                              linked=unposted.linked, drawn=drawn)
         # An amendment's repost says in its job's payload whether the call it replaces still
         # stands (``replacing``: a discarded take-down left it), and a call it posts again carries
         # the answers given to the one it took down (``repost``).

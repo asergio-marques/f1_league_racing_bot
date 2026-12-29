@@ -338,6 +338,33 @@ async def test_a_stopped_check_in_call_s_picture_line_reaches_the_log_once_when_
     assert line.startswith(f"{OPENING}⚠️ Check-in call image — "), line
 
 
+async def test_a_call_given_up_after_a_refused_text_gives_its_picture_s_reason_no_second_time(
+    tmp_path,
+):
+    """Pro's round 4's check-in call cannot be drawn, for a fault in the bot, and Discord refuses
+    the text sent in its place: the queue stops, its notice giving the reason. Retry is pressed
+    four days on, past the round's deadline: the call is given up and none is posted. The log
+    channel holds the reason once, in the stop notice, and no line says that the call is posted
+    without its picture."""
+    league = await _league(tmp_path)
+    _draw_with(league, tmp_path, "fault")
+    league.bot.image_render_service.render = AsyncMock(side_effect=RuntimeError(RAISED))
+    await _stop_the_call(league, "refused")
+    await _ask_and_run(league, late=True)
+    assert await stopped_job(league.db_path) is not None
+
+    league.clock.advance(days=4)
+    await _stop_the_call(league, "refused", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _sent(league) == []
+    log = league.log()
+    assert "the round counts nothing against anyone" in log, log
+    assert log.count("the bot hit an internal fault") == 1, log
+    assert "is posted without it" not in log, log
+
+
 @pytest.mark.parametrize("stopped", [
     pytest.param(None, id="first try"),
     pytest.param("refused", id="refused then retried"),

@@ -81,7 +81,11 @@ from leaguebot.core.models.fault_source import FaultWords
 from leaguebot.core.services.modules.image_drawing import why_not_drawn
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     GuildUnavailable,
@@ -882,10 +886,15 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
     # the log channel, as the sheets attendance posts itself do.
     result = result or {}
     faults = tuple(result.get("faults") or ())
-    drawn = _sheet_pictures(ctx, faults).missing_from(drawn_kept(result).missed, faults)
-    if result.get("new") is not None:
+    if result.get("new") is None:
+        # Nothing was posted (a round since cancelled): the log is owed only what nothing has
+        # told of an earlier try's picture.
+        drawn = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
+    else:
         # A picture never posted has had its text sent.
-        drawn = drawn.text_now(TextOutcome.SENT)
+        drawn = _sheet_pictures(ctx, faults).missing_from(
+            drawn_kept(result).missed, faults
+        ).text_now(TextOutcome.SENT)
     posted = {
         **{
             key: value for key, value in result.items()
@@ -1203,9 +1212,10 @@ async def _announce_sanction(ctx: StepContext, hook: AttendanceAfterReview) -> S
         )
     except StepFailedOnDiscord as stop:
         raise _carrying_verdict_lines(ctx, stop) from stop.__cause__
-    drawn = _verdict_lines(ctx, None) if announced is None else _verdict_lines(
-        ctx, announced.fallback, announced.missed
-    ).text_now(TextOutcome.SENT)
+    drawn = (
+        unposted_picture_lines(ctx.named, ctx.what, ctx.kept) if announced is None
+        else _verdict_lines(ctx, announced.fallback, announced.missed).text_now(TextOutcome.SENT)
+    )
     posted = (
         {} if announced is None
         else {"new": announced.message_ids, "channel_id": announced.channel_id}

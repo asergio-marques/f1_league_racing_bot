@@ -55,7 +55,11 @@ from leaguebot.core.services.seasons.season_lifecycle_service import require_gui
 from leaguebot.core.services.seasons.season_service import division_first_round
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -94,11 +98,15 @@ def _posted_result(posted: dict[str, Any], drawn: PictureLines) -> dict[str, Any
 
 
 def _posted_pictures(ctx: StepContext, posted: dict[str, Any]) -> PictureLines:
-    """The lines and pictures of a sheet job whose post was made, *posted* being the sheet's
-    result: a picture never posted has had its text sent."""
+    """The lines and pictures of a sheet job that stopped at nothing, *posted* being the sheet's
+    result: a picture never posted has had its text sent, and where nothing was posted (a round
+    since cancelled), only what the log is still owed of an earlier try's picture
+    (`unposted_picture_lines`)."""
+    if not posted.get("new"):
+        return unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
     lines = attendance_sheet.sheet_lines(posted)
     drawn = _sheet_pictures(ctx, lines).missing_from(drawn_kept(posted).missed, lines)
-    return drawn.text_now(TextOutcome.SENT) if posted.get("new") else drawn
+    return drawn.text_now(TextOutcome.SENT)
 
 
 def _stop_keeping_pictures(ctx: StepContext, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
