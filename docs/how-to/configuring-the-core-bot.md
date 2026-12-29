@@ -959,7 +959,9 @@ If a member asks what the bot holds about them, point them to this section.
 
 **Who can see it:** what the bot posts in your league's channels is for everyone who can see the channel: lineups, check-in calls, results, standings, verdicts and attendance sheets, with a driver's flag or picture where your pictures draw one. The rest is for your league managers and admins, and for whoever hosts the bot, on whose computer it is stored, backups included. Keep the log channel to them. A driver also sees their own signup channel until it is deleted. The bot sends nothing to any service but Discord.
 
-**What a member can ask for:** their nationality to be cleared. With the signup module off, a league manager does it with `/driver nationality user:@Alice`, giving no nationality, as long as your league accepts nationalities. With the module on, only a newly approved signup changes it, and `other` is an answer they can give. Either way, their earlier signups keep the answer they gave. Their history in the league always stays linked to their account.
+**What a member can ask for:** their nationality to be cleared. With the signup module off, a league manager does it with `/driver nationality user:@Alice`, giving no nationality, as long as they are still on the server and your league accepts nationalities. With the module on, only a newly approved signup changes it, and `other` is an answer they can give. Either way, the old answer stays in their earlier signups, the log channel, the bot's audit and its record of the work it has carried out.
+
+Their history in the league always stays linked to their account.
 
 ---
 
