@@ -27,6 +27,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.points.amendment_mode_service import get_amendment_state
 from tests.support.change_queue import (
+    SERVER_ID,
     acknowledgement,
     another_manager,
     assert_only_the_newer_stands,
@@ -34,6 +35,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     panel_closings,
+    refuse_the_job,
     restart_queue,
     retry_job,
     run_queue,
@@ -1621,6 +1623,66 @@ async def test_a_discarded_sanctions_plan_makes_the_approval_incomplete_and_name
     assert len(lines) == 1 and SANCTIONS_UNWORKED in lines[0]
     assert _success_lines(league) == []
     assert league.attendance.applied == set()
+
+
+@pytest.mark.parametrize(("job", "channel_id", "told"), [
+    pytest.param(
+        "announce_sanction", PRO_VERDICTS,
+        f"⚠️ The autoreserve of <@{MARCO}> was applied. Its card was posted, in whole or in part, "
+        "but the bot has no record of the post. It still stands ({link}): delete it by hand, then "
+        "post it in the verdicts channel yourself.",
+        id="the sanction card",
+    ),
+    pytest.param(
+        "attendance_sheet", PRO_ATTENDANCE,
+        "⚠️ The attendance sheet of Pro was posted, in whole or in part, but the bot has no record "
+        "of the post. It still stands ({link}): delete it by hand. Run `/attendance sync` to "
+        "finish it.",
+        id="the attendance sheet",
+    ),
+])
+async def test_a_points_approval_s_post_left_standing_is_named_as_standing_once_discarded(
+    tmp_path, job, channel_id, told,
+):
+    """A league admin approves the points amendment, Marco owed an autoreserve in Pro. His card, or
+    Pro's attendance sheet, reaches its channel and the bot cannot save that it did, so the queue
+    stops; the fault clears and a league admin discards the job. The Discard's line links the
+    message, for deletion by hand. The reply and the `| Incomplete` line say that it was posted and
+    still stands, link it and say what to do, never that it was not posted or not announced (#1204).
+    The message stays up, and the sanction and the reposts go ahead."""
+    from tests.results.test_report_approval_change import _cards_posted_for_real
+
+    league = await _attendance_league(tmp_path, candidate(MARCO_PROFILE, MARCO))
+    _cards_posted_for_real(league)
+
+    async def _post_sheet(_round_id: int, _division_id: int, *, as_text: bool) -> dict[str, Any]:
+        message = await league.channel(PRO_ATTENDANCE).send("Pro's attendance sheet")
+        return {"new": [message.id], "channel_id": PRO_ATTENDANCE, "takes_slot": False,
+                "faults": []}
+
+    league.attendance.post_sheet = _post_sheet
+    await refuse_the_job(league.db_path, KIND, job, True)
+    press = await press_approve(league)
+    await run_queue(league.bot)
+    assert await stopped_at(league) == job
+    standing = league.sent_to(channel_id)[-1]
+    await refuse_the_job(league.db_path, KIND, job, False)
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert standing in league.channel(channel_id).messages
+    assert league.attendance.applied == {MARCO_PROFILE}
+    assert len(league.sent_to(PRO_RESULTS)) == 3
+    link = f"https://discord.com/channels/{SERVER_ID}/{channel_id}/{standing}"
+    [discarded] = [line for line in league.bot.log_channel.sent if "| Discard job #" in line]
+    assert f"left standing, to delete by hand: {link}" in discarded
+    [incomplete] = _incomplete_lines(league)
+    # A log line wraps each mention in code, so that it notifies nobody.
+    for said in (updated_reply(press), incomplete.replace(f"`<@{MARCO}>`", f"<@{MARCO}>")):
+        assert told.format(link=link) in said, said
+        assert "not posted" not in said and "not announced" not in said, said
+    assert _success_lines(league) == []
 
 
 # ---------------------------------------------------------------------------
