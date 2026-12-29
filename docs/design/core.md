@@ -238,7 +238,7 @@ by id, so the order is the same however the rows are read.
 
 **One order of teams.** Core's readers hand teams back in the order `team_order_key`
 (`team_service`) sets, which is core_specification.md's [COR-TEA-006], so a caller lists what
-it is given. Attendance's last check-in reminder and its line of teams still short, which it
+it is given. Attendance's last notice and its line of teams still short, which it
 orders itself, sort by the same key; the standings, the attendance sheets and the reserve
 distribution's tie-break keep orders of their own. The exception among core's readers is
 `division_team_references`, a look-up that nothing lists as it comes. *Rejected:* a sort in SQL,
