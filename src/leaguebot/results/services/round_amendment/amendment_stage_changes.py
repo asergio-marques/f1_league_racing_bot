@@ -457,7 +457,6 @@ def amendment_stage_changes(
         ])
         if result.get("late"):
             line += "\n  The half-hour had passed: the amendment is undone at the next sweep."
-        if result.get("late"):
             return StepResult(result={"closed": True}, lines=(line,))
         # The amendment's lane is asked, in the last save, to take the stage's two screens down
         # and put the appeals stage's prompt up: the amend channel is the conversation's, so its
