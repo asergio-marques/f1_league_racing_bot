@@ -1052,6 +1052,10 @@ _PRO_S_ROLE_STANDS = (
     "❌ The role of division **Pro** is still on the server, so it cannot be changed while the "
     "season is being raced."
 )
+_SERVER_NOT_SEEN = (
+    "❌ I cannot see the league's server just now, so I cannot tell whether the role of division "
+    "**Pro** is gone. Try again in a moment."
+)
 _PRO_CANCELLED = "❌ Division **Pro** is cancelled, so its role cannot be replaced."
 
 
@@ -1344,17 +1348,19 @@ async def test_a_replacement_is_refused_at_the_ask_alone_where_the_server_cannot
     division's role is gone, as `/bot base-role` and `/bot driver-role` have it. The season is
     ongoing and Pro's role, 801, has been deleted from the server. The manager runs `/division
     amend` of Pro with a new role, 870, while the server is out of the cache: they are refused at
-    once and nothing is asked of the queue. The server is back, they run it again and are
+    once, told that the bot cannot see the server and to try again, the log channel takes the
+    refusal as its one line, and nothing is asked of the queue. The server is back, they run it again and are
     acknowledged, and the server drops out of the cache once more before the queue runs. The change
     is not refused as it starts, the ask having found the role gone: Pro has 870, and the queue is
     not stopped."""
     from tests.support.change_queue import change_rows, run_queue, stopped_job
-    from tests.support.settings_league import last_said
+    from tests.support.settings_league import last_said, log_lines
 
     league = await _raced_league(tmp_path)
     league.bot.get_guild.return_value = None
     refused = await _ask_wanted(league)
-    assert last_said(refused).startswith("❌")
+    assert last_said(refused) == _SERVER_NOT_SEEN
+    assert await log_lines(league) == [_amend_refused(_SERVER_NOT_SEEN)]
     assert await change_rows(league.db_path) == []
 
     league.bot.get_guild.return_value = league.guild
