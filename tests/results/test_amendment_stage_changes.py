@@ -2194,7 +2194,7 @@ async def test_an_approved_amendment_is_audited_with_the_results_before_and_afte
     await _approve_appeals(league, staged=[penalty(LIAM, -5)], by=another_manager())
     await _run_until_done(league, APPEALS, "apply")
 
-    [entry] = await audited(league.db_path, "ROUND_AMENDED")
+    [entry] = await audited(league.db_path, "RESULT_AMENDED")
     assert (entry["actor_id"], entry["division_id"]) == (78, DIVISION_ID)
     assert "Sam" in entry["actor_name"]
     old, new = entry["old_value"], entry["new_value"]
@@ -2269,7 +2269,7 @@ async def test_an_amendment_not_approved_audits_nothing(tmp_path, ending):
 
     assert await stopped_at(league) is None
     assert (await race_rows(league.db_path))[LIAM]["finishing_position"] == 1
-    assert await audited(league.db_path, "ROUND_AMENDED") == []
+    assert await audited(league.db_path, "RESULT_AMENDED") == []
 
 
 # ---------------------------------------------------------------------------

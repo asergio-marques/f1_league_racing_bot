@@ -579,7 +579,7 @@ def amendment_stage_changes(
         )
         round_of = {"round_id": round_id, "round_number": round_number}
         audit = AuditRecord(
-            "ROUND_AMENDED",
+            "RESULT_AMENDED",
             {**round_of, "sessions": sessions_before, "pardons": pardons_before},
             {
                 **round_of,
