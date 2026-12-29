@@ -605,11 +605,11 @@ results declares, `AttendanceAfterReview`, and attendance implements it on its o
 builder makes it once, attaches it to the bot and hands it to results, whose change types take it,
 so results imports nothing of attendance. Of its methods, `enabled` reports attendance's switch,
 `sync_hint` only words the hint naming the "attendance sync" command and reads no switch,
-`change_sanction_roles` acts whatever the switch says, as [ATT-SAN-039] requires, and so do the five
+`change_sanction_roles` acts whatever the switch says, as [ATT-SAN-039] requires, and so do the six
 reads that only read attendance's tables (`pardons_of_on`, an amendment's snapshot of the round's
 pardons; `attendance_row_of`, a driver's attendance row; `latest_scored_round`, a division's latest
-scored round; `recorded_pardons`, a round's recorded pardons; `called_to_check_in`, the drivers
-called to a round's check-in), having no write to withhold. Every other method checks the switch
+scored round; `recorded_pardons`, a round's recorded pardons, and `recorded_pardons_on`, the same
+on a save's own connection; `called_to_check_in`, the drivers called to a round's check-in), having no write to withhold. Every other method checks the switch
 itself, on the connection it is handed where it writes, and does nothing while the module is off.
 The placement service, which a sanction moves seats through, the team-role service that gives and
 takes its roles and the lineup poster that posts the lineups it touches are handed to attendance's

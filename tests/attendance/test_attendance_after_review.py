@@ -1071,9 +1071,6 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     channel.send.assert_not_awaited()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1149: a round's pardons cannot be read on a save's own connection",
-)
 @pytest.mark.parametrize("attendance", [True, False], ids=["on", "off"])
 async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, attendance):
     """The reads that write nothing answer whatever attendance's switch says. Round 3 of Pro

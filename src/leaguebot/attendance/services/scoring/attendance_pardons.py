@@ -41,18 +41,23 @@ async def recorded_pardons(db_path: str, round_id: int) -> list[dict[str, Any]]:
     What the review's staged pardons are rebuilt from (`AttendanceAfterReview.recorded_pardons`).
     Reads only.
     """
-    from leaguebot.core.services.drivers.driver_service import driver_names_for_profiles
-
     async with get_connection(db_path) as db:
-        cursor = await db.execute(
-            "SELECT p.attendance_id, p.pardon_type, p.justification, p.granted_by, p.granted_at, "
-            "a.driver_profile_id AS driver_profile_id FROM attendance_pardons p "
-            "JOIN driver_round_attendance a ON a.id = p.attendance_id "
-            "WHERE a.round_id = ? ORDER BY p.id",
-            (round_id,),
-        )
-        rows = [dict(row) for row in await cursor.fetchall()]
-    names = await driver_names_for_profiles(db_path, [row["driver_profile_id"] for row in rows])
+        return await recorded_pardons_on(db, round_id)
+
+
+async def recorded_pardons_on(db, round_id: int) -> list[dict[str, Any]]:
+    """`recorded_pardons` on *db*, so that a save reads what it has itself written. Reads only."""
+    from leaguebot.core.services.drivers.driver_service import driver_identities_on
+
+    cursor = await db.execute(
+        "SELECT p.attendance_id, p.pardon_type, p.justification, p.granted_by, p.granted_at, "
+        "a.driver_profile_id AS driver_profile_id FROM attendance_pardons p "
+        "JOIN driver_round_attendance a ON a.id = p.attendance_id "
+        "WHERE a.round_id = ? ORDER BY p.id",
+        (round_id,),
+    )
+    rows = [dict(row) for row in await cursor.fetchall()]
+    names = await driver_identities_on(db, [row["driver_profile_id"] for row in rows])
     return [
         {**row, "discord_user_id": names[row["driver_profile_id"]][0]}
         for row in rows
