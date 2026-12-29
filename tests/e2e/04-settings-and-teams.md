@@ -40,7 +40,8 @@ Administrator permission as well as the league admin role (`channel_guard.bot_se
 with no message text (`calendar_post_service.post_division_calendar`). A picture drawn with
 packaged fallbacks writes its **image notices** to the log channel and a command's reply ends with a
 `⚠️ **Image notices**` section; a step writes "any notices section" for them and does not quote
-them.
+them. `/team lineup` is the exception: it writes its pictures' notices to the log channel and does
+not list them in its reply.
 
 ---
 
@@ -444,9 +445,8 @@ The team list is fixed, but a team's role is not.
     - **Reply**, seen by you alone: two PNG pictures and no text, Division 1's lineup then
       Division 2's, each headed with its division's name and as `00-base.md` describes
       them at its approval: Division 2's `Bravo Motorsport` with both seats blank and `Charlie GP`
-      with one. Where a picture drew with notices, a second reply, to you alone, headed
-      `⚠️ **Image notices**`, naming `lineup — Division 1` and `lineup — Division 2` with their
-      notices.
+      with one. No second reply follows, and none headed `⚠️ **Image notices**`, even where a
+      picture drew with notices.
     - **Posts:** nothing in `#d1-lineup` or `#d2-lineup`.
     - **Log:** nothing, it being a view, save each picture's image notices where it drew with any.
 
@@ -454,7 +454,8 @@ The team list is fixed, but a team's role is not.
 
     **Expect:**
     - **Posts** (`#bot-commands`, public): Division 2's lineup, a picture with no text.
-      Any image notices come in a reply to you alone, never in the channel.
+      No `⚠️ **Image notices**` reply follows, in the channel or to you alone, even where the
+      picture drew with notices.
     - **Log:** nothing, save the picture's image notices where it drew with any.
 
 ---
