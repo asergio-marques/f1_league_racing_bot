@@ -1230,6 +1230,9 @@ async def test_an_opening_waiting_as_its_channel_is_replaced_names_its_held_back
     assert _in_tables_channels(league) == []
     assert len(await changes_of(league.db_path, REVIEW_OPEN)) == 1
     assert league.log().count(HELD_BACK) == 1
+    [opened] = [line for line in league.bot.log_channel.sent if "Penalty review opened" in line]
+    assert "Penalty review opened | Incomplete" in opened
+    assert HELD_BACK in opened
     assert HELD_BACK not in _replacement_entry(league)
     assert STILL_HELD_BACK not in league.log()
 
