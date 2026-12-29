@@ -720,7 +720,7 @@ class SeasonCog(commands.Cog):
         # ── Server-level unsettled signups ──────────
         # Named in the public report, every one of them, so that whoever reads the review sees who
         # is still to be placed or turned down — not merely how many.
-        unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
+        unsettled, channel_faults, _ = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
             driver_names_read=self.bot.driver_names_read,
             division_channel_faults_read=self.bot.division_channel_faults_read,
@@ -905,7 +905,7 @@ class SeasonCog(commands.Cog):
         lines.append("")
         report.append("\n".join(lines))
 
-        unsettled, channel_faults = await approval_checks.placement_confirmation_faults(
+        unsettled, channel_faults, _ = await approval_checks.placement_confirmation_faults(
             self.bot.db_path, season.id, interaction.guild,
             driver_names_read=self.bot.driver_names_read,
             division_channel_faults_read=self.bot.division_channel_faults_read,

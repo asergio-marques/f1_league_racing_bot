@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Any, TypeVar
+from typing import Any, NamedTuple, TypeVar
 
 import discord
 
@@ -35,6 +35,7 @@ from leaguebot.core.models.channel_needs import (
 )
 from leaguebot.core.models.division import Division
 from leaguebot.core.models.round import Round, RoundLead, RoundStatus
+from leaguebot.core.services.rounds.division_role import grant_refusal
 from leaguebot.core.services.seasons.approval_window_service import calendar_faults
 from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, read_refusals
 from leaguebot.core.services.drivers.server_membership import has_left_server
@@ -684,6 +685,48 @@ async def season_has_divisions(season_id: int, *, season_service: SeasonService)
     return any(division.status != "CANCELLED" for division in divisions)
 
 
+async def division_role_faults(
+    db_path: str, season_id: int, guild: discord.Guild | None
+) -> list[str]:
+    """Every division of the season whose role its drivers could not be given [COR-CNF-054]: no
+    longer on the server, or one the bot cannot grant (`grant_refusal`). One line a division,
+    lowest tier first. A cancelled division is passed over. With no *guild* nothing is judged.
+
+    Read from the server's cache of roles, so there is nothing to ask Discord and nothing that
+    could fail to answer.
+    """
+    if guild is None:
+        return []
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT name, mention_role_id FROM divisions "
+            "WHERE season_id = ? AND status != 'CANCELLED' ORDER BY tier",
+            (season_id,),
+        )
+        rows = await cursor.fetchall()
+    faults: list[str] = []
+    for row in rows:
+        role = guild.get_role(row["mention_role_id"])
+        if role is None:
+            faults.append(
+                f"**{row['name']}**'s role is no longer on the server — `/division amend`."
+            )
+            continue
+        refusal = grant_refusal(role)
+        if refusal is not None:
+            faults.append(f"**{row['name']}**'s role: {refusal}")
+    return faults
+
+
+class PlacementFaults(NamedTuple):
+    """What `placement_confirmation_faults` found, each a list of lines: the signups not settled,
+    the divisions' channels at fault and the divisions' roles at fault."""
+
+    unsettled: list[str]
+    channels: list[str]
+    roles: list[str]
+
+
 async def placement_confirmation_faults(
     db_path: str,
     season_id: int,
@@ -692,19 +735,22 @@ async def placement_confirmation_faults(
     driver_names_read: AwaitedHook,
     division_channel_faults_read: AwaitedHook,
     in_code: bool = False,
-) -> tuple[list[str], list[str]]:
+) -> PlacementFaults:
     """What stops placements being confirmed that no older gate checks.
 
-    Returns ``(unsettled, channels)``: the unsettled signups, named, and every channel a
-    division posts to that is not set or no longer on the server. The review
-    withholds its button on either, and the confirmation refuses on either, from this one
-    reading — mid-season as at the first confirmation. The unsettled are named through
+    Returns the unsettled signups, named; every channel a division posts to that is not set or no
+    longer on the server; and every division's role its drivers could not be given
+    (`division_role_faults`). The review and the confirmation read these from this one place —
+    mid-season as at the first confirmation. The unsettled are named through
     *driver_names_read*, and each module names its own channels through
     *division_channel_faults_read*. *in_code* and *guild* are `unsettled_signups`'.
     """
     unsettled = await unsettled_signups(db_path, driver_names_read, in_code=in_code, guild=guild)
-    return unsettled, await division_channel_faults(
+    channels = await division_channel_faults(
         db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
+    )
+    return PlacementFaults(
+        unsettled, channels, await division_role_faults(db_path, season_id, guild)
     )
 
 

@@ -199,7 +199,6 @@ _NO_MANAGE_ROLES = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#1111: no check judges the divisions' roles")
 @pytest.mark.parametrize("server, faults", [
     pytest.param({}, [], id="every-role-grantable"),
     pytest.param(

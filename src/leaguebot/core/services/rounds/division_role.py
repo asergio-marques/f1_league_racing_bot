@@ -5,7 +5,7 @@ grant and one nothing else has: not another division of the season, not one of t
 four roles and not a team's [COR-DIV-026, COR-ROL-031, COR-ROL-032].
 
 **What the bot can grant is judged at the ask and not again** [COR-ROL-009]
-(`role_grant_refusal`). **What holds the role is judged at the ask, again as the change starts, and
+(`grant_refusal`). **What holds the role is judged at the ask, again as the change starts, and
 in its save** (`held_refusal_on`): `/bot admin-role` and `/bot manager-role` overtake a stop, so
 either may take the role while a save stands stopped.
 
@@ -16,6 +16,7 @@ division by its role, so the rule is judged here, which can also name what holds
 from __future__ import annotations
 
 import aiosqlite
+import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepResult, Verdict
@@ -29,6 +30,12 @@ from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
 #: What a refusal of a role the bot cannot give a division ends with.
 _REMEDY = "Choose a role of the division's own."
+
+
+def grant_refusal(role: discord.Role) -> str | None:
+    """Why the bot could not grant *role* to a division's drivers, in the words it is refused in,
+    or None where it can (`role_grant_refusal`)."""
+    return role_grant_refusal(role, stands_for="a division", remedy=_REMEDY)
 
 
 async def held_refusal_on(
@@ -70,7 +77,7 @@ async def role_refusal(
                 return Verdict.refuse(
                     f"⛔ <@&{role_id}> is no longer a role on the server. {_REMEDY}"
                 )
-            refusal = role_grant_refusal(role, stands_for="a division", remedy=_REMEDY)
+            refusal = grant_refusal(role)
             if refusal is not None:
                 return Verdict.refuse(f"⛔ {refusal}")
     async with get_connection(ctx.db_path) as db:
@@ -87,4 +94,4 @@ def refused_in_save(ctx: StepContext, reply: str) -> StepResult:
     )
 
 
-__all__ = ["held_refusal_on", "refused_in_save", "role_refusal"]
+__all__ = ["grant_refusal", "held_refusal_on", "refused_in_save", "role_refusal"]
