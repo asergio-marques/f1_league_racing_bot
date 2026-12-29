@@ -2261,7 +2261,12 @@ message of the part that posts it.
   is no log channel and the host's log holds it alone [COR-FLT-013], the factory reset's closing
   line, posted in the log channel found before the wipe, excepted [COR-FAC-013]. Reporting it shall
   never raise.
-  *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006].
+  *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006]; while no server is
+  served, `test_bot_cog.py::test_a_bot_pack_that_fails_says_where_its_fault_is_recorded` and, for
+  the log writer,
+  `test_output_router_log_message.py::test_post_log_returns_none_when_the_server_has_no_config`; for
+  the factory reset's closing line,
+  `test_bot_cog.py::test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_ends`.
   - [ARC-ERR-002] A change shall be reported by the queue.
     *Held by:*
     `test_change_queue.py::test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host`.
