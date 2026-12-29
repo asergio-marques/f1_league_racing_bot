@@ -575,7 +575,7 @@ it too, with the faults that refuse a confirmation or an approval (the rasterise
 the per-tier colours, the portrait settings), rather than drawn or read by importing the module.
 With the module off the reviews ask it for the switch's line alone (`nationality_review_lines`),
 through the same protocol and under the same catch-all as the module's review section
-(`review_section`; the season cog's image review section, under "Errors and failures"), because the
+(`review_section`; the reviews' image section, under "Errors and failures"), because the
 switch governs with the module off. Whether a driver's nationality is accepted at all is asked of it
 too, as the nationality switch it reads on the caller's own connection whatever the module's switch
 says, by core's reader of a driver's names, by the bulk sign-up of test mode and by the check of
@@ -2538,10 +2538,10 @@ which none of these takes for an answer, so each lets that type through [ARC-ERR
   (`approval_checks.image_configuration_faults`): a fault reading the templates is stated as a fault
   of its own, which refuses the season, because a check that never ran is not a pass; a fault
   reading the per-tier colours or the portrait settings stands aside and lets the season through,
-  because a reader that cannot answer must not be the thing that refuses a season. The season cog's
-  own image review section (`SeasonCog._build_image_review_section`, which takes whether the module
-  is on and asks for the module's review section or, with it off, for the nationality switch's line
-  alone) states the section as unreadable in the review, because a review must never fail for this.
+  because a reader that cannot answer must not be the thing that refuses a season. The reviews' own
+  image section (`season_review_report.image_section`, which takes whether the module is on and asks
+  for the module's review section or, with it off, for the nationality switch's line alone) states
+  the section as unreadable in the review, because a review must never fail for this.
 - The season's team-name check (`approval_checks.team_name_problems`) finds nothing wrong, so each
   review and confirmation that checks the names carries on with them unchecked: the check only keeps
   a team's names from breaking the rules a team's names are held to (core specification

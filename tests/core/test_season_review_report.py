@@ -214,8 +214,8 @@ def _cog(
     bot = MagicMock()
     bot.db_path = db_path
     bot.output_router.post_log = AsyncMock()
-    # The windows hook as the builder signs attendance and weather up to it, which the cog's
-    # `_approval_windows` reads through; and the review sections hook as the builder signs
+    # The windows hook as the builder signs attendance and weather up to it, which the review
+    # reads the modules' leads through; and the review sections hook as the builder signs
     # signup, attendance, results and weather up to it, each section read through the module
     # stubs below.
     from leaguebot.__main__ import _sign_up_to_review_sections, _sign_up_to_round_windows

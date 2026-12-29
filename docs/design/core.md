@@ -217,7 +217,7 @@ service by its file, not its folder.
 | Channels | `channel_registry_service` | nothing: it reads core's channel columns, and the modules' through a hook, and asks Discord, through `judged_presence`, whether a channel being set can be used as its needs ask (`unusable_refusal`) |
 | The image module | `image_drawing` (the `ImageDrawing` protocol) | nothing: it declares what core asks |
 | Amending a round | `amendment_rules_service`, `round_steps` | nothing: the first judges core's own rules of what an amendment may do (the fields, the round's status, the moment, whether another round of its division holds the new moment, a mystery round given a circuit alone, and a round made a mystery round and named a circuit) and gathers each module's part of the judgement through `amendment_judged`; the second names a round in an amendment's step by the number it bears when read |
-| Season reviews and confirmations | `approval_checks`, `approval_window_service` (`calendar_faults`, what is already behind a season on the day it is approved), `review_sections`, `confirmation_refusals`, `season_fingerprint_service`, `season_review_changes`, `season_review_views`, `season_review_workflows` | `season_review_prompts` |
+| Season reviews and confirmations | `approval_checks`, `approval_window_service` (`calendar_faults`, what is already behind a season on the day it is approved), `review_sections`, `confirmation_refusals`, `season_fingerprint_service`, `season_review_report` (`placements_review`, `mid_season_review`, `configuration_review`), `season_review_changes`, `season_review_views`, `season_review_workflows` | `season_review_prompts` |
 | The hub | `hub_service`, `about_service` | `server_configs.hub_message_id` |
 | A module or an output switched on | `kept_channels` (`kept_channels_check`), `picture_channels` (`picture_channels_check`, `core_picture_channels`), `dated_pictures` (`redraw_after`, `dated_pictures_change`) | nothing: the first reads the channels a module kept through the reader its switch-on hands it, asks the registry, through the bot's `channel_uses_read` hook that every module holding channels answers, which are taken, and Discord which are gone or unusable; the second reads, through the `picture_channels_read` hook, the channels an output switched to a picture posts to, and asks Discord which are gone or lack what a picture needs; `dated_pictures` gives the image module's settings the step after their save that asks `picture_dates_restyled` for the jobs drawing the standing pictures again, and defines the change that carries them |
 | Test mode | `test_mode_service`, `test_roster_service`, `test_mode_purge`, `backup_service`, `restore_staging`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `restore_staging`, which drives `backup_service` and the framework's `Standstill` and owns no data; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
@@ -297,12 +297,21 @@ directly so that the signup window's forced close can call it with nothing but a
 docstring). The same holds for the other services of plain functions: they are handed what they need
 by whoever calls them [ARC-LAY-035]. A cog's reads are asked of a core service [ARC-LAY-023]:
 `pack_service.what_stops_a_pack`, `track_service.list_tracks` and `resolve_track`,
-`PlacementService.division_lineup`. `/season config-review` reads `bot.configuration_faults`, the
-reader the builder makes (`_make_configuration_faults`), which asks
+`PlacementService.division_lineup`. `/season config-review` hands its review
+`bot.configuration_faults`, the reader the builder makes (`_make_configuration_faults`), which asks
 `approval_checks.configuration_faults` with the services and the hooks as they stand when it is
 asked. Signup's share of what it finds, the signup channel and the league's two roles, arrives
 through the `configuration_faults_read` hook, so that core reaches the module only as [ARC-MOD-003]
 has it and holds no rule of signup's.
+
+**A season review is computed whole before anything of it is sent.** `season_review_report` takes no
+interaction [ARC-LAY-028] and hands back a `SeasonReview`: the report, the pictures, what the
+reviewer alone is told, and the question with its evidence, both left out where the button is
+withheld. The button is withheld on whatever the reviewer is told, or the configuration review
+reports, so no fault can be named while the button is offered. The season cog picks the review by
+the season's stage, sends the private messages and asks the queue for the rest. *Rejected:* the
+service sending the private messages itself, for which it would need the interaction, and a check
+could then be tested only by driving the command.
 
 **What a channel's use needs is its owner's to state** [ARC-MOD-028].
 `approval_checks.channel_presence` is the strict reader: it finds a channel in the cache or by a
@@ -1051,10 +1060,10 @@ attaches it as `bot.image_drawing`. Its methods fall in six groups:
 - **The review's image section and its faults**: `rasteriser_fault`, `review_section`,
   `nationality_review_lines`, `template_faults`, `colour_shortfall_problems`, `portrait_fault`. The
   image module words each; core decides which refuse. The module docstring says which faults each
-  lets out. Both reviews ask for the section through one helper of the season cog
-  (`_build_image_review_section`), handed whether the module is on: `review_section` while it is,
+  lets out. Both reviews ask for the section through one function
+  (`season_review_report.image_section`), handed whether the module is on: `review_section` while it is,
   `nationality_review_lines` (the switch's line alone) while it is off, since the switch governs
-  whatever the module's own says. The helper is one stated exception to the catch-all rule for both
+  whatever the module's own says. The function is one stated exception to the catch-all rule for both
   asks, whose handling is `architecture.md`'s [ARC-ERR-021]. *Rejected:* a second helper for the off
   section, which would be a second catch-all to name for the same reason.
 - **The fingerprint's part**: `artwork_signature`.
