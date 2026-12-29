@@ -16,16 +16,19 @@ Nothing here writes. A preview leaves the league's records exactly as it found t
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+from leaguebot.image.models.driver_flag import NO_FLAG, DriverFlag
 from leaguebot.image.models.image_constants import ASSET_CLASS_TO_COLUMN, PREVIEW_KINDS
 from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.image.services.aspects.driver_flags import read_flags_of
 from leaguebot.image.services.preview.preview_sources import PreviewSources
 
 if TYPE_CHECKING:
@@ -101,6 +104,7 @@ class PreviewDriver:
     seat_number: int
     #: The team's shorthand, which its artwork is found by, and the key its team is held under.
     team_key: str = ""
+    flag: DriverFlag = NO_FLAG
     nationality: str | None = None
     fabricated: bool = False
 
@@ -195,9 +199,11 @@ _FABRICATED_NATIONALITIES = (
 
 
 def _fabricated_driver(
-    index: int, team_name: str, seat_number: int, *, collected: bool, team_key: str = ""
+    index: int, team_name: str, seat_number: int, *, collected: bool, flags: Sequence[DriverFlag],
+    team_key: str = "",
 ):
-    """One invented driver. Deterministic in *index*, so a picture is reproducible."""
+    """One invented driver, flying one of *flags*, those of `_FABRICATED_NATIONALITIES`.
+    Deterministic in *index*, so a picture is reproducible."""
     from leaguebot.image.services.preview.image_preview_data import LONG_DRIVER_NAME
 
     # The third fabricated driver carries a name no league controls the length of, so that
@@ -213,6 +219,7 @@ def _fabricated_driver(
         team_name=team_name,
         team_key=team_key or team_name,
         seat_number=seat_number,
+        flag=flags[index % len(flags)],
         nationality=(
             _FABRICATED_NATIONALITIES[index % len(_FABRICATED_NATIONALITIES)]
             if collected
@@ -448,7 +455,8 @@ async def _load_teams_and_drivers(
     )
 
     context.drivers, context.fabricated_drivers = _drivers_from_teams(
-        teams, context.display_names, collected=context.nationality_collected
+        teams, context.display_names, collected=context.nationality_collected,
+        invented_flags=await read_flags_of(services.db_path, _FABRICATED_NATIONALITIES),
     )
 
     # A seated driver with no nationality of their own is drawn without a flag, as a
@@ -464,7 +472,7 @@ async def _load_teams_and_drivers(
 
 
 def _drivers_from_teams(
-    teams, display_names: dict[str, str], *, collected: bool
+    teams, display_names: dict[str, str], *, collected: bool, invented_flags: Sequence[DriverFlag]
 ) -> tuple[list[PreviewDriver], bool]:
     """The flat driver list, fabricating only where the division has seated nobody.
 
@@ -495,6 +503,7 @@ def _drivers_from_teams(
                     team_name=getattr(team, "full_name", "") or team.name,
                     team_key=team.name,
                     seat_number=int(seat.seat_number),
+                    flag=seat.flag,
                     nationality=seat.nationality if collected else None,
                     fabricated=False,
                 )
@@ -512,6 +521,7 @@ def _drivers_from_teams(
                 getattr(team, "full_name", "") or team.name,
                 int(seat.seat_number),
                 collected=collected,
+                flags=invented_flags,
                 team_key=team.name,
             )
             fabricated.append(driver)
@@ -523,6 +533,7 @@ def _drivers_from_teams(
             seat.discord_user_id = driver.key
             seat.server_display_name = driver.display_name
             seat.discord_username = driver.display_name
+            seat.flag = driver.flag
             seat.nationality = driver.nationality
             index += 1
     return fabricated, bool(fabricated)

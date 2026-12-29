@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from leaguebot.core.services.drivers.driver_names import read_nationality_collected
+from leaguebot.image.models.driver_flag import NO_FLAG
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
@@ -64,21 +65,21 @@ async def seated_teams(
     seat, whoever holds it in any state, a placement not yet confirmed mid-season left out unless
     *include_uncommitted*). What a seat's driver is drawn under comes from core's record of them
     (`read_driver_records`): their name from the signup the league holds for them to *season_id*,
-    or their latest where they have none to it, and their nationality from their profile, a fake
-    driver's as any driver's.
+    or their latest where they have none to it. Their flag is the one every picture draws them with
+    (`read_driver_flags`), a fake driver's as any driver's, and a seat nobody holds has none.
     """
     from leaguebot.core.services.drivers.division_seating import division_seating
     from leaguebot.core.services.drivers.driver_names import read_driver_records
+    from leaguebot.image.services.aspects.driver_flags import read_driver_flags
 
     seating = await division_seating(
         db_path, division_id, include_uncommitted=include_uncommitted
     )
-    records = await read_driver_records(
-        db_path,
-        driver_names_read,
-        {seat.occupant.discord_user_id for team in seating for seat in team.seats if seat.occupant},
-        season_id=season_id,
-    )
+    seated = {
+        seat.occupant.discord_user_id for team in seating for seat in team.seats if seat.occupant
+    }
+    records = await read_driver_records(db_path, driver_names_read, seated, season_id=season_id)
+    flags = await read_driver_flags(db_path, [int(user_id) for user_id in seated])
 
     teams = []
     for team in seating:
@@ -94,6 +95,7 @@ async def seated_teams(
                     server_display_name=record.signup_name if record else None,
                     discord_username=record.signup_username if record else None,
                     test_display_name=occupant.test_display_name if occupant else None,
+                    flag=flags[int(occupant.discord_user_id)] if occupant else NO_FLAG,
                     nationality=record.nationality if record else None,
                 )
             )

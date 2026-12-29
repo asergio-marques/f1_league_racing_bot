@@ -425,6 +425,7 @@ def choose_stand_in(run_ordinals, drivers, reserve_driver) -> tuple[int, Any, An
         team_name=absent_driver.team_name,
         team_key=_team_of(absent_driver),
         seat_number=absent_driver.seat_number,
+        flag=reserve_driver.flag,
         nationality=reserve_driver.nationality,
     )
     return max(run_ordinals), undriven_driver, absent_driver, standin
