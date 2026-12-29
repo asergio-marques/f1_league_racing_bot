@@ -8,15 +8,256 @@ the hooks it reads as keywords, named as the bot carries them [ARC-LAY-035].
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
 
+import discord
+
+from leaguebot.core.models.season import Season
+from leaguebot.core.services.drivers.placement_service import PlacementService
+from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.modules.image_drawing import Held, ImageDrawing
-from leaguebot.core.services.seasons import approval_checks
+from leaguebot.core.services.seasons import approval_checks, season_fingerprint_service
 from leaguebot.core.services.seasons.approval_window_service import CalendarFault
+from leaguebot.core.services.seasons.season_review_changes import REVIEW_WINDOW
 from leaguebot.core.services.seasons.season_service import SeasonCapacityCounts, SeasonService
-from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
+from leaguebot.framework.services.switches.module_service import ModuleService, SwitchNotSignedUp
+from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.utils.messages import discord_ts
 
 log = logging.getLogger(__name__)
+
+#: The review's five minutes, as its question says them.
+REVIEW_MINUTES = REVIEW_WINDOW // timedelta(minutes=1)
+
+PLACEMENTS_REVIEW = "/season placements-review"
+
+
+@dataclass(frozen=True)
+class SeasonReview:
+    """A review as it was computed: what the queue is asked to post, and what the reviewer alone
+    is told.
+
+    *report* is the public sections, in the order a manager reads them, each handed over whole.
+    *pictures* are those the league will see in place of a section's text, which the queue draws:
+    each carries the text that stands in for it and, as ``after_sections``, how many sections it
+    follows. *faults* are the private messages, in order, each whole, saying what withholds the
+    button. *view* names the button's family, as the builder's factory knows it.
+
+    *question* and *evidence* are None where the button is withheld. The evidence is the season's
+    fingerprint, taken once the report is complete, which a press compares the season against.
+    """
+
+    command: str
+    season_id: int
+    view: str
+    report: list[str]
+    pictures: list[dict[str, Any]]
+    faults: list[str]
+    question: str | None
+    evidence: dict[str, str] | None
+
+
+async def mid_season_review(
+    season: Season,
+    guild: discord.Guild | None,
+    reviewer_id: int,
+    *,
+    db_path: str,
+    season_service: SeasonService,
+    module_service: ModuleService,
+    team_service: TeamService,
+    team_role_service: TeamRoleService,
+    placement_service: PlacementService,
+    image_drawing: ImageDrawing,
+    driver_names_read: AwaitedHook,
+    division_channel_faults_read: AwaitedHook,
+    fingerprint_areas_read: AwaitedHook,
+) -> SeasonReview:
+    """The lineups as they will stand, and the question that confirms the new placements.
+
+    Mid-season placements only affect lineups — no division or round can be added — so
+    the review reports each division's lineup with the drivers of the window just closed in
+    it, then those drivers, then every signup still unsettled. The title stands alone
+    first, and the order is the first review's: divisions, then what is to be confirmed.
+
+    **Every division's lineup is shown alike**: as a picture where the league conveys its
+    lineups as pictures, as text otherwise, whether or not a new driver joins it. What
+    confirming posts is another matter (only the divisions a new driver joins): the
+    confirmation draws each lineup it posts again, the fingerprint proving nothing the
+    lineup is drawn from has changed since the review, so the picture the review judged
+    is the one the league receives.
+
+    **It withholds its button on what would stop the confirmation**, as the first
+    review does: an unsettled signup, a division's role the bot cannot give its drivers, a
+    channel a division posts to that is not set or no longer on the server, a fault of the
+    image configuration, and any lineup the review shows that will not draw.
+    """
+    report: list[str] = []
+    pictures: list[dict[str, Any]] = []
+    faults: list[str] = []
+    placements = await placement_service.uncommitted_placements(season.id)
+    report.append(f"**Placements Review (Season #{season.season_number}) — mid-season**")
+
+    divisions = [
+        division
+        for division in await season_service.get_divisions(season.id)
+        if division.status != "CANCELLED"
+    ]
+    draws_lineup = await image_drawing.lineup_wanted()
+    # The lineup is shown as the league will receive it: without reserves, no Reserve team.
+    reserves = await team_role_service.runs_reserves()
+    for division in divisions:
+        teams = await team_service.get_division_teams(division.id)
+        if not reserves:
+            teams = [team for team in teams if not team["is_reserve"]]
+        block = [f"\U0001f4c2 **{division.name}** — lineup once confirmed"]
+        for team in teams:
+            # A fake driver is named as the posted lineup names it, its test name beside the
+            # mention of an account no member holds (`LineupPoster._lineup_embed`).
+            seated = [
+                f"<@{seat['discord_user_id']}> ({seat['test_display_name']})"
+                if seat.get("is_test_driver") and seat.get("test_display_name")
+                else f"<@{seat['discord_user_id']}>"
+                for seat in team["seats"]
+                if seat["discord_user_id"] is not None
+            ]
+            block.append(f"  **{team['full_name']}**: {', '.join(seated) or '*(empty)*'}")
+        if draws_lineup:
+            # The picture stands in its division's place: under the division's heading, which
+            # is a section of the report and so is not in the text that stands in for it.
+            report.append(block[0])
+            pictures.append({
+                "name": f"{division.name} lineup", "division_id": division.id,
+                "kind": "lineup", "text": "\n".join(block[1:]), "include_uncommitted": True,
+                "after_sections": len(report),
+            })
+        else:
+            report.append("\n".join(block))
+
+    lines: list[str] = []
+    if placements:
+        lines.append("**Drivers to confirm**")
+        for p in placements:
+            who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
+            lines.append(
+                f"  {who} → **{p['team_full_name'] or p['team_name']}** "
+                f"in **{p['division_name']}**"
+            )
+    else:
+        lines.append("*No new placement to confirm.*")
+    lines.append("")
+    report.append("\n".join(lines))
+
+    unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
+        db_path, season.id, guild,
+        driver_names_read=driver_names_read,
+        division_channel_faults_read=division_channel_faults_read,
+    )
+    configuration_faults = await approval_checks.mid_season_configuration_faults(
+        module_service, image_drawing
+    )
+    if unsettled:
+        report.append(unsettled_section(unsettled))
+        faults.append(
+            "⛔ **Every signup must be settled before placements are confirmed.** "
+            f"{len(unsettled)} signup(s) are not, each named in the review above. "
+            "Settle them, then run `/season placements-review` again."
+        )
+    if role_faults:
+        faults.append(role_faults_message(role_faults))
+    if channel_faults:
+        faults.append(channel_faults_message(channel_faults))
+    if configuration_faults:
+        body = "\n".join(f"- {fault}" for fault in configuration_faults)
+        faults.append(
+            "⛔ **The image module is not correctly configured.**\n"
+            f"{body}\n"
+            "The placements are **not** offered for confirmation while that stands. "
+            "Put it right, then run `/season placements-review` again."
+        )
+
+    offered = not faults
+    return SeasonReview(
+        command=PLACEMENTS_REVIEW,
+        season_id=season.id,
+        view="mid_season",
+        report=report,
+        pictures=pictures,
+        faults=faults,
+        question=(
+            "\U0001f4cb **Do you confirm these placements?**\n"
+            f"Reviewed by <@{reviewer_id}>. Confirmation is open to them or to a "
+            f"league admin for the next {REVIEW_MINUTES} minutes. Confirming "
+            "grants the new drivers their roles and posts each affected lineup."
+        ) if offered else None,
+        evidence=await _evidence(
+            season.id,
+            db_path=db_path,
+            module_service=module_service,
+            image_drawing=image_drawing,
+            fingerprint_areas_read=fingerprint_areas_read,
+        ) if offered else None,
+    )
+
+
+async def _evidence(
+    season_id: int,
+    *,
+    db_path: str,
+    module_service: ModuleService,
+    image_drawing: ImageDrawing,
+    fingerprint_areas_read: AwaitedHook,
+) -> dict[str, str]:
+    """The areas of the season as the report has just described it, kept with the question for
+    the press to compare the season against."""
+    fingerprint = await season_fingerprint_service.take_fingerprint(
+        db_path,
+        season_id,
+        drawing=image_drawing,
+        module_service=module_service,
+        fingerprint_areas_read=fingerprint_areas_read,
+    )
+    return fingerprint.areas
+
+
+# ── What both placements reviews say in the same words ──────────────────────────────
+
+
+def unsettled_section(unsettled: list[str]) -> str:
+    """The report's section naming every signup still unsettled, so that whoever reads the review
+    sees who is still to be placed or turned down, not merely how many."""
+    return (
+        "\u26a0\ufe0f **Unsettled signups** — each is to be placed with "
+        "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
+        + "\n".join(f"- {line}" for line in unsettled)
+    )
+
+
+def role_faults_message(role_faults: list[str]) -> str:
+    """Which division roles withhold the button, each fault saying what puts it right."""
+    body = "\n".join(f"- {line}" for line in role_faults)
+    return (
+        "⛔ **Every division needs a role the bot can give its drivers.**\n"
+        f"{body}\n"
+        "Put each right, then run `/season placements-review` again."
+    )
+
+
+def channel_faults_message(channel_faults: list[str]) -> str:
+    """Which division channels withhold the button, each fault naming the command that puts it
+    right."""
+    body = "\n".join(f"- {line}" for line in channel_faults)
+    return (
+        "⛔ **Every division needs every channel it posts to.**\n"
+        f"{body}\n"
+        "Set each with the command named, then run `/season placements-review` again."
+    )
+
+
+# ── The image module's part ─────────────────────────────────────────────────────────
 
 
 async def calendar_capacity_warning(

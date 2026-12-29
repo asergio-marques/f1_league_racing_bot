@@ -15,7 +15,6 @@ Commands:
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
 from typing import Any, Literal
 
 import discord
@@ -44,7 +43,8 @@ from leaguebot.core.services.rounds.round_rearm_requests import (
     rearm_stage_refusal,
 )
 from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_SETUP
-from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST, REVIEW_WINDOW
+from leaguebot.core.services.seasons.season_review_report import REVIEW_MINUTES, SeasonReview
+from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST
 from leaguebot.core.services.seasons.season_end_changes import (
     ABORT_NO_SEASON,
     ABORT_ONLY_BEFORE,
@@ -70,10 +70,6 @@ from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.log_lines import refuse
 
 log = logging.getLogger(__name__)
-
-
-#: The review's five minutes, as its question says them.
-REVIEW_MINUTES = REVIEW_WINDOW // timedelta(minutes=1)
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +148,36 @@ class SeasonCog(commands.Cog):
             (key, await self.bot.module_service.is_enabled(key)) for key in MODULE_ORDER
         ]
 
+    async def _put_review(self, interaction: discord.Interaction, review: SeasonReview) -> None:
+        """Tell the reviewer, privately, what withholds the button of *review*, then ask the
+        change queue to post it (`season.review.post`).
+
+        The command posts nothing public itself: the queue posts a notice that the pictures are
+        being drawn, then the report's sections, each picture slotted in after the sections its
+        ``after_sections`` counts, then the question where the review offers it, in the channel
+        the command was run in. The reply is the queue's acknowledgement, updated with the
+        outcome, and a stopped queue holds the review whole.
+        """
+        for fault in review.faults:
+            for chunk in chunk_message(fault):
+                await interaction.followup.send(chunk, ephemeral=True)
+        await self.bot.change_queue.ask(
+            SEASON_REVIEW_POST,
+            {
+                "channel_id": interaction.channel_id,
+                "season_id": review.season_id,
+                "reviewer_id": interaction.user.id,
+                "review": review.command,
+                "pictures": review.pictures,
+                "report": review.report,
+                "question": review.question,
+                "evidence": review.evidence,
+                "view": review.view,
+            },
+            interaction=interaction,
+            what=describe(interaction),
+        )
+
     async def _ask_review(
         self,
         interaction: discord.Interaction,
@@ -227,7 +253,23 @@ class SeasonCog(commands.Cog):
         if confirmed is not None:
             # Mid-season, the review covers the drivers of the window just closed.
             if confirmed.stage is SeasonStage.ONGOING_PLACEMENTS:
-                await self._review_mid_season_placements(interaction, confirmed)
+                await interaction.response.defer(ephemeral=True)
+                bot = self.bot
+                await self._put_review(interaction, await season_review_report.mid_season_review(
+                    confirmed,
+                    interaction.guild,
+                    interaction.user.id,
+                    db_path=bot.db_path,
+                    season_service=bot.season_service,
+                    module_service=bot.module_service,
+                    team_service=bot.team_service,
+                    team_role_service=bot.team_role_service,
+                    placement_service=bot.placement_service,
+                    image_drawing=bot.image_drawing,
+                    driver_names_read=bot.driver_names_read,
+                    division_channel_faults_read=bot.division_channel_faults_read,
+                    fingerprint_areas_read=bot.fingerprint_areas_read,
+                ))
             else:
                 await refuse(
                     interaction,
@@ -615,9 +657,13 @@ class SeasonCog(commands.Cog):
                 ephemeral=True,
             )
         if role_faults:
-            await self._send_role_faults(poster, role_faults)
+            for chunk in chunk_message(season_review_report.role_faults_message(role_faults)):
+                await poster.reply(chunk, ephemeral=True)
         if channel_faults:
-            await self._send_channel_faults(poster, channel_faults)
+            for chunk in chunk_message(
+                season_review_report.channel_faults_message(channel_faults)
+            ):
+                await poster.reply(chunk, ephemeral=True)
         no_divisions = not await approval_checks.season_has_divisions(
             season.id, season_service=self.bot.season_service
         )
@@ -639,160 +685,6 @@ class SeasonCog(commands.Cog):
         await self._ask_review(
             interaction, "/season placements-review", season.id, report, pictures,
             offered=offered, view="approve",
-        )
-
-    @staticmethod
-    async def _send_role_faults(poster: _ReviewPoster, role_faults: list[str]) -> None:
-        """Tell the reviewer, privately, which division roles withhold the button.
-
-        One message for both reviews, each fault saying what puts it right.
-        """
-        body = "\n".join(f"- {line}" for line in role_faults)
-        for chunk in chunk_message(
-            "⛔ **Every division needs a role the bot can give its drivers.**\n"
-            f"{body}\n"
-            "Put each right, then run `/season placements-review` again."
-        ):
-            await poster.reply(chunk, ephemeral=True)
-
-    @staticmethod
-    async def _send_channel_faults(poster: _ReviewPoster, channel_faults: list[str]) -> None:
-        """Tell the reviewer, privately, which division channels withhold the button.
-
-        One message for both reviews, each fault naming the command that puts it right.
-        """
-        body = "\n".join(f"- {line}" for line in channel_faults)
-        for chunk in chunk_message(
-            "⛔ **Every division needs every channel it posts to.**\n"
-            f"{body}\n"
-            "Set each with the command named, then run `/season placements-review` again."
-        ):
-            await poster.reply(chunk, ephemeral=True)
-
-    # ------------------------------------------------------------------
-    # /season placements-review mid-season — Ongoing, placements
-    # ------------------------------------------------------------------
-
-    async def _review_mid_season_placements(self, interaction: discord.Interaction, season) -> None:
-        """Report the lineups as they will stand, and offer to confirm the new placements.
-
-        Mid-season placements only affect lineups — no division or round can be added — so
-        the review reports each division's lineup with the drivers of the window just closed in
-        it, then those drivers, then every signup still unsettled. The title stands alone
-        first, and the order is the first review's: divisions, then what is to be confirmed.
-
-        **Every division's lineup is shown alike**: as a picture where the league conveys its
-        lineups as pictures, as text otherwise, whether or not a new driver joins it. What
-        confirming posts is another matter (only the divisions a new driver joins): the
-        confirmation draws each lineup it posts again, the fingerprint proving nothing the
-        lineup is drawn from has changed since the review, so the picture the review judged
-        is the one the league receives.
-
-        **It withholds its button on what would stop the confirmation**, as the first
-        review does: an unsettled signup, a division's role the bot cannot give its drivers, a
-        channel a division posts to that is not set or no longer on the server, a fault of the
-        image configuration, and any lineup the review shows that will not draw.
-        """
-        await interaction.response.defer(ephemeral=True)
-        poster = _ReviewPoster(interaction)
-        report: list[str] = []
-        pictures: list[dict[str, Any]] = []
-        placements = await self.bot.placement_service.uncommitted_placements(season.id)
-        report.append(f"**Placements Review (Season #{season.season_number}) — mid-season**")
-
-        divisions = [
-            division
-            for division in await self.bot.season_service.get_divisions(season.id)
-            if division.status != "CANCELLED"
-        ]
-        _, draws_lineup = await self._review_picture_gates()
-        # The lineup is shown as the league will receive it: without reserves, no Reserve team.
-        reserves = await self.bot.team_role_service.runs_reserves()
-        for division in divisions:
-            teams = await self.bot.team_service.get_division_teams(division.id)
-            if not reserves:
-                teams = [team for team in teams if not team["is_reserve"]]
-            block = [f"\U0001f4c2 **{division.name}** — lineup once confirmed"]
-            for team in teams:
-                # A fake driver is named as the posted lineup names it, its test name beside the
-                # mention of an account no member holds (`LineupPoster._lineup_embed`).
-                seated = [
-                    f"<@{seat['discord_user_id']}> ({seat['test_display_name']})"
-                    if seat.get("is_test_driver") and seat.get("test_display_name")
-                    else f"<@{seat['discord_user_id']}>"
-                    for seat in team["seats"]
-                    if seat["discord_user_id"] is not None
-                ]
-                block.append(f"  **{team['full_name']}**: {', '.join(seated) or '*(empty)*'}")
-            if draws_lineup:
-                # The picture stands in its division's place: under the division's heading, which
-                # is a section of the report and so is not in the text that stands in for it.
-                report.append(block[0])
-                pictures.append({
-                    "name": f"{division.name} lineup", "division_id": division.id,
-                    "kind": "lineup", "text": "\n".join(block[1:]), "include_uncommitted": True,
-                    "after_sections": len(report),
-                })
-            else:
-                report.append("\n".join(block))
-
-        lines: list[str] = []
-        if placements:
-            lines.append("**Drivers to confirm**")
-            for p in placements:
-                who = p["test_display_name"] or f"<@{p['discord_user_id']}>"
-                lines.append(
-                    f"  {who} → **{p['team_full_name'] or p['team_name']}** "
-                    f"in **{p['division_name']}**"
-                )
-        else:
-            lines.append("*No new placement to confirm.*")
-        lines.append("")
-        report.append("\n".join(lines))
-
-        unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
-            self.bot.db_path, season.id, interaction.guild,
-            driver_names_read=self.bot.driver_names_read,
-            division_channel_faults_read=self.bot.division_channel_faults_read,
-        )
-        configuration_faults = await approval_checks.mid_season_configuration_faults(
-            self.bot.module_service, self.bot.image_drawing
-        )
-        if unsettled:
-            report.append(
-                "⚠️ **Unsettled signups** — each is to be placed with "
-                "`/driver assign`, turned down with `/driver reject`, or reviewed:\n"
-                + "\n".join(f"- {line}" for line in unsettled)
-            )
-            await poster.reply(
-                "⛔ **Every signup must be settled before placements are confirmed.** "
-                f"{len(unsettled)} signup(s) are not, each named in the review above. "
-                "Settle them, then run `/season placements-review` again.",
-                ephemeral=True,
-            )
-        if role_faults:
-            await self._send_role_faults(poster, role_faults)
-        if channel_faults:
-            await self._send_channel_faults(poster, channel_faults)
-        if configuration_faults:
-            body = "\n".join(f"- {fault}" for fault in configuration_faults)
-            for chunk in chunk_message(
-                "⛔ **The image module is not correctly configured.**\n"
-                f"{body}\n"
-                "The placements are **not** offered for confirmation while that stands. "
-                "Put it right, then run `/season placements-review` again."
-            ):
-                await poster.reply(chunk, ephemeral=True)
-        await self._ask_review(
-            interaction, "/season placements-review", season.id, report, pictures,
-            offered=not (unsettled or role_faults or channel_faults or configuration_faults),
-            view="mid_season",
-            question=(
-                "\U0001f4cb **Do you confirm these placements?**\n"
-                f"Reviewed by <@{interaction.user.id}>. Confirmation is open to them or to a "
-                f"league admin for the next {REVIEW_MINUTES} minutes. Confirming "
-                "grants the new drivers their roles and posts each affected lineup."
-            ),
         )
 
     # ------------------------------------------------------------------
