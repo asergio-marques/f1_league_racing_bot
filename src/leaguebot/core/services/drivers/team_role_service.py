@@ -245,10 +245,13 @@ class TeamRoleService:
         """The full name of the team of the server's list mapped to *role_id*, or None. *other_than*
         is the shorthand of a team left out: the one the role is being set on."""
         async with get_connection(self._db_path) as db:
-            return await self._team_holding_role(db, role_id, other_than)
+            return await self.team_holding_role_on(db, role_id, other_than=other_than)
 
     @staticmethod
-    async def _team_holding_role(db, role_id: int, other_than: str | None) -> str | None:
+    async def team_holding_role_on(
+        db: aiosqlite.Connection, role_id: int, *, other_than: str | None = None
+    ) -> str | None:
+        """`team_holding_role` on *db*, a connection the caller holds."""
         cursor = await db.execute(
             "SELECT COALESCE(dt.full_name, trc.team_name) AS shown FROM team_role_configs trc "
             "LEFT JOIN default_teams dt ON dt.name = trc.team_name "
@@ -269,7 +272,7 @@ class TeamRoleService:
         """Why *role_id* cannot be a team's role for what holds it already, read on *db*, or None:
         a team other than *other_than*, or the league itself, as its league admin, manager, base
         or driver role. The one judgement, asked by the check and again by the save."""
-        holder = await self._team_holding_role(db, role_id, other_than)
+        holder = await self.team_holding_role_on(db, role_id, other_than=other_than)
         if holder is not None:
             return (
                 f'<@&{role_id}> is already the role of "{holder}". A role belongs to '
