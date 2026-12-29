@@ -1267,14 +1267,15 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert league.sent_to(STANDINGS_CHANNEL) == []
 
 
-@pytest.mark.parametrize("opening", [
-    pytest.param("restart", id="a-restart-s"),
-    pytest.param("last paste", id="a-last-paste-s"),
-    pytest.param("resubmission", id="a-resubmission-s"),
+@pytest.mark.parametrize("opening, approved", [
+    pytest.param("restart", False, id="a-restart-s"),
+    pytest.param("last paste", False, id="a-last-paste-s"),
+    pytest.param("resubmission", False, id="a-resubmission-s"),
+    pytest.param("last paste", True, id="a-last-paste-s-approved"),
 ])
 @pytest.mark.xfail(strict=True, reason="#1104: an opening is dropped while another round is amended")
 async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
-    tmp_path, opening,
+    tmp_path, opening, approved,
 ):
     """Round 2 of Pro is being amended as round 3's review opens: put back by a restart, its tables
     never posted, or asked for by Alex's last paste or by his resubmission, which has replaced
@@ -1283,7 +1284,7 @@ async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
     tables were posted, no table is posted, redrawn or taken down, and they do not count as posted
     [RES-REV-024]. The log channel records Alex's opening as Incomplete, once, saying why the
     tables were held back and what posts them, and never as a Success; of the restart's it says
-    nothing. The amendment then ends and the bot restarts: the
+    nothing. The amendment then ends and the bot restarts, or Alex approves round 3's reports: the
     race table and the standings are posted once each, a resubmission's in place of the earlier
     ones."""
     for_alex, resubmitted = opening != "restart", opening == "resubmission"
@@ -1331,12 +1332,19 @@ async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
     async with get_connection(league.db_path) as db:
         await db.execute("DELETE FROM round_amend_channels")
         await db.commit()
-    await _recover(league)
+    if approved:
+        await _ask_report_approval(league, prompt=held, penalised=False)
+        await run_queue(league.bot)
+    else:
+        await _recover(league)
 
     assert await stopped_at(league) is None
-    assert _prompts(league) != [held]
-    assert TABLES_POSTED in _prompt_text(league)
-    assert (await _channel_row(league.db_path))["results_posted"] == 1
+    if approved:
+        assert await _round_status(league.db_path) == RoundStatus.AWAITING_APPEAL_VERDICTS.value
+    else:
+        assert _prompts(league) != [held]
+        assert TABLES_POSTED in _prompt_text(league)
+        assert (await _channel_row(league.db_path))["results_posted"] == 1
     [race] = league.sent_to(RESULTS_CHANNEL)
     if resubmitted:
         assert _in_tables_channels(league) == [
@@ -1456,12 +1464,16 @@ async def test_a_restart_brings_a_review_back_while_another_round_is_amended(tmp
     assert (await _channel_row(league.db_path))["results_posted"] == 1
 
 
-async def _ask_report_approval(league: ReviewLeague) -> None:
+async def _ask_report_approval(
+    league: ReviewLeague, *, prompt: int = PROMPT, penalised: bool = True,
+) -> None:
+    """Alex approves round 3's reports on the review's prompt *prompt*, one penalty staged against
+    Liam where *penalised*."""
     await league.bot.change_queue.ask(
         "results.reports.approve",
         {"round_id": ROUND_ID, "division_id": DIVISION_ID,
-         "staged": [penalty(LIAM).to_payload()], "pardons": [],
-         "prompt_message_id": PROMPT, "approval_message_id": None},
+         "staged": [penalty(LIAM).to_payload()] if penalised else [], "pardons": [],
+         "prompt_message_id": prompt, "approval_message_id": None},
         actor=tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="✅ Approve on round 3's penalty review",
     )
