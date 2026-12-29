@@ -51,6 +51,7 @@ from tests.support.division_roles import (
     UNGRANTABLE,
     WANTED,
     as_logged,
+    held_by_an_ended_season,
     refused_as,
     role_server,
     write_each,
@@ -797,6 +798,27 @@ async def test_a_new_division_is_refused_a_role_something_else_has(
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_refused(command, reply)]
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("command", ["add", "duplicate"])
+async def test_a_new_division_may_have_the_role_a_division_of_an_ended_season_had(
+    tmp_path, command
+):
+    """[COR-DIV-026], [COR-ROL-032]: a division's role is kept from the other divisions of its own
+    season alone, so a league may use last season's roles again. The season is in Placements,
+    holding Pro, and the season before it, completed, had Rookie. The manager runs `/division add`
+    of Am, or `/division duplicate` of Pro as Am, with Rookie's role. They are not refused: the
+    queue runs the change, and Am is created with the role."""
+    from tests.support.change_queue import run_queue
+
+    league = await _duplicate_league(tmp_path)
+    await write_each(league.db_path, held_by_an_ended_season())
+    await _ask_am(league, command)
+    await run_queue(league.bot)
+
+    assert await _division_rows(league.db_path) == [
+        ("Pro", 1, 10), ("Rookie", 9, WANTED), ("Am", 2, WANTED),
+    ]
 
 
 @pytest.mark.parametrize("command", ["add", "duplicate"])

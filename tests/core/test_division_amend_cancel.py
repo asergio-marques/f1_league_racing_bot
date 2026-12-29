@@ -58,6 +58,7 @@ from tests.support.division_roles import (
     UNGRANTABLE,
     WANTED,
     as_logged,
+    held_by_an_ended_season,
     refused_as,
     refused_as_the_role_of,
     role_server,
@@ -988,6 +989,24 @@ async def test_a_division_amendment_is_refused_a_role_something_else_has(
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_amend_refused(reply)]
     assert await stopped_job(league.db_path) is None
+
+
+async def test_a_division_may_be_given_the_role_a_division_of_an_ended_season_had(tmp_path):
+    """[COR-DIV-026], [COR-ROL-032]: a division's role is kept from the other divisions of its own
+    season alone, so a league may use last season's roles again. The season is in Placements,
+    holding Pro (role 555) and Am, and the season before it, completed, had Rookie. The manager runs
+    `/division amend` of Pro with Rookie's role. They are not refused: the queue runs the change,
+    and Pro has the role."""
+    from tests.support.change_queue import run_queue
+
+    league = await _league(tmp_path)
+    await write_each(league.db_path, held_by_an_ended_season())
+    await _ask_wanted(league)
+    await run_queue(league.bot)
+
+    assert await _divisions(league.db_path) == [
+        ("Pro", 1, WANTED), ("Am", 2, 556), ("Rookie", 9, WANTED),
+    ]
 
 
 @pytest.mark.parametrize("server, reply", UNGRANTABLE)

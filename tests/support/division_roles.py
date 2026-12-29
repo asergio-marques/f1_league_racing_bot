@@ -122,6 +122,18 @@ HELD = [
     ),
 ]
 
+def held_by_an_ended_season(role_id: int = WANTED) -> tuple[str, ...]:
+    """The statements that make *role_id* the role of Rookie, at tier 9 of a season that is
+    completed: it is Season 1, and any season standing already is numbered after it."""
+    return (
+        "UPDATE seasons SET season_number = season_number + 1",
+        "INSERT INTO seasons (start_date, status, season_number, stage) "
+        "VALUES ('2025-01-01', 'COMPLETED', 1, 'COMPLETED')",
+        "INSERT INTO divisions (season_id, name, mention_role_id, tier) "
+        f"VALUES ((SELECT id FROM seasons WHERE status = 'COMPLETED'), 'Rookie', {role_id}, 9)",
+    )
+
+
 #: Why the bot could not grant `WANTED`: the server as `role_server` takes it, and the refusal.
 UNGRANTABLE = [
     pytest.param(

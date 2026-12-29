@@ -52,6 +52,7 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
 from tests.support.channel_faults import answer_attachments, league_server, server_holding
 from tests.support.channel_uses import sign_up_channel_uses_read, sign_up_setting_channels_read
+from tests.support.division_roles import held_by_an_ended_season
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 4242
@@ -1347,6 +1348,29 @@ async def test_a_governing_role_is_refused_a_role_drivers_or_members_hold(
     assert await _audit_rows(db_path) == []
     (line,) = _delivered(bot, CONFIGURED_LOG)
     assert line.startswith("⛔") and command in line and line.endswith(f"`<@&903>` {reason}")
+
+
+@pytest.mark.parametrize("attribute,column", _GOVERNING)
+async def test_a_governing_role_may_be_the_role_a_division_of_an_ended_season_had(
+    tmp_path, attribute, column
+):
+    """[COR-ROL-032]: a division's role is kept apart while its season is live, and is free once it
+    has ended (#1111). The league's server is set up, no season is live, and role 903 is that of
+    Rookie, a division of Season 1, completed. An administrator gives 903 to `/bot manager-role` or
+    `/bot admin-role`. They are not refused: the queue runs the change, and the setting holds 903."""
+    from tests.support.change_queue import run_queue
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    await _write(db_path, *held_by_an_ended_season(903))
+    bot = await _queued_bot(db_path)
+
+    await _unwrap(getattr(BotCog, attribute))(
+        BotCog(bot), _asking(bot, _WORDS[column][0][1:]), _role(903)
+    )
+    await run_queue(bot)
+
+    assert (await _row(db_path))[column] == 903
 
 
 @pytest.mark.parametrize("attribute,column", _GOVERNING)
