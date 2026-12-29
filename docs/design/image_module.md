@@ -422,12 +422,12 @@ naming its field and no template's key, are the image specification's [IMG-PST-0
 IMG-PST-024]. Two drawings write their own notices [ARC-MOD-015]. The lineup a command draws is
 `ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes its notices
 to the log, opening with both, and hands back neither notices nor link, the command's reply not
-listing them [IMG-PST-039]. The `/images test` previews write
-theirs through the writer the runner is handed (`preview_runner`), opening with the member and the
-preview's command and naming what each picture drew. A new kind of notice takes its words from
-`KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork fell
-back", for a fallback and the bot's own artwork alike, which would state a fallback where the bot's
-own artwork was drawn [IMG-ART-013].
+listing them [IMG-PST-039]. The `/images test` previews write theirs through the writer the runner
+is handed (`preview_runner`), opening with the member and the preview's command and naming what each
+picture drew. A new kind of notice takes its words from `KIND_WORDS`
+(`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork fell back", for a
+fallback and the bot's own artwork alike, which would state a fallback where the bot's own artwork
+was drawn [IMG-ART-013].
 
 As the new picture is posted before the old is deleted [ARC-CHG-020], a refused post leaves the
 league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014].
