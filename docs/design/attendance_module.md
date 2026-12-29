@@ -388,9 +388,9 @@ call's own lateness rules, so that the call's deadline (`deadline_of`) and a res
 check-in and posts nothing. The notice's own job judges the deadline again on every try, as the
 call's does ("The post judges the deadline again on every try"): the job planned here carries
 `until_deadline`, which one planned by the cancellation itself does not, a notice that replaces a
-standing call being owed however late it is retried [ATT-CAN-009]. Where the kept timer, or advance, finds the notice owed, a channel not
-set or a job discarded is named by the change's closing line in the log channel, the change having
-no command to reply to (`notice_not_given_lines`).
+standing call being owed however late it is retried [ATT-CAN-009]. Where the kept timer, or advance,
+finds the notice owed, a channel not set or a job discarded is named by the change's closing line in
+the log channel, the change having no command to reply to (`notice_not_given_lines`).
 
 **A division's or a season's cancellation takes down the calls standing in each division told.**
 Core hands `rounds_called_off` every round of the division, or for a season of each division not
@@ -635,8 +635,9 @@ its `still_due`: the queue asks `still_due` again before it saves the job's reco
 passing while the call was being sent would leave a call on Discord with no record of it. An
 amendment posts its call through the same job, so both are judged in one place. The notice that
 takes the call's place for a round called off is judged the same way, in its own job
-(`notify_checkin`). A call or a notice asked by
-`/test-mode advance` is judged by no clock on any try. Pinned by
+(`notify_checkin`), whose result says `dropped`, so that the queue's line in the log channel does not
+read as though it was posted. A call or a notice asked by `/test-mode advance` is judged by no clock
+on any try. Pinned by
 `test_a_called_off_round_s_stopped_notice_is_tried_again_only_until_its_deadline`,
 `test_advance_posts_a_called_off_rounds_notice_past_its_deadline`,
 `test_a_stopped_call_tried_again_past_its_deadline_is_given_up` and
