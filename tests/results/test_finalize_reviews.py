@@ -82,6 +82,7 @@ from tests.support.review_league import (
     SUBMISSION_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
+    a_test_driver,
     appeals_prompts,
     as_read,
     block_queue,
@@ -2239,15 +2240,18 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     3 (Pro), not an amendment, with that correction. Round 3 is a normal round or a sprint round.
     The stage's one line counts the penalty or the correction and gives its driver, its session as
     the round names it, "Race" on a normal round and "Feature Race" on a sprint round (#720), its
-    sanction in words, its description and its justification [RES-LOG-008, RES-LOG-010]. An
-    amendment's stage line lists the amended sessions the same way, "sessions: Race" or
-    "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
+    sanction in words, its description and its justification [RES-LOG-008, RES-LOG-010]. Both
+    drivers are ones test mode created, so the test name, Liam Lavoie or Marco Moretti, stands
+    beside the mention [COR-TST-051]. An amendment's stage line lists the amended sessions the same way,
+    "sessions: Race" or "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
     if token == "Appeals review approved":
         league = await _appeals_league(tmp_path)
     elif token == "Amendment's reports approved":
         league = await amend_league(tmp_path)
     else:
         league = await amend_league(tmp_path, reports_approved=True)
+    await a_test_driver(league.db_path, LIAM_PROFILE, "Liam Lavoie")
+    await a_test_driver(league.db_path, MARCO_PROFILE, "Marco Moretti")
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
         await db.commit()
@@ -2263,14 +2267,14 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     if token == "Amendment's reports approved":
         carries = (
             "  penalties applied: 1\n"
-            f"    <@{LIAM}> — {session}: 5 seconds added\n"
+            f"    <@{LIAM}> (Liam Lavoie) — {session}: 5 seconds added\n"
             "      description: Corner cutting\n"
             "      justification: Turn 4, lap 12"
         )
     else:
         carries = (
             "  corrections applied: 1\n"
-            f"    <@{MARCO}> — {session}: 10 seconds added\n"
+            f"    <@{MARCO}> (Marco Moretti) — {session}: 10 seconds added\n"
             "      description: Track limits\n"
             "      justification: Appeal upheld, lap 7"
         )

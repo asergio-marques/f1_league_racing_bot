@@ -84,6 +84,7 @@ from tests.support.review_league import (
     HEADING,
     LATER_ROUND_ID,
     LIAM,
+    LIAM_PROFILE,
     MARCO,
     MARCO_PROFILE,
     NOW,
@@ -94,6 +95,7 @@ from tests.support.review_league import (
     STANDINGS_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
+    a_test_driver,
     amend_stage_one,
     as_read,
     audited,
@@ -2113,7 +2115,7 @@ async def _amended_line(league: ReviewLeague) -> str:
         ((MARCO, "1:00:01.000"), (LIAM, "+1.000")),
         "  results changed, before → after:\n"
         "    Race\n"
-        f"      <@{LIAM}>: P1, 1:00:01.000, 25 points → P2, 1:00:02.000, 18 points\n"
+        f"      <@{LIAM}> (Liam Lavoie): P1, 1:00:01.000, 25 points → P2, 1:00:02.000, 18 points\n"
         f"      <@{MARCO}>: P2, 1:00:02.000, 18 points → P1, 1:00:01.000, 25 points",
         id="two-swapped",
     ),
@@ -2129,7 +2131,7 @@ async def _amended_line(league: ReviewLeague) -> str:
         ((LIAM, "1:00:00.500"), (MARCO, "+1.500")),
         "  results changed, before → after:\n"
         "    Race\n"
-        f"      <@{LIAM}>: P1, 1:00:01.000, 25 points → P1, 1:00:00.500, 25 points",
+        f"      <@{LIAM}> (Liam Lavoie): P1, 1:00:01.000, 25 points → P1, 1:00:00.500, 25 points",
         id="a-time-corrected-with-nobody-moved",
     ),
     pytest.param(
@@ -2148,8 +2150,10 @@ async def test_the_round_amended_line_names_each_driver_whose_result_changed(
     each driver whose result changed, in the order the race stood, with their position, time and
     points before and after; one left out or put in reads "not in the results" on the side they
     are missing from, one whose result is the same is not listed, and where none changed the line
-    says so [RES-LOG-009]."""
+    says so [RES-LOG-009]. Liam is a driver test mode created, and his test name stands beside his
+    mention; Marco and Noah are real ones, named by their mention alone [COR-TST-051]."""
     league = await _amend_league(tmp_path, reports_approved=True)
+    await a_test_driver(league.db_path, LIAM_PROFILE, "Liam Lavoie")
     await points_for_the_places(league.db_path)
     await _no_report(league)
     await _race_entered_again(league, *classification)
