@@ -1193,24 +1193,27 @@ async def _amend_round_two(league: ReviewLeague) -> None:
         await db.commit()
 
 
-@pytest.mark.parametrize("returning", [
-    "cancelled", "failed", "recovery",
-    pytest.param("unposted", marks=pytest.mark.xfail(
+@pytest.mark.parametrize("returning, unposted", [
+    ("cancelled", False), ("failed", False), ("recovery", False),
+    pytest.param("cancelled", True, marks=pytest.mark.xfail(
+        strict=True, reason="#1104: the prompt says the tables are posted when one was not",
+    )),
+    pytest.param("recovery", True, marks=pytest.mark.xfail(
         strict=True, reason="#1104: the bot's request to publish is dropped during an amendment",
     )),
 ])
 async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is_amended(
-    tmp_path, returning,
+    tmp_path, returning, unposted,
 ):
     """Round 3 is resubmitting while round 2 of the same division is under an amendment. The
     amendment holds back only what would publish: the review put back without publishing, by the
     manager's Cancel, by the bot after a resubmission failed before the swap, or by restart
     recovery, posts nothing it could expose, so it is accepted and runs. So does restart recovery's
     of a round whose tables were not all posted, which asks to publish them: the review comes back
-    and they are held back. Whether the tables count as posted is left as it stood, and the prompt
+    and they are held back. Where a table had been discarded before Alex pressed Cancel, his Cancel
+    posts none either. Whether the tables count as posted is left as it stood, and the prompt
     says which. A paste of round 3, which publishes, is still refused."""
-    unposted = returning == "unposted"
-    restarted = returning in ("recovery", "unposted")
+    restarted = returning == "recovery"
     league = await _league(tmp_path, name=f"open_held_{returning}", in_review=True,
                            results_posted=not unposted, resubmitting=not restarted,
                            prompt=PROMPT if restarted else None,
