@@ -1071,13 +1071,18 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     channel.send.assert_not_awaited()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1149: a round's pardons cannot be read on a save's own connection",
+)
 @pytest.mark.parametrize("attendance", [True, False], ids=["on", "off"])
 async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, attendance):
     """The reads that write nothing answer whatever attendance's switch says. Round 3 of Pro
     carries Liam's attendance row and a recorded NO_SHOW pardon of his; round 7 carries none yet,
     and Am has no rounds. The hook gives Liam's row of round 3 (and none of Marco's, who has none),
     the pardon with Liam's profile and Discord account, and round 3 as Pro's latest scored
-    round, then round 7 once it carries a total, newest first; Am has none."""
+    round, then round 7 once it carries a total, newest first; Am has none. Asked on a save's own
+    connection, in a save that has granted Liam a second pardon and is not yet made, the hook gives
+    both pardons, as an approval's audit reads them."""
     db_path = await _db(tmp_path, attendance=attendance)
     await _totals(db_path, AMENDED_ROUND, {LIAM: 25})
     async with get_connection(db_path) as db:
@@ -1102,6 +1107,22 @@ async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, at
         "discord_user_id": str(LIAM),
     }]
     assert await hook.recorded_pardons(LATEST_ROUND) == []
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO attendance_pardons (attendance_id, pardon_type, justification, "
+            "granted_by, granted_at) VALUES (?, 'ABSENT', 'late shift', 78, "
+            "'2026-02-03T00:00:00')",
+            (row["id"],),
+        )
+        in_the_save = await hook.recorded_pardons_on(db, AMENDED_ROUND)
+        await db.rollback()
+    assert [
+        (pardon["pardon_type"], pardon["justification"], pardon["granted_by"],
+         pardon["driver_profile_id"], str(pardon["discord_user_id"])) for pardon in in_the_save
+    ] == [
+        ("NO_SHOW", "power cut", 77, LIAM, str(LIAM)),
+        ("ABSENT", "late shift", 78, LIAM, str(LIAM)),
+    ]
     assert await hook.latest_scored_round(DIVISION_ID) == AMENDED_ROUND
     assert await hook.latest_scored_round(OTHER_DIVISION_ID) is None
 

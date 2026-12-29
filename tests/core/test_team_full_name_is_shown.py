@@ -7,6 +7,8 @@ name; what keys artwork, a seat or a role mapping is the shorthand.
 """
 from __future__ import annotations
 
+import pytest
+
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.standings.standings_service import opening_team_standings
 from leaguebot.core.services.drivers.team_service import (
@@ -70,6 +72,29 @@ async def test_a_recorded_team_is_named_by_its_full_name(tmp_path):
     names = await team_names_for_instances(db_path, ids.values())
 
     assert names[ids["IND"]] == "India Motorsport"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1149: a team's name cannot be read on a save's own connection",
+)
+async def test_a_recorded_team_is_named_on_a_save_s_own_connection(tmp_path):
+    """A save has renamed India Motorsport to Bharat Racing and is not yet made. Asked on that
+    save's connection, the teams' names give the new one, and Alpha Zenith Racing's as it stood;
+    asked on no connection, as a post does, they give the old one still."""
+    from leaguebot.core.services.drivers.team_service import team_names_for_instances_on
+
+    db_path, ids = await _league(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE team_instances SET full_name = 'Bharat Racing' WHERE id = ?", (ids["IND"],)
+        )
+        assert await team_names_for_instances_on(db, ids.values()) == {
+            ids["IND"]: "Bharat Racing", ids["ZEN"]: "Alpha Zenith Racing",
+        }
+        assert (await team_names_for_instances(db_path, [ids["IND"]])) == {
+            ids["IND"]: "India Motorsport",
+        }
+        await db.rollback()
 
 
 async def test_a_recorded_team_s_artwork_is_found_by_its_shorthand(tmp_path):
