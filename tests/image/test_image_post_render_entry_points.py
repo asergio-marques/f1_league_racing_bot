@@ -92,7 +92,6 @@ async def test_the_results_render_body_runs_and_labels_itself_with_its_template(
     tmp_path, monkeypatch
 ):
     """``render_png`` referred to ``template_key``, a local of ``try_post``, not of itself."""
-    from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.models.results_drawing import ResultsDrawing
     from leaguebot.image.services.aspects import image_results_post
 
@@ -112,7 +111,7 @@ async def test_the_results_render_body_runs_and_labels_itself_with_its_template(
     )
 
     decision = await image_results_post.render_png(
-        bot.image_config_service, bot.image_render_service, drawing, PostingOrigin.SCHEDULED
+        bot.image_config_service, bot.image_render_service, drawing
     )
 
     assert decision.posts_image
@@ -135,7 +134,6 @@ async def test_the_results_render_body_labels_qualifying_as_qualifying(
     tmp_path, monkeypatch
 ):
     """The label follows the drawing, so the two results templates cannot be confused."""
-    from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.models.results_drawing import ResultsDrawing
     from leaguebot.image.services.aspects import image_results_post
 
@@ -155,7 +153,7 @@ async def test_the_results_render_body_labels_qualifying_as_qualifying(
     )
 
     await image_results_post.render_png(
-        bot.image_config_service, bot.image_render_service, drawing, PostingOrigin.SCHEDULED
+        bot.image_config_service, bot.image_render_service, drawing
     )
 
     assert seen["image_type"] == "results_qualifying_template"

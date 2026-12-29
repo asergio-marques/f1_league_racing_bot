@@ -21,7 +21,6 @@ import logging
 from typing import TYPE_CHECKING
 
 from leaguebot.core.models.fault_source import FaultWords, source_of
-from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.models.results_drawing import RESULTS_ASPECT  # noqa: F401 — re-exported
 
 if TYPE_CHECKING:
@@ -38,7 +37,6 @@ async def render_png(
     config_service: ImageConfigService,
     renderer: ImageRenderService,
     drawing,
-    origin: PostingOrigin = PostingOrigin.SCHEDULED,
 ):
     """Render one session's results. Returns the render service's PostingDecision.
 
@@ -78,7 +76,6 @@ async def render_png(
         spec_builder_with_faults(
             build_fill_spec, drawing, directories, directory_faults
         ),
-        posting_origin=origin,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(
             drawing, subject=f"{drawing.session_name} results"

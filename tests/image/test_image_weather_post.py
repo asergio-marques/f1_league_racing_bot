@@ -308,14 +308,12 @@ def _render_bot(decision):
 @pytest.mark.asyncio
 async def test_a_forecast_that_cannot_be_drawn_falls_back_to_the_text():
     """Nobody is at the keyboard, and the league still needs its forecast [WTH-PST-021]."""
-    from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.services.aspects.image_weather_post import render_forecast
 
     bot = _render_bot(_decision(posts_image=False, problem_detail="template too small"))
     render = await render_forecast(
         bot.image_config_service, bot.image_render_service,
         MagicMock(template_key="weather_p2_template"),
-        origin=PostingOrigin.SCHEDULED,
     )
     assert render.draws is False
     assert render.problem == "template too small"

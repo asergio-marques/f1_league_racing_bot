@@ -2314,7 +2314,6 @@ async def test_missing_template_directory_reports_once_not_sixteen_times(
 # The commands refused instead [IMG-PST-008] do not draw through `render_for_posting`.
 # ══════════════════════════════════════════════════════════════════════════
 
-from leaguebot.image.models.image_module import PostingOrigin  # noqa: E402
 from leaguebot.image.services.render.image_render_service import (  # noqa: E402
     POST_IMAGE,
     POST_TEXT_FALLBACK,
@@ -2346,7 +2345,6 @@ def failing_render_service(db_path, config_service, module_service, monkeypatch)
 async def test_a_picture_that_cannot_be_drawn_falls_back_to_text(failing_render_service):
     decision = await failing_render_service.render_for_posting(
         "calendar_template", lambda root: None,
-        posting_origin=PostingOrigin.SCHEDULED,
     )
 
     assert decision.action == POST_TEXT_FALLBACK
@@ -2371,7 +2369,6 @@ async def test_an_internal_problem_tells_the_user_nothing_to_act_on(
 
     decision = await service.render_for_posting(
         "no_such_template", lambda root: None,
-        posting_origin=PostingOrigin.SCHEDULED,
     )
 
     assert decision.action == POST_TEXT_FALLBACK
@@ -2399,7 +2396,6 @@ async def test_a_clean_render_posts_the_image(
     decision = await service.render_for_posting(
         "calendar_template",
         lambda root: build_spec("calendar_template", root),
-        posting_origin=PostingOrigin.SCHEDULED,
         output_dir=tmp_path,
     )
 

@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from leaguebot.core.models.fault_source import FaultWords, source_of
-from leaguebot.image.models.image_module import PostingOrigin
 
 if TYPE_CHECKING:
     from leaguebot.image.services.config.image_config_service import ImageConfigService
@@ -85,8 +84,6 @@ async def render_sheet(
     config_service: ImageConfigService,
     renderer: ImageRenderService,
     drawing,
-    *,
-    origin: PostingOrigin = PostingOrigin.SCHEDULED,
 ) -> SheetRender:
     """Render *drawing* to a PNG, or report why the textual sheet should stand instead.
 
@@ -116,7 +113,6 @@ async def render_sheet(
     decision = await renderer.render_for_posting(
         ATTENDANCE_TEMPLATE_KEY,
         spec_builder_with_faults(build_fill_spec, drawing, directories, directory_faults),
-        posting_origin=origin,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing, ATTENDANCE_TEMPLATE_KEY),
     )

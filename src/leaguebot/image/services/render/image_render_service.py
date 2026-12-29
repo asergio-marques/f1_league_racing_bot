@@ -40,7 +40,6 @@ from leaguebot.image.models.image_module import (
     PROBLEM_UNKNOWN_IMAGE_TYPE,
     PROBLEM_UNRESOLVED_VALUE,
     DrawingRefused,
-    PostingOrigin,
     Problem,
     RenderNotice,
     RenderOutcome,
@@ -963,43 +962,26 @@ class ImageRenderService:
         """
         return NoticeBlock(notices_block(subject, grouped_notice_lines(notices)))
 
-    # ── Posting: the commanded / uncommanded split ─────────────────────────
+    # ── Posting ───────────────────────────────────────────────────────────
 
     async def render_for_posting(
         self,
         image_type: str,
         spec_builder,
         *,
-        posting_origin: PostingOrigin,
         output_dir: Path | None = None,
         filename_stem: str | None = None,
         division_name: str | None = None,
     ) -> PostingDecision:
-        """Render, and decide what the caller should do with a failure.
+        """Render, and decide what the caller posts: the picture, or its text where it could not be
+        drawn, whatever caused the posting [IMG-PST-007].
 
-        ``posting_origin`` is **required** and is never inferred. The tempting inference —
-        "is there an Interaction in scope?" — is wrong for a command that schedules later
-        work, and wrong for the retry queue re-posting something a command originated.
-        Making every call site state which it is means a new one cannot fall into the
-        wrong behaviour by omission.
-
-        The two behaviours are deliberately opposite on the same fault:
-
-        * **COMMANDED** — reject. Post nothing anywhere; hand the fault back so the caller
-          can tell the person who asked. They are the one person able to fix the template,
-          and silently posting text would deny them the chance and hide the defect until
-          it next fires unattended.
-        * **SCHEDULED** — fall back to the traditional text output. There is nobody to
-          tell, and the league still needs its information.
+        A command refused for its picture [IMG-PST-008] does not draw through here: it calls
+        `render` and words the problem itself.
 
         The render's notices ride on the decision and are written by nobody here: the job that
         posts the picture writes them as its own lines.
         """
-        if not isinstance(posting_origin, PostingOrigin):
-            raise TypeError(
-                "posting_origin must be a PostingOrigin; it is never inferred."
-            )
-
         outcome = await self.render(
             image_type,
             spec_builder,

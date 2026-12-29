@@ -213,7 +213,7 @@ async def test_the_aspect_being_off_leaves_the_text(tmp_path):
 
 
 async def test_an_invalid_template_falls_back_to_the_textual_table(tmp_path):
-    """An uncommanded posting whose render fails leaves the league its results."""
+    """A posting whose render fails leaves the league its results."""
     from leaguebot.results.services.publishing.results_post_service import produce_session_results
 
     db_path, session_result = await _seeded(tmp_path)

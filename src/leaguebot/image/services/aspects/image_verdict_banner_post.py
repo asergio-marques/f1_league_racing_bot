@@ -53,7 +53,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from leaguebot.core.models.fault_source import FaultWords, source_of
-from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.services.aspects.image_verdict_banner_service import VerdictBannerDrawing
 
 if TYPE_CHECKING:
@@ -117,8 +116,6 @@ async def render_banner(
     config_service: ImageConfigService,
     renderer: ImageRenderService,
     drawing: VerdictBannerDrawing,
-    *,
-    origin: PostingOrigin = PostingOrigin.SCHEDULED,
 ) -> BannerRender:
     """Render *drawing* to a PNG, or report why no banner is to be posted.
 
@@ -142,7 +139,6 @@ async def render_banner(
     decision = await renderer.render_for_posting(
         BANNER_TEMPLATE_KEY,
         spec_builder_with_faults(build_fill_spec, drawing, directories, directory_faults),
-        posting_origin=origin,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing, BANNER_TEMPLATE_KEY),
     )
