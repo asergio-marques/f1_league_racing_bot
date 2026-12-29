@@ -221,7 +221,8 @@ async def wait_follow_ons_on(
     nothing any more [RES-SUB-050, RES-SUB-051], and, for each round still waiting whose message
     does not name exactly the rounds it now waits for, the message again [RES-SUB-049].
 
-    A round whose review's opening, or whose channel's replacement, is in hand is left to it.
+    Only the review is withheld from a round whose review's opening, or whose channel's
+    replacement, is already in hand. A round still waiting is asked its message all the same.
     """
     in_hand = {
         payload.get("round_id")
