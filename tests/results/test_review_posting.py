@@ -1348,6 +1348,54 @@ async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_ro
     assert _headed(league) == {7}
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#1043: a round still awaiting its results is posted again as raced",
+)
+@pytest.mark.parametrize("reposted_by", [
+    pytest.param("results sync", id="the results sync"),
+    pytest.param("standings sync", id="the standings sync"),
+    pytest.param("earlier approval", id="an earlier round's approval, only the latest kept"),
+    pytest.param("final classification", id="the final classification"),
+])
+async def test_a_round_awaiting_its_results_is_not_reposted(tmp_path, reposted_by):
+    """Rounds 2, 3 and 4 of Pro are final and raced, and round 7 still awaits its results, a session
+    of it saved. `/results rounds sync` and `/results standings sync` plan the posts of rounds 2, 3
+    and 4 and none of round 7. With only the latest round's standings kept, round 3's approval posts
+    round 4's again as the latest raced round's, and the final classification is drawn against round
+    4 [RES-SUB-062]."""
+    from leaguebot.results.services.review import review_posting
+    from leaguebot.results.services.standings.season_standings_posts import final_round_on
+
+    league = await _league(tmp_path)
+    await _seed_rounds_either_side(league)
+    await _keep_only_the_latest(league, raced=(EARLIER_ROUND_ID, LATER_ROUND_ID, LAST_ROUND_ID))
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE rounds SET status = 'AWAITING_RESULTS' WHERE id = ?", (LAST_ROUND_ID,)
+        )
+        if reposted_by.endswith("sync"):
+            await db.execute("UPDATE results_module_config SET standings_kept = 'EVERY_ROUND'")
+        await db.commit()
+
+    if reposted_by == "earlier approval":
+        await _ask(league, later_rounds=True)
+        await run_queue(league.bot)
+        assert await stopped_job(league.db_path) is None
+        assert await _standings_rounds(league) == [LATER_ROUND_ID]
+        return
+    async with get_connection(league.db_path) as db:
+        if reposted_by == "final classification":
+            assert await final_round_on(db, DIVISION_ID) == LATER_ROUND_ID
+            return
+        planned = await review_posting.plan_division_posts(
+            db, DIVISION_ID, results_only=reposted_by == "results sync",
+            standings_only=reposted_by == "standings sync",
+        )
+    assert [step.payload["round_id"] for step in planned] == [
+        EARLIER_ROUND_ID, ROUND_ID, LATER_ROUND_ID
+    ]
+
+
 @pytest.mark.parametrize("standings_only", [False, pytest.param(True, id="standings-only")])
 async def test_with_only_the_latest_kept_a_division_rebuild_plans_only_the_latest_round_s_standings(
     tmp_path, standings_only
