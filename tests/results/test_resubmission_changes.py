@@ -38,6 +38,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.results.services.review import penalty_wizard
+from leaguebot.results.services.review.review_open_change import RESTART_NOTICE
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.result_submission_service import (
     ResubmissionCancelView,
@@ -999,7 +1000,8 @@ async def _let_go(league: ReviewLeague, holder: dict[str, Any], name: str) -> No
 
 def _told_of_the_end(league: ReviewLeague) -> list[str]:
     """What channel 702 was told of a resubmission's end, oldest first."""
-    return [text for text in _texts(league) if "**Resubmission " in text]
+    return [text for text in _texts(league)
+            if "**Resubmission " in text or text == RESTART_NOTICE]
 
 
 def _logged(league: ReviewLeague, words: str) -> list[str]:
@@ -1284,14 +1286,20 @@ async def test_a_resubmission_s_closing_jobs_cannot_be_discarded(
     await _assert_the_review_is_back(league, FAILED_LINE)
 
 
-async def _swap_behind_a_cancel(league: ReviewLeague) -> tuple[dict[str, Any], Any]:
-    """The league's lane is stopped when Alex, one session of round 3 left to enter again, presses
-    Cancel and then types that session: the Cancel waits, and the swap behind it. Gives what stops
-    the lane and the last paste."""
+async def _swap_behind_the_end(
+    league: ReviewLeague, end: str = "cancel",
+) -> tuple[dict[str, Any], Any]:
+    """The league's lane is stopped, one session of round 3 left to enter again, when Alex presses
+    Cancel, or, where *end* is "restart", the bot restarts and its start-up asks for the review
+    back; Alex then types that session. What ends the resubmission waits, and the swap behind it.
+    Gives what stops the lane and the last paste."""
     await _press_resubmit(league)
     await _type(league, "CANCELLED")
     holder = await _stop_the_league(league, "stop")
-    await _press_cancel(league)
+    if end == "cancel":
+        await _press_cancel(league)
+    else:
+        await _recover(league)
     last = await _type(league, RACE_PASTE)
     assert [swap["state"] for swap in await _changes(league, SWAP_KIND)] == ["QUEUED"]
     assert MARK in last.marks
@@ -1299,18 +1307,26 @@ async def _swap_behind_a_cancel(league: ReviewLeague) -> tuple[dict[str, Any], A
 
 
 @pytest.mark.xfail(strict=True, reason="#792: a swap no longer due leaves the last paste's mark")
-async def test_a_swap_whose_resubmission_has_ended_replaces_nothing(tmp_path, monkeypatch):
-    """The league's lane is stopped when Alex presses Cancel on round 3's resubmission and then
-    still types its last session. Once the lane is cleared, the Cancel runs first and ends the
-    resubmission. The replacement behind it replaces nothing and asks for no second review: the
-    earlier results stand, one prompt stands, the channel hears of the cancel alone, and nothing is
-    audited as resubmitted. The ⏳ on the last paste is taken off."""
+@pytest.mark.parametrize("end, line", [
+    pytest.param("cancel", CANCELLED_LINE, id="cancel"),
+    pytest.param("restart", RESTART_NOTICE, id="restart"),
+])
+async def test_a_swap_whose_resubmission_has_ended_replaces_nothing(
+    tmp_path, monkeypatch, end, line,
+):
+    """The league's lane is stopped when Alex presses Cancel on round 3's resubmission, or when the
+    bot restarts and its start-up asks for the review back, and Alex then still types the
+    resubmission's last session. Once the lane is cleared, the Cancel, or the start-up's request,
+    runs first and ends the resubmission. The replacement behind it replaces nothing and asks for
+    no second review: the earlier results stand, one prompt stands, the channel hears of the
+    cancel, or of the restart, alone, and nothing is audited as resubmitted. The ⏳ on the last
+    paste is taken off."""
     league = await _reviewing(tmp_path, monkeypatch)
-    holder, last = await _swap_behind_a_cancel(league)
+    holder, last = await _swap_behind_the_end(league, end)
 
     await _let_go(league, holder, "stop")
 
-    await _assert_the_review_is_back(league, CANCELLED_LINE)
+    await _assert_the_review_is_back(league, line)
     assert _logged(league, "failed before the earlier results") == []
     assert await audited(league.db_path, "ROUND_RESUBMITTED") == []
     assert MARK not in last.marks
@@ -1328,7 +1344,7 @@ async def test_a_mark_discord_will_not_take_off_does_not_stop_the_league_s_lane(
     The round's lane stops as any conversation's does today where a mark will not come off, which
     falls short of [COR-QUE-040]: by that rule the mark on a typed message stops no lane."""
     league = await _reviewing(tmp_path, monkeypatch)
-    holder, last = await _swap_behind_a_cancel(league)
+    holder, last = await _swap_behind_the_end(league)
     last.fails_marks = http_error(discord.Forbidden, status=403, text="Missing Permissions")
 
     await _let_go(league, holder, "stop")
