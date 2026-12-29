@@ -94,7 +94,6 @@ async def seated_teams(
                     discord_username=record.signup_username if record else None,
                     test_display_name=occupant.test_display_name if occupant else None,
                     flag=flags[int(occupant.discord_user_id)] if occupant else NO_FLAG,
-                    nationality=record.nationality if record else None,
                 )
             )
         teams.append(

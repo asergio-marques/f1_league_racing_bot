@@ -16,6 +16,7 @@ import pytest
 from leaguebot.__main__ import LeaguePreviewSources
 from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.image.models.driver_flag import NO_FLAG, DriverFlag
 from leaguebot.image.services.config.image_config_service import ImageConfigService
 from leaguebot.image.services.preview.image_preview_service import (
     REASON_MYSTERY_ROUND,
@@ -73,22 +74,6 @@ async def db_path(tmp_path):
 
 
 
-def _drawing(db_path):
-    """Image's drawing over the league's own configuration, the image module on, as the
-    command hands it to the preview to ask whether a nationality is accepted."""
-    from unittest.mock import AsyncMock, MagicMock
-
-    from leaguebot.image.services.render.image_drawing import ImageDrawing
-    from tests.support.switches import answer_switch
-
-    modules = MagicMock()
-    answer_switch(modules, "images", True)
-    return ImageDrawing(
-        modules, ImageConfigService(db_path), MagicMock(),
-        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
-    )
-
-
 @pytest.fixture
 async def bot(db_path):
     """A stand-in carrying only what the preview service reaches for.
@@ -104,7 +89,6 @@ async def bot(db_path):
         season_service=SeasonService(db_path),
         image_config_service=config_service,
         preview_sources=LeaguePreviewSources(AttendancePreviewSources(db_path)),
-        drawing=_drawing(db_path),
     )
 
 
@@ -237,9 +221,9 @@ class TestShapes:
             key=1, display_name="Ada", team_name="Redline", seat_number=1
         )
         assert driver.fabricated is False
-        assert driver.nationality is None
+        assert driver.flag == NO_FLAG
 
-    def test_a_context_starts_with_empty_collections_and_collects_nationality(self):
+    def test_a_context_starts_with_empty_collections(self):
         context = PreviewContext(
             season_number=1,
             division_id=1,
@@ -250,7 +234,6 @@ class TestShapes:
         assert context.drivers == []
         assert context.directory_faults == []
         assert context.round is None
-        assert context.nationality_collected is True
         assert context.fabricated_drivers is False
 
     def test_two_contexts_do_not_share_their_collections(self):
@@ -353,7 +336,7 @@ class TestTeamsAndDrivers:
         assert [team.name for team in context.teams] == ["Redline"]
         assert [driver.team_name for driver in context.drivers] == ["Redline", "Redline"]
 
-    async def test_a_fabricated_driver_carries_a_nationality_where_the_league_collects(
+    async def test_a_fabricated_driver_flies_a_flag_where_nationalities_are_accepted(
         self, bot, db_path
     ):
         season_id = await _seed_season(db_path)
@@ -362,10 +345,9 @@ class TestTeamsAndDrivers:
 
         context = await resolve_context(bot, "Empty")
 
-        assert context.nationality_collected is True
-        assert all(d.nationality for d in context.drivers)
+        assert context.drivers and all(d.flag.country for d in context.drivers)
 
-    async def test_no_nationality_is_given_where_the_league_does_not_collect_one(
+    async def test_no_flag_is_given_where_nationalities_are_not_accepted(
         self, bot, db_path
     ):
         """A league that switched the image module's nationality switch off configured a graphic
@@ -379,18 +361,17 @@ class TestTeamsAndDrivers:
 
         context = await resolve_context(bot, "Empty")
 
-        assert context.nationality_collected is False
-        assert all(d.nationality is None for d in context.drivers)
+        assert all(d.flag == NO_FLAG for d in context.drivers)
 
     async def test_a_seated_drivers_own_nationality_is_kept(self, bot, db_path, league):
         """Division 1's four seated drivers each hold British: the preview draws each of them
-        British."""
+        under the United Kingdom's flag."""
         async with get_connection(db_path) as db:
             await db.execute("UPDATE driver_profiles SET nationality = 'British'")
             await db.commit()
 
         context = await resolve_context(bot, "Division 1")
-        assert all(d.nationality == "British" for d in context.drivers)
+        assert all(d.flag == DriverFlag(country="United Kingdom") for d in context.drivers)
 
 
 # ── The refusals, in their fixed order ────────────────────────────────────

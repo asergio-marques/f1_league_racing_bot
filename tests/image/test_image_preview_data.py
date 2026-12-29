@@ -576,7 +576,6 @@ class TestStandingsSubstitution:
                         team_key=team_name,
                         seat_number=seat_number,
                         flag=FLAG_MISSING,
-                        nationality=None,
                     )
                 )
                 key += 1
