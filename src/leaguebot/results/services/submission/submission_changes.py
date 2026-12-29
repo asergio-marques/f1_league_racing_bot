@@ -67,6 +67,8 @@ round's calendar again, struck through, where one was posted; and asks
 channel and deletes it, closing the round's row with the deletion: the conversation ending itself,
 so a refusal stops the round's lane alone and the channel keeps its row for the retry. One line in
 the log channel records the ending, with whatever a league admin discarded beneath it.
+The ending round no longer holds the later ones, so `end_round`'s save also asks what the
+division's waiting rounds are now owed (`review_wait.wait_follow_ons_on`).
 """
 from __future__ import annotations
 
@@ -118,7 +120,7 @@ from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.results.services.publishing.standings_redraw import REDRAW_STANDINGS
-from leaguebot.results.services.review import review_posting
+from leaguebot.results.services.review import review_posting, review_wait
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
@@ -835,7 +837,8 @@ def submission_all_cancelled_change(
     the deletion of the withdrawn standings' posts and of the old tables (one job for each channel
     and each kind of message), the later rounds'
     standings posted again, the notices, and the round's calendar again, struck through, where one
-    stands; its follow-on is the season's wind-down. Where the save finds a session not cancelled after all, or the round past
+    stands; its follow-ons are the season's wind-down and what the division's waiting rounds are now
+    owed. Where the save finds a session not cancelled after all, or the round past
     the point it can end from, it writes and plans nothing. ``ask_close`` asks the closing of the
     channel of the round's lane in its own save either way. A discarded line leaves the others and
     the closing to go on.
@@ -929,7 +932,11 @@ def submission_all_cancelled_change(
                 *by_notices,
                 PlannedStep(POST_CALENDAR, {**target, "round_ids": [round_id], "only_if_posted": True}),
             ),
-            follow_ons=(FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),),
+            follow_ons=(
+                FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),
+                # The round has ended, so a later one waiting for it may open its review (#1043).
+                *await review_wait.wait_follow_ons_on(db, int(target["division_id"])),
+            ),
         )
 
     async def describe_end_round(_ctx: StepContext) -> str:

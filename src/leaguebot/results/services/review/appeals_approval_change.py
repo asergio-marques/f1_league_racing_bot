@@ -17,8 +17,10 @@ of jobs the queue saves and resumes:
    refreshed, and the round's submission row closed with the amendment record's `closed_at`. The
    round is final and its row closed in the same save as the corrections, so a stop after it
    leaves no review to restore. Where the division is now done it asks for the season's wind-down
-   as a change of its own. A failure rolls the lot back: nothing is changed and the review is
-   still open. It plans every job after it.
+   as a change of its own, and it asks what the division's waiting rounds are now owed
+   (`review_wait.wait_follow_ons_on`): the next one's review opens after this approval's posts.
+   A failure rolls the lot back: nothing is changed and the review is still open. It plans every
+   job after it.
 3. **`post_batch_notice`**, the posting jobs under "Final Results" for this round and the standings
    of every later round, and **`delete_batch_notice`** (`review_posting`).
 4. **The verdicts** (`review_verdicts`): the heading, then one `announce_verdict` for each
@@ -83,7 +85,7 @@ from leaguebot.core.services.drivers.driver_service import current_account_map_f
 from leaguebot.core.services.seasons import season_lifecycle_service, season_service
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
-from leaguebot.results.services.review import review_posting, review_verdicts
+from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.review_state import (
@@ -240,13 +242,16 @@ def appeals_approval_change(
         then.append(PlannedStep(DELETE_CHANNEL, {
             "channel_id": channel_id, "round_id": round_id, "what": "submission channel",
         }))
-        follow_ons = (
+        follow_ons: tuple[FollowOn, ...] = (
             (FollowOn(
                 season_lifecycle_service.WIND_DOWN, {},
                 f"Winding the season down after {ctx.what}",
             ),)
             if division_done else ()
         )
+        # The round is final, so a later one waiting for it may open its review, after this
+        # change's own posts (#1043).
+        follow_ons += await review_wait.wait_follow_ons_on(db, division_id)
         return StepResult(
             result={
                 "round_number": round_number, "division_name": division_name,

@@ -305,7 +305,6 @@ async def test_a_message_typed_while_the_round_waits_is_left_alone(tmp_path, mon
 # ---------------------------------------------------------------------------
 
 
-@NOT_WAITING
 async def test_approving_the_appeals_of_the_round_waited_for_opens_the_waiting_one(
     tmp_path, monkeypatch,
 ):
@@ -384,7 +383,6 @@ async def test_the_waiting_round_opens_when_the_one_waited_for_ends_otherwise(
     _provisional_posted(league, 2 if ending is _moved_after_round_3 else 3)
 
 
-@NOT_WAITING
 async def test_several_waiting_rounds_go_in_order(tmp_path, monkeypatch):
     """Round 2 is in its appeals review, and rounds 3 and 4 both have their last session in and
     wait. Round 2 is made final: round 3's review opens alone, nothing of round 4 being posted,
@@ -440,7 +438,6 @@ async def test_the_message_names_the_round_still_waited_for(tmp_path, monkeypatc
     assert _tables(league, 4) == []
 
 
-@NOT_WAITING
 async def test_the_message_still_being_posted_as_the_wait_ends_is_taken_down(
     tmp_path, monkeypatch,
 ):
@@ -470,7 +467,6 @@ async def test_the_message_still_being_posted_as_the_wait_ends_is_taken_down(
     await _opened(league)
 
 
-@NOT_WAITING
 async def test_a_round_put_back_to_waiting_before_its_opening_runs_goes_on_waiting(
     tmp_path, monkeypatch,
 ):
