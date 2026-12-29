@@ -195,14 +195,7 @@ async def test_the_sync_command_leaves_the_driver_the_flag_calls_for(tmp_path, t
     "claimed, recorded",
     [
         pytest.param(True, "the log channel", id="a server claimed"),
-        pytest.param(
-            False,
-            "the bot host's log",
-            id="no server claimed",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#552: the warning names a log channel that does not exist"
-            ),
-        ),
+        pytest.param(False, "the bot host's log", id="no server claimed"),
     ],
 )
 async def test_a_sync_discord_refuses_gets_the_warning_and_no_reload_notice(

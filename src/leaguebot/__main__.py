@@ -21,7 +21,7 @@ from leaguebot.core.services.test_mode.driver_commands import RELOAD
 from leaguebot.framework.services.jobs.start_up import start_up
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook, StartingHook
 from leaguebot.framework.models.change import GuildUnavailable
-from leaguebot.framework.utils.interaction_errors import start_up_failure_line
+from leaguebot.framework.utils.interaction_errors import start_up_failure_line, where_recorded
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.leftover_press import hand_the_queue, install_leftover_press
 from leaguebot.framework.utils.league_server import (
@@ -1518,8 +1518,9 @@ async def build(settings: Settings) -> LeagueBot:
         except (discord.HTTPException, GuildUnavailable) as exc:
             log.error("Failed to sync slash commands: %s", exc)
             await bot.output_router.post_log(start_up_failure_line("slash command sync", exc))
+            recorded = await where_recorded(bot.output_router)
             await ctx.send(
-                "⚠️ The commands could not be synced; the failure is in the log channel.",
+                f"⚠️ The commands could not be synced; the failure is in {recorded}.",
                 delete_after=15,
             )
             return
