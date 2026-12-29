@@ -716,7 +716,8 @@ async def test_a_stopped_sheet_s_render_notices_reach_the_log_once_when_it_is_re
     Alex runs `/attendance sync` for Pro from round 1, and Pro's attendance channel refuses the
     sheet, or the connection drops as it is sent, or it is sent and cannot be recorded: the queue
     stops at the sheet, its notice naming the kind of fault and saying that a further try posts
-    the text only where the picture did not go out. The fault is lifted and a Retry posts the
+    the text only where the picture did not go out. The sync's own reply says no more than that
+    it is stopped at the job and will be tried again. The fault is lifted and a Retry posts the
     sheet as text, the only one standing. The queue runs to the end, and the log channel carries the notice once, in a line opening
     with Alex and the command, then a heading naming Pro and round 1, and the notice grouped
     beneath; the sheet's job keeps the sheet's name and grouped notices across the stop, never
@@ -750,7 +751,10 @@ async def test_a_stopped_sheet_s_render_notices_reach_the_log_once_when_it_is_re
 
     interaction = await _sync_pro(league)
     await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is not None
+    job = await stopped_job(league.db_path)
+    assert job is not None
+    assert updated_reply(interaction) == (
+        f"❌ `/attendance sync` is stopped at job #{job['id']} and will be tried again.")
     assert f" failed {failed}. The bot tries again" in _stop_notice(league)
     await _stop_the_sheet(league, stopped, False)
     await retry_job(league.bot)
