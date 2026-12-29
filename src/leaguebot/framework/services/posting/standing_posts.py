@@ -19,10 +19,12 @@ its own id.
 
 A try after a `record` that failed removes the copy it sent first: each post job begins with
 `remove_kept`, which deletes the ids in the job's kept result and raises `StepFailedOnDiscord`,
-keeping what is left, where Discord refuses.
+keeping what is left, where Discord refuses. A post that is not a standing one hands it the delete
+of its own kind.
 
 The delete itself is the standing-post handler's (`standing_post_handler.delete_standing`, and
-`delete_standings` for several), which `_delete_replaced` and `remove_kept` both go through; this module keeps the jobs.
+`delete_standings` for several), which `_delete_replaced` goes through, and `remove_kept` where
+its caller hands it no other; this module keeps the jobs.
 
 There are three delete sites, and this is the generic one. `review_posting`'s `delete_message` is
 what a review uses for its tables, its sheet and its lineup, and weather's `delete_forecast` has a
@@ -31,7 +33,7 @@ what a review uses for its tables, its sheet and its lineup, and weather's `dele
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, overload
 
 import discord
@@ -179,13 +181,17 @@ def delete_replaced_step(name: str = DELETE_REPLACED) -> Step:
     )
 
 
-async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
+async def remove_kept(
+    bot: LeagueBot, kept: dict[str, Any] | None, *,
+    delete: Callable[[Any], Awaitable[None]] = delete_standing,
+) -> None:
     """Delete the messages a post job's last try sent and could not record, before it posts again.
 
     *kept* is the job's kept result: `new`, one id or a list, in `channel_id`. A message already
     gone, or its channel, is as good as removed. One Discord refuses to delete fails the job
     again, keeping what is left in `new`. The channel is looked up in the league's server, or
-    among those the bot knows where the server is not cached.
+    among those the bot knows where the server is not cached. *delete* deletes one message: a
+    notice's post hands its own, so that the notice comes down as one [ARC-PST-001].
 
     *kept*'s `new` is emptied as the messages come down, and the queue saves it where the try then
     fails, so that no Discard names a message already gone.
@@ -212,7 +218,7 @@ async def remove_kept(bot: LeagueBot, kept: dict[str, Any] | None) -> None:
     failure: discord.HTTPException | None = None
     for message_id in ids:
         try:
-            await delete_standing(channel.get_partial_message(message_id))
+            await delete(channel.get_partial_message(message_id))
         except discord.NotFound:
             pass
         except discord.HTTPException as exc:
