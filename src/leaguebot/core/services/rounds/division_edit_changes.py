@@ -35,11 +35,11 @@ role the division already holds is not refused for its holding it.
 cancelled division and a division whose role is still on the server are refused. That is judged at
 the ask and again as the change starts, so a second replacement queued behind the first is refused.
 Where the league's server is not in the cache nobody can tell whether the role is gone: the ask
-refuses, and the check as the change starts lets it through [ARC-ERR-021], the ask having found the
-role gone, as `/bot base-role` and `/bot driver-role` let theirs through. The save then plans one
-job a driver with a confirmed seat in the division, giving the new role (`role_move_step`, which
-ends on a role Discord refuses rather than stopping the lane), and last a job writing the line, so
-that it carries how many were given it and who was not [COR-DIV-031].
+refuses, and the check as the change starts lets it through, the ask having found the role gone, as
+`/bot base-role` and `/bot driver-role` let theirs through. The save then plans one job a driver
+with a confirmed seat in the division, giving the new role (`role_move_step`, which ends on a role
+Discord refuses rather than stopping the lane), and last a job writing the line, so that it carries
+how many were given it and who was not [COR-DIV-031].
 """
 
 from __future__ import annotations
