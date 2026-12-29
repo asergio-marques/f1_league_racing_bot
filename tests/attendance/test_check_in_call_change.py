@@ -596,6 +596,44 @@ async def test_a_called_off_round_s_notice_past_its_deadline_is_not_posted(tmp_p
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.parametrize("tried_by, minutes, posted", [
+    pytest.param("a manager pressing Retry", 70, False, id="a Retry past the deadline"),
+    pytest.param("the bot's own next try", 70, False, id="the bot's next try past the deadline"),
+    pytest.param("a manager pressing Retry", 30, True, id="a Retry before the deadline"),
+])
+async def test_a_called_off_round_s_stopped_notice_is_tried_again_only_until_its_deadline(
+    tmp_path, tried_by, minutes, posted,
+):
+    """Pro's round 4 is three hours off, its check-in deadline an hour away, and was called off
+    before its call was posted. Its kept call timer fires, Discord refuses the notice and the
+    queue stops. *minutes* on, Discord would take it and the job is tried again: before the
+    deadline the notice is posted; past it nothing is, and the log channel names no notice as not
+    posted. Either way the round's check-in is closed and the queue runs on [ATT-CAN-012]."""
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=3))
+    await _called_off(league)
+    league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                     text="Missing Access")
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "notify_checkin"
+    assert await _checkin_cleared(league) == 0
+
+    league.clock.advance(minutes=minutes)
+    league.channel(CHECK_IN).send_fails = None
+    if tried_by == "a manager pressing Retry":
+        await retry_job(league.bot)
+    else:
+        await run_queue(league.bot)
+
+    assert league.texts(CHECK_IN) == ([ROUND_4_NOTICE] if posted else [])
+    assert await _checkin_cleared(league) == 1
+    assert "cancellation notice | NOT POSTED" not in league.log()
+    assert await stopped_job(league.db_path) is None
+    assert [change["state"] for change in await _call_changes(league)] == ["DONE"]
+
+
 async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_is_left_to_advance(
     tmp_path,
 ):
