@@ -1,6 +1,6 @@
 """A channel does one job.
 
-The bot posts to eleven configurable places — eight per division, two for the bot itself
+The bot posts to twelve configurable places — eight per division, three for the bot itself
 and one for signups — and a command that sets one now refuses a channel already serving
 another (decided 2026-09-06). The rule is **server-wide**: two divisions may not share a
 results channel any more than a calendar may double as a log.
@@ -149,7 +149,7 @@ async def _refusal(db_path, channel, setting, **kwargs):
 
 @pytest.mark.parametrize("setting", sorted(SETTING_LABELS))
 async def test_a_channel_in_use_is_found_whatever_uses_it(db_path, setting):
-    """All eleven, so a setting added later without a source here shows up as a gap."""
+    """All twelve, so a setting added later without a source here shows up as a gap."""
     season_id = await _season(db_path)
     division_id = await _division(db_path, season_id, "Pro")
 

@@ -59,15 +59,14 @@ class PreviewServices:
 #: reason; a league manager reads the message. Both come from one raise, so the two cannot
 #: drift apart across twelve commands.
 
+#: The server holds no season to draw, or it holds one and a required parameter was omitted.
+REASON_MISSING_INPUT = "missing_input"
 REASON_NO_DIVISION = "no_division"
 REASON_NO_ROUNDS = "no_rounds"
 REASON_NO_ROUND = "no_round"
 REASON_NO_TEAMS = "no_teams"
 REASON_MYSTERY_ROUND = "mystery_round"
 REASON_NOT_MYSTERY_ROUND = "not_mystery_round"
-
-#: The server holds no season to draw, or it holds one and a required parameter was omitted.
-REASON_MISSING_INPUT = "missing_input"
 
 
 class PreviewRefused(Exception):

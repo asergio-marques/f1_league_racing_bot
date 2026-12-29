@@ -600,7 +600,7 @@ class PreviewKind(TypedDict):
 #: from one table rather than restated in twelve commands.
 #:
 #: ``draws_roster`` is the load-bearing column and is settled by reading each builder, not
-#: by reading a specification. Two entries mislead anyone who assumes otherwise:
+#: by reading a specification. Three entries mislead anyone who assumes otherwise:
 #:
 #:   * ``rsvp`` draws division, round, format, track, schedule and deadline, and touches
 #:     neither ``context.teams`` nor ``context.drivers`` — so it draws for a division that
