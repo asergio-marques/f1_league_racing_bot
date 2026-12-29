@@ -1,7 +1,7 @@
 """Whether a driver has left the league's server (#1110).
 
-`has_left_server` is the one judge of it for core's `/driver` refusals and replies and the
-placements reviews.
+`has_left_server` is the one judge of whether a driver has left, for core's `/driver` refusals and
+replies and the placements reviews.
 """
 from __future__ import annotations
 
