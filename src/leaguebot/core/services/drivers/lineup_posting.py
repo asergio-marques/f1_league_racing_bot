@@ -45,6 +45,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
     DrawnKept,
+    DrawnNotices,
     drawn_kept,
 )
 from leaguebot.core.models.fault_source import FaultSource
@@ -418,9 +419,12 @@ def carry_lineup_lines(
     posts to hand back, never lost with a post Discord refused."""
     drawn = getattr(stop, LINEUP_DRAWN_ATTRIBUTE, None)
     notices = tuple(drawn.get(RESULT_NOTICES) or ()) if drawn else ()
+    pictures = kept.pictures
+    if drawn and notices:
+        pictures += (DrawnNotices(_drawn_as(drawn["division_name"]), notices),)
     return stop.carrying(
         kept.lines + (fallen_back_to_text_line(ctx, drawn) if drawn else ()),
-        notices=kept.notices + notices,
+        pictures=pictures,
         linked=_notices_index(kept, notices),
     )
 
@@ -430,7 +434,7 @@ def _notices_index(kept: DrawnKept, notices: tuple[str, ...]) -> int | None:
     earlier try kept where it kept notices (a picture is drawn on the first try alone), else this
     try's own, which comes first of its lines after those kept from before, and None where the
     picture had no notices."""
-    if kept.notices:
+    if kept.pictures:
         return kept.linked
     return len(kept.lines) if notices else None
 
@@ -445,7 +449,8 @@ def lineup_step_result(
     lines = kept.lines + fallen_back_to_text_line(ctx, result)
     drawn = tuple(result.get(RESULT_NOTICES) or ())
     if result:
-        result = {**result, RESULT_NOTICES: [*kept.notices, *drawn]}
+        earlier = [text for picture in kept.pictures for text in picture.notices]
+        result = {**result, RESULT_NOTICES: [*earlier, *drawn]}
     return StepResult(result=result, lines=lines, linked=_notices_index(kept, drawn), then=then)
 
 
@@ -509,9 +514,7 @@ def lineup_step(
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
         except StepFailedOnDiscord as stop:
-            raise stop.carrying(
-                kept.lines, notices=kept.notices, linked=kept.linked
-            ) from stop.__cause__
+            raise kept.carried_by(stop) from stop.__cause__
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise GuildUnavailable("the league's server is not in the cache")

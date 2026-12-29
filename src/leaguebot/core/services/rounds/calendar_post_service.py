@@ -41,6 +41,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
     DrawnKept,
+    DrawnNotices,
     drawn_kept,
 )
 from leaguebot.core.models.fault_source import FaultSource
@@ -458,7 +459,7 @@ def _notices_index(
     the one an earlier try kept where it kept notices (a picture is drawn on the first try alone),
     else this try's own, which comes first of its lines after those kept from before, and None
     where the picture had no notices."""
-    if kept.notices:
+    if kept.pictures:
         return kept.linked
     return len(earlier) if notices else None
 
@@ -531,9 +532,7 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
         except StepFailedOnDiscord as stop:
-            raise stop.carrying(
-                earlier, notices=kept.notices, linked=kept.linked
-            ) from stop.__cause__
+            raise kept.carried_by(stop) from stop.__cause__
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise GuildUnavailable("the league's server is not in the cache")
@@ -569,6 +568,9 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
         except StepFailedOnDiscord as stop:
             refused = getattr(stop, POSTING_ATTRIBUTE, None)
             drawn = () if refused is None else tuple(refused.notices)
+            pictures = kept.pictures
+            if drawn:
+                pictures += (DrawnNotices(_drawn_as(division.name, season_number), drawn),)
             raise stop.carrying(
                 earlier + (
                     () if refused is None
@@ -576,7 +578,7 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                         ctx, division.name, season_number, refused, text_stands=True
                     )
                 ),
-                notices=kept.notices + drawn,
+                pictures=pictures,
                 linked=_notices_index(kept, earlier, drawn),
             ) from stop.__cause__
         lines = earlier + _posting_lines(
@@ -587,7 +589,10 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                 "division": division.name,
                 "problem": posting.problem,
                 "fault_source": posting.fault_source.value,
-                RESULT_NOTICES: [*kept.notices, *posting.notices],
+                RESULT_NOTICES: [
+                    *(text for picture in kept.pictures for text in picture.notices),
+                    *posting.notices,
+                ],
                 RESULT_DRAWN: _drawn_as(division.name, season_number),
                 "rejected": posting.problem is not None and not posting.message_ids,
                 "posted_as_image": posting.posted_as_image,

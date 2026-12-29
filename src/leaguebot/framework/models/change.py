@@ -187,17 +187,15 @@ class DrawnNotices:
 #: was drawn with, the notices the picture came back with, and the index among those lines of the
 #: one that holds the notices, so that the try after it hands them back with its own.
 DRAWN_LINES = "drawn_lines"
-DRAWN_NOTICES = "drawn_notices"
 DRAWN_LINKED = "drawn_linked"
-#: Beside `DRAWN_NOTICES`, which holds one picture's notices unlabelled: the notices of each of
-#: several pictures a job drew, each under the label its log line names it by, in the form
-#: `RESULT_PICTURES` takes, so that a stop does not lose which picture a notice belongs to.
+#: The notices of each picture a job drew, each under the label its log line names it by, in the
+#: form `RESULT_PICTURES` takes, so that a stop does not lose which picture a notice belongs to.
 DRAWN_PICTURES = "drawn_pictures"
 #: The pictures a job never posted (`PictureMissed`), one entry apiece.
 DRAWN_MISSED = "drawn_missed"
 #: Every key a post job's stop keeps what its pictures said under, which a job reading its kept
 #: result for what else was left (a table posted in part) must not take for that.
-DRAWN_KEYS = (DRAWN_LINES, DRAWN_NOTICES, DRAWN_LINKED, DRAWN_PICTURES, DRAWN_MISSED)
+DRAWN_KEYS = (DRAWN_LINES, DRAWN_LINKED, DRAWN_PICTURES, DRAWN_MISSED)
 
 
 class TextOutcome(str, Enum):
@@ -238,13 +236,11 @@ class PictureMissed:
 class DrawnKept:
     """What a job's pictures said, which the queue keeps on the job where its post stops it
     (`StepFailedOnDiscord.carrying`, or `StepResult.drawn` where the save fails): the *lines* a
-    picture was drawn with, its *notices* and the index in *lines* of the one holding them, None
-    where the picture had none. A job that drew several pictures keeps each one's label and
-    notices as *pictures* instead (`DrawnNotices`, with no link: the reply finds it). *missed* are
-    the pictures never posted."""
+    picture was drawn with, each picture's label and notices as *pictures* (`DrawnNotices`, with
+    no link: the reply finds it) and the index in *lines* of the one holding them, None where no
+    picture had a notice. *missed* are the pictures never posted."""
 
     lines: tuple[str, ...] = ()
-    notices: tuple[str, ...] = ()
     linked: int | None = None
     pictures: tuple[DrawnNotices, ...] = ()
     missed: tuple[PictureMissed, ...] = ()
@@ -255,14 +251,12 @@ class DrawnKept:
         kept: dict[str, Any] = {}
         if self.lines:
             kept[DRAWN_LINES] = list(self.lines)
-            if self.notices:
-                kept[DRAWN_NOTICES] = list(self.notices)
             if self.pictures:
                 kept[DRAWN_PICTURES] = [
                     {RESULT_DRAWN: each.label, RESULT_NOTICES: list(each.notices)}
                     for each in self.pictures
                 ]
-            if (self.notices or self.pictures) and self.linked is not None:
+            if self.pictures and self.linked is not None:
                 kept[DRAWN_LINKED] = self.linked
         if self.missed:
             kept[DRAWN_MISSED] = [
@@ -275,8 +269,7 @@ class DrawnKept:
         """*stop*, keeping all of this on the stop it saves, as the next stop of a job that has
         kept it must (`StepFailedOnDiscord.carrying`)."""
         return stop.carrying(
-            self.lines, notices=self.notices, pictures=self.pictures, linked=self.linked,
-            missed=self.missed,
+            self.lines, pictures=self.pictures, linked=self.linked, missed=self.missed,
         )
 
 
@@ -295,7 +288,6 @@ def drawn_kept(kept: dict[str, Any] | None) -> DrawnKept:
     linked = found.get(DRAWN_LINKED)
     return DrawnKept(
         tuple(found.get(DRAWN_LINES) or ()),
-        tuple(found.get(DRAWN_NOTICES) or ()),
         None if linked is None else int(linked),
         tuple(
             DrawnNotices(
@@ -362,19 +354,17 @@ class StepFailedOnDiscord(Exception):
         self,
         lines: tuple[str, ...],
         *,
-        notices: tuple[str, ...] = (),
         pictures: tuple[DrawnNotices, ...] = (),
         linked: int | None = None,
         missed: tuple[PictureMissed, ...] = (),
     ) -> "StepFailedOnDiscord":
         """Keep *lines*, the lines a picture drawn for the post came back with, in the result the
         stop saves (`DRAWN_LINES`), beside anything it already keeps; *self* is handed back so that
-        a step can raise it. Where the picture had *notices*, they are kept with the index
-        *linked* of the line that holds them (`DRAWN_NOTICES`, `DRAWN_LINKED`), for the reply of
-        the try that posts; a job that drew several pictures keeps instead each one's label and
-        notices as *pictures* (`DRAWN_PICTURES`). *missed* are the pictures never posted
-        (`DRAWN_MISSED`). A job whose pictures said nothing keeps nothing more."""
-        kept = DrawnKept(lines, notices, linked, pictures, missed).saved()
+        a step can raise it. Where a picture had notices, each picture's label and notices are
+        kept as *pictures* (`DRAWN_PICTURES`) with the index *linked* of the line that holds them
+        (`DRAWN_LINKED`), for the reply of the try that posts. *missed* are the pictures never
+        posted (`DRAWN_MISSED`). A job whose pictures said nothing keeps nothing more."""
+        kept = DrawnKept(lines, linked, pictures, missed).saved()
         if kept:
             self.result = {**(self.result or {}), **kept}
         return self
