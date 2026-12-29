@@ -660,6 +660,69 @@ async def test_a_failed_redraw_that_is_not_saved_stops_saying_why_with_no_word_o
     assert call.attachments == picture
 
 
+@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
+async def test_a_stopped_redraw_is_drawn_again_by_a_retry_which_tells_the_new_picture_s_notice(
+    tmp_path, monkeypatch, stopped,
+):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture is drawn again with one notice, and Discord refuses the edit, or the
+    connection drops at it, or the call is edited and the bot cannot record that: the queue stops
+    at the swap, its stop notice saying nothing of a picture that did go out. The fault is lifted
+    and Retry pressed. The picture is drawn a second time, with another notice, and the call is
+    edited with it. The queue goes on, nothing is sent or deleted in Pro's check-in channel, and
+    the log channel holds the second picture's notice once, in a block naming the call, and the
+    first picture's not at all."""
+    from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
+
+    details = ("no `flag` image for “Silverstone”", "no `flag` image for “Monza”")
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    _drawn_by_the_image_module(league, tmp_path, drawing, "notice")
+    league.bot.image_render_service.render = AsyncMock(side_effect=[
+        RenderOutcome(png_paths=[tmp_path / "checkin.png"], notices=[RenderNotice(
+            image_type="rsvp_template", notice_kind="ASSET_FALLBACK_USED",
+            detail=detail, field_id="flag",
+        )])
+        for detail in details
+    ])
+
+    async def _stop(stopping: bool) -> None:
+        if stopped == "not recorded":
+            await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                                 "swap_check_in_picture", stopping)
+            return
+        fault = (aiohttp.ServerDisconnectedError() if stopped == "dropped" else
+                 http_error(discord.Forbidden, status=403, text="Missing Permissions"))
+        call.edit.side_effect = fault if stopping else None
+
+    await _stop(True)
+    await _restyle(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path, "league")
+    assert job is not None and job["name"] == "swap_check_in_picture", job
+    if stopped == "not recorded":
+        [notice] = [line for line in league.bot.log_channel.sent
+                    if "The queue is stopped at job #" in line]
+        assert (" failed (the bot could not read or write its database). The bot tries again"
+                ) in notice, notice
+    await _stop(False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert drawing.await_count == 2
+    assert call.edit.await_count == 2
+    [picture] = call.edit.await_args.kwargs["attachments"]
+    assert isinstance(picture, discord.File)
+    assert [event for event in league.events
+            if event[1] == CHECK_IN and event[0] in ("send", "delete")] == []
+    first, second = details
+    logged = await _logged(league)
+    assert (logged.count(first), logged.count(second)) == (0, 1), logged
+    [told] = [line for line in [*league.bot.log_channel.sent,
+                                *await queued_log_lines(league.db_path)] if second in line]
+    assert " | Image render notices — " in told, told
+    assert "check-in call of round 3 in Season 3 **Pro**" in told, told
+
+
 @pytest.mark.parametrize("then", [
     "discarded", "its call is gone", "its call goes as it is edited", "its season is over",
     "its picture is gone",
