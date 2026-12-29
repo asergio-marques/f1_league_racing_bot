@@ -767,8 +767,6 @@ an amendment's final stage rebuilds the whole division instead (`plan_division_p
 draws the stored snapshot; `/results standings sync` alone works the standings out again as its job
 runs (`post_standings_afresh`).
 
----
-
 ### What an approval, an amendment and a resubmission record
 
 Four steps hand the queue an audit record with their changes, so that it commits in the save it
@@ -799,6 +797,8 @@ the other deletes the round's sessions.
   staged is written.
 - **A driver's results are compared by the account they use now** (`changed_lines`), so that a
   change of account alone is no change of result.
+
+---
 
 ## Timed work and restarts
 
