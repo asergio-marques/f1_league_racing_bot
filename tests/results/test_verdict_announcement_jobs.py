@@ -1688,8 +1688,7 @@ _UNSAID = pytest.mark.xfail(
                  id="refused_then_retried", marks=_UNSAID),
     pytest.param("dropped", PICTURE_STOPPED["dropped"], id="connection_dropped_then_retried",
                  marks=_UNSAID),
-    pytest.param("not recorded", PICTURE_STOPPED["not recorded"], id="not_recorded_then_retried",
-                 marks=_UNSAID),
+    pytest.param("not recorded", PICTURE_STOPPED["not recorded"], id="not_recorded_then_retried"),
 ])
 async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_a_retry_and_links_them(
     tmp_path, stopped, failed,
@@ -1732,8 +1731,6 @@ async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_
     _told_once(interaction, "lineup — Pro", held)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a lineup with nothing to post on a retry drops its kept notices")
 async def test_a_review_s_lineup_with_nothing_to_post_on_a_retry_hands_back_its_kept_notices(
     tmp_path,
 ):

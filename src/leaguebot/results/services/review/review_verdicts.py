@@ -1169,7 +1169,7 @@ async def _refresh_lineup(ctx: StepContext, hook: AttendanceAfterReview) -> Step
     except StepFailedOnDiscord as stop:
         raise lineup_posting.carry_lineup_lines(ctx, stop, kept) from stop.__cause__
     if not result or result.get("new") is None:
-        return StepResult(result=result or {}, lines=kept.lines)
+        return lineup_posting.lineup_step_result(ctx, kept, result or {}, then=())
     old = result.get("old")
     then = (
         _deletes(
