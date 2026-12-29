@@ -196,9 +196,6 @@ async def test_the_attachment_is_named_for_the_round_it_heads():
 # ── The aspect off, and the render failing ────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1204: the heading's message is not kept as every other post's is",
-)
 async def test_a_text_heading_is_returned_so_it_can_be_taken_down(flow):
     """The message is what an amendment records and later removes (#345), kept under `new`, where
     a Discard looks for what a post left standing.
