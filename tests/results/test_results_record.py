@@ -65,20 +65,20 @@ def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed(
     game, 10 after the race and 3 taken back on appeal, and his line gives each of the five before
     and after, his time counting all three. Marco finished a lap down and now did not finish: his
     line gives his position, "+1 Lap" and "DNF", and his points, and nothing else. Noah's fastest
-    lap alone was corrected: his line gives it beside a position, a time and points that stand."""
+    lap alone was corrected: his line gives it beside a position, time and point that stand."""
     assert _changed(
         "FEATURE_RACE",
         [
             _raced(LIAM, 1, 25),
             _raced(MARCO, 2, 18, base_time_ms=None, laps_behind=1),
-            _raced(NOAH, 3, 15, base_time_ms=None, laps_behind=2),
+            _raced(NOAH, 15, 1, base_time_ms=None, laps_behind=2),
         ],
         [
             _raced(LIAM, 2, 18, team_instance_id=DELTA, fastest_lap="1:21.000",
                    ingame_time_penalties_ms=5000, postrace_time_penalties_ms=10_000,
                    appeal_time_penalties_ms=-3000),
             _raced(MARCO, 4, 0, outcome="DNF", base_time_ms=None),
-            _raced(NOAH, 3, 15, base_time_ms=None, laps_behind=2, fastest_lap="1:19.500"),
+            _raced(NOAH, 15, 1, base_time_ms=None, laps_behind=2, fastest_lap="1:19.500"),
         ],
     ) == [
         "<@101> (Liam Lavoie): P1, 1:00:00.000, 25 points, team Echo Racing, "
@@ -87,8 +87,8 @@ def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed(
         "fastest lap 1:21.000, in-game penalties +5s, post-race penalties +10s, "
         "appeal penalties -3s",
         "<@102>: P2, +1 Lap, 18 points → P4, DNF, 0 points",
-        "<@103>: P3, +2 Laps, 15 points, fastest lap 1:20.000 → "
-        "P3, +2 Laps, 15 points, fastest lap 1:19.500",
+        "<@103>: P15, +2 Laps, 1 point, fastest lap 1:20.000 → "
+        "P15, +2 Laps, 1 point, fastest lap 1:19.500",
     ]
 
 
