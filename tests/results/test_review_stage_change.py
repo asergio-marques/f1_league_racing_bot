@@ -1348,8 +1348,7 @@ async def test_a_removal_is_measured_on_the_list_as_it_stood_when_pressed(tmp_pa
 
 @pytest.mark.parametrize("liam", [
     pytest.param(f"<@{LIAM}>", id="real-driver"),
-    pytest.param(TEST_LIAM, id="test-driver", marks=pytest.mark.xfail(
-        strict=True, reason="#1032: the refusal's log line does not give the test driver's name")),
+    pytest.param(TEST_LIAM, id="test-driver"),
 ])
 async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_path, liam):
     """[COR-QUE-014], [RES-REV-045] The other order: Liam has +10s staged in round 3's penalty

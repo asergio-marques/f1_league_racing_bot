@@ -104,7 +104,8 @@ async def _refuse_naming(
     """Refuse a press with *reply*, given the driver as the review names one (#706): a driver test
     mode created by its test name beside the mention, a real one by mention alone. The log line's
     reason names the driver by the mention alone, as the review's log lines do, save those of a
-    refusal a change's check gives, which hold the reply and so the test name."""
+    refusal a change's check gives, which hold the reply and so the test name, and those that name
+    a queued Add Penalty or Add Correction request."""
     named = (await _named_drivers(state, [driver_user_id]))[driver_user_id]
     await refuse(
         interaction, reply(named), what=what,
@@ -480,7 +481,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
             # The request's name in the lines of it refused, stopped, retried or discarded names
             # the driver, whom the form's own refusals leave as "the driver"; `log_what`, the
             # staging's line, names them in its detail.
-            what=f"{describe_form(self)} for <@{shown_user_id}>",
+            what=f"{describe_form(self)} for {named}",
             log_what=describe_form(self),
             log_detail=[
                 f"review: {review} review of round {self.state.round_number} "
