@@ -28,6 +28,10 @@ FIRST_FORECAST_REFUSAL = (
     "The first forecast for this round has already been posted, and it was drawn for its present "
     "circuit. Amend the round's moment as well to put the forecasts back in question."
 )
+SECOND_FORECAST_REFUSAL = (
+    "The second forecast for this round has already been posted, and it was drawn for its present "
+    "sessions. Amend the round's moment as well to put the forecasts back in question."
+)
 
 
 async def _make_db(tmp_path) -> str:
@@ -81,11 +85,14 @@ async def test_the_drawn_phases_are_read_on_the_connection_handed(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _forecasts(changes, *, moment, windows=DEFAULT_WEATHER, drawn=None):
-    """The forecasts' part of *changes*, leaving the round at *moment*, judged at NOW."""
+def _forecasts(changes, *, moment, drawn=None):
+    """The forecasts' part of *changes*, leaving the round at *moment*, judged at NOW by the
+    default horizons."""
     from leaguebot.weather.services.forecast_amendment import judge_forecasts
 
-    return judge_forecasts(changes, moment=moment, now=NOW, windows=windows, drawn=drawn or {})
+    return judge_forecasts(
+        changes, moment=moment, now=NOW, windows=DEFAULT_WEATHER, drawn=drawn or {}
+    )
 
 
 def test_a_long_delay_puts_every_phase_back_in_question():
@@ -124,44 +131,32 @@ def test_a_phase_falling_exactly_now_counts_as_having_run():
     assert part.notes == ()
 
 
-def test_no_phases_are_judged_without_configured_horizons():
-    """With no forecast horizons, a track change to a round 30 days out judges no phase."""
-    part = _forecasts(
-        {"track_name": "Silverstone Circuit"}, moment=NOW + timedelta(days=30), windows=None
-    )
-    assert part.kept == {"withdrawn": []}
-
-
 # ---------------------------------------------------------------------------
 # What the track and the format may no longer be
 # ---------------------------------------------------------------------------
 
 
 def test_the_track_may_not_be_amended_once_phase_one_has_run():
-    """A round three days out, its Phase 1 drawn, no horizons to put it back in question: its
-    track change is refused for the first forecast."""
+    """A round three days out, its Phase 1 drawn and due five days before it, so still standing:
+    its track change is refused for the first forecast, and for nothing else."""
     part = _forecasts(
-        {"track_name": "Silverstone Circuit"}, moment=NOW + timedelta(days=3), windows=None,
-        drawn={1: True},
+        {"track_name": "Silverstone Circuit"}, moment=NOW + timedelta(days=3), drawn={1: True},
     )
-    assert any("first forecast" in r for r in part.refusals)
+    assert part.refusals == (FIRST_FORECAST_REFUSAL,)
 
 
 def test_the_format_may_not_be_amended_once_phase_two_has_run():
-    """A round a day out, its Phases 1 and 2 drawn, no horizons: its format change is refused for
-    the second forecast."""
+    """A round a day out, its Phases 1 and 2 drawn, the second due two days before it, so still
+    standing: its format change is refused for the second forecast, and for nothing else."""
     part = _forecasts(
-        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=1), windows=None,
-        drawn={1: True, 2: True},
+        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=1), drawn={1: True, 2: True},
     )
-    assert any("second forecast" in r for r in part.refusals)
+    assert part.refusals == (SECOND_FORECAST_REFUSAL,)
 
 
 def test_the_format_may_still_be_amended_after_phase_one_alone():
-    """A round three days out, its Phase 1 alone drawn, no horizons: its format change is refused
-    nothing."""
+    """A round three days out, its Phase 1 alone drawn: its format change is refused nothing."""
     part = _forecasts(
-        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=3), windows=None,
-        drawn={1: True},
+        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=3), drawn={1: True},
     )
     assert not part.refusals

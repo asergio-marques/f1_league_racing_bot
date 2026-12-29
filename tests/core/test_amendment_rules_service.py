@@ -369,6 +369,7 @@ def test_one_refused_field_refuses_the_whole_change_set():
         rnd,
         {"track_name": "Silverstone Circuit", "format": RoundFormat.SPRINT},
         now=NOW,
+        weather=DEFAULT_WEATHER,
         drawn={2: True},
     )
     assert not verdict.allowed

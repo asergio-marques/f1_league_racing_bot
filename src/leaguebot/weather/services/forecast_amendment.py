@@ -51,7 +51,7 @@ def judge_forecasts(
     *,
     moment: datetime,
     now: datetime,
-    windows: WeatherWindows | None,
+    windows: WeatherWindows,
     drawn: Mapping[int, bool],
     weather_on: bool = True,
 ) -> AmendmentPart:
@@ -63,18 +63,15 @@ def judge_forecasts(
     drawn for the round's circuit and sessions and cannot be unsaid, but only where it still
     stands once the amendment is in: a track change is refused for the first forecast, and a
     format change for the second. Judged on what was performed (*drawn*, by phase number) and not
-    on the module's switch; with no *windows* nothing can be said of withdrawal, so *drawn* alone
-    decides. The note names the phases withdrawn, only those drawn (*drawn*) and put back in
-    question, and promises a redraw only while weather is on (*weather_on*); where some forecast
-    is drawn and none is withdrawn it says the forecasts stand, and where none is drawn it says
-    nothing of forecasts. A mystery round's notice is no forecast and is never named.
+    on the module's switch. The note names the phases withdrawn, only those drawn (*drawn*) and
+    put back in question, and promises a redraw only while weather is on (*weather_on*); where some
+    forecast is drawn and none is withdrawn it says the forecasts stand, and where none is drawn it
+    says nothing of forecasts. A mystery round's notice is no forecast and is never named.
 
     Pure: nothing is read, written or posted.
     """
-    withdrawn: list[int] = []
-    if windows is not None:
-        moments = forecast_moments(moment, windows)
-        withdrawn = [number for number in (1, 2, 3) if moments[f"weather_p{number}"] > now]
+    moments = forecast_moments(moment, windows)
+    withdrawn = [number for number in (1, 2, 3) if moments[f"weather_p{number}"] > now]
 
     refusals: list[str] = []
     if "track_name" in changes and drawn.get(1, False) and 1 not in withdrawn:
