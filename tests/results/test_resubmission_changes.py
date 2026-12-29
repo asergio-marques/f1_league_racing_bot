@@ -606,7 +606,6 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     return press
 
 
-@pytest.mark.xfail(strict=True, reason="#572: the review's opening tells its notices to no reply")
 async def test_a_resubmission_s_points_button_s_reply_gains_the_notices_of_the_provisional_tables(
     tmp_path, monkeypatch,
 ):

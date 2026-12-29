@@ -856,7 +856,6 @@ def tables_drawn_with_notices(league: Any, monkeypatch: Any, tmp_path: Any) -> E
     return stack
 
 
-@pytest.mark.xfail(strict=True, reason="#572: the review's opening tells its notices to no reply")
 async def test_the_points_button_s_reply_gains_the_notices_of_the_provisional_tables(
     tmp_path, monkeypatch,
 ):
