@@ -2254,10 +2254,13 @@ async def test_an_approved_amendment_is_audited_with_the_results_before_and_afte
     assert new["pardons"] == []
 
 
-async def test_an_amendment_not_approved_audits_nothing(tmp_path):
+@pytest.mark.parametrize("ending", ["cancelled", "lapsed"])
+async def test_an_amendment_not_approved_audits_nothing(tmp_path, ending):
     """Round 3's race is entered again with Marco ahead of Liam, and Alex approves the amendment's
-    reports, then cancels it. The round is put back, Liam ahead, and the audit holds no entry of
-    a round amended: neither the reports' approval nor the cancellation writes one."""
+    reports; then he cancels it, or leaves its appeals stage past the half-hour, and the sweep
+    ends it. The round is put back, Liam ahead, and the audit holds no entry of a round amended:
+    neither the reports' approval, nor the cancellation, nor the lapse writes one [RES-AMD-062,
+    RES-AMD-065]."""
     league = await _amend_league(tmp_path)
     await points_for_the_places(league.db_path)
     await _race_entered_again(league, (MARCO, "1:00:01.000"), (LIAM, "+1.000"))
@@ -2266,16 +2269,19 @@ async def test_an_amendment_not_approved_audits_nothing(tmp_path):
     row = await _amend_row(league)
     assert row is not None and row["reports_approved_at"] is not None
 
-    await league.bot.change_queue.ask(
-        "results.amend.cancel",
-        {
-            "amend_id": row["id"], "round_id": ROUND_ID, "division_id": DIVISION_ID,
-            "channel_id": AMEND_CHANNEL, "round_number": 3, "division_name": "Pro",
-        },
-        interaction=_manager(league),
-        what="Cancel Amendment on round 3's amendment",
-    )
-    await run_queue(league.bot)
+    if ending == "cancelled":
+        await league.bot.change_queue.ask(
+            "results.amend.cancel",
+            {
+                "amend_id": row["id"], "round_id": ROUND_ID, "division_id": DIVISION_ID,
+                "channel_id": AMEND_CHANNEL, "round_number": 3, "division_name": "Pro",
+            },
+            interaction=_manager(league),
+            what="Cancel Amendment on round 3's amendment",
+        )
+        await run_queue(league.bot)
+    else:
+        assert await _sweep(league, after=timedelta(hours=2)) == 1
 
     assert await stopped_at(league) is None
     assert (await race_rows(league.db_path))[LIAM]["finishing_position"] == 1
