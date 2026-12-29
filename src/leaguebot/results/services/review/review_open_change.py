@@ -13,11 +13,15 @@ It is now a list of jobs the queue saves and resumes:
    reached appeals backwards), and, for a return, the resubmission's flag and prompt cleared. The
    flag goes up before anything is posted: a stop during posting has to look like a penalty-review
    orphan on the next restart, not a mid-submission one. It plans every job after it.
-3. **The posting jobs** (`review_posting`), where the interim results are to be published.
+   **Another round's amendment is judged here**: where one is open as the save runs, it works out
+   no standings, plans no posting job and returns ``withheld``, the number of the round being
+   amended. The review opens all the same, and approving its reports posts the tables.
+3. **The posting jobs** (`review_posting`), where the interim results are to be published and no
+   other round is being amended.
 4. **`post_review_prompt`**, after them ("Prompt waits"): a post Discord refuses stops the queue
    and is tried again, and the prompt is not posted until the results are up. Its `record` saves
-   the prompt's message id, and `results_posted` where the results were published and none of
-   their jobs was discarded.
+   the prompt's message id, and `results_posted` where the results were published, none held back
+   and none of their jobs discarded.
 5. For a restart, **`delete_message`** for the old prompt, once the new one stands; for a
    resubmission's return, **`take_down_cancel`** (an `EDIT`) taking the Cancel button off its
    announcement, and **`take_down_choice`** (an `EDIT`, `submission_steps`) closing each
@@ -57,7 +61,8 @@ for a member, and the member's conversation is still waiting on its prompt.
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
 being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
-and is dropped. The check does not judge whether the channel can be posted in: one that stands and
+and is dropped. Another round's amendment refuses a member's publishing request only: the bot's is
+let through, its review still owed, and `open` holds its tables back. The check does not judge whether the channel can be posted in: one that stands and
 cannot be stops the queue at the prompt's post, until it is set right and someone presses Retry.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
@@ -155,7 +160,10 @@ from leaguebot.results.services.review.review_message_parts import (
     ids_as_text, ids_from_text, parts_of, standing_parts,
 )
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
-from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
+from leaguebot.results.services.round_amendment.amendment_writes import (
+    another_round_amended_on,
+    held_by_amendment,
+)
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
     DELETE_MESSAGE,
@@ -360,7 +368,7 @@ async def _record_prompt(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
     """Save the prompt's id, so the next restart can replace it, and `results_posted` where
-    the interim results went out and no job posting them was discarded.
+    the interim results went out: none held back and no job posting them discarded.
 
     Where the channel was found gone no prompt stands, so the row is left naming none: a
     resubmission deletes its review's prompt and leaves it named, and the replacement reads a
@@ -483,10 +491,20 @@ def _tables_discarded(ctx: StepContext | OutcomeContext) -> bool:
     )
 
 
+def _withheld(ctx: StepContext | OutcomeContext) -> int | None:
+    """The number of the round whose amendment held this opening's tables back, or None. A job
+    saved before the opening recorded it carries none."""
+    return (_open_result(ctx) or {}).get("withheld")
+
+
 def _posted(ctx: StepContext | OutcomeContext) -> bool:
-    """Whether the interim results went out in this opening: asked for, and no job posting them
-    discarded."""
-    return bool(ctx.payload.get("publish", True)) and not _tables_discarded(ctx)
+    """Whether the interim results went out in this opening: asked for, not held back, and no job
+    posting them discarded."""
+    return (
+        bool(ctx.payload.get("publish", True))
+        and _withheld(ctx) is None
+        and not _tables_discarded(ctx)
+    )
 
 
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
@@ -632,7 +650,7 @@ async def _reopening(
     )
 
 
-def _open_result(ctx: StepContext) -> dict[str, Any] | None:
+def _open_result(ctx: StepContext | OutcomeContext) -> dict[str, Any] | None:
     """What the opening's ``open`` job returned, where it has run."""
     return next((view.result for view in ctx.steps if view.name == _OPEN), None)
 
@@ -725,12 +743,13 @@ def review_open_change(
         if any(p.get("round_id") == round_id for p in approving):
             return no("The round's reports are being approved.")
         # Another round's amendment holds the division: opening this review would publish its
-        # unapproved standings, and leave them published if it were cancelled or lapsed. The
-        # amend command is refused while this change is in hand, so this is the paste's own
-        # check, made again where the standings are posted. A review put back without publishing
-        # (a resubmission's cancel or failure, a restart's) computes and posts nothing, so the
-        # amendment holds nothing it could expose: refusing it would strand the round.
-        if bool(ctx.payload.get("publish", True)):
+        # unapproved standings, and leave them published if it were cancelled or lapsed. So a
+        # member is refused a publishing request. The bot's is never dropped for it: its review is
+        # still owed, and the amendment may be undone before its turn comes, so `open` judges the
+        # hold in its own save and holds only the tables back. A review put back without
+        # publishing (a resubmission's cancel or failure, a restart's) computes and posts nothing,
+        # so the amendment holds nothing it could expose: refusing it would strand the round.
+        if member and bool(ctx.payload.get("publish", True)):
             held = await held_by_amendment(
                 ctx.db_path, round_id, int(row["division_id"]),
                 then="The review opens once that ends.",
@@ -757,6 +776,13 @@ def review_open_change(
         division_id = facts.division_id
         publish = bool(payload.get("publish", True))
         label = payload.get("label") or "Provisional Results"
+        withheld: int | None = None
+        if publish:
+            # Judged here, under the lock, and not as the change is asked: an amendment a restart
+            # undoes ahead of this change no longer holds anything.
+            amendment = await another_round_amended_on(db, round_id, division_id)
+            if amendment is not None:
+                withheld, publish = int(amendment["round_number"]), False
         if publish:
             if await standings_kept_on(db) is StandingsKept.LATEST:
                 # Only the latest round's standings stand, and a round reviewed late is not it:
@@ -798,7 +824,9 @@ def review_open_change(
             then.extend(await plan_posts(db, round_id, label=label))
         if ctx.actor_id is None:
             then.extend(prompt_steps({**payload, "pickers": pickers}, channel_id))
-        return StepResult(result={"opened": True, "pickers": pickers}, then=tuple(then))
+        return StepResult(
+            result={"opened": True, "pickers": pickers, "withheld": withheld}, then=tuple(then)
+        )
 
     async def names_not_discarded(ctx: StepContext) -> bool:
         """The save reads the display names only where the results are published, and is due

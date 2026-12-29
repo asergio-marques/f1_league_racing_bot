@@ -1414,7 +1414,6 @@ async def test_a_bot_s_open_with_its_channel_unusable_stops_the_queue_with_the_r
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#1104: the review is dropped where another round is being amended")
 async def test_a_restart_brings_a_review_back_while_another_round_is_amended(tmp_path):
     """Discord refused the race table of round 3 of Pro and a league admin discarded it, the
     standings posted and the review's prompt standing. Round 2 is then being amended, its

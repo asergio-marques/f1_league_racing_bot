@@ -613,6 +613,15 @@ async def season_end_refusal(db_path: str, season_id: int, ending: str) -> str |
     )
 
 
+async def another_round_amended_on(
+    db: aiosqlite.Connection, round_id: int, division_id: int
+) -> dict[str, Any] | None:
+    """The open amendment of another round of *round_id*'s division, as
+    `open_amendment_in_division_on` gives it, or None, read on *db*, for a save that asks."""
+    row = await open_amendment_in_division_on(db, division_id)
+    return None if row is None or row["round_id"] == round_id else row
+
+
 async def held_by_amendment(
     db_path: str, round_id: int, division_id: int, *, then: str
 ) -> str | None:
@@ -631,8 +640,9 @@ async def held_by_amendment(
     when the paste arrives — so an amendment opened while the manager is choosing still holds.
     *then* ends the refusal, saying what to do once the amendment has ended.
     """
-    row = await open_amendment_in_division(db_path, division_id)
-    if row is None or row["round_id"] == round_id:
+    async with get_connection(db_path) as db:
+        row = await another_round_amended_on(db, round_id, division_id)
+    if row is None:
         return None
     return (
         f"⏸️ Round {row['round_number']} of this division is being amended in "
