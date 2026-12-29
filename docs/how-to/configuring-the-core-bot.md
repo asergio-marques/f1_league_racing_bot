@@ -823,7 +823,8 @@ A final classification or a final attendance sheet drawn with notices is named i
 > **What "finalised" means here.** A round is finished once its **appeals review is approved** —
 > not when you submit its results, and not when you approve its penalties. Each stage in between
 > has its own name, and `/season status` shows which one a round is sitting in: *awaiting results*
-> if nobody has entered them, *awaiting report verdicts* if they are posted and the reports are
+> if they are not all entered, or are entered and wait for an earlier round of the division to be
+> finished, *awaiting report verdicts* if they are posted and the reports are
 > being judged, *awaiting appeal verdicts* if those are done and the appeals are not. Any of them
 > counts as outstanding, which is usually the answer when the refusal names a round you thought was
 > done: go back to its submission channel and finish the review it names. A cancelled round does
