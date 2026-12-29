@@ -31,9 +31,8 @@ from tests.support.season_league import (
     season_league,
 )
 
-#: Every workflow and gate the review's buttons run on `SeasonCog` today: work the press must not
-#: reach on the cog. All but `_approval_windows` move into core's services; `_approval_windows`
-#: stays for the review command, the workflow reading the modules' leads through `round_leads_read`.
+#: Every workflow and gate the review's buttons once ran on `SeasonCog`, each of them core's
+#: services' now: work the press must not reach on the cog.
 _COG_WORK = (
     "_do_approve", "_offer_backup_before_approving", "_record_backup_question_ended",
     "_do_confirm_mid_season_placements", "_do_confirm_configuration",
@@ -41,7 +40,6 @@ _COG_WORK = (
     "_team_name_problems", "_ask_drawing", "_lineup_problems", "_image_configuration_faults",
     "_mid_season_configuration_faults", "_placement_confirmation_faults",
     "_division_channel_faults", "_season_has_divisions", "_configuration_faults",
-    "_approval_windows",
 )
 
 PASSED_DATES = "❌ Season cannot be approved — its calendar holds dates that have already gone by:"

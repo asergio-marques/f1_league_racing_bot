@@ -214,51 +214,6 @@ class SeasonCog(commands.Cog):
             what=describe(interaction),
         )
 
-    async def _approval_windows(self):
-        """The leads the enabled modules answer, read once for a whole season: the windows the
-        date faults are judged against, as a flat list.
-
-        Read once rather than per division: the date faults are judged a division at a time,
-        and a league with eight of them would otherwise pay eight times over for configs
-        that cannot have changed in between. They are read through the bot's hook
-        (`LeagueBot.round_leads_read`, signed up to by the modules in the builder), so that the
-        change queue's check of the approval reads the same leads without a cog.
-        """
-        return await read_round_leads(self.bot.round_leads_read)
-
-    def _calendar_fault_lines(self, fault) -> list[str]:
-        """One division's date faults, as the error lines posted with its calendar.
-
-        At most two, and they are two different things to fix: a round already run is a
-        calendar to move wholesale, while a round inside a window is one date to push out or
-        one window to shorten. Both name the **latest** round of their kind, which is the one
-        that bounds the remedy — clear that round and every earlier one is cleared with it.
-
-        Takes the verdict rather than the rounds, because `/season placements-review` and the approval
-        reach it by different routes and must not be able to reach different answers.
-        """
-        if fault is None:
-            return []
-
-        lines: list[str] = []
-        if fault.latest_past is not None:
-            rnd = fault.latest_past
-            lines.append(
-                f"⛔ **Round {rnd.round_number} has already run** "
-                f"({discord_ts(rnd.scheduled_at)}), and so has every round before it. A "
-                f"round in the past would have its result submission opened late, at once, "
-                f"and not at its start. Move the calendar forward with `/round amend`."
-            )
-        if fault.latest_window is not None:
-            window = fault.latest_window
-            lines.append(
-                f"⛔ **Round {window.round_number} is already inside its "
-                f"{window.label.lower()}**, which fell due {discord_ts(window.fire_at)} "
-                f"({window.lead}). Move the round out with `/round amend`, or shorten the "
-                f"window."
-            )
-        return lines
-
     @season.command(
         name="placements-review",
         description="Review the season's divisions, calendar and lineups before confirming placements.",
@@ -458,9 +413,10 @@ class SeasonCog(commands.Cog):
         # that stands in for each is carried with it (posted only where Discord refuses the file).
         draws_calendar, draws_lineup = await self._review_picture_gates()
 
-        # The leads both date faults are judged against, read once for the season
-        # and reused by every division's calendar below.
-        _leads = await self._approval_windows()
+        # The leads both date faults are judged against, read once for the season and reused by
+        # every division's calendar below: a league with eight divisions would otherwise pay
+        # eight times over for settings that cannot have changed in between.
+        _leads = await read_round_leads(self.bot.round_leads_read)
         # Raised by any division whose calendar holds a round already run, or one already
         # inside a configured window. Collected rather than acted on in the loop, because
         # the Approve button is decided once for the whole season after it.
@@ -501,7 +457,7 @@ class SeasonCog(commands.Cog):
             # change whether the manager needs it.
             from leaguebot.core.services.seasons.approval_window_service import calendar_faults
 
-            fault_lines = self._calendar_fault_lines(
+            fault_lines = season_review_report.calendar_fault_lines(
                 calendar_faults(
                     rounds_db,
                     now=self.bot.change_queue.now(),

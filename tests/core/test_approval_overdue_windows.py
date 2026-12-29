@@ -433,7 +433,7 @@ def test_two_rounds_at_one_moment_break_the_tie_on_round_number():
     assert _faults(list(reversed(same))).latest_past.round_number == 2
 
 
-# ── `_calendar_fault_lines` — the verdict as a manager reads it ───────────────
+# ── `calendar_fault_lines` — the verdict as a manager reads it ───────────────
 #
 # The wording a division's calendar carries in `/season placements-review`, and the half of the answer
 # the approval quotes back when it refuses. Driven directly; that the review posts these
@@ -441,10 +441,9 @@ def test_two_rounds_at_one_moment_break_the_tie_on_round_number():
 
 
 def _lines_for(rounds, *, leads=()):
-    from leaguebot.core.cogs.season_cog import SeasonCog
+    from leaguebot.core.services.seasons.season_review_report import calendar_fault_lines
 
-    cog = SeasonCog.__new__(SeasonCog)
-    return cog._calendar_fault_lines(
+    return calendar_fault_lines(
         calendar_faults(rounds, now=NOW, leads=leads)
     )
 

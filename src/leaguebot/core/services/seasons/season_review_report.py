@@ -11,8 +11,10 @@ import logging
 
 from leaguebot.core.services.modules.image_drawing import Held, ImageDrawing
 from leaguebot.core.services.seasons import approval_checks
+from leaguebot.core.services.seasons.approval_window_service import CalendarFault
 from leaguebot.core.services.seasons.season_service import SeasonCapacityCounts, SeasonService
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
+from leaguebot.utils.messages import discord_ts
 
 log = logging.getLogger(__name__)
 
@@ -149,3 +151,37 @@ async def image_section(image_drawing: ImageDrawing, images_on: bool) -> list[st
         log.error("season review: image section failed: %s", exc, exc_info=True)
         return ["**Image output**", "  ⚠️ Could not be read.", ""]
     return ["**Image output**", *lines, ""]
+
+
+def calendar_fault_lines(fault: CalendarFault | None) -> list[str]:
+    """One division's date faults, as the error lines posted with its calendar.
+
+    At most two, and they are two different things to fix: a round already run is a
+    calendar to move wholesale, while a round inside a window is one date to push out or
+    one window to shorten. Both name the **latest** round of their kind, which is the one
+    that bounds the remedy — clear that round and every earlier one is cleared with it.
+
+    Takes the verdict rather than the rounds, because `/season placements-review` and the approval
+    reach it by different routes and must not be able to reach different answers.
+    """
+    if fault is None:
+        return []
+
+    lines: list[str] = []
+    if fault.latest_past is not None:
+        rnd = fault.latest_past
+        lines.append(
+            f"⛔ **Round {rnd.round_number} has already run** "
+            f"({discord_ts(rnd.scheduled_at)}), and so has every round before it. A "
+            f"round in the past would have its result submission opened late, at once, "
+            f"and not at its start. Move the calendar forward with `/round amend`."
+        )
+    if fault.latest_window is not None:
+        window = fault.latest_window
+        lines.append(
+            f"⛔ **Round {window.round_number} is already inside its "
+            f"{window.label.lower()}**, which fell due {discord_ts(window.fire_at)} "
+            f"({window.lead}). Move the round out with `/round amend`, or shorten the "
+            f"window."
+        )
+    return lines
