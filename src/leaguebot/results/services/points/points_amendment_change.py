@@ -82,6 +82,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons.season_service import live_season
 from leaguebot.framework.utils.log_lines import refusal_line, refuse, reply_reason
@@ -456,7 +457,7 @@ def points_amendment_change(
             return NOTHING_CHANGED
         left = _left(ctx)
         text = "\n".join([APPROVED_BUT_INCOMPLETE, *left]) if left else SUCCESS
-        return review_posting.with_drawn_notices(ctx, text)
+        return with_image_notices(ctx, text)
 
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),

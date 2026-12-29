@@ -80,6 +80,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     TakenDown,
+    with_image_notices,
 )
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.core.services.seasons import season_lifecycle_service, season_service
@@ -334,7 +335,7 @@ def appeals_approval_change(
             f"({result.get('division_name', '?')}): {what}. The round is final."
         )
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
-        return review_posting.with_drawn_notices(ctx, "\n".join([reply, *left]))
+        return with_image_notices(ctx, "\n".join([reply, *left]))
 
     def reply_taken_down(ctx: OutcomeContext) -> TakenDown | None:
         """The approval deletes the channel it was pressed in, and the reply with it: the line
@@ -355,7 +356,7 @@ def appeals_approval_change(
             f"final: its appeals were approved by <@{ctx.actor_id}>, {what}."
         )
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
-        return TakenDown(channel_id, review_posting.with_drawn_notices(ctx, "\n".join([told, *left])))
+        return TakenDown(channel_id, with_image_notices(ctx, "\n".join([told, *left])))
 
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),

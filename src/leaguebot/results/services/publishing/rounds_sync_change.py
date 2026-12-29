@@ -31,6 +31,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    with_image_notices,
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.core.utils.season_gate import stage_refusal
@@ -127,7 +128,7 @@ def rounds_sync_change(
             text = "\n".join([f"⚠️ The results of **{name}** were not all synced:", *left])
         else:
             text = f"✅ Results for all rounds in **{name}** synced to the results channel."
-        return review_posting.with_drawn_notices(ctx, text)
+        return with_image_notices(ctx, text)
 
     steps: dict[str, Step] = {
         **review_posting.posting_steps(drawing, driver_names_read),

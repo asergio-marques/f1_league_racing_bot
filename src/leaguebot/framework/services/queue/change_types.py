@@ -68,6 +68,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.utils.log_lines import drawn_notices_section
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.league_bot import LeagueBot
@@ -148,6 +149,22 @@ def drawn_notices_in(steps: Iterable[StepView]) -> tuple[DrawnNotices, ...]:
     `drawn_notices_of` has them: for the outcome of a change whose jobs draw pictures of several
     kinds (an approval's calendars, lineups, standings and sheets) to list in one section."""
     return tuple(picture for each in steps for picture in _drawn_by(each, each.name))
+
+
+def image_notices_section(ctx: "OutcomeContext") -> str:
+    """The "Image notices" section for every picture the change's jobs drew with notices
+    (`drawn_notices_in`), each under the label its log line gives it with the link to the message
+    holding it; "" where none was. The notices are a line of the drawing job's own in the log
+    channel, so a reply carries them without logging them again."""
+    return drawn_notices_section(drawn_notices_in(ctx.steps))
+
+
+def with_image_notices(ctx: "OutcomeContext", reply: str) -> str:
+    """*reply* with the change's image notices (`image_notices_section`) after a blank line;
+    *reply* as it stood where none was. What the reply of a command that drew a picture ends in
+    ([IMG-PST-025], [IMG-PST-027])."""
+    section = image_notices_section(ctx)
+    return f"{reply}\n\n{section}" if section else reply
 
 
 @dataclass(frozen=True)

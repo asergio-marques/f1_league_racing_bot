@@ -124,7 +124,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
 from leaguebot.core.services.seasons.season_service import renumber_rounds_on
@@ -132,7 +132,6 @@ from leaguebot.core.utils.formatting import format_round_list
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.log_lines import (
     NOT_SET,
-    drawn_notices_section,
     refusal_line,
     replaced,
     reply_reason,
@@ -920,15 +919,6 @@ def _round_change(
             then=planned,
         )
 
-    def image_notices(ctx: OutcomeContext) -> str:
-        """The "Image notices" section a reply ends in for every picture the amendment drew with
-        notices, a check-in call, a forecast or the calendar, in the order of the jobs, with the
-        blank line that parts it from the reply; "" where none was. The notices are a line of the
-        drawing job's own in the log channel, so the reply carries them without logging them
-        again."""
-        section = drawn_notices_section(drawn_notices_in(ctx.steps))
-        return "\n\n" + section if section else ""
-
     def outcome(ctx: OutcomeContext) -> str:
         number = (view(ctx, CLOSE).result or {}).get("round_number", ctx.payload["round_number"])
         words = {"number": number, "division": ctx.payload["division_name"]}
@@ -939,12 +929,12 @@ def _round_change(
         # So can what it draws, whose notices end each of these replies.
         refused = (view(ctx, APPLY).result or {}).get("refused")
         if refused:
-            return str(refused) + not_done(ctx) + image_notices(ctx)
+            return with_image_notices(ctx, str(refused) + not_done(ctx))
         if discarded(view(ctx, APPLY)):
-            return SAVE_DISCARDED.format(**words) + not_done(ctx) + image_notices(ctx)
+            return with_image_notices(ctx, SAVE_DISCARDED.format(**words) + not_done(ctx))
         listed = (view(ctx, CLOSE).result or {}).get("round_list")
-        return (
-            AMENDED + (f"\n\n{listed}" if listed else "") + not_done(ctx) + image_notices(ctx)
+        return with_image_notices(
+            ctx, AMENDED + (f"\n\n{listed}" if listed else "") + not_done(ctx)
         )
 
     def not_done(ctx: OutcomeContext) -> str:

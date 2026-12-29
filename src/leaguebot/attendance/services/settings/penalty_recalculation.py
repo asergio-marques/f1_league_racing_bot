@@ -75,13 +75,12 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
-    drawn_notices_in,
+    with_image_notices,
 )
 from leaguebot.framework.services.queue.setting_change import SAVE
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.interaction_errors import failure_line
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import drawn_notices_section
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_division
 
 if TYPE_CHECKING:
@@ -375,8 +374,7 @@ def penalty_change(
         ])
         # The sheets, cards and lineups the recalculation drew with notices are listed beneath, as
         # `/attendance sync` lists them.
-        section = drawn_notices_section(drawn_notices_in(ctx.steps))
-        return f"{told}\n\n{section}" if section else told
+        return with_image_notices(ctx, told)
 
     steps = {
         **change.steps,

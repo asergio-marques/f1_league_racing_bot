@@ -50,6 +50,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    with_image_notices,
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
@@ -190,7 +191,7 @@ def channel_move_change(
             *(f"  {each}" for each in left),
         ))
         return StepResult(
-            result={"closed": True}, lines=(review_posting.with_drawn_notices(ctx, line),)
+            result={"closed": True}, lines=(with_image_notices(ctx, line),)
         )
 
     async def describe_note(_ctx: StepContext) -> str:

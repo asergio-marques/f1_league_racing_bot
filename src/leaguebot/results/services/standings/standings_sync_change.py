@@ -30,6 +30,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    with_image_notices,
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.core.utils.season_gate import stage_refusal
@@ -121,10 +122,10 @@ def standings_sync_change(
         name = ctx.payload["division_name"]
         left = not_synced(ctx)
         if left:
-            return review_posting.with_drawn_notices(
+            return with_image_notices(
                 ctx, "\n".join([f"⚠️ The standings of **{name}** were not all synced:", *left])
             )
-        return review_posting.with_drawn_notices(
+        return with_image_notices(
             ctx, f"✅ Standings for **{name}** synced to the standings channel."
         )
 
