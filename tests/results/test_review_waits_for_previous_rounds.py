@@ -131,13 +131,17 @@ async def _in_appeals(league: SeasonLeague, round_: int, channel_id: int = CHANN
 
 
 async def _approve_appeals(league: SeasonLeague, round_: int, *, run: bool = True) -> None:
-    """Admin 77 approves *round_*'s appeals with nothing staged, which makes the round final once
-    the queue is run, as it is unless *run* is false."""
+    """Admin 77 approves *round_*'s appeals with nothing staged, on the prompt its submission row
+    names now, which makes the round final once the queue is run, as it is unless *run* is
+    false."""
+    [row] = await league.rows(
+        "SELECT appeals_prompt_message_id FROM round_submission_channels WHERE round_id = ?", round_
+    )
     await league.bot.change_queue.ask(
         "results.appeals.approve",
         {
             "round_id": round_, "division_id": PRO, "staged": [],
-            "appeals_prompt_message_id": 8000 + round_,
+            "appeals_prompt_message_id": row["appeals_prompt_message_id"],
         },
         interaction=_admin_interaction(league, "the appeals review"),
         what=f"approving the appeals of round {round_}",
