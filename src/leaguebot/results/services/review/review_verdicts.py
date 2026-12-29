@@ -6,9 +6,11 @@ this module, as they plan their posts from `review_posting`: `plan_verdicts` giv
 one verdict for each record an approval saved, `plan_attendance` the sheet and the sanctions after
 it, `verdict_steps(now, attendance, drawing)` the jobs themselves for a change type's `steps`, and `not_done(ctx)` one
 line for each job a league admin discarded, for the outcome and the `Incomplete` line. Where a
-discarded job left a message standing (`StepView.left_standing`), its line says that it was posted
-and that the bot has no record of the post, links each message and asks for deletion by hand;
-"not posted" and "not announced" are said only where nothing stands.
+discarded heading, verdict, sanction card, sheet or lineup job left a message standing
+(`StepView.left_standing`), its line says that it was posted and that the bot has no record of the
+post, links each message and asks for deletion by hand, and says "not posted" or "not announced"
+only where nothing stands. The appeals prompt's line says "not posted" whatever stands, as the
+prompt is posted again.
 
 **Every failure stops the queue** (the owner's rule), and so a job here never swallows what the
 old code reported and went on from. A division with no verdicts channel set, or one given and
