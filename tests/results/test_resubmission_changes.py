@@ -52,6 +52,7 @@ from tests.results.test_review_open_change import (
     FAILED_PRESS,
     RESULTS_CHANNEL,
     SUBMISSION_CHANNEL,
+    _in_tables_channels,
     _league,
     _open,
     _prompt_view,
@@ -1031,14 +1032,15 @@ async def test_a_discarded_swap_brings_the_review_back_as_failed(tmp_path, monke
     """Liam has a penalty staged in round 3's review when Alex presses Resubmit and enters every
     session again: CANCELLED for Qualifying, and the Feature Race's results. The save that replaces
     the round's results is refused, and a league admin discards it. The round's results are the
-    earlier ones, with no table posted again, nothing entered again is kept and the round is not
-    being resubmitted. The announcement's Cancel button is gone, one review prompt stands with
-    nothing staged in it, the channel is then told that the resubmission failed, and the ⏳ on the
-    last paste is gone. The log says that the resubmission failed and the earlier results stand,
-    and still holds the penalty the press discarded [RES-REV-066, RES-REV-069]."""
+    earlier ones, with no results or standings table posted, edited or taken down, nothing entered
+    again is kept and the round is not being resubmitted. The announcement's Cancel button is gone,
+    one review prompt stands with nothing staged in it, the channel is then told that the
+    resubmission failed, and the ⏳ on the last paste is gone. The log says that the resubmission
+    failed and the earlier results stand, and still holds the penalty the press discarded
+    [RES-REV-066, RES-REV-069]."""
     league = await _reviewing(tmp_path, monkeypatch)
     _prompt_view(league).state.staged.append(penalty(LIAM))
-    tables = league.sent_to(RESULTS_CHANNEL)
+    tables = _in_tables_channels(league)
     await _press_resubmit(league)
     await _type(league, "CANCELLED")
     await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
@@ -1049,7 +1051,7 @@ async def test_a_discarded_swap_brings_the_review_back_as_failed(tmp_path, monke
     await discard_job(league.bot, lane="league")
 
     await _assert_the_review_is_back(league, FAILED_LINE)
-    assert league.sent_to(RESULTS_CHANNEL) == tables
+    assert _in_tables_channels(league) == tables
     assert _prompt_view(league).state.staged == []
     assert MARK not in last.marks
     [entry] = _logged(league, "failed before the earlier results")
