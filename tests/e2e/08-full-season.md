@@ -1800,6 +1800,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       `RESULT_SUBMISSION_ACCEPTED` line in the log.
       Each press answers you alone with `✅ The <session> of round 2 is held, scored by **Standard**.`,
       "held" where a first submission says "saved".
+    - After the fourth "received" line, the submission channel says, as at the first submission,
+      `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the job that replaces the round's results>).`
     - Once the fourth is in, the round's results are replaced: the four results pictures and the
       standings posted again, labelled `Provisional Results`, as any first submission is, the
       Feature Race won by Yuki Yamada. Drivers, after two rounds: Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61,
