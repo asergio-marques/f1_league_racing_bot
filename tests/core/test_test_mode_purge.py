@@ -133,7 +133,7 @@ async def _weather_messages(db) -> frozenset[int]:
 async def _results_messages(db) -> frozenset[int]:
     """Results': each session's results post and its parts, a round's standings and a season's
     classification posts and their parts, a called-off note, a submission channel's four prompts
-    and the parts of three, a config choice, a penalty's and an appeal's announcement and parts, a
+    and the parts of three, its message saying that the round waits, a config choice, a penalty's and an appeal's announcement and parts, a
     verdict banner, the announcements an amendment superseded and noted, and a review lock
     warning. The ids some of these keep as text are held as ids all the same."""
     await db.execute(
@@ -162,8 +162,8 @@ async def _results_messages(db) -> frozenset[int]:
         "INSERT INTO round_submission_channels (round_id, channel_id, created_at, "
         "prompt_message_id, resubmit_prompt_message_id, appeals_prompt_message_id, "
         "approval_message_id, prompt_message_ids, appeals_prompt_message_ids, "
-        "approval_message_ids) VALUES (2, 901, ?, 3051, 3052, 3053, 3054, '[3055, 3051]', "
-        "'[3056, 3053]', '[3057, 3054]')",
+        "approval_message_ids, waiting_message_id) VALUES (2, 901, ?, 3051, 3052, 3053, 3054, "
+        "'[3055, 3051]', '[3056, 3053]', '[3057, 3054]', 3058)",
         (_POSTED_AT,),
     )
     await db.execute(
@@ -200,7 +200,7 @@ async def _results_messages(db) -> frozenset[int]:
     )
     return frozenset({
         3001, 3002, 3011, 3021, 3022, 3023, 3024, 3031, 3032, 3033, 3034, 3041,
-        3051, 3052, 3053, 3054, 3055, 3056, 3057, 3061, 3071, 3072, 3081, 3082, 3091, 3101, 3102, 3111,
+        3051, 3052, 3053, 3054, 3055, 3056, 3057, 3058, 3061, 3071, 3072, 3081, 3082, 3091, 3101, 3102, 3111,
     })
 
 
@@ -258,6 +258,10 @@ _PARTS = {
                _signup_messages),
 }
 
+NO_WAITING_MESSAGE = pytest.mark.xfail(
+    strict=True, reason="#1043: a submission's row keeps no id of its waiting message"
+)
+
 _HELD_CASES = [
     pytest.param("core", id="core"),
     pytest.param("weather", id="weather"),
@@ -267,6 +271,7 @@ _HELD_CASES = [
 ]
 
 
+@NO_WAITING_MESSAGE
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
@@ -316,6 +321,7 @@ _MESSAGE_COLUMNS = {
     ("round_submission_channels", "prompt_message_ids"): "results",
     ("round_submission_channels", "appeals_prompt_message_ids"): "results",
     ("round_submission_channels", "approval_message_ids"): "results",
+    ("round_submission_channels", "waiting_message_id"): "results",
     ("config_choices", "message_id"): "results",
     ("penalty_records", "announcement_message_id"): "results",
     ("penalty_records", "announcement_message_ids"): "results",
@@ -336,6 +342,7 @@ _MESSAGE_COLUMNS = {
 }
 
 
+@NO_WAITING_MESSAGE
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and
