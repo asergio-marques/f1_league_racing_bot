@@ -69,9 +69,6 @@ from tests.results.test_review_open_change import _refuse_the_job
 
 KIND = "results.appeals.approve"
 
-_NOT_IN_WORDS = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a round's appeals approved is not in words",
-)
 _NOT_AUDITED = pytest.mark.xfail(
     strict=True, reason="#1149: the approval of a round's appeals is not audited",
 )
@@ -351,7 +348,6 @@ async def test_a_final_results_repost_discord_refuses_is_retried(tmp_path):
     assert "The round is final" in updated_reply(interaction)
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_final_results_repost_is_named_in_the_interaction_channel(
     tmp_path, caplog,
 ):
@@ -465,7 +461,6 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
 # ---------------------------------------------------------------------------
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_channel_deletion_names_the_channel_for_deletion_by_hand(tmp_path):
     """Alex presses Approve in the submission channel, and Discord refuses its deletion, which a
     league admin discards: the channel still stands, so Alex's reply there is updated, naming the
@@ -546,7 +541,6 @@ async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path, sp
 @pytest.mark.parametrize("case, follows", [
     pytest.param(
         "approved", "the approval of round 3 in **Pro** would go unrecorded", id="approved",
-        marks=_NOT_IN_WORDS,
     ),
     pytest.param(
         "apply discarded", "round 3 in **Pro**'s appeals review could be left with no prompt, "
@@ -631,7 +625,6 @@ async def test_the_season_is_wound_down_as_a_change_of_its_own_when_the_division
     assert wind_downs[0]["id"] > approvals[0]["id"]
 
 
-@_NOT_IN_WORDS
 async def test_approve_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path, caplog):
     """Alex presses ✅ Approve on the appeals review's approval question (8905, the one round 3's
     submission row names) in the submission channel with no correction staged (#783): the round is
@@ -703,7 +696,6 @@ async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(t
     assert await _appeal_penalty(league.db_path) == -5000
 
 
-@_NOT_IN_WORDS
 async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     """Alex presses Approve in the submission channel with one correction staged: Alex is answered
     at once, naming the job. The approval deletes the submission channel, and with it the reply,

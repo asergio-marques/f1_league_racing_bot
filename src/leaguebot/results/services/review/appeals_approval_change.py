@@ -29,7 +29,7 @@ of jobs the queue saves and resumes:
    in it. The appeals prompt is not deleted on its own: it goes with the channel, the conversation's
    end (C44b).
 6. **`close`**, **an opening job**, so that it runs last whatever was discarded before it. It
-   writes `APPEALS_REVIEW_APPROVED | Success`, or `| Incomplete` naming every job a league admin
+   writes `Appeals review approved | Success`, or `| Incomplete` naming every job a league admin
    discarded.
    **It cannot be discarded** (#439, slice 8): dropped after the approval, it would leave the
    approval unrecorded, and after a discarded approval it would leave the appeals review with no
@@ -54,7 +54,6 @@ is the queue's clock, handed in, never `datetime.now`.
 """
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -82,18 +81,21 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
     with_image_notices,
 )
-from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.core.services.seasons import season_lifecycle_service, season_service
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
 from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
+from leaguebot.results.services.review.approval_record import (
+    sanction_lines,
+    sanctioned,
+    sanctioned_lines,
+)
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.review_state import (
     _APPEALS_BEING_APPROVED,
-    _pen_label,
+    _named_drivers_on,
     appeals_stage_refusal,
-    session_label,
 )
 from leaguebot.results.services.submission.result_submission_service import recompute_former_drivers_for_round
 from leaguebot.results.services.review.review_message_parts import parts_ending_at
@@ -185,7 +187,7 @@ def appeals_approval_change(
         round_number, division_name = facts.round_number, facts.division_name
         channel_id = int(channel_row["channel_id"])
 
-        before = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
+        before = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
         # The corrections, the points they move (raising where a session cannot be scored: the
         # save is rolled back whole) and one appeal record for each.
         records = await _apply_staged_appeals_on(
@@ -206,30 +208,15 @@ def appeals_approval_change(
         division_done = await season_service.refresh_division_status_on(db, division_id)
         await submission_store.close(db, round_id)
         await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
-        after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
+        after = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
 
-        current_of = await current_account_map_for_division(db, division_id)
+        named = await _named_drivers_on(db, division_id, [p.driver_user_id for p in staged])
         is_sprint = facts.format is RoundFormat.SPRINT
-        applied = ", ".join(
-            f"{_pen_label(sp)} for <@{current_of.get(sp.driver_user_id, sp.driver_user_id)}> "
-            f"in {session_label(sp.session_type, is_sprint=is_sprint)}"
-            for sp in staged
-        )
-        old_val = json.dumps({
-            "status": RoundStatus.AWAITING_APPEAL_VERDICTS.value, "affected_drivers": before,
-        })
-        new_val = json.dumps({
-            "status": RoundStatus.FINAL.value,
-            "affected_drivers": after,
-            "actor_id": ctx.actor_id,
-            "corrections": len(staged),
-        })
-        body = (
-            f"  round: {round_number} ({division_name})\n"
-            + (f"  corrections: {len(staged)}\n" if staged else "  corrections: none\n")
-            + (f"  applied: {applied}\n" if staged else "")
-            + f"  old={old_val}\n  new={new_val}"
-        )
+        body = "\n".join([
+            f"  round: {round_number} ({division_name})",
+            *sanction_lines(staged, named, noun="corrections", is_sprint=is_sprint),
+            *sanctioned_lines(before, after, named, is_sprint=is_sprint),
+        ])
 
         then: list[PlannedStep] = []
         then.extend(
@@ -290,7 +277,7 @@ def appeals_approval_change(
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
         outcome = "Incomplete" if left else "Success"
         line = (
-            f"{ctx.named} | APPEALS_REVIEW_APPROVED | {outcome}\n"
+            f"{ctx.named} | Appeals review approved | {outcome}\n"
             + str((applied.result or {}).get("body", ""))
             + "".join(f"\n  {text}" for text in left)
         )

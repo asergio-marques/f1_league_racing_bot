@@ -823,7 +823,6 @@ async def test_a_failed_appeal_announcement_does_not_un_approve_them(tmp_path):
     ]
 
 
-@_NOT_IN_WORDS
 async def test_an_appeals_review_with_no_corrections_applies_nothing(tmp_path):
     league = await _appeals_league(tmp_path)
 
@@ -1200,7 +1199,6 @@ async def test_a_missing_guild_is_reported_rather_than_skipped(tmp_path):
     assert "Penalty review approved | Success" not in league.log()
 
 
-@_NOT_IN_WORDS
 async def test_the_appeals_approval_reports_an_unpostable_repost(tmp_path):
     """The same, on the approval that takes a round to FINAL."""
     league = await _appeals_league(tmp_path)
@@ -1318,7 +1316,6 @@ async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tm
     assert "⚠️" not in updated_reply(interaction)
 
 
-@_NOT_IN_WORDS
 async def test_an_appeal_verdict_that_was_not_announced_is_reported(tmp_path):
     """The same of an appeal's verdict, which the reply and the `Incomplete` line name as one."""
     league = await _appeals_league(tmp_path)
@@ -2102,7 +2099,7 @@ def _line_of(league: ReviewLeague, heading: str) -> str:
     "stage, token",
     [
         pytest.param("reports", "Penalty review approved", id="reports"),
-        pytest.param("appeals", "Appeals review approved", id="appeals", marks=_NOT_IN_WORDS),
+        pytest.param("appeals", "Appeals review approved", id="appeals"),
     ],
 )
 async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token):
@@ -2209,14 +2206,13 @@ async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path,
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | {outcome}")
 
 
-@_NOT_IN_WORDS
 @pytest.mark.parametrize("round_format, session", [
     pytest.param("NORMAL", "Race", id="normal"),
     pytest.param("SPRINT", "Feature Race", id="sprint"),
 ])
 @pytest.mark.parametrize("token", [
-    pytest.param("Amendment's reports approved", id="amend-reports"),
-    pytest.param("Round amended", id="amend-appeals"),
+    pytest.param("Amendment's reports approved", id="amend-reports", marks=_NOT_IN_WORDS),
+    pytest.param("Round amended", id="amend-appeals", marks=_NOT_IN_WORDS),
     pytest.param("Appeals review approved", id="appeals"),
 ])
 async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(

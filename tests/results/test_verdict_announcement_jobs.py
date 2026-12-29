@@ -1804,7 +1804,7 @@ def _incomplete_line(league: ReviewLeague) -> str:
     several messages where it is long, its mentions as the reply writes them: a log line wraps
     each in code, so that it notifies nobody."""
     log = league.log()
-    return re.sub(r"`(<@\d+>)`", r"\1", log[re.search(r"(_APPROVED|review approved) \| Incomplete", log).start():])
+    return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("review approved | Incomplete"):])
 
 
 @pytest.mark.parametrize(("build", "appeals", "staged", "job", "channel_id", "told"), [
