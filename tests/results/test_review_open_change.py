@@ -1229,7 +1229,7 @@ async def _amend_round_two(league: ReviewLeague) -> None:
 
 @pytest.mark.parametrize("returning, unposted", [
     ("cancelled", False),
-    ("failed", False),
+    pytest.param("failed", False),
     ("recovery", False),
     pytest.param("cancelled", True),
     pytest.param("recovery", True),
