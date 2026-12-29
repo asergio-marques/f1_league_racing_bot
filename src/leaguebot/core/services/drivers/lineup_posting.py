@@ -77,7 +77,11 @@ from leaguebot.framework.services.posting.standing_post_handler import post_stan
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import PictureLines, drawn_notices_line
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    drawn_notices_line,
+    unposted_picture_lines,
+)
 
 log = logging.getLogger(__name__)
 
@@ -507,9 +511,12 @@ def lineup_step_result(
     one's (`fallen_back_to_text_line`), the index of the one holding the picture's notices, what
     the picture said for a save that fails (`StepResult.drawn`), and *then*, the jobs planned
     after the post. The reply lists the notices of every try, while the log line holds this try's
-    alone."""
-    pictured = _lineup_pictures(ctx, kept, result)
-    if result.get("new") is not None:
+    alone. Where nothing was posted, the log is handed only what it is still owed of an earlier
+    try's picture (`unposted_picture_lines`)."""
+    if result.get("new") is None:
+        pictured = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
+    else:
+        pictured = _lineup_pictures(ctx, kept, result)
         if result.get("problem") is not None:
             pictured = pictured.missing(_missed(result, line=len(pictured.lines) - 1))
         if result.get("form") == "text":

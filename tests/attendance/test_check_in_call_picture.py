@@ -657,6 +657,33 @@ async def test_a_failed_redraw_that_is_not_saved_stops_saying_why_with_no_word_o
     assert call.attachments == picture
 
 
+async def test_an_unsaved_failed_redraw_whose_season_then_ends_gives_its_reason_no_second_time(
+    tmp_path, monkeypatch,
+):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture cannot be drawn again, for a fault in the bot, and the bot cannot save that:
+    the queue stops, its notice giving the reason. The season is completed and Retry pressed. The
+    queue goes on, the call is not edited, and the log channel holds the reason once, in the stop
+    notice."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    drawing.side_effect = RuntimeError("KeyError: 7")
+    await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                         "swap_check_in_picture", True)
+    await _restyle(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path, "league") is not None
+
+    await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
+    await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                         "swap_check_in_picture", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    call.edit.assert_not_awaited()
+    logged = await _logged(league)
+    assert logged.count("the bot hit an internal fault") == 1, logged
+
+
 @pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
 async def test_a_stopped_redraw_is_drawn_again_by_a_retry_which_tells_the_new_picture_s_notice(
     tmp_path, monkeypatch, stopped,

@@ -70,7 +70,11 @@ from leaguebot.framework.services.posting.notice_handler import edit_notice
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 
 if TYPE_CHECKING:
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
@@ -196,9 +200,9 @@ def check_in_restyled_steps(
 
 
 def _ended(ctx: StepContext, outcome: str) -> StepResult:
-    """The result of a try with nothing to draw, *outcome* saying why, which hands back what an
-    earlier try's picture said."""
-    kept = framed_picture_lines(ctx.named, ctx.what, (), kept=ctx.kept, label="check-in call")
+    """The result of a try with nothing to draw, *outcome* saying why, which hands back what the
+    log is still owed of an earlier try's picture (`unposted_picture_lines`)."""
+    kept = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
     return StepResult(
         result={outcome: True}, lines=kept.lines, linked=kept.linked, drawn=kept.drawn()
     )
