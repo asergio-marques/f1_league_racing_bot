@@ -90,6 +90,64 @@ def _openings(review) -> list[str]:
     return [fault.split("\n")[0] for fault in review.faults]
 
 
+async def test_a_placements_review_names_every_private_fault_in_order_and_withholds_its_question(
+    monkeypatch, services
+):
+    """Season 3 is in Placements and everything is wrong at once: Pro's round went by yesterday, a
+    template is missing, a module refuses the confirmation, a team's name breaks the rules, a
+    signup is unsettled, Pro's role and lineup channel are gone, and the season is judged to have
+    no division. The review hands back one private fault for each, in that order, and neither a
+    question nor evidence."""
+    answer_switch(services["module_service"], "images", True)
+    services["image_drawing"].review_section = AsyncMock(return_value=["  Lineup: on"])
+    services["season_service"].get_division_rounds.return_value = [_round(days_away=-1)]
+    services["season_service"].capacity_counts = AsyncMock(side_effect=RuntimeError("unread"))
+    refused = AwaitedHook()
+    refused.subscribe(AsyncMock(return_value=[Refusal("⛔ **The module refuses.**")]))
+    _gate(monkeypatch, "image_configuration_faults", ["Template **Lineup**: the file is missing."])
+    _gate(monkeypatch, "lineup_problems", [])
+    _gate(monkeypatch, "team_name_problems", ["**@everyone** cannot be a team's name"])
+    _gate(monkeypatch, "placement_confirmation_faults", placement_faults(
+        unsettled=["**Liam Lavoie** — not yet placed"],
+        channels=["**Pro** has no lineup channel — `/division lineup-channel`."],
+        roles=["**Pro**'s role is no longer on the server — `/division amend`."],
+    ))
+    _gate(monkeypatch, "season_has_divisions", False)
+    placements = MagicMock()
+    placements.division_lineup = AsyncMock(return_value=[])
+
+    review = await season_review_report.placements_review(
+        _season(SeasonStage.PLACEMENTS), None, REVIEWER,
+        now=NOW,
+        placement_service=placements,
+        review_sections_read=AwaitedHook(),
+        division_lines_read=AwaitedHook(),
+        round_leads_read=AwaitedHook(),
+        confirmation_refused=refused,
+        driver_names_read=AwaitedHook(),
+        division_channel_faults_read=AwaitedHook(),
+        **services,
+    )
+
+    assert _openings(review)[:-1] == [
+        "⛔ **This season's calendar holds dates that have already gone by.**",
+        "⛔ **The image module is not correctly configured.**",
+        "⛔ **The module refuses.**",
+        "⛔ **Some team names break the naming rules.** Each is named at the head of the review. "
+        "The season is **not** offered for approval while that stands. The team list is fixed "
+        "once the configuration is confirmed, so the season must be cancelled with "
+        "`/season cancel` and configured again.",
+        "⛔ **Every signup must be settled before placements are confirmed.** 1 signup(s) are "
+        "not, each named in the review above. Place each driver with `/driver assign`, turn them "
+        "down with `/driver reject`, or finish reviewing their signup — then run "
+        "`/season placements-review` again.",
+        "⛔ **Every division needs a role the bot can give its drivers.**",
+        "⛔ **Every division needs every channel it posts to.**",
+    ]
+    assert review.faults[-1].startswith(approval_checks.NO_DIVISIONS_REFUSAL)
+    assert (review.question, review.evidence) == (None, None)
+
+
 async def test_a_mid_season_review_names_every_private_fault_in_order_and_withholds_its_question(
     monkeypatch, services
 ):
