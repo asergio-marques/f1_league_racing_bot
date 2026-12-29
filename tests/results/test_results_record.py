@@ -60,16 +60,18 @@ def _changed(session_type: str, before: list[dict[str, Any]],
 
 @_NOT_BUILT
 def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed():
-    """Liam won in an hour for Echo Racing, with a fastest lap of 1:20.000 and nothing carried; the
-    amended race puts him second for Delta Dynamics, with a lap of 1:21.000, 5 seconds given in the
-    game, 10 after the race and 3 taken back on appeal, and his line gives each of the five before
-    and after, his time counting all three. Marco finished a lap down and now did not finish: his
-    line gives his position, "+1 Lap" and "DNF", and his points, and nothing else. Noah's fastest
-    lap alone was corrected: his line gives it beside a position, time and point that stand."""
+    """Liam won in an hour for Echo Racing, on 25 points and 1 more for the race's fastest lap, of
+    1:20.000, and nothing carried; the amended race puts him second for Delta Dynamics, on 18
+    points alone, with a lap of 1:21.000, 5 seconds given in the game, 10 after the race and 3
+    taken back on appeal. His line gives 26 points before, the fastest lap's included as in the
+    posted results [RES-OUT-004], and each of the five before and after, his time counting all
+    three. Marco finished a lap down and now did not finish: his line gives his position, "+1 Lap"
+    and "DNF", and his points, and nothing else. Noah's fastest lap alone was corrected: his line
+    gives it beside a position, time and point that stand."""
     assert _changed(
         "FEATURE_RACE",
         [
-            _raced(LIAM, 1, 25),
+            _raced(LIAM, 1, 25, fastest_lap_bonus=1),
             _raced(MARCO, 2, 18, base_time_ms=None, laps_behind=1),
             _raced(NOAH, 15, 1, base_time_ms=None, laps_behind=2),
         ],
@@ -81,7 +83,7 @@ def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed(
             _raced(NOAH, 15, 1, base_time_ms=None, laps_behind=2, fastest_lap="1:19.500"),
         ],
     ) == [
-        "<@101> (Liam Lavoie): P1, 1:00:00.000, 25 points, team Echo Racing, "
+        "<@101> (Liam Lavoie): P1, 1:00:00.000, 26 points, team Echo Racing, "
         "fastest lap 1:20.000, in-game penalties 0s, post-race penalties 0s, "
         "appeal penalties 0s → P2, 1:00:12.000, 18 points, team Delta Dynamics, "
         "fastest lap 1:21.000, in-game penalties +5s, post-race penalties +10s, "
