@@ -4,7 +4,9 @@
 `.config`, built by `resubmission_changes`, which share these jobs): a paste is judged against the
 session the resubmission then expects, and an accepted one is held as a draft (`save_draft`, in
 place of `save_session`) while the round's own results stand. The last draft hands the swap to the
-league (see `resubmission_changes`).
+league (see `resubmission_changes`). Their request for a session is posted only while the round is
+still being resubmitted, and each ends with `close`: that request discarded, the resubmission
+fails and the review is asked for again [RES-REV-069] (`resubmission_failure`).
 
 A league manager's message in a round's open submission channel is marked ⏳ at once (`take_paste`)
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
@@ -831,7 +833,11 @@ def turn_steps(
 
         One case is accepted. With the league's queue stopped, a manager who presses Cancel and
         then still pastes the last session is told that the results will be posted, though the
-        cancel, ahead in the queue, ends the resubmission first."""
+        cancel, ahead in the queue, ends the resubmission first.
+
+        A resubmission that fails is the same: with the league's queue stopped, the review asked
+        for as failed waits behind it, comes back once that clears, and a session pasted meanwhile
+        is lost, as after a Cancel."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, SWAP_KIND if resubmission else review_open_change.KIND,
