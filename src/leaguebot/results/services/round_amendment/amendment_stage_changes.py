@@ -16,8 +16,8 @@ failure. They are now changes of their own, which the queue saves and resumes:
   nothing on Discord to take back.
 - **`results.amendment.appeals.approve`**: `names`, then `apply`, one save (the upheld appeals and
   the points, the round's pardons, the former drivers, the cascade of standings snapshots, the
-  attendance recalculation, the release of the snapshot and the deadline, and the amend row's
-  `closed_at`), then the division's rebuild between the batch notices, the superseded
+  attendance recalculation, the release of the snapshot and the deadline, the amend row's
+  `closed_at`, and the audit's entry [RES-LOG-014]), then the division's rebuild between the batch notices, the superseded
   announcements and banners taken down, the amendment channel deleted, and `close`, writing
   `Round amended`.
 
@@ -80,6 +80,7 @@ import aiosqlite
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
+    AuditRecord,
     FollowOn,
     PlannedStep,
     StepFailedOnDiscord,
@@ -133,7 +134,9 @@ from leaguebot.results.services.round_amendment.amendment_writes import (
     _clear_round_verdict_records_on,
     _recompute_former_drivers_after_amendment_on,
     _remember_superseded_announcements_on,
+    snapshot_record,
 )
+from leaguebot.results.services.submission.results_record import round_record_on
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
 from leaguebot.results.services.publishing.results_post_service import _delete_posting, _parse_ids
 from leaguebot.results.services.review.review_posting import (
@@ -395,7 +398,7 @@ def amendment_stage_changes(
         # Only an amendment still unclaimed (`expires_at IS NOT NULL`) can be approved: a stage
         # approved after the sweep or Cancel took the amendment writes nothing, and the deadline
         # is kept, never extended.
-        if not await round_amendment_store.approve_reports(db, round_id, when):
+        if not await round_amendment_store.approve_reports(db, round_id, when, ctx.actor_id):
             raise RuntimeError(f"the amendment of round {round_id} is no longer open")
         await _remember_superseded_announcements_on(db, round_id, session_types)
         await _clear_round_verdict_records_on(db, round_id, session_types)
@@ -514,6 +517,19 @@ def amendment_stage_changes(
         when = now()
         channel_id = await _amend_channel_of(db, round_id)
         round_number, division_name, season_number, is_sprint = await _round_names(db, round_id)
+        # What stood before the amendment, read before the snapshot is dropped below and the
+        # pardons rewritten: once this save is made nothing else holds it.
+        amendment = await (
+            await db.execute(
+                "SELECT pre_amendment_state, started_by, reports_approved_by, "
+                "reports_approved_at FROM round_amend_channels WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+        if amendment is None or amendment["pre_amendment_state"] is None:
+            raise LookupError(f"round {round_id} has no amendment to approve")
+        sessions_before = snapshot_record(json.loads(amendment["pre_amendment_state"]))
+        pardons_before = await attendance.recorded_pardons_on(db, round_id)
 
         # The upheld appeals and the points they move (raising where a session cannot be scored:
         # the save is rolled back whole), then the round's pardons, the former drivers (the one
@@ -533,6 +549,26 @@ def amendment_stage_changes(
             db, division_id, staged, noun="corrections", is_sprint=is_sprint
         )
 
+        # The audit's entry, in this save [RES-LOG-012, RES-LOG-014]: each amended session whole,
+        # with the penalties and corrections it carries, and the round's pardons.
+        round_of = {"round_id": round_id, "round_number": round_number}
+        audit = AuditRecord(
+            "ROUND_AMENDED",
+            {**round_of, "sessions": sessions_before, "pardons": pardons_before},
+            {
+                **round_of,
+                "sessions": await round_record_on(
+                    db, round_id, [SessionType(value) for value in payload["session_types"]]
+                ),
+                "pardons": await attendance.recorded_pardons_on(db, round_id),
+                "opened_by": amendment["started_by"],
+                "reports_approved_by": amendment["reports_approved_by"],
+                "reports_approved_at": amendment["reports_approved_at"],
+                "appeals_approved_by": ctx.actor_id,
+            },
+            division_id,
+        )
+
         then = await _plan_rebuild(db, config, round_id, division_id, division_name, channel_id)
         return StepResult(
             result={
@@ -541,6 +577,7 @@ def amendment_stage_changes(
                 "sessions": _session_names(payload["session_types"], is_sprint=is_sprint),
                 "corrections": len(staged),
             },
+            audits=(audit,),
             then=tuple(then),
         )
 

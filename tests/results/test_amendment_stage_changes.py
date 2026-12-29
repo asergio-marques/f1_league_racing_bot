@@ -121,9 +121,6 @@ LAPSED = "were not approved in time"
 _NAMES_NO_RESULT = pytest.mark.xfail(
     strict=True, reason="#1149: an amendment's last log line does not name the results it changed",
 )
-_NOT_AUDITED = pytest.mark.xfail(
-    strict=True, reason="#1149: an approved amendment is not audited",
-)
 
 REPORTS = "results.amendment.reports.approve"
 APPEALS = "results.amendment.appeals.approve"
@@ -2173,7 +2170,6 @@ async def test_a_driver_who_changed_account_is_no_change(tmp_path):
     assert line.endswith("\n  results changed: none"), line
 
 
-@_NOT_AUDITED
 async def test_an_approved_amendment_is_audited_with_the_results_before_and_after(tmp_path):
     """Attendance is on. Round 3's race stood as Liam first and Marco second, Marco carrying a
     5-second report, and Marco a pardon for not answering the check-in. A manager (77) opened an
