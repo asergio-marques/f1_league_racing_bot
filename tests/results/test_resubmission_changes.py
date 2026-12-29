@@ -1396,6 +1396,7 @@ async def test_a_request_for_a_session_is_not_posted_once_cancel_has_ended_the_r
 
     await _assert_the_review_is_back(league, CANCELLED_LINE)
     assert [text for text in _texts(league) if "📋 Submit" in text] == asked
+    assert len(_logged(league, "cancelled by")) == 1
     assert _logged(league, "failed before the earlier results") == []
     assert _logged(league, FAILED_PRESS) == []
     if request_of == "start":
