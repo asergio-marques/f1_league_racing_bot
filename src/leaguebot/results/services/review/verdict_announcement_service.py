@@ -14,12 +14,12 @@ from typing import TYPE_CHECKING, NamedTuple
 import aiosqlite
 import discord
 
-from leaguebot.core.models.fault_source import FaultSource, source_of
+from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
 from leaguebot.core.models.round import RoundFormat
-from leaguebot.core.services.modules.image_drawing import picture_remedy
+from leaguebot.core.services.modules.image_drawing import picture_remedy, why_not_drawn
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.notice_handler import send_notice
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.models.change import PictureMissed, StepFailedOnDiscord, TextOutcome
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.drivers.driver_service import (
@@ -41,6 +41,7 @@ from leaguebot.core.utils.input_validator import (
 )
 from leaguebot.core.services.drivers.driver_names import read_driver_names, resolve_driver_name
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.league_bot import LeagueBot
 
 if TYPE_CHECKING:
@@ -465,24 +466,51 @@ def banner_lines(lines: tuple[str, ...]) -> tuple[str, ...]:
 
 
 class VerdictRefused(Exception):
-    """Discord refused the post of a verdict, as a picture or, where the picture could not be
-    drawn, as the text that stands in its place, *cause* being its refusal. The picture is drawn
-    on the first try alone, so *lines*, what it said when drawn, and *fault*, why it was not
-    posted where it was not drawn, are kept with the stop (`FALLBACK_ATTRIBUTE`) for the try that
-    posts the text to hand back."""
+    """Discord refused or did not answer the post of a verdict (`UPLOAD_FAULTS`), as a picture or,
+    where there is none, as the text that stands in its place, *cause* being its fault and
+    *sent_picture* saying which. The picture is drawn on the first try alone, so *lines*, what it
+    said when drawn, and *fault*, why it was not posted where it was not drawn, are kept with the
+    stop (`FALLBACK_ATTRIBUTE`) for the try that posts the text to hand back."""
 
     def __init__(
-        self, cause: discord.HTTPException, lines: tuple[str, ...], fault: str | None = None
+        self, cause: BaseException, lines: tuple[str, ...], fault: str | None = None, *,
+        sent_picture: bool = False,
     ) -> None:
-        super().__init__(str(cause))
+        super().__init__(str(cause) or type(cause).__name__)
         self.cause = cause
         self.lines = lines
         self.fault = fault
+        self.sent_picture = sent_picture
 
 
 #: What a stop raised for a refused verdict carries the lines of its picture under: a callable
 #: from the job's member and change to the lines (`_fallback_lines`), for the job to compose.
 FALLBACK_ATTRIBUTE = "verdict_fallback"
+
+#: The attributes a stop raised for a failed send of a verdict carries the pictures never posted
+#: under (`_verdict_missed`), and whether the send that failed was the text's.
+MISSED_ATTRIBUTE = "verdict_missed"
+TEXT_FAILED_ATTRIBUTE = "verdict_text_failed"
+
+
+def _verdict_missed(sent: "SentVerdict", text: TextOutcome) -> tuple[PictureMissed, ...]:
+    """The verdict's picture as one never posted, *text* being what became of the text standing in
+    for it: none where nothing says it was not drawn. Its line is, among those `_fallback_lines`
+    gives, the one saying it was posted as text, or else the one saying why it was not drawn."""
+    fault = sent.fault
+    index: int
+    if fault is not None:
+        index = len(sent.lines)
+    else:
+        found = next(
+            (n for n, line in enumerate(sent.lines) if isinstance(line, FaultWords)), None
+        )
+        if found is None:
+            return ()
+        index, fault = found, sent.lines[found]
+    reason = fault.reason if isinstance(fault, FaultWords) else fault
+    why = why_not_drawn(reason, source_of(fault), template="verdict")
+    return (PictureMissed("verdict", why, text, index),)
 
 
 def _refused_stop(
@@ -492,8 +520,13 @@ def _refused_stop(
     """The stop for a refused verdict (*what*, "the verdict" or "the sanction's announcement"),
     with its picture's lines kept on it for the job to hand back once the text posts."""
     stop = StepFailedOnDiscord(
-        f"{what} could not be posted: {refused.cause}"
+        f"{what} could not be posted: {refused}"
     ).carrying(with_host_remedy_lines(refused.lines, put_right))
+    setattr(stop, MISSED_ATTRIBUTE, (
+        (PictureMissed("verdict", None, TextOutcome.NEXT),) if refused.sent_picture
+        else _verdict_missed(SentVerdict([], refused.fault, refused.lines), TextOutcome.NEXT)
+    ))
+    setattr(stop, TEXT_FAILED_ATTRIBUTE, not refused.sent_picture)
     setattr(stop, FALLBACK_ATTRIBUTE, _fallback_lines(
         SentVerdict([], refused.fault, refused.lines), division_name, round_number, put_right,
     ))
@@ -539,11 +572,12 @@ class AnnouncedVerdict(NamedTuple):
     """What :func:`announce_verdict` or :func:`announce_sanction` posted: the id of every message,
     in order, and its channel's, which the job keeps so that a try that could not save them is
     cleared before the next, and *fallback*, the line the job writes to the log where the post's
-    picture went out as text (``None`` where it did not; [RES-VER-021])."""
+    picture went out as text (``None`` where it did not; [RES-VER-021]). *missed* is the picture where it was never\n    posted (`_verdict_missed`)."""
 
     message_ids: list[int]
     channel_id: int
     fallback: "Callable[[str, str], tuple[str, ...]] | None" = None
+    missed: tuple[PictureMissed, ...] = ()
 
 
 @posts_in_a_job
@@ -625,8 +659,8 @@ async def _send_verdict(
                     target_channel, f"<@{driver_discord_id}>", mentions=_VERDICT_MENTIONS,
                     file=attachment,
                 )
-            except discord.HTTPException as refused:
-                raise VerdictRefused(refused, lines) from refused
+            except UPLOAD_FAULTS as refused:
+                raise VerdictRefused(refused, lines, sent_picture=True) from refused
             return SentVerdict(messages, None, lines)
         finally:
             if drawing is not None:  # a picture is drawn only through it
@@ -645,7 +679,7 @@ async def _send_verdict(
     )
     try:
         messages = await send_notice(target_channel, content, mentions=_VERDICT_MENTIONS)
-    except discord.HTTPException as refused:
+    except UPLOAD_FAULTS as refused:
         raise VerdictRefused(refused, lines, fault) from refused
     return SentVerdict(messages, fault, lines)
 
@@ -735,7 +769,10 @@ async def announce_sanction(
         sent, ctx["division_name"], ctx["round_number"],
         _sanction_put_right,
     )
-    return AnnouncedVerdict([each.id for each in sent.messages], int(channel.id), fallback)
+    return AnnouncedVerdict(
+        [each.id for each in sent.messages], int(channel.id), fallback,
+        _verdict_missed(sent, TextOutcome.SENT),
+    )
 
 
 async def announce_verdict(
@@ -841,7 +878,10 @@ async def announce_verdict(
         sent, ctx["division_name"], result_ctx["round_number"],
         _verdict_put_right,
     )
-    return AnnouncedVerdict([each.id for each in sent.messages], int(channel.id), fallback)
+    return AnnouncedVerdict(
+        [each.id for each in sent.messages], int(channel.id), fallback,
+        _verdict_missed(sent, TextOutcome.SENT),
+    )
 
 
 def _parse_chunk_ids(raw):

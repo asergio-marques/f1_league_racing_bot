@@ -908,10 +908,16 @@ async def _stop_the_channel(
     league.channel(channel_id).fail_when = _fails if stopping else None
 
 
-@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
-@pytest.mark.xfail(
+#: What a case below fails for until a stop speaks of its picture.
+_UNWORDED = pytest.mark.xfail(
     strict=True,
     reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+
+
+@pytest.mark.parametrize("stopped", [
+    pytest.param("refused", marks=_UNWORDED), pytest.param("dropped", marks=_UNWORDED),
+    "not recorded",
+])
 async def test_a_review_s_stopped_attendance_sheet_s_notice_reaches_the_log_once_when_retried(
     tmp_path, monkeypatch, stopped,
 ):
@@ -1407,14 +1413,14 @@ def _carries_a_picture(_content: Any, kwargs: dict[str, Any]) -> bool:
     return kwargs.get("file") is not None
 
 
-@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
+@pytest.mark.parametrize("stopped", [
+    pytest.param("refused", marks=_UNWORDED), pytest.param("dropped", marks=_UNWORDED),
+    "not recorded",
+])
 @pytest.mark.parametrize(
     ("aspect", "template", "name"), _FAULTED_PICTURES,
     ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
 async def test_a_stopped_verdict_picture_s_notice_reaches_the_log_once_when_it_is_retried(
     tmp_path, aspect, template, name, stopped,
 ):

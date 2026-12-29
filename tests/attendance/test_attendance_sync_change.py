@@ -1018,17 +1018,20 @@ CARD_NOTICE = "no `flag` image for “Racer”"
 SHEET_NOTICE = "no `team_badge` image for “Alpha”"
 
 
+#: What a case below fails for until a stop speaks of its picture.
+_UNWORDED = pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+
+
 @pytest.mark.parametrize(("stopped", "failed"), [
     pytest.param("refused", "(Discord refused or failed a request from the bot; it was posting "
-                 "the picture, and a further try posts the text instead)", id="refused by Discord"),
+                 "the picture, and a further try posts the text instead)", id="refused by Discord", marks=_UNWORDED),
     pytest.param("dropped", "(Discord could not be reached or did not answer; it was posting "
-                 "the picture, and a further try posts the text instead)", id="connection dropped"),
+                 "the picture, and a further try posts the text instead)", id="connection dropped", marks=_UNWORDED),
     pytest.param("not recorded", "(the bot could not read or write its database)",
                  id="could not be recorded"),
 ])
-@pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
 async def test_a_stopped_sanction_card_s_picture_notice_reaches_the_log_once_when_it_is_retried(
     tmp_path, drawn, monkeypatch, stopped, failed,
 ):
