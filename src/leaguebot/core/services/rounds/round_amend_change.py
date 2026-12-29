@@ -124,6 +124,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    tell_image_notices,
     with_image_notices,
 )
 from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
@@ -1020,6 +1021,7 @@ def _round_change(
             ),
             outcome=rearm_outcome,
             finished_lines=armed_again,
+            tell_origin=tell_image_notices,
         )
     return ChangeType(
         kind=ROUND_AMEND,

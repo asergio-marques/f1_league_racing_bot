@@ -167,6 +167,14 @@ def with_image_notices(ctx: "OutcomeContext", reply: str) -> str:
     return f"{reply}\n\n{section}" if section else reply
 
 
+def tell_image_notices(ctx: "OutcomeContext") -> str | None:
+    """A `ChangeType.tell_origin` for a change that draws after the reply of the change that asked
+    for it: its image notices (`image_notices_section`) after a blank line, to be added to that
+    reply ([IMG-PST-040]); None, which adds nothing, where none was."""
+    section = image_notices_section(ctx)
+    return f"\n{section}" if section else None
+
+
 @dataclass(frozen=True)
 class OutcomeContext:
     """What a change type's `outcome` reads: the change and every step of it.

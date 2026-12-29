@@ -1305,7 +1305,6 @@ async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_agai
     assert run_at_once(round_jobs) == [(R4, "results")]
 
 
-@pytest.mark.xfail(strict=True, reason="#572: a round's re-arming tells its notices to no reply")
 async def test_a_refused_cancellation_s_reply_gains_the_notices_of_the_forecast_its_re_arming_posts(
     tmp_path, monkeypatch,
 ):

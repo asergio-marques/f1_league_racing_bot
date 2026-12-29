@@ -186,7 +186,6 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
 
 
 @pytest.mark.parametrize("form", ["division", "season"])
-@pytest.mark.xfail(strict=True, reason="#572: a round's re-arming tells its notices to no reply")
 async def test_a_division_s_re_arming_adds_each_round_s_image_notices_to_its_reply(
     tmp_path, monkeypatch, form,
 ):
