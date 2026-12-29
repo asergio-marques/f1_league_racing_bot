@@ -106,6 +106,7 @@ from tests.support.change_queue import (
     set_guilds,
     tier_member,
 )
+from tests.support.division_roles import make_grantable
 from tests.support.review_league import channel
 from tests.support.undecorate import undecorate
 
@@ -351,14 +352,15 @@ class SeasonLeague:
         return chan
 
     def _role(self, role_id: int) -> Any:
-        """The one double of role *role_id*, or None where it is gone from the server.
+        """The one double of role *role_id*, one the bot can grant, or None where it is gone from
+        the server.
 
         One double per id, so that `role in member.roles` holds as it does for a real
         `discord.Role`, which compares by id."""
         if role_id in self.roles_gone:
             return None
         if role_id not in self._role_doubles:
-            role = MagicMock(spec=discord.Role)
+            role = make_grantable(MagicMock(spec=discord.Role))
             role.id = role_id
             self._role_doubles[role_id] = role
         return self._role_doubles[role_id]
@@ -831,11 +833,6 @@ async def configuring_league(
             "UPDATE server_configs SET base_role_id = ?, driver_role_id = ?",
             BASE_ROLE, DRIVER_ROLE,
         )
-        driver_role = league._role(DRIVER_ROLE)
-        driver_role.managed = False
-        driver_role.is_default.return_value = False
-        driver_role.guild.me.guild_permissions.manage_roles = True
-        driver_role.guild.me.top_role.__gt__ = lambda _self, _other: True
     return league
 
 
@@ -1655,11 +1652,6 @@ async def driver_role_set(league: SeasonLeague) -> None:
     """The league's driver role (820) stored, on the server and one the bot can grant, the signup
     module left as it stands."""
     await league.write("UPDATE server_configs SET driver_role_id = ?", DRIVER_ROLE)
-    driver_role = league._role(DRIVER_ROLE)
-    driver_role.managed = False
-    driver_role.is_default.return_value = False
-    driver_role.guild.me.guild_permissions.manage_roles = True
-    driver_role.guild.me.top_role.__gt__ = lambda _self, _other: True
 
 
 async def wizard_state(league: SeasonLeague, user_id: int) -> str | None:
