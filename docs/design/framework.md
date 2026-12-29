@@ -242,16 +242,16 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   reply reaches a change asked two changes on; the change between them declares the hook even
   where it draws nothing
   (`test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`).
-- **A reply that is not a change's can be lent to one** (`ChangeQueue.lend_reply`, `ask`'s
-  *lent*, `send_lent`). A command that words and sends its own reply after asking
-  (`/test-mode advance`) lends it with the ask, which registers it on the change under the asking
-  lock (`ChangeQueue._asking`), once the save has committed and before the worker can choose the
-  change, so the change cannot finish unnoted. A note that arrives before the reply is sent goes
-  with it, and one that arrives while it is being sent is added once it is. A refused send raises to the command's own failure report, and a change refused or dropped
-  at the ask is lent nothing. *Rejected:* registering by the change's id after the ask, which
-  leaves a moment in which the change can finish; and making the command's reply the change's own,
-  which would change its words and its refusals
-  (`test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`).
+- **A reply that is not a change's can be lent to one** (`ChangeQueue.lend_reply`, `ask`'s *lent*,
+  `send_lent`). A command that words and sends its own reply after asking (`/test-mode advance`)
+  lends it with the ask, which registers it on the change under the asking lock
+  (`ChangeQueue._asking`), once the save has committed and before the worker can choose the change,
+  so the change cannot finish unnoted. A note that arrives before the reply is sent goes with it,
+  and one that arrives while it is being sent is added once it is. A refused send raises to the
+  command's own failure report, and a change refused or dropped at the ask is lent nothing.
+  *Rejected:* registering by the change's id after the ask, which leaves a moment in which the
+  change can finish; and making the command's reply the change's own, which would change its words
+  and its refusals (`test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`).
 - **A note added to a reply stays in it** (`_Held.notes`): the change's own later updates, a stop
   and the outcome after a retry, carry it again, so a follow-on on another lane that finishes
   between two of them is not overwritten. One that the new words leave no room for is sent on its

@@ -3276,16 +3276,17 @@ class ChangeQueue:
     ) -> None:
         """Update the acknowledgement with *text*, in as many parts as it needs.
 
-        Only while the interaction is held and under 14 minutes old. A failed update is logged
-        and never fails the change: the queue's own telling of a change's outcome never does. A
-        reply carries the notes follow-ons have added to it (`ChangeType.tell_origin`), one added
-        between two updates of the change's own included, and what it says is kept for the notes
-        that follow. Where *text* and those notes no longer fit one message, each note is sent as
-        a private follow-up of its own, once. Pinned by
-        `test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`. *onto* is the reply of the change that asked for *change*, or one a command lent,
-        which a note is added to without the reply being updated as its own. *apart* sends *text*
-        as a private follow-up of its own and leaves the reply as it stands. *change* is None only
-        for a lent reply (`send_lent`).
+        Only while the interaction is held and under 14 minutes old. A failed update is logged and
+        never fails the change: the queue's own telling of a change's outcome never does. A reply
+        carries the notes follow-ons have added to it (`ChangeType.tell_origin`), one added between
+        two updates of the change's own included, and what it says is kept for the notes that
+        follow. Where *text* and those notes no longer fit one message, each note is sent as a
+        private follow-up of its own, once. Pinned by
+        `test_a_note_added_to_a_reply_is_kept_when_its_change_updates_it_again`. *onto* is the reply
+        of the change that asked for *change*, or one a command lent, which a note is added to
+        without the reply being updated as its own. *apart* sends *text* as a private follow-up of
+        its own and leaves the reply as it stands. *change* is None only for a lent reply
+        (`send_lent`).
 
         **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
         it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
