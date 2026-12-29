@@ -1,10 +1,14 @@
 """The roles a division is refused, and a server whose roles the bot can grant or cannot, for the
-tests of `/division add`, `/division duplicate` and `/division amend` (#1111).
+tests of `/division add`, `/division duplicate` and `/division amend` (#1111); and the division
+role of a season that has ended, for those tests and the tests of the four `/bot` role commands.
 
 A division's role is judged as `/team add` judges a team's: at the ask, that it is on the server
 and one the bot can grant (`role_grant_refusal`); and at the ask and again as the change starts,
 that nothing else has it: another division of the season, the league itself or a team. The role
 the tests give a division is `WANTED`; `HELD` and `UNGRANTABLE` are the cases of each refusal.
+
+The role a division of an ended season had is refused to nobody: `held_by_an_ended_season` gives the
+statements that make one.
 """
 from __future__ import annotations
 
@@ -98,6 +102,18 @@ def _team(name: str) -> tuple[str, ...]:
     )
 
 
+def held_by_an_ended_season(role_id: int = WANTED) -> tuple[str, ...]:
+    """The statements that make *role_id* the role of Rookie, at tier 9 of a season that is
+    completed: it is Season 1, and any season standing already is numbered after it."""
+    return (
+        "UPDATE seasons SET season_number = season_number + 1",
+        "INSERT INTO seasons (start_date, status, season_number, stage) "
+        "VALUES ('2025-01-01', 'COMPLETED', 1, 'COMPLETED')",
+        "INSERT INTO divisions (season_id, name, mention_role_id, tier) "
+        f"VALUES ((SELECT id FROM seasons WHERE status = 'COMPLETED'), 'Rookie', {role_id}, 9)",
+    )
+
+
 #: What makes `WANTED` the league admin role, which `/bot admin-role` may do at any moment.
 MADE_THE_LEAGUE_ADMIN_ROLE = _setting("league_admin_role_id")
 
@@ -121,18 +137,6 @@ HELD = [
         refused_as_the_role_of("Rookie"), id="another-division",
     ),
 ]
-
-def held_by_an_ended_season(role_id: int = WANTED) -> tuple[str, ...]:
-    """The statements that make *role_id* the role of Rookie, at tier 9 of a season that is
-    completed: it is Season 1, and any season standing already is numbered after it."""
-    return (
-        "UPDATE seasons SET season_number = season_number + 1",
-        "INSERT INTO seasons (start_date, status, season_number, stage) "
-        "VALUES ('2025-01-01', 'COMPLETED', 1, 'COMPLETED')",
-        "INSERT INTO divisions (season_id, name, mention_role_id, tier) "
-        f"VALUES ((SELECT id FROM seasons WHERE status = 'COMPLETED'), 'Rookie', {role_id}, 9)",
-    )
-
 
 #: Why the bot could not grant `WANTED`: the server as `role_server` takes it, and the refusal.
 UNGRANTABLE = [
