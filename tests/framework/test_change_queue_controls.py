@@ -212,9 +212,6 @@ def _keeping_steps(kept: list[Any]) -> Any:
     return _outcome
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1204: an outcome is not given what a discarded post left standing",
-)
 async def test_discard_by_a_league_admin_drops_the_job_and_the_queue_runs_on(env):
     """A league admin's Discard drops the stopped job alone: one line names the admin, job #N and
     what was not done for which request, an audit record keeps it, the notice loses its buttons,
@@ -246,9 +243,6 @@ async def test_discard_by_a_league_admin_drops_the_job_and_the_queue_runs_on(env
     assert [list(step.left_standing) for step in steps] == [[], []]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1204: an outcome is not given what a discarded post left standing",
-)
 async def test_a_discarded_post_s_line_names_each_message_it_left_standing(env):
     """A post job fails with two of its messages, 7001 and 7002 in channel 601, still standing
     because Discord would not delete them. A league admin discards it: the log channel's line for

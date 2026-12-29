@@ -2681,7 +2681,8 @@ class ChangeQueue:
         dropping the job, and saves nothing, so that the job stays stopped and only Retry moves
         the queue on. Otherwise one save drops the job alone: it is marked done with the result
         `{"discarded": {"by", "at"}}` and what a failure had kept of its partial result, so that the change's outcome tells what was not
-        done and the request's later jobs run on; a change that had not started, which stopped
+        done, the mark holding as `standing` a link to each message the job left standing, where
+        it left any (`StepView.left_standing`), and the request's later jobs run on; a change that had not started, which stopped
         at its check, ends DISCARDED whole. The same save writes the log line naming the admin,
         job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. Then the
         worker is woken and the notice loses its buttons.
@@ -2824,7 +2825,9 @@ class ChangeQueue:
 
     async def _standing_links(self, job: aiosqlite.Row) -> tuple[str, ...]:
         """A link to each message the job *job* keeps as left standing (`new`, one id or a list,
-        in `channel_id`), for its Discard's line to name."""
+        in `channel_id`), for its Discard's line and for the change's outcome to name. They are
+        formed once and saved in the discard mark, so that the log and the reply name the same
+        messages."""
         kept = json.loads(job["result"]) if job["result"] else {}
         raw, channel_id = kept.get("new"), kept.get("channel_id")
         if not raw or channel_id is None:
@@ -2863,7 +2866,10 @@ class ChangeQueue:
             try:
                 if started:
                     kept = json.loads(job["result"]) if job["result"] else {}
-                    discarded = {**kept, "discarded": {"by": presser, "at": now.isoformat()}}
+                    mark: dict[str, Any] = {"by": presser, "at": now.isoformat()}
+                    if standing:
+                        mark["standing"] = list(standing)
+                    discarded = {**kept, "discarded": mark}
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                 else:
                     dropped = await queue_store.discard_change(db, change["id"])

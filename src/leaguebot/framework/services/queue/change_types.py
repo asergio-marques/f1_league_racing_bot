@@ -103,6 +103,13 @@ class StepView:
     done: bool
     log_link: str | None = None
 
+    @property
+    def left_standing(self) -> tuple[str, ...]:
+        """A link to each message a discarded job left standing, as its discard mark holds them:
+        nothing for a job that left none, or was not discarded."""
+        mark = (self.result or {}).get("discarded")
+        return tuple(mark.get("standing") or ()) if isinstance(mark, dict) else ()
+
 
 def _drawn_by(step: StepView, name: str) -> tuple[DrawnNotices, ...]:
     """The pictures *step* drew with notices, as its result names them: the one picture of a job
