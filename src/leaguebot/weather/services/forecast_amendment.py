@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -47,44 +46,15 @@ from leaguebot.weather.services.weather_config_service import (
 )
 
 
-@dataclass(frozen=True)
-class PhaseWindow:
-    """What becomes of one forecast phase once its round is amended.
-
-    *stands* is the answer to the one question: the phase would have run already under the
-    round's new moment, so the forecast posted for it stays and none is drawn in its place.
-    *fire_at* is the moment it falls at under the new arrangement.
-    """
-
-    label: str
-    fire_at: datetime
-    stands: bool
-
-    @property
-    def rearm(self) -> bool:
-        """The complement of *stands*: the phase is still ahead, and is withdrawn and drawn
-        again."""
-        return not self.stands
-
-
-@dataclass(frozen=True)
-class ForecastJudgement:
-    """The forecasts' judgement of an amendment: weather's *part*, and its *phases* by number
-    (1, 2, 3), none where no horizons are configured."""
-
-    part: AmendmentPart
-    phases: dict[int, PhaseWindow] = field(default_factory=dict)
-
-
 def judge_forecasts(
     changes: Mapping[str, Any],
     *,
     moment: datetime,
     now: datetime,
-    windows: WeatherWindows | None,
+    windows: WeatherWindows,
     drawn: Mapping[int, bool],
     weather_on: bool = True,
-) -> ForecastJudgement:
+) -> AmendmentPart:
     """Weather's part of an amendment *changes* that leaves the round at *moment*, judged at *now*.
 
     For each phase it asks: would this have run already, were the round always to have stood at
@@ -93,41 +63,29 @@ def judge_forecasts(
     drawn for the round's circuit and sessions and cannot be unsaid, but only where it still
     stands once the amendment is in: a track change is refused for the first forecast, and a
     format change for the second. Judged on what was performed (*drawn*, by phase number) and not
-    on the module's switch; with no *windows* nothing can be said of withdrawal, so *drawn* alone
-    decides. The note names the phases withdrawn, only those drawn (*drawn*) and put back in
-    question, and promises a redraw only while weather is on (*weather_on*); where some forecast
-    is drawn and none is withdrawn it says the forecasts stand, and where none is drawn it says
-    nothing of forecasts. A mystery round's notice is no forecast and is never named.
+    on the module's switch. The note names the phases withdrawn, only those drawn (*drawn*) and
+    put back in question, and promises a redraw only while weather is on (*weather_on*); where some
+    forecast is drawn and none is withdrawn it says the forecasts stand, and where none is drawn it
+    says nothing of forecasts. A mystery round's notice is no forecast and is never named.
 
     Pure: nothing is read, written or posted.
     """
-    phases: dict[int, PhaseWindow] = {}
-    if windows is not None:
-        moments = forecast_moments(moment, windows)
-        for number in (1, 2, 3):
-            fire_at = moments[f"weather_p{number}"]
-            phases[number] = PhaseWindow(
-                label=f"Weather Phase {number}", fire_at=fire_at, stands=fire_at <= now
-            )
-
-    def still_stands(number: int) -> bool:
-        outcome = phases.get(number)
-        return outcome is None or outcome.stands
+    moments = forecast_moments(moment, windows)
+    withdrawn = [number for number in (1, 2, 3) if moments[f"weather_p{number}"] > now]
 
     refusals: list[str] = []
-    if "track_name" in changes and drawn.get(1, False) and still_stands(1):
+    if "track_name" in changes and drawn.get(1, False) and 1 not in withdrawn:
         refusals.append(
             "The first forecast for this round has already been posted, and it was drawn for "
             "its present circuit. Amend the round's moment as well to put the forecasts back "
             "in question."
         )
-    if "format" in changes and drawn.get(2, False) and still_stands(2):
+    if "format" in changes and drawn.get(2, False) and 2 not in withdrawn:
         refusals.append(
             "The second forecast for this round has already been posted, and it was drawn for "
             "its present sessions. Amend the round's moment as well to put the forecasts back "
             "in question."
         )
-    withdrawn = sorted(number for number, outcome in phases.items() if outcome.rearm)
     notes: tuple[str, ...] = ()
     named = ", ".join(f"Phase {number}" for number in withdrawn if drawn.get(number, False))
     if named:
@@ -138,8 +96,7 @@ def judge_forecasts(
         )
     elif any(drawn.get(number, False) for number in (1, 2, 3)):
         notes = ("The forecasts already posted for this round will stand.",)
-    part = AmendmentPart(refusals=tuple(refusals), notes=notes, kept={"withdrawn": withdrawn})
-    return ForecastJudgement(part=part, phases=phases)
+    return AmendmentPart(refusals=tuple(refusals), notes=notes, kept={"withdrawn": withdrawn})
 
 
 async def amendment_judged(
@@ -189,7 +146,7 @@ async def _judged_on(
     part = judge_forecasts(
         changes, moment=moment, now=now, windows=windows, drawn=drawn.get(rnd.id, {}),
         weather_on=on,
-    ).part
+    )
     return dataclasses.replace(
         part, kept={**part.kept, WINDOWS_KEPT: dataclasses.asdict(windows)}
     )
