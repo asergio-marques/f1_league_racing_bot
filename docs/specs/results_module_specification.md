@@ -355,7 +355,7 @@
   - [RES-SUB-050] Once the last round waited for is final or cancelled, the bot shall by itself post the initial results and the standings and open the review, after that round's own posts, and take that message down.
   - [RES-SUB-051] Where several rounds wait, they shall go in the order of the rounds, each once the one before it is final.
   - [RES-SUB-052] A round whose every session was entered as not held has no initial results, and does not wait.
-- [RES-SUB-053] Where the round waits for no previous one, the channel shall be told after the last paste of a first submission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared.
+- [RES-SUB-053] Where the round waits for no previous one, the channel shall be told after the last paste of a first submission or a resubmission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared. In a resubmission the job is the one that replaces the round's results.
 - [RES-SUB-054] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
 
 #### Every session entered as not held
