@@ -189,11 +189,12 @@ records the outcome: every change type writes its outcome line as a step.
 
 **A reply that is not a change's can be lent to one.** A command that words and sends its own
 reply after asking (`/test-mode advance`) lends it (`lend_reply`) with the ask, which registers it
-against the change in the save's own lock, so that no change can finish unnoted, and sends it
-through `send_lent`; the change's note (`ChangeType.tell_origin`) is then added to it as to the
-reply of the change that asked for a follow-on. The fourteen minutes run from the lending, since
-Discord counts from the command and an ask can wait. A note arriving while the reply is being sent
-is added once it is. *Rejected:* registering by change id after the ask, by which time the change
+against the change under the asking lock (`_asking`), once the save has committed and before the
+worker can choose the change, so that no change can finish unnoted, and sends it through
+`send_lent`; the change's note (`ChangeType.tell_origin`) is then added to it as to the reply of
+the change that asked for a follow-on. The fourteen minutes run from the lending, since Discord
+counts from the command and an ask can wait. A note arriving while the reply is being sent is added
+once it is. *Rejected:* registering by change id after the ask, by which time the change
 may have finished; and making the command's reply the change's own, which would change its words
 and its refusals. Pinned by `test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`.
 """
