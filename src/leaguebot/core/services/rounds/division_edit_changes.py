@@ -24,6 +24,10 @@ excepted, so that correcting `Pro` to `PRO` does not refuse itself) and, for ame
 or one another division holds. A name or a tier taken by a change asked just before is thus refused
 as it starts, in the words it would have met at the ask, rather than reaching the schema's rule that
 holds each once per season (`001_baseline.sql`).
+
+**The role amend gives is judged last** (`division_role.py`), as a new division's is: what the bot
+can grant at the ask alone, and what else holds it at the ask and again as the change starts. The
+role the division already holds is not refused for its holding it.
 """
 
 from __future__ import annotations
@@ -52,6 +56,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.core.stores import division_store
+from leaguebot.core.services.rounds.division_role import role_refusal
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.seasons.season_service import (
     division_amendment_changes_nothing,
@@ -311,6 +316,10 @@ def _amend_check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable
             )
             if refusal is not None:
                 return Verdict.refuse(f"⛔ {refusal}")
+        if payload["role_id"] is not None:
+            refused = await role_refusal(ctx, int(payload["role_id"]), division_id=division.id)
+            if refused is not None:
+                return refused
         return Verdict.go()
 
     return check

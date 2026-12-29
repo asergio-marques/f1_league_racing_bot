@@ -960,7 +960,6 @@ def _amend_refused(reply: str) -> str:
 
 @pytest.mark.parametrize("when", ["ask", "start"])
 @pytest.mark.parametrize("holds, reply", HELD)
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_division_amendment_is_refused_a_role_something_else_has(
     tmp_path, when, holds, reply
 ):
@@ -1010,7 +1009,6 @@ async def test_a_division_may_be_given_the_role_a_division_of_an_ended_season_ha
 
 
 @pytest.mark.parametrize("server, reply", UNGRANTABLE)
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_division_amendment_is_refused_a_role_the_bot_cannot_grant(
     tmp_path, server, reply
 ):
