@@ -658,16 +658,18 @@ NOT_RECORDED = "the bot could not read or write its database"
 UNREACHED = "Discord could not be reached or did not answer"
 
 
-@pytest.mark.parametrize(("stopped", "failed"), [
-    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
-                 "the text instead)", id="refused by Discord"),
-    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
-                 "the text instead)", id="connection dropped"),
-    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
-])
-@pytest.mark.xfail(
+_UNKEPT = pytest.mark.xfail(
     strict=True,
     reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+
+
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
+                 "the text instead)", marks=_UNKEPT, id="refused by Discord"),
+    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
+                 "the text instead)", marks=_UNKEPT, id="connection dropped"),
+    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
+])
 async def test_a_stopped_calendar_s_notices_reach_the_log_once_when_it_is_retried(
     tmp_path, monkeypatch, stopped, failed,
 ):
