@@ -37,6 +37,7 @@ from leaguebot.results.services.review.verdict_announcement_service import (
     describe_penalty,
 )
 from tests.support.change_queue import (
+    SERVER_ID,
     discard_job,
     http_error,
     member_interaction,
@@ -115,7 +116,10 @@ async def _appeals_league(tmp_path: Any, **options: Any) -> ReviewLeague:
     return league
 
 
-async def _approve_appeals(league: ReviewLeague, staged: list[StagedPenalty]) -> None:
+async def _approve_appeals(league: ReviewLeague, staged: list[StagedPenalty]) -> Any:
+    """Alex, a league manager, presses Approve on round 3's appeals review with *staged*. Gives his
+    interaction, whose acknowledgement the queue updates with the outcome."""
+    interaction = member_interaction(league.bot, user=tier_member("manager"))
     await league.bot.change_queue.ask(
         "results.appeals.approve",
         {
@@ -123,9 +127,10 @@ async def _approve_appeals(league: ReviewLeague, staged: list[StagedPenalty]) ->
             "staged": [item.to_payload() for item in staged],
             "appeals_prompt_message_id": APPEALS_PROMPT,
         },
-        interaction=member_interaction(league.bot, user=tier_member("manager")),
+        interaction=interaction,
         what="✅ Approve on round 3's appeals review",
     )
+    return interaction
 
 
 def _verdicts(league: ReviewLeague) -> list[str]:
@@ -1732,3 +1737,251 @@ async def test_a_review_s_lineup_with_nothing_to_post_on_a_retry_hands_back_its_
     assert await stopped_at(league) is None
     assert league.channel(LINEUP_CHANNEL).messages == {}
     _told_once(interaction, "lineup — Pro", _held(league)[0])
+
+
+# ---------------------------------------------------------------------------
+# A post that reached Discord unrecorded is named as still standing once discarded (#1204)
+# ---------------------------------------------------------------------------
+
+
+async def _verdicts_league(tmp_path: Any) -> ReviewLeague:
+    """Round 3 awaiting its report verdicts, attendance off."""
+    return await review_league(tmp_path)
+
+
+async def _sanction_league(tmp_path: Any) -> ReviewLeague:
+    """Round 3 awaiting its report verdicts, attendance on, Liam owed an autosack whose card is
+    posted for real."""
+    from tests.results.test_report_approval_change import _cards_posted_for_real
+
+    league = await review_league(tmp_path, attendance=True)
+    league.attendance.candidates = [candidate(LIAM_PROFILE, LIAM, "AUTOSACK")]
+    _cards_posted_for_real(league)
+    return league
+
+
+async def _sheet_league(tmp_path: Any) -> ReviewLeague:
+    """Round 3 awaiting its report verdicts, attendance on, and Pro's sheet posted to its
+    attendance channel."""
+    league = await review_league(tmp_path, attendance=True)
+    _posts_its_sheet(league)
+    return league
+
+
+async def _lineup_league(tmp_path: Any) -> ReviewLeague:
+    """Round 3 awaiting its report verdicts, attendance on, Marco owed an autoreserve and Pro's
+    lineup posted afresh to its lineup channel."""
+    league = await review_league(tmp_path, attendance=True)
+    await _lineup_drawn_with_a_notice(league, tmp_path)
+    return league
+
+
+def _posts_its_sheet(league: ReviewLeague) -> None:
+    """Give Pro an attendance channel, where the review's sheet job sends one message."""
+    league.channels[ATTENDANCE_CHANNEL] = channel(ATTENDANCE_CHANNEL, league.events)
+
+    async def _post_sheet(_round_id: int, _division_id: int, *, as_text: bool) -> dict[str, Any]:
+        message = await league.channel(ATTENDANCE_CHANNEL).send("Pro's attendance sheet")
+        return {"new": [message.id], "channel_id": ATTENDANCE_CHANNEL, "takes_slot": False,
+                "faults": []}
+
+    league.attendance.post_sheet = _post_sheet
+
+
+def _link(channel_id: int, message_id: int) -> str:
+    return f"https://discord.com/channels/{SERVER_ID}/{channel_id}/{message_id}"
+
+
+def _discard_line(league: ReviewLeague) -> str:
+    """The one line of the log channel recording the Discard."""
+    [line] = [sent for sent in league.bot.log_channel.sent if "| Discard job #" in sent]
+    return line
+
+
+def _incomplete_line(league: ReviewLeague) -> str:
+    """The log channel from the line recording the approval as incomplete on, which runs over
+    several messages where it is long, its mentions as the reply writes them: a log line wraps
+    each in code, so that it notifies nobody."""
+    log = league.log()
+    return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("_APPROVED | Incomplete"):])
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1204: a discarded post still standing is told as not posted",
+)
+@pytest.mark.parametrize(("build", "appeals", "staged", "job", "channel_id", "told"), [
+    pytest.param(
+        _verdicts_league, False, [penalty(LIAM)], "announce_heading", VERDICTS_CHANNEL,
+        "⚠️ The heading over round 3's verdicts was posted, but the bot has no record of the post. "
+        "It still stands ({link}): delete it by hand.",
+        id="the heading over the verdicts",
+    ),
+    pytest.param(
+        _verdicts_league, False, [penalty(LIAM)], "announce_verdict", VERDICTS_CHANNEL,
+        f"⚠️ The penalty verdict for <@{LIAM}> was posted, in whole or in part, but the bot has no "
+        "record of the post. It still stands ({link}): delete it by hand, then post it in the "
+        "verdicts channel yourself.",
+        id="a penalty verdict",
+    ),
+    pytest.param(
+        _appeals_league, True, [penalty(LIAM, seconds=-5)], "announce_verdict", VERDICTS_CHANNEL,
+        f"⚠️ The appeal verdict for <@{LIAM}> was posted, in whole or in part, but the bot has no "
+        "record of the post. It still stands ({link}): delete it by hand, then post it in the "
+        "verdicts channel yourself.",
+        id="an appeal verdict",
+    ),
+    pytest.param(
+        _sanction_league, False, [], "announce_heading", VERDICTS_CHANNEL,
+        "⚠️ The heading over round 3's attendance sanctions was posted, but the bot has no record "
+        "of the post. It still stands ({link}): delete it by hand.",
+        id="the heading over the sanction cards",
+    ),
+    pytest.param(
+        _sanction_league, False, [], "announce_sanction", VERDICTS_CHANNEL,
+        f"⚠️ The autosack of <@{LIAM}> was applied. Its card was posted, in whole or in part, but "
+        "the bot has no record of the post. It still stands ({link}): delete it by hand, then post "
+        "it in the verdicts channel yourself.",
+        id="a sanction card",
+    ),
+    pytest.param(
+        _sheet_league, False, [penalty(LIAM)], "attendance_sheet", ATTENDANCE_CHANNEL,
+        "⚠️ The attendance sheet of Pro was posted, in whole or in part, but the bot has no record "
+        "of the post. It still stands ({link}): delete it by hand. Run `/attendance sync` to "
+        "finish it.",
+        id="the attendance sheet",
+    ),
+    pytest.param(
+        _lineup_league, False, [penalty(LIAM)], "refresh_lineup", LINEUP_CHANNEL,
+        "⚠️ The lineup of Pro was posted, in whole or in part, but the bot has no record of the "
+        "post. It still stands ({link}): delete it by hand. It is posted with the next change to "
+        "that division's drivers.",
+        id="the lineup",
+    ),
+])
+async def test_a_review_post_sent_but_not_recorded_is_named_as_standing_once_discarded(
+    tmp_path, build, appeals, staged, job, channel_id, told,
+):
+    """Alex approves round 3's review of Pro. One of its posts reaches its channel and the bot
+    cannot save that it did, so the queue stops with the message standing; a league admin discards
+    the job. The Discard's line in the log channel links the message, for deletion by hand. Alex's
+    reply and the approval's `Incomplete` line say that it was posted and still stands, link it and
+    say what to do, never that it was not posted or not announced. The message stays up and the
+    approval's other jobs run to the end."""
+    league = await build(tmp_path)
+    await refuse_the_job(
+        league.db_path, "results.appeals.approve" if appeals else APPROVAL, job, True,
+    )
+    interaction = await (_approve_appeals if appeals else _approve_reports)(league, staged)
+    await run_queue(league.bot)
+    assert await stopped_at(league) == job
+    standing = league.sent_to(channel_id)[-1]
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert standing in league.channel(channel_id).messages
+    link = _link(channel_id, standing)
+    assert f"left standing, to delete by hand: {link}" in _discard_line(league)
+    for said in (updated_reply(interaction), _incomplete_line(league)):
+        assert told.format(link=link) in said, said
+        assert "not posted" not in said and "not announced" not in said, said
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1204: a discarded verdict still standing is told as not announced",
+)
+async def test_a_verdict_left_standing_in_several_messages_links_each_once_discarded(tmp_path):
+    """Alex approves five seconds for Liam in round 3 with a justification of some 3,000
+    characters. The verdict goes out in several messages, the bot cannot save that it did, and a
+    league admin discards it. The Discard's line, Alex's reply and the approval's `Incomplete` line
+    link every message, in order, and the reply and that line ask for "them" to be deleted by
+    hand."""
+    league = await review_league(tmp_path)
+    await _stop_the_channel(league, VERDICTS_CHANNEL, "announce_verdict", "not recorded")
+    interaction = await _approve_reports(league, [_long_verdict()])
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "announce_verdict"
+    _heading, *verdict = league.sent_to(VERDICTS_CHANNEL)
+    assert len(verdict) > 1
+
+    await discard_job(league.bot)
+
+    links = ", ".join(_link(VERDICTS_CHANNEL, message_id) for message_id in verdict)
+    assert f"left standing, to delete by hand: {links}" in _discard_line(league)
+    told = (
+        f"They still stand ({links}): delete them by hand, then post it in the verdicts channel "
+        "yourself."
+    )
+    for said in (updated_reply(interaction), _incomplete_line(league)):
+        assert told in said, said
+
+
+async def test_a_heading_a_retry_took_down_is_named_as_not_posted_once_discarded(tmp_path):
+    """Alex approves a five-second penalty for Liam in round 3. The heading over the verdicts is
+    posted and the bot cannot save that it was, so the queue stops. On a Retry the bot deletes that
+    heading and Discord refuses the new one; a league admin then discards the job. No heading
+    stands, so the Discard's line links nothing, and Alex's reply and the approval's `Incomplete`
+    line say that the heading was not posted."""
+    league = await review_league(tmp_path)
+    verdicts = league.channel(VERDICTS_CHANNEL)
+    await _stop_the_channel(league, VERDICTS_CHANNEL, "announce_heading", "not recorded")
+    interaction = await _approve_reports(league, [penalty(LIAM)])
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "announce_heading"
+    [heading] = verdicts.messages
+    await _stop_the_channel(league, VERDICTS_CHANNEL, "announce_heading", "not recorded", False)
+    verdicts.fail_when = lambda content, _kwargs: content == HEADING
+    await retry_job(league.bot)
+    assert await stopped_at(league) == "announce_heading"
+    assert heading not in verdicts.messages
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert verdict_headings(league) == []
+    assert "left standing" not in _discard_line(league)
+    told = (
+        "⚠️ The heading over round 3's verdicts was not posted: the verdicts stand beneath none."
+    )
+    for said in (updated_reply(interaction), _incomplete_line(league)):
+        assert told in said, said
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1204: a sheet posted and not recorded is told as not posted and names the sync",
+)
+async def test_a_sheet_not_recorded_while_the_season_is_pending_completion_names_the_amendment(
+    tmp_path,
+):
+    """The season is pending completion, attendance on, and round 3 of Pro is under an amendment
+    whose reports are approved. Alex approves its appeals stage. Pro's attendance sheet is posted
+    and the bot cannot save that it was; a league admin discards the job. The reply and the
+    amendment's `Incomplete` line say that the sheet still stands, link it, and name amending round
+    3 of Pro again, never `/attendance sync`, which is refused while the season is pending
+    completion."""
+    from tests.results import test_amendment_stage_changes as amendment
+
+    league = await amendment._amend_league(
+        tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
+    )
+    _posts_its_sheet(league)
+    await refuse_the_job(league.db_path, amendment.APPEALS, "attendance_sheet", True)
+    interaction = await amendment._approve_appeals(league)
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "attendance_sheet"
+    [sheet] = league.sent_to(ATTENDANCE_CHANNEL)
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    told = (
+        "⚠️ The attendance sheet of Pro was posted, in whole or in part, but the bot has no record "
+        f"of the post. It still stands ({_link(ATTENDANCE_CHANNEL, sheet)}): delete it by hand. "
+    )
+    [incomplete] = [sent for sent in league.bot.log_channel.sent if "| Incomplete" in sent]
+    for said in (updated_reply(interaction), incomplete):
+        [line] = [each for each in said.splitlines() if "attendance sheet of Pro" in each]
+        assert told in line, line
+        assert "`/results rounds amend division_name:Pro round_number:3`" in line, line
+        assert "/attendance sync" not in said, said

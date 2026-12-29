@@ -890,18 +890,18 @@ async def test_an_approval_whose_cascade_reaches_a_later_round_heads_its_sanctio
 
 def _cards_posted_for_real(league: ReviewLeague) -> None:
     """Make the double's announcement post the card as the real hook does, through
-    `announce_sanction`, beneath the banner of the round it is handed, and post nothing while
-    attendance is off."""
+    `announce_sanction`, beneath the banner of the round it is handed, giving back the messages it
+    was announced in, and post nothing while attendance is off."""
     from leaguebot.results.services.review import verdict_announcement_service
 
     recorded = league.attendance.announce_sanction
 
     async def _announce(round_id: int, division_id: int, owed: dict[str, Any], *,
-                        as_text: bool) -> None:
+                        as_text: bool) -> Any:
         await recorded(round_id, division_id, owed, as_text=as_text)
         if not league.attendance_on:
-            return
-        await verdict_announcement_service.announce_sanction(
+            return None
+        return await verdict_announcement_service.announce_sanction(
             league.bot, AwaitedHook(), league.db_path, round_id, owed["driver_user_id"], None,
             *sanction_card_texts(
                 owed["sanction"], f"<@{owed['driver_user_id']}>", 10
