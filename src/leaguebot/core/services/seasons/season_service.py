@@ -481,7 +481,8 @@ class SeasonService:
         when the first found a season.
 
         Empty where the server holds no previewable season, which is the same answer the
-        pair gave and is why the preview's division parameter is optional.
+        pair gave: the division a preview must name [IMG-PRE-003] is then offered no choices,
+        and the preview is refused [IMG-PRE-020].
 
         *timeout* is passed to the connection as its lock wait; pass
         `AUTOCOMPLETE_TIMEOUT_SECONDS` on the autocomplete path so a contended database

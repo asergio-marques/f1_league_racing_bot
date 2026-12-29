@@ -94,7 +94,7 @@ def template_words(template_key: str) -> str:
 
 # ── Aspects ───────────────────────────────────────────────────────────────
 
-#: The eight toggleable aspects, in report order.
+#: The nine toggleable aspects, in report order.
 ASPECTS: tuple[str, ...] = (
     "calendar",
     "lineup",
@@ -595,20 +595,20 @@ class PreviewKind(TypedDict):
 
 
 #: One entry per `/images test` subcommand, describing what that kind needs and what it
-#: draws, so that three separate rules — which parameters a command requires, whether a bare
-#: server may draw it, and what format its round must carry — are read from one table rather
-#: than restated in twelve commands.
+#: draws, so that three separate rules — which parameters a command requires, whether its
+#: division must hold a team [IMG-PRE-024], and what format its round must carry — are read
+#: from one table rather than restated in twelve commands.
 #:
 #: ``draws_roster`` is the load-bearing column and is settled by reading each builder, not
 #: by reading a specification. Two entries mislead anyone who assumes otherwise:
 #:
 #:   * ``rsvp`` draws division, round, format, track, schedule and deadline, and touches
-#:     neither ``context.teams`` nor ``context.drivers`` — so it draws on a server that has
-#:     configured no team at all.
+#:     neither ``context.teams`` nor ``context.drivers`` — so it draws for a division that
+#:     holds no team at all.
 #:   * ``verdict`` opens on ``context.drivers[0]`` and reads that driver's ``team_name``
-#:     for the badge — so it does not.
+#:     for the badge — so it is refused there.
 #:   * ``verdict-banner`` draws the same round as ``verdict`` and names nobody at all — so
-#:     it draws on a server with no driver signed up, where the card beside it cannot.
+#:     it draws for a division that holds no team, where the card beside it cannot.
 #:
 #: ``format_demanded`` is ``None`` where the kind accepts any round, ``False`` where a
 #: mystery round must be refused, and ``True`` where anything but one must be. The same

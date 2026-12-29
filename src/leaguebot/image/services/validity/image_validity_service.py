@@ -1141,7 +1141,7 @@ def plain_template_line(report: ValidityReport) -> str:
     """The whole of what a league is told about one unusable template.
 
     Its own label, what is wrong with it, and what to do — in that order, on one line, so
-    a manager scanning eight aspects reads a row rather than a paragraph.
+    a manager scanning nine aspects reads a row rather than a paragraph.
     """
     label = TEMPLATE_LABELS.get(report.template_key, report.template_key)
     return f"{label}: {plain_reason(report)}. {plain_remedy(report)}"
