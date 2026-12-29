@@ -787,12 +787,16 @@ the other deletes the round's sessions.
 - **An amendment is audited once, at its last approval**, since one cancelled or lapsed changes
   nothing [RES-AMD-062, RES-AMD-065]. Its report stage writes its log line alone, and keeps who
   approved it on the amendment's row (`reports_approved_by`) for that entry.
-- **What an amendment replaced is read from its snapshot** (`amendment_writes.snapshot_record`),
-  which is the round as it stood before stage one and what a revert restores. *Rejected:* a
-  second copy kept for the audit, which would have to be kept in step with the snapshot.
+- **The results an amendment replaced are read from its snapshot**
+  (`amendment_writes.snapshot_record`), which is the round as it stood before stage one and what
+  a revert restores. The snapshot's own pardons are attendance's value, and are left unread.
+  *Rejected:* a second copy kept for the audit, which would have to be kept in step with the
+  snapshot.
 - **Pardons are read through the hook** (`recorded_pardons_on`, "Attendance, through
-  `AttendanceAfterReview`"), on the save's connection, as the round carries them after the save's
-  writes. What is staged is not what is recorded: with attendance off none staged is written.
+  `AttendanceAfterReview`"), on the save's connection, as the round carries them: a report
+  approval reads them after its writes, and an approved amendment twice, before its save
+  rewrites them and after. What is staged is not what is recorded: with attendance off none
+  staged is written.
 - **A driver's results are compared by the account they use now** (`changed_lines`), so that a
   change of account alone is no change of result.
 
