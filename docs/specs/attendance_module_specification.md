@@ -581,7 +581,7 @@
 - [ATT-SHT-032] The sheet of every other division a sacked driver sat in shall be posted again too,
   - [ATT-SHT-033] save one that has no round scored, whose opening sheet is left as it stands.
 - [ATT-SHT-034] The earlier sheet shall be deleted once the new one is posted, by a job of its own. A deletion Discord refuses shall stop the queue, and one a league admin discards shall be named, for deletion by hand.
-- [ATT-SHT-035] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead. A division that has been cancelled shall have its sheet named with no command, the earlier one standing.
+- [ATT-SHT-035] A sheet a league admin discards shall be named in the log channel and in the reply to the change that asked for it, with the "attendance sync" command, naming the division where it is another's. Where the season is Pending completion, it shall be named with amending the round again instead. A division that has been cancelled shall have its sheet named with no command, the earlier one standing. A sheet of a review, of an amendment of a round or of a change to a season's points that reached the channel and still stands shall be named as still standing, with a link to each of its messages, for deletion by hand.
 
 #### The opening sheet
 - [ATT-SHT-036] When a season's placements are first confirmed, each division shall be posted an opening sheet, listing every driver seated full-time in it on no attendance points.
@@ -666,8 +666,8 @@
 - [ATT-SAN-043] The log channel and the reply to the approval shall name the driver and the sanction, with the "attendance sync" command that applies what is owed, naming the subject round.
   - [ATT-SAN-044] Where the season is Pending completion, they shall name amending the round again instead, the sync being refused.
 - [ATT-SAN-045] One whose role change was discarded is applied. It shall be named as applied, with the roles still to take from the driver and to give them by hand, notifying nobody. Its announcement shall still be posted, and no sync named for it.
-- [ATT-SAN-046] One whose announcement was discarded shall be named as applied and not announced.
-- [ATT-SAN-047] A lineup that was discarded shall be named, as one to be posted with the next change to that division's drivers.
+- [ATT-SAN-046] One whose announcement was discarded, of whose card nothing stands, shall be named as applied and not announced. One whose card reached the channel and still stands shall be named as applied, and its card as still standing [RES-VER-030].
+- [ATT-SAN-047] A lineup that was discarded shall be named, as one to be posted with the next change to that division's drivers. One of a review, of an amendment of a round or of a change to a season's points that reached the channel and still stands shall be named as still standing too, with a link to each of its messages, for deletion by hand.
 - [ATT-SAN-048] Where any sanction did not apply or could not be announced, the approval shall be written to the log channel as `Incomplete`, and its reply shall no longer read as a plain success.
 - [ATT-SAN-049] Where the job that works out who is owed a sanction is discarded, it shall be named in the same way, with the "attendance sync" command, or, where the season is Pending completion, with amending the round again.
 
