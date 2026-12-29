@@ -50,12 +50,14 @@ from tests.results.test_review_open_change import (
     _recover,
     _refuse_the_job,
 )
+from tests.results.test_submission_turn_change import tables_drawn_with_notices
 from tests.support.change_queue import (
     MARK,
     MEMBER_ID,
     acknowledgement,
     change_rows,
     discard_job,
+    followup_edits,
     http_error,
     member_interaction,
     queued_log_lines,
@@ -68,6 +70,7 @@ from tests.support.change_queue import (
     typed_message,
     updated_reply,
 )
+from tests.support.drawn_notices import linked_section, logged_notices
 from tests.support.review_league import NOW, ReviewLeague, block_queue
 from tests.support.session_posts import session_post
 
@@ -601,6 +604,37 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     press.message = picker
     await button.callback(press)
     return press
+
+
+@pytest.mark.xfail(strict=True, reason="#572: the review's opening tells its notices to no reply")
+async def test_a_resubmission_s_points_button_s_reply_gains_the_notices_of_the_provisional_tables(
+    tmp_path, monkeypatch,
+):
+    """Images are on, each table drawn with a font substituted, and the season has two points
+    configurations attached. Alex resubmits round 3, types CANCELLED for Qualifying, pastes the
+    Feature Race, its last session, and presses "Heavy". The race is held, the round's results are
+    replaced by the resubmission's, and the provisional results and standings are posted again.
+    Alex's private reply says at first what it says today, that the race is held, scored by
+    "Heavy", and once the tables are up gains, after a blank line, one "Image notices" section
+    naming the race's picture and the two standings pictures, each linked to the log message
+    holding its notice and with it beneath ([IMG-PST-025, IMG-PST-040])."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await _type(league, RACE_PASTE)
+    [picker] = _pickers(league)
+
+    with tables_drawn_with_notices(league, monkeypatch, tmp_path):
+        press = await _choose(league, picker, _button(picker, "Heavy"))
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    notices = logged_notices(league.bot.log_channel)
+    assert len(notices) == 3, notices
+    words = f"✅ The {RACE} of round 3 is held, scored by **Heavy**."
+    assert followup_edits(press) == [
+        words, f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
 
 
 @pytest.mark.parametrize("left_by", ["race", "discarded take-down"])
