@@ -651,7 +651,6 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of every message of the calendar it replaced |
 | `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of every message of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [COR-CAL-023] |
-| `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
 `module.off:<name>` (`module_on` and `module_off` in `framework/models/change.py`), which
