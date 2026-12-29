@@ -1941,10 +1941,6 @@ async def test_a_heading_a_retry_took_down_is_named_as_not_posted_once_discarded
         assert told in said, said
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#1204: a sheet posted and not recorded is told as not posted and names the sync",
-)
 async def test_a_sheet_not_recorded_while_the_season_is_pending_completion_names_the_amendment(
     tmp_path,
 ):

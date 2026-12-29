@@ -384,8 +384,22 @@ def _discarded(view: Any) -> bool:
     return "discarded" in (view.result or {})
 
 
+def _amend_hint(payload: dict[str, Any]) -> str:
+    """The line naming amending the round again, with the division and the round the change
+    concerns where the job's *payload* holds them."""
+    command = _AMEND
+    if "division" in payload and _SUBJECT_NUMBER in payload:
+        command += f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
+    return amend_again_line(command)
+
+
 def _hint(view: Any) -> str:
-    return (view.result or {}).get("hint") or _SYNC
+    """How the manager finishes a discarded job: the line its failure kept, else, for a job whose
+    save failed, the amendment while the season is pending completion and the sync otherwise."""
+    kept = (view.result or {}).get("hint")
+    if kept:
+        return str(kept)
+    return _amend_hint(view.payload) if view.payload.get(_PENDING) else _SYNC
 
 
 def _sanction_name(candidate: dict[str, Any]) -> str:
@@ -540,12 +554,7 @@ async def _sync_hint(
     is refused, the line names amending the round again, as a discarded repost's does, with the
     division and the round the change concerns where the payload holds them."""
     if payload.get(_PENDING):
-        command = _AMEND
-        if "division" in payload and _SUBJECT_NUMBER in payload:
-            command += (
-                f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
-            )
-        return amend_again_line(command)
+        return _amend_hint(payload)
     try:
         return await hook.sync_hint(division_id, round_id)
     except sqlite3.Error:
