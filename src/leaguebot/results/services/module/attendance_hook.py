@@ -14,10 +14,10 @@ points amendment's recalculation.
 `change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles
 [ATT-SAN-039], and so do the six reads that write nothing, which have no write to withhold
 (`pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round`,
-`recorded_pardons`, `recorded_pardons_on`). The writers read the switch on the connection they are handed. **The writers
-write on the save they are handed and commit nothing**, so the round's attendance lands with the
-penalties and points or not at all. **The posting methods raise** `StepFailedOnDiscord` where they
-could not post, for the queue to stop on and try again.
+`recorded_pardons`, `recorded_pardons_on`). The writers read the switch on the connection they are
+handed. **The writers write on the save they are handed and commit nothing**, so the round's
+attendance lands with the penalties and points or not at all. **The posting methods raise**
+`StepFailedOnDiscord` where they could not post, for the queue to stop on and try again.
 """
 from __future__ import annotations
 

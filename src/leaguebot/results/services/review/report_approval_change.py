@@ -28,15 +28,16 @@ saves and resumes:
    is drawn in the seat he now holds, not the one he has left (#712).
 6. **`close`**, **an opening job**, so that it runs last whatever was discarded before it. It
    writes `Penalty review approved | Success`, or `| Incomplete` naming every job a league admin
-   discarded, with what was applied and what it changed (`approval_record`). Where `names` or `apply` was discarded nothing was changed, and it asks for
-   `results.review.open` as the bot, so that a fresh prompt replaces the dead one and the manager
-   may press Approve again at once. Where the approval was made, it asks the round's lane for
-   `results.review.prompt` (stage `appeals`): the submission channel is the conversation's, so the
-   lane takes the review's prompt and approval message down and posts the appeals prompt, saving
-   its id, and a prompt Discord refuses stops that lane alone (C44b).
+   discarded, with what was applied and what it changed (`approval_record`). Where `names` or
+   `apply` was discarded nothing was changed, and it asks for `results.review.open` as the bot, so
+   that a fresh prompt replaces the dead one and the manager may press Approve again at once. Where
+   the approval was made, it asks the round's lane for `results.review.prompt` (stage `appeals`):
+   the submission channel is the conversation's, so the lane takes the review's prompt and approval
+   message down and posts the appeals prompt, saving its id, and a prompt Discord refuses stops that
+   lane alone (C44b).
    **It cannot be discarded**, however the approval went (#439, slice 8): dropped, it would leave
-   the round in its penalty review, or waiting for its appeals, with no prompt and never final
-   until the bot restarts, so a Discard on it is refused, saying which, and only a Retry moves it.
+   the round in its penalty review, or waiting for its appeals, with no prompt and never final until
+   the bot restarts, so a Discard on it is refused, saying which, and only a Retry moves it.
 
 **The check** is the one every control of the review asks (`review_stage_refusal`: the round awaits
 its report verdicts, no resubmission is collecting, the prompt is the current one), that no

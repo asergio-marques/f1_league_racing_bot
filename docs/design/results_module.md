@@ -1203,9 +1203,9 @@ a not-held round's check-in (`check_in_read_on`), an amendment's snapshot of the
 their return (`pardons_of_on`, `put_back_pardons_on`), a driver's attendance row, a division's
 latest scored round, a round's recorded pardons (`recorded_pardons`, and `recorded_pardons_on` on
 the save of an approval, which records them) and the drivers called to a round's check-in
-(`called_to_check_in`), so that results reads and writes none of attendance's tables. The one job of results' own that serves
-attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
-attendance is off (`review_verdicts`' docstring).
+(`called_to_check_in`), so that results reads and writes none of attendance's tables. The one job of
+results' own that serves attendance alone, the heading over the sanction cards, asks `enabled` and
+is dropped while attendance is off (`review_verdicts`' docstring).
 
 **Results passes the subject round and places the warning; attendance judges.** A change that may
 sanction hands `sanction_candidates` the round it concerns (`subject_round_id`: the round a report

@@ -609,8 +609,9 @@ so results imports nothing of attendance. Of its methods, `enabled` reports atte
 reads that only read attendance's tables (`pardons_of_on`, an amendment's snapshot of the round's
 pardons; `attendance_row_of`, a driver's attendance row; `latest_scored_round`, a division's latest
 scored round; `recorded_pardons`, a round's recorded pardons, and `recorded_pardons_on`, the same
-on a save's own connection; `called_to_check_in`, the drivers called to a round's check-in), having no write to withhold. Every other method checks the switch
-itself, on the connection it is handed where it writes, and does nothing while the module is off.
+on a save's own connection; `called_to_check_in`, the drivers called to a round's check-in), having
+no write to withhold. Every other method checks the switch itself, on the connection it is handed
+where it writes, and does nothing while the module is off.
 The placement service, which a sanction moves seats through, the team-role service that gives and
 takes its roles and the lineup poster that posts the lineups it touches are handed to attendance's
 implementation by the builder and not looked up on the bot.
@@ -1353,13 +1354,14 @@ committed and only the notice's post raised, the stop stands and the notice is p
 The specifications ask, for every change to the league's configuration, an audit record and a
 log-channel line (the core specification's "The record of what changed"), and for any other change,
 whatever audit record and log line its own specification asks for. A step hands them back, or a
-service it calls writes the audit record on the save's connection (`record_change_on`). A log line put on the retry
-queue in that save (`OutputRouter.queue_log_on`) cannot be lost to a stop, and is delivered once the
-save has committed (`OutputRouter.deliver_queued`, which hands back the link of each line delivered,
-for a reply to point at the notices of a picture its work drew; a refused try of a post keeps them
-with its lines for the try that posts), under the lock the retry loop shares, so the queue and the
-retry loop never both send it. The queue is handed the router and writes through it, not through the
-bot, since a service does not use the bot to look up other services [ARC-LAY-035].
+service it calls writes the audit record on the save's connection (`record_change_on`). A log line
+put on the retry queue in that save (`OutputRouter.queue_log_on`) cannot be lost to a stop, and is
+delivered once the save has committed (`OutputRouter.deliver_queued`, which hands back the link of
+each line delivered, for a reply to point at the notices of a picture its work drew; a refused try
+of a post keeps them with its lines for the try that posts), under the lock the retry loop shares,
+so the queue and the retry loop never both send it. The queue is handed the router and writes
+through it, not through the bot, since a service does not use the bot to look up other services
+[ARC-LAY-035].
 
 A command declares a `Setting` (its check, any steps before its save, its save on a connection, its
 reply and the tables it writes) and `setting_change` builds the change type, so that the line,

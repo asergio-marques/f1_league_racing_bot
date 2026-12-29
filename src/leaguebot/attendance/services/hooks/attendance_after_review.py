@@ -12,10 +12,10 @@ the switch, for the one job of results' own that serves attendance alone (the he
 sanction cards); `sync_hint` reads none; `change_sanction_roles` acts whatever it says, a sanction
 already saved being owed its roles [ATT-SAN-039]; and the six reads that write nothing,
 `pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round`,
-`recorded_pardons` and `recorded_pardons_on`, have no write to withhold. A writer writes on the save it is handed and
-commits nothing, so a fault in the attendance fails the approval whole. An amendment's
-recalculation rebuilds the amended round's attended flags both ways [ATT-PTS-006]; the first pass
-records upgrade-only.
+`recorded_pardons` and `recorded_pardons_on`, have no write to withhold. A writer writes on the save
+it is handed and commits nothing, so a fault in the attendance fails the approval whole. An
+amendment's recalculation rebuilds the amended round's attended flags both ways [ATT-PTS-006]; the
+first pass records upgrade-only.
 
 **A sanction is one driver's**, and one that does not apply raises. The candidate carries the
 profile, the Discord user, the sanction and the divisions an autosack reaches; the thresholds
