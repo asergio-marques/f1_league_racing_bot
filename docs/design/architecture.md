@@ -2257,7 +2257,8 @@ message of the part that posts it.
 ### One failure path for each starting point
 
 - [ARC-ERR-001] Whatever fails in the end shall be logged in full on the host and, an autocomplete
-  excepted, reported in one line to the log channel. Reporting it shall never raise.
+  excepted, reported in one line to the log channel, save while the bot serves no server, when there
+  is no log channel and the host's log holds it alone [COR-FLT-013]. Reporting it shall never raise.
   *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006].
   - [ARC-ERR-002] A change shall be reported by the queue.
     *Held by:*
@@ -2287,9 +2288,9 @@ message of the part that posts it.
 
 A job the bot is trying again is reported as it first fails, again after the last of the bot's own
 tries, and at each Retry that fails, and not at the bot's other tries. A change that succeeds is
-recorded in the log channel as its specification asks; a failure always is. A command that asks for
-a change meets two in turn: `report_failure` if the request itself fails, and the queue once the
-change is under way.
+recorded in the log channel as its specification asks; a failure always is, save while the bot
+serves no server [ARC-ERR-001]. A command that asks for a change meets two in turn: `report_failure`
+if the request itself fails, and the queue once the change is under way.
 
 - **Changes**, from whatever starting point, are reported by the queue: the outcome to whoever asked
   while their reply can still be updated, and otherwise to the log channel, and to the log channel
@@ -2444,7 +2445,10 @@ A catch-all is `except Exception`. Of the six places:
    (`log_lines.name_of_member`) are this place's too, a line that can be neither posted nor kept
    being logged on the host and dropped, a refusal's record that fails not being answered a second
    time, and a member who cannot be looked up being named by mention alone, because a line to the
-   log channel must not fail the work it records (their docstrings say so);
+   log channel must not fail the work it records; so is finding where a failure is recorded for the
+   reply that tells of it (`where_recorded`), a read that fails being logged on the host and the
+   reply naming the host's log, because it must not cost the member that reply (their docstrings
+   say so);
 4. **Raised again** [ARC-ERR-018]: work run in another thread has its error handed back across the
    thread and raised again, afresh, on the loop that waited for it (`off_the_loop`, in
    `image/utils/svg_document.py`, whose worker catches what the function raises and nothing parsed

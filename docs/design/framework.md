@@ -395,7 +395,7 @@ code to it.
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
-| SQLite's busy timeout is five seconds, sized for the longest legitimate write; an autocomplete asks for a shorter one (`AUTOCOMPLETE_TIMEOUT_SECONDS`) | `framework/db/database.py`, `_BUSY_TIMEOUT_SECONDS` | `test_connections_carry_an_explicit_busy_timeout` |
+| SQLite's busy timeout is five seconds, sized for the longest legitimate write; an autocomplete, and the read that words a failure's reply (`where_recorded`), ask for a shorter one (`AUTOCOMPLETE_TIMEOUT_SECONDS`) | `framework/db/database.py`, `_BUSY_TIMEOUT_SECONDS` | `test_connections_carry_an_explicit_busy_timeout`, `test_a_failure_reply_waits_a_second_at_most_for_the_database` |
 | The database runs in WAL with `synchronous` left at FULL, durability chosen over speed | `_enable_wal` | `test_migrations_leave_the_database_in_wal_mode`, `test_connections_keep_full_durability` |
 | Four idle connections are kept to be lent again | `_IDLE_CONNECTIONS_KEPT` | `test_no_more_than_four_idle_connections_are_kept` |
 
@@ -747,9 +747,20 @@ reuses (core's `picture_remedy`; the framework holds no rule of what a picture's
 holds neither the converter's absence nor the sources).
 
 `report_failure` never raises: its reply and its line are each tried on their own. Its docstring
-gives the reason for the reply's words. The tree steps aside for a command with its own error
-handler (`test_a_command_with_its_own_error_handler_is_left_alone`). `on_event_error` drops the
-listener's own arguments, which can hold a member's message, and never raises
+gives the reason for the reply's words. Before the reply it asks `where_recorded` where the fault is
+recorded [COR-FLT-014], which asks `OutputRouter.log_destination` where the log goes. The cost is
+one read ahead of the reply, of the settings row the league's server check reads before every
+interaction. A locked database could hold it past the three seconds an unanswered interaction has,
+so it waits `AUTOCOMPLETE_TIMEOUT_SECONDS` at most
+(`test_a_failure_reply_waits_a_second_at_most_for_the_database`). Where there is no log channel, or
+the read raises, the reply names the host's log, which holds the fault either way
+(`test_a_failure_with_no_log_channel_to_record_it_names_the_host_s_log`). *Rejected:* posting the
+line first and wording the reply from its result, since `post_log` returns None both for a line kept
+for retry and for one dropped, and a slow Discord post would use up the three seconds; and
+`asyncio.wait_for`, which does not bound an aiosqlite read (`framework/utils/autocomplete.py`). The
+tree steps aside for a command with its own error handler
+(`test_a_command_with_its_own_error_handler_is_left_alone`). `on_event_error` drops the listener's
+own arguments, which can hold a member's message, and never raises
 (`test_the_event_error_handler_never_raises`).
 
 **The framework's refusal and fault types**, each caught by name:
