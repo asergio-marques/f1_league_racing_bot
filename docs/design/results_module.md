@@ -208,7 +208,7 @@ and works on the delete's own connection, in its save, committing nothing:
 | `season_deleted` | `season_deleted_on` | deletes the season's links to configurations, its copy of their points, its amendment state and its working copy |
 | `profiles_deleted` | `profiles_deleted_on` | lets go of the drivers' profiles in the driver rows and standings, which keep naming them by account |
 | `profiles_merged` | `profiles_merged_on` | moves the absorbed driver's rows onto the driver kept |
-| `bot_packed` | `bot_packed_on` | clears the ids of the submission prompts, by which they would be edited, and the points-configuration pickers' rows, and hands back the amendment sweep's job id for the pack to keep |
+| `bot_packed` | `bot_packed_on` | clears the ids of the submission prompts, by which they would be edited, those of the messages saying that a round waits, and the points-configuration pickers' rows, and hands back the amendment sweep's job id for the pack to keep |
 
 ### What a restart loses
 
@@ -617,11 +617,12 @@ round's lane and approved on the league lane:
   refuses stops that round alone.
 - **The opening judges another round's amendment in its own save** (`review_open_change`'s `open`):
   while one is open it works out no standings and plans no posting job, and the review opens all the
-  same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a restart, a
-  replaced channel, a discarded approval, a discarded opening or prompt) is the queue's own request,
-  so none is refused for the amendment: the review is owed whatever the amendment does, which may be
-  undone before the opening's turn comes. A resubmission's Cancel publishes nothing. The check's
-  refusal goes by origin, not by whom the opening is for, and no request reaches it today.
+  same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a restart,
+  the end of a wait, a replaced channel, a discarded approval, a discarded opening or prompt) is
+  the queue's own request, so none is refused for the amendment: the review is owed whatever the
+  amendment does, which may be undone before the opening's turn comes. A resubmission's Cancel
+  publishes nothing. The check's refusal goes by origin, not by whom the opening is for, and no
+  request reaches it today.
   *Rejected:* asking the review publishing nothing while an amendment is open: that is judged as the
   change is asked, so a restart, which undoes the amendment ahead of the opening, would leave
   unposted tables it could post. The prompt's state carries whether the round's tables stand, so
@@ -1135,7 +1136,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `test_mode_turned_on` | `season_points_service.seed_test_configs_on` | seeds the test configurations where the core specification's [COR-TST-009] says, whatever results' switch, through the writers `/results config` uses, and hands back the names and the audit entries as a `TestModePart` |
 | `review_sections_read` | `season_points_service.review_section` | results' section of a season review |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `division_channels.division_lines`, `division_channel_faults`, `channel_uses`, `setting_channels` | a division's channels, read for the reviews, the channel registry (answering nothing while results is off) and the factory reset and the test-mode purge |
-| `held_messages_read` | `results_purge_service.held_messages` | the ids of every post results holds, in any season and whatever the switch (tables, standings, classifications, verdicts and banners, notes, prompts, points-configuration pickers, review warnings, and the amendment announcements superseded), which the test-mode purge leaves |
+| `held_messages_read` | `results_purge_service.held_messages` | the ids of every post results holds, in any season and whatever the switch (tables, standings, classifications, verdicts and banners, notes, prompts, the messages saying that a round waits, points-configuration pickers, review warnings, and the amendment announcements superseded), which the test-mode purge leaves |
 | `picture_channels_read` | `division_channels.picture_channels` | a division's channels for the results, standings, verdicts and verdict banner outputs asked (the verdicts and the banner share the verdicts channel), counted as pictures (needing Attach Files), answering nothing while results is off |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | results' configuration in the season's fingerprint |
 | `round_leads_read` | `round_start.submission_leads` | answers the submission's lead for every round, whatever results' switch ("The round's `results` job") |
