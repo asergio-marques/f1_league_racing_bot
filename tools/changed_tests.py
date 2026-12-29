@@ -230,14 +230,14 @@ def _test_class(
         _put(support, f"{cls.name}::{CLASS_LEVEL}", None, _shape(shell))
 
 
-def _module_strings(source: str) -> dict[str, str]:
-    """The module-level names a file binds to a string, as `_REASON = "#42: ..."` binds one.
+def _module_constants(source: str) -> dict[str, ast.expr]:
+    """What each module-level name of a file is bound to, as `_REASON = "#42: ..."` binds one.
 
     Each name an assignment binds is read on its own, so `A = B = "..."` binds both. A name bound
     more than once is left out: which of its values a marker reads cannot be told without running
-    the module, and reading the wrong one could hide a change.
+    the module, and reading the wrong one could hide a change. So is one bound to another name.
     """
-    strings: dict[str, str] = {}
+    values: dict[str, ast.expr] = {}
     bound: dict[str, int] = {}
     for statement in ast.parse(source).body if source else []:
         if isinstance(statement, ast.Assign):
@@ -249,32 +249,30 @@ def _module_strings(source: str) -> dict[str, str]:
         for target in targets:
             for name in (n.id for n in ast.walk(target) if isinstance(n, ast.Name)):
                 bound[name] = bound.get(name, 0) + 1
-        if isinstance(value, ast.Constant) and isinstance(value.value, str):
-            for target in targets:
-                if isinstance(target, ast.Name):
-                    strings[target.id] = value.value
-    return {name: text for name, text in strings.items() if bound[name] == 1}
+            if isinstance(target, ast.Name) and value is not None and not isinstance(value, ast.Name):
+                values[target.id] = value
+    return {name: value for name, value in values.items() if bound[name] == 1}
 
 
-def _is_issue_marker(decorator: ast.expr, issue: str, strings: dict[str, str] | None = None) -> bool:
-    """`@pytest.mark.xfail(..., reason="#<issue>: ...")`, the tests stage's marker.
+def _resolved(value: ast.expr | None, constants: dict[str, ast.expr]) -> ast.expr | None:
+    """What *value* stands for: what the module-level constant it names is bound to, or itself."""
+    return constants.get(value.id) if isinstance(value, ast.Name) else value
 
-    The reason may be the string itself or a module-level name bound to it, found in *strings*.
-    """
-    if not isinstance(decorator, ast.Call) or not ast.unparse(decorator.func).endswith("xfail"):
+
+def _is_issue_reason(value: ast.expr | None, issue: str, constants: dict[str, ast.expr]) -> bool:
+    """The string `"#<issue>: ..."`, or a module-level constant bound to it."""
+    text = _resolved(value, constants)
+    return isinstance(text, ast.Constant) and isinstance(text.value, str) and text.value.startswith(f"#{issue}:")
+
+
+def _is_issue_marker(mark: ast.expr | None, issue: str, constants: dict[str, ast.expr]) -> bool:
+    """`pytest.mark.xfail(..., reason="#<issue>: ...")`, the tests stage's marker."""
+    if not isinstance(mark, ast.Call) or not ast.unparse(mark.func).endswith("xfail"):
         return False
-    for keyword in decorator.keywords:
-        if keyword.arg != "reason":
-            continue
-        value = keyword.value
-        if isinstance(value, ast.Constant) and isinstance(value.value, str):
-            return value.value.startswith(f"#{issue}:")
-        if isinstance(value, ast.Name) and value.id in (strings or {}):
-            return (strings or {})[value.id].startswith(f"#{issue}:")
-    return False
+    return any(k.arg == "reason" and _is_issue_reason(k.value, issue, constants) for k in mark.keywords)
 
 
-def _without_markers(node: ast.AST, issue: str, strings: dict[str, str] | None = None) -> tuple[ast.AST, int]:
+def _without_markers(node: ast.AST, issue: str, constants: dict[str, ast.expr]) -> tuple[ast.AST, int]:
     """A copy of a test or helper less the issue's markers, and how many it had.
 
     A marker is read on a test's own decorators and on any case built anywhere in it: in its
@@ -284,17 +282,17 @@ def _without_markers(node: ast.AST, issue: str, strings: dict[str, str] | None =
     copied = copy.deepcopy(node)
     removed = 0
     if isinstance(copied, _DEFS):
-        kept = [d for d in copied.decorator_list if not _is_issue_marker(d, issue, strings)]
+        kept = [d for d in copied.decorator_list if not _is_issue_marker(d, issue, constants)]
         removed = len(copied.decorator_list) - len(kept)
         copied.decorator_list = kept
     for call in [n for n in ast.walk(copied) if isinstance(n, ast.Call)]:
         for keyword in [k for k in call.keywords if k.arg == "marks"]:
             value = keyword.value
-            if _is_issue_marker(value, issue, strings):
+            if _is_issue_marker(value, issue, constants):
                 call.keywords.remove(keyword)
                 removed += 1
             elif isinstance(value, (ast.List, ast.Tuple)):
-                left = [e for e in value.elts if not _is_issue_marker(e, issue, strings)]
+                left = [e for e in value.elts if not _is_issue_marker(e, issue, constants)]
                 removed += len(value.elts) - len(left)
                 if left:
                     value.elts = left
@@ -304,7 +302,11 @@ def _without_markers(node: ast.AST, issue: str, strings: dict[str, str] | None =
 
 
 def _only_markers_removed(
-    before: _Unit, after: _Unit, issue: str, strings_before: dict[str, str], strings_after: dict[str, str]
+    before: _Unit,
+    after: _Unit,
+    issue: str,
+    constants_before: dict[str, ast.expr],
+    constants_after: dict[str, ast.expr],
 ) -> bool:
     """The test lost some of the issue's markers, and nothing else changed.
 
@@ -312,8 +314,8 @@ def _only_markers_removed(
     """
     if before.node is None or after.node is None or before.bound_twice or after.bound_twice:
         return False
-    was, had = _without_markers(before.node, issue, strings_before)
-    now, has = _without_markers(after.node, issue, strings_after)
+    was, had = _without_markers(before.node, issue, constants_before)
+    now, has = _without_markers(after.node, issue, constants_after)
     return had > has and _shape(was) == _shape(now)
 
 
@@ -344,7 +346,7 @@ def changed_tests(repo: str, base: str, head: str = "HEAD", issue: str | None = 
         after_source = _side(repo, head_sha, path, status != "D")
         before_tests, before_support = _units(before_source, path)
         after_tests, after_support = _units(after_source, path)
-        strings_before, strings_after = _module_strings(before_source), _module_strings(after_source)
+        constants_before, constants_after = _module_constants(before_source), _module_constants(after_source)
         for nodeid in sorted(before_tests.keys() | after_tests.keys()):
             before, after = before_tests.get(nodeid), after_tests.get(nodeid)
             if before is None and after is not None:
@@ -352,7 +354,7 @@ def changed_tests(repo: str, base: str, head: str = "HEAD", issue: str | None = 
             elif after is None and before is not None:
                 deleted_tests[nodeid] = before
             elif before is not None and after is not None and before.shape != after.shape:
-                if issue and _only_markers_removed(before, after, issue, strings_before, strings_after):
+                if issue and _only_markers_removed(before, after, issue, constants_before, constants_after):
                     markers.append(nodeid)
                 else:
                     tests.append({"nodeid": nodeid, "change": "modified"})
@@ -361,11 +363,11 @@ def changed_tests(repo: str, base: str, head: str = "HEAD", issue: str | None = 
             if before is None and after is not None:
                 added_support[(path, name)] = after
             elif after is None and before is not None:
-                if issue and strings_before.get(name, "").startswith(f"#{issue}:"):
+                if issue and _is_issue_reason(constants_before.get(name), issue, constants_before):
                     continue
                 deleted_support[(path, name)] = before
             elif before is not None and after is not None and before.shape != after.shape:
-                if issue and _only_markers_removed(before, after, issue, strings_before, strings_after):
+                if issue and _only_markers_removed(before, after, issue, constants_before, constants_after):
                     markers.append(f"{path}::{name}")
                 else:
                     support.append({"file": path, "name": name, "change": "modified"})
