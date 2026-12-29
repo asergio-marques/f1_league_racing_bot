@@ -361,10 +361,6 @@ class LentReply:
 
     held: _Held
 
-    @property
-    def interaction(self) -> discord.Interaction:
-        return self.held.interaction
-
 
 @dataclass(frozen=True)
 class _Saved:
