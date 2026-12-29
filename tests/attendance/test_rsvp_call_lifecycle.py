@@ -739,8 +739,9 @@ async def test_a_call_that_fails_beside_answers_kept_says_they_count(tmp_path, f
     """No call stands for round 1, but answers to an earlier call are kept for it (both drivers
     answered it before it was taken down). Its post fails, Discord refusing it or the check-in
     channel gone: the queue stops, its notice saying the answers are kept and count, never that
-    no attendance rows are open (owner, 2026-10-09: "Make the line tell the truth"); a Discard
-    names `/attendance post-check-in` to post the call by hand."""
+    no attendance rows are open (owner, 2026-10-09: "Make the line tell the truth"), and giving
+    `/attendance post-check-in` once ([ATT-CAL-038]); a Discard names it too, to post the call by
+    hand."""
     db_path = await _make_db(tmp_path)
     await _seed_answers(db_path, {FULL_TIME_PROFILE: "ACCEPTED", RESERVE_PROFILE: "DECLINED"})
     if fault == "the channel is gone":
@@ -759,7 +760,8 @@ async def test_a_call_that_fails_beside_answers_kept_says_they_count(tmp_path, f
         RESERVE_PROFILE: "DECLINED",
     }
     notice = _logged(bot)
-    assert "answers given to an earlier call of this round are kept, and count" in notice
+    assert "the answers given to the earlier call are kept, and count" in notice
+    assert notice.count("/attendance post-check-in") == 1
     assert NOTHING_LEFT not in notice
     assert "no attendance rows were opened" not in notice
 

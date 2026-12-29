@@ -119,6 +119,9 @@ NOTHING_LEFT = ("no call stands, and no attendance rows are open for this round 
 MAY_HAVE_LANDED = ("; it may have reached Discord all the same: the bot posts it again on its "
                    "next try, while the check-in deadline is ahead, and any second copy is to be "
                    "deleted by hand")
+#: What the stop notice adds where no call stands: the command that posts one, filled in.
+POST_BY_HAND = ("; once the cause is cleared, a call discarded is posted by hand with "
+                "`/attendance post-check-in division: Pro round: 3`")
 NOT_POSTED = "ATTENDANCE | check-in call | NOT POSTED"
 
 
@@ -2984,7 +2987,9 @@ async def test_a_call_posted_again_after_its_take_down_that_fails_says_its_answe
     posted again. Posting it fails, Discord refusing the message or the check-in channel gone:
     the queue stops at `post_call`, and its stop notice says no call stands and that the answers
     to the earlier call are kept and count if this call is posted before the deadline (owner,
-    2026-10-11: "Notice says what's left"); the log channel says nothing of a call not posted.
+    2026-10-11: "Notice says what's left"), and gives `/attendance post-check-in` with Pro and
+    round 3 filled in ([ATT-CAL-038], [ATT-CAL-041]); the log channel says nothing of a call not
+    posted.
     The answers are kept. A league admin discards the job: the reply names the check-in call and
     `/attendance post-check-in`."""
     league = await ongoing_league(tmp_path, attendance=True)
@@ -3007,7 +3012,7 @@ async def test_a_call_posted_again_after_its_take_down_that_fails_says_its_answe
     assert len(await league.rows(
         "SELECT * FROM driver_round_attendance WHERE round_id = ?", R3
     )) == 2
-    assert any(ANSWERS_KEPT in line for line in _stop_notices(league))
+    assert any(f"{ANSWERS_KEPT}{POST_BY_HAND}" in line for line in _stop_notices(league))
     assert not [line for line in _log_lines(league) if line.startswith(NOT_POSTED)]
 
     await discard_job(league.bot)
@@ -3087,9 +3092,10 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
     """Attendance on. Pro's round 3, its call standing and answered, is brought forward to three
     days out; its call is taken down and posted again, and the send times out, and times out
     again on Retry. The stop notice, and the line of the Retry that failed, each say that no call
-    stands and the answers are kept, and end that the call may have reached Discord all the same:
-    the bot posts it again on its next try, while the check-in deadline is ahead, and any second
-    copy is to be deleted by hand ([ATT-CAL-040]; owner, 2026-10-11: "Notice says what's left")."""
+    stands and the answers are kept, that the call may have reached Discord all the same: the bot
+    posts it again on its next try, while the check-in deadline is ahead, and any second copy is
+    to be deleted by hand ([ATT-CAL-040]; owner, 2026-10-11: "Notice says what's left"), and which
+    command posts it by hand ([ATT-CAL-041])."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
@@ -3106,7 +3112,51 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
     retried = [line for line in _stop_notices(league) if line.startswith("❌ Retry of job #")]
     assert retried
     for line in (stop, retried[-1]):
-        assert f"{ANSWERS_KEPT}{MAY_HAVE_LANDED}" in line
+        assert f"{ANSWERS_KEPT}{MAY_HAVE_LANDED}{POST_BY_HAND}" in line
+
+
+async def test_a_refused_first_call_whose_round_keeps_answers_gives_the_command_once(
+    tmp_path, monkeypatch,
+):
+    """Attendance on. Pro's round 3 has no call standing but holds the answers given to an earlier
+    one, and an amendment is to post its call at once (`_call_to_post_at_once`). Discord refuses
+    it: the stop notice says the answers are kept and gives `/attendance post-check-in` for Pro and
+    round 3, once ([ATT-CAL-038], [ATT-CAL-041])."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    _real_call(league, monkeypatch)
+    await _call_to_post_at_once(league)
+    league.channel(PRO_CH.checkin).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Permissions"
+    )
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "post_call"
+    notice = _stop_notices(league)[-1]
+    assert f"{ANSWERS_KEPT}{POST_BY_HAND}" in notice
+    assert notice.count("`/attendance post-check-in division: Pro round: 3`") == 1
+
+
+async def test_a_refused_call_of_a_round_renumbered_gives_the_command_for_its_new_number(
+    tmp_path, monkeypatch,
+):
+    """Attendance on. Pro's round 4, with no call yet, is moved to three days out, before round 3,
+    so it is round 3 when its call is posted, and Discord refuses the call. The stop notice gives
+    `/attendance post-check-in` for round 3, the number the round bears by then, never round 4
+    ([ATT-CAL-041])."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    _real_call(league, monkeypatch)
+    await _amended(league, number=4, scheduled_at=_at(league, days=3))
+    league.channel(PRO_CH.checkin).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Permissions"
+    )
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "post_call"
+    assert POST_BY_HAND in _stop_notices(league)[-1]
+    assert "round: 4`" not in _stop_notices(league)[-1]
 
 
 @pytest.mark.parametrize("fault", ["the call is refused", "the channel is gone"])
@@ -3117,8 +3167,9 @@ async def test_a_call_posted_again_that_discord_refuses_stops_the_queue_and_is_p
     and no answers; an amendment's save stops and is discarded past the call's moment, so the
     amendment is to post the call at once (`_call_to_post_at_once`). Posting it fails, Discord
     refusing it or the check-in channel gone: the queue stops at `post_call`, its stop notice
-    saying no call stands and no attendance rows are open until this one is posted; the log
-    channel says nothing of a call not posted. Once the cause is cleared, Retry posts the call
+    saying no call stands and no attendance rows are open until this one is posted, and giving
+    `/attendance post-check-in` with Pro and round 3 filled in ([ATT-CAL-041]); the log channel
+    says nothing of a call not posted. Once the cause is cleared, Retry posts the call
     once and the amendment finishes (owner, 2026-10-10, decision 3: "Stop the queue")."""
     league = await ongoing_league(tmp_path, attendance=True)
     _real_call(league, monkeypatch)
@@ -3133,7 +3184,7 @@ async def test_a_call_posted_again_that_discord_refuses_stops_the_queue_and_is_p
     await run_queue(league.bot)
 
     assert await _stopped_at(league) == "post_call"
-    assert any(NOTHING_LEFT in line for line in _stop_notices(league))
+    assert any(NOTHING_LEFT in line and POST_BY_HAND in line for line in _stop_notices(league))
     assert not [line for line in _log_lines(league) if line.startswith(NOT_POSTED)]
     assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
 
@@ -3164,9 +3215,11 @@ async def test_a_discarded_call_post_says_what_is_left(tmp_path, monkeypatch, le
     Where the take-down was discarded, the log channel says nothing of a call not posted, and
     the reply never bids the manager remove by hand a call that is the round's only one. (earlier
     call kept) The earlier call stands with its answers, its record kept, and the stop notice
-    says so. (no call can be seen) The call itself was deleted: its record is dropped, the post
-    is recorded as having vanished, the stop notice says none can be seen, and the reply never
-    says it was kept (owner, 2026-10-09: "Make it"; 2026-10-11: "Notice says what's left")."""
+    says so, giving no command, as `/attendance post-check-in` is refused while a call stands
+    ([ATT-CAL-062]); in the other two it gives it, filled in ([ATT-CAL-041]). (no call can be
+    seen) The call itself was deleted: its record is dropped, the post is recorded as having
+    vanished, the stop notice says none can be seen, and the reply never says it was kept
+    (owner, 2026-10-09: "Make it"; 2026-10-11: "Notice says what's left")."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
@@ -3191,6 +3244,7 @@ async def test_a_discarded_call_post_says_what_is_left(tmp_path, monkeypatch, le
     if left != "nothing":
         assert not [line for line in _log_lines(league) if line.startswith(NOT_POSTED)]
     notices = _stop_notices(league)
+    assert any(POST_BY_HAND in line for line in notices) == (left != "earlier call kept")
 
     await discard_job(league.bot)
 

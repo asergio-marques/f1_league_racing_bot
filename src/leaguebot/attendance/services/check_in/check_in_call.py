@@ -395,19 +395,21 @@ def check_in_steps(
             """The stop this failure makes, saying what it leaves for the round. Where the earlier
             call cannot be seen either, what is left of it is deleted and its record dropped in the
             stop's own save (`StepFailedOnDiscord.record`), a message that cannot be deleted named
-            in the log channel for deletion by hand, its answers kept."""
+            in the log channel for deletion by hand, its answers kept.
+
+            An amendment's call names no command in its job's name, as the call's own change does
+            (`describe_post`), so the stop gives it here [ATT-CAL-041, ATT-CHG-024], save where the
+            earlier call still stands: the command is refused while one does [ATT-CAL-062]."""
             vanished = earlier is not None and await rsvp_service._call_vanished(ctx.bot, earlier)
             forget: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None
             if vanished:
                 forget = await forget_vanished_call(ctx, service, router, row, round_id, division_id)
-            if answers_kept and not timed_out and not amending:
-                left = rsvp_service.ANSWERS_KEPT.format(
-                    division=division, round=row["round_number"]
-                )
-            else:
-                left = rsvp_service.left_for_the_queue(
-                    earlier is not None, answers_kept, vanished, timed_out=timed_out
-                )
+            left = rsvp_service.left_for_the_queue(
+                earlier is not None, answers_kept, vanished, timed_out=timed_out
+            )
+            if ctx.kind != CHECK_IN_CALL and (earlier is None or vanished):
+                by_hand = rsvp_service.posted_by_hand(division, row["round_number"])
+                left += f"; once the cause is cleared, {by_hand}"
             return picture_lines.carried_by(StepFailedOnDiscord(
                 reason,
                 result={"earlier_left": earlier is not None and not vanished,
@@ -578,11 +580,10 @@ def check_in_steps(
             await attendance_record_store.keep_only(db, round_id, drivers)
 
     async def describe_post(ctx: StepContext) -> str:
-        return (
-            f"{call_what(ctx.payload)} (a call discarded is posted by hand with "
-            f"`/attendance post-check-in division: {ctx.payload.get('division_name', '?')} "
-            f"round: {ctx.payload.get('round_number', '?')}`)"
+        by_hand = rsvp_service.posted_by_hand(
+            ctx.payload.get("division_name", "?"), ctx.payload.get("round_number", "?")
         )
+        return f"{call_what(ctx.payload)} ({by_hand})"
 
     return {
         GIVE_UP: Step(GIVE_UP, StepKind.SAVE, give_up, still_due=give_up_still_due,
