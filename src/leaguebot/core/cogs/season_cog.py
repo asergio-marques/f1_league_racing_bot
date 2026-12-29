@@ -111,6 +111,7 @@ class SeasonCog(commands.Cog):
         outcome, and a stopped queue holds the review whole.
         """
         for fault in review.faults:
+            # Divided, because sixteen templates each with its reason can pass Discord's limit.
             for chunk in chunk_message(fault):
                 await interaction.followup.send(chunk, ephemeral=True)
         await self.bot.change_queue.ask(
