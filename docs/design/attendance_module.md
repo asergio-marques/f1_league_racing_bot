@@ -385,7 +385,10 @@ and when it is late are the attendance specification's [ATT-CAN-010, ATT-CAN-013
 core specification's [COR-CAN-026]; the change holds the notice to them through the
 call's own lateness rules, so that the call's deadline (`deadline_of`) and a restart under test mode
 (`left_to_advance`) judge the notice as they judge the call, and past the deadline it closes the
-check-in and posts nothing. Where the kept timer, or advance, finds the notice owed, a channel not
+check-in and posts nothing. The notice's own job judges the deadline again on every try, as the
+call's does ("The post judges the deadline again on every try"): the job planned here carries
+`until_deadline`, which one planned by the cancellation itself does not, a notice that replaces a
+standing call being owed however late it is retried [ATT-CAN-009]. Where the kept timer, or advance, finds the notice owed, a channel not
 set or a job discarded is named by the change's closing line in the log channel, the change having
 no command to reply to (`notice_not_given_lines`).
 
@@ -615,6 +618,7 @@ moment.
 | Moment missed | Judged by | Judged |
 |---|---|---|
 | the call | `give_up`, then `post_call` | as the change starts and again on every try of the post, against the deadline |
+| the notice of a round called off, in the call's place | `give_up`, then `notify_checkin` | as the change starts and again on every try of the post, against the deadline |
 | the last notice | `_notice_not_due`: asked before the late call it reminds of has posted, it waits behind the call and is judged again as it starts | at the ask and as the change starts, against the deadline |
 | the deadline | `_deadline_not_due` | as the change starts, against the call's mark that the deadline has run |
 | the clean-up | `_not_cleaned` | as the change starts, against the round's mark that the check-in is over |
@@ -629,8 +633,12 @@ check-in and tells the log channel (`give_up`). Pinned by
 on the queue until its deadline has passed. The judgement is in the job itself (`post`) and not in
 its `still_due`: the queue asks `still_due` again before it saves the job's record, so a deadline
 passing while the call was being sent would leave a call on Discord with no record of it. An
-amendment posts its call through the same job, so both are judged in one place. A call asked by
+amendment posts its call through the same job, so both are judged in one place. The notice that
+takes the call's place for a round called off is judged the same way, in its own job
+(`notify_checkin`). A call or a notice asked by
 `/test-mode advance` is judged by no clock on any try. Pinned by
+`test_a_called_off_round_s_stopped_notice_is_tried_again_only_until_its_deadline`,
+`test_advance_posts_a_called_off_rounds_notice_past_its_deadline`,
 `test_a_stopped_call_tried_again_past_its_deadline_is_given_up` and
 `test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up`.
 
