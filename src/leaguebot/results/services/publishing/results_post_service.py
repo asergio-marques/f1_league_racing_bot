@@ -119,7 +119,9 @@ class PostedTable(NamedTuple):
     the picture's drawing had to report, its render notices and the problem of a picture that was
     due and not drawn, which the job returns as lines of its own. *old_channel_id* is the channel
     *old* was recorded as posted in, ``None`` where none was recorded (`standing_posts.posted_in`
-    then takes the present channel).
+    then takes the present channel). *undrawn_line* is the index, among the lines of the posting's
+    tables taken together, of the one saying why this championship's picture was not drawn, None
+    where it was or none was due.
     """
 
     new: list[int]
@@ -130,6 +132,7 @@ class PostedTable(NamedTuple):
     fault: str | None = None
     lines: tuple[str, ...] = ()
     old_channel_id: int | None = None
+    undrawn_line: int | None = None
 
     @property
     def at_discord(self) -> bool:
@@ -189,6 +192,14 @@ DRAWN_LINES_ATTRIBUTE = "drawn_lines"
 #: drawing's fault. The text that went out in its place failed too, so no table carries it, and
 #: the job keeps its line on the stop for the try that posts to hand back.
 PICTURE_FAULTS_ATTRIBUTE = "picture_faults"
+
+#: The attribute a failed send of standings carries, by championship, the index among the drawn
+#: lines (`DRAWN_LINES_ATTRIBUTE`) of the one saying why its picture was not drawn.
+UNDRAWN_ATTRIBUTE = "undrawn_lines"
+
+#: The attribute a failed send of one championship's text carries, naming the championship: those
+#: before it in the posting's order were sent, and those after it were not tried.
+FAILED_TEXT_ATTRIBUTE = "failed_text"
 
 
 def fault_of(error: BaseException) -> str:
@@ -995,10 +1006,14 @@ async def produce_standings(
                 # What the pictures said is kept on the stop, for the try that posts to hand back.
                 if lines:
                     setattr(failure, DRAWN_LINES_ATTRIBUTE, lines)
+                    setattr(failure, UNDRAWN_ATTRIBUTE, drawn.undrawn)
                 if faults:
                     setattr(failure, PICTURE_FAULTS_ATTRIBUTE, faults)
                 raise
-            tables = pictures + texts
+            tables = pictures + [
+                each._replace(undrawn_line=drawn.undrawn.get(each.championship or ""))
+                for each in texts
+            ]
             if tables:
                 tables[0] = tables[0]._replace(lines=lines)
             return tables
@@ -1206,6 +1221,7 @@ async def _produce_standings_sections(
             # next try and a legacy caller can take them down.
             earlier = [*already_sent, *(message_id for table in posted for message_id in table.new)]
             note_left_standing(failure, standings_channel.id, earlier)
+            setattr(failure, FAILED_TEXT_ATTRIBUTE, championship)
             raise
         old: list[int] = []
         if previous_id is not None:

@@ -30,7 +30,9 @@ removes them first, so a retry leaves no second copy.
 alone. Image's posting functions, for a results table's picture and for a standings picture alike,
 save no id and delete no message: they hand back what they posted with the messages it replaces,
 so a drawn table is recorded and its old messages deleted by this module's jobs as a text table's
-are.
+are. What a picture said (its notices, why it was not drawn, what became of its text) goes with
+the job's result and with every stop of it (`DrawnKept`), a dropped connection included, so the
+try that posts hands it back.
 
 **A standings job covers a round's both championships**, since the text flow posts one message
 carrying both and only the graphics are posted one each.
@@ -55,7 +57,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -66,19 +68,23 @@ import discord
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     GuildUnavailable,
+    PictureMissed,
     PlannedStep,
     StepFailedOnDiscord,
     StepKind,
     StepResult,
+    TextOutcome,
     DRAWN_KEYS,
     drawn_kept,
     left_standing,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import Round, RoundStatus
-from leaguebot.core.models.fault_source import FaultSource, source_of
+from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
+from leaguebot.core.services.modules.image_drawing import (
+    picture_remedy, why_not_drawn, with_host_remedy,
+)
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.services.queue.change_types import (
@@ -89,7 +95,10 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.utils.hooks import AwaitedHook
-from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
+from leaguebot.framework.utils.log_lines import (
+    PictureLines, drawn_notices_section, framed_picture_lines,
+)
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.standings_kept import StandingsKept
@@ -108,7 +117,9 @@ from leaguebot.results.services.publishing.results_drawing_composer import point
 from leaguebot.results.services.publishing.results_post_service import (
     AMEND_COMMAND,
     DRAWN_LINES_ATTRIBUTE,
+    FAILED_TEXT_ATTRIBUTE,
     PICTURE_FAULTS_ATTRIBUTE,
+    UNDRAWN_ATTRIBUTE,
     UploadFault,
     _delete_posting,
     amend_again_line,
@@ -461,6 +472,100 @@ def _with_host_remedy(lines: tuple[str, ...], remedy: str) -> tuple[str, ...]:
     if remedy == NO_REMEDY:
         return with_nothing_to_put_right(lines)
     return tuple(with_host_remedy(line, then=_then(remedy)) for line in lines)
+
+
+def _why_no_picture(fault: str, picture: str, remedy: str) -> str | None:
+    """Why the *picture* picture was not drawn, as a stop notice says it, *fault* being the words
+    that say so; None where Discord did not take it, the picture having been drawn."""
+    if isinstance(fault, UploadFault):
+        return None
+    reason = fault.reason if isinstance(fault, FaultWords) else fault
+    return why_not_drawn(
+        reason, source_of(fault), template=None if remedy == NO_REMEDY else picture
+    )
+
+
+def _results_not_rendered(
+    lines: tuple[str, ...], remedy: str, text: TextOutcome
+) -> list[PictureMissed]:
+    """The results picture as one never posted, where its render gave a line of *lines* saying
+    why (`FaultWords`), *text* being what became of its text."""
+    return [
+        PictureMissed("results", _why_no_picture(line, "results", remedy), text, index)
+        for index, line in enumerate(lines)
+        if isinstance(line, FaultWords)
+    ]
+
+
+def _standings_missed(
+    pictured: PictureLines,
+    lines: tuple[str, ...],
+    faults: Mapping[str, str],
+    undrawn: Mapping[str, int],
+    remedy: str,
+    texts: Mapping[str, TextOutcome],
+) -> PictureLines:
+    """*pictured* with each championship whose standings picture was never posted, in the order
+    they are posted: one with a fault of *faults*, whose line is the last of *pictured*, saying
+    it was posted as text; one of *undrawn*, whose line of *lines* says why. *texts* is what
+    became of each championship's text."""
+    posted_as_text = len(pictured.lines) - 1
+    for championship in STANDINGS_ID_COLUMNS:
+        label = f"{championship} standings"
+        if championship in faults:
+            pictured = pictured.missing(PictureMissed(
+                label, _why_no_picture(faults[championship], "standings", remedy),
+                texts[championship], posted_as_text,
+            ))
+        elif championship in undrawn:
+            index = undrawn[championship]
+            pictured = pictured.missing_from(
+                [PictureMissed(
+                    label, _why_no_picture(lines[index], "standings", remedy),
+                    texts[championship], index,
+                )],
+                lines,
+            )
+    return pictured
+
+
+def _text_outcomes(error: BaseException) -> dict[str, TextOutcome]:
+    """What became of each championship's text where the standings' post failed on *error*: the
+    championship *error* names (`FAILED_TEXT_ATTRIBUTE`) was refused or not confirmed, those
+    before it were sent and those after it were not tried. Each is not tried where *error* names
+    none."""
+    outcomes = dict.fromkeys(STANDINGS_ID_COLUMNS, TextOutcome.NEXT)
+    failed = getattr(error, FAILED_TEXT_ATTRIBUTE, None)
+    if failed is None:
+        return outcomes
+    for championship in outcomes:
+        if championship == failed:
+            outcomes[championship] = (
+                TextOutcome.REFUSED if isinstance(error, discord.HTTPException)
+                else TextOutcome.UNCONFIRMED
+            )
+            break
+        outcomes[championship] = TextOutcome.SENT
+    return outcomes
+
+
+def _handed_back(ctx: StepContext, result: dict[str, Any]) -> StepResult:
+    """*result* of a try that ends with no table to post, handing back what an earlier try's
+    pictures said, but for the lines on pictures never posted: this try posts nothing in their
+    place, and the stop has said why they were missing."""
+    kept = drawn_kept(ctx.kept)
+    left_out = {each.line for each in kept.missed if each.line is not None}
+    linked = kept.linked
+    if linked is not None:
+        linked -= sum(1 for index in left_out if index < linked)
+    pictured = PictureLines(
+        tuple(line for index, line in enumerate(kept.lines) if index not in left_out),
+        kept.pictures, linked,
+    )
+    return StepResult(
+        result={**result, **pictured.result()}, lines=pictured.lines, linked=pictured.linked,
+        drawn=pictured.drawn(),
+    )
 
 
 def _standings_job(
@@ -1009,16 +1114,17 @@ async def _post_session_results(
         except Exception as error:
             kept = _stranded(error, channel_id)
             if kept is not None:
-                raise StepFailedOnDiscord(
+                raise drawn_kept(ctx.kept).carried_by(StepFailedOnDiscord(
                     "the results were posted in part and the rest was refused", result=kept
-                ) from error
+                )) from error
             raise
-        return StepResult(
-            result={"new": line.new, "old": line.old, "drawn": False, "channel_id": channel_id},
-            then=_deletes(
-                standing_posts.posted_in(line.old_channel_id, channel_id), line.old, what,
-            ),
+        ended = _handed_back(
+            ctx,
+            {"new": line.new, "old": line.old, "drawn": False, "channel_id": channel_id},
         )
+        return dataclasses.replace(ended, then=_deletes(
+            standing_posts.posted_in(line.old_channel_id, channel_id), line.old, what,
+        ))
     driver_rows = await load_driver_rows(ctx.db_path, row["id"], session_type)
     points_map = points_cell_map(driver_rows)
     try:
@@ -1031,18 +1137,32 @@ async def _post_session_results(
         )
     except Exception as error:
         kept = _stranded(error, channel_id)
-        picture_lines = framed_picture_lines(
-            ctx.named, ctx.what,
-            _with_host_remedy(tuple(getattr(error, DRAWN_LINES_ATTRIBUTE, ())), payload["remedy"]),
-            kept=ctx.kept, label=payload["label"],
+        drawn_lines = _with_host_remedy(
+            tuple(getattr(error, DRAWN_LINES_ATTRIBUTE, ())), payload["remedy"]
+        )
+        pictured = framed_picture_lines(
+            ctx.named, ctx.what, drawn_lines, kept=ctx.kept, label=payload["label"],
         ).plus(*_refused_picture_line(ctx, error, rnd, payload, picture="results"))
+        faults = getattr(error, PICTURE_FAULTS_ATTRIBUTE, None)
+        if faults:
+            pictured = pictured.missing(PictureMissed(
+                "results", _why_no_picture(faults["results"], "results", payload["remedy"]),
+                TextOutcome.NEXT, len(pictured.lines) - 1,
+            ))
+        else:
+            pictured = pictured.missing_from(
+                _results_not_rendered(drawn_lines, payload["remedy"], TextOutcome.NEXT),
+                drawn_lines,
+            )
+        if isinstance(error, UPLOAD_FAULTS):
+            pictured = pictured.text_failed(error)
         if kept is not None:
-            raise picture_lines.carried_by(StepFailedOnDiscord(
+            raise pictured.carried_by(StepFailedOnDiscord(
                 "the results were posted in part and the rest was refused", result=kept
             )) from error
-        if picture_lines.lines and isinstance(error, discord.HTTPException):
-            raise picture_lines.carried_by(StepFailedOnDiscord(
-                "the results were refused", result=None
+        if pictured.lines and isinstance(error, UPLOAD_FAULTS):
+            raise pictured.carried_by(StepFailedOnDiscord(
+                "the results could not be posted", result=None
             )) from error
         raise
     result = {
@@ -1051,22 +1171,30 @@ async def _post_session_results(
     }
     # What the picture said when it was drawn on an earlier try, kept on that try's stop, is handed
     # back with this one's.
-    drawn = framed_picture_lines(
-        ctx.named, ctx.what, _with_host_remedy(posted.lines, payload["remedy"]),
-        kept=ctx.kept, label=payload["label"],
-    )
-    lines = drawn.lines
+    drawn_lines = _with_host_remedy(posted.lines, payload["remedy"])
+    pictured = framed_picture_lines(
+        ctx.named, ctx.what, drawn_lines, kept=ctx.kept, label=payload["label"],
+    ).text_now(TextOutcome.SENT)
     if posted.fault is not None:
-        lines += (picture_fallback_line(
+        pictured = pictured.plus(picture_fallback_line(
             ctx.named, ctx.what, picture="results", division=rnd["division_name"],
             round_number=rnd["round_number"], fault=posted.fault,
             put_right=_put_right(
                 "results", payload["remedy"], at_discord=posted.at_discord,
                 source=posted.fault_source,
             ),
-        ),)
+        ))
+        pictured = pictured.missing(PictureMissed(
+            "results", _why_no_picture(posted.fault, "results", payload["remedy"]),
+            TextOutcome.SENT, len(pictured.lines) - 1,
+        ))
+    else:
+        pictured = pictured.missing_from(
+            _results_not_rendered(drawn_lines, payload["remedy"], TextOutcome.SENT), drawn_lines,
+        )
     return StepResult(
-        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked,
+        result={**result, **pictured.result()}, lines=pictured.lines, linked=pictured.linked,
+        drawn=pictured.drawn(),
         then=_deletes(
             standing_posts.posted_in(posted.old_channel_id, channel_id), posted.old, what,
         ),
@@ -1125,7 +1253,7 @@ async def _post_standings(
     round_id = payload["round_id"]
     rnd = await _round_row(ctx.db_path, round_id)
     if not rnd["standings_channel_id"]:
-        return StepResult(result={"dropped": True})
+        return _handed_back(ctx, {"dropped": True})
     division_id = int(rnd["division_id"])
     guild = await _league_guild(ctx.bot)
     channel_id = int(rnd["standings_channel_id"])
@@ -1159,18 +1287,29 @@ async def _post_standings(
         )
     except Exception as error:
         kept = _stranded(error, channel_id)
-        picture_lines = framed_picture_lines(
-            ctx.named, ctx.what,
-            _with_host_remedy(tuple(getattr(error, DRAWN_LINES_ATTRIBUTE, ())), payload["remedy"]),
-            kept=ctx.kept, label=payload["label"],
+        drawn_lines = _with_host_remedy(
+            tuple(getattr(error, DRAWN_LINES_ATTRIBUTE, ())), payload["remedy"]
+        )
+        pictured = framed_picture_lines(
+            ctx.named, ctx.what, drawn_lines, kept=ctx.kept, label=payload["label"],
         ).plus(*_refused_picture_line(ctx, error, rnd, payload, picture="standings"))
+        pictured = _standings_missed(
+            pictured, drawn_lines,
+            getattr(error, PICTURE_FAULTS_ATTRIBUTE, None) or {},
+            getattr(error, UNDRAWN_ATTRIBUTE, None) or {},
+            payload["remedy"], _text_outcomes(error),
+        )
+        # A retry, and the one message of a textual posting, carry both championships: what
+        # became of it is what became of each.
+        if isinstance(error, UPLOAD_FAULTS) and not hasattr(error, FAILED_TEXT_ATTRIBUTE):
+            pictured = pictured.text_failed(error)
         if kept is not None:
-            raise picture_lines.carried_by(StepFailedOnDiscord(
+            raise pictured.carried_by(StepFailedOnDiscord(
                 "the standings were posted in part and the rest was refused", result=kept
             )) from error
-        if picture_lines.lines and isinstance(error, discord.HTTPException):
-            raise picture_lines.carried_by(StepFailedOnDiscord(
-                "the standings were refused", result=None
+        if pictured.lines and isinstance(error, UPLOAD_FAULTS):
+            raise pictured.carried_by(StepFailedOnDiscord(
+                "the standings could not be posted", result=None
             )) from error
         raise
     what = f"round {rnd['round_number']}'s standings"
@@ -1199,14 +1338,14 @@ async def _post_standings(
     fault = failed.fault if failed is not None else None
     # What the pictures said when they were drawn on an earlier try, kept on that try's stop, is
     # handed back with this one's.
-    drawn = framed_picture_lines(
-        ctx.named, ctx.what,
-        _with_host_remedy(tuple(line for t in tables for line in t.lines), payload["remedy"]),
-        kept=ctx.kept, label=payload["label"],
+    drawn_lines = _with_host_remedy(
+        tuple(line for t in tables for line in t.lines), payload["remedy"]
     )
-    lines = drawn.lines
+    pictured = framed_picture_lines(
+        ctx.named, ctx.what, drawn_lines, kept=ctx.kept, label=payload["label"],
+    ).text_now(TextOutcome.SENT)
     if fault is not None:
-        lines += (picture_fallback_line(
+        pictured = pictured.plus(picture_fallback_line(
             ctx.named, ctx.what, picture="standings", division=rnd["division_name"],
             round_number=rnd["round_number"], fault=fault,
             put_right=_put_right(
@@ -1214,9 +1353,19 @@ async def _post_standings(
                 at_discord=failed is not None and failed.at_discord,
                 source=FaultSource.LEAGUE if failed is None else failed.fault_source,
             ),
-        ),)
+        ))
+    pictured = _standings_missed(
+        pictured, drawn_lines,
+        {t.championship: t.fault for t in tables if t.championship and t.fault is not None},
+        {
+            t.championship: t.undrawn_line
+            for t in tables if t.championship and t.undrawn_line is not None
+        },
+        payload["remedy"], dict.fromkeys(STANDINGS_ID_COLUMNS, TextOutcome.SENT),
+    )
     return StepResult(
-        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=then
+        result={**result, **pictured.result()}, lines=pictured.lines, linked=pictured.linked,
+        drawn=pictured.drawn(), then=then,
     )
 
 

@@ -2801,9 +2801,8 @@ _UNSAID = pytest.mark.xfail(
     pytest.param("results", "dropped", id="results-connection-dropped-then-retried", marks=_UNSAID),
     pytest.param("standings", "dropped", id="standings-connection-dropped-then-retried",
                  marks=_UNSAID),
-    pytest.param("results", "not recorded", id="results-not-recorded-then-retried", marks=_UNSAID),
-    pytest.param("standings", "not recorded", id="standings-not-recorded-then-retried",
-                 marks=_UNSAID),
+    pytest.param("results", "not recorded", id="results-not-recorded-then-retried"),
+    pytest.param("standings", "not recorded", id="standings-not-recorded-then-retried"),
 ])
 async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_round(
     tmp_path, picture, stopped,
@@ -3025,8 +3024,6 @@ async def test_a_stop_names_each_championship_whose_standings_picture_could_not_
     pytest.param("standings", "UPDATE division_results_config SET standings_channel_id = NULL",
                  id="the standings channel gone"),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a post that ends early on a retry drops its kept notices")
 async def test_a_post_that_ends_early_on_a_retry_hands_back_its_kept_notices(
     tmp_path, picture, ending,
 ):

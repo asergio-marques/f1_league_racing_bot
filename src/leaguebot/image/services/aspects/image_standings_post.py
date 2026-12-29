@@ -25,7 +25,8 @@ IMG-PST-007].
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 import discord
 
@@ -56,13 +57,15 @@ class StandingsDrawn:
     a championship whose file is None is one the caller posts as its text section, and
     that section alone. *lines* are what the drawing had to report (its render notices, and the
     faults of pictures that were due and not drawn), headed by the toggle's name, for the job that
-    posts the standings to write.
+    posts the standings to write. *undrawn* gives, by the championship whose picture was due and
+    not drawn, the index in *lines* of the one saying why.
     """
 
     applicable: bool = False
     drivers: discord.File | None = None
     constructors: discord.File | None = None
     lines: tuple[str, ...] = ()
+    undrawn: Mapping[str, int] = field(default_factory=dict)
 
     def file_of(self, championship: str) -> discord.File | None:
         """The picture of *championship* ("drivers" or "constructors"), or None."""

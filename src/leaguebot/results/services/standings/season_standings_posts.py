@@ -50,7 +50,7 @@ from leaguebot.framework.models.change import (
     drawn_part,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
-from leaguebot.core.models.fault_source import FaultSource, source_of
+from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
 from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.services.switches.module_service import ModuleService
@@ -89,8 +89,11 @@ def with_nothing_to_put_right(lines: Iterable[str]) -> tuple[str, ...]:
     """*lines* of standings pictures under a season's cancellation, each of one not drawn for
     want of Inkscape saying that nothing puts it right, with no word of the host."""
     return tuple(
-        f"{line} To put it right: {nothing_puts_it_right('standings')}"
-        if source_of(line) is FaultSource.HOST else line
+        FaultWords(
+            f"{line} To put it right: {nothing_puts_it_right('standings')}", line.source,
+            reason=line.reason,
+        )
+        if isinstance(line, FaultWords) and line.source is FaultSource.HOST else line
         for line in lines
     )
 

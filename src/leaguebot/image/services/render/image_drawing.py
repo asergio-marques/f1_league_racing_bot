@@ -910,6 +910,7 @@ class ImageDrawing:
 
         lines: list[str] = []
         files: dict[str, discord.File] = {}
+        undrawn: dict[str, int] = {}
         try:
             for championship in STANDINGS_TEMPLATE_KEYS:
                 drawing = drawings.get(championship)
@@ -919,7 +920,11 @@ class ImageDrawing:
                 decision = await image_standings_post.render_png(
                     self._config, self._renderer, drawing
                 )
-                lines.extend(image_standings_post.lines_of(what, decision))
+                made = image_standings_post.lines_of(what, decision)
+                if decision.problem is not None:
+                    # The problem's line is the last of them.
+                    undrawn[championship] = len(lines) + len(made) - 1
+                lines.extend(made)
                 if decision.posts_image:
                     png = decision.png_paths[0]
                     files[championship] = discord.File(str(png), filename=png.name)
@@ -929,7 +934,7 @@ class ImageDrawing:
             raise
         return StandingsDrawn(
             applicable=True, drivers=files.get("drivers"),
-            constructors=files.get("constructors"), lines=tuple(lines),
+            constructors=files.get("constructors"), lines=tuple(lines), undrawn=undrawn,
         )
 
     def discard_attachment(self, *attachments: discord.File | None) -> None:
