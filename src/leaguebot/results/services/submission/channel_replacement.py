@@ -31,8 +31,9 @@ last paste may be ahead of it on the queue. Its first job, ``settle``, is one sa
 `results.review.prompt` is dropped once the row names another channel, so ``ask_review`` reads it
 first: tables it says stand are not posted again; where one was discarded, or held back by another
 round's amendment, the review is asked to post all afresh and its lines naming them are written
-here; a cancel's line and record are carried, with the name of the member who cancelled. A prompt
-asked without publishing says nothing of the tables: the round's row does.
+here; a cancel's or a failure's line and record are carried, with the name of the member who
+cancelled, or who pressed Resubmit. A prompt asked without publishing says nothing of the tables:
+the round's row does.
 
 **A round still waiting for an earlier one is owed no review** (`review_wait`): ``ask_review``
 tells the log channel that its results are kept and which rounds it goes on waiting for, and asks
@@ -353,8 +354,10 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                 "round_id": round_id, "label": "Provisional Results", "publish": publish,
                 "round_number": number, "division_name": division,
             }
-            cancelled = next(
-                (prompt for prompt in owed if prompt.get("returning") == "cancelled"), None
+            # A cancel or a failure whose line a stopped prompt still owes.
+            ended = next(
+                (prompt for prompt in owed if prompt.get("returning") in ("cancelled", "failed")),
+                None,
             )
             if row["resubmitting"]:
                 # The resubmission's collection is in the deleted channel: it ends, as at a
@@ -365,11 +368,11 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                     started_by_named=made.get("started_by_named"),
                     round_label=f"round {number} ({division})",
                 )
-            elif cancelled is not None:
-                asked.update(
-                    returning="cancelled",
-                    cancelled_by_named=cancelled.get("cancelled_by_named"),
-                )
+            elif ended is not None:
+                asked["returning"] = ended["returning"]
+                for key in ("cancelled_by_named", "started_by_named", "round_label"):
+                    if ended.get(key) is not None:
+                        asked[key] = ended[key]
             if ctx.actor_id is None or asked.get("returning"):
                 line += held_back
             follow_on = FollowOn(

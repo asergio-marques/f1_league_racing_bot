@@ -988,9 +988,7 @@ async def test_a_prompt_stopped_in_the_deleted_channel_is_carried_to_the_fresh_o
 
 @pytest.mark.parametrize("returning, said, recorded", [
     pytest.param("cancelled", CANCELLED_LINE, f"cancelled by {ALEX}", id="cancelled"),
-    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed", marks=pytest.mark.xfail(
-        strict=True, reason="#792: a failed return is not carried to the fresh channel",
-    )),
+    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed"),
 ])
 async def test_an_ended_resubmission_s_stopped_prompt_is_carried_to_the_fresh_channel(
     tmp_path, returning, said, recorded,

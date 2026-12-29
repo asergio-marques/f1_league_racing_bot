@@ -1025,6 +1025,11 @@ class ResubmissionCancelView(LeagueView):
 
 CANCELLED_LINE = "↩️ **Resubmission cancelled.** The earlier results stand."
 
+FAILED_LINE = (
+    "⚠️ **Resubmission failed.** The earlier results stand, and any session entered again was not "
+    "kept. Press **🔄 Resubmit Initial Results** to start over."
+)
+
 
 @posts_in_a_job
 async def take_down_cancel_message(message: discord.Message | discord.PartialMessage) -> None:
@@ -1044,11 +1049,9 @@ async def take_down_cancel_message(message: discord.Message | discord.PartialMes
 
 
 @posts_in_a_job
-async def send_cancelled_line(sub_channel: discord.TextChannel) -> None:
-    """Tell the submission channel that a resubmission was cancelled and the earlier results
-    stand. The one place it is sent, for the review's job."""
-    await post_in_owned_channel(
-        sub_channel, CANCELLED_LINE, mentions=discord.AllowedMentions.none()
-    )
+async def send_resubmission_end_line(sub_channel: discord.TextChannel, line: str) -> None:
+    """Tell the submission channel how a resubmission ended: *line* is `CANCELLED_LINE` or
+    `FAILED_LINE`. The one place either is sent, for the review's jobs."""
+    await post_in_owned_channel(sub_channel, line, mentions=discord.AllowedMentions.none())
 
 

@@ -1076,10 +1076,7 @@ async def test_a_cancelled_resubmission_is_recorded_once_the_review_is_back(tmp_
 
 @pytest.mark.parametrize("returning, said, recorded", [
     pytest.param("cancelled", CANCELLED_LINE, f"cancelled by {ALEX}", id="cancelled"),
-    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed", marks=pytest.mark.xfail(
-        strict=True, reason="#792: a failed return is logged before its prompt stands, and is not "
-                            "carried on",
-    )),
+    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed"),
 ])
 async def test_a_resubmission_s_return_whose_prompt_was_discarded_is_told_once_it_is_back(
     tmp_path, returning, said, recorded,
@@ -1184,7 +1181,6 @@ async def test_a_cancel_button_already_gone_completes_its_take_down(tmp_path):
     assert (await _channel_row(league.db_path))["resubmitting"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a failed resubmission's channel is told nothing")
 async def test_a_resubmission_that_fails_before_the_swap_returns_to_review_and_says_so(tmp_path):
     """A resubmission that failed before its results were swapped in leaves the earlier results
     standing: the bot asks for the review back, the channel is told once, after the prompt, that
@@ -1233,9 +1229,7 @@ async def _amend_round_two(league: ReviewLeague) -> None:
 
 @pytest.mark.parametrize("returning, unposted", [
     ("cancelled", False),
-    pytest.param("failed", False, marks=pytest.mark.xfail(
-        strict=True, reason="#792: a failed resubmission's channel is told nothing",
-    )),
+    ("failed", False),
     ("recovery", False),
     pytest.param("cancelled", True),
     pytest.param("recovery", True),
