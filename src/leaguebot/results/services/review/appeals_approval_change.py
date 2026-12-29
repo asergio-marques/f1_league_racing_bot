@@ -14,9 +14,9 @@ of jobs the queue saves and resumes:
 2. **`apply`**, **one save for everything the approval writes**: the corrections and the appeal
    records, the points (a session that cannot be scored **raises**), the standings snapshots from
    this round on, the round made final with its former drivers marked, the division's status
-   refreshed, and the round's submission row closed with the amendment record's `closed_at`. The
-   round is final and its row closed in the same save as the corrections, so a stop after it
-   leaves no review to restore. Where the division is now done it asks for the season's wind-down
+   refreshed, the round's submission row closed with the amendment record's `closed_at`, and the
+   audit's entry [RES-LOG-012]. The round is final and its row closed in the same save as the
+   corrections, so a stop after it leaves no review to restore. Where the division is now done it asks for the season's wind-down
    as a change of its own, and it asks what the division's waiting rounds are now owed
    (`review_wait.wait_follow_ons_on`): the next one's review opens after this approval's posts.
    A failure rolls the lot back: nothing is changed and the review is still open. It plans every
@@ -62,6 +62,7 @@ import aiosqlite
 
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.models.change import (
+    AuditRecord,
     FollowOn,
     PlannedStep,
     StepKind,
@@ -86,6 +87,7 @@ from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
 from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
 from leaguebot.results.services.review.approval_record import (
+    decisions,
     sanction_lines,
     sanctioned,
     sanctioned_lines,
@@ -210,6 +212,20 @@ def appeals_approval_change(
         await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
 
+        # The audit's entry, in this save [RES-LOG-012].
+        round_of = {"round_id": round_id, "round_number": round_number}
+        audit = AuditRecord(
+            "APPEALS_REVIEW_APPROVED",
+            {**round_of, "status": facts.status.value, "affected_drivers": before},
+            {
+                **round_of,
+                "status": RoundStatus.FINAL.value,
+                "decisions": decisions(staged, actor_id, when),
+                "affected_drivers": after,
+            },
+            division_id,
+        )
+
         named = await _named_drivers_on(db, division_id, [p.driver_user_id for p in staged])
         is_sprint = facts.format is RoundFormat.SPRINT
         body = "\n".join([
@@ -245,6 +261,7 @@ def appeals_approval_change(
                 "round_number": round_number, "division_name": division_name,
                 "corrections": len(staged), "body": body,
             },
+            audits=(audit,),
             then=tuple(then),
             follow_ons=follow_ons,
         )

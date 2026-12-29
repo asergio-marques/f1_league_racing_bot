@@ -69,9 +69,6 @@ from tests.results.test_review_open_change import _refuse_the_job
 
 KIND = "results.appeals.approve"
 
-_NOT_AUDITED = pytest.mark.xfail(
-    strict=True, reason="#1149: the approval of a round's appeals is not audited",
-)
 APPEALS_PROMPT = 8902
 #: The appeals review's approval question the submission row names (#783), and one it replaced.
 APPROVAL_QUESTION = 8905
@@ -740,7 +737,6 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     )
 
 
-@_NOT_AUDITED
 async def test_the_appeals_approval_is_audited(tmp_path):
     """Marco won round 3's race and Liam came second. Alex approves the round's appeals with one
     correction staged, 5 seconds taken off Liam. As soon as the save that applies it is made, the
