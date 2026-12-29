@@ -123,8 +123,10 @@ change where only a later job cannot.
 not posted, and each reason they give is marked on the job (`DRAWN_TOLD`), in the save that keeps
 where the notice landed and in that of the Retry's line, so that a reason that first arose on a try
 which wrote nothing is still owed. A Discard writes in its own save every kept line nothing has
-told (`log_lines.unposted_picture_lines`), and the job's result keeps the pictures for the reply.
-Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try`
+told (`log_lines.unposted_picture_lines`), and so does a job ended with nothing more to post: no
+longer due, or the message it edits gone. The job's result keeps the pictures for the reply.
+Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try` and
+`test_a_stopped_post_no_longer_due_still_tells_its_picture_s_notices`
 (`tests/framework/test_change_queue_drawn.py`).
 
 **The stop notice is one log-channel message** carrying the stop line and the buttons. It is
@@ -189,6 +191,7 @@ records the outcome: every change type writes its outcome line as a step.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 import sqlite3
@@ -209,6 +212,7 @@ from leaguebot.framework.models.change import (
     ChangeOrigin,
     ChangeState,
     DRAWN_KEYS,
+    drawn_part,
     PictureMissed,
     reasons_of,
     reasons_told,
@@ -248,6 +252,7 @@ from leaguebot.framework.utils.interaction_errors import (
     failure_line,
 )
 from leaguebot.framework.utils.log_lines import (
+    PictureLines,
     cleared_line,
     conversation_ended_line,
     discarded_line,
@@ -1992,14 +1997,16 @@ class ChangeQueue:
         produced: StepResult | None = None
         try:
             if step.still_due is not None and not await step.still_due(ctx):
+                dropped = StepResult(result={"dropped": True})
                 return await self._complete(
-                    change, row, StepResult(result={"dropped": True}), stopped_as
+                    change, row, self._with_owed(change, row, dropped, ctx.kept), stopped_as
                 )
             if step.kind is not StepKind.SAVE and recheck.still_open is not None:
                 async with get_connection(self._db_path) as db:
                     standing = await recheck.still_open(db)
                 if not standing:
-                    return await self._complete(change, row, recheck.ended, stopped_as)
+                    ended = self._with_owed(change, row, recheck.ended, ctx.kept)
+                    return await self._complete(change, row, ended, stopped_as)
             if step.kind is StepKind.SAVE:
                 async with self._writing:
                     # Asked again with the lock held: a save of another lane may have landed
@@ -2117,7 +2124,8 @@ class ChangeQueue:
 
         *recheck* is asked, where the step has a record, with the write lock held: where the step
         is then no longer due, or its conversation has ended, the record is not run and the step
-        is marked done as dropped, what it sent standing untracked.
+        is marked done as dropped, what it sent standing untracked, and what its pictures said
+        written all the same (`_with_owed`).
         """
         async with self._writing:
             checking = recheck if recheck is not None and record is not None else None
@@ -2129,7 +2137,10 @@ class ChangeQueue:
                         due_again
                         and (checking.still_open is None or await checking.still_open(db))
                     ):
-                        result, record = checking.ended, None
+                        kept = json.loads(row["result"]) if row["result"] else None
+                        if result.drawn is not None:
+                            kept = with_reasons_told(result.drawn.saved(), reasons_told(kept))
+                        result, record = self._with_owed(change, row, checking.ended, kept), None
                     if record is not None:
                         await record(db)
                     saved = await self._save_result(db, change, row, result, stopped_as)
@@ -2141,6 +2152,35 @@ class ChangeQueue:
                     await db.rollback()
                     raise
         return await self._delivered(change, saved, row)
+
+    def _owed_pictures(
+        self, change: aiosqlite.Row, row: aiosqlite.Row, kept: dict[str, Any] | None
+    ) -> PictureLines:
+        """What the log is still owed of the pictures of the job *row*, which will post nothing
+        more, from what it *kept* (`unposted_picture_lines`). A stop notice that landed and could
+        not be saved has told its reasons all the same (`_unsaved_notices`)."""
+        unsaved = self._unsaved_notices.get(row["id"])
+        if unsaved is not None:
+            kept = with_reasons_told(kept or {}, unsaved[2])
+        return unposted_picture_lines(self._named(change), change["what"], kept)
+
+    def _with_owed(
+        self, change: aiosqlite.Row, row: aiosqlite.Row, ended: StepResult,
+        kept: dict[str, Any] | None,
+    ) -> StepResult:
+        """*ended*, the end of a job that posts nothing more (no longer due, or the message it
+        edits gone), with what the log is still owed of its pictures after its own lines, and
+        what was *kept* of them on its result, for the reply to list [COR-QUE-089]. *ended* as it
+        stands where the job kept nothing of a picture."""
+        if not drawn_part(kept):
+            return ended
+        owed = self._owed_pictures(change, row, kept)
+        return dataclasses.replace(
+            ended,
+            result={**ended.result, **drawn_part(kept)},
+            lines=(*ended.lines, *owed.lines),
+            linked=None if owed.linked is None else len(ended.lines) + owed.linked,
+        )
 
     async def _delivered(
         self, change: aiosqlite.Row, saved: _Saved | None, row: aiosqlite.Row
@@ -2195,7 +2235,9 @@ class ChangeQueue:
             if step.kind is StepKind.EDIT and step.gone_line is not None:
                 gone = step.gone_line if isinstance(step.gone_line, str) else step.gone_line(ctx)
                 lines = (gone,)
-            completed = StepResult(result={"gone": True}, lines=lines)
+            completed = self._with_owed(
+                change, row, StepResult(result={"gone": True}, lines=lines), ctx.kept
+            )
             return await self._complete(
                 change, row, completed, await self._stopped_as(change, row, ctx),
                 record=self._recording(
@@ -2821,10 +2863,6 @@ class ChangeQueue:
             try:
                 if started:
                     kept = json.loads(job["result"]) if job["result"] else {}
-                    # A notice that landed and could not be saved has told its reasons too.
-                    unsaved = self._unsaved_notices.get(job["id"])
-                    if unsaved is not None:
-                        kept = with_reasons_told(kept, unsaved[2])
                     discarded = {**kept, "discarded": {"by": presser, "at": now.isoformat()}}
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                 else:
@@ -2837,9 +2875,7 @@ class ChangeQueue:
                     if line_id is not None:
                         ids.append(line_id)
                     if started:
-                        pictured = unposted_picture_lines(
-                            self._named(change), change["what"], kept
-                        )
+                        pictured = self._owed_pictures(change, job, kept)
                         for index, line in enumerate(pictured.lines):
                             line_id = await self._router.queue_log_on(db, line)
                             if line_id is not None:

@@ -247,7 +247,6 @@ async def test_a_discarded_post_s_notices_reach_the_log_and_the_reply_once(env, 
 @pytest.mark.parametrize("case", [
     "at the retry", "while being recorded", "its stop notice never landed", "its message gone",
 ])
-@pytest.mark.xfail(strict=True, reason="#1178: the notices of a post no longer due are never told")
 async def test_a_stopped_post_no_longer_due_still_tells_its_picture_s_notices(env, case):
     """A job draws one picture with a notice and cannot draw another. It ends without its post:
     refused, and no longer due at the bot's next try; sent on its first try, and no longer due as
