@@ -29,14 +29,14 @@ last paste may be ahead of it on the queue. Its first job, ``settle``, is one sa
 
 **What a prompt left stopped on the deleted channel's lane still owed is carried over.** Such a
 `results.review.prompt` is dropped once the row names another channel, so ``ask_review`` reads it
-first: tables it says stand are not posted again; where one was discarded the review publishes all
-afresh and its lines naming them are written here; a cancel's line and record are carried, with the
-name of the member who cancelled.
+first: tables it says stand are not posted again; where one was discarded, or held back by another
+round's amendment, the review publishes all afresh and its lines naming them are written here; a
+cancel's line and record are carried, with the name of the member who cancelled.
 
 **A review is asked back even while another round of the division is being amended**, publishing
 nothing: the opening drops a publishing request of the bot's while the amendment holds the
-division, which would leave the fresh channel with no prompt. A table discarded before then stays
-unposted, its line naming the commands that post it.
+division, which would leave the fresh channel with no prompt. A table discarded or held back
+before then stays unposted, its line saying what posts it.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
@@ -255,11 +255,20 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             for prompt in await unfinished_on(db, (review_open_change.PROMPT_KIND,))
             if prompt.get("round_id") == round_id and prompt.get("channel_id") == deleted
         ]
-        discarded = next((prompt for prompt in owed if prompt.get("tables_discarded")), None)
+        # A prompt stopped with tables discarded, or held back by an amendment: its line would
+        # go with the deleted channel. A job saved before the update carries no
+        # `tables_withheld`.
+        unposted = next(
+            (
+                prompt for prompt in owed
+                if prompt.get("tables_discarded") or prompt.get("tables_withheld")
+            ),
+            None,
+        )
         said_to_stand = any(
             prompt.get("results_posted") or not prompt.get("publish", True) for prompt in owed
         )
-        publish = discarded is not None or not (said_to_stand or row["results_posted"])
+        publish = unposted is not None or not (said_to_stand or row["results_posted"])
         if not publish and not row["results_posted"]:
             await submission_store.mark_results_posted(db, round_id)
         if publish:
@@ -273,9 +282,9 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             " Anything staged was lost: stage it again." if done.get(SETTLE, {}).get("opened")
             else ""
         )
-        # The lines naming a discarded table: as posted again with the review, or, where the
-        # review is asked publishing nothing, with the commands that post it.
-        left = [] if discarded is None else discarded["left_reposted" if publish else "left"]
+        # The lines naming a table not posted: as posted again with the review, or, where the
+        # review is asked publishing nothing, with what posts it.
+        left = [] if unposted is None else unposted["left_reposted" if publish else "left"]
         line = (
             f"⚠️ The submission channel of round {number} ({division}) was deleted.\n"
             f"  A new one was created: <#{channel_id}>. The round's results are kept, and its "
