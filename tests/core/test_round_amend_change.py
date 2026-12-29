@@ -3115,6 +3115,28 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
         assert f"{ANSWERS_KEPT}{MAY_HAVE_LANDED}{POST_BY_HAND}" in line
 
 
+async def test_a_refused_call_of_a_round_renumbered_gives_the_command_for_its_new_number(
+    tmp_path, monkeypatch,
+):
+    """Attendance on. Pro's round 4, with no call yet, is moved to three days out, before round 3,
+    so it is round 3 when its call is posted, and Discord refuses the call. The stop notice gives
+    `/attendance post-check-in` for round 3, the number the round bears by then, never round 4
+    ([ATT-CAL-041])."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    await _no_last_notice(league)
+    _real_call(league, monkeypatch)
+    await _amended(league, number=4, scheduled_at=_at(league, days=3))
+    league.channel(PRO_CH.checkin).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Permissions"
+    )
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "post_call"
+    assert POST_BY_HAND in _stop_notices(league)[-1]
+    assert "round: 4`" not in _stop_notices(league)[-1]
+
+
 @pytest.mark.parametrize("fault", ["the call is refused", "the channel is gone"])
 async def test_a_call_posted_again_that_discord_refuses_stops_the_queue_and_is_posted_on_retry(
     tmp_path, monkeypatch, fault,
