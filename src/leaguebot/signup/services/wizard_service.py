@@ -96,7 +96,7 @@ def is_asked(state: WizardState, snapshot: ConfigSnapshot, draft: Mapping[str, A
     nationality only where required, no preferred teams for a reserve, lap times only where the
     window has tracks (whichever of them the wizard stands at)."""
     if state is WizardState.COLLECTING_NATIONALITY:
-        return snapshot.nationality_required
+        return snapshot.nationality_accepted
     if state is WizardState.COLLECTING_PREFERRED_TEAMS:
         return not is_reserve(draft.get("driver_type"))
     if state is WizardState.COLLECTING_LAP_TIME:

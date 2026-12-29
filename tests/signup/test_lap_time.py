@@ -33,7 +33,7 @@ def _judge(raw: str):
         wizard_state=WizardState.COLLECTING_LAP_TIME,
         signup_channel_id=99,
         config_snapshot=ConfigSnapshot(
-            nationality_required=False,
+            nationality_accepted=False,
             time_type="TIME_TRIAL",
             time_image_required=False,
             selected_track_ids=["01"],

@@ -644,7 +644,7 @@ async def test_under_test_mode_the_wizard_asks_nationality_by_the_image_switch(
 
     wizard = await _wizard(league, MOCK)
     assert wizard is not None and wizard["wizard_state"] == first
-    assert json.loads(wizard["config_snapshot_json"])["nationality_required"] is switch
+    assert json.loads(wizard["config_snapshot_json"])["nationality_accepted"] is switch
 
 
 async def test_the_wizard_is_saved_with_the_configuration_as_it_stood_and_no_reserve_team(
