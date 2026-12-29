@@ -143,7 +143,7 @@ def test_the_cascade_is_announced_in_its_own_right():
     assert warning == (
         "⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and "
         "cannot run alone. If you continue:\n"
-        "- every check-in call, reminder and deadline still to come will stop;\n"
+        "- every check-in call, last notice and deadline still to come will stop;\n"
         "- every check-in call still posted is replaced by a note that it is no longer valid;\n"
         "- Attendance cannot be switched back on once a season's placements are confirmed.\n"
         "Its settings and every division's check-in and attendance channels are kept for when "
