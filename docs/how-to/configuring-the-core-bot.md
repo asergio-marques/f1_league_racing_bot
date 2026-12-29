@@ -740,6 +740,7 @@ Things to know before you run it:
   account, is collecting answers, in review or in correction. Approve it, reject it or have it
   withdrawn, then run the command.
 - **The new account must be in the server,** and it cannot be another driver's past account.
+  The command is refused also where the account leaves while the change waits its turn.
   Nothing is changed by a refusal.
 - **If the new account has signed up already, the two merge.** This is the usual case: the
   driver signed up again on the new account before you noticed. Deal with that signup first —
