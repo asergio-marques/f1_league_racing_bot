@@ -64,6 +64,7 @@ from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     PlannedStep,
+    FollowOn,
     StepKind,
     StepResult,
     Verdict,
@@ -283,6 +284,7 @@ def round_amend_change(
     round_armed: AwaitedHook,
     round_clean_ups_due: AwaitedHook,
     round_leads_read: AwaitedHook,
+    division_rounds_changed: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The change that amends a round; see the module.
@@ -295,7 +297,9 @@ def round_amend_change(
     through, each reading its own windows), *round_amended* (the moment inside the save), *round_armed* and
     *round_clean_ups_due* (the moments the round is armed again, at which the modules plan their
     posts and their clean-ups), *round_leads_read* (the timers the modules want for a round, of
-    which a clean-ups-only re-arm arms the clean-ups) and the queue's clock *now*. *drawing* is
+    which a clean-ups-only re-arm arms the clean-ups), *division_rounds_changed* (called inside the
+    save once a new moment has renumbered the division, its follow-ons returned by it) and the
+    queue's clock *now*. *drawing* is
     the image module's answer to core's drawing protocol, which the calendar posted again is drawn
     through (`calendar_steps`).
     """
@@ -305,7 +309,8 @@ def round_amend_change(
         amendment_steps=amendment_steps, amendment_step_failure=amendment_step_failure,
         amendment_judged=amendment_judged, round_amended=round_amended,
         round_armed=round_armed, round_clean_ups_due=round_clean_ups_due,
-        round_leads_read=round_leads_read, now=now,
+        round_leads_read=round_leads_read, division_rounds_changed=division_rounds_changed,
+        now=now,
     )
 
 
@@ -339,7 +344,8 @@ def round_rearm_change(
         amendment_steps=amendment_steps, amendment_step_failure=amendment_step_failure,
         amendment_judged=amendment_judged, round_amended=round_amended,
         round_armed=round_armed, round_clean_ups_due=round_clean_ups_due,
-        round_leads_read=round_leads_read, now=now,
+        # A re-arming saves no round, so the hook it is handed has nobody to call.
+        round_leads_read=round_leads_read, division_rounds_changed=AwaitedHook(), now=now,
     )
 
 
@@ -357,6 +363,7 @@ def _round_change(
     round_armed: AwaitedHook,
     round_clean_ups_due: AwaitedHook,
     round_leads_read: AwaitedHook,
+    division_rounds_changed: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The steps of `round_amend_change`, and with *rearm* the change that arms a round again.
@@ -624,8 +631,16 @@ def _round_change(
         kept: dict[str, Any] = {}
         for part in await round_amended.call(db, round_id, **verdict.kept):
             kept.update(part or {})
+        released: list[FollowOn] = []
         if any(field == "scheduled_at" for field, _ in ctx.payload["changes"]):
             await renumber_rounds_on(db, division_id)
+            # What each module owes for the division's new running order, after this change's
+            # own posts.
+            released = [
+                follow_on
+                for part in await division_rounds_changed.call(db, division_id)
+                for follow_on in part
+            ]
         division = await sole_row(await db.execute(
             "SELECT calendar_message_ids FROM divisions WHERE id = ?", (division_id,)
         ))
@@ -642,6 +657,7 @@ def _round_change(
                 f"{ctx.named} | /round amend | Success\n"
                 f"  round {row['round_number']} in **{ctx.payload['division_name']}**{changed}",
             ),
+            follow_ons=tuple(released),
         )
 
     async def arm_due(ctx: StepContext) -> bool:

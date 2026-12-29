@@ -209,6 +209,7 @@ def _make_hooks(bot: LeagueBot) -> None:
     signs those modules up, in the order the hook calls them."""
     bot.configuration_faults_read = AwaitedHook()
     bot.cancellation_refused = AwaitedHook()
+    bot.division_rounds_changed = AwaitedHook()
     bot.rounds_made_final = AwaitedHook()
     bot.test_mode_turned_on = AwaitedHook()
     bot.season_approved = AwaitedHook()
@@ -1112,6 +1113,7 @@ def register_change_types(bot: LeagueBot) -> None:
             round_armed=bot.round_armed,
             round_clean_ups_due=bot.round_clean_ups_due,
             round_leads_read=bot.round_leads_read,
+            division_rounds_changed=bot.division_rounds_changed,
             now=lambda: bot.change_queue.now(),
         )
     )
@@ -1140,6 +1142,7 @@ def register_change_types(bot: LeagueBot) -> None:
             rounds_called_off=bot.rounds_called_off,
             cancellation_notices=bot.cancellation_notices,
             cancellation_steps=bot.cancellation_steps,
+            division_rounds_changed=bot.division_rounds_changed,
             amendment_in_hand=lambda division_id: amendment_in_hand(bot.db_path, division_id),
             now=lambda: bot.change_queue.now(),
         )

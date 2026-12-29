@@ -863,6 +863,7 @@ def round_cancel_change(
     rounds_called_off: AwaitedHook,
     cancellation_notices: AwaitedHook,
     cancellation_steps: Hook,
+    division_rounds_changed: AwaitedHook,
     amendment_in_hand: Callable[[int], Awaitable[int | None]],
     now: Callable[[], datetime],
 ) -> ChangeType:
@@ -874,7 +875,8 @@ def round_cancel_change(
     jobs' own payloads. The builder hands in the *seasons* service, core's round jobs (*round_jobs*), the image
     module's drawing (*drawing*), the hooks the modules sign up to (*cancellation_refused*,
     *rounds_called_off*, *cancellation_notices* and *cancellation_steps*, whose steps are
-    registered), *amendment_in_hand* (the job a `/round amend` of a round of a division waits on,
+    registered), *division_rounds_changed* (called inside the save once the round is cancelled, its
+    follow-ons returned by it), *amendment_in_hand* (the job a `/round amend` of a round of a division waits on,
     or None) and the queue's clock *now*.
     """
 
@@ -1046,6 +1048,13 @@ def round_cancel_change(
         planned += [
             PlannedStep(POST_CALENDAR, {**target, "round_ids": [round_id], "only_if_posted": True}),
         ]
+        # A cancelled round no longer stands in the way of a later one: what each module now
+        # owes for it runs after this change's own posts.
+        released = [
+            follow_on
+            for part in await division_rounds_changed.call(db, target["division_id"])
+            for follow_on in part
+        ]
         return StepResult(
             result={
                 "previous": previous,
@@ -1054,9 +1063,12 @@ def round_cancel_change(
             },
             then=tuple(planned),
             follow_ons=(
-                (FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),)
-                if finished
-                else ()
+                *(
+                    (FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),)
+                    if finished
+                    else ()
+                ),
+                *released,
             ),
         )
 
