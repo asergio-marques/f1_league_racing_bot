@@ -777,10 +777,11 @@ of an amendment's appeals approval, and the resubmission's `swap`. The audit's e
 only copy of what an amendment or a resubmission replaced, since the one drops its snapshot and
 the other deletes the round's sessions.
 
-- **One way for every approval.** `approval_record` words the decisions applied for the two
-  approvals and an amendment's two stages alike, and gives the audit each with who gave it. It
-  reads nothing: the caller reads the drivers' names and pictures on the save's own connection
-  [ARC-DAT-006].
+- **One way for every approval.** `approval_record` words the decisions applied for all four
+  approvals, a round's two and an amendment's two stages, and gives the audit those of a round's
+  two approvals only, each with who gave it: an amendment's entry has them from the records its
+  sessions carry. It reads nothing: the caller reads the drivers' names and pictures on the save's
+  own connection [ARC-DAT-006].
 - **A record holds the database's values**, not words: each session's header, its driver rows
   whole, and its penalties and corrections with the driver of each, enough to enter the results
   again (`results_record`'s docstring). It is read by whoever runs the bot, never by the league.
