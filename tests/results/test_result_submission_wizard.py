@@ -615,15 +615,18 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
 async def test_the_accepted_input_is_logged_verbatim(tmp_path, monkeypatch):
     """The log is the only record of what was actually typed: each accepted paste is logged as
     accepted, headed `Results submitted | Success`, naming the admin, season 3, Pro and round 3,
-    and the session as the round names it, "Qualifying" then "Race", with what was typed
-    [RES-LOG-001, RES-LOG-011]."""
+    and the session as the round names it, "Qualifying" then "Race", with what was typed. The race
+    is pasted with its columns spaced apart, past 500 characters: its line holds the first 500 and
+    no more [RES-LOG-001, RES-LOG-003, RES-LOG-011]."""
     league = await _paste_league(tmp_path, monkeypatch)
+    spaced = RACE_PASTE.replace(", ", "," + " " * 60)
+    assert len(spaced) > 500
 
-    await _paste(league, QUALI_PASTE, RACE_PASTE)
+    await _paste(league, QUALI_PASTE, spaced)
 
     logged = await _logs(league)
     assert logged.count("Results submitted | Success") == 2
-    for session, paste in ((QUALIFYING, QUALI_PASTE), (RACE, RACE_PASTE)):
+    for session, paste in ((QUALIFYING, QUALI_PASTE), (RACE, spaced[:500])):
         assert (
             f"{member_named('Admin', ADMIN_ID)} | Results submitted | Success\n"
             f"  season: {SEASON_NUMBER}, division: Pro\n"
@@ -654,15 +657,17 @@ async def test_a_rejected_paste_is_answered_and_the_session_asked_again(tmp_path
 
 @_HEADED_BY_A_CODE_NAME
 async def test_a_rejected_paste_is_logged_with_its_input(tmp_path, monkeypatch):
-    """The admin types "garbage". Its turn refuses it and logs it, headed
-    `Results submitted | Refused`, with what was typed [RES-LOG-002]."""
+    """The admin types "garbage" and 600 more characters. Its turn refuses it and logs it, headed
+    `Results submitted | Refused`, with the first 500 characters typed and no more
+    [RES-LOG-002, RES-LOG-003]."""
     league = await _paste_league(tmp_path, monkeypatch)
+    typed = "garbage" + "0123456789" * 60
 
-    await _paste(league, "garbage")
+    await _paste(league, typed)
 
     logged = await _logs(league)
     assert "Results submitted | Refused" in logged
-    assert "garbage" in logged
+    assert f"  input:\n```\n{typed[:500]}\n```" in logged, logged
 
 
 async def test_a_driver_outside_the_division_is_refused(tmp_path, monkeypatch):
