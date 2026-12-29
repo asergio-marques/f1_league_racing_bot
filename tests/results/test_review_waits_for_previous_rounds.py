@@ -208,6 +208,16 @@ def _tables(league: SeasonLeague, number: int) -> list[str]:
             if f"Round {number} " in text]
 
 
+def _provisional_posted(league: SeasonLeague, number: int) -> None:
+    """Round *number* of Pro's Provisional Results are in the results channel, and its standings in
+    the standings channel."""
+    heading = f"Round {number} "
+    assert any(
+        heading in text and "Provisional Results" in text for text in league.texts(RESULTS)
+    )
+    assert any(heading in text for text in league.texts(STANDINGS))
+
+
 def _says_it_waits(
     league: SeasonLeague, rounds: str, channel_id: int = SUBMISSION_CHANNEL,
 ) -> int:
@@ -263,15 +273,14 @@ async def test_the_last_paste_waits_for_a_previous_round(tmp_path, monkeypatch, 
 @pytest.mark.parametrize("round_2", ["FINAL", "CANCELLED"])
 async def test_a_round_with_nothing_to_wait_for_opens_at_once(tmp_path, monkeypatch, round_2):
     """Pro's round 2 is final, or cancelled, and Am's four rounds are all still to run. The admin
-    pastes round 3's race: its results and its standings are posted and its review opened at once,
-    and its channel never says that it waits [RES-SUB-048, RES-SUB-053]."""
+    pastes round 3's race: its Provisional Results and its standings are posted and its review
+    opened at once, and its channel never says that it waits [RES-SUB-048, RES-SUB-053]."""
     league = await _league(tmp_path, monkeypatch, round_2=round_2)
 
     await _type(league)
 
     await _opened(league)
-    assert any("Round 3 " in text for text in league.texts(RESULTS))
-    assert any("Round 3 " in text for text in league.texts(STANDINGS))
+    _provisional_posted(league, 3)
     assert "cannot be posted yet" not in "\n".join(league.texts(SUBMISSION_CHANNEL))
 
 
@@ -362,9 +371,9 @@ async def test_the_waiting_round_opens_when_the_one_waited_for_ends_otherwise(
 ):
     """Round 3 waits for round 2, which is then cancelled with `/round cancel`, or ends cancelled
     as its last session is entered as `CANCELLED` like the one before it, or is moved after round
-    3 with `/round amend`. The provisional results and standings of the round that waited are
-    posted, its review opens and the message saying that it waited is gone [RES-SUB-048,
-    RES-SUB-050, COR-RND-003, COR-RND-014]."""
+    3 with `/round amend`. The Provisional Results of the round that waited are posted in the
+    results channel and its standings in the standings channel, its review opens and the message
+    saying that it waited is gone [RES-SUB-048, RES-SUB-050, COR-RND-003, COR-RND-014]."""
     league = await _league(tmp_path, monkeypatch, round_2="NOT_RUN")
     if ending is _entered_as_not_held:
         await _one_session_left(league, ROUND_2, CHANNEL_2, status="CANCELLED")
@@ -374,16 +383,15 @@ async def test_the_waiting_round_opens_when_the_one_waited_for_ends_otherwise(
     await ending(league)
 
     await _opened(league)
-    number = 2 if ending is _moved_after_round_3 else 3
-    assert len(_tables(league, number)) >= 2
+    _provisional_posted(league, 2 if ending is _moved_after_round_3 else 3)
 
 
 @NOT_WAITING
 async def test_several_waiting_rounds_go_in_order(tmp_path, monkeypatch):
     """Round 2 is in its appeals review, and rounds 3 and 4 both have their last session in and
     wait. Round 2 is made final: round 3's review opens alone, nothing of round 4 being posted,
-    and round 4 now waits for round 3. Once round 3 is final in its turn, round 4's opens
-    [RES-SUB-051]."""
+    and round 4 now waits for round 3. Once round 3 is final in its turn, round 4's Provisional
+    Results and standings are posted and its review opens [RES-SUB-051]."""
     league = await _league(tmp_path, monkeypatch)
     await _in_appeals(league, ROUND_2)
     await _one_session_left(league, ROUND_4, CHANNEL_4)
@@ -402,7 +410,7 @@ async def test_several_waiting_rounds_go_in_order(tmp_path, monkeypatch):
     await _approve_appeals(league, ROUND_3)
 
     await _opened(league, ROUND_4, CHANNEL_4)
-    assert _tables(league, 4)
+    _provisional_posted(league, 4)
 
 
 @NOT_WAITING
