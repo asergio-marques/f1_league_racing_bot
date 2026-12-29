@@ -5,7 +5,10 @@ The approvals of a round's reports and appeals, and an amendment's replay, plan 
 this module, as they plan their posts from `review_posting`: `plan_verdicts` gives the heading and
 one verdict for each record an approval saved, `plan_attendance` the sheet and the sanctions after
 it, `verdict_steps(now, attendance, drawing)` the jobs themselves for a change type's `steps`, and `not_done(ctx)` one
-line for each job a league admin discarded, for the outcome and the `Incomplete` line.
+line for each job a league admin discarded, for the outcome and the `Incomplete` line. Where a
+discarded job left a message standing (`StepView.left_standing`), its line says that it was posted
+and that the bot has no record of the post, links each message and asks for deletion by hand;
+"not posted" and "not announced" are said only where nothing stands.
 
 **Every failure stops the queue** (the owner's rule), and so a job here never swallows what the
 old code reported and went on from. A division with no verdicts channel set, or one given and
@@ -418,6 +421,16 @@ def _roles_not_changed(candidate: dict[str, Any], roles: dict[str, Any]) -> str:
     )
 
 
+def _unrecorded(posted: str, links: tuple[str, ...], then: str) -> str:
+    """The line for a discarded job that left messages standing: *posted* says what was posted,
+    each of *links* is named for deletion by hand, and *then* ends the line with what follows."""
+    stands, it = ("It still stands", "it") if len(links) == 1 else ("They still stand", "them")
+    return (
+        f"⚠️ {posted}, but the bot has no record of the post. {stands} ({', '.join(links)}): "
+        f"delete {it} by hand{then}"
+    )
+
+
 def not_done(ctx: OutcomeContext) -> list[str]:
     """One line for each job of this module a league admin discarded, in the order the jobs stood:
     what was not done, and what the manager does about it where there is something to do."""
@@ -426,31 +439,40 @@ def not_done(ctx: OutcomeContext) -> list[str]:
         if not _discarded(view):
             continue
         payload = view.payload
-        if view.name == ANNOUNCE_HEADING and payload.get("over") == _OVER_SANCTIONS:
-            lines.append(
-                f"⚠️ The heading over round {payload.get('round_number', '?')}'s attendance "
-                "sanctions was not posted: their cards stand beneath none."
+        standing = view.left_standing
+        if view.name == ANNOUNCE_HEADING:
+            over_sanctions = payload.get("over") == _OVER_SANCTIONS
+            heading = (
+                f"The heading over round {payload.get('round_number', '?')}'s "
+                f"{'attendance sanctions' if over_sanctions else 'verdicts'}"
             )
-        elif view.name == ANNOUNCE_HEADING:
+            beneath = "their cards" if over_sanctions else "the verdicts"
             lines.append(
-                f"⚠️ The heading over round {payload.get('round_number', '?')}'s verdicts was "
-                "not posted: the verdicts stand beneath none."
+                _unrecorded(f"{heading} was posted", standing, ".") if standing
+                else f"⚠️ {heading} was not posted: {beneath} stand beneath none."
             )
         elif view.name == ANNOUNCE_VERDICT:
             record = payload["record"]
             kind = "appeal" if payload["table"] == "appeal_records" else "penalty"
+            verdict = f"The {kind} verdict for <@{record['driver_user_id']}>"
             lines.append(
-                f"⚠️ The {kind} verdict for <@{record['driver_user_id']}> was not announced. "
-                "Post it in the verdicts channel yourself."
+                _unrecorded(
+                    f"{verdict} was posted, in whole or in part", standing,
+                    ", then post it in the verdicts channel yourself.",
+                ) if standing
+                else f"⚠️ {verdict} was not announced. Post it in the verdicts channel yourself."
             )
         elif view.name == POST_APPEALS_PROMPT:
             lines.append(
                 "⚠️ The appeals review prompt was not posted. It is being posted again."
             )
         elif view.name == ATTENDANCE_SHEET:
+            sheet = f"The attendance sheet of {payload.get('division', 'the division')}"
             lines.append(
-                f"⚠️ The attendance sheet of {payload.get('division', 'the division')} was not "
-                f"posted. {_hint(view)}"
+                _unrecorded(
+                    f"{sheet} was posted, in whole or in part", standing, f". {_hint(view)}"
+                ) if standing
+                else f"⚠️ {sheet} was not posted. {_hint(view)}"
             )
         elif view.name == PLAN_SANCTIONS:
             lines.append(
@@ -468,14 +490,24 @@ def not_done(ctx: OutcomeContext) -> list[str]:
             lines.append(_roles_not_changed(candidate, payload["roles"]))
         elif view.name == ANNOUNCE_SANCTION:
             candidate = payload["candidate"]
+            applied = (
+                f"The {_sanction_name(candidate)} of <@{candidate['driver_user_id']}> was applied"
+            )
             lines.append(
-                f"⚠️ The {_sanction_name(candidate)} of <@{candidate['driver_user_id']}> was "
-                "applied but not announced. Post its card in the verdicts channel yourself."
+                _unrecorded(
+                    f"{applied}. Its card was posted, in whole or in part", standing,
+                    ", then post it in the verdicts channel yourself.",
+                ) if standing
+                else f"⚠️ {applied} but not announced. Post its card in the verdicts channel "
+                "yourself."
             )
         elif view.name == REFRESH_LINEUP:
+            lineup = f"The lineup of {payload.get('division', 'the division')}"
+            later = "It is posted with the next change to that division's drivers."
             lines.append(
-                f"⚠️ The lineup of {payload.get('division', 'the division')} was not posted. It "
-                "is posted with the next change to that division's drivers."
+                _unrecorded(f"{lineup} was posted, in whole or in part", standing, f". {later}")
+                if standing
+                else f"⚠️ {lineup} was not posted. {later}"
             )
     return lines
 

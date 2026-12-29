@@ -1806,9 +1806,6 @@ def _incomplete_line(league: ReviewLeague) -> str:
     return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("_APPROVED | Incomplete"):])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1204: a discarded post still standing is told as not posted",
-)
 @pytest.mark.parametrize(("build", "appeals", "staged", "job", "channel_id", "told"), [
     pytest.param(
         _verdicts_league, False, [penalty(LIAM)], "announce_heading", VERDICTS_CHANNEL,
@@ -1887,9 +1884,6 @@ async def test_a_review_post_sent_but_not_recorded_is_named_as_standing_once_dis
         assert "not posted" not in said and "not announced" not in said, said
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1204: a discarded verdict still standing is told as not announced",
-)
 async def test_a_verdict_left_standing_in_several_messages_links_each_once_discarded(tmp_path):
     """Alex approves five seconds for Liam in round 3 with a justification of some 3,000
     characters. The verdict goes out in several messages, the bot cannot save that it did, and a
