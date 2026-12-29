@@ -670,12 +670,12 @@ the forecast's `_weather_gate` words its fault by `describe_fault` directly. A `
 mark as it is formatted or joined (its docstring), so each aspect's line is marked anew, with where
 the fault lies and with the reason bare (`FaultWords.reason`), which the posting module words again
 for its stop notice [COR-QUE-089]. A line made at these catches carries the kind of fault and no
-remedy, and the posting modules on these paths add one only for the converter's absence, which they
-know by the mark the render's own problem
-line carries (`FaultWords`). Where another module posts the picture, the catch is the caller's, of
-the fifth place, the post itself falling back to text: results' `produce_session_results`,
-`produce_standings` and `_send_verdict` read the fault through the drawing they already hold
-(`drawing_fault`), so that its mark survives to their line; core's
+remedy. The modules that post the picture add what puts it right only where the mark's source is
+`HOST`, which only the render's own problem line has; attendance also adds, to any marked line of a
+cancelled season's sheet, that nothing puts it right. Where another module posts the picture, the
+catch is the caller's, of the fifth place, the post itself falling back to text: results'
+`produce_session_results`, `produce_standings` and `_send_verdict` read the fault through the
+drawing they already hold (`drawing_fault`), so that its mark survives to their line; core's
 `LineupPoster._refresh_lineup_post` and `post_division_calendar` word it by its kind with
 `describe_fault` and record the bot as its source, as core's protocol carries no `drawing_fault`.
 The calendar a command draws for the placements review rides on no post: core's `render_for_command`
