@@ -53,7 +53,6 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-import aiohttp
 import aiosqlite
 import discord
 
@@ -78,6 +77,7 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
 from leaguebot.attendance.services.check_in.check_in_clean_up import earlier_posts, forget_vanished_call
 from leaguebot.attendance.services.hooks.cancellation_notice import NOTIFY_CHECKIN, notify_checkin_steps
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.log_lines import (
     drawn_notices_section,
     framed_picture_lines,
@@ -514,7 +514,7 @@ def check_in_steps(
                 **parts,
             )
             posted_id = message.id
-        except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
+        except UPLOAD_FAULTS as exc:
             # A fault on the connection (a timeout among them) is handled as Discord refusing is.
             if attachment is None:
                 picture_lines = picture_lines.text_failed(exc)
