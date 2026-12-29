@@ -227,7 +227,7 @@ async def confirm_mid_season_placements(
     # the server meanwhile changes nothing the fingerprint reads. The lineups are not
     # drawn again: the fingerprint proves the images configuration and the artwork
     # unchanged since the review drew them.
-    unsettled, channel_faults, _ = await approval_checks.placement_confirmation_faults(
+    unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
         db_path, season.id, interaction.guild,
         driver_names_read=driver_names_read,
         division_channel_faults_read=division_channel_faults_read,
@@ -235,6 +235,7 @@ async def confirm_mid_season_placements(
     )
     faults = [
         *(f"Unsettled signup: {line}" for line in unsettled),
+        *role_faults,
         *channel_faults,
         *await approval_checks.mid_season_configuration_faults(module_service, image_drawing),
     ]
@@ -627,21 +628,22 @@ async def approve_season(
         )
         return False
 
-    # ── Gate S: every signup settled, and every channel a division posts to set and on
-    # the server ──
-    unsettled, channel_faults, _ = await approval_checks.placement_confirmation_faults(
+    # ── Gate S: every signup settled, every division's role one the bot can give, and
+    # every channel a division posts to set and on the server ──
+    unsettled, channel_faults, role_faults = await approval_checks.placement_confirmation_faults(
         db_path, season.id, interaction.guild,
         driver_names_read=driver_names_read,
         division_channel_faults_read=division_channel_faults_read,
         in_code=True,
     )
-    if unsettled or channel_faults:
-        bullets = "\n".join(f"- {line}" for line in [*unsettled, *channel_faults])
+    placement_faults = [*unsettled, *role_faults, *channel_faults]
+    if placement_faults:
+        bullets = "\n".join(f"- {line}" for line in placement_faults)
         await refuse(
             interaction,
             f"\u26d4 Season cannot be approved:\n{bullets}",
             what=what,
-            reason="the season cannot be approved:\n" + "\n".join([*unsettled, *channel_faults]),
+            reason="the season cannot be approved:\n" + "\n".join(placement_faults),
         )
         return False
 

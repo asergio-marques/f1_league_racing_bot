@@ -912,7 +912,6 @@ async def test_a_division_missing_a_channel_it_posts_to_withholds_approval(db_pa
     assert "**Pro** has no results channel — `/results channel results`." in _private(messages)
 
 
-@pytest.mark.xfail(strict=True, reason="#1111: a review names no fault of a division's role")
 async def test_a_division_s_role_the_bot_cannot_give_withholds_approval(db_path):
     """Pro's role has been deleted from the server, and Am's sits above the bot's own highest
     role. The placements review tells the reviewer both privately, in one message of its own, with

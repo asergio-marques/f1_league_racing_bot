@@ -395,7 +395,6 @@ async def test_the_confirmation_names_every_missing_channel_at_once_and_commits_
     cog.bot.season_service.transition_to_active.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#1111: ✅ Approve judges no division's role")
 @pytest.mark.parametrize("others", [
     pytest.param(False, id="nothing-else-wrong"),
     pytest.param(True, id="between-an-unsettled-signup-and-a-missing-channel"),

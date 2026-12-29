@@ -349,7 +349,6 @@ async def test_confirming_refuses_a_deleted_channel_and_commits_nothing(db_path)
     assert await _uncommitted(db_path) == ["1002"]
 
 
-@pytest.mark.xfail(strict=True, reason="#1111: ✅ Confirm placements judges no division's role")
 async def test_confirming_refuses_a_deleted_division_role_and_commits_nothing(db_path):
     """Every signup is settled and every channel is there, and Pro's role has been deleted from the
     server since the review. A manager presses ✅ Confirm placements: nothing is confirmed, and the
@@ -676,7 +675,6 @@ async def test_a_deleted_channel_withholds_the_mid_season_button(monkeypatch):
     assert not _offered(cog)
 
 
-@pytest.mark.xfail(strict=True, reason="#1111: a review names no fault of a division's role")
 async def test_a_deleted_division_role_withholds_the_mid_season_button(monkeypatch):
     """A driver waits to be confirmed in Pro, whose role has been deleted from the server. The
     mid-season review tells the reviewer privately, in one message of its own, with the command
