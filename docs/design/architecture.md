@@ -1352,8 +1352,8 @@ committed and only the notice's post raised, the stop stands and the notice is p
 
 The specifications ask, for every change to the league's configuration, an audit record and a
 log-channel line (the core specification's "The record of what changed"), and for any other change,
-whatever log line its own specification asks for. A step hands them back, or a service it calls
-writes the audit record on the save's connection (`record_change_on`). A log line put on the retry
+whatever audit record and log line its own specification asks for. A step hands them back, or a
+service it calls writes the audit record on the save's connection (`record_change_on`). A log line put on the retry
 queue in that save (`OutputRouter.queue_log_on`) cannot be lost to a stop, and is delivered once the
 save has committed (`OutputRouter.deliver_queued`, which hands back the link of each line delivered,
 for a reply to point at the notices of a picture its work drew; a refused try of a post keeps them

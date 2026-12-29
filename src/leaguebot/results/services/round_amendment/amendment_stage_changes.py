@@ -546,6 +546,8 @@ def amendment_stage_changes(
         ).fetchone()
         if amendment is None or amendment["pre_amendment_state"] is None:
             raise LookupError(f"round {round_id} has no amendment to approve")
+        # What the amendment replaced, for the audit's entry below, read before this save drops
+        # the snapshot and rewrites the pardons [RES-LOG-014]: nothing else holds either after it.
         sessions_before = snapshot_record(json.loads(amendment["pre_amendment_state"]))
         pardons_before = await attendance.recorded_pardons_on(db, round_id)
 
