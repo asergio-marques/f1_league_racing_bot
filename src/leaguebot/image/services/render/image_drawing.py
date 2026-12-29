@@ -1152,7 +1152,7 @@ class ImageDrawing:
         try:
             _division, drawing, members = await build_drawing(
                 self._db_path, self._driver_names_read, guild, division_id,
-                drawing=self, include_uncommitted=include_uncommitted,
+                include_uncommitted=include_uncommitted,
             )
         except DrawingRefused as exc:
             # The league's to put right, and found before any render: the refusal is the

@@ -30,9 +30,10 @@ from leaguebot.image.models.image_catalogues import (
     catalogue_for,
     row_crop_fields,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.models.image_module import DrawingRefused
+from leaguebot.image.services.aspects.driver_flags import place_driver_flag
 from leaguebot.image.utils.asset_resolver import normalise
-from leaguebot.core.utils.nationality_data import country_for_nationality
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
 from leaguebot.utils.messages import as_written
@@ -46,10 +47,6 @@ TEMPLATE_KEY = "lineup_template"
 #: checks cannot drift apart (`docs/design/image_module.md`, "The template model").
 _TEAM_PREFIX = "team"
 _SEAT_PREFIX = "driver"
-
-#: The nationality recorded for a driver who stated none. It resolves an asset by the
-#: ordinary slug rule like any other value — it is a *value*, not an absence.
-NATIONALITY_OTHER = "Other"
 
 
 class LineupDataError(DrawingRefused):
@@ -66,14 +63,10 @@ class LineupSeat:
 
     seat_number: int
     driver_name: str = ""
-    flag_datum: str | None = None
+    #: The driver's flag. A seat nobody holds has none, and says nothing of it [IMG-LIN-011].
+    flag: DriverFlag = NO_FLAG
     portrait_datum: str | None = None
     occupied: bool = False
-
-    #: True where the seat is occupied but the driver records no nationality *and* the
-    #: league does collect it. Drives the notice; a league that has switched nationality
-    #: collection off raises nothing [IMG-ART-036, IMG-SET-060].
-    flag_missing: bool = False
 
 
 @dataclass(frozen=True)
@@ -122,7 +115,6 @@ def _seat_of(
     entry,
     *,
     display_names: Mapping[str, str],
-    nationality_collected: bool,
 ) -> LineupSeat:
     """One seat, from a record carrying ``seat_number`` and possibly a driver."""
     seat_number = int(entry.seat_number)
@@ -142,25 +134,12 @@ def _seat_of(
         test_display_name=getattr(entry, "test_display_name", None),
     )
 
-    nationality = getattr(entry, "nationality", None)
-    has_nationality = bool(nationality and str(nationality).strip())
-
     return LineupSeat(
         seat_number=seat_number,
         driver_name=name,
-        # Resolved from the *datum*; the file is found, fallen back on, or fatal, by the
-        # ordinary rule [IMG-ART-007 to 012]. The datum is the driver's **country**
-        # [IMG-ART-029 to 031], not their nationality: one flag directory serves a driver and a
-        # round alike.
-        #
-        # The switch is read **first**. A driver who stated a nationality before the league
-        # turned collection off still holds one, and drawing from the value alone would put
-        # their flag on the lineup beside team-mates who had none — the graphic disagreeing
-        # with itself, and with the preview, which blanks every driver alike.
-        flag_datum=country_for_nationality(nationality) if nationality_collected else None,
+        flag=getattr(entry, "flag", FLAG_MISSING),
         portrait_datum=key,
         occupied=True,
-        flag_missing=not has_nationality and nationality_collected,
     )
 
 
@@ -171,15 +150,14 @@ def resolve_drawing(
     season_number: str | int | None = None,
     teams: Sequence,
     display_names: Mapping[str, str] | None = None,
-    nationality_collected: bool = True,
 ) -> LineupDrawing:
     """Resolve every value a lineup draws, or raise :class:`LineupDataError`.
 
     *teams* are records carrying ``name`` (the shorthand), ``is_reserve`` and ``seats``, and
     optionally ``full_name``; each seat carries ``seat_number`` and, where occupied,
-    ``discord_user_id`` plus the signup fields the name chain reads. A team is drawn by its
-    full name and its artwork found by its shorthand (#381); a record with no full name is
-    drawn by its shorthand.
+    ``discord_user_id``, the driver's ``flag`` and the signup fields the name chain reads. A
+    team is drawn by its full name and its artwork found by its shorthand (#381); a record with
+    no full name is drawn by its shorthand.
 
     *display_names* maps a Discord user id to that account's display name **on the server
     at the moment of generation** — the first link of the chain, and the only one this
@@ -203,11 +181,7 @@ def resolve_drawing(
 
         seats = sorted(
             (
-                _seat_of(
-                    entry,
-                    display_names=names,
-                    nationality_collected=nationality_collected,
-                )
+                _seat_of(entry, display_names=names)
                 for entry in getattr(record, "seats", [])
             ),
             key=lambda seat: seat.seat_number,
@@ -299,13 +273,9 @@ def build_fill_spec(
             remove.append(field_id)
 
     def put_flag(field_id: str, seat: LineupSeat) -> None:
-        """A seat's flag. A driver holding no nationality the league collects is reported;
-        a seat nobody occupies and a league that switched collection off are not [IMG-ART-036,
-        IMG-SET-060]."""
-        if not seat.flag_missing:
-            put_asset(field_id, "flag", seat.flag_datum)
-        elif field_id in declared:
-            empty.append(field_id)
+        place_driver_flag(
+            field_id, seat.flag, declared, image_data=image_data, reported=empty, quietly=remove
+        )
 
     put("division_name", drawing.division_name)
 

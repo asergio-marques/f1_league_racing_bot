@@ -666,7 +666,6 @@ async def build_lineup_preview(services: PreviewServices, context: PreviewContex
         season_number=context.season_number,
         teams=context.teams,
         display_names=context.display_names,
-        nationality_collected=context.nationality_collected,
     )
 
     def _spec(root):

@@ -14,6 +14,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.services.aspects.image_lineup_service import (
     LineupDataError,
     resolve_driver_name,
@@ -29,7 +31,7 @@ def _seat(number: int, uid: str | None = None, **extra):
         server_display_name=None,
         discord_username=None,
         test_display_name=None,
-        nationality="British",
+        flag=flag_of("British", accepted=True),
     )
     values.update(extra)
     return NS(seat_number=number, **values)
@@ -101,7 +103,7 @@ def test_an_unoccupied_seat_is_resolved_not_omitted():
     assert len(seats) == 2
     assert seats[1].occupied is False
     assert seats[1].driver_name == ""
-    assert seats[1].flag_datum is None
+    assert seats[1].flag == NO_FLAG
     assert seats[1].portrait_datum is None
 
 
@@ -211,37 +213,32 @@ def test_a_recorded_nationality_becomes_the_country_flag_datum():
     One flag directory serves a driver and a round alike, so both must ask it for
     the same filename.
     """
-    seat = _draw([_team("India", [_seat(1, "a", nationality="Dutch")])]).teams[0].seats[0]
-    assert seat.flag_datum == "Netherlands"
+    seat = _draw([_team("India", [_seat(1, "a", flag=flag_of("Dutch", accepted=True))])]).teams[0].seats[0]
+    assert seat.flag.country == "Netherlands"
 
 
 def test_the_country_datum_uses_the_track_registry_spelling():
     """``British`` yields the spelling ``tracks.country`` holds, so that a British
     driver and the British Grand Prix resolve one file."""
-    seat = _draw([_team("India", [_seat(1, "a", nationality="British")])]).teams[0].seats[0]
-    assert seat.flag_datum == "United Kingdom"
+    seat = _draw([_team("India", [_seat(1, "a", flag=flag_of("British", accepted=True))])]).teams[0].seats[0]
+    assert seat.flag.country == "United Kingdom"
 
 
 def test_other_is_a_datum_like_any_other():
     """``Other`` is not a country and gains none; it is carried through."""
-    seat = _draw([_team("India", [_seat(1, "a", nationality="Other")])]).teams[0].seats[0]
-    assert seat.flag_datum == "Other"
-    assert seat.flag_missing is False
+    seat = _draw([_team("India", [_seat(1, "a", flag=flag_of("Other", accepted=True))])]).teams[0].seats[0]
+    assert seat.flag == DriverFlag(country="Other")
 
 
-def test_a_missing_nationality_is_reportable_while_the_league_collects_it():
-    seat = _draw([_team("India", [_seat(1, "a", nationality=None)])]).teams[0].seats[0]
-    assert seat.flag_datum is None
-    assert seat.flag_missing is True
+def test_a_missing_nationality_is_reportable_while_nationalities_are_accepted():
+    seat = _draw([_team("India", [_seat(1, "a", flag=FLAG_MISSING)])]).teams[0].seats[0]
+    assert seat.flag == FLAG_MISSING
 
 
-def test_a_missing_nationality_is_not_reportable_when_collection_is_off():
+def test_a_seat_carries_no_flag_where_nationalities_are_not_accepted():
     """[IMG-ART-036, IMG-SET-060]: a configured absence raises no notice."""
-    drawing = _draw(
-        [_team("India", [_seat(1, "a", nationality=None)])],
-        nationality_collected=False,
-    )
-    assert drawing.teams[0].seats[0].flag_missing is False
+    drawing = _draw([_team("India", [_seat(1, "a", flag=NO_FLAG)])])
+    assert drawing.teams[0].seats[0].flag == NO_FLAG
 
 # ── Overflow: the data measured against the template ───────────────────────
 
@@ -373,7 +370,7 @@ def test_a_driver_created_by_test_mode_is_drawn_by_its_mock_name():
         server_display_name=None,
         discord_username=None,
         test_display_name="Mock Driver",
-        nationality=None,
+        flag=FLAG_MISSING,
     )
     drawing = _draw([_team("Foxtrot", [seat])])
     spec = build_fill_spec(drawing, _tpl(blocks=2, seats=1))
@@ -391,7 +388,7 @@ def test_a_division_seated_wholly_by_mock_drivers_has_seated_drivers():
             server_display_name=None,
             discord_username=None,
             test_display_name=f"Mock {n}",
-            nationality=None,
+            flag=FLAG_MISSING,
         )
 
     drawing = _draw([_team("Foxtrot", [mock(1), mock(2)])])

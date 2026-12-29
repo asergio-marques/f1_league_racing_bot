@@ -16,6 +16,7 @@ on them exercises the problem/notice distinction rather than assuming it.
 """
 from __future__ import annotations
 
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
 
@@ -139,6 +140,15 @@ SAMPLE_LINEUP_NATIONALITIES = [
     "Other",
 ]
 
+
+def sample_flag(index: int):
+    """The flag of the fabricated driver at *index*, counted from 0, as the bot works it out for a
+    driver holding the nationality of that place in `SAMPLE_LINEUP_NATIONALITIES`."""
+    return flag_of(
+        SAMPLE_LINEUP_NATIONALITIES[index % len(SAMPLE_LINEUP_NATIONALITIES)], accepted=True
+    )
+
+
 #: Fabricated driver ids. Well below the Discord snowflake epoch, so no portrait file can
 #: resolve for them and the driver directory's `fallback.svg` is exercised with its notice
 #: [IMG-LIN-037].
@@ -184,9 +194,7 @@ def build_lineup_drawing(root, teams):
             server_display_name=f"Test Driver {counter}",
             discord_username=f"testdriver{counter}",
             test_display_name=None,
-            nationality=SAMPLE_LINEUP_NATIONALITIES[
-                (counter - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-            ],
+            flag=sample_flag(counter - 1),
         )
 
     def _seat(number: int, occupied: bool):
@@ -228,7 +236,6 @@ def build_lineup_drawing(root, teams):
         season_number=1,
         teams=fabricated,
         display_names={},
-        nationality_collected=True,
     )
 
 

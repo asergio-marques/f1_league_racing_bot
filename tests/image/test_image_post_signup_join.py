@@ -29,6 +29,7 @@ import aiosqlite
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.image.models.driver_flag import DriverFlag
 from tests.support.switches import answer_switch
 
 SERVER_ID = 5150
@@ -283,7 +284,7 @@ class TestSignupRecordsJoin:
         assert seat.profile_id == profile_id
         assert seat.discord_user_id == str(USER_ID)
         assert seat.server_display_name == "Ada Lovelace"
-        assert seat.nationality == "British"
+        assert seat.flag == DriverFlag(country="United Kingdom")
 
 
 # ── The suppression switch ────────────────────────────────────────────────

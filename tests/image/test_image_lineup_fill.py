@@ -16,7 +16,9 @@ from types import SimpleNamespace as NS
 import pytest
 from lxml import etree
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG
 from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.services.aspects.image_lineup_service import (
     LineupDataError,
     build_fill_spec,
@@ -73,7 +75,7 @@ def _seat(number: int, uid: str | None = None, **extra):
         server_display_name=f"Driver {uid}",
         discord_username=None,
         test_display_name=None,
-        nationality="British",
+        flag=flag_of("British", accepted=True),
     )
     values.update(extra)
     return NS(seat_number=number, **values)
@@ -268,8 +270,8 @@ def test_a_driver_with_no_nationality_has_the_flag_field_removed():
         division_tier=1,
         season_number=3,
         teams=[
-            _team("India Motorsport", [_seat(1, "a", nationality=None), _seat(2)]),
-            _team("Reserve", [_seat(1, "r", nationality=None)], True),
+            _team("India Motorsport", [_seat(1, "a", flag=FLAG_MISSING), _seat(2)]),
+            _team("Reserve", [_seat(1, "r", flag=FLAG_MISSING)], True),
         ],
     )
     spec = build_fill_spec(drawing, _template([2], reserve_slots=2))
@@ -281,41 +283,19 @@ def test_a_driver_with_no_nationality_has_the_flag_field_removed():
 # ── Notice suppression ────────────────────────────────────────────────────
 
 
-def test_flag_fields_are_suppressed_when_collection_is_switched_off():
+def test_flag_fields_are_suppressed_when_nationalities_are_not_accepted():
     drawing = resolve_drawing(
         division_name="Elite",
         division_tier=1,
         season_number=3,
         teams=[
-            _team("India Motorsport", [_seat(1, "a", nationality=None)]),
-            _team("Reserve", [_seat(1, "r", nationality=None)], True),
+            _team("India Motorsport", [_seat(1, "a", flag=NO_FLAG)]),
+            _team("Reserve", [_seat(1, "r", flag=NO_FLAG)], True),
         ],
-        nationality_collected=False,
     )
     spec = build_fill_spec(drawing, _template([1], reserve_slots=1))
 
     assert {"team_1_driver_1_flag", "reserve_driver_1_flag"} <= set(spec.remove)
-    assert _reported_empty(spec) == []
-
-
-def test_the_switch_beats_a_nationality_the_driver_already_stated():
-    """The switch is read before the value, so no driver keeps a flag the others lost."""
-    drawing = resolve_drawing(
-        division_name="Elite",
-        division_tier=1,
-        season_number=3,
-        teams=[
-            _team(
-                "India Motorsport",
-                [_seat(1, "a", nationality="British"), _seat(2, "b", nationality=None)],
-            )
-        ],
-        nationality_collected=False,
-    )
-
-    assert [seat.flag_datum for seat in drawing.teams[0].seats] == [None, None]
-    spec = build_fill_spec(drawing, _template([2]))
-    assert {"team_1_driver_1_flag", "team_1_driver_2_flag"} <= set(spec.remove)
     assert _reported_empty(spec) == []
 
 
