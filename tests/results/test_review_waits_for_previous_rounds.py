@@ -25,7 +25,14 @@ from leaguebot.results.services.submission import paste_reading
 from tests.results.test_submission_channel_deleted import DELETED, _delete_by_hand, _gone
 from tests.results.test_submission_restart_change import _league as _submitting, _restart
 from tests.results.test_submission_turn_change import _SEATED, RACE_PASTE
-from tests.support.change_queue import MARK, change_rows, run_queue, stopped_job, typed_message
+from tests.support.change_queue import (
+    MARK,
+    change_rows,
+    http_error,
+    run_queue,
+    stopped_job,
+    typed_message,
+)
 from tests.support.season_league import (
     ADMIN_ID,
     DIVISIONS,
@@ -89,17 +96,19 @@ async def _one_session_left(
 
 async def _type(
     league: SeasonLeague, content: str = RACE_PASTE, *, channel_id: int = SUBMISSION_CHANNEL,
+    run: bool = True,
 ) -> Any:
     """Admin 77 types *content*, the race's results unless said otherwise, in *channel_id*, the
-    results cog hears it, and the queue is run. Gives the message."""
+    results cog hears it, and the queue is run unless *run* is false. Gives the message."""
     from leaguebot.results.cogs.results_cog import ResultsCog
 
     message = typed_message(
         league.channel(channel_id), league._member(ADMIN_ID), content, created_at=league.clock.now,
     )
     await ResultsCog(league.bot).on_message(message)
-    await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is None
+    if run:
+        await run_queue(league.bot)
+        assert await stopped_job(league.db_path) is None
     return message
 
 
@@ -489,6 +498,49 @@ async def test_a_round_put_back_to_waiting_before_its_opening_runs_goes_on_waiti
     _says_it_waits(league, "round 3")
     assert await _status(league, ROUND_3) == "AWAITING_RESULTS"
     assert _tables(league, 3) == _tables(league, 4) == []
+
+
+@pytest.mark.parametrize("refused", [
+    pytest.param(False, id="Discord takes the hourglass off"),
+    pytest.param(True, id="Discord refuses to", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#1043: an hourglass Discord will not take off stops the league's lane, not the "
+               "round's own channel's",
+    )),
+])
+async def test_a_last_paste_whose_round_is_put_to_waiting_by_an_amendment_queued_ahead(
+    tmp_path, monkeypatch, refused,
+):
+    """Round 2 is final. The admin moves round 4, still to run, ahead of round 3 with
+    `/round amend`, and pastes round 3's race, its last session, before the amendment has run: the
+    paste is saved and asks for the review, which stands behind the amendment. As its turn comes
+    the round, now round 4, waits for round 3: nothing is posted, no review opens, its channel says
+    that it waits, and the league's queue is not stopped. The paste's hourglass is taken off; where
+    Discord refuses to, only the queue of the round's own channel stops [RES-SUB-048,
+    RES-SUB-049]."""
+    league = await _league(tmp_path, monkeypatch, round_2="FINAL")
+    lane = f"channel:{SUBMISSION_CHANNEL}"
+    await _amended_to(league, 4, days=80, run=False)
+    paste = await _type(league, run=False)
+    await league.bot.change_queue.run_until_idle(lane=lane)
+    [opening] = [row for row in await change_rows(league.db_path)
+                 if row["kind"] == "results.review.open"]
+    assert opening["state"] == "QUEUED" and MARK in paste.marks
+    if refused:
+        paste.fails_marks = http_error()
+
+    await run_queue(league.bot)
+
+    assert await league.rows(
+        "SELECT id FROM rounds WHERE division_id = ? AND round_number > 2 ORDER BY round_number",
+        PRO,
+    ) == [{"id": ROUND_4}, {"id": ROUND_3}]
+    assert await stopped_job(league.db_path, "league") is None
+    _says_it_waits(league, "round 3")
+    assert await _status(league, ROUND_3) == "AWAITING_RESULTS"
+    assert _tables(league, 3) == _tables(league, 4) == []
+    assert (await stopped_job(league.db_path, lane) is not None) == refused
+    assert (MARK in paste.marks) == refused
 
 
 async def test_a_wait_ended_during_an_amendment_opens_the_review_without_its_tables(
