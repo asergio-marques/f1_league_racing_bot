@@ -20,6 +20,9 @@ ZARA_FALLBACKS = (
     "- `driver_portrait_1` — a fallback portrait stood in for Zara's",
 )
 
+#: The one notice each forecast and each check-in call is drawn with by `drawn_with_a_notice`.
+TRACK_NOTICE = ("Text set smaller", "- `track_name` — the track's name did not fit")
+
 
 def logged_block(drawn: str, notices: tuple[str, ...] = GROUPED_NOTICE) -> str:
     """The notice block a job's log line ends in for the picture *drawn* ("calendar — Season 3
@@ -37,6 +40,53 @@ def told_section(
     from leaguebot.framework.utils.log_lines import drawn_notices_section
 
     return drawn_notices_section([DrawnNotices(label=label, notices=notices, link=link)])
+
+
+def linked_section(log: Any, notices: dict[str, tuple[str, ...]]) -> str:
+    """The one "Image notices" section listing each picture of *notices* (its name, then its
+    grouped notices), each linked to the one message of the log channel *log* that holds its
+    notices, in the order those messages came."""
+    held = {}
+    for label, told in notices.items():
+        [number] = [number for number, line in enumerate(log.sent, start=1)
+                    if logged_block(label, told) in line]
+        held[number] = told_section(label, f"https://discord.test/{number}", told)
+    heading = "⚠️ **Image notices**\n"
+    return heading + "\n".join(held[number].removeprefix(heading) for number in sorted(held))
+
+
+def forecast_picture(number: int, phase: int) -> str:
+    """The name of the forecast of *phase* (0 a mystery round's notice) of Pro's round *number*,
+    as the image module names it."""
+    called = "the mystery round notice" if phase == 0 else f"phase {phase}"
+    return f"round {number} in **Pro**, {called}"
+
+
+def call_picture(number: int) -> str:
+    """The name of the check-in call of season 3's Pro round *number*, as the image module names
+    it."""
+    return f"check-in call of round {number} in Season 3 **Pro**"
+
+
+def drawn_with_a_notice(league: Any, monkeypatch: Any) -> None:
+    """Every forecast and check-in call of the season league's Pro is drawn with `TRACK_NOTICE`,
+    under its own name (`forecast_picture`, `call_picture`). No picture is handed back, so each is
+    posted as text, which changes nothing of what its notices tell."""
+    from unittest.mock import AsyncMock
+
+    from leaguebot.framework.models.change import NoticeBlock
+
+    def _drawn(label: str) -> tuple[None, tuple[Any, ...]]:
+        return None, (NoticeBlock(logged_block(label, TRACK_NOTICE)),)
+
+    # The season league gives Pro's round n the id 210 + n.
+    monkeypatch.setattr(league.bot.image_drawing, "attach_forecast", AsyncMock(
+        side_effect=lambda round_id, phase, **_kwargs: _drawn(
+            forecast_picture(round_id % 10, phase))
+    ))
+    monkeypatch.setattr(league.bot.image_drawing, "attach_check_in_call", AsyncMock(
+        side_effect=lambda **asked: _drawn(call_picture(asked["round_number"]))
+    ))
 
 
 def not_posted(label: str, *, why: str | None = None, text: str, line: int | None = None) -> Any:

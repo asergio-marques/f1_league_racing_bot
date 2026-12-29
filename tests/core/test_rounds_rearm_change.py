@@ -27,6 +27,12 @@ from tests.support.change_queue import (
     stopped_job,
     tier_member,
 )
+from tests.support.drawn_notices import (
+    TRACK_NOTICE,
+    drawn_with_a_notice,
+    forecast_picture,
+    linked_section,
+)
 from tests.support.season_league import (
     ADMIN_ID,
     AM,
@@ -177,6 +183,41 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     assert not [line for line in sent if "round_id" in line], sent
     assert len(season_lines) == 7, sent
     assert not [line for line in sent if "/round rearm | Success" in line], sent
+
+
+@pytest.mark.parametrize("form", ["division", "season"])
+@pytest.mark.xfail(strict=True, reason="#572: a round's re-arming tells its notices to no reply")
+async def test_a_division_s_re_arming_adds_each_round_s_image_notices_to_its_reply(
+    tmp_path, monkeypatch, form,
+):
+    """Weather on, Phase 1 five days before a round. Pro's rounds 1 and 2 are called off, its
+    rounds 3 and 4 are three and four days out with no phase drawn, and Am's four are months away.
+    Each forecast is drawn with a notice, the track's name set smaller. A league manager's `/round
+    rearm` for Pro, or a league admin's `/season rearm`, runs. The reply first names the rounds
+    being armed. Once round 3 is armed and its Phase 1 forecast posted, the reply gains, after a
+    blank line, an "Image notices" section with that forecast's notice, linked to the log message
+    holding it; once round 4 is, a second section of its own follows. The words above them stay as
+    they were, and Am's rounds, which drew nothing, add nothing ([IMG-PST-040, COR-REA-009])."""
+    league = await ongoing_league(tmp_path, weather=True, horizons=(5, 2, 2))
+    drawn_with_a_notice(league, monkeypatch)
+    await _called_off(league, R1, R2)
+    for rid, days in ((R3, 3), (R4, 4)):
+        await league.write(
+            "UPDATE rounds SET track_name = 'Silverstone Circuit', scheduled_at = ? WHERE id = ?",
+            (league.clock.now + timedelta(days=days)).astimezone(timezone.utc).isoformat(), rid,
+        )
+
+    interaction = await _ask_rounds(league, form)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    words, *noted = [str(call.kwargs["content"])
+                     for call in interaction.edit_original_response.await_args_list]
+    assert words.startswith("✅ Arming the timed work of ")
+    third, fourth = (linked_section(league.bot.log_channel,
+                                    {forecast_picture(number, 1): TRACK_NOTICE})
+                     for number in (3, 4))
+    assert noted == [f"{words}\n\n{third}", f"{words}\n\n{third}\n\n{fourth}"]
 
 
 async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_ups(tmp_path):
