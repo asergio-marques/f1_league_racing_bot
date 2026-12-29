@@ -7,6 +7,8 @@ from __future__ import annotations
 import pytest
 
 from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.services.aspects.image_verdict_service import (
     VerdictDrawing,
     VerdictKind,
@@ -53,7 +55,7 @@ def _penalty(**overrides) -> VerdictDrawing:
         race_name="British Grand Prix",
         session_name="Feature Race",
         driver_name="Ada Lovelace",
-        driver_nationality="British",
+        driver_flag=flag_of("British", accepted=True),
         team_name="India Motorsport",
         penalty="5 seconds added",
         description="Contact at turn four.",
@@ -80,7 +82,7 @@ def _sanction(**overrides) -> VerdictDrawing:
         session_name=None,
         team_name=None,
         driver_name="Ada Lovelace",
-        driver_nationality="British",
+        driver_flag=flag_of("British", accepted=True),
         penalty="Sacked",
         description="Sacked due to accumulation of attendance points.",
         justification="Ada Lovelace has reached the 12 attendance point limit.",
@@ -196,28 +198,18 @@ def test_a_mystery_round_reads_mystery_grand_prix():
     assert spec.text["race_name"] == "Mystery Grand Prix"
 
 
-def test_a_league_that_collects_no_nationality_removes_the_flag_quietly():
+def test_a_league_that_accepts_no_nationality_removes_the_flag_quietly():
     """A configured absence [IMG-ART-036, IMG-SET-060]: nothing has degraded, so nothing is
     reported."""
-    drawing = _penalty(driver_nationality=None, nationality_collected=False)
+    drawing = _penalty(driver_flag=NO_FLAG)
     spec = build_fill_spec(drawing, _root())
 
-    assert "driver_flag" in spec.remove
-    assert _reported_empty(spec) == []
-
-
-def test_the_switch_beats_a_nationality_the_driver_already_stated():
-    """The switch is read before the value, so no driver keeps a flag the others lost."""
-    drawing = _penalty(driver_nationality="British", nationality_collected=False)
-    spec = build_fill_spec(drawing, _root())
-
-    assert "driver_flag" not in spec.image_data
     assert "driver_flag" in spec.remove
     assert _reported_empty(spec) == []
 
 
 def test_a_driver_who_stated_none_removes_the_flag_loudly():
-    drawing = _penalty(driver_nationality=None, nationality_collected=True)
+    drawing = _penalty(driver_flag=FLAG_MISSING)
     spec = build_fill_spec(drawing, _root())
 
     assert _reported_empty(spec) == ["driver_flag"]

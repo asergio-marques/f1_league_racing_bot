@@ -1352,9 +1352,8 @@ async def build_verdict_preview(
             race_name=await _race_name(services, context),
             session_name=case["session_name"],
             team_name=driver.team_name,
-            driver_nationality=driver.nationality,
+            driver_flag=driver.flag,
             team_slug_source=driver.team_key or driver.team_name,
-            nationality_collected=context.nationality_collected,
         )
         requests.append(
             (

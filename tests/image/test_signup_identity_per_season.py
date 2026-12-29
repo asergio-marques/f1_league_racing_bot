@@ -13,28 +13,12 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.drivers.driver_names import read_driver_names, read_driver_nationalities
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.services.aspects.image_verdict_service import VerdictKind
 
 SERVER_ID = 22060
 USER = 5150
 
-
-
-def _drawing(db_path):
-    """Image's drawing over the league's own configuration, the image module on, as the
-    drawing hands itself to the verdict's builder."""
-    from unittest.mock import AsyncMock, MagicMock
-
-    from leaguebot.image.services.config.image_config_service import ImageConfigService
-    from leaguebot.image.services.render.image_drawing import ImageDrawing
-    from tests.support.switches import answer_switch
-
-    modules = MagicMock()
-    answer_switch(modules, "images", True)
-    return ImageDrawing(
-        modules, ImageConfigService(db_path), MagicMock(),
-        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
-    )
 
 
 def _hook(db_path):
@@ -106,8 +90,8 @@ async def test_a_season_holding_no_signup_falls_back_to_the_latest(db_path):
 
 async def test_a_verdict_draws_the_driver_s_one_nationality(db_path):
     """The driver signed up to season 1 giving French and to season 2 giving British, and their
-    profile holds German. Round 111 belongs to season 1; the verdict drawn for it carries German,
-    the driver's own nationality, not that season's signup's."""
+    profile holds German. Round 111 belongs to season 1; the verdict drawn for it flies Germany's
+    flag, for the driver's own nationality, not that season's signup's."""
     from unittest.mock import MagicMock
 
     async with get_connection(db_path) as db:
@@ -121,13 +105,40 @@ async def test_a_verdict_draws_the_driver_s_one_nationality(db_path):
 
     drawing = await build_drawing(
         guild=MagicMock(), db_path=db_path, driver_names_read=_hook(db_path),
-        drawing=_drawing(db_path), round_id=111,
+        round_id=111,
         kind=VerdictKind.PENALTY, season_number=1, division_name="Old Pro", round_number=1,
         session_label="Feature Race", driver_name="Old Name", driver_discord_id=USER,
         penalty_description="+5s", description_text="", justification_text="",
     )
 
-    assert drawing.driver_nationality == "German"
+    assert drawing.driver_flag == DriverFlag(country="Germany")
+
+
+async def test_a_verdict_is_drawn_without_the_flag_of_a_driver_who_cannot_be_read(
+    db_path, monkeypatch
+):
+    """The driver's nationality cannot be read as the verdict is drawn, the database failing: the
+    drawing is made all the same, its flag missing, so that the picture is posted and says so."""
+    import sqlite3
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.image.services.aspects import driver_flags
+    from leaguebot.image.services.aspects.image_verdict_post import build_drawing
+
+    monkeypatch.setattr(
+        driver_flags, "read_driver_nationalities",
+        AsyncMock(side_effect=sqlite3.OperationalError("disk I/O error")),
+    )
+
+    drawing = await build_drawing(
+        guild=MagicMock(), db_path=db_path, driver_names_read=_hook(db_path), round_id=111,
+        kind=VerdictKind.PENALTY, season_number=1, division_name="Old Pro", round_number=1,
+        session_label="Feature Race", driver_name="Old Name", driver_discord_id=USER,
+        penalty_description="+5s", description_text="", justification_text="",
+    )
+
+    assert drawing.driver_name == "Old Name"
+    assert drawing.driver_flag == FLAG_MISSING
 
 
 #: The account the driver of the fixture moves to, leaving USER a past account of theirs.

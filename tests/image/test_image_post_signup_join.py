@@ -12,7 +12,7 @@ The two faults were:
 * ``_nationality_collected`` reading a ``signup_config`` table that no migration creates,
   inside a bare ``except`` that returned True, so the suppression switch reached nothing.
 
-A fourth site, ``image_verdict_post._driver_nationality``, carried the same phantom join
+A fourth site, ``image_verdict_post._driver_flag``, carried the same phantom join
 and was corrected in 2026-08 alongside test-driver nationality; it is covered here too,
 for the same reason — only a real query against a real schema catches it.
 
@@ -29,7 +29,7 @@ import aiosqlite
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from leaguebot.image.models.driver_flag import DriverFlag
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from tests.support.switches import answer_switch
 
 SERVER_ID = 5150
@@ -169,13 +169,13 @@ class TestSignupRecordsJoin:
     async def test_the_verdict_lookup_reads_both_kinds_of_driver(self, db_path):
         """The fourth site, which joined the phantom column until this was written. A real
         driver's nationality and a mock driver's are each the one their profile holds."""
-        from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
+        from leaguebot.image.services.aspects.image_verdict_post import _driver_flag
 
         await _seed_driver(db_path, nationality="Dutch")
         await _seed_test_driver(db_path, nationality="Italian")
 
-        assert await _driver_nationality(db_path, _hook(db_path), USER_ID) == "Dutch"
-        assert await _driver_nationality(db_path, _hook(db_path), TEST_USER_ID) == "Italian"
+        assert await _driver_flag(db_path, USER_ID) == DriverFlag(country="Netherlands")
+        assert await _driver_flag(db_path, TEST_USER_ID) == DriverFlag(country="Italy")
 
     async def test_a_mock_driver_with_no_signup_to_the_season_is_read_from_its_latest(
         self, db_path
@@ -218,10 +218,10 @@ class TestSignupRecordsJoin:
             db_path, _hook(db_path), None, [TEST_USER_ID], division_id=division_id
         ) == {TEST_USER_ID: "Mock Alpha"}
 
-    async def test_the_verdict_lookup_yields_none_for_an_unknown_driver(self, db_path):
-        from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
+    async def test_the_verdict_lookup_finds_no_flag_for_an_unknown_driver(self, db_path):
+        from leaguebot.image.services.aspects.image_verdict_post import _driver_flag
 
-        assert await _driver_nationality(db_path, _hook(db_path), USER_ID) is None
+        assert await _driver_flag(db_path, USER_ID) == FLAG_MISSING
 
     async def test_driver_names_reads_a_seeded_driver(self, bot, db_path):
         """The second corrected site, in the results path."""

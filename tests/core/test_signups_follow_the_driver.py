@@ -10,33 +10,24 @@ by any account they have held (#878).
 from __future__ import annotations
 
 import os
-from types import SimpleNamespace
 
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from leaguebot.image.services.aspects.image_verdict_post import _driver_nationality
+from leaguebot.image.models.driver_flag import DriverFlag
+from leaguebot.image.services.aspects.image_verdict_post import _driver_flag
 from leaguebot.signup.services.signup_module_service import SignupModuleService
+
+SERVER_ID = 2433
+
+A, B = "7101", "7102"
+
 
 async def _mark_approved(svc, db_path, discord_user_id):
     """Mark the driver's latest signup approved in a save of the test's own, as Approve's does."""
     async with get_connection(db_path) as db:
         await svc.mark_approved_on(db, discord_user_id)
         await db.commit()
-
-
-def _hook(db_path):
-    """The hook signup answers how a driver is named, as the builder signs it up."""
-    from tests.support.review_workflows import sign_up_driver_names_read
-
-    holder = SimpleNamespace(db_path=db_path)
-    sign_up_driver_names_read(holder)
-    return holder.driver_names_read
-
-
-SERVER_ID = 2433
-
-A, B = "7101", "7102"
 
 
 async def _make_db(tmp_path) -> tuple[str, int]:
@@ -87,8 +78,8 @@ async def test_the_nationality_is_found_from_either_account(tmp_path):
         )
         await db.commit()
 
-    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "GB"
-    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "GB"
+    assert await _driver_flag(db_path, int(A)) == DriverFlag(country="GB")
+    assert await _driver_flag(db_path, int(B)) == DriverFlag(country="GB")
 
 
 async def test_the_most_recent_signup_across_accounts_is_the_drivers(tmp_path):
@@ -211,8 +202,8 @@ async def test_a_turned_down_signup_no_longer_outranks_the_others(tmp_path):
     handed = await driver_names(SignupModuleService(db_path), [profile_id])
     assert handed.drivers[profile_id].name == "Rejected Answers"
     assert await _approvals(db_path) == 0
-    assert await _driver_nationality(db_path, _hook(db_path), int(A)) == "PT"
-    assert await _driver_nationality(db_path, _hook(db_path), int(B)) == "PT"
+    assert await _driver_flag(db_path, int(A)) == DriverFlag(country="PT")
+    assert await _driver_flag(db_path, int(B)) == DriverFlag(country="PT")
 
 
 async def _rolled_back(db_path: str, profile_id: int) -> None:

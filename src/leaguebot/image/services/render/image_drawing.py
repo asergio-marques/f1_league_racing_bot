@@ -797,7 +797,7 @@ class ImageDrawing:
             return None, ()
         drawing = await image_verdict_post.build_drawing(
             guild=guild, db_path=db_path, driver_names_read=self._driver_names_read,
-            drawing=self, round_id=round_id, kind=kind,
+            round_id=round_id, kind=kind,
             season_number=season_number, division_name=division_name,
             round_number=round_number, session_label=session_label, driver_name=driver_name,
             driver_discord_id=driver_discord_id, penalty_description=penalty_description,

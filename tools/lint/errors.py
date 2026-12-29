@@ -288,7 +288,7 @@ CATCH_ALLS_ALLOWED = {
     ("image/services/aspects/image_verdict_post.py", "_round_context"):
         "a stated exception: an optional field is not worth a failed picture, so one that cannot "
         "be read is logged on the host and the verdict is drawn without it",
-    ("image/services/aspects/image_verdict_post.py", "_driver_nationality"):
+    ("image/services/aspects/image_verdict_post.py", "_driver_flag"):
         "a stated exception: an optional field is not worth a failed picture, so one that cannot "
         "be read is logged on the host and the verdict is drawn without it",
     ("results/services/review/verdict_announcement_service.py", "team_name_for_entry"):
