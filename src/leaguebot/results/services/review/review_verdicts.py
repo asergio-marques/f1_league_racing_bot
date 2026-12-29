@@ -517,15 +517,20 @@ async def _sync_hint(
 
 
 def _failure(error: Exception, hint: str) -> Exception:
-    """*error* as the failure a job stops the queue with, carrying *hint* on its kept result."""
+    """*error* as the failure a job stops the queue with, carrying *hint* on its kept result.
+
+    A failure already worded that was raised from a fault keeps that fault as its cause, so that
+    the stop notice names its kind and never the fault's own words."""
     if isinstance(error, GuildUnavailable):
         return error
     kept = {**(getattr(error, "result", None) or {}), "hint": hint}
     failure = StepFailedOnDiscord(str(error) or type(error).__name__, result=kept)
-    if not isinstance(error, StepFailedOnDiscord):
-        # An unexpected fault stays the cause, which the stop notice names by its type. A failure
-        # the hook already worded is not wrapped, so the notice carries its reason: what to repair.
-        failure.__cause__ = error
+    # An unexpected fault stays the cause, which the stop notice names by its type. A failure
+    # already worded is not wrapped, so the notice carries its reason, what to repair, unless it
+    # has a cause of its own.
+    cause = error.__cause__ if isinstance(error, StepFailedOnDiscord) else error
+    if cause is not None:
+        failure.__cause__ = cause
     return failure
 
 
