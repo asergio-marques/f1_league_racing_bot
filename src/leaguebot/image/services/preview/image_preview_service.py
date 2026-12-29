@@ -59,9 +59,6 @@ class PreviewServices:
 #: reason; a league manager reads the message. Both come from one raise, so the two cannot
 #: drift apart across twelve commands.
 
-#: Raised by nothing: a server holding no season is refused under ``REASON_MISSING_INPUT``.
-#: The name survives only because a test still refers to it.
-REASON_NO_SEASON = "no_season"
 REASON_NO_DIVISION = "no_division"
 REASON_NO_ROUNDS = "no_rounds"
 REASON_NO_ROUND = "no_round"
@@ -69,17 +66,8 @@ REASON_NO_TEAMS = "no_teams"
 REASON_MYSTERY_ROUND = "mystery_round"
 REASON_NOT_MYSTERY_ROUND = "not_mystery_round"
 
-#: A season exists, so it must be resolved against, and a required parameter was omitted.
+#: The server holds no season to draw, or it holds one and a required parameter was omitted.
 REASON_MISSING_INPUT = "missing_input"
-
-#: No season *and* no configured team, for a kind that draws a roster. Deliberately
-#: distinct from REASON_NO_TEAMS: that one says a division holds no team, this one that the
-#: server has configured none at all, and a manager must be able to tell them apart.
-#:
-#: These kinds draw a team or a driver and no seat exists to fabricate a driver into, which
-#: is the whole of the reason. It is **not** that a lineup template names its fields after
-#: real teams: that was once true and is not why the refusal stands.
-REASON_NO_SERVER_TEAMS = "no_server_teams"
 
 
 class PreviewRefused(Exception):
