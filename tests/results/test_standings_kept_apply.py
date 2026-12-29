@@ -279,7 +279,6 @@ async def test_switching_back_to_every_round_posts_every_raced_round_s_standings
     assert _standing(league) == {new_3, new_4}
 
 
-@pytest.mark.xfail(strict=True, reason="#572: a division's apply tells its notices to no reply")
 async def test_the_setting_s_reply_gains_the_notices_of_the_standings_posted_again(
     tmp_path, monkeypatch,
 ):

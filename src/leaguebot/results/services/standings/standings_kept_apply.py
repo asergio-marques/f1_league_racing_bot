@@ -44,6 +44,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    tell_image_notices,
     with_image_notices,
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -193,6 +194,7 @@ def standings_kept_apply_change(
         doing=apply_what,
         outcome=outcome,
         repeatable=True,
+        tell_origin=tell_image_notices,
     )
 
 
