@@ -175,6 +175,7 @@ class DriverCog(commands.Cog):
 
         Only while drivers are being placed (`driver_commands.reassign_stage_ok`).
         """
+        await interaction.response.defer(ephemeral=True)
         if not await driver_commands.reassign_stage_ok(self.bot, interaction):
             return
 
