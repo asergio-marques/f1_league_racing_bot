@@ -25,7 +25,8 @@ two buttons, **✏️ Amend round <n>** and **Keep it**, for two minutes. Nothin
 **✏️ Amend round <n>** is pressed.
 
 **A step of `/test-mode advance`** writes its line to `#bot-log` as `08-full-season.md` sets out,
-and the step itself follows a moment later, as the change queue reaches it.
+and the step itself follows a moment later, as the change queue reaches it. Its reply gains any
+notices section once the picture is up, as that spec says.
 
 **Pictures.** Every image output is on (`00-base.md` step 13), so a calendar, a check-in call and
 a forecast are pictures. A picture drawn with packaged fallbacks writes its **image notices** to
@@ -384,7 +385,7 @@ round has started cannot be reached with a round dated years ahead.
 18. **Do:** `/test-mode advance`
 
     **Expect:** Phase 1 again, now for the new circuit.
-    - **Reply:** ``⏩ **Phase 1** for **Division 1** — **Suzuka International Racing Course** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+    - **Reply:** ``⏩ **Phase 1** for **Division 1** — **Suzuka International Racing Course** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
     - **Posts** (`#d1-weather`): `<@&<Division 1 role id>>` with the Phase 1 picture, headed
       `Initial chance of rain`, the track `Suzuka International Racing Course`, and the flag of
       Japan where `resources/league/flags/` holds it, else the packaged fallback flag; then the
@@ -397,7 +398,7 @@ round has started cannot be reached with a round dated years ahead.
 19. **Do:** `/test-mode advance`
 
     **Expect:** the call, posted afresh for the new circuit.
-    - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Suzuka International Racing Course**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Reply:** `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Suzuka International Racing Course**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` Then, once the picture is up, any notices section.
     - **Log:** as `08-full-season.md` step 5.
     - **Posts** (`#d1-rsvp`): `<@&<Division 1 role id>>`, the check-in picture of the
       `Japanese Grand Prix`, the embed titled `Season 1 Round 1 — Suzuka International Racing Course`
@@ -630,7 +631,7 @@ stays ongoing.
 
     **Expect:** Division 1's mystery round, round 2 since step 5; nothing of Division 2, nor of
     Division 1's round 1, whose notes went out at step 23.
-    - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
+    - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.`` Then, once the picture is up, any notices section.
     - **Posts** (`#d1-weather`): the mystery notice, a picture with no text, as
       `08-full-season.md` step 62.
     - **Log:**

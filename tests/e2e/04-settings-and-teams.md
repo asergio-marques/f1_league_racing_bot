@@ -316,7 +316,9 @@ is what shows each change here. They are not fixed by a running season.
 
 **The calendars posted again** are a change of the bot's own, asked after the setting is saved, so
 each restyle's reply says so beneath its own words, and each division's calendar job writes its
-image notices line to the log channel where its picture is drawn with packaged fallbacks.
+image notices line to the log channel where its picture is drawn with packaged fallbacks. Once the
+calendars are up, the reply is edited to gain any notices section, one for the restyle, naming
+each division's calendar.
 
 The clock and the date formats are chosen from a list, so no bad value can be typed for them; the
 time zone is free text, autocompleted, and checked.
@@ -330,6 +332,7 @@ time zone is free text, autocompleted, and checked.
       Times are shown in the offset that zone carries **on the date displayed**, so a season spanning a daylight-saving change stays correct.
       The calendars already up are being posted again.
       ```
+      then, once the calendars are up, any notices section.
     - **Log:**
       ```
       <you> | /images config time-zone | Success
@@ -347,6 +350,7 @@ time zone is free text, autocompleted, and checked.
       ✅ Clock format set to **12-hour (2:30 PM)**.
       The calendars already up are being posted again.
       ```
+      then, once the calendars are up, any notices section.
     - **Log:**
       ```
       <you> | /images config time-format | Success
@@ -363,6 +367,7 @@ time zone is free text, autocompleted, and checked.
       ✅ Date format set to **2026-06-14**.
       The calendars already up are being posted again.
       ```
+      then, once the calendars are up, any notices section.
     - **Log:**
       ```
       <you> | /images config date-format | Success
