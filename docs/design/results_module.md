@@ -483,7 +483,8 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 amendment's opener in its channel to `take_amended_paste`; from a league manager in a round's open
 submission to `take_paste`. The two pastes are marked ⏳ and asked as turns, or turned away while an
 earlier turn waits [ARC-PST-004]; a message typed in a locked review channel is asked as
-`results.review.lock`, which is no turn.
+`results.review.lock`, which is no turn. One typed in an open submission once every session is in,
+with no turn waiting, is left alone, neither marked nor asked.
 
 | Kind | Lane | Jobs |
 |---|---|---|
@@ -789,8 +790,9 @@ the late job and the catch-up, in either order, ask once
 
 **For a round already open it asks the new lineup instead.** A round moved ahead after it started
 has this job armed again at its new moment, and core finds it owed a lineup once that moment has
-come (`lineup_owed_on`); the handler then asks `results.submission.lineup`, unless one taking
-a lineup is in hand; a saved session's restore, of the same kind, does not count.
+come (`lineup_owed_on`); the handler then asks `results.submission.lineup`, while a session is
+still to be entered, unless one taking a lineup is in hand; a saved session's restore, of the same
+kind, does not count.
 It is a change of its own because the opening is not run twice. A round opened early by
 `/test-mode advance` recorded its moment as it opened, so its own timer finds nothing owed. The
 test-mode rule below does not reach an open round, which the advance refuses; with weather off under
@@ -879,7 +881,7 @@ results is on (`core.md`, "Start-up"):
    `results.submission.restart`;
 4. **missed round starts** (`recover_missed_round_starts`), which hands each round of the live
    season still to be run whose start has passed, and each started round owed a new lineup
-   (`rounds_owed_a_lineup`), to `ask_round_start`.
+   (`rounds_owed_a_lineup`), to `ask_round_start`, which asks no lineup once every session is in.
 
 The amendments come before the submissions so that the standings a recovered submission posts are
 built from the round as it raced, and so that, wherever the restart undoes an amendment, its hold on
