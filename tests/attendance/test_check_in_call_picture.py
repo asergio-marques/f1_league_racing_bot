@@ -791,7 +791,6 @@ def _reply_gained_the_notices(league: SeasonLeague, asked: Any) -> None:
 
 
 @pytest.mark.parametrize("redraw", ["drawn again", "could not be drawn"])
-@pytest.mark.xfail(strict=True, reason="#572: a call's picture drawn again tells no reply of notices")
 async def test_a_restyle_s_reply_gains_the_notices_of_the_check_in_pictures_drawn_again(
     tmp_path, monkeypatch, redraw,
 ):
@@ -826,7 +825,6 @@ async def test_a_restyle_s_reply_gains_the_notices_of_the_check_in_pictures_draw
     "discarded", "its call is gone", "its call goes as it is edited", "its season is over",
     "its picture is gone",
 ])
-@pytest.mark.xfail(strict=True, reason="#572: a call's picture drawn again tells no reply of notices")
 async def test_a_discarded_restyled_call_s_notices_are_told(tmp_path, monkeypatch, then):
     """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
     run. The picture is drawn again with one notice, and Discord refuses the edit: the queue stops
