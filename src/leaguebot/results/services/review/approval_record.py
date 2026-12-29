@@ -1,6 +1,7 @@
-"""What the log records of a review's approval, worded one way for the reports', the appeals' and
-an amendment's (#1149): each penalty or correction applied, with its driver and reasons, and what
-stood before and after for each driver sanctioned [RES-LOG-008, RES-LOG-010, RES-LOG-011].
+"""What a review's approval records, one way for the reports', the appeals' and an amendment's
+(#1149). The log gives each penalty or correction applied, with its driver and reasons, and what
+stood before and after for each driver sanctioned [RES-LOG-008, RES-LOG-010, RES-LOG-011]; the
+audit keeps each decision with who gave it [RES-LOG-012, RES-LOG-013].
 
 Nothing here reads or writes. The caller reads the drivers' names and the pictures of them on its
 own connection (`review_state._named_drivers_on`, `review_prompts._snapshot_staged_drivers_on`),
@@ -9,6 +10,7 @@ so that a change's one save records what that save wrote.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 from leaguebot.results.models.points_config import SessionType
@@ -16,13 +18,29 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.review_state import session_label
 from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
 
-__all__ = ["sanction_lines", "sanctioned", "sanctioned_lines"]
+__all__ = ["decisions", "sanction_lines", "sanctioned", "sanctioned_lines"]
 
 
 def sanctioned(staged: Sequence[StagedPenalty]) -> list[StagedPenalty]:
     """The entries of *staged* that sanction a driver: all but the findings of no further action
     [RES-CON-019]."""
     return [entry for entry in staged if entry.penalty_type != "NFA"]
+
+
+def decisions(
+    staged: Sequence[StagedPenalty], actor_id: int, when: datetime
+) -> list[dict[str, Any]]:
+    """*staged* as the audit keeps it: plain data, each with who gave it and when. A decision
+    read back from a decided round keeps its own; one staged now takes the approver *actor_id*
+    and *when*, as its verdict record does."""
+    return [
+        {
+            **entry.to_payload(),
+            "decided_by": entry.decided_by or str(actor_id),
+            "decided_at": entry.decided_at or when.isoformat(),
+        }
+        for entry in staged
+    ]
 
 
 def sanction_lines(

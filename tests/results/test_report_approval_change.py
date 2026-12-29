@@ -101,10 +101,6 @@ from tests.support.teams import reserve_team_has_a_role
 
 KIND = "results.reports.approve"
 
-_NOT_AUDITED = pytest.mark.xfail(
-    strict=True, reason="#1149: the approval of a round's reports is not audited",
-)
-
 
 def _payload(*, staged: Any = None, pardons: Any = (), prompt: int = PROMPT,
              approval: int | None = None) -> dict[str, Any]:
@@ -295,7 +291,6 @@ async def test_an_approval_announcing_no_verdict_posts_no_heading(tmp_path):
     ) == 0
 
 
-@_NOT_AUDITED
 async def test_penalties_and_attendance_are_saved_in_one_save(tmp_path):
     """Attendance cannot be recorded when Alex approves round 3's reports: the queue stops at the
     save, and no penalty, no status and no audit entry of the approval is saved. Once it can,
@@ -2174,7 +2169,6 @@ def _holds(kept: dict[str, Any], **expected: Any) -> bool:
     return all(str(kept[key]) == str(value) for key, value in expected.items())
 
 
-@_NOT_AUDITED
 async def test_the_reports_approval_is_audited(tmp_path):
     """Attendance is on. Alex approves round 3's reports with 5 seconds staged on Liam, the winner,
     a finding of no further action on Marco, and a pardon for Marco's unanswered check-in, granted
@@ -2220,7 +2214,6 @@ async def test_the_reports_approval_is_audited(tmp_path):
                       session_points=points), race
 
 
-@_NOT_AUDITED
 async def test_pardons_not_written_with_attendance_off_are_not_audited(tmp_path):
     """A pardon for Marco was staged while attendance was on, and attendance has since been
     switched off. Alex approves round 3's reports with that pardon and no penalty: the pardon is

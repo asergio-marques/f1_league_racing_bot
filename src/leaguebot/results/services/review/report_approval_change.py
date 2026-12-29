@@ -14,8 +14,8 @@ saves and resumes:
    the points (a session that cannot be scored **raises**, where it used to be logged to the host
    and the round published with its old points), the round's attendance through the hook (so a
    fault in it fails the whole approval), the standings snapshots of this round and every later
-   one, and the round's status. A failure rolls the lot back: nothing is changed and the review is
-   still open. It plans every job after it.
+   one, the round's status and the audit's entry [RES-LOG-012]. A failure rolls the lot back:
+   nothing is changed and the review is still open. It plans every job after it.
 3. **The verdicts** (`review_verdicts`): the heading, then one `announce_verdict` for each penalty.
 4. **The attendance sheet and the sanctions** (`review_verdicts`), read **at the latest round the
    cascade reached**, not the round approved: each round's stored total is the driver's total as
@@ -61,6 +61,7 @@ import aiosqlite
 
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.models.change import (
+    AuditRecord,
     FollowOn,
     PlannedStep,
     StepKind,
@@ -83,6 +84,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_service import round_called, set_round_status_on
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.review.approval_record import (
+    decisions,
     sanction_lines,
     sanctioned,
     sanctioned_lines,
@@ -205,6 +207,22 @@ def report_approval_change(
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
         latest = await latest_round_reached(db, round_id, division_id)
 
+        # The audit's entry, in this save [RES-LOG-012]. The pardons are those the round now
+        # carries, not those staged: with attendance off, none staged was written.
+        round_of = {"round_id": round_id, "round_number": round_number}
+        audit = AuditRecord(
+            "PENALTY_REVIEW_APPROVED",
+            {**round_of, "status": facts.status.value, "affected_drivers": before},
+            {
+                **round_of,
+                "status": RoundStatus.AWAITING_APPEAL_VERDICTS.value,
+                "decisions": decisions(staged, actor_id, when),
+                "pardons": await attendance.recorded_pardons_on(db, round_id),
+                "affected_drivers": after,
+            },
+            division_id,
+        )
+
         named = await _named_drivers_on(db, division_id, [p.driver_user_id for p in staged])
         is_sprint = facts.format is RoundFormat.SPRINT
         body = "\n".join([
@@ -231,6 +249,7 @@ def report_approval_change(
                 "round_number": round_number, "division_name": division_name,
                 "penalties": len(staged), "pardons": len(pardons), "body": body,
             },
+            audits=(audit,),
             then=tuple(then),
         )
 
