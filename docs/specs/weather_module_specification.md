@@ -317,7 +317,7 @@
   - [WTH-LOG-004] for Phase 1, the distribution, its `μ`, `σ`, `α` and `β`, and the value drawn before it was rounded;
   - [WTH-LOG-005] for Phase 2, how many rain, mixed and sunny entries the pool held, and the slot type of each session;
   - [WTH-LOG-006] for Phase 3, the slot type of each session, its number of slots, and the weather of each in order.
-- [WTH-LOG-007] Where every slot of a session has the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens.
+- [WTH-LOG-007] Where a session has two or more slots, all of the same weather, the calculation shall give that weather and every slot drawn, as in "Clear (draws: Clear, Clear)", so that the log shows what the forecast shortens. A session of one slot shall give that slot's weather alone.
 - [WTH-LOG-008] It shall carry no database id, whether of the round or of a session.
 - [WTH-LOG-009] It shall name each session as its forecast does, as [WTH-PST-015] has it, and never by a code of the bot's own.
 - [WTH-LOG-010] Where an earlier draw stands again after an amendment, the log channel shall say that the calculation was kept, and none shall be written afresh.
