@@ -404,17 +404,12 @@ def check_in_steps(
             forget: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None
             if vanished:
                 forget = await forget_vanished_call(ctx, service, router, row, round_id, division_id)
-            if answers_kept and not timed_out and not amending:
-                left = rsvp_service.ANSWERS_KEPT.format(
-                    division=division, round=row["round_number"]
-                )
-            else:
-                left = rsvp_service.left_for_the_queue(
-                    earlier is not None, answers_kept, vanished, timed_out=timed_out
-                )
-                if ctx.kind != CHECK_IN_CALL and (earlier is None or vanished):
-                    by_hand = rsvp_service.posted_by_hand(division, row["round_number"])
-                    left += f"; once the cause is cleared, {by_hand}"
+            left = rsvp_service.left_for_the_queue(
+                earlier is not None, answers_kept, vanished, timed_out=timed_out
+            )
+            if ctx.kind != CHECK_IN_CALL and (earlier is None or vanished):
+                by_hand = rsvp_service.posted_by_hand(division, row["round_number"])
+                left += f"; once the cause is cleared, {by_hand}"
             return picture_lines.carried_by(StepFailedOnDiscord(
                 reason,
                 result={"earlier_left": earlier is not None and not vanished,

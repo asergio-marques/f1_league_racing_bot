@@ -3133,7 +3133,7 @@ async def test_a_refused_first_call_whose_round_keeps_answers_gives_the_command_
 
     assert await _stopped_at(league) == "post_call"
     notice = _stop_notices(league)[-1]
-    assert "answers given to an earlier call of this round are kept, and count" in notice
+    assert f"{ANSWERS_KEPT}{POST_BY_HAND}" in notice
     assert notice.count("`/attendance post-check-in division: Pro round: 3`") == 1
 
 

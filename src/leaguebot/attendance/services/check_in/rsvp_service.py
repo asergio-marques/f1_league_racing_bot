@@ -347,16 +347,6 @@ async def _checkin_attachment(
         return None, ()
 
 
-#: What a failed call's report says where no call stands but answers to an earlier one are
-#: kept for the round, as after an amendment took its call down: they count, so "no attendance
-#: rows were opened" would be untrue.
-ANSWERS_KEPT = (
-    "answers given to an earlier call of this round are kept, and count if the call is posted "
-    "before the check-in deadline; past it they are cleared. Once the cause is cleared, post "
-    "the call by hand with `/attendance post-check-in division: {division} round: {round}`."
-)
-
-
 #: What a send that timed out adds to the stop notice: it may have landed.
 MAY_HAVE_LANDED = (
     "; it may have reached Discord all the same: the bot posts it again on its next try, while the "
@@ -377,8 +367,8 @@ def left_for_the_queue(
     earlier: bool, answers_kept: bool, vanished: bool, timed_out: bool = False
 ) -> str:
     """What a call that could not be posted leaves for the round, as the stop notice of the change
-    queue says it (owner, 2026-10-11: "Notice says what's left"), read as `failure_note` is for
-    the log channel's report.
+    queue says it (owner, 2026-10-11: "Notice says what's left"). The command that posts the call
+    by hand is not in it: the job's name, or the stop itself, gives it once (`posted_by_hand`).
 
     *earlier*: the earlier call still stands, with its answers. *vanished*: it was dropped as
     nobody could see it. *answers_kept*: no call stands but answers to an earlier one are kept.
