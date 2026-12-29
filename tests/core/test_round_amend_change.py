@@ -3216,9 +3216,9 @@ async def test_a_discarded_call_post_says_what_is_left(tmp_path, monkeypatch, le
     the reply never bids the manager remove by hand a call that is the round's only one. (earlier
     call kept) The earlier call stands with its answers, its record kept, and the stop notice
     says so, giving no command, as `/attendance post-check-in` is refused while a call stands
-    ([ATT-CAL-062]); in the other two it gives it, filled in ([ATT-CAL-041]). (no call can be seen) The call itself was deleted: its record is dropped, the post
-    is recorded as having vanished, the stop notice says none can be seen, and the reply never
-    says it was kept (owner, 2026-10-09: "Make it"; 2026-10-11: "Notice says what's left")."""
+    ([ATT-CAL-062]); in the other two it gives it, filled in ([ATT-CAL-041]). (no call can be
+    seen) The call itself was deleted: its record is dropped, the post is recorded as having
+    vanished, the stop notice says none can be seen, and the reply never says it was kept (owner, 2026-10-09: "Make it"; 2026-10-11: "Notice says what's left")."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     _real_call(league, monkeypatch)
