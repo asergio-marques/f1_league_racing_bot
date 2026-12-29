@@ -577,10 +577,10 @@ With the module off the reviews ask it for the switch's line alone (`nationality
 through the same protocol and under the same catch-all as the module's review section
 (`review_section`; the reviews' image section, under "Errors and failures"), because the
 switch governs with the module off. Whether a driver's nationality is accepted at all is asked of it
-too, as the nationality switch it reads on the caller's own connection whatever the module's switch
-says, by core's reader of a driver's names, by the bulk sign-up of test mode and by the check of
-`/driver nationality`, each handed the drawing; signup, results, attendance and the image module
-hand it on to the reader, so that no module reads the switch's table but image. That is not the
+too, as the nationality switch it reads whatever the module's switch says, by signup, by the bulk
+sign-up of test mode and by the check of `/driver nationality`, each handed the drawing, so that no
+module reads the switch's table but image. A picture's composer does not ask it: results and
+attendance ask the drawing for each driver's flag, with the switch already applied. That is not the
 object of named operations rejected above: a hook is a moment several modules take part in, and this
 is a question one module answers.
 
@@ -2571,11 +2571,12 @@ which none of these takes for an answer, so each lets that type through [ARC-ERR
   when the job draws, raises that fault there and stops the job, where a manager sees it with the
   rest of the queue.
 - The verdict picture's five readers of an optional field (the round's context, the driver's
-  nationality and the names a mention stands for: `_round_context`, `_driver_nationality` and
+  flag and the names a mention stands for: `_round_context`, `_driver_flag` and
   `_mention_names`, in `image_verdict_post.py`; the team's name and its shorthand:
   `team_name_for_entry` and `team_key_for_entry`, in results' `verdict_announcement_service.py`)
   leave the field out, so that the verdict is drawn without it: an optional field is not worth a
-  failed picture. None of them reads a switch.
+  failed picture. None of them reads a module's switch: `_driver_flag` reads the nationality switch,
+  a league's setting, which answers its default where it cannot be read.
 
 **A portrait or an artwork that cannot be had is done without.** A portrait never fails the picture
 or the command it serves: the pre-render refresh (`driver_portrait_service.refresh_before_render`)
