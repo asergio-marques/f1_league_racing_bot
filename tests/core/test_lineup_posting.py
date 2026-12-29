@@ -579,8 +579,7 @@ def _latest(asked: Any) -> str:
 
 @pytest.mark.parametrize(("start", "drawn"), [
     pytest.param(_liam_assigned_to_am, (AM,), id="assign"),
-    pytest.param(_two_drivers_assigned, (PRO, AM), id="assign-bulk",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_two_drivers_assigned, (PRO, AM), id="assign-bulk"),
     pytest.param(_liam_moved_to_am, (PRO, AM), id="move across two divisions"),
     pytest.param(_liam_released_from_am, (AM,), id="release"),
     pytest.param(_liam_sacked, (PRO,), id="sack"),
