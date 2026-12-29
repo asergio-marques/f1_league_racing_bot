@@ -45,6 +45,8 @@ from tests.support.change_queue import (
     http_error,
     league_bot,
     league_queue,
+    member,
+    member_interaction,
     run_queue,
     stopped_job,
 )
@@ -356,6 +358,59 @@ async def test_the_call_lists_the_teams_by_full_name_ignoring_case_the_reserve_t
     assert [line for line in _roster_lines(bot) if line.startswith("**")] == [
         "**Alpha**", "**beta Racing**", "**Tango**", "***(Reserve)* Reserve**",
     ]
+
+
+async def test_the_call_lists_a_team_s_drivers_by_seat(tmp_path):
+    """Alpha and the Reserve team each seat a newer driver in seat 1 and, in seat 2, one the bot
+    met first, whose profile id is the lower. Round 1's call is posted: in both teams its roster
+    lists seat 1 before seat 2 [ATT-CAL-015], the lineup's order (#1093). Alpha's seat 2 then
+    presses Decline: the call redrawn lists the drivers in the same order, the answer beside its
+    driver [ATT-CAL-021]."""
+    from leaguebot.attendance.cogs.check_in_buttons import handle_rsvp_button
+
+    db_path = await _make_db(tmp_path)
+    earlier = ((101, 22, 10), (102, 23, 11))
+    async with get_connection(db_path) as db:
+        for profile_id, seat_id, team_id in earlier:
+            await db.execute(
+                "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
+                "VALUES (?, ?, 'ACTIVE')",
+                (profile_id, str(profile_id)),
+            )
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, 2, ?)",
+                (seat_id, team_id, profile_id),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments "
+                "(driver_profile_id, season_id, division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                (profile_id, SEASON_ID, DIVISION_ID, seat_id),
+            )
+        await db.commit()
+    bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
+
+    await _ask(bot)
+
+    by_seat = [
+        "**Alpha**",
+        f"  <@{FULL_TIME_PROFILE}> (Full Timer) ()",
+        "  <@101> ()",
+        "***(Reserve)* Reserve**",
+        f"  <@{RESERVE_PROFILE}> (Stand In) ()",
+        "  <@102> ()",
+    ]
+    assert _roster_lines(bot) == by_seat
+
+    press = member_interaction(bot, user=member(101), created_at=datetime.now(timezone.utc))
+    await handle_rsvp_button(press, f"rsvp_decline_r{ROUND_ID}")
+    await run_queue(bot)
+
+    [call] = _sent(bot)
+    [redraw] = bot.channels[RSVP_CHANNEL_ID].messages[call].edit.await_args_list
+    [roster] = [f for f in redraw.kwargs["embed"].fields if "Driver Roster" in f.name]
+    by_seat[2] = "  <@101> (❌)"
+    assert roster.value.splitlines() == by_seat
 
 
 async def test_a_repost_discards_an_answer_from_a_driver_who_has_left(tmp_path):

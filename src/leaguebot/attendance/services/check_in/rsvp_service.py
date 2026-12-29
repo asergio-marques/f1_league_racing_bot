@@ -58,6 +58,45 @@ _STATUS_INDICATOR = {
 # ── Embed builder ─────────────────────────────────────────────────────────────
 
 
+_FIELD_MAX = 1024
+"""The most characters Discord takes in one field of an embed."""
+
+
+def _roster_blocks(teams: list[dict]) -> list[str]:
+    """The call's roster divided into blocks of at most `_FIELD_MAX` characters [ATT-CAL-075].
+
+    A team is added to the open block where all of it fits, and otherwise opens a new one. A team
+    too long for a block of its own is divided between its drivers, each further block opening
+    with its heading again. `chunk_message` is not used: it repeats no heading, and the linter
+    keeps it out of posting code [ARC-PST-020].
+    """
+    blocks: list[str] = []
+    block = ""
+    for team in teams:
+        prefix = "*(Reserve)* " if team.get("is_reserve") else ""
+        heading = f"**{prefix}{team['name']}**"
+        lines = [
+            f"  {d['display_str']} {_STATUS_INDICATOR.get(d['rsvp_status'], '()')}"
+            for d in team.get("drivers", [])
+        ] or ["  *(no drivers)*"]
+        whole = "\n".join([heading, *lines])
+        joined = f"{block}\n{whole}" if block else whole
+        if len(joined) <= _FIELD_MAX:
+            block = joined
+            continue
+        if block:
+            blocks.append(block)
+        block = heading
+        for line in lines:
+            if len(block) + 1 + len(line) > _FIELD_MAX:
+                blocks.append(block)
+                block = heading
+            block = f"{block}\n{line}"
+    if block:
+        blocks.append(block)
+    return blocks
+
+
 def build_rsvp_embed(
     season_number: int,
     round_number: int,
@@ -98,46 +137,12 @@ def build_rsvp_embed(
     embed.add_field(name="📍 Location", value=track_display, inline=True)
     embed.add_field(name="🏁 Event Type", value=event_type, inline=True)
 
-    # Per-team roster section
-    roster_lines: list[str] = []
-    for team in teams:
-        team_name = team["name"]
-        prefix = "*(Reserve)* " if team.get("is_reserve") else ""
-        roster_lines.append(f"**{prefix}{team_name}**")
-        drivers = team.get("drivers", [])
-        if drivers:
-            for d in drivers:
-                indicator = _STATUS_INDICATOR.get(d["rsvp_status"], "()")
-                roster_lines.append(f"  {d['display_str']} {indicator}")
-        else:
-            roster_lines.append("  *(no drivers)*")
-
-    _FIELD_MAX = 1024
-    if roster_lines:
-        chunk: list[str] = []
-        chunk_len = 0
-        first_field = True
-        for line in roster_lines:
-            # +1 for the newline separator
-            addition = len(line) + (1 if chunk else 0)
-            if chunk and chunk_len + addition > _FIELD_MAX:
-                embed.add_field(
-                    name="🧑‍🤝‍🧑 Driver Roster" if first_field else "\u200b",
-                    value="\n".join(chunk),
-                    inline=False,
-                )
-                first_field = False
-                chunk = [line]
-                chunk_len = len(line)
-            else:
-                chunk.append(line)
-                chunk_len += addition
-        if chunk:
-            embed.add_field(
-                name="🧑‍🤝‍🧑 Driver Roster" if first_field else "\u200b",
-                value="\n".join(chunk),
-                inline=False,
-            )
+    for index, block in enumerate(_roster_blocks(teams)):
+        embed.add_field(
+            name="🧑‍🤝‍🧑 Driver Roster" if index == 0 else "\u200b",
+            value=block,
+            inline=False,
+        )
 
     return embed
 
@@ -176,7 +181,8 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
         }
 
     A league that runs without reserves (`TeamRoleService.runs_reserves_on`) has no Reserve team
-    in the list, so its call heads none.
+    in the list, so its call heads none. A team's drivers stand by seat number, the Reserve
+    team's included [ATT-CAL-015].
     """
     # A driver whose placement is not yet confirmed is not called to check-in (issue #220),
     # and so holds no attendance row for the round either: core reads such a seat as empty.
@@ -208,7 +214,7 @@ async def query_division_roster(db_path: str, division_id: int) -> list[dict]:
                 }
                 for seat in sorted(
                     (s for s in team["seats"] if s["driver_profile_id"] is not None),
-                    key=lambda s: s["driver_profile_id"],
+                    key=lambda s: s["seat_number"],
                 )
             ],
         }
