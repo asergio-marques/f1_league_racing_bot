@@ -36,8 +36,9 @@ asked without publishing says nothing of the tables: the round's row does.
 
 **A review is asked back with its tables as they are owed**, whether or not another round of the
 division is being amended: the opening's save holds them back while it is (`review_open_change`).
-``ask_review`` reads the amendment only to word its own line: a table held back stays unposted,
-and its line says what posts it.
+``ask_review`` reads the amendment only to word the lines it carries over from a prompt left
+stopped on the deleted channel: a table held back stays unposted, and those lines say what posts
+it. Where no prompt had stopped, its line says nothing of the tables, and the fresh prompt does.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
@@ -269,7 +270,7 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         if not publish and not row["results_posted"]:
             await submission_store.mark_results_posted(db, round_id)
         # Another round's amendment holds the tables back. The opening's save judges that for
-        # itself; it is read here only to say what becomes of them.
+        # itself; it is read here only to word the lines carried over from a stopped prompt.
         held = publish and (
             await another_round_amended_on(db, round_id, facts.division_id) is not None
         )
