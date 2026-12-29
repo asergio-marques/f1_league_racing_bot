@@ -147,14 +147,12 @@ def placement_faults(
 ) -> Any:
     """What `approval_checks.placement_confirmation_faults` answers, for a stand-in of it: the
     signups not settled, the divisions' channels at fault and the divisions' roles at fault (#1111).
-    The gate's own type, `PlacementFaults`, holds the three; until the gate has it, the two lists it
-    answers without the roles."""
-    from leaguebot.core.services.seasons import approval_checks
+    The gate's own type, `PlacementFaults`, holds the three."""
+    from leaguebot.core.services.seasons.approval_checks import PlacementFaults
 
-    held = getattr(approval_checks, "PlacementFaults", None)
-    if held is None:
-        return list(unsettled), list(channels)
-    return held(unsettled=list(unsettled), channels=list(channels), roles=list(roles))
+    return PlacementFaults(
+        unsettled=list(unsettled), channels=list(channels), roles=list(roles)
+    )
 
 
 def build_view(name: str, bot: Any, **given: Any) -> Any:
