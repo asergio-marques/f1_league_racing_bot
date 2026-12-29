@@ -445,7 +445,7 @@ async def _load_teams_and_drivers(
     # posting would draw them [IMG-PRE-016]. Counting them lets the reply say why the flags are
     # missing — a mock driver records one only where `/test-mode roster add` was given one,
     # and a maintainer would otherwise read the blank flags as a broken asset directory.
-    # None is missing where nationalities are not accepted.
+    # With nationalities not accepted, no flag is missing and nobody is counted.
     context.drivers_without_nationality = sum(
         1 for driver in context.drivers if not driver.fabricated and driver.flag.missing
     )

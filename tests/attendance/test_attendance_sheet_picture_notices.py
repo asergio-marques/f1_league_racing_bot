@@ -4,7 +4,7 @@ Covers a driver's flag in its three states: drawn, missing for a driver who gave
 and left out for a league that collects none; and the artwork that falls back.
 
 The distinction this file exists to hold is this one: a **configured** absence has not degraded
-and raises nothing. A league that switched nationality collection off has already been told, by
+and raises nothing. A league that turned the nationality switch off has already been told, by
 itself; reporting it back once per driver on every render would bury the notices that mean
 something under the one that cannot.
 """

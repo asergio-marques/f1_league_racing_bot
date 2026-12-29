@@ -1293,7 +1293,7 @@ async def build(settings: Settings) -> LeagueBot:
     # lineup's pictures, whose notices the job that draws one records; the log writer is for
     # a lineup a command draws, which runs in no job and writes its own [ARC-MOD-015]. The
     # database path is what the lineup's drawing reads beyond the image module's own
-    # services: the division, its committed seats, and whether nationality is collected.
+    # services: the division, its committed seats, and whether nationality is accepted.
     image_drawing = ImageDrawing(
         bot.module_service, bot.image_config_service, bot.image_validity_service,
         renderer=bot.image_render_service, post_log=bot.output_router.post_log,

@@ -1695,8 +1695,8 @@ WEATHER_MYSTERY_CATALOGUE = _with_division_logo(FieldCatalogue(
 # on `verdict_stage`, and on `verdict_kind` where a template declares it.
 #
 # `driver_flag` raises nothing where the league left it out [IMG-ART-036, IMG-SET-060]: a league
-# that switched nationality collection off draws no flag and is told nothing, while a league
-# that collects it and holds none for this driver is told. The distinction is the lineup's and
+# that turned the nationality switch off draws no flag and is told nothing, while a league
+# that accepts one and holds none for this driver is told. The distinction is the lineup's and
 # is carried, not re-derived.
 _VERDICTS_MANDATORY = frozenset(
     {

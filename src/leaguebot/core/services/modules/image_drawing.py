@@ -34,8 +34,8 @@ in the bot's assembly is not a reading.
 
 `nationality_accepted` answers the image module's nationality switch: whether a driver's
 nationality is accepted at all, whatever the module's own switch says, and on where the league
-holds no image configuration. `nationality_accepted_on` answers the same on the connection the
-caller holds.
+holds no image configuration. Signup asks it too, through this protocol, for what its wizard asks a
+driver. `nationality_accepted_on` answers the same on the connection the caller holds.
 """
 from __future__ import annotations
 

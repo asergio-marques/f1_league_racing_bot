@@ -488,7 +488,7 @@ def test_a_recorded_nationality_resolves_a_flag():
 
 
 def test_nationality_switched_off_at_its_source_reports_nothing():
-    """A league that switched collection off has configured a sheet with no flags [IMG-ART-036,
+    """A league that turned the nationality switch off has configured a sheet with no flags [IMG-ART-036,
     IMG-SET-060]."""
     drawing = resolve_drawing(
         division_name="D",

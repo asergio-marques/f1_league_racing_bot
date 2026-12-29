@@ -12,8 +12,8 @@ The two faults were:
 * ``_nationality_collected`` reading a ``signup_config`` table that no migration creates,
   inside a bare ``except`` that returned True, so the suppression switch reached nothing.
 
-A fourth site, ``image_verdict_post._driver_flag``, carried the same phantom join
-and was corrected in 2026-08 alongside test-driver nationality; it is covered here too,
+A fourth site, the verdict's lookup (now ``image_verdict_post._driver_flag``), carried the same
+phantom join and was corrected in 2026-08 alongside test-driver nationality; it is covered here too,
 for the same reason — only a real query against a real schema catches it.
 
 The same tests now also pin where a driver's nationality comes from, a **mock driver's** as any
