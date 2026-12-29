@@ -10,7 +10,8 @@ standings are being posted, the penalty review following, with its job number [R
 message typed while a turn still waits in the channel is turned away at once with a note and
 deleted. A message from anyone but a league manager is ignored.
 
-The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
+The league is `ongoing_league`'s, results on: Pro's rounds 1 and 2 are final, so that round 3 has no
+earlier round to wait for [RES-SUB-048], and round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
 as the paste's validation reads them, are Liam (101) and Marco (102) at Echo, shorthand ECH;
 Conor (103) races in Am.
@@ -91,6 +92,7 @@ async def _league(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
     """The league of the module docstring."""
     league = await ongoing_league(tmp_path)
     league.roles_held[ADMIN_ID] = {MANAGER_ROLE_ID}
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
     await league.write("UPDATE rounds SET status = 'AWAITING_RESULTS' WHERE id = ?", ROUND_3)
     await open_submission(league, ROUND_3)
     sub = league.channel(SUBMISSION_CHANNEL)

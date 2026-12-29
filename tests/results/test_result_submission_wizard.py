@@ -355,9 +355,11 @@ _SEATED = DivisionValidationData(
 
 
 async def _paste_league(tmp_path: Any, monkeypatch: Any, *, fmt: str = "NORMAL") -> SeasonLeague:
-    """The league of the section's comment, round 3 of format *fmt*."""
+    """The league of the section's comment, round 3 of format *fmt*; round 2 is final, so that
+    round 3 has no earlier round to wait for [RES-SUB-048]."""
     league = await ongoing_league(tmp_path)
     league.roles_held[ADMIN_ID] = {MANAGER_ROLE_ID}
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
     await league.write(
         "UPDATE rounds SET status = 'AWAITING_RESULTS', format = ? WHERE id = ?", fmt, ROUND_3
     )

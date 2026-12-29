@@ -55,6 +55,7 @@ from tests.support.season_league import (
     SeasonLeague,
     amend_round,
     profile_id,
+    round_id,
 )
 
 LINEUP_KIND = "results.submission.lineup"
@@ -112,8 +113,10 @@ async def _round_3_to_start(tmp_path: Any, **options: Any) -> SeasonLeague:
 
 
 async def _started(tmp_path: Any, monkeypatch: Any) -> SeasonLeague:
-    """The league, round 3 started a minute ago by its job, its submission channel open."""
+    """The league, round 3 started a minute ago by its job, its submission channel open; round 2
+    is final, so that round 3 has no earlier round to wait for [RES-SUB-048]."""
     league = await _round_3_to_start(tmp_path)
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", round_id(PRO, 2))
     await _start_passed(league, minutes=1)
     await _fire_job(league, monkeypatch)
     await run_queue(league.bot)
