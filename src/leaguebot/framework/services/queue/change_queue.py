@@ -330,11 +330,12 @@ class _Held:
 
     *told* is what the reply last said, and *notes* what follow-ons have added to it
     (`ChangeType.tell_origin`), which each later update of the change's own carries again; a note
-    sent on its own is not among them. A follow-on's own entry is *borrowed* from the
-    change that asked for it, or from the one that change was lent it by: the same reply, to add a note to and never to update, as of
-    *acknowledged*. A reply *kept* is one the change that was acknowledged with it has finished
-    with, held for the later change of kind and key *keep_for* (`ChangeQueue.keep_reply`); the
-    change that takes it over is updated through it as of *acknowledged*.
+    sent on its own is not among them. A follow-on's own entry is *borrowed* from the change that
+    asked for it, or from the one that change was lent it by: the same reply, to add a note to and
+    never to update, as of *acknowledged*. A reply *kept* is one the change that was acknowledged
+    with it has finished with, held for the later change of kind and key *keep_for*
+    (`ChangeQueue.keep_reply`); the change that takes it over is updated through it as of
+    *acknowledged*.
 
     *log_links* keeps, against the id of each job of the change, the link to the log message
     holding the line the job named (`StepResult.linked`), for the outcome to read as
@@ -3324,8 +3325,10 @@ class ChangeQueue:
                 for part in chunk_message(message.strip("\n")):
                     await interaction.followup.send(part, ephemeral=True)
         except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
-            log.error(
-                "could not update the reply for %s (change %s)",
-                "a lent reply" if change is None else change["what"],
-                None if change is None else change["id"], exc_info=True,
-            )
+            if change is None:
+                log.error("could not add a note to a reply a command lent", exc_info=True)
+            else:
+                log.error(
+                    "could not update the reply for %s (change %s)",
+                    change["what"], change["id"], exc_info=True,
+                )
