@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+from discord import app_commands
 
 from leaguebot.core.models.season import SeasonStage, status_of_stage
 from leaguebot.framework.db.database import get_connection
@@ -36,6 +37,11 @@ from tests.support.change_queue import (
     retry_job,
     run_queue,
     stopped_job,
+)
+from tests.support.drawn_notices import (
+    linked_section,
+    logged_notices,
+    standings_drawn_with_a_notice,
 )
 from tests.support.review_league import (
     AMEND_CHANNEL,
@@ -56,9 +62,14 @@ from tests.support.review_league import (
     channel,
     review_league,
 )
+from tests.support.settings_league import interaction as member_asks
+from tests.support.settings_league import said
 from tests.support.switches import answer_switch
+from tests.support.undecorate import undecorate
 
 KIND = "results.standings.kept_apply"
+#: What `/results standings keep` is given for "Only the latest".
+ONLY_THE_LATEST = app_commands.Choice(name="Only the latest", value="LATEST")
 #: Round 3's and round 4's standings, standing in Pro's standings channel.
 OLD_STANDINGS = 8801
 OLD_LATER_STANDINGS = 8811
@@ -266,6 +277,41 @@ async def test_switching_back_to_every_round_posts_every_raced_round_s_standings
         ("delete", STANDINGS_CHANNEL, OLD_LATER_STANDINGS)
     )
     assert _standing(league) == {new_3, new_4}
+
+
+@pytest.mark.xfail(strict=True, reason="#572: a division's apply tells its notices to no reply")
+async def test_the_setting_s_reply_gains_the_notices_of_the_standings_posted_again(
+    tmp_path, monkeypatch,
+):
+    """Images are on and each standings picture is drawn with a font substituted. Pro's rounds 3
+    and 4 are raced, their standings standing, and Am has nothing raced. Admin runs `/results
+    standings keep` for only the latest, and the queue runs: the setting is saved, and Pro's
+    channel is then put right, round 4's standings posted again. The reply says at first what it
+    says today, that each division's standings channel is being changed to match, and once Pro's
+    standings are up gains, after a blank line, one "Image notices" section with its drivers' and
+    its constructors' pictures, each linked to the log message holding its notice and with it
+    beneath. Am, for which nothing is posted, adds nothing ([IMG-PST-025, IMG-PST-040])."""
+    from leaguebot.results.cogs.results_cog import ResultsCog
+
+    league = await _league(tmp_path, kept="EVERY_ROUND")
+    await _round_4_posted(league)
+    standings_drawn_with_a_notice(league, monkeypatch, tmp_path)
+    asked = member_asks(league.bot, "results standings keep")
+    asked.guild = league.guild
+
+    await undecorate(ResultsCog.standings_keep)(ResultsCog(league.bot), asked, rounds=ONLY_THE_LATEST)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert league.sent_to(STANDINGS_CHANNEL)
+    notices = logged_notices(league.bot.log_channel)
+    assert len(notices) == 2, notices
+    words = (
+        "✅ The standings channels now keep **only the latest** standings. Each division's "
+        "standings channel is being changed to match."
+    )
+    _on_the_queue, *told = said(asked)
+    assert told == [words, f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
 
 
 async def test_a_division_with_nothing_raced_is_left_as_it_stands(tmp_path):
