@@ -1468,8 +1468,8 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
 
     sheets_asked: list[bool] = []
 
-    async def _post_sheet(_round_id: int, _division_id: int, *, as_text: bool,
-                          earlier_lines: tuple[str, ...] = ()) -> dict[str, Any]:
+    async def _post_sheet(_round_id: int, _division_id: int, *,
+                          as_text: bool) -> dict[str, Any]:
         # The sheet before the sanctions, the first asked for, is posted plain; the one after
         # them is drawn.
         sheets_asked.append(as_text)
