@@ -724,7 +724,8 @@ async def test_a_division_duplicate_asked_again_while_it_waits_is_refused_as_a_r
 
 def test_division_duplicate_describes_itself_as_a_placements_command():
     """`/division duplicate` runs in Placements alone, as `/division rename` does, and the
-    description Discord shows a manager beside the command says so, as rename's does, "(setup only)": a season being set up but not yet in Placements refuses it."""
+    description Discord shows a manager beside the command says so, as rename's does, rather than
+    "(setup only)": a season being set up but not yet in Placements refuses it."""
     assert DivisionCog.division_duplicate.description == (
         "Copy a division's rounds with a datetime offset while the season is in placements."
     )
