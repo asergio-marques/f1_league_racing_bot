@@ -357,7 +357,6 @@ async def _moved_after_round_3(league: SeasonLeague) -> None:
     ) == [{"id": ROUND_2}]
 
 
-@NOT_WAITING
 @pytest.mark.parametrize("ending", [
     pytest.param(_cancelled_by_command, id="cancelled with the command"),
     pytest.param(_entered_as_not_held, id="every session entered as not held"),
@@ -409,7 +408,6 @@ async def test_several_waiting_rounds_go_in_order(tmp_path, monkeypatch):
     _provisional_posted(league, 4)
 
 
-@NOT_WAITING
 @pytest.mark.parametrize(("ended", "left"), [
     pytest.param(2, 3, id="round 2 final"),
     pytest.param(3, 2, id="round 3 cancelled"),
@@ -494,7 +492,6 @@ async def test_a_round_put_back_to_waiting_before_its_opening_runs_goes_on_waiti
     assert _tables(league, 3) == _tables(league, 4) == []
 
 
-@NOT_WAITING
 async def test_a_wait_ended_during_an_amendment_opens_the_review_without_its_tables(
     tmp_path, monkeypatch,
 ):

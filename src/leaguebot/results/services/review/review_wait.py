@@ -22,6 +22,8 @@ found too.
 
 `wait_follow_ons_on` is what an ending of a round asks on its save's connection: the review of the
 round now free, and the message of each round whose message no longer names what it waits for.
+Results' own endings call it, and results signs it up to core's `division_rounds_changed`, for a
+round cancelled or renumbered.
 """
 from __future__ import annotations
 

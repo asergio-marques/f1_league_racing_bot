@@ -50,6 +50,7 @@ def sign_up(bot: "LeagueBot") -> None:
     sign_up_to_season_standing_read(bot)
     sign_up_to_final_round_read(bot)
     sign_up_to_season_end_refused(bot)
+    sign_up_to_division_rounds_changed(bot)
 
 
 def sign_up_round_kinds(bot: "LeagueBot") -> None:
@@ -91,6 +92,15 @@ def sign_up_to_round_armed(bot: "LeagueBot") -> None:
     from leaguebot.results.services.submission import round_start
 
     bot.round_armed.subscribe(round_start.round_armed)
+
+
+def sign_up_to_division_rounds_changed(bot: "LeagueBot") -> None:
+    """Sign results' release of the next waiting round up to the hook of a division's rounds
+    changed, called inside the save that cancels a round or renumbers the division [ARC-MOD-003]:
+    the round that was waited for may no longer stand before it."""
+    from leaguebot.results.services.review import review_wait
+
+    bot.division_rounds_changed.subscribe(review_wait.wait_follow_ons_on)
 
 
 def sign_up_to_cancellation_refused(bot: "LeagueBot") -> None:
