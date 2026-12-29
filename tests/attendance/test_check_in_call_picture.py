@@ -24,6 +24,7 @@ from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -33,6 +34,8 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     queued_log_lines,
+    refuse_the_job,
+    retry_job,
     run_queue,
     stopped_job,
 )
@@ -536,17 +539,31 @@ async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_p
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.parametrize("refused", ["the edit", "the fetch"])
+#: What a stop says of a redrawn picture that Discord did not take.
+_DRAWN_AGAIN = "it was posting the picture, and a further try draws it again"
+_UNSAID = "#1178: the stop does not say that a further try draws the picture again"
+
+
+@pytest.mark.parametrize(("refused", "failed"), [
+    pytest.param(
+        "the edit", f"Discord refused or failed a request from the bot; {_DRAWN_AGAIN}",
+        marks=pytest.mark.xfail(strict=True, reason=_UNSAID), id="the edit"),
+    pytest.param(
+        "the connection", f"Discord could not be reached or did not answer; {_DRAWN_AGAIN}",
+        marks=pytest.mark.xfail(strict=True, reason=_UNSAID), id="the connection"),
+    pytest.param("the fetch", "Discord refused or failed a request from the bot", id="the fetch"),
+])
 async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
-    tmp_path, monkeypatch, refused,
+    tmp_path, monkeypatch, refused, failed,
 ):
     """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
     on, and Discord refusing (403 Missing Permissions) either the edit of message 7001 or the
-    fetch of it; `/images config time-zone Europe/Lisbon` is run. Once the queue has run, the
+    fetch of it, or the connection dropping at the edit; `/images config time-zone Europe/Lisbon` is run. Once the queue has run, the
     call still carries its old picture, its embed and its buttons, Pro's check-in channel sees
     nothing sent or deleted, and the league's queue is stopped at the swap, its stop notice
     naming the job "drawing the picture of the check-in call of round 3 in **Pro** again for
-    Drawing the standing pictures again". A
+    Drawing the standing pictures again" and the kind of fault, and saying that a further try draws
+    the picture again where it was the picture that did not go out. A
     league admin presses Discard: the queue goes on, the call still carries its old picture, and
     the discard's own line is the only line written."""
     league, _drawing_double, call = await _restyle_league(tmp_path, monkeypatch)
@@ -554,6 +571,8 @@ async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
     refusal = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     if refused == "the edit":
         call.edit.side_effect = refusal
+    elif refused == "the connection":
+        call.edit.side_effect = aiohttp.ServerDisconnectedError()
     else:
         league.channel(CHECK_IN).fetch_message.side_effect = refusal
 
@@ -564,8 +583,9 @@ async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
     assert job is not None and job["name"] == "swap_check_in_picture", job
     named = ("drawing the picture of the check-in call of round 3 in **Pro** again for "
              "Drawing the standing pictures again")
-    assert any("The queue is stopped at job #" in line and named in line
-               for line in league.bot.log_channel.sent), league.bot.log_channel.sent
+    [notice] = [line for line in league.bot.log_channel.sent
+                if "The queue is stopped at job #" in line]
+    assert named in notice and f" failed ({failed}). The bot tries again" in notice, notice
     for kept in (call, league.channel(CHECK_IN).messages[CALL_MESSAGES[0]]):
         assert kept.attachments == picture
         assert kept.embeds == embeds
@@ -581,6 +601,105 @@ async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
     after = Counter([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
     written = list((after - before).elements())
     assert len(written) == 1 and "| Discard job #" in written[0], written
+
+
+def _drawn_by_the_image_module(league: SeasonLeague, tmp_path: Any, drawing: AsyncMock,
+                               outcome: str) -> None:
+    """The double *drawing* hands each draw on to the image module, whose render comes back drawn
+    with one notice (*outcome* "notice") or failed on a template fault ("fault")."""
+    from tests.attendance.test_check_in_call_graphic_fault import _draw_with
+
+    drawer = league.bot.image_drawing
+
+    async def _attach(*args: Any, **kwargs: Any) -> Any:
+        (tmp_path / "checkin.png").write_bytes(b"\x89PNG")
+        return await type(drawer).attach_check_in_call(drawer, *args, **kwargs)
+
+    _draw_with(league, tmp_path, outcome)
+    drawing.side_effect = _attach
+
+
+@pytest.mark.parametrize(("fault", "why"), [
+    ("the league's", ("(the template declares no `round_number` field; correct the ",
+                      "template)")),
+    ("the bot's", ("(the bot hit an internal fault; ",
+                   "the fault is in the bot, and its detail is in the host's log)")),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: the stop does not say why the picture could not be drawn again")
+async def test_a_failed_redraw_that_is_not_saved_stops_saying_why_with_no_word_of_a_text(
+    tmp_path, monkeypatch, fault, why,
+):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture cannot be drawn again, for a fault in its template or in the bot, and the bot
+    cannot save that: the queue stops. The stop notice says why there is no new picture, with
+    what puts it right, and nothing of a text, as none stands in for it; it shows no raw error.
+    The call is not edited and its old picture stands."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    picture = list(call.attachments)
+    if fault == "the league's":
+        _drawn_by_the_image_module(league, tmp_path, drawing, "fault")
+    else:
+        drawing.side_effect = RuntimeError("KeyError: 7")
+    await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                         "swap_check_in_picture", True)
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path, "league")
+    assert job is not None and job["name"] == "swap_check_in_picture", job
+    [notice] = [line for line in league.bot.log_channel.sent
+                if "The queue is stopped at job #" in line]
+    begins, ends = why
+    assert (" failed (the bot could not read or write its database; the picture could not be drawn "
+            f"{begins}") in notice, notice
+    assert f"{ends}). The bot tries again" in notice, notice
+    assert "KeyError" not in notice and "text" not in notice, notice
+    call.edit.assert_not_awaited()
+    assert call.attachments == picture
+
+
+@pytest.mark.parametrize("then", [
+    "discarded", "its call is gone", "its call goes as it is edited", "its season is over",
+    "its picture is gone",
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a redrawn picture's notices are lost with its refused edit")
+async def test_a_discarded_restyled_call_s_notices_are_told(tmp_path, monkeypatch, then):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture is drawn again with one notice, and Discord refuses the edit: the queue stops
+    at the swap. A league admin discards it, or Retry finds the call deleted, deleted just as it
+    is edited, its season completed, or carrying no picture any more. The queue goes on, and the
+    notice is in the log channel once, in a block opening with the bot and the change and naming
+    the call."""
+    from tests.attendance.test_check_in_call_graphic_fault import NOTICE_DETAIL
+
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    _drawn_by_the_image_module(league, tmp_path, drawing, "notice")
+    call.edit.side_effect = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    await _restyle(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path, "league")
+    assert job is not None and job["name"] == "swap_check_in_picture", job
+
+    gone = http_error(discord.NotFound, status=404, text="Unknown Message")
+    if then == "its call is gone":
+        league.channel(CHECK_IN).fetch_message.side_effect = gone
+    elif then == "its call goes as it is edited":
+        call.edit.side_effect = gone
+    elif then == "its season is over":
+        await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
+    elif then == "its picture is gone":
+        call.attachments = []
+    await (discard_job if then == "discarded" else retry_job)(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    told = [line for line in [*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)]
+            if NOTICE_DETAIL in line]
+    assert len(told) == 1 and told[0].count(NOTICE_DETAIL) == 1, told
+    assert " | Image render notices — " in told[0], told
+    assert "check-in call of round 3 in Season 3 **Pro**" in told[0], told
 
 
 @pytest.mark.parametrize("calendar", ["calendar output off", "no calendar posted"])
