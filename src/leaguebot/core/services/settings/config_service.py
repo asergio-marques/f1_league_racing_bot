@@ -72,9 +72,12 @@ class ConfigService:
     def __init__(self, db_path: str) -> None:
         self._db_path = db_path
 
-    async def get_server_config(self) -> ServerConfig | None:
-        """Return the league's ServerConfig, or None while no server is claimed."""
-        async with get_connection(self._db_path) as db:
+    async def get_server_config(self, *, timeout: float | None = None) -> ServerConfig | None:
+        """Return the league's ServerConfig, or None while no server is claimed.
+
+        *timeout*, where given, is how long a locked database is waited for (`get_connection`).
+        """
+        async with get_connection(self._db_path, timeout=timeout) as db:
             return await self.get_server_config_on(db)
 
     async def get_server_config_on(self, db: aiosqlite.Connection) -> ServerConfig | None:
