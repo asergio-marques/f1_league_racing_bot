@@ -115,6 +115,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    with_image_notices,
 )
 from leaguebot.core.services.drivers.driver_service import (
     DriverService, current_account_of, existing_profile_for_placement_on,
@@ -551,7 +552,7 @@ def _change(
             reply += " They have left the server."
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
-        return reply
+        return with_image_notices(ctx, reply)
 
     steps = {
         SAVE: Step(SAVE, StepKind.SAVE, save),

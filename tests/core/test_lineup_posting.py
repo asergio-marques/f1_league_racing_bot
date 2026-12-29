@@ -578,16 +578,12 @@ def _latest(asked: Any) -> str:
 
 
 @pytest.mark.parametrize(("start", "drawn"), [
-    pytest.param(_liam_assigned_to_am, (AM,), id="assign",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_liam_assigned_to_am, (AM,), id="assign"),
     pytest.param(_two_drivers_assigned, (PRO, AM), id="assign-bulk",
                  marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
-    pytest.param(_liam_moved_to_am, (PRO, AM), id="move across two divisions",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
-    pytest.param(_liam_released_from_am, (AM,), id="release",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
-    pytest.param(_liam_sacked, (PRO,), id="sack",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_liam_moved_to_am, (PRO, AM), id="move across two divisions"),
+    pytest.param(_liam_released_from_am, (AM,), id="release"),
+    pytest.param(_liam_sacked, (PRO,), id="sack"),
     pytest.param(_new_placements_confirmed, (PRO, AM), id="mid-season confirmation",
                  marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
 ])
@@ -628,7 +624,6 @@ async def test_a_driver_change_s_reply_names_the_lineups_drawn_with_notices(
     assert section == "\n".join(listed[held].removeprefix(heading) for held in sorted(listed)), reply
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_LISTED)
 async def test_a_discarded_lineup_s_notices_are_in_the_driver_change_s_reply(
     tmp_path, monkeypatch,
 ):
