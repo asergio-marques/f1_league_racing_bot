@@ -36,9 +36,13 @@ asked without publishing says nothing of the tables: the round's row does.
 
 **A review is asked back with its tables as they are owed**, whether or not another round of the
 division is being amended: the opening's save holds them back while it is (`review_open_change`).
-``ask_review`` reads the amendment only to word the lines it carries over from a prompt left
-stopped on the deleted channel: a table held back stays unposted, and those lines say what posts
-it. Where no prompt had stopped, its line says nothing of the tables, and the fresh prompt does.
+``ask_review`` reads the amendment only to word its lines, and **the log channel is told once that
+the tables are held back**. The lines carried over from a prompt left stopped on the deleted
+channel say what posts a table held back, and its own line adds that the round's tables are held
+back and that approving the reports posts them all, whether or not the prompt had stood. It adds
+nothing where a stopped prompt's held-back line is carried over, where it was asked for a member,
+whose opening records it as Incomplete, where an opening of the round is already in hand, or for an
+appeals review, the reports' approval having posted the tables.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,

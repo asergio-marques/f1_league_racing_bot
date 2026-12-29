@@ -681,9 +681,13 @@ server missing from the cache, or marked unavailable, says nothing.
   submission's closing line is not due, so that the deletion goes on to close the row.
 - **A replaced review is asked to post what is owed**, whether or not another round of the division
   is being amended: the opening holds the tables back while one is ("The two stages of a round's
-  review"). The replacement reads the amendment only to choose the wording of the lines it carries
-  over from a prompt left stopped on the deleted channel, which for a table held back say what posts
-  it. Where no prompt had stopped, its line says nothing of the tables, and the fresh prompt does.
+  review"). The log channel is told of that once [RES-REV-134]. The lines carried over from a
+  prompt left stopped on the deleted channel say what posts a table held back, and the replacement's
+  own entry adds that the round's tables are held back, whether or not the prompt had stood. It adds
+  nothing where a stopped prompt's held-back line is carried over, where it was asked for a member
+  or an opening of the round is already in hand, as the opening then says it, or for an appeals
+  review, the reports' approval having posted the tables. *Rejected:* leaving it to the fresh
+  prompt, which the log channel does not show.
 - **What waits on the deleted channel's lane refuses no Approve and no restart's put-back, and is
   not discarded.** A review's prompt there is still counted by `division_job_in_hand` ("The
   lanes"). The queue discards nothing by itself; a conversation's job is dropped on its Retry, the
