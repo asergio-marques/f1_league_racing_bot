@@ -66,8 +66,10 @@ for a member, and the member's conversation is still waiting on its prompt.
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
 being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
-and is dropped. Another round's amendment refuses a member's publishing request only: the bot's is
-let through, its review still owed, and `open` holds its tables back. The check does not judge whether the channel can be posted in: one that stands and
+and is dropped. Another round's amendment refuses only a publishing request of member origin,
+which nothing asks today: every opening that publishes (a last paste, a swap, a restart, a
+replaced channel, a discarded approval) is the queue's own, and a cancel publishes nothing. So its
+review is still owed, and `open` holds its tables back. The check does not judge whether the channel can be posted in: one that stands and
 cannot be stops the queue at the prompt's post, until it is set right and someone presses Retry.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
@@ -775,11 +777,12 @@ def review_open_change(
             return no("The round's reports are being approved.")
         # Another round's amendment holds the division: opening this review would publish its
         # unapproved standings, and leave them published if it were cancelled or lapsed. So a
-        # member is refused a publishing request. The bot's is never dropped for it: its review is
-        # still owed, and the amendment may be undone before its turn comes, so `open` judges the
-        # hold in its own save and holds only the tables back. A review put back without
-        # publishing (a resubmission's cancel or failure, a restart's) computes and posts nothing,
-        # so the amendment holds nothing it could expose: refusing it would strand the round.
+        # publishing request of member origin is refused, though nothing asks one today: a last
+        # paste's and a swap's openings are follow-ons, of the bot's origin. The bot's is never
+        # dropped for it: its review is still owed, and the amendment may be undone before its turn
+        # comes, so `open` judges the hold in its own save and holds only the tables back. A review
+        # put back without publishing (a resubmission's cancel or failure, a restart's) computes
+        # and posts nothing, so the amendment holds nothing it could expose.
         if member and bool(ctx.payload.get("publish", True)):
             held = await held_by_amendment(
                 ctx.db_path, round_id, int(row["division_id"]),

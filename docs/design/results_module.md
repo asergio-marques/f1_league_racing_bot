@@ -614,9 +614,11 @@ round's lane and approved on the league lane:
   refuses stops that round alone.
 - **The opening judges another round's amendment in its own save** (`review_open_change`'s `open`):
   while one is open it works out no standings and plans no posting job, and the review opens all
-  the same [RES-REV-133, RES-RST-016]. A member's request to publish is refused as it is asked too.
-  The bot's is not, the review being owed whatever the amendment does, and the amendment possibly
-  undone before the opening's turn comes. *Rejected:* asking the review publishing nothing while an
+  the same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a
+  restart, a replaced channel, a discarded approval) is the queue's own request, so none is refused
+  for the amendment: the review is owed whatever the amendment does, which may be undone before the
+  opening's turn comes. A resubmission's Cancel publishes nothing. The check's refusal goes by
+  origin, not by whom the opening is for, and no request reaches it today. *Rejected:* asking the review publishing nothing while an
   amendment is open: that is judged as the change is asked, so a restart, which undoes the amendment
   ahead of the opening, would leave unposted tables it could post. The prompt's state carries
   whether the round's tables stand, so that a redraw keeps the sentence that not all were posted
