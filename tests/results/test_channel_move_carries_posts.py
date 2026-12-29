@@ -299,7 +299,6 @@ async def test_a_standings_move_carries_each_round_s_standings_to_the_new_channe
 
 
 @pytest.mark.parametrize("which", ["results", "standings"])
-@pytest.mark.xfail(strict=True, reason="#572: the carry tells its notices to no reply")
 async def test_the_move_s_reply_gains_the_notices_of_the_tables_carried(
     tmp_path, monkeypatch, which,
 ):
