@@ -343,7 +343,7 @@
 - [COR-QUE-018] There shall be a lane for the league and one for each conversation the bot keeps with members in a channel of its own: a driver's signup channel, a round's submission channel and an amendment. In every specification "the change queue" is the league's lane unless a conversation's is named.
 - [COR-QUE-019] Every job a command or a timer starts, and every change of a driver's status, of a season or of anything else the league holds, runs on the league's lane. So does every job of a button that is not an answer in a conversation, the creation of a conversation's channel, and its deletion where a league change ends it.
 - [COR-QUE-020] A conversation's lane carries the answers typed or pressed in its channel, what is posted there for them, and its own timers [SGN-WIZ-053, SGN-WIZ-062, RES-CON-028].
-  - [COR-QUE-021] What it hands the league, such as a signup sent for review or an approval, is asked of the league's lane, the member seeing only the mark on their message until that work arrives [SGN-WIZ-063].
+  - [COR-QUE-021] What it hands the league, such as a signup sent for review or an approval, is asked of the league's lane, the member seeing only the mark on their message until that work arrives [SGN-WIZ-063], save the line of [RES-SUB-053].
   - [COR-QUE-022] One that ends itself deletes its channel on its own lane.
 - [COR-QUE-023] A lane stops alone. A stop of the league's leaves every conversation to carry on, and a conversation's holds only that conversation.
 - [COR-QUE-024] A change that ends a conversation, such as a season's end returning a driver mid-signup, shall mark it ended. Its waiting turns are then dropped as no longer due, and one already stopped stays stopped until Retry or Discard finds it so.
