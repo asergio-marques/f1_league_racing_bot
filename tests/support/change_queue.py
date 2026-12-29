@@ -708,6 +708,7 @@ def attendance_hook_double() -> Any:
     hook.attendance_row_of = AsyncMock(return_value=None)
     hook.latest_scored_round = AsyncMock(return_value=None)
     hook.recorded_pardons = AsyncMock(return_value=[])
+    hook.recorded_pardons_on = AsyncMock(return_value=[])
     hook.sync_hint = AsyncMock(return_value="Repair the cause, then run `/attendance sync`.")
     hook.pardons_to_review = AsyncMock(side_effect=lambda pardons: list(pardons))
     return hook

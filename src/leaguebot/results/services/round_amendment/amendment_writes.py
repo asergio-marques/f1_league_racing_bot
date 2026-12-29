@@ -31,6 +31,7 @@ from leaguebot.results.services.submission.result_submission_service import (
     _insert_new_tables_in_tx,
     recompute_former_drivers_for_round,
 )
+from leaguebot.results.services.submission.results_record import session_record
 from leaguebot.results.stores import round_amendment_store, session_result_store, verdict_store
 from leaguebot.results.stores.verdict_store import VERDICT_TABLES
 
@@ -353,6 +354,32 @@ async def snapshot_before_amendment_on(
     await round_amendment_store.record_snapshot(
         db, round_id, {"sessions": sessions, "pardons": pardons}, expires
     )
+
+
+def snapshot_record(snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The results *snapshot* holds, as `results_record.round_record_on` records a round's, for
+    the audit's account of what an approved amendment replaced [RES-LOG-014]. The snapshot's
+    `pardons` are attendance's own value, and are left unread.
+
+    The audit reads the snapshot rather than a copy kept for it: the snapshot holds the round as
+    it stood until the final save drops it, so a copy would hold the same rows twice."""
+    records: list[dict[str, Any]] = []
+    for state in snapshot["sessions"]:
+        drivers = state["driver_rows"]
+        driver_of = {row["id"]: row["driver_user_id"] for row in drivers}
+        link = (
+            "qual_result_id" if SessionType(state["session_type"]).is_qualifying
+            else "race_result_id"
+        )
+        penalties, appeals = (
+            [
+                {**verdict["row"], "driver_user_id": driver_of[verdict["row"][link]]}
+                for verdict in state["verdicts"] if verdict["table"] == table
+            ]
+            for table in VERDICT_TABLES
+        )
+        records.append(session_record(state["header"], drivers, penalties, appeals))
+    return records
 
 
 async def _restore_from_snapshot_on(
@@ -942,11 +969,12 @@ async def _write_amended_session_in_tx(
     """Replace one session's driver rows with its corrected classification, inside the caller's
     transaction, and return the session's ``session_results`` id.
 
-    **Nothing is superseded here, and nothing keeps the classification being replaced.** The
-    header is updated in place and the driver rows deleted outright, then re-inserted from the
-    amendment. That is why `/results rounds amend` is a league admin's command rather than a
-    league manager's (issue #116): amending a FINAL round overwrites what the league raced, and
-    only the amendment's own snapshot, held until it completes, puts it back.
+    **Nothing is superseded here.** The header is updated in place and the driver rows deleted
+    outright, then re-inserted from the amendment. That is why `/results rounds amend` is a league
+    admin's command rather than a league manager's (issue #116): amending a FINAL round
+    overwrites what the league raced, and only the amendment's own snapshot, held until it
+    completes, puts it back. Once it completes, the classification replaced is kept by the
+    audit's entry alone [RES-LOG-014].
     """
     from leaguebot.core.services.drivers.driver_service import resolve_driver_profile_id
 

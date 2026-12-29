@@ -22,10 +22,12 @@ own lane (``channel:<submission channel>``), the conversation it begins. Its job
 
 **The pastes that follow** are `results.resubmission.turn`s on the same lane
 (`submission_turn_change`), each held as a draft. The last hands **`results.resubmission.swap`**
-to the league lane, which replaces the round's results with the drafts, deletes them, and asks the
-review again, naming the announcement so that its Cancel button comes down with the prompt's
-posting; with every session cancelled it asks the round's cancelled sessions posted and the
-channel closed instead. **Cancel** asks the review back as cancelled (`ask_resubmission_cancel`).
+to the league lane, which replaces the round's results with the drafts, deletes them, records in the
+audit, in that same save, who started the resubmission and each session's full results before and
+after [RES-LOG-012, RES-LOG-015], and asks the review again, naming the announcement so that its
+Cancel button comes down with the prompt's posting; with every session cancelled it asks the round's
+cancelled sessions posted and the channel closed instead. **Cancel** asks the review back as
+cancelled (`ask_resubmission_cancel`).
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
@@ -44,7 +46,14 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
+from leaguebot.framework.models.change import (
+    AuditRecord,
+    FollowOn,
+    PlannedStep,
+    StepKind,
+    StepResult,
+    Verdict,
+)
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
 )
@@ -58,6 +67,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
+from leaguebot.results.services.submission.results_record import round_record_on
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.publishing.results_post_service import (
     withdraw_unentered_session_posts_on,
@@ -338,11 +348,33 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         payload = ctx.payload
         round_id = int(payload["round_id"])
         held = await submissions.resubmission_drafts_on(db, round_id)
+        number = payload["round_number"]
+        # The round's sessions, read before the replacement below deletes them: once this save is
+        # made nothing else holds them.
+        sessions_before = await round_record_on(db, round_id)
+        channel = await (
+            await db.execute(
+                "SELECT resubmit_started_by FROM round_submission_channels WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+        started_by = None if channel is None else channel["resubmit_started_by"]
         await submissions.replace_round_results_on(
             db, round_id, int(payload["division_id"]), int(payload["season_id"]), held,
             now=now(),
         )
-        number = payload["round_number"]
+        # The audit's entry, in this save [RES-LOG-012, RES-LOG-015].
+        round_of = {"round_id": round_id, "round_number": number}
+        audit = AuditRecord(
+            "ROUND_RESUBMITTED",
+            {**round_of, "sessions": sessions_before},
+            {
+                **round_of,
+                "sessions": await round_record_on(db, round_id),
+                "started_by": started_by,
+            },
+            int(payload["division_id"]),
+        )
         if payload["all_cancelled"]:
             unplaced = await withdraw_unentered_session_posts_on(db, round_id)
             order = [session.session_type for session in held]
@@ -379,7 +411,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
             follow_on = FollowOn(
                 review_open_change.KIND, asked, f"the penalty review of round {number}"
             )
-        return StepResult(result={"swapped": True}, follow_ons=(follow_on,))
+        return StepResult(result={"swapped": True}, audits=(audit,), follow_ons=(follow_on,))
 
     async def describe_swap(_ctx: StepContext) -> str:
         return "replacing the round's results with the resubmission"

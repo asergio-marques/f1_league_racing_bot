@@ -81,6 +81,7 @@ APPEALS_PROMPT = 8902
 
 
 
+
 def _nfa(driver: int) -> StagedPenalty:
     return StagedPenalty(
         driver_user_id=driver, session_type=SessionType.FEATURE_RACE, penalty_type="NFA",
@@ -576,7 +577,7 @@ async def test_a_heading_discord_refuses_stops_the_queue_before_the_verdicts(tmp
     assert verdict_headings(league) == []
     assert len(league.sent_to(VERDICTS_CHANNEL)) == 2
     assert await _announced(league) == 2
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
     assert "heading" in updated_reply(interaction).lower(), (
         "the reply does not name the heading that was not posted"
     )
@@ -1803,7 +1804,7 @@ def _incomplete_line(league: ReviewLeague) -> str:
     several messages where it is long, its mentions as the reply writes them: a log line wraps
     each in code, so that it notifies nobody."""
     log = league.log()
-    return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("_APPROVED | Incomplete"):])
+    return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("review approved | Incomplete"):])
 
 
 @pytest.mark.parametrize(("build", "appeals", "staged", "job", "channel_id", "told"), [

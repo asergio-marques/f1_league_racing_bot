@@ -1219,7 +1219,7 @@ def review_prompt_change(
             return ()
         number = ctx.payload.get("round_number") or ctx.payload["round_id"]
         return (
-            f"{ctx.named} | PENALTY_REVIEW_APPROVED | Incomplete\n"
+            f"{ctx.named} | Penalty review approved | Incomplete\n"
             f"  round: {number} ({ctx.payload.get('division_name', '?')})\n"
             "  ⚠️ The appeals review prompt was not posted. It is being posted again.",
         )

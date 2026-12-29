@@ -846,6 +846,9 @@ CREATE TABLE "round_amend_channels" (
     -- The stage's approval is a change on the queue, which keeps nothing in memory, so the row
     -- is what says the report stage is done and the pardons close with it.
     reports_approved_at TEXT,
+    -- reports_approved_by: the Discord user id of the member who approved the report stage, for
+    -- the audit's account of the amendment once its last stage is approved. NULL until then.
+    reports_approved_by INTEGER,
     -- prompt_posted_at: when the amendment's latest prompt was shown in its channel. The
     -- amendment's five minutes run from it, not from when the paste was asked for, so a prompt
     -- that waited behind other work on the queue does not use up the manager's time. NULL until

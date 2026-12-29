@@ -1493,7 +1493,7 @@
   - [COR-TST-048] "driver reassign" shall refuse it on either side, and a list of placements names it by mention alone.
   - [COR-TST-049] It is held to what a template can draw as any driver is [COR-PLC-014].
 - [COR-TST-050] It shall be named by its test name, never by its identifier: in the reviews, in the list of unassigned signups and its export, and wherever a season's end names it.
-  - [COR-TST-051] In the penalty and appeals reviews its test name stands beside its mention, wherever a driver is named.
+  - [COR-TST-051] In the penalty and appeals reviews its test name stands beside its mention, wherever a driver is named. So it does in the log lines that record a review's approval and an amendment's.
   - [COR-TST-052] Its flag, and its name in every list, come as any driver's do: the nationality it holds, and the name of its latest signup where it has none in the season shown.
 
 ### Rosters

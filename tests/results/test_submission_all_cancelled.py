@@ -19,7 +19,7 @@ save, with its `round.status` audit, finishing Pro where it was the last round o
 winding the season down where that was the last division (core specification [COR-RND-018]). It
 cannot be discarded:
 without it the round would never finish and the season could never be completed. Its calendar is
-reposted struck through where one was posted, and the log channel gets one `ROUND_CANCELLED` line,
+reposted struck through where one was posted, and the log channel gets one `Round cancelled` line,
 naming any job discarded with its fix. Where `end_round` finds a session no longer entered as
 cancelled, it writes nothing, and the channel still closes.
 """
@@ -89,7 +89,7 @@ CALENDAR_DISCARDED = (
     "`/division calendar-sync` while the season is still being raced"
 )
 #: The head of the line that records the round ending cancelled.
-ENDED_LINE = "| ROUND_CANCELLED | Success"
+ENDED_LINE = "| Round cancelled | Success"
 CHECKIN = DIVISIONS[PRO][3].checkin
 FORECAST = DIVISIONS[PRO][3].forecast
 #: What sets each module's "round cancelled" notice apart, in `/round cancel`'s words (Q-E5).
@@ -397,7 +397,7 @@ async def test_no_calendar_is_posted_where_none_stood(tmp_path):
 
 async def test_a_discarded_calendar_is_named_with_division_calendar_sync(tmp_path):
     """Discord refuses Pro's calendar repost after round 3 ends cancelled, and a league admin
-    discards it. The round stays cancelled, and the log channel's `ROUND_CANCELLED` line names
+    discards it. The round stays cancelled, and the log channel's `Round cancelled` line names
     the calendar as not notified, with `/division calendar-sync` to put it right (core specification
     [COR-CAL-023];
     W1)."""
@@ -445,7 +445,7 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
 
 async def test_the_round_s_ending_is_written_once_to_the_log_channel(tmp_path):
     """Round 3 ends cancelled when the admin types CANCELLED for its race. The log channel gets
-    one line, naming the admin, `ROUND_CANCELLED | Success`, the division, the round and the
+    one line, naming the admin, `Round cancelled | Success`, the division, the round and the
     reason, "every session was entered as not held" (core specification [COR-RND-019])."""
     league = await _league(tmp_path)
 
@@ -463,7 +463,7 @@ async def test_an_ending_that_finds_a_session_not_cancelled_writes_nothing_and_s
     """The admin types CANCELLED for round 3's race and the turn hands the round's ending to the
     league. Before it runs, round 3's qualifying is found entered with results after all. When
     the ending runs, round 3 keeps awaiting its results, unmarked; no `round.status` audit is
-    written and no `ROUND_CANCELLED` line; round 3's submission channel is still closed."""
+    written and no `Round cancelled` line; round 3's submission channel is still closed."""
     league = await _league(tmp_path)
 
     await _cancel_the_race(league)
@@ -611,7 +611,7 @@ async def test_a_round_ending_cancelled_leaves_its_call_and_forecast_until_the_d
 async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     """Weather is on, and Discord refuses Pro's forecast note after round 3 ends cancelled. The
     queue stops at the note; a league admin discards it. The results note is still posted, and
-    the round's one `ROUND_CANCELLED` line names the forecast channel as not notified, the notice
+    the round's one `Round cancelled` line names the forecast channel as not notified, the notice
     discarded (core specification [COR-RND-022])."""
     league = await _league(tmp_path, weather=True)
     league.channel(FORECAST).send_fails = http_error(discord.Forbidden, status=403,
@@ -641,7 +641,7 @@ async def test_a_channel_never_set_is_named_with_its_command_in_the_round_s_log_
 ):
     """Weather and attendance are on, and Pro has no forecast channel set, or no check-in channel.
     Round 3 ends cancelled when the admin types CANCELLED for its race: the queue does not stop,
-    the results note is still posted, and the round's one `ROUND_CANCELLED` line names "**Pro** —
+    the results note is still posted, and the round's one `Round cancelled` line names "**Pro** —
     forecast channel: no channel is set; set one with `/weather channel`", or the check-in
     channel with `/attendance channel rsvp` (owner, #757, 2026-12-07)."""
     league = await _league(tmp_path, weather=True, attendance=True)
@@ -687,7 +687,7 @@ async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_l
 ):
     """Attendance is on. Round 3's check-in recorded Liam as accepted and Marco as giving no
     answer, and the reserves were distributed, Liam sent to Echo Racing. Round 3 ends
-    cancelled when the admin types CANCELLED for its race: beneath its `ROUND_CANCELLED` line,
+    cancelled when the admin types CANCELLED for its race: beneath its `Round cancelled` line,
     after the reason, the log channel shows the round's check-in, every driver grouped by their
     answer and Liam to Echo Racing, as `/round cancel` writes it
     [ATT-CAN-025, ATT-CAN-026]. It does so word for word with attendance's job reading it run
@@ -752,7 +752,7 @@ async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_can
     admin types CANCELLED for its race, but reading its check-in fails on a fault of the
     database, and the queue stops at `read_check_in`. A league admin discards it. Round 3 is
     CANCELLED, the queue runs on with nothing left stopped, and the round's one
-    `ROUND_CANCELLED` line carries no check-in record and names the record, under what was not
+    `Round cancelled` line carries no check-in record and names the record, under what was not
     done, as not written ([ATT-CAN-025]; owner, check 2, "Write the record"). It does so word
     for word with the job run under a name of the test's own: the line takes the job's own words
     for its discard, never naming it."""
@@ -774,7 +774,7 @@ async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_can
 
 async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
     """Attendance is on, but round 3's check-in call was never posted, so it recorded nobody.
-    Round 3 ends cancelled when the admin types CANCELLED for its race: its `ROUND_CANCELLED`
+    Round 3 ends cancelled when the admin types CANCELLED for its race: its `Round cancelled`
     line is written with no check-in record beneath it [ATT-CAN-027]."""
     league = await _league(tmp_path, attendance=True)
     await league.write("DELETE FROM driver_round_attendance WHERE round_id = ?", ROUND_3)
@@ -790,7 +790,7 @@ async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
 
 async def test_no_check_in_record_is_written_while_attendance_is_off(tmp_path):
     """Attendance is off, though round 3's check-in recorded Liam and Marco. Round 3 ends
-    cancelled when the admin types CANCELLED for its race: its `ROUND_CANCELLED` line is written
+    cancelled when the admin types CANCELLED for its race: its `Round cancelled` line is written
     with no check-in record beneath it [ATT-CAN-001]."""
     league = await _league(tmp_path)
 
@@ -1168,7 +1168,7 @@ async def test_a_discarded_standings_deletion_is_named_for_deletion_by_hand(
     """Round 3's provisional standings post stands, and Discord refuses to delete it. Alex
     resubmits round 3 and types CANCELLED for both its sessions. The queue stops at the post's
     deletion; a league admin discards it. Round 3 still ends cancelled, the post still stands,
-    and the round's `ROUND_CANCELLED` line names it as an earlier message that could not be
+    and the round's `Round cancelled` line names it as an earlier message that could not be
     deleted, to delete by hand."""
     from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _rows, _type
     from tests.results.test_review_open_change import STANDINGS_CHANNEL
@@ -1269,7 +1269,7 @@ async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the
     ends cancelled when the admin types CANCELLED for its race, and its change posts round 1's
     standings again. Discord refuses the repost ("the repost"), or refuses to delete round 1's old
     standings after it ("the old standings' deletion"); the queue stops there and a league admin
-    discards the job. The round's one `ROUND_CANCELLED` line names it once: "**Pro** — standings:
+    discards the job. The round's one `Round cancelled` line names it once: "**Pro** — standings:
     the repost could not be made, and a league admin discarded it; run `/results standings sync`",
     or "**Pro** — the old standings: it could not be deleted (<link>), and a league admin
     discarded it; delete it by hand", and never a second time in other words."""
@@ -1362,7 +1362,7 @@ async def test_a_discarded_opening_repost_is_named_once_beneath_a_round_ended_no
     """No round of Pro has been raced and its opening posts stand. Round 3 ends cancelled when the
     admin types CANCELLED for its race. Discord refuses the opening classification's repost, or the
     opening sheet's; the queue stops there and a league admin discards the job. The round's one
-    `ROUND_CANCELLED` line names it once: "**Pro** — standings (or attendance sheet): the repost
+    `Round cancelled` line names it once: "**Pro** — standings (or attendance sheet): the repost
     could not be made, and a league admin discarded it; the earlier post stands", and never a
     second time in other words."""
     league = await _first_to_race(tmp_path)

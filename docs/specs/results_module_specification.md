@@ -946,14 +946,18 @@
 - [RES-LOG-001] Every change this module makes, and every refusal, cancel and lapse, shall be recorded in the log channel [COR-LOG-004].
 - [RES-LOG-002] Every paste given as a round's results, accepted, turned away or refused, and every session entered as not held, shall be recorded, the last as not held, naming the member, the season, the division, the round and the session.
   - [RES-LOG-003] A paste of a first submission or a resubmission shall be recorded with its text, to its first 500 characters.
-  - [RES-LOG-004] The text of a paste turned away because an earlier one waits, or given to an amendment, shall not be recorded, though its refusal is.
+  - [RES-LOG-004] The text of a paste turned away because an earlier one waits, or given to an amendment, shall not be recorded, though its refusal is. What an approved amendment entered is kept by [RES-LOG-014].
 - [RES-LOG-005] A command that sets points shall record each value it changes, from what to what, and the log line of a paste or an import shall list every value set.
 - [RES-LOG-006] The approval of a change to a season's points shall record each value changed, from what to what, and how many rounds were scored again.
 - [RES-LOG-007] Every press that changes a review shall be recorded, naming the member, the round and what was staged, removed or cleared: each penalty, pardon and correction staged, each removal and each clearing, "No Penalties / Confirm" and "No Changes / Confirm" once their approval message is posted, "Make Changes" and "Approve". So shall every refusal, that of a review whose channel can no longer be reached included.
 - [RES-LOG-008] The approval of a review shall record, in one entry, the round, the division, the member and each penalty or correction applied, with its driver, session, sanction, description and justification; and, for each driver sanctioned, their points in the championship and, for each session of the round they have a result in, their position and points, before and after.
-- [RES-LOG-009] An amendment shall be recorded once its results are written, and again once its last stage is approved, naming the season, the division, the round and the sessions.
+- [RES-LOG-009] An amendment shall be recorded once its results are written, and again once its last stage is approved, naming the season, the division, the round and the sessions. The second shall name each driver whose result the amendment changed, with what stood before and after.
   - [RES-LOG-010] The approval of each of its review stages shall be recorded in one entry, giving each penalty or correction applied as the approval of a review does.
 - [RES-LOG-011] Every entry of this module shall be headed and written in words a league reads, with no code name, field name, stored code or bare ID [COR-LOG-007].
+- [RES-LOG-012] What settles or replaces a round's results shall be audited [COR-LOG-002], in the save that makes the change:
+  - [RES-LOG-013] the approval of each of a round's reviews: who approved it, the round, and each penalty, finding of no further action, correction and pardon applied, with its driver, its justification and who gave it;
+  - [RES-LOG-014] an approved amendment: who opened it, who approved each stage and, for each session amended, its full results and the penalties and corrections they carry, and the round's pardons, before and after; and
+  - [RES-LOG-015] a resubmission that replaces a round's results, as an amendment is: who started it and each session's full results before and after.
 
 ## When the bot restarts
 - [RES-RST-001] A change in hand on the queue when the bot stops shall be carried on when it starts, an approval of a review or of an amendment's stage among them [COR-RST-003].

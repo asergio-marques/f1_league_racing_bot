@@ -173,19 +173,19 @@ async def test_a_paste_is_marked_at_once_and_saved_with_the_next_prompt_when_its
 
 
 async def _refused_lines(league: SeasonLeague) -> list[str]:
-    """Every `RESULT_SUBMISSION_REJECTED` line written to the log channel, queued or posted, its
+    """Every `Results submitted | Refused` line written to the log channel, queued or posted, its
     mentions read without the backticks the log channel posts them in."""
     lines = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
     return [line.replace("`<@", "<@").replace(">`", ">") for line in lines
-            if "RESULT_SUBMISSION_REJECTED" in line]
+            if "Results submitted | Refused" in line]
 
 
 def _names_the_paste(line: str, *, reason: str, content: str,
-                     session: str = "FEATURE_QUALIFYING") -> None:
-    """*line* names season 3, Pro, round 3 and *session*, gives *reason* on a `reason:` line,
+                     session: str = QUALIFYING) -> None:
+    """*line* names season 3, Pro, round 3 and *session* as the round names it, gives *reason* on a `reason:` line,
     and quotes the paste *content* as typed."""
-    assert f"season: {SEASON_NUMBER}, division: 'Pro'" in line, line
-    assert f"round: 3, session: {session}" in line, line
+    assert f"season: {SEASON_NUMBER}, division: Pro\n" in line, line
+    assert f"round: 3, session: {session}\n" in line, line
     assert "reason:" in line and reason in line, line
     assert content in line, line
 
@@ -253,20 +253,22 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     assert "<@103>" in "\n".join(await queued_log_lines(league.db_path)) + league.log()
 
 
-@pytest.mark.parametrize(("round_format", "recorded_in"), [
+@pytest.mark.parametrize(("round_format", "recorded_in", "refused_in"), [
     pytest.param(
-        "NORMAL", "Qualifying", id="normal",
+        "NORMAL", "Qualifying", "Race", id="normal",
     ),
-    pytest.param("SPRINT", "Sprint Qualifying", id="sprint"),
+    pytest.param("SPRINT", "Sprint Qualifying", "Sprint Race", id="sprint"),
 ])
 async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refused(
-    tmp_path, monkeypatch, round_format, recorded_in,
+    tmp_path, monkeypatch, round_format, recorded_in, refused_in,
 ):
     """Liam is a reserve, so no seat pins his team: only the qualifying already saved does,
     under Echo. The race pasted with him under Golf is refused, saying where he was
     recorded, and only the qualifying is saved. The refusal names that session as the round does
     (#720): "in Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint
-    round."""
+    round. So do the log channel's lines [RES-CON-002]: `Results submitted | Success` names the
+    qualifying saved, as "Sprint Qualifying" on a sprint round, and `Results submitted | Refused`
+    the race refused, as "Sprint Race"."""
     league = await _league(tmp_path, monkeypatch)
     await league.write("UPDATE rounds SET format = ? WHERE id = ?", round_format, ROUND_3)
     monkeypatch.setattr(
@@ -290,6 +292,11 @@ async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refus
     ) in _said(league)
     qualifying = get_sessions_for_format(RoundFormat[round_format])[0]
     assert await _sessions(league) == [(qualifying.value, "ACTIVE")]
+    logged = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
+    [accepted] = [line for line in logged if "Results submitted | Success" in line]
+    assert f"round: 3, session: {recorded_in}\n" in accepted, accepted
+    [refused] = await _refused_lines(league)
+    assert f"round: 3, session: {refused_in}\n" in refused, refused
 
 
 async def test_a_paste_judged_against_the_session_expected_when_it_runs(tmp_path, monkeypatch):
@@ -366,7 +373,7 @@ async def test_a_paste_in_a_channel_held_by_an_amendment_or_closed_by_a_cancella
 ):
     """The admin pastes the qualifying; before its turn comes, round 3's submission is closed by
     a cancellation, or round 2 of Pro is opened for amendment. When the turn runs nothing is
-    saved and no prompt is posted, and one `RESULT_SUBMISSION_REJECTED` line is logged naming
+    saved and no prompt is posted, and one `Results submitted | Refused` line is logged naming
     season 3, Pro, round 3 and the qualifying, the reason the channel was given, and the paste
     [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
@@ -397,7 +404,7 @@ async def test_a_paste_in_a_channel_held_by_an_amendment_or_closed_by_a_cancella
 async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_path, monkeypatch):
     """The admin pastes round 3's qualifying; before its turn comes, round 3 is cancelled. When
     the turn runs nothing is saved, the channel is told the round has been cancelled, and one
-    `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the qualifying,
+    `Results submitted | Refused` line is logged naming season 3, Pro, round 3 and the qualifying,
     with that reason and the paste [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
 
@@ -446,7 +453,7 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
     support: "FL: <@103>", Conor, who is not among its finishers, or "FL: <@102>", Marco,
     whose Fastest Lap is N/A, whether he finished second or is given as DSQ or DNS. When its
     turn comes nothing is saved, the channel is told the reason, and one
-    `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the race, with
+    `Results submitted | Refused` line is logged naming season 3, Pro, round 3 and the race, with
     that reason and the paste ([RES-LOG-002, RES-LOG-003, RES-PAS-057]; owner Q-G3a; #769)."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
@@ -457,14 +464,14 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
     assert ("FEATURE_RACE", "ACTIVE") not in await _sessions(league)
     assert f"❌ {reason}. Please correct and resubmit." in _said(league)
     [line] = await _refused_lines(league)
-    _names_the_paste(line, content=paste, session="FEATURE_RACE", reason=reason)
+    _names_the_paste(line, content=paste, session=RACE, reason=reason)
 
 
-async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch):
+async def test_the_validation_refusal_s_line_in_full(tmp_path, monkeypatch):
     """The admin pastes a qualifying naming Conor, who races in Am. The one
-    `RESULT_SUBMISSION_REJECTED` line logged when its turn comes reads as before: the admin, then
-    season 3 and 'Pro', round 3 and the qualifying, then the paste quoted, with no `reason:` line
-    [RES-LOG-002, RES-LOG-003]."""
+    `Results submitted | Refused` line logged when its turn comes names the admin, then season 3
+    and Pro, round 3 and Qualifying as the round names it, then the paste quoted, with no
+    `reason:` line [RES-LOG-002, RES-LOG-003, RES-LOG-011]."""
     league = await _league(tmp_path, monkeypatch)
 
     await _type(league, OUTSIDER_PASTE)
@@ -472,9 +479,9 @@ async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch)
 
     [line] = await _refused_lines(league)
     assert (
-        f"{member_named('Admin', ADMIN_ID)} | RESULT_SUBMISSION_REJECTED | \n"
-        f"  season: {SEASON_NUMBER}, division: 'Pro'\n"
-        "  round: 3, session: FEATURE_QUALIFYING\n"
+        f"{member_named('Admin', ADMIN_ID)} | Results submitted | Refused\n"
+        f"  season: {SEASON_NUMBER}, division: Pro\n"
+        "  round: 3, session: Qualifying\n"
         f"  input:\n```\n{OUTSIDER_PASTE}\n```"
     ) in line, line
     assert "reason:" not in line, line
@@ -487,7 +494,7 @@ async def test_a_cancellation_saved_between_the_settling_and_the_save_saves_no_s
     open, and its save is next; before the save runs, a cancellation's save records round 3
     cancelled. The session's save then saves nothing and answers in the channel that round 3 has
     been cancelled, so its results can no longer be entered, and no prompt for the race is
-    posted; and one `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and
+    posted; and one `Results submitted | Refused` line is logged naming season 3, Pro, round 3 and
     the qualifying, with the reason that round 3 has been cancelled and the paste
     [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)
@@ -773,7 +780,7 @@ async def test_a_paste_held_once_its_configuration_is_chosen_is_logged_naming_th
     """The season has two points configurations attached. The admin pastes round 3's
     qualifying and its turn offers the configurations; round 2 of Pro is then opened for
     amendment, and a second league manager (78) presses "Heavy". When the choice runs nothing is
-    saved, and one `RESULT_SUBMISSION_REJECTED` line is logged naming the presser, not the admin,
+    saved, and one `Results submitted | Refused` line is logged naming the presser, not the admin,
     with season 3, Pro, round 3 and the qualifying, the amendment as the reason, and the paste
     [RES-LOG-002, RES-LOG-003]."""
     league = await _league(tmp_path, monkeypatch)

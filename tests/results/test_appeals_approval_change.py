@@ -7,7 +7,7 @@ the division's status refreshed, the submission channel's row closed, and the se
 asked as a change of its own where the division is now done. After it come the republication under
 "Final Results", one `announce_verdict` per correction, the appeals prompt's deletion, the
 submission channel's deletion (`delete_channel`), and `close`, which writes
-`APPEALS_REVIEW_APPROVED`.
+`Appeals review approved`.
 
 The approval is asked for as the appeals review's Approve asks it:
 `bot.change_queue.ask("results.appeals.approve", payload, ...)`, the payload carrying the staged
@@ -44,18 +44,21 @@ from tests.support.review_league import (
     DIVISION_ID,
     LIAM,
     MARCO,
+    NOW,
     RESULTS_CHANNEL,
     ROUND_ID,
     SUBMISSION_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
     appeals_prompts,
+    as_read,
+    audited,
     block_queue,
     changes_of,
-    logged_drivers,
     one,
     penalty,
     points_fail,
+    points_for_the_places,
     review_league,
     round_status,
     run_until_done,
@@ -65,6 +68,7 @@ from tests.support.review_league import (
 from tests.results.test_review_open_change import _refuse_the_job
 
 KIND = "results.appeals.approve"
+
 APPEALS_PROMPT = 8902
 #: The appeals review's approval question the submission row names (#783), and one it replaced.
 APPROVAL_QUESTION = 8905
@@ -150,6 +154,23 @@ async def _division_active(league: ReviewLeague) -> None:
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE divisions SET status = 'ACTIVE' WHERE id = ?", (DIVISION_ID,))
         await db.commit()
+
+
+async def _marco_won(league: ReviewLeague) -> None:
+    """Marco won round 3's race, on 25 points, a second ahead of Liam, on 18."""
+    async with get_connection(league.db_path) as db:
+        await db.executemany(
+            "UPDATE race_session_results SET finishing_position = ?, base_time_ms = ?, "
+            "points_awarded = ? WHERE driver_user_id = ?",
+            [(1, 3_601_000, 25, MARCO), (2, 3_602_000, 18, LIAM)],
+        )
+        await db.commit()
+
+
+def _the_line(league: ReviewLeague) -> str:
+    """The one line logged of the approval, as a league reads it."""
+    [line] = [line for line in league.bot.log_channel.sent if "Appeals review approved" in line]
+    return as_read(line)
 
 
 def _told(league: ReviewLeague) -> str:
@@ -354,7 +375,7 @@ async def test_a_discarded_final_results_repost_is_named_in_the_interaction_chan
         r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
     ), updated_reply(interaction)
     assert _reply_errors(caplog) == []
-    assert "APPEALS_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Appeals review approved | Incomplete" in league.log()
 
 
 #: The words of the one render notice round 3's republished Feature Race picture is drawn with.
@@ -454,7 +475,7 @@ async def test_a_discarded_channel_deletion_names_the_channel_for_deletion_by_ha
     assert f"<#{SUBMISSION_CHANNEL}>" in reply
     assert "by hand" in reply
     assert "Round 3 (Pro)" not in _told(league)
-    assert "APPEALS_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Appeals review approved | Incomplete" in league.log()
     assert await round_status(league.db_path) == "FINAL"
 
 
@@ -553,7 +574,7 @@ async def test_the_approval_s_closing_job_cannot_be_discarded(tmp_path, case, fo
         "**Retry**."
     )
     assert (await stopped_job(league.db_path, "league"))["id"] == stopped["id"]
-    assert "APPEALS_REVIEW_APPROVED" not in league.log()
+    assert "Appeals review approved" not in league.log()
     assert await changes_of(league.db_path, "results.appeals.open") == []
 
     await _refuse_the_job(league.db_path, KIND, False)
@@ -561,7 +582,7 @@ async def test_the_approval_s_closing_job_cannot_be_discarded(tmp_path, case, fo
 
     assert await stopped_job(league.db_path) is None
     if case == "approved":
-        assert "APPEALS_REVIEW_APPROVED | Success" in league.log()
+        assert "Appeals review approved | Success" in league.log()
     else:
         assert len(await changes_of(league.db_path, "results.appeals.open")) == 1
         assert len(appeals_prompts(league)) == 1
@@ -606,7 +627,8 @@ async def test_approve_with_nothing_staged_finishes_the_round_through_the_queue(
     submission row names) in the submission channel with no correction staged (#783): the round is
     made final through the queue, no appeal recorded, and the submission channel deleted. The
     reply went with the channel and is never edited, no error is logged for it, and the
-    interaction channel is told the round is final with no corrections staged."""
+    interaction channel is told the round is final with no corrections staged. The log line says that
+    no correction was applied, and lists no driver [RES-LOG-008]."""
     league = await _league(tmp_path)
     await _question_on_the_row(league, APPROVAL_QUESTION)
     interaction = await _approve(
@@ -628,6 +650,11 @@ async def test_approve_with_nothing_staged_finishes_the_round_through_the_queue(
     assert "0 corrections" not in told
     assert interaction.edit_original_response.await_count == 0
     assert _reply_errors(caplog) == []
+    assert _the_line(league) == (
+        f"`Alex` (<@{MEMBER_ID}>) | Appeals review approved | Success\n"
+        "  round: 3 (Pro)\n"
+        "  corrections applied: none"
+    )
 
 
 async def test_approve_on_a_replaced_appeals_approval_question_is_refused(tmp_path):
@@ -670,10 +697,14 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     """Alex presses Approve in the submission channel with one correction staged: Alex is answered
     at once, naming the job. The approval deletes the submission channel, and with it the reply,
     which is never edited, no error logged for it; the interaction channel is told the round is
-    final, who approved it, and the one correction applied, mentioning nobody. The log entry's
-    old= and new= give Liam's Feature Race by name, its appeal correction reading 0 seconds
-    before and -5 after (#704)."""
+    final, who approved it, and the one correction applied, mentioning nobody. The one
+    log line names Alex, the round and the correction, with Liam, the session, the sanction, the
+    description and the justification; then Liam's championship points and his position and points
+    in the race, before and after, the 5 seconds taken off moving him from second to first
+    [RES-LOG-008, RES-LOG-011]."""
     league = await _league(tmp_path)
+    await points_for_the_places(league.db_path)
+    await _marco_won(league)
     interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
     assert acknowledgement(interaction).startswith("⏳")
     assert re.search(r"job #\d+", acknowledgement(interaction)), (
@@ -693,15 +724,54 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     assert not allowed.everyone and not allowed.roles and not allowed.users
     assert interaction.edit_original_response.await_count == 0
     assert _reply_errors(caplog) == []
-    assert "APPEALS_REVIEW_APPROVED | Success" in league.log()
-    [line] = [line for line in league.bot.log_channel.sent if "APPEALS_REVIEW_APPROVED" in line]
-    before, after = logged_drivers(line)
-    for drivers in (before, after):
+    assert _the_line(league) == (
+        f"`Alex` (<@{MEMBER_ID}>) | Appeals review approved | Success\n"
+        "  round: 3 (Pro)\n"
+        "  corrections applied: 1\n"
+        f"    <@{LIAM}> — Race: 5 seconds removed\n"
+        "      description: Corner cutting\n"
+        "      justification: Turn 4, lap 12\n"
+        "  drivers sanctioned, before → after:\n"
+        f"    <@{LIAM}>: 18 → 25 points in the championship\n"
+        "      Race: P2, 18 points → P1, 25 points"
+    )
+
+
+async def test_the_appeals_approval_is_audited(tmp_path):
+    """Marco won round 3's race and Liam came second. Alex approves the round's appeals with one
+    correction staged, 5 seconds taken off Liam. As soon as the save that applies it is made, the
+    audit holds one entry for it, by Alex, in Pro: the round and its state before and after; the
+    correction with its driver, session, sanction, description and justification, and that Alex
+    gave it and when; and Liam second on 18 points before and first on 25 after
+    [RES-LOG-012, RES-LOG-013]."""
+    league = await _league(tmp_path)
+    await points_for_the_places(league.db_path)
+    await _marco_won(league)
+    await _approve(league)
+    await run_until_done(league, "apply")
+
+    [entry] = await audited(league.db_path, "APPEALS_REVIEW_APPROVED")
+    assert (entry["actor_id"], entry["division_id"]) == (MEMBER_ID, DIVISION_ID)
+    assert "Alex" in entry["actor_name"]
+    old, new = entry["old_value"], entry["new_value"]
+    assert (new["round_id"], new["round_number"]) == (ROUND_ID, 3)
+    assert (old["status"], new["status"]) == ("AWAITING_APPEAL_VERDICTS", "FINAL")
+    [given] = new["decisions"]
+    assert {**given, "decided_by": str(given["decided_by"])} == {
+        "driver_user_id": LIAM, "session_type": "FEATURE_RACE", "penalty_type": "TIME",
+        "penalty_seconds": -5, "description": "Corner cutting",
+        "justification": "Turn 4, lap 12", "decided_by": str(MEMBER_ID),
+        "decided_at": NOW.isoformat(),
+    }
+    for drivers, position, points in (
+        (old["affected_drivers"], 2, 18), (new["affected_drivers"], 1, 25),
+    ):
         [liam] = drivers
-        assert liam["driver_user_id"] == LIAM
-        assert [s["session_type"] for s in liam["sessions"]] == ["FEATURE_RACE"]
-    assert before[0]["sessions"][0]["appeal_time_penalty_seconds"] == 0
-    assert after[0]["sessions"][0]["appeal_time_penalty_seconds"] == -5
+        assert (liam["driver_user_id"], liam["total_points"]) == (LIAM, points)
+        [race] = liam["sessions"]
+        assert (race["session_type"], race["finishing_position"], race["session_points"]) == (
+            "FEATURE_RACE", position, points,
+        )
 
 
 async def test_the_final_approval_deletes_the_channel_on_the_league_and_ends_the_conversation(

@@ -7,15 +7,15 @@ channel, posting) and never looks another service up on it: the services are the
 handed, and attendance's switch is read from the database, on the connection a writer is
 handed.
 
-**Each method does nothing while attendance is off**, save eight [ARC-MOD-020]: `enabled` reports
+**Each method does nothing while attendance is off**, save nine [ARC-MOD-020]: `enabled` reports
 the switch, for the one job of results' own that serves attendance alone (the heading over the
 sanction cards); `sync_hint` reads none; `change_sanction_roles` acts whatever it says, a sanction
-already saved being owed its roles [ATT-SAN-039]; and the five reads that write nothing,
-`pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round` and
-`recorded_pardons`, have no write to withhold. A writer writes on the save it is handed and
-commits nothing, so a fault in the attendance fails the approval whole. An amendment's
-recalculation rebuilds the amended round's attended flags both ways [ATT-PTS-006]; the first pass
-records upgrade-only.
+already saved being owed its roles [ATT-SAN-039]; and the six reads that write nothing,
+`pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round`,
+`recorded_pardons` and `recorded_pardons_on`, have no write to withhold. A writer writes on the save
+it is handed and commits nothing, so a fault in the attendance fails the approval whole. An
+amendment's recalculation rebuilds the amended round's attended flags both ways [ATT-PTS-006]; the
+first pass records upgrade-only.
 
 **A sanction is one driver's**, and one that does not apply raises. The candidate carries the
 profile, the Discord user, the sanction and the divisions an autosack reaches; the thresholds
@@ -199,6 +199,11 @@ class AttendanceAfterReview:
 
     async def recorded_pardons(self, round_id: int) -> list[dict[str, Any]]:
         return await attendance_pardons.recorded_pardons(self._db_path, round_id)
+
+    async def recorded_pardons_on(
+        self, db: aiosqlite.Connection, round_id: int
+    ) -> list[dict[str, Any]]:
+        return await attendance_pardons.recorded_pardons_on(db, round_id)
 
     async def recalculate_on(
         self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True

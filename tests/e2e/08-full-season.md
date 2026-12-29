@@ -653,9 +653,9 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       The ⏳ on your message comes off.
     - **Log**, two messages:
       ```
-      <you> | RESULT_SUBMISSION_ACCEPTED | Success
-        season: 1, division: 'Division 1'
-        round: 1, session: FEATURE_QUALIFYING
+      <you> | Results submitted | Success
+        season: 1, division: Division 1
+        round: 1, session: Qualifying
         input:
       ```
       followed by the paste in a code block, cut at 500 characters; and
@@ -736,8 +736,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         **Staged Penalties:** *(none — click Add Penalty to stage one)*
         ```
         the attendees being the 22 drivers pasted, each by mention and name.
-    - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line as in step 17, with
-      `session: FEATURE_RACE`; the `“Standard” button … for the Race of round 1 (Division 1)`
+    - **Log:** the `Results submitted | Success` line as in step 17, with
+      `session: Race`; the `“Standard” button … for the Race of round 1 (Division 1)`
       line; any notice blocks; and, once the review is up:
       ```
       <you> | Penalty review opened | Success
@@ -809,11 +809,16 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         ```
     - **Log:**
       ```
-      <you> | PENALTY_REVIEW_APPROVED | Success
+      <you> | Penalty review approved | Success
         round: 1 (Division 1)
-        penalties: 1
-        old=<JSON: status AWAITING_REPORT_VERDICTS; Rossi once, his championship points, and each session by name with his position, points and time penalties in seconds, before>
-        new=<JSON: status AWAITING_APPEAL_VERDICTS; Rossi likewise, now fourth with his time penalty in seconds; and the penalty>
+        penalties applied: 1
+          <@9000000000000000018> (Rafael Rossi) — Race: 5 seconds added
+            description: Gained an advantage leaving the track at Copse
+            justification: Track limits, lap 12
+        drivers sanctioned, before → after:
+          <@9000000000000000018> (Rafael Rossi): 25 → 22 points in the championship
+            Qualifying: P3, 1 point → P3, 1 point
+            Race: P3, 24 points → P4, 21 points
       ```
       and any notice blocks. No attendance sanction: Adam Archer's 3 is short of the
       auto-reserve threshold of 5, and the prompt and its question carried no warning.
@@ -860,12 +865,16 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       - the channel `#s1-division-1-r1-results` is **deleted**.
     - **Log:**
       ```
-      <you> | APPEALS_REVIEW_APPROVED | Success
+      <you> | Appeals review approved | Success
         round: 1 (Division 1)
-        corrections: 1
-        applied: -2s for <@9000000000000000018> in Race
-        old=<JSON>
-        new=<JSON>
+        corrections applied: 1
+          <@9000000000000000018> (Rafael Rossi) — Race: 2 seconds removed
+            description: Appeal upheld in part: only the last lap counted
+            justification: Onboard footage of laps 10 to 12
+        drivers sanctioned, before → after:
+          <@9000000000000000018> (Rafael Rossi): 22 → 22 points in the championship
+            Qualifying: P3, 1 point → P3, 1 point
+            Race: P4, 21 points → P4, 21 points
       ```
 
 ---
@@ -1107,8 +1116,15 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
         Racing 24, India Motorsport 18, Delta Racing 17, Golf GP 16, Hotel Racing 11, Juliett GP 9,
         Kilo Racing 7, **Bravo Motorsport 0**;
       - the appeals review `⚖️ **Appeals Review — Round 1 | Division 2**`.
-    - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success`, with `  round: 1 (Division 2)` and
-      `  penalties: 5`, then the `old=` and `new=` lines.
+    - **Log:** `<you> | Penalty review approved | Success`, with `  round: 1 (Division 2)`; then
+      `  penalties applied: 4`, Lucas Lambert's `Disqualified` in the Qualifying and Bastien
+      Blanc's, Diego Duarte's and Kevin Keller's seconds in the Race, each laid out as step 20's
+      with its description and justification; then `  findings of no further action: 1`, Noah
+      Novak's in the Race, `No further action`, with his; then
+      `  drivers sanctioned, before → after:` and the four penalised, Noah Novak not among them:
+      Lucas Lambert `19 → 18 points in the championship`, Bastien Blanc `21 → 13`, Diego Duarte
+      `15 → 21` and Kevin Keller `0 → 0`, each with his position and points in the Qualifying and
+      the Race before and after.
 
 30. **Close the appeals with nothing staged.** **Do:** press
     **No Changes / Confirm** on the appeals review.
@@ -1139,11 +1155,9 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
       - the channel `#s1-division-2-r1-results` is **deleted**.
     - **Log:**
       ```
-      <you> | APPEALS_REVIEW_APPROVED | Success
+      <you> | Appeals review approved | Success
         round: 1 (Division 2)
-        corrections: none
-        old=<JSON>
-        new=<JSON>
+        corrections applied: none
       ```
 
 ### Division 2's clean-ups
@@ -1426,7 +1440,7 @@ ahead of the two teams with an empty seat.
         ```
         Dirk Dekker's 4 is short of it, and Willem Wouters, a reserve, is never named. Every
         redraw of the review below keeps the warning last.
-    - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line with `session: FEATURE_RACE`, the button's
+    - **Log:** the `Results submitted | Success` line with `session: Feature Race`, the button's
       line, any notice blocks, and `<you> | Penalty review opened | Success` with
       `  round 2 (Division 1)`.
 
@@ -1543,9 +1557,12 @@ ahead of the two teams with an empty seat.
         Samuel Shaw 36, the rest as step 40; teams: Alpha Racing 50, Juliett GP 36, the rest
         unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 1**`.
-    - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 2 (Division 1)` and
-      `penalties: 1`. The pardon is not listed there; its staging line (step
-      43) records it. Then the sanction's line,
+    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 1)` and
+      `penalties applied: 1`, Bruno Bianchi's `5 seconds added` in the Sprint Race with its
+      description and justification; then, under `drivers sanctioned, before → after:`, his
+      `42 → 41 points in the championship` and his four sessions, the Sprint Race
+      `P5, 6 points → P6, 5 points` and the others as they were. The pardon is not listed there;
+      its staging line (step 43) records it. Then the sanction's line,
       `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5 → moved to Reserve`;
       and any notice blocks.
 
@@ -1589,12 +1606,15 @@ ahead of the two teams with an empty seat.
       - the submission channel deleted.
     - **Log:**
       ```
-      <you> | APPEALS_REVIEW_APPROVED | Success
+      <you> | Appeals review approved | Success
         round: 2 (Division 1)
-        corrections: 1
-        applied: -5s for <@9000000000000000002> in Sprint Race
-        old=<JSON>
-        new=<JSON>
+        corrections applied: 1
+          <@9000000000000000002> (Bruno Bianchi) — Sprint Race: 5 seconds removed
+            description: Appeal upheld: a racing incident
+            justification: Onboard footage from both cars
+        drivers sanctioned, before → after:
+          <@9000000000000000002> (Bruno Bianchi): 41 → 42 points in the championship
+            <his four sessions, one line each: the Sprint Race `P6, 5 points → P5, 6 points`, the others the same on both sides>
       ```
 
 ### Division 2's final forecast and deadline
@@ -1801,7 +1821,7 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       `✅ **Sprint Qualifying** results received.`, `✅ **Sprint Race** results received.`,
       `✅ **Feature Qualifying** results received.` and `✅ **Feature Race** results received.` in
       turn — "received", not "saved" — each followed by the next prompt; each paste's
-      `RESULT_SUBMISSION_ACCEPTED` line in the log.
+      `Results submitted | Success` line in the log.
       Each press answers you alone with `✅ The <session> of round 2 is held, scored by **Standard**.`,
       "held" where a first submission says "saved". The fourth's reply gains any notices section once
       the pictures below are up.
@@ -1894,8 +1914,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
         `Post-Race Penalty Results`, unchanged, after the sanction, so that they show the seats as
         it leaves them;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 2**`.
-    - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 2 (Division 2)` and
-      `penalties: none`; the sanction's line,
+    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 2)` and
+      `penalties applied: none`; the sanction's line,
       `ATTENDANCE_AUTOSACK | <@9000000000000000037> (Kai Kimura) | driver_profile_id=<id: Kai Kimura's profile> | total=3 >= threshold=3`;
       and any notice blocks.
 
@@ -2261,8 +2281,8 @@ scores it.
       - `#d1-results` and `#d1-standings`: the results and standings again, `Post-Race Penalty
         Results`;
       - the appeals review `⚖️ **Appeals Review — Round 3 | Division 1**`.
-    - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 3 (Division 1)` and
-      `penalties: none`; no sanction's line; and any notice blocks.
+    - **Log:** `<you> | Penalty review approved | Success` with `round: 3 (Division 1)` and
+      `penalties applied: none`; no sanction's line; and any notice blocks.
 
 71. **Do:** press **No Changes / Confirm** on the appeals review.
 
@@ -2463,11 +2483,11 @@ of phase 0: the notice of step 62 is the one message in `#d1-weather`.
       Please correct and resubmit.
       ```
       and the Race prompt again. No choice of configuration: nothing was taken.
-    - **Log:** the refusal, with a space after its last bar:
+    - **Log:** the refusal:
       ```
-      <you> | RESULT_SUBMISSION_REJECTED | 
-        season: 1, division: 'Division 2'
-        round: 3, session: FEATURE_RACE
+      <you> | Results submitted | Refused
+        season: 1, division: Division 2
+        round: 3, session: Race
         input:
       ```
       followed by the paste in a code block.
@@ -2522,8 +2542,8 @@ of phase 0: the notice of step 62 is the one message in `#d1-weather`.
         Keller is on 0 in `#d1-attendance`;
       - `#d2-results` and `#d2-standings`: `Post-Race Penalty Results`, unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 3 | Division 2**`.
-    - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 3 (Division 2)` and
-      `penalties: none`; and any notice blocks. Nobody reaches the auto-sack of 5, so the prompt
+    - **Log:** `<you> | Penalty review approved | Success` with `round: 3 (Division 2)` and
+      `penalties applied: none`; and any notice blocks. Nobody reaches the auto-sack of 5, so the prompt
       and its question carried no warning.
 
 80. **Do:** press **No Changes / Confirm** on the appeals review.
@@ -2659,9 +2679,9 @@ paste of step 84 ready before step 83.
       then the report stage (step 85).
     - **Log:**
       ```
-      <you> | AMEND_STAGE_1 | Recorded
-        season: 1, division: 'Division 1'
-        round: 1, sessions: Race=Standard
+      <you> | Amended results entered | Recorded
+        season: 1, division: Division 1
+        round: 1, sessions: Race (Standard)
         Corrected classification recorded. Nothing is published until the report and appeal stages are approved.
       ```
     - Nothing in the league's channels. With two configurations attached, the amended session
@@ -2694,10 +2714,12 @@ paste of step 84 ready before step 83.
       Nothing in the league's channels yet.
     - **Log:**
       ```
-      <you> | AMEND_STAGE_2 | Recorded
+      <you> | Amendment's reports approved | Recorded
         round: 1 (Division 1), sessions: Race
-        reports: 1
-        applied: +5s for <@9000000000000000018> in Race
+        penalties applied: 1
+          <@9000000000000000018> (Rafael Rossi) — Race: 5 seconds added
+            description: Gained an advantage leaving the track at Copse
+            justification: Track limits, lap 12
         Nothing is published until the appeal stage is approved.
       ```
 
@@ -2755,10 +2777,17 @@ paste of step 84 ready before step 83.
       - the amendment channel is deleted.
     - **Log:** any notice blocks, and last:
       ```
-      <you> | RESULT_AMENDED | Success
-        season: 1, division: 'Division 1'
+      <you> | Round amended | Success
+        season: 1, division: Division 1
         round: 1, sessions: Race
-        appeals applied: -2s for <@9000000000000000018> in Race
+        corrections applied: 1
+          <@9000000000000000018> (Rafael Rossi) — Race: 2 seconds removed
+            description: Appeal upheld in part: only the last lap counted
+            justification: Onboard footage of laps 10 to 12
+        results changed, before → after:
+          Race
+            <@9000000000000000011> (Kevin Keller): P1, 1:25:12.345, 32 points, fastest lap 1:29.100 → P2, 1:25:14.445, 27 points, fastest lap 1:29.450
+            <@9000000000000000008> (Hiro Hayashi): P2, 1:25:14.445, 27 points, fastest lap 1:29.450 → P1, 1:25:12.345, 32 points, fastest lap 1:29.100
       ```
       `Incomplete` in place of `Success` names what could not be reposted: a failure here.
 

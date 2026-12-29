@@ -71,7 +71,7 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.support.drawn_notices import linked_section, logged_notices
-from tests.support.review_league import NOW, ReviewLeague, block_queue
+from tests.support.review_league import DIVISION_ID, NOW, ReviewLeague, audited, block_queue
 from tests.support.session_posts import session_post
 
 START_KIND = "results.resubmission.start"
@@ -553,6 +553,54 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
         assert message_id not in league.channel(RESULTS_CHANNEL).messages
         assert (league.events.index(("delete", RESULTS_CHANNEL, message_id))
                 > league.events.index(("send", RESULTS_CHANNEL, amended)))
+
+
+@pytest.mark.parametrize("race, held", [
+    pytest.param(RACE_PASTE, True, id="the-race-entered-again"),
+    pytest.param("CANCELLED", False, id="every-session-not-held"),
+])
+async def test_a_resubmission_is_audited_with_the_results_before_and_after(
+    tmp_path, monkeypatch, race, held,
+):
+    """Round 3's race stood as Liam first and Marco second. Alex presses Resubmit and enters the
+    round again: CANCELLED for Qualifying, and then the race with Marco ahead of Liam, or CANCELLED
+    for the race too, so that no session of the round was held. The audit holds one entry for the
+    resubmission, by Alex, in Pro, naming the round and Alex as the member who started it. Before
+    and after alike it gives each session with its state, its points configuration, who entered it
+    and every driver's row as the database held it, enough to enter the round again; a session not
+    held is there as cancelled, with no driver [RES-LOG-012, RES-LOG-015]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    stood = await _rows(league, "SELECT * FROM race_session_results ORDER BY id")
+    [race_stood] = await _rows(
+        league, "SELECT * FROM session_results WHERE round_id = ? AND session_type = ?",
+        ROUND_ID, RACE_TYPE.value,
+    )
+    assert [row["driver_user_id"] for row in stood] == [101, 102]
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await _type(league, race)
+    assert await stopped_job(league.db_path) is None
+
+    [entry] = await audited(league.db_path, "ROUND_RESUBMITTED")
+    assert (entry["actor_id"], entry["division_id"]) == (MEMBER_ID, DIVISION_ID)
+    assert "Alex" in entry["actor_name"]
+    old, new = entry["old_value"], entry["new_value"]
+    assert (new["round_id"], new["round_number"]) == (ROUND_ID, 3)
+    assert int(new["started_by"]) == MEMBER_ID
+    before, after = (
+        {session["session_type"]: session for session in kept["sessions"]} for kept in (old, new)
+    )
+    for key in ("status", "config_name", "submitted_by", "submitted_at", "fl_driver_override"):
+        assert before[RACE_TYPE.value][key] == race_stood[key], key
+    assert before[RACE_TYPE.value]["drivers"] == stood
+
+    assert set(after) == {QUALIFYING_TYPE.value, RACE_TYPE.value}
+    assert after[QUALIFYING_TYPE.value]["status"] == "CANCELLED"
+    assert after[QUALIFYING_TYPE.value]["drivers"] == []
+    assert after[RACE_TYPE.value]["status"] == ("ACTIVE" if held else "CANCELLED")
+    entered = await _rows(league, "SELECT * FROM race_session_results ORDER BY id")
+    assert [row["driver_user_id"] for row in entered] == ([102, 101] if held else [])
+    assert after[RACE_TYPE.value]["drivers"] == entered
 
 
 QUALI_PASTE = "1, <@102>, ECH, Soft, 1:19.000, N/A\n2, <@101>, ECH, Soft, 1:19.500, +0.500"

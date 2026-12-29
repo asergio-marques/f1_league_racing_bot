@@ -6,7 +6,7 @@ in one save (the penalties and their records, the points, the round's attendance
 snapshots of this round and every later one, and the status), then the republication under
 "Post-Race Penalty Results", the take-down of the prompt and the approval message, one
 `announce_verdict` per penalty, the appeals prompt, the attendance sheet and the sanction jobs, and
-`close`, which writes `PENALTY_REVIEW_APPROVED`.
+`close`, which writes `Penalty review approved`.
 
 These tests drive the real change types the builder registers (`register_change_types`) on a real
 queue, on a database built by the migrations, with "now" pinned. The approval is asked for as the
@@ -28,10 +28,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from leaguebot.framework.utils.hooks import AwaitedHook
-from leaguebot.attendance.services.hooks.attendance_after_review import sanction_card_texts
+from leaguebot.attendance.services.hooks.attendance_after_review import (
+    AttendanceAfterReview,
+    sanction_card_texts,
+)
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.services.review.penalty_service import StagedPenalty
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
@@ -70,17 +74,21 @@ from tests.support.review_league import (
     SUBMISSION_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
+    a_test_driver,
     appeals_prompts,
+    as_read,
+    audited,
     block_queue,
     candidate,
     changes_of,
     is_appeals_prompt,
-    logged_drivers,
+    liam_on_pole,
     one,
     pardon,
     penalty,
     penalty_records,
     points_fail,
+    points_for_the_places,
     race_rows,
     review_league,
     round_status,
@@ -92,7 +100,6 @@ from tests.results.test_review_open_change import _refuse_the_job
 from tests.support.teams import reserve_team_has_a_role
 
 KIND = "results.reports.approve"
-
 
 
 def _payload(*, staged: Any = None, pardons: Any = (), prompt: int = PROMPT,
@@ -285,6 +292,9 @@ async def test_an_approval_announcing_no_verdict_posts_no_heading(tmp_path):
 
 
 async def test_penalties_and_attendance_are_saved_in_one_save(tmp_path):
+    """Attendance cannot be recorded when Alex approves round 3's reports: the queue stops at the
+    save, and no penalty, no status and no audit entry of the approval is saved. Once it can,
+    Retry saves the penalties, the attendance and one audit entry [RES-LOG-012]."""
     league = await review_league(tmp_path, attendance=True)
     async with get_connection(league.db_path) as db:
         columns = [row["name"] for row in await (
@@ -300,6 +310,7 @@ async def test_penalties_and_attendance_are_saved_in_one_save(tmp_path):
     assert await penalty_records(league.db_path) == []
     assert (await race_rows(league.db_path))[LIAM]["postrace_time_penalties_ms"] == 0
     assert await round_status(league.db_path) == "AWAITING_REPORT_VERDICTS"
+    assert await audited(league.db_path, "PENALTY_REVIEW_APPROVED") == []
 
     league.attendance.record_fails = None
     await retry_job(league.bot)
@@ -307,6 +318,7 @@ async def test_penalties_and_attendance_are_saved_in_one_save(tmp_path):
     assert await stopped_at(league) is None
     assert len(await penalty_records(league.db_path)) == 2
     assert await one(league.db_path, "SELECT COUNT(*) FROM attendance_recorded") == 1
+    assert len(await audited(league.db_path, "PENALTY_REVIEW_APPROVED")) == 1
 
 
 async def test_the_snapshots_of_this_round_and_every_later_one_are_saved_with_the_penalties(
@@ -437,7 +449,7 @@ async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions
     )
     log = league.log()
     assert told in updated_reply(interaction).splitlines()
-    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
+    assert told in log[log.index("Penalty review approved | Incomplete"):]
 
 
 async def test_the_sheet_is_not_put_on_the_old_retry_queue(tmp_path):
@@ -607,7 +619,7 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
     reply = updated_reply(interaction)
     assert "Liam" in reply or f"<@{LIAM}>" in reply
     assert "verdict" in reply.lower()
@@ -725,7 +737,7 @@ async def test_the_approval_s_closing_job_cannot_be_discarded(tmp_path, case, fo
     assert await stopped_job(league.db_path) is None
     if case == "approved":
         assert len(appeals_prompts(league)) == 1
-        assert "PENALTY_REVIEW_APPROVED | Success" in league.log()
+        assert "Penalty review approved | Success" in league.log()
     else:
         assert len(await changes_of(league.db_path, "results.review.open")) == 1
 
@@ -745,7 +757,7 @@ async def test_a_discarded_batch_notice_is_named_and_the_republication_goes_ahea
     assert len(league.sent_to(RESULTS_CHANNEL)) == 1
     assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
     assert "notice" in updated_reply(interaction).lower()
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
 
 
 # ---------------------------------------------------------------------------
@@ -955,7 +967,7 @@ async def test_a_sanction_card_s_own_heading_discord_refuses_stops_the_queue_unt
         "the reply does not name the heading that was not posted"
     )
     log = league.log()
-    approved = log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
+    approved = log[log.index("Penalty review approved | Incomplete"):]
     assert "heading" in approved and "not posted" in approved
 
 
@@ -1254,9 +1266,9 @@ async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_
     reply = updated_reply(interaction)
     assert SANCTIONS_PLAN_DISCARDED in reply
     log = league.log()
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in log
-    assert "PENALTY_REVIEW_APPROVED | Success" not in log
-    approved = log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
+    assert "Penalty review approved | Incomplete" in log
+    assert "Penalty review approved | Success" not in log
+    approved = log[log.index("Penalty review approved | Incomplete"):]
     assert SANCTIONS_PLAN_DISCARDED in approved
 
 
@@ -1639,7 +1651,7 @@ async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but
     assert "Marco" in reply or f"<@{MARCO}>" in reply
     assert "applied" in reply.lower()
     assert "not announced" in reply.lower()
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    assert "Penalty review approved | Incomplete" in league.log()
 
 
 async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change_to_the_drivers(
@@ -1662,7 +1674,7 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
     )
     log = league.log()
     assert told in updated_reply(interaction).splitlines()
-    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
+    assert told in log[log.index("Penalty review approved | Incomplete"):]
 
 
 async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
@@ -1970,6 +1982,10 @@ async def test_an_approval_of_a_review_moved_on_is_refused_when_it_runs(tmp_path
 
 
 async def test_a_reply_with_only_pardons_names_them_and_one_with_nothing_staged_says_so(tmp_path):
+    """Alex approves round 3's reports with one pardon staged and no penalty: the reply names the
+    pardon and counts no penalty. In another league he approves them with nothing staged: the
+    reply says so, and the log line says that no penalty was applied and lists no driver
+    [RES-LOG-008]."""
     league = await review_league(tmp_path, attendance=True)
     pardoned = await _approve(league, staged=[], pardons=[pardon()])
     await run_queue(league.bot)
@@ -1988,6 +2004,11 @@ async def test_a_reply_with_only_pardons_names_them_and_one_with_nothing_staged_
     assert "Round 3's reports are approved (Pro)" in reply
     assert "0 penalties" not in reply
     assert "nothing" in reply.lower() or "no penalties" in reply.lower()
+    assert _the_line(other) == (
+        f"`Alex` (<@{MEMBER_ID}>) | Penalty review approved | Success\n"
+        "  round: 3 (Pro)\n"
+        "  penalties applied: none"
+    )
 
 
 async def test_an_approval_queued_while_the_division_is_being_amended_is_refused_when_it_runs(
@@ -2033,36 +2054,179 @@ async def test_the_manager_is_told_the_approval_is_under_way_and_then_its_outcom
     assert "appeals review is posted below" in reply
 
 
-async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(tmp_path):
-    """Alex approves round 3's reports with 5-second penalties staged on Liam and Marco in the
-    Feature Race. The log entry names the round and the penalties; its old= and new= list each
-    driver once, with the championship total, and the Feature Race beneath it by name, Liam's
-    post-race penalty reading 0 seconds before and 5 after (#704)."""
+def _the_line(league: ReviewLeague) -> str:
+    """The one line logged of the approval, as a league reads it."""
+    [line] = [line for line in league.bot.log_channel.sent if "Penalty review approved" in line]
+    return as_read(line)
+
+
+async def test_the_approval_s_line_is_in_words(tmp_path):
+    """Liam is on pole for round 3, on 3 points, and won its race, Marco second. Alex approves the
+    round's reports with 5 seconds staged on Liam and 2 on Marco, which puts Marco first. The one
+    log line names Alex, the round and its division; each penalty, with its driver, session,
+    sanction, description and justification; then each driver sanctioned, with their championship
+    points and, in each session of the round they have a result in, their position and points,
+    before and after [RES-LOG-008]. It holds no raw data, code name, field name or stored code
+    [RES-LOG-011]."""
     league = await review_league(tmp_path)
+    await points_for_the_places(league.db_path)
+    await liam_on_pole(league.db_path)
+    await _approve(league, staged=[penalty(LIAM), penalty(MARCO, seconds=2)])
+    await run_queue(league.bot)
+
+    assert _the_line(league) == (
+        f"`Alex` (<@{MEMBER_ID}>) | Penalty review approved | Success\n"
+        "  round: 3 (Pro)\n"
+        "  penalties applied: 2\n"
+        f"    <@{LIAM}> — Race: 5 seconds added\n"
+        "      description: Corner cutting\n"
+        "      justification: Turn 4, lap 12\n"
+        f"    <@{MARCO}> — Race: 2 seconds added\n"
+        "      description: Corner cutting\n"
+        "      justification: Turn 4, lap 12\n"
+        "  drivers sanctioned, before → after:\n"
+        f"    <@{LIAM}>: 28 → 21 points in the championship\n"
+        "      Qualifying: P1, 3 points → P1, 3 points\n"
+        "      Race: P1, 25 points → P2, 18 points\n"
+        f"    <@{MARCO}>: 18 → 25 points in the championship\n"
+        "      Race: P2, 18 points → P1, 25 points"
+    )
+
+
+def _no_further_action(driver: int) -> StagedPenalty:
+    return StagedPenalty(
+        driver_user_id=driver, session_type=SessionType.FEATURE_RACE, penalty_type="NFA",
+        penalty_seconds=None, description="Contact at Stowe", justification="A racing incident",
+    )
+
+
+async def test_a_finding_of_no_further_action_is_counted_apart_and_its_driver_not_listed_as_sanctioned(
+    tmp_path,
+):
+    """Alex approves round 3's reports with 5 seconds staged on Liam and a finding of no further
+    action on Marco. The log line counts one penalty applied and one finding of no further action,
+    listed with its reasons under its own count, and lists Liam alone among the drivers
+    sanctioned [RES-LOG-008, RES-CON-019]."""
+    league = await review_league(tmp_path)
+    await _approve(league, staged=[penalty(LIAM), _no_further_action(MARCO)])
+    await run_queue(league.bot)
+
+    applied, sanctioned = _the_line(league).split("  drivers sanctioned, before → after:\n")
+    assert applied.endswith(
+        "  penalties applied: 1\n"
+        f"    <@{LIAM}> — Race: 5 seconds added\n"
+        "      description: Corner cutting\n"
+        "      justification: Turn 4, lap 12\n"
+        "  findings of no further action: 1\n"
+        f"    <@{MARCO}> — Race: No further action\n"
+        "      description: Contact at Stowe\n"
+        "      justification: A racing incident\n"
+    ), applied
+    assert f"<@{LIAM}>" in sanctioned and f"<@{MARCO}>" not in sanctioned, sanctioned
+
+
+async def test_an_approval_s_line_names_a_test_driver_by_test_name_beside_the_mention(tmp_path):
+    """Liam is a driver test mode created, by the test name Liam Lavoie; Marco is a real one. Alex
+    approves round 3's reports with a penalty staged on each. The log line gives Liam's test name
+    beside his mention both where the penalty is listed and where the driver sanctioned is, and
+    Marco's mention alone [COR-TST-051]."""
+    league = await review_league(tmp_path)
+    await a_test_driver(league.db_path, LIAM_PROFILE, "Liam Lavoie")
     await _approve(league)
     await run_queue(league.bot)
 
-    lines = [line for line in league.bot.log_channel.sent if "PENALTY_REVIEW_APPROVED" in line]
-    assert len(lines) == 1
-    line = lines[0]
-    assert "PENALTY_REVIEW_APPROVED | Success" in line
-    assert "Alex" in line
-    assert "round: 3 (Pro)" in line
-    assert "penalties: 2" in line
-    assert "old=" in line and "new=" in line
-    assert "AWAITING_APPEAL_VERDICTS" in line
-    before, after = logged_drivers(line)
-    for drivers in (before, after):
-        assert [driver["driver_user_id"] for driver in drivers] == [LIAM, MARCO]
-        for driver in drivers:
-            assert set(driver) == {"driver_user_id", "total_points", "sessions"}
-            assert [s["session_type"] for s in driver["sessions"]] == ["FEATURE_RACE"]
-            assert set(driver["sessions"][0]) == {
-                "session_type", "finishing_position", "session_points",
-                "post_race_time_penalty_seconds", "appeal_time_penalty_seconds",
-            }
-    assert before[0]["sessions"][0]["post_race_time_penalty_seconds"] == 0
-    assert after[0]["sessions"][0]["post_race_time_penalty_seconds"] == 5
+    line = _the_line(league)
+    assert f"    <@{LIAM}> (Liam Lavoie) — Race: 5 seconds added\n" in line, line
+    assert f"    <@{LIAM}> (Liam Lavoie): " in line, line
+    assert f"    <@{MARCO}> — Race: 5 seconds added\n" in line, line
+    assert f"    <@{MARCO}>: " in line, line
+
+
+# ---------------------------------------------------------------------------
+# What the audit keeps (#1149)
+# ---------------------------------------------------------------------------
+
+
+def _real_attendance(bot: Any, _db_path: str) -> Any:
+    """Attendance's own hook, whose save of the approval writes the pardons in earnest."""
+    return AttendanceAfterReview(bot, None)
+
+
+async def _marco_never_answered(league: ReviewLeague) -> None:
+    """Marco's attendance record of round 3, the one `pardon` is staged against: no answer to the
+    check-in."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO driver_round_attendance (id, round_id, division_id, driver_profile_id, "
+            "rsvp_status, attended, seat_kind) VALUES (41, ?, ?, ?, 'NO_RSVP', 1, 'FULL_TIME')",
+            (ROUND_ID, DIVISION_ID, MARCO_PROFILE),
+        )
+        await db.commit()
+
+
+def _holds(kept: dict[str, Any], **expected: Any) -> bool:
+    """*kept*, a record of the audit, holds each of *expected*, an account read as text."""
+    return all(str(kept[key]) == str(value) for key, value in expected.items())
+
+
+async def test_the_reports_approval_is_audited(tmp_path):
+    """Attendance is on. Alex approves round 3's reports with 5 seconds staged on Liam, the winner,
+    a finding of no further action on Marco, and a pardon for Marco's unanswered check-in, granted
+    by a manager (77). As soon as the save that applies them is made, the audit holds one entry
+    for it, by Alex, in Pro: the round and its state before and after; each decision with its
+    driver, session, sanction, description and justification, and that Alex gave it and when; the
+    pardon, with its driver, justification and who granted it; and Liam alone, as the one driver
+    sanctioned, first on 25 points before and second on 18 after [RES-LOG-012, RES-LOG-013]."""
+    league = await review_league(tmp_path, attendance=True, attendance_hook=_real_attendance)
+    await points_for_the_places(league.db_path)
+    await _marco_never_answered(league)
+    await _approve(league, staged=[penalty(LIAM), _no_further_action(MARCO)], pardons=[pardon()])
+    await run_until_done(league, "apply")
+
+    [entry] = await audited(league.db_path, "PENALTY_REVIEW_APPROVED")
+    assert (entry["actor_id"], entry["division_id"]) == (MEMBER_ID, DIVISION_ID)
+    assert "Alex" in entry["actor_name"]
+    old, new = entry["old_value"], entry["new_value"]
+    assert _holds(new, round_id=ROUND_ID, round_number=3)
+    assert (old["status"], new["status"]) == ("AWAITING_REPORT_VERDICTS", "AWAITING_APPEAL_VERDICTS")
+    given, cleared = new["decisions"]
+    assert _holds(
+        given, driver_user_id=LIAM, session_type="FEATURE_RACE", penalty_type="TIME",
+        penalty_seconds=5, description="Corner cutting", justification="Turn 4, lap 12",
+        decided_by=MEMBER_ID, decided_at=NOW.isoformat(),
+    ), given
+    assert _holds(
+        cleared, driver_user_id=MARCO, session_type="FEATURE_RACE", penalty_type="NFA",
+        description="Contact at Stowe", justification="A racing incident", decided_by=MEMBER_ID,
+    ), cleared
+    [granted] = new["pardons"]
+    assert _holds(
+        granted, discord_user_id=MARCO, pardon_type="NO_RSVP",
+        justification="Told us in advance", granted_by=77,
+    ), granted
+    for drivers, position, points in (
+        (old["affected_drivers"], 1, 25), (new["affected_drivers"], 2, 18),
+    ):
+        [liam] = drivers
+        assert _holds(liam, driver_user_id=LIAM, total_points=points), liam
+        [race] = liam["sessions"]
+        assert _holds(race, session_type="FEATURE_RACE", finishing_position=position,
+                      session_points=points), race
+
+
+async def test_pardons_not_written_with_attendance_off_are_not_audited(tmp_path):
+    """A pardon for Marco was staged while attendance was on, and attendance has since been
+    switched off. Alex approves round 3's reports with that pardon and no penalty: the pardon is
+    not written, and the audit's one entry holds no pardon and no decision."""
+    league = await review_league(tmp_path, attendance=False, attendance_hook=_real_attendance)
+    await _marco_never_answered(league)
+    await _approve(league, staged=[], pardons=[pardon()])
+    await run_until_done(league, "apply")
+
+    assert await one(league.db_path, "SELECT COUNT(*) FROM attendance_pardons") == 0
+    [entry] = await audited(league.db_path, "PENALTY_REVIEW_APPROVED")
+    assert entry["new_value"]["decisions"] == []
+    assert entry["new_value"]["pardons"] == []
 
 
 #: The earlier parts of a prompt and of an approval question each too long for one message, the

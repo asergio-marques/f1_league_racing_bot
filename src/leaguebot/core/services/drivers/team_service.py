@@ -1089,17 +1089,23 @@ async def team_names_for_instances(db_path: str, instance_ids) -> dict[int, str]
     about a role that may since have been deleted. An id holding no team is simply absent from the
     answer.
     """
+    async with get_connection(db_path) as db:
+        return await team_names_for_instances_on(db, instance_ids)
+
+
+async def team_names_for_instances_on(db: aiosqlite.Connection, instance_ids) -> dict[int, str]:
+    """``team_names_for_instances`` on the connection handed, so that a save names a team as it
+    holds it, waiting on no other connection [ARC-DAT-006]."""
     ids = sorted({int(i) for i in instance_ids})
     if not ids:
         return {}
     marks = ",".join("?" * len(ids))
-    async with get_connection(db_path) as db:
-        rows = await (
-            await db.execute(
-                f"SELECT id, full_name FROM team_instances WHERE id IN ({marks})",  # noqa: S608
-                ids,
-            )
-        ).fetchall()
+    rows = await (
+        await db.execute(
+            f"SELECT id, full_name FROM team_instances WHERE id IN ({marks})",  # noqa: S608
+            ids,
+        )
+    ).fetchall()
     return {int(r["id"]): r["full_name"] for r in rows}
 
 
