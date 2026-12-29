@@ -6,6 +6,16 @@ that asked for it (`enter_penalty_state`), committing between its posts and keep
 doing in memory; a stop part-way left a review no restart could tell from a first paste cut short.
 It is now a list of jobs the queue saves and resumes:
 
+**A round that waits for an earlier one is not opened** (`review_wait`). `open` judges it again
+in its own save, as a `/round amend` asked ahead of the opening can put an unfinished round before
+this one: it then writes and posts nothing and asks `results.review.wait` for the channel to say
+what it waits for, handing it the last paste's ⏳ to take off on the round's lane
+[RES-SUB-048, RES-SUB-049].
+
+**The message saying that a round waited comes down with its prompt**: where the request
+``waited``, or the row names such a message, one job after the prompt's
+(`take_down_waiting`) deletes it, on whichever lane the prompt is posted.
+
 1. **`names`**, which resolves the drivers' display names from Discord, so that the save after it
    awaits nothing but its connection.
 2. **`open`**, one save: the round's standings snapshots, the review flag, the round's status
@@ -161,7 +171,7 @@ from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.framework.services.queue import typed_turns
 from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
-from leaguebot.results.services.review import review_posting, review_verdicts
+from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
 from leaguebot.results.services.submission.result_submission_service import send_cancelled_line, take_down_cancel_message
 from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.review.review_message_parts import (
@@ -192,6 +202,7 @@ from leaguebot.results.services.standings.standings_service import (
 )
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import (
+    REVIEW_OPEN_KIND,
     TAKE_DOWN_CHOICE,
     channel_replacement_request,
     post_step,
@@ -204,7 +215,7 @@ __all__ = [
     "close_stale_change", "review_open_change", "review_prompt_change",
 ]
 
-KIND = "results.review.open"
+KIND = REVIEW_OPEN_KIND
 APPEALS_OPEN_KIND = "results.appeals.open"
 CLOSE_STALE_KIND = "results.review.close_stale"
 PROMPT_KIND = "results.review.prompt"
@@ -547,6 +558,10 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
     ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
+    if payload.get("take_down_waiting"):
+        steps.append(PlannedStep(review_wait.TAKE_DOWN_WAITING, {
+            "round_id": int(payload["round_id"]), "channel_id": channel_id,
+        }))
     steps.extend(review_posting._deletes(
         channel_id, standing_parts(payload.get("old_prompt_ids") or [], payload.get("old_prompt_id")),
         "penalty review prompt", kind="owned",
@@ -677,6 +692,8 @@ async def _reopening(
                 again[key] = payload[key]
     if payload.get("mark") is not None:
         again["mark"] = payload["mark"]
+    if payload.get("waited") or payload.get("take_down_waiting"):
+        again["waited"] = True
     return FollowOn(
         KIND, again,
         f"the penalty review of round {number}, opened again after a job of it was discarded",
@@ -718,6 +735,7 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "left": review_posting.not_done(ctx, reposted=False) + _held_back(ctx),
         "left_reposted": review_posting.not_done(ctx, reposted=True),
         "mark": payload.get("mark"),
+        "take_down_waiting": (_open_result(ctx) or {}).get("take_down_waiting", False),
     }
     if payload.get("returning") == "cancelled":
         # Who cancelled, for whatever writes the cancel's record in this prompt's place.
@@ -802,13 +820,22 @@ def review_open_change(
         facts = await season_service.round_facts_on(db, round_id)
         row = await (
             await db.execute(
-                "SELECT channel_id FROM round_submission_channels WHERE round_id = ?",
+                "SELECT channel_id, waiting_message_id FROM round_submission_channels "
+                "WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
         if facts is None or row is None:
             raise LookupError(f"round {round_id} has no submission channel to open a review in")
         division_id = facts.division_id
+        if await review_wait.review_waits_on(db, round_id):
+            return StepResult(
+                result={"opened": False, "waiting": True, "round_number": facts.round_number},
+                follow_ons=(review_wait.wait_request(
+                    round_id, int(row["channel_id"]), round_number=facts.round_number,
+                    division_name=facts.division_name, mark=payload.get("mark"),
+                ),),
+            )
         publish = bool(payload.get("publish", True))
         label = payload.get("label") or "Provisional Results"
         withheld: int | None = None
@@ -854,15 +881,18 @@ def review_open_change(
                     )
                 ).fetchall()
             ]
+        take_down = bool(payload.get("waited")) or row["waiting_message_id"] is not None
         then: list[PlannedStep] = []
         if publish:
             then.extend(await plan_posts(db, round_id, label=label))
         if ctx.actor_id is None:
-            then.extend(prompt_steps({**payload, "pickers": pickers}, channel_id))
+            then.extend(prompt_steps(
+                {**payload, "pickers": pickers, "take_down_waiting": take_down}, channel_id
+            ))
         return StepResult(
             result={
                 "opened": True, "pickers": pickers, "withheld": withheld,
-                "round_number": facts.round_number,
+                "round_number": facts.round_number, "take_down_waiting": take_down,
             },
             then=tuple(then),
         )
@@ -893,6 +923,8 @@ def review_open_change(
         prompt = views.get(_POST_REVIEW_PROMPT)
         prompt_lost = prompt is not None and _discarded(prompt.result)
 
+        if (_open_result(ctx) or {}).get("waiting"):
+            return StepResult(result={"closed": True})
         if not open_lost and ctx.actor_id is not None and facts is not None and channel_id:
             return _hand_the_prompt_over(ctx, int(channel_id))
 
@@ -940,6 +972,8 @@ def review_open_change(
         number = ctx.payload.get("round_number") or ctx.payload["round_id"]
         division = ctx.payload.get("division_name")
         named = f"round {number}" + (f" ({division})" if division else "")
+        if (opened.result or {}).get("waiting"):
+            return "⏳ Nothing was posted: the round waits for earlier rounds."
         if ctx.payload.get("returning") == "cancelled":
             # What the Cancel press was told before the review was asked for
             # [RES-REV-067].
@@ -997,6 +1031,7 @@ def review_open_change(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
+        review_wait.TAKE_DOWN_WAITING: review_wait.take_down_waiting_step(),
         review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job, still_due=_prompt_not_discarded,
@@ -1202,6 +1237,7 @@ def review_prompt_change(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
+        review_wait.TAKE_DOWN_WAITING: review_wait.take_down_waiting_step(),
         review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job,

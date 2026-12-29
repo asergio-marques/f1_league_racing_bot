@@ -25,6 +25,7 @@ from leaguebot.framework.services.queue.queue_records import unfinished
 from leaguebot.core.services.seasons.season_end_changes import test_mode_on
 from leaguebot.core.services.seasons.season_service import round_in_division
 from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
+from leaguebot.results.services.submission.result_submission_service import expected_session_on
 from leaguebot.results.services.submission.submission_changes import (
     KIND,
     LINEUP_KIND,
@@ -71,8 +72,9 @@ async def ask_round_start(
     still due to be opened, or to take its lineup again, where it is open and owed one.
 
     **A round awaiting its results** was opened already. Where core finds it owed a new lineup
-    (`lineup_owed_on`: moved ahead since it started, its new moment now come) and no change taking
-    one is in hand, a stopped one included, `results.submission.lineup` is asked. The test-mode rule
+    (`lineup_owed_on`: moved ahead since it started, its new moment now come), a session of it is
+    still to be entered and no change taking one is in hand, a stopped one included,
+    `results.submission.lineup` is asked. The test-mode rule
     below does not reach it: `/test-mode advance` refuses a round already open.
 
     The round is read again. It is due while it is still to be run (not cancelled, not opened,
@@ -105,7 +107,10 @@ async def ask_round_start(
         return
     if found.status == RoundStatus.AWAITING_RESULTS.value:
         async with get_connection(db_path) as db:
-            if not await lineup_owed_on(db, round_id, queue.now()):
+            if (
+                not await lineup_owed_on(db, round_id, queue.now())
+                or await expected_session_on(db, round_id) is None
+            ):
                 return
         # A saved session's restore of its drivers is the same kind, and takes no lineup.
         if not any(

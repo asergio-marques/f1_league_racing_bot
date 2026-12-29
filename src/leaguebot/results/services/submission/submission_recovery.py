@@ -63,7 +63,7 @@ async def recover_orphaned_submission_channels(bot: LeagueBot, *, queue: ChangeQ
             SELECT round_id, channel_id, in_penalty_review, results_posted, prompt_message_id,
                    prompt_message_ids, appeals_prompt_message_id, appeals_prompt_message_ids,
                    approval_message_id, approval_message_ids, resubmitting,
-                   resubmit_prompt_message_id, resubmit_started_by
+                   resubmit_prompt_message_id, resubmit_started_by, waiting_message_id
             FROM round_submission_channels
             WHERE closed = 0
             """

@@ -79,7 +79,7 @@ from leaguebot.framework.models.change import (
     left_standing,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
-from leaguebot.core.models.round import Round, RoundStatus
+from leaguebot.core.models.round import ROUND_CANCELLABLE, Round, RoundStatus
 from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
@@ -524,6 +524,9 @@ async def plan_division_posts(
     *db*: every round's results in round order, then every round's standings in round order, each
     a new message (a repost, never an edit), under the round's own lifecycle label.
 
+    A round still awaiting its results (`ROUND_CANCELLABLE`) is passed over, whatever sessions it
+    holds: nothing of it has been published [RES-SUB-062].
+
     Division-wide rather than one round, since a repost lands at the bottom of a channel and
     replacing one round alone would read 2, 3, 4, 5, 1. A round with no ACTIVE session had nothing
     posted and plans none; a channel the division was never given plans none of its jobs.
@@ -553,7 +556,9 @@ async def plan_division_posts(
         return []
     pending = await pending_completion_on(db)
     held = await season_service.division_rounds_in_order_on(db, division_id)
-    raced = await _rounds_with_active_session(db, [r.id for r in held])
+    raced = await _rounds_with_active_session(
+        db, [r.id for r in held if r.status not in ROUND_CANCELLABLE]
+    )
     rounds: list[dict[str, Any]] = [
         {"id": r.id, "round_number": r.round_number, "status": r.status}
         for r in held if r.id in raced

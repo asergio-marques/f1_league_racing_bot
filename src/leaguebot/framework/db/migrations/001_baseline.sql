@@ -353,6 +353,12 @@ CREATE TABLE round_submission_channels (
     -- its pickers is recorded under, so that a picker an earlier resubmission left cannot choose
     -- in a later one.
     resubmission_change INTEGER,
+    -- waiting_message_id: the message saying that the round's initial results cannot be posted
+    -- yet, saved with its post, so that it is taken down or replaced.
+    waiting_message_id INTEGER,
+    -- waiting_for: the numbers of the rounds that message names, such as '2,3'. Numbers, not ids,
+    -- so that a renumbering replaces the message too.
+    waiting_for TEXT,
     UNIQUE (round_id)
 );
 

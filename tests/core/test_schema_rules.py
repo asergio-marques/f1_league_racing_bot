@@ -623,6 +623,7 @@ POSTED_IN = {
     ("round_submission_channels", "prompt_message_ids"): "channel_id",
     ("round_submission_channels", "appeals_prompt_message_ids"): "channel_id",
     ("round_submission_channels", "approval_message_ids"): "channel_id",
+    ("round_submission_channels", "waiting_message_id"): "channel_id",
     ("rsvp_embed_messages", "message_id"): "channel_id",
     ("rsvp_embed_messages", "last_notice_msg_ids"): "last_notice_channel_id",
     ("rsvp_embed_messages", "distribution_msg_ids"): "distribution_channel_id",

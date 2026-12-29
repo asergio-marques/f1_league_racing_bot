@@ -50,6 +50,7 @@ def sign_up(bot: "LeagueBot") -> None:
     sign_up_to_season_standing_read(bot)
     sign_up_to_final_round_read(bot)
     sign_up_to_season_end_refused(bot)
+    sign_up_to_division_rounds_changed(bot)
 
 
 def sign_up_round_kinds(bot: "LeagueBot") -> None:
@@ -91,6 +92,24 @@ def sign_up_to_round_armed(bot: "LeagueBot") -> None:
     from leaguebot.results.services.submission import round_start
 
     bot.round_armed.subscribe(round_start.round_armed)
+
+
+def sign_up_to_amendment_judged(bot: "LeagueBot") -> None:
+    """Sign results' refusal of a round with every session in, one waiting for an earlier round
+    among them, up to the hook a round's amendment is judged through, handed the database's path
+    for a judgement asked outside a save."""
+    from leaguebot.results.services.review import review_wait
+
+    bot.amendment_judged.subscribe(partial(review_wait.amendment_judged, db_path=bot.db_path))
+
+
+def sign_up_to_division_rounds_changed(bot: "LeagueBot") -> None:
+    """Sign results' release of the next waiting round up to the hook of a division's rounds
+    changed, called inside the save that cancels a round or renumbers the division [ARC-MOD-003]:
+    the round that was waited for may no longer stand before it."""
+    from leaguebot.results.services.review import review_wait
+
+    bot.division_rounds_changed.subscribe(review_wait.wait_follow_ons_on)
 
 
 def sign_up_to_cancellation_refused(bot: "LeagueBot") -> None:
@@ -426,6 +445,7 @@ def register_change_types(
         review_prompt_change,
     )
     from leaguebot.results.services.review.review_stage_change import review_stage_change
+    from leaguebot.results.services.review.review_wait import review_wait_change
     from leaguebot.results.services.publishing.channel_move import channel_move_change
     from leaguebot.results.services.publishing.cancellation_notice import (
         round_cancelled_notice_change,
@@ -580,6 +600,7 @@ def register_change_types(
             router=bot.output_router, attendance=attendance,
         )
     )
+    bot.change_queue.register(review_wait_change())
     bot.change_queue.register(review_stage_change())
     bot.change_queue.register(review_confirm_change())
     bot.change_queue.register(

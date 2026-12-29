@@ -23,7 +23,8 @@ queue saves and resumes them.
 
 **The request to replace a deleted submission channel** (`channel_replacement_request`) is built
 here, so that the replacement and the openings that find their channel gone, which the
-replacement itself imports, ask it alike.
+replacement itself imports, ask it alike. The kind of the review's opening (`REVIEW_OPEN_KIND`)
+is named here for the same reason: the opening imports `review_wait`, which asks it.
 
 **Why a record is handed in.** Each dialogue keeps its channel in a row of its own
 (`round_submission_channels`, `round_amend_channels`), so the step cannot know which to write:
@@ -67,6 +68,8 @@ TAKE_DOWN_CHOICE = "take_down_choice"
 
 #: The change that replaces a round's submission channel deleted by hand (`channel_replacement`).
 REPLACE_CHANNEL_KIND = "results.submission.replace_channel"
+#: The change that opens a round's penalty review (`review_open_change`).
+REVIEW_OPEN_KIND = "results.review.open"
 
 Record = Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]]
 
@@ -369,6 +372,7 @@ __all__ = [
     "POST",
     "POST_PROMPT",
     "REPLACE_CHANNEL_KIND",
+    "REVIEW_OPEN_KIND",
     "TAKE_DOWN_CHOICE",
     "channel_replacement_request",
     "create_channel_step",

@@ -36,9 +36,10 @@ The change runs on the league lane, whatever asked: a timer, the restart or test
 moved ahead after it started, and still awaiting its results, is judged by the seats held as the
 new start comes. One save (`record`), on the league lane, in order with the seat changes, the
 drivers entered in one of the round's sessions keeping their place. It posts nothing and leaves the
-submission channel alone. It is due while results is on and core's `lineup_owed_on` holds, so a
-round moved again, entered in full or cancelled meanwhile is dropped. It cannot be discarded: the
-round would be judged by the wrong seats.
+submission channel alone. It is due while results is on, core's `lineup_owed_on` holds and a
+session is still to be entered, so a round moved again, entered in full (one waiting for an
+earlier round among them) or cancelled meanwhile is dropped. It cannot be discarded: the round
+would be judged by the wrong seats.
 
 The same change, handed ``judged_teams``, is what a session's save asks where the lineup was taken
 again after its paste was judged (`submission_turn_change`): its one save puts that session's
@@ -67,6 +68,8 @@ round's calendar again, struck through, where one was posted; and asks
 channel and deletes it, closing the round's row with the deletion: the conversation ending itself,
 so a refusal stops the round's lane alone and the channel keeps its row for the retry. One line in
 the log channel records the ending, with whatever a league admin discarded beneath it.
+The ending round no longer holds the later ones, so `end_round`'s save also asks what the
+division's waiting rounds are now owed (`review_wait.wait_follow_ons_on`).
 """
 from __future__ import annotations
 
@@ -118,7 +121,7 @@ from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.results.services.publishing.standings_redraw import REDRAW_STANDINGS
-from leaguebot.results.services.review import review_posting
+from leaguebot.results.services.review import review_posting, review_wait
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
@@ -475,7 +478,11 @@ def submission_lineup_change(*, now: Callable[[], datetime]) -> ChangeType:
         async with get_connection(db_path) as db:
             if "judged_teams" in payload:
                 return await season_service.round_facts_on(db, round_id) is not None
-            return await results_enabled_on(db) and await lineup_owed_on(db, round_id, now())
+            return (
+                await results_enabled_on(db)
+                and await lineup_owed_on(db, round_id, now())
+                and await expected_session_on(db, round_id) is not None
+            )
 
     async def check(ctx: CheckContext) -> Verdict:
         if not await owed(ctx.db_path, ctx.payload):
@@ -835,7 +842,8 @@ def submission_all_cancelled_change(
     the deletion of the withdrawn standings' posts and of the old tables (one job for each channel
     and each kind of message), the later rounds'
     standings posted again, the notices, and the round's calendar again, struck through, where one
-    stands; its follow-on is the season's wind-down. Where the save finds a session not cancelled after all, or the round past
+    stands; its follow-ons are the season's wind-down and what the division's waiting rounds are now
+    owed. Where the save finds a session not cancelled after all, or the round past
     the point it can end from, it writes and plans nothing. ``ask_close`` asks the closing of the
     channel of the round's lane in its own save either way. A discarded line leaves the others and
     the closing to go on.
@@ -929,7 +937,11 @@ def submission_all_cancelled_change(
                 *by_notices,
                 PlannedStep(POST_CALENDAR, {**target, "round_ids": [round_id], "only_if_posted": True}),
             ),
-            follow_ons=(FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),),
+            follow_ons=(
+                FollowOn(WIND_DOWN, {}, f"Winding the season down after {ctx.what}"),
+                # The round has ended, so a later one waiting for it may open its review (#1043).
+                *await review_wait.wait_follow_ons_on(db, int(target["division_id"])),
+            ),
         )
 
     async def describe_end_round(_ctx: StepContext) -> str:

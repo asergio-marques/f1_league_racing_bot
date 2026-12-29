@@ -255,7 +255,9 @@ async def test_a_round_whose_every_session_is_cancelled_ends_cancelled_with_its_
     """Round 3 awaits its results, its qualifying entered as cancelled; the admin types CANCELLED
     for the race. When the queue runs, round 3 is CANCELLED and marked as not held, and one
     `round.status` audit records the admin moving it from AWAITING_RESULTS to CANCELLED
-    (core specification [COR-RND-019]). Rounds 1, 2 and 4 keep their statuses."""
+    (core specification [COR-RND-019]). Rounds 1, 2 and 4 keep their statuses: round 2, still in
+    its penalty review, holds nothing up, and round 3's channel never says that it waits for it
+    [RES-SUB-052, RES-SUB-055]."""
     league = await _league(tmp_path)
     before = await league.rows(
         "SELECT id, status FROM rounds WHERE division_id = ? AND id != ? ORDER BY id", PRO, ROUND_3
@@ -273,6 +275,10 @@ async def test_a_round_whose_every_session_is_cancelled_ends_cancelled_with_its_
     assert [(row["id"], row["status"]) for row in after] == [
         (row["id"], row["status"]) for row in before
     ]
+    assert (round_id(PRO, 2), "AWAITING_REPORT_VERDICTS") in [
+        (row["id"], row["status"]) for row in after
+    ]
+    assert "cannot be posted yet" not in "\n".join(league.texts(SUBMISSION_CHANNEL))
 
 
 async def test_a_resubmission_entering_every_session_cancelled_ends_the_round_cancelled(

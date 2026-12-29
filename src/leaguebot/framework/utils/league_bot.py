@@ -262,6 +262,11 @@ class LeagueBot(commands.Bot):
     round_amended: AwaitedHook
     round_armed: AwaitedHook
     round_clean_ups_due: AwaitedHook
+    #: A division's rounds changed, one of them cancelled or renumbered by an amended date: each
+    #: subscriber is called inside that save, with its connection and the division's id, and hands
+    #: back the follow-ons the change now owes its module, which the save returns. The builder
+    #: makes it and hands it to the round cancellation and the amendment [ARC-MOD-003].
+    division_rounds_changed: AwaitedHook
     #: The steps each module defines for the amendment of a round and its arming again, by name
     #: (each subscriber hands back its definitions), and the words an outcome gives a step left
     #: undone (each is handed the discarded step and the change's steps, and hands back a thing and
