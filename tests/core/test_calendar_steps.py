@@ -21,6 +21,7 @@ from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -31,6 +32,7 @@ from tests.support.change_queue import (
     change_rows,
     discard_job,
     http_error,
+    refuse_the_job,
     retry_job,
     run_queue,
     step_rows,
@@ -44,6 +46,7 @@ from tests.support.season_league import (
     DIVISIONS,
     PRO,
     ROUND_CANCEL_KIND,
+    SEASON_CANCEL_KIND,
     SUBMISSION_CHANNEL,
     accept_session,
     amend_round,
@@ -597,6 +600,13 @@ def _notices_told(league: Any) -> str:
     return "\n\n" + told_section("calendar — Season 3 Pro", f"https://discord.test/{held}")
 
 
+def _stop_notice(league: Any) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
+
+
 async def _cancel_division(league: Any) -> Any:
     """Cancel Pro, as admin 77; the queue is not run."""
     return await cancel_division(league, "Pro")
@@ -642,16 +652,34 @@ async def test_a_drawn_calendar_s_notices_reach_the_log_once_in_its_posting_job(
     assert _notices_told(league) in told, told
 
 
-async def test_a_refused_calendar_s_notices_reach_the_log_once_when_it_is_retried(
-    tmp_path, monkeypatch,
+#: The kinds of fault a stop names in the tests below.
+REFUSED = "Discord refused or failed a request from the bot"
+NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
+
+
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
+                 "the text instead)", id="refused by Discord"),
+    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
+                 "the text instead)", id="connection dropped"),
+    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
+])
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+async def test_a_stopped_calendar_s_notices_reach_the_log_once_when_it_is_retried(
+    tmp_path, monkeypatch, stopped, failed,
 ):
     """Season 3 being raced with the images module on; the drawing the builder handed the calendar
     job draws Pro's calendar as a PNG with one notice, round 12 not fitting. Pro's round 3 is
-    cancelled, and Pro's calendar channel refuses every send, the picture and then the text, so
-    the queue stops at the calendar's posting job. The channel is let accept, and a Retry posts the
-    calendar: the queue runs to the end, and the log channel holds the notice once, in one line
-    naming the calendar, season 3 and Pro and carrying the notice grouped as the drawing handed it
-    back, never lost with the refused try. The admin's reply,
+    cancelled, and Pro's calendar channel refuses the picture, or the connection drops as it is
+    sent, or it is sent and the bot cannot record it, so the queue stops at the calendar's posting
+    job. The stop notice names the kind of fault, and says that a further try posts the text only
+    where the picture did not go out. The fault is lifted, and a Retry posts the calendar as text:
+    the queue runs to the end, one new calendar stands, and the log channel holds the notice once,
+    in one line naming the calendar, season 3 and Pro and carrying the notice grouped as the
+    drawing handed it back, never lost with the stopped try. The admin's reply,
     after the Retry, still lists the notice under `calendar — Season 3 Pro`, linked to that
     message [IMG-PST-025]."""
     from tests.support.change_queue import queued_log_lines
@@ -662,15 +690,25 @@ async def test_a_refused_calendar_s_notices_reach_the_log_once_when_it_is_retrie
     draw_calendars_with(league.bot, monkeypatch,
                         CalendarDrawingStub(picture=png, notices=GROUPED_NOTICE))
     channel = league.channel(PRO_CALENDAR)
-    channel.fail_when = lambda _content, _kwargs: True
+    if stopped == "refused":
+        channel.fail_when = lambda _content, _kwargs: True
+    elif stopped == "dropped":
+        channel.send_fails = aiohttp.ServerDisconnectedError()
+    else:
+        await refuse_the_job(league.db_path, ROUND_CANCEL_KIND, "post_calendar", True)
     interaction = await _cancel(league)
 
     await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is not None
-    channel.fail_when = None
+    assert (await stopped_job(league.db_path))["name"] == "post_calendar"
+    assert f" failed {failed}. The bot tries again" in _stop_notice(league)
+    channel.fail_when = channel.send_fails = None
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, ROUND_CANCEL_KIND, "post_calendar", False)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    [stands] = channel.messages.values()
+    assert "Round 3" in stands.content
     logged = [*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)]
     named = [line for line in logged if NOTICE in line]
     assert len(named) == 1, logged
@@ -678,6 +716,71 @@ async def test_a_refused_calendar_s_notices_reach_the_log_once_when_it_is_retrie
     told = reply(interaction)
     assert told.count("⚠️ **Image notices**") == 1, told
     assert _notices_told(league) in told, told
+
+
+@pytest.mark.parametrize(("cancel", "answers", "stopped", "why", "posted"), [
+    pytest.param(_cancel, dict(problem=PROBLEM), "refused",
+                 (f"({PROBLEM}; correct the calendar template)",), POSTED_AS_TEXT,
+                 id="the league's fault, the text refused"),
+    pytest.param(_cancel, dict(problem=PROBLEM), "not recorded",
+                 (f"({PROBLEM}; correct the calendar template)",), POSTED_AS_TEXT,
+                 id="the league's fault, the text not recorded"),
+    pytest.param(_cancel, dict(fault=RuntimeError("KeyError: 7")), "refused",
+                 ("(the bot hit an internal fault", BOT_REMEDY), None,
+                 id="the bot's fault, the text refused"),
+    pytest.param(_cancel, dict(problem="Inkscape is not installed on this host",
+                               fault_source="host"), "refused",
+                 ("(Inkscape is not installed on this host", "the host must install it"), None,
+                 id="Inkscape missing, the text refused"),
+    pytest.param(cancel_season, dict(problem=PROBLEM), "refused", (f"({PROBLEM})",),
+                 POSTED_AS_TEXT_IN_A_CANCELLED_SEASON, id="the season cancelled"),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a stop does not say why the calendar could not be drawn")
+async def test_a_calendar_neither_drawn_nor_posted_as_text_stops_saying_why(
+    tmp_path, monkeypatch, cancel, answers, stopped, why, posted,
+):
+    """Season 3 being raced with the images module on; Pro's round 3, or season 3, is cancelled.
+    Pro's calendar cannot be drawn, and its text is refused, or sent and not recorded: the queue
+    stops. The stop notice says why there is no picture, with what puts it right by where the
+    fault lies and nothing where the season is cancelled, and what became of the text; it shows
+    no raw error and names no command that posts the picture. Once the fault is lifted and Retry
+    pressed, the calendar is posted as text and the line saying so is in the log channel once."""
+    league = await ongoing_league(tmp_path, images=True)
+    if "fault_source" in answers:
+        from leaguebot.core.models.fault_source import FaultSource
+
+        answers = dict(answers, fault_source=FaultSource(answers["fault_source"]))
+    draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(**answers))
+    channel = league.channel(PRO_CALENDAR)
+    kind = ROUND_CANCEL_KIND if cancel is _cancel else SEASON_CANCEL_KIND
+    if stopped == "refused":
+        channel.fail_when = lambda _content, _kwargs: True
+        fault, became = REFUSED, "was refused too"
+    else:
+        await refuse_the_job(league.db_path, kind, "post_calendar", True)
+        fault, became = NOT_RECORDED, "could not be recorded"
+    await cancel(league)
+
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_calendar"
+    notice = _stop_notice(league)
+    assert f" failed ({fault}; the picture could not be drawn {why[0]}" in notice
+    assert all(words in notice for words in why)
+    assert f"), and the text sent in its place {became}). The bot tries again" in notice
+    assert "KeyError" not in notice and "calendar-sync" not in notice
+
+    channel.fail_when = None
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, kind, "post_calendar", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    told = [line for line in league.bot.log_channel.sent if "Calendar posted as text" in line]
+    assert len(told) == 1, told
+    if posted is not None:
+        assert posted.format(division="Pro", problem=PROBLEM) in told[0]
 
 
 async def test_a_calendar_job_that_finds_no_calendar_channel_claims_no_text_posted(

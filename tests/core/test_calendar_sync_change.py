@@ -26,6 +26,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    refuse_the_job,
     register,
     retry_job,
     run_queue,
@@ -33,6 +34,7 @@ from tests.support.change_queue import (
     stopped_job,
     tier_member,
 )
+from tests.support.drawn_notices import GROUPED_NOTICE, NOTICE, told_section
 from tests.support.season_league import (
     ADMIN_ID,
     CALENDAR_MESSAGE,
@@ -192,8 +194,7 @@ async def test_a_retried_calendar_sync_posts_the_text(tmp_path, monkeypatch):
     as the drawing handed it back, never lost with the refused try. The reply still lists it,
     grouped, linked to that message (#550)."""
     from tests.support.change_queue import queued_log_lines
-    from tests.support.drawn_notices import GROUPED_NOTICE, logged_block, told_section
-    from tests.support.drawn_notices import NOTICE as notice
+    from tests.support.drawn_notices import logged_block
 
     league = await ongoing_league(tmp_path, images=True)
     png = tmp_path / "calendar.png"
@@ -215,7 +216,7 @@ async def test_a_retried_calendar_sync_posts_the_text(tmp_path, monkeypatch):
     assert len(_calendar_texts(league)) == 1
     assert _outcome(interaction).startswith("✅ Calendar for **Pro** reposted as text.")
     logged = [*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)]
-    named = [line for line in logged if notice in line]
+    named = [line for line in logged if NOTICE in line]
     assert len(named) == 1, logged
     assert f"| {logged_block('calendar — Season 3 Pro')}" in named[0], named[0]
     held = league.bot.log_channel.sent.index(named[0]) + 1
@@ -384,3 +385,72 @@ async def test_a_discarded_calendar_sync_says_the_previous_calendar_still_stands
     )
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
     assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a discarded calendar sync lists no notices in its reply")
+async def test_a_discarded_calendar_sync_lists_its_picture_s_notices(tmp_path, monkeypatch):
+    """Images on: Discord refuses Pro's calendar, drawn with one notice (round 12 not fitting), and
+    a league admin discards the stopped job. The reply says that the calendar was discarded and
+    ends in the "Image notices" section, linked to the one log message holding the notice
+    ([IMG-PST-025], [IMG-PST-028])."""
+    league = await ongoing_league(tmp_path, images=True)
+    png = tmp_path / "calendar.png"
+    png.write_bytes(b"\x89PNG")
+    draw_calendars_with(league.bot, monkeypatch,
+                        CalendarDrawingStub(picture=png, notices=GROUPED_NOTICE))
+    league.channel(PRO_CALENDAR).fail_when = lambda _content, _kwargs: True
+
+    interaction = await _sync(league)
+    await run_queue(league.bot)
+    await discard_job(league.bot)
+
+    [held] = [n for n, line in enumerate(league.bot.log_channel.sent, 1) if NOTICE in line]
+    told = _outcome(interaction)
+    assert told.startswith("⛔ The calendar for **Pro** was not posted: a league admin discarded it.")
+    assert told.endswith(told_section("calendar — Season 3 Pro", f"https://discord.test/{held}"))
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#1178: the retry posts the calendar as text, replacing the picture")
+async def test_a_calendar_sync_whose_refusal_was_not_saved_posts_nothing_on_the_retry(
+    tmp_path, monkeypatch,
+):
+    """Images on: Pro's calendar cannot be drawn, its picture coming back with one notice, so
+    `/division calendar-sync` posts nothing, and the bot cannot save that: the queue stops. The
+    stop notice says why there is no picture and speaks of no text. A first Retry cannot be saved
+    either, and a second goes through. Nothing is posted by any try, Pro's calendar still stands,
+    and the reply gives the refusal and lists the notice ([COR-CAL-017], [IMG-PST-008],
+    [IMG-PST-028])."""
+    league = await ongoing_league(tmp_path, images=True)
+    draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(
+        problem="the template has no rows", notices=GROUPED_NOTICE))
+    await refuse_the_job(league.db_path, KIND, "post_calendar", True)
+    failed = (
+        "failed (the bot could not read or write its database; the picture could not be drawn "
+        "(the template has no rows; correct the calendar template)). "
+    )
+
+    interaction = await _sync(league)
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_calendar"
+    await retry_job(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_calendar"
+    await refuse_the_job(league.db_path, KIND, "post_calendar", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    logged = league.bot.log_channel.sent
+    [stop] = [line for line in logged if line.startswith("❌ The queue is stopped at job #")]
+    [retried] = [line for line in logged if line.startswith("❌ Retry of job #")]
+    assert failed in stop and failed in retried
+    assert _calendar_events(league) == []
+    assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
+    assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
+    [held] = [n for n, line in enumerate(logged, 1) if NOTICE in line]
+    assert _outcome(interaction) == (
+        "❌ The calendar for **Pro** was not posted — the template has no rows\n"
+        "Nothing was deleted; the previous calendar still stands.\n\n"
+        + told_section("calendar — Season 3 Pro", f"https://discord.test/{held}")
+    )
