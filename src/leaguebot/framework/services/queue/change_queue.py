@@ -199,6 +199,7 @@ from leaguebot.framework.models.change import (
     AuditRecord,
     ChangeOrigin,
     ChangeState,
+    DRAWN_KEYS,
     FollowOn,
     LEAGUE_LANE,
     PlannedStep,
@@ -2157,7 +2158,8 @@ class ChangeQueue:
         `on_fault`: the job is then marked done with what that returns, in a save of its own, and
         the lane goes on. Where the step had
         returned and what failed was the save that marks it (its record raising), *produced* is
-        kept on the job as a partial result, so that the next try can remove what this one sent.
+        kept on the job as a partial result, so that the next try can remove what this one sent,
+        with what its pictures said (`StepResult.drawn`), so that the notices are not lost.
         What a post left standing is kept there too (`_kept_of`), and such a `NotFound` completes
         nothing: the job stops the queue, so that the messages are not lost with it.
         A hook that raises stops the lane, on the job's own fault.
@@ -2188,7 +2190,12 @@ class ChangeQueue:
                     change, row, ended, await self._stopped_as(change, row, ctx)
                 )
         job = await self._name_job(change, row, ctx)
-        kept = produced.result if produced is not None and step.kind is not StepKind.SAVE else None
+        kept: dict[str, Any] | None = None
+        if produced is not None and step.kind is not StepKind.SAVE:
+            kept = produced.result
+            if produced.drawn is not None:
+                held = {key: value for key, value in kept.items() if key not in DRAWN_KEYS}
+                kept = {**held, **produced.drawn.saved()}
         await self._stop(change, row, error, job=job, partial=self._kept_of(error, ctx, kept))
         return False
 

@@ -363,9 +363,14 @@ _STOPS: dict[str, list[tuple[str | None, str, str, str]]] = {
 }
 
 
-@pytest.mark.parametrize("case", _STOPS)
-@pytest.mark.xfail(
+_UNWORDED = pytest.mark.xfail(
     strict=True, reason="#1178: a stop does not say why the picture failed or what its text became")
+
+
+@pytest.mark.parametrize("case", [
+    case if case == "posted, not recorded" else pytest.param(case, marks=_UNWORDED, id=case)
+    for case in _STOPS
+])
 async def test_a_stop_says_why_the_picture_failed_and_what_became_of_its_text(env, case):
     """A job posting one picture stops the queue, and a Retry of it fails too."""
     tries = _STOPS[case]

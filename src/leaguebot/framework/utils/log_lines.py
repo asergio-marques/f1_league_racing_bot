@@ -53,6 +53,7 @@ from leaguebot.framework.models.change import (
     RESULT_DRAWN,
     RESULT_NOTICES,
     RESULT_PICTURES,
+    DrawnKept,
     DrawnNotices,
     NoticeBlock,
     StepFailedOnDiscord,
@@ -498,10 +499,14 @@ class PictureLines:
             ]
         }
 
+    def drawn(self) -> DrawnKept:
+        """These as the queue keeps what a job's pictures said (`StepResult.drawn`)."""
+        return DrawnKept(self.lines, pictures=self.pictures, linked=self.linked)
+
     def carried_by(self, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
         """*stop*, keeping these lines, pictures and link on the stop it saves, for the try that
         posts to hand back (`StepFailedOnDiscord.carrying`)."""
-        return stop.carrying(self.lines, pictures=self.pictures, linked=self.linked)
+        return self.drawn().carried_by(stop)
 
 
 def framed_picture_lines(

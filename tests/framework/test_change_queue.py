@@ -1037,8 +1037,7 @@ async def test_an_outcome_links_to_the_line_its_job_named(env, case):
 
 @pytest.mark.parametrize("stopped", [
     "refused",
-    pytest.param("not recorded", marks=pytest.mark.xfail(
-        strict=True, reason="#1178: a post that cannot be recorded loses its notices")),
+    pytest.param("not recorded"),
 ])
 async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label(
     env, stopped,
