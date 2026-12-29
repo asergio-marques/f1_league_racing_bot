@@ -858,10 +858,11 @@ results is on (`core.md`, "Start-up"):
    (`rounds_owed_a_lineup`), to `ask_round_start`.
 
 The amendments come before the submissions so that the standings a recovered submission posts are
-built from the round as it raced, and so that the amendment's hold on a returning review's tables
-has ended by the time that review's opening judges it [RES-RST-016]; and the missed starts come
-last so that a round one of the recoveries asked open again is left to that opening (the comments in
-`start_up_steps`; `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
+built from the round as it raced, and so that, wherever the restart undoes an amendment, its hold on
+a returning review's tables has ended by the time that review's opening judges it; one that goes on,
+with a stage, a paste or a choice in hand [RES-RST-013], still holds them back [RES-RST-016]. The
+missed starts come last so that a round one of the recoveries asked open again is left to that
+opening (the comments in `start_up_steps`; `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
 save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
 else of it is in hand unless a replacement of that channel already is, and reads
