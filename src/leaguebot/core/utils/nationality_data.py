@@ -67,6 +67,7 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Afghan", "Afghanistan"),
     _known("Albanian", "Albania"),
     _known("Algerian", "Algeria"),
+    _known("American", "United States of America", "usa", "united states"),
     _known("Andorran", "Andorra"),
     _known("Angolan", "Angola"),
     _known("Antiguan", "Antigua and Barbuda", "antigua"),
@@ -81,15 +82,21 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Bahraini", "Bahrain"),
     _known("Bangladeshi", "Bangladesh"),
     _known("Barbadian", "Barbados"),
+    _known("Basotho", "Lesotho"),
     _known("Belarusian", "Belarus"),
     _known("Belgian", "Belgium"),
     _known("Belizean", "Belize"),
     _known("Beninese", "Benin"),
     _known("Bhutanese", "Bhutan"),
+    _known("Bissau-Guinean", "Guinea-Bissau", "guinea-bissauan"),
     _known("Bolivian", "Bolivia"),
     _known("Bosnian", "Bosnia and Herzegovina", "bosnia"),
     _known("Botswanan", "Botswana"),
     _known("Brazilian", "Brazil"),
+    _known(
+        "British", "United Kingdom", "english", "scottish", "welsh", "northern irish",
+        "england", "scotland", "wales", "northern ireland",
+    ),
     _known("Bruneian", "Brunei"),
     _known("Bulgarian", "Bulgaria"),
     _known("Burkinabe", "Burkina Faso"),
@@ -110,11 +117,6 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Congolese", "Congo", "republic of the congo"),
     _known("Congolese (Kinshasa)", "Democratic Republic of the Congo", "dr congo", "drc"),
     _known("Costa Rican", "Costa Rica"),
-
-    # ── I ────────────────────────────────────────────────────────────────────
-    _known("Ivorian", "Ivory Coast", "cote d'ivoire"),
-
-    # ── C ────────────────────────────────────────────────────────────────────
     _known("Croatian", "Croatia", "croat"),
     _known("Cuban", "Cuba"),
     _known("Cypriot", "Cyprus"),
@@ -125,27 +127,20 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Djiboutian", "Djibouti"),
     _known("Dominican", "Dominican Republic"),
     _known("Dominican (Dominica)", "Dominica"),
+    _known("Dutch", "Netherlands", "the netherlands"),
 
     # ── E ────────────────────────────────────────────────────────────────────
     _known("Ecuadorian", "Ecuador"),
     _known("Egyptian", "Egypt"),
-
-    # ── S ────────────────────────────────────────────────────────────────────
-    _known("Salvadoran", "El Salvador"),
-
-    # ── E ────────────────────────────────────────────────────────────────────
+    _known("Emirati", "United Arab Emirates", "uae"),
     _known("Equatorial Guinean", "Equatorial Guinea"),
     _known("Eritrean", "Eritrea"),
     _known("Estonian", "Estonia"),
-
-    # ── S ────────────────────────────────────────────────────────────────────
-    _known("Swazi", "Eswatini", "swaziland"),
-
-    # ── E ────────────────────────────────────────────────────────────────────
     _known("Ethiopian", "Ethiopia"),
 
     # ── F ────────────────────────────────────────────────────────────────────
     _known("Fijian", "Fiji"),
+    _known("Filipino", "Philippines", "philippine"),
     _known("Finnish", "Finland", "finn"),
     _known("French", "France"),
 
@@ -159,11 +154,6 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Grenadian", "Grenada"),
     _known("Guatemalan", "Guatemala"),
     _known("Guinean", "Guinea"),
-
-    # ── B ────────────────────────────────────────────────────────────────────
-    _known("Bissau-Guinean", "Guinea-Bissau", "guinea-bissauan"),
-
-    # ── G ────────────────────────────────────────────────────────────────────
     _known("Guyanese", "Guyana"),
 
     # ── H ────────────────────────────────────────────────────────────────────
@@ -172,6 +162,7 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Hungarian", "Hungary"),
 
     # ── I ────────────────────────────────────────────────────────────────────
+    _known("I-Kiribati", "Kiribati"),
     _known("Icelandic", "Iceland"),
     _known("Indian", "India"),
     _known("Indonesian", "Indonesia"),
@@ -180,6 +171,7 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Irish", "Ireland", "republic of ireland"),
     _known("Israeli", "Israel"),
     _known("Italian", "Italy"),
+    _known("Ivorian", "Ivory Coast", "cote d'ivoire"),
 
     # ── J ────────────────────────────────────────────────────────────────────
     _known("Jamaican", "Jamaica"),
@@ -189,17 +181,6 @@ NATIONALITIES: tuple[Nationality, ...] = (
     # ── K ────────────────────────────────────────────────────────────────────
     _known("Kazakhstani", "Kazakhstan", "kazakh"),
     _known("Kenyan", "Kenya"),
-
-    # ── I ────────────────────────────────────────────────────────────────────
-    _known("I-Kiribati", "Kiribati"),
-
-    # ── N ────────────────────────────────────────────────────────────────────
-    _known("North Korean", "North Korea"),
-
-    # ── S ────────────────────────────────────────────────────────────────────
-    _known("South Korean", "South Korea", "korean"),
-
-    # ── K ────────────────────────────────────────────────────────────────────
     _known("Kuwaiti", "Kuwait"),
     _known("Kyrgyz", "Kyrgyzstan"),
 
@@ -207,11 +188,6 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Laotian", "Laos", "lao"),
     _known("Latvian", "Latvia"),
     _known("Lebanese", "Lebanon"),
-
-    # ── B ────────────────────────────────────────────────────────────────────
-    _known("Basotho", "Lesotho"),
-
-    # ── L ────────────────────────────────────────────────────────────────────
     _known("Liberian", "Liberia"),
     _known("Libyan", "Libya"),
     _known("Liechtensteiner", "Liechtenstein"),
@@ -219,6 +195,7 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Luxembourger", "Luxembourg"),
 
     # ── M ────────────────────────────────────────────────────────────────────
+    _known("Macedonian", "North Macedonia", "north macedonian"),
     _known("Malagasy", "Madagascar"),
     _known("Malawian", "Malawi"),
     _known("Malaysian", "Malaysia"),
@@ -241,20 +218,12 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Namibian", "Namibia"),
     _known("Nauruan", "Nauru"),
     _known("Nepali", "Nepal", "nepalese"),
-
-    # ── D ────────────────────────────────────────────────────────────────────
-    _known("Dutch", "Netherlands", "the netherlands"),
-
-    # ── N ────────────────────────────────────────────────────────────────────
     _known("New Zealander", "New Zealand"),
+    _known("Ni-Vanuatu", "Vanuatu", "vanuatuan"),
     _known("Nicaraguan", "Nicaragua"),
-    _known("Nigerien", "Niger"),
     _known("Nigerian", "Nigeria"),
-
-    # ── M ────────────────────────────────────────────────────────────────────
-    _known("Macedonian", "North Macedonia", "north macedonian"),
-
-    # ── N ────────────────────────────────────────────────────────────────────
+    _known("Nigerien", "Niger"),
+    _known("North Korean", "North Korea"),
     _known("Norwegian", "Norway"),
 
     # ── O ────────────────────────────────────────────────────────────────────
@@ -268,11 +237,6 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Papua New Guinean", "Papua New Guinea"),
     _known("Paraguayan", "Paraguay"),
     _known("Peruvian", "Peru"),
-
-    # ── F ────────────────────────────────────────────────────────────────────
-    _known("Filipino", "Philippines", "philippine"),
-
-    # ── P ────────────────────────────────────────────────────────────────────
     _known("Polish", "Poland", "pole"),
     _known("Portuguese", "Portugal"),
 
@@ -288,6 +252,7 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Saint Kittsian", "Saint Kitts and Nevis"),
     _known("Saint Lucian", "Saint Lucia"),
     _known("Saint Vincentian", "Saint Vincent and the Grenadines"),
+    _known("Salvadoran", "El Salvador"),
     _known("Samoan", "Samoa"),
     _known("San Marinese", "San Marino"),
     _known("Sao Tomean", "Sao Tome and Principe"),
@@ -302,11 +267,13 @@ NATIONALITIES: tuple[Nationality, ...] = (
     _known("Solomon Islander", "Solomon Islands"),
     _known("Somali", "Somalia"),
     _known("South African", "South Africa"),
+    _known("South Korean", "South Korea", "korean"),
     _known("South Sudanese", "South Sudan"),
     _known("Spanish", "Spain", "spaniard"),
     _known("Sri Lankan", "Sri Lanka"),
     _known("Sudanese", "Sudan"),
     _known("Surinamese", "Suriname"),
+    _known("Swazi", "Eswatini", "swaziland"),
     _known("Swedish", "Sweden", "swede"),
     _known("Swiss", "Switzerland"),
     _known("Syrian", "Syria"),
@@ -328,25 +295,8 @@ NATIONALITIES: tuple[Nationality, ...] = (
     # ── U ────────────────────────────────────────────────────────────────────
     _known("Ugandan", "Uganda"),
     _known("Ukrainian", "Ukraine"),
-
-    # ── E ────────────────────────────────────────────────────────────────────
-    _known("Emirati", "United Arab Emirates", "uae"),
-
-    # ── B ────────────────────────────────────────────────────────────────────
-    _known(
-        "British", "United Kingdom", "english", "scottish", "welsh", "northern irish",
-        "england", "scotland", "wales", "northern ireland",
-    ),
-
-    # ── A ────────────────────────────────────────────────────────────────────
-    _known("American", "United States of America", "usa", "united states"),
-
-    # ── U ────────────────────────────────────────────────────────────────────
     _known("Uruguayan", "Uruguay"),
     _known("Uzbek", "Uzbekistan"),
-
-    # ── N ────────────────────────────────────────────────────────────────────
-    _known("Ni-Vanuatu", "Vanuatu", "vanuatuan"),
 
     # ── V ────────────────────────────────────────────────────────────────────
     _known("Venezuelan", "Venezuela"),
