@@ -2236,9 +2236,10 @@ class ChangeQueue:
     def _fault_kind(error: BaseException) -> str:
         """The kind of fault *error* is, as a stop line names it: in plain words
         (`describe_fault`: that the bot could not read or write its database, that Discord refused
-        or failed a request, or an internal fault), never the exception's type or message; or the
-        reason for a bot change its check refused; for a failure a job gave Discord, the plain
-        words for the failure that caused it where it names one, else its reason.
+        or failed a request, that Discord could not be reached or did not answer, or an internal
+        fault), never the exception's type or message; or the reason for a bot change its check
+        refused; for a failure a job gave Discord, the plain words for the failure that caused it
+        where it names one, else its reason.
 
         A job may add what its failure leaves (`StepFailedOnDiscord.notice`), which the stop
         notice and a failed Retry's line then carry after the kind: the amendment's check-in call

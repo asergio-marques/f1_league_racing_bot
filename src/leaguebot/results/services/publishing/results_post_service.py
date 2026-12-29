@@ -15,7 +15,7 @@ from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.notice_handler import delete_notice, delete_notices
 from leaguebot.framework.services.posting.owned_channel_handler import (
@@ -146,13 +146,15 @@ class PostedTable(NamedTuple):
 class UploadFault(str):
     """What kept a picture from posting where the fault was at Discord's end of the upload, its
     refusal or a fault on the connection, not in the drawing: the line the job writes then says
-    to post the picture again, not to fix a template (:attr:`PostedTable.at_discord`)."""
+    to post the picture again, not to fix a template (:attr:`PostedTable.at_discord`). A refusal
+    gives Discord's reason [RES-OUT-052]; any other fault is named by its kind, never by the
+    program's message [IMG-PST-018]."""
 
     @classmethod
     def of(cls, error: BaseException) -> "UploadFault":
         if isinstance(error, discord.HTTPException):
             return cls(f"Discord refused the picture ({fault_of(error)})")
-        return cls(f"the picture's upload failed ({fault_of(error)})")
+        return cls(f"the picture's upload failed ({describe_fault(error)})")
 
 
 def picture_fallback_line(

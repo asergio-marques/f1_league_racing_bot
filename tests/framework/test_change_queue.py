@@ -3564,10 +3564,7 @@ async def test_a_discard_hook_that_raises_is_logged_and_the_discard_goes_ahead_w
                      id="an unexpected fault"),
         pytest.param(aiohttp.ServerDisconnectedError("Server disconnected"),
                      "Discord could not be reached or did not answer", "ServerDisconnectedError",
-                     id="a dropped connection",
-                     marks=pytest.mark.xfail(
-                         strict=True,
-                         reason="#1178: a dropped connection still reads as an internal fault")),
+                     id="a dropped connection"),
     ],
 )
 async def test_a_stop_notice_names_its_fault_in_plain_words_never_the_exception(

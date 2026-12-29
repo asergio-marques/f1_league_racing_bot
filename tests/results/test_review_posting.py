@@ -2688,8 +2688,6 @@ async def test_a_picture_discord_refuses_is_posted_as_text_and_the_log_says_why(
 
 
 @pytest.mark.parametrize("picture", ["results", "standings"])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: the posted as text line of a dropped connection shows a raw error")
 async def test_a_picture_whose_upload_is_cut_off_is_posted_as_text_in_the_same_try(
     tmp_path, picture,
 ):

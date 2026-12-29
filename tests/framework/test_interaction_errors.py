@@ -441,9 +441,6 @@ async def test_report_failure_states_the_outcome_in_place_of_partly_done():
 
 #: The kind of fault a dropped connection or a timeout is.
 UNREACHED = "Discord could not be reached or did not answer"
-NOT_YET_NAMED = pytest.mark.xfail(
-    strict=True, reason="#1178: a dropped connection still reads as an internal fault"
-)
 
 
 @pytest.mark.parametrize(
@@ -455,17 +452,17 @@ NOT_YET_NAMED = pytest.mark.xfail(
             "Discord refused or failed a request from the bot",
         ),
         pytest.param(
-            aiohttp.ServerDisconnectedError(), UNREACHED, marks=NOT_YET_NAMED, id="disconnected"
+            aiohttp.ServerDisconnectedError(), UNREACHED, id="disconnected"
         ),
         pytest.param(
             aiohttp.ClientConnectionError("Cannot connect to host"), UNREACHED,
-            marks=NOT_YET_NAMED, id="not connected",
+            id="not connected",
         ),
         pytest.param(
             ConnectionResetError(104, "Connection reset by peer"), UNREACHED,
-            marks=NOT_YET_NAMED, id="connection reset",
+            id="connection reset",
         ),
-        pytest.param(TimeoutError(), UNREACHED, marks=NOT_YET_NAMED, id="timed out"),
+        pytest.param(TimeoutError(), UNREACHED, id="timed out"),
         pytest.param(
             FileNotFoundError(2, "No such file or directory", "calendar.png"),
             "the bot hit an internal fault", id="a file of the host's",
