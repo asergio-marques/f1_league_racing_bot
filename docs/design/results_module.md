@@ -1228,8 +1228,8 @@ points amendment's save having written nothing (`points_amendment_change`'s docs
 `AmendmentWouldOrphanVerdictError`, which rolls stage one back to its savepoint and ends the
 amendment as a refused paste does (`amend_stage_one_change`'s docstring). A removal or a negative
 sanction that would leave more time taken back than penalties, and an amendment's stage holding one,
-are refused by their change's check, so nothing is saved and no lane stops [RES-REV-047,
-RES-AMD-087].
+are refused by their change's check, so nothing is saved and no lane stops [RES-REV-045,
+RES-REV-047, RES-AMD-087].
 
 **The stated exceptions** of results' are `architecture.md`'s, each with its docstring:
 `amend_end_changes._names_step` (an amendment's lapse and cancel go ahead with no names),
