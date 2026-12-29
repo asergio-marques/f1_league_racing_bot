@@ -416,7 +416,6 @@ async def test_a_manager_s_re_arming_replies_and_logs_what_it_armed(tmp_path, ca
     assert "round_id" not in line
 
 
-@pytest.mark.xfail(strict=True, reason="#572: the reply never lists what the catch-up drew")
 async def test_a_manager_s_re_arming_s_reply_names_the_pictures_it_drew_with_notices(
     tmp_path, monkeypatch,
 ):

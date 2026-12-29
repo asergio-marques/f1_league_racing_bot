@@ -834,7 +834,7 @@ def _round_change(
             "The next-day clean-ups of {} are" if result["scope"] == "clean_ups"
             else "The timed work of {} is"
         )
-        return f"✅ {what.format(called)} armed again." + not_done(ctx)
+        return with_image_notices(ctx, f"✅ {what.format(called)} armed again." + not_done(ctx))
 
     def armed_again(ctx: OutcomeContext) -> tuple[str, ...]:
         """The one line a re-arming writes to the log channel once it has run, with what a league
