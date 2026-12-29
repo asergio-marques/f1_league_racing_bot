@@ -723,10 +723,11 @@
 - [RES-VER-010] A verdict Discord refuses shall stop the queue and be tried again, as text where it was a picture.
   - [RES-VER-011] So shall the heading, the verdicts waiting behind it, and the heading an approval announcing no verdict raises over its attendance sanctions, those waiting likewise.
 - [RES-VER-012] One a league admin discards shall be named in the log channel, under an entry recorded `Incomplete`, with the driver it was owed to. The league manager who approved shall be told the same in their reply, and the other verdicts go ahead.
-  - [RES-VER-013] A heading discarded shall be named as not posted, what it would have headed then standing beneath none.
-  - [RES-VER-014] The report shall direct the league manager to post the decision by hand once the cause is put right.
+  - [RES-VER-013] A heading discarded of which nothing stands shall be named as not posted, what it would have headed then standing beneath none.
+  - [RES-VER-014] The report shall direct the league manager to post the decision by hand once the cause is put right and any message of it still standing has been deleted.
 - [RES-VER-015] A division with no verdicts channel shall be reported, not passed over: the queue stops at the heading and, once that is discarded, again at each verdict or attendance sanction.
-- [RES-VER-016] An automatic attendance sanction is a verdict for this purpose. Applying the sanctions again never announces one already applied, so one not announced shall be reported as applied but not announced.
+- [RES-VER-016] An automatic attendance sanction is a verdict for this purpose. Applying the sanctions again never announces one already applied, so one not announced, of whose card nothing stands, shall be reported as applied but not announced.
+- [RES-VER-030] A verdict, a sanction card or a heading discarded that reached the channel and still stands shall be named as still standing, with a link to each of its messages, for the league manager to delete by hand.
 - [RES-VER-017] The decision itself stands regardless: only its announcement is outstanding.
 
 ### A verdict replaced
