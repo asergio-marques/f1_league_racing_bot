@@ -75,8 +75,8 @@ IN_HOST_LOG = "the bot host's log"
 
 
 #: What an upload that fails at Discord's end raises: a refusal, or a fault on the connection (a
-#: timeout among them), which the post handles as a refusal. A job catches them around the send
-#: alone, so that a picture file it cannot open is not blamed on Discord.
+#: timeout among them), which the post handles as a refusal. A picture file that cannot be opened
+#: is kept out of the handlers that catch them, so that it is not blamed on Discord.
 UPLOAD_FAULTS = (discord.HTTPException, aiohttp.ClientError, OSError)
 
 

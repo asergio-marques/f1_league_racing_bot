@@ -754,8 +754,9 @@ worker's own line falls back to the host's log.
 words [ARC-ERR-007]: that the bot could not read or write its database, that Discord refused or
 failed a request, that Discord could not be reached or did not answer (an `aiohttp.ClientError`, a
 `ConnectionError` or a `TimeoutError`, and no other `OSError`, which can be the host's own), or that
-the bot hit an internal fault. `UPLOAD_FAULTS` beside it names what sending a file can raise; a job
-catches them around the send alone, so that a picture file it cannot open is not blamed on Discord.
+the bot hit an internal fault. `UPLOAD_FAULTS` beside it names what sending a file can raise; a
+picture file that cannot be opened is kept out of the handlers that catch them, so that it is not
+blamed on Discord.
 `failure_line`, `event_failure_line`, `job_failure_line` and `start_up_failure_line` each print it
 in place of the exception, so that a command's, a button's, a form's, a setting's, a change's, an
 event's, a timed job's and a start-up step's lines read alike and no Python class reaches the log
