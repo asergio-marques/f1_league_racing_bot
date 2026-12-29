@@ -25,7 +25,7 @@ for is the lineup a command draws, which runs in no job, and whose notices it do
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -61,6 +61,7 @@ from leaguebot.image.models.image_catalogues import (
     reserve_capacity_problem,
     row_capacity_problem,
 )
+from leaguebot.image.models.driver_flag import DriverFlag
 from leaguebot.image.models.image_module import (
     PROBLEM_UNRESOLVED_VALUE,
     DrawingRefused,
@@ -94,6 +95,7 @@ from leaguebot.image.services.aspects import (
     image_verdict_post,
     image_weather_post,
 )
+from leaguebot.image.services.aspects.driver_flags import read_driver_flags
 from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
     nationality_accepted,
@@ -1047,6 +1049,12 @@ class ImageDrawing:
         configuration, the switch's default (`nationality_accepted`).
         """
         return nationality_accepted(await read_config_on(db))
+
+    async def driver_flags(self, user_ids: Iterable[int]) -> dict[int, DriverFlag]:
+        """The flag each driver of *user_ids*, by the account they hold now, is drawn with, for the
+        modules that compose a picture and hand it over: every one is answered, so that none of them
+        reads a nationality or the nationality switch (`read_driver_flags`)."""
+        return await read_driver_flags(self._db_path, user_ids)
 
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
