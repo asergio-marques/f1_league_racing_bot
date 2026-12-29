@@ -137,7 +137,7 @@ class ConfigCommands(AttendanceSubgroup):
 
     @config.command(
         name="rsvp-last-notice",
-        description="Set hours before the race for the last RSVP reminder (0 = disabled).",
+        description="Set hours before the race for the last notice (0 = disabled).",
     )
     @app_commands.describe(hours="Hours before the race for the last notice (0 to disable)")
     @league_manager_only
@@ -255,7 +255,7 @@ class ConfigCommands(AttendanceSubgroup):
             "",
             "**Timing**",
             f"  RSVP notice: **{cfg.rsvp_notice_days}** day(s) before race",
-            f"  Last reminder: **{cfg.rsvp_last_notice_hours}** hr(s) before race"
+            f"  Last notice: **{cfg.rsvp_last_notice_hours}** hr(s) before race"
             + (" *(disabled)*" if cfg.rsvp_last_notice_hours == 0 else ""),
             f"  RSVP deadline: **{cfg.rsvp_deadline_hours}** hr(s) before race",
             "",

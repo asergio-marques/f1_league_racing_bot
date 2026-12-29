@@ -121,7 +121,8 @@ async def test_the_no_show_penalty_command_is_named_for_the_column_it_writes():
 
 async def test_the_configuration_is_shown_with_every_setting_a_command_can_write():
     """`show` is how a league checks what it has set, so a setting missing from it is a
-    setting nobody can confirm. Each of the eight is named."""
+    setting nobody can confirm. Each of the eight is named, the last notice as the season review
+    names it [ATT-CON-003]."""
     cog = _make_cog(
         cfg=_config(
             rsvp_notice_days=6,
@@ -141,6 +142,7 @@ async def test_the_configuration_is_shown_with_every_setting_a_command_can_write
     shown = interaction.response.send_message.await_args.args[0]
     for value in ("6", "12", "3", "2", "4", "10", "20"):
         assert value in shown
+    assert "Last notice: **12** hr(s) before race" in shown
     assert "Attendance Configuration" in shown
 
 
