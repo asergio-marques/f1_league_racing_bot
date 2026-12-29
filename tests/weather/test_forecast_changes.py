@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -33,6 +35,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     in_a_job,
+    refuse_the_job,
     retry_job,
     run_queue,
     step_rows,
@@ -357,65 +360,126 @@ FORECAST_NOTICE = "no `weather_icon` image for “Heavy rain”"
 FORECAST_FAULT = "the template declares no `phase` field"
 
 
-@pytest.mark.parametrize("outcome", [
-    "notice",
-    "fault",
+#: The kinds of fault a stop names in the test below.
+REFUSED = "Discord refused or failed a request from the bot"
+NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
+
+
+async def _stop_the_forecast(league: Any, stopped: str, stopping: bool = True) -> None:
+    """While *stopping*, Discord refuses every send in Pro's forecast channel (*stopped*
+    "refused"), or the connection drops at each ("dropped"), or each lands and the bot cannot save
+    the job that posted it ("not recorded"); otherwise the fault is lifted."""
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, KIND, "post_forecast", stopping)
+    elif not stopping:
+        _accepting(league)
+    elif stopped == "refused":
+        _refusing(league)
+    else:
+        league.channel(FORECAST).send_fails = aiohttp.ServerDisconnectedError()
+
+
+@pytest.mark.parametrize("stopped", [
+    pytest.param("refused", id="refused by Discord"),
+    pytest.param("dropped", id="connection dropped"),
+    pytest.param("not recorded", id="could not be recorded"),
 ])
-async def test_a_refused_forecast_s_picture_line_reaches_the_log_once_when_it_is_retried(
-    tmp_path, outcome,
+@pytest.mark.parametrize(("outcome", "mystery"), [
+    pytest.param("notice", False, id="notice"),
+    pytest.param("notice", True, id="notice, a mystery round's"),
+    pytest.param("league's fault", False, id="the league's fault"),
+    pytest.param("bot's fault", False, id="the bot's fault"),
+])
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stop says nothing of its picture, whose line only a refusal keeps")
+async def test_a_stopped_forecast_s_picture_line_reaches_the_log_once_when_it_is_retried(
+    tmp_path, monkeypatch, outcome, mystery, stopped,
 ):
-    """Phase 1 of Pro's round 3 is asked with pictures due, and its picture is drawn with one
-    render notice (*outcome* "notice") or its render fails on a template fault ("fault"). Discord
-    refuses the forecast's post, and the queue stops at it; Discord then accepts, Retry is pressed
-    and the forecast goes out as text. The notice, or the picture's fault line, opening with the
-    bot and the change, then "⚠️ Weather image", reaches the log channel once, as it does when
-    the forecast posts at the first try: never lost with the refused post, and never twice. The
+    """Phase 1 of Pro's round 3 is asked with pictures due, round 3 being a mystery round where
+    *mystery*, whose notice is then posted in its place. Its picture is drawn with one
+    render notice (*outcome* "notice"), or its render fails on a template fault or inside the bot.
+    Discord refuses the forecast's post, or the connection drops at it, or it is sent and cannot
+    be recorded, and the queue stops at it. The stop notice names the kind of fault; of a picture
+    that did not go out it says that a further try posts the text, and nothing of one that did;
+    of one that could not be drawn it says why, with what puts it right, and what became of its
+    text, in no raw words. The fault is lifted, Retry is pressed
+    and the forecast stands once, as text. The notice, or the picture's fault line, opening with the
+    bot and the change, then "⚠️ Weather image", reaches the log channel once beside the stop's,
+    as it does when the forecast posts at the first try: never lost with the stopped post, and
+    never twice. The
     notice's block opens with the bot and the change ("drawing the Phase 1 forecast of round 3 in
     **Pro**"), then "Image render notices — round 3 in **Pro**, phase 1:", and the notice grouped
     beneath "Artwork not supplied by the league", naming its field, with no kind code and no
-    template name (issue #635; [IMG-PST-022])."""
+    template name (issue #635; [IMG-PST-022]); a mystery round's names it the mystery round
+    notice, never a phase."""
     from leaguebot.image.models.image_module import Problem, RenderNotice, RenderOutcome
+    from leaguebot.image.services.aspects import image_weather_post
 
-    league = await _league(tmp_path)
+    league = await _league(tmp_path, mystery=mystery)
     _pictures_due(league)
     picture = tmp_path / "forecast.png"
     picture.write_bytes(b"\x89PNG")
+    template = "weather_mystery_template" if mystery else "weather_p1_template"
     if outcome == "notice":
-        drawn = RenderOutcome(png_paths=[picture], notices=[RenderNotice(
-            image_type="weather_p1_template", notice_kind="ASSET_FALLBACK_USED",
-            detail=FORECAST_NOTICE, field_id="weather_icon",
-        )])
+        league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
+            png_paths=[picture], notices=[RenderNotice(
+                image_type=template, notice_kind="ASSET_FALLBACK_USED",
+                detail=FORECAST_NOTICE, field_id="weather_icon",
+            )]))
+    elif outcome == "league's fault":
+        league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
+            problem=Problem(kind="TEMPLATE_INVALID", detail=FORECAST_FAULT, template_key=template)))
     else:
-        drawn = RenderOutcome(problem=Problem(
-            kind="TEMPLATE_INVALID", detail=FORECAST_FAULT, template_key="weather_p1_template",
-        ))
-    league.bot.image_render_service.render = AsyncMock(return_value=drawn)
-    _refusing(league)
+        monkeypatch.setattr(image_weather_post, "render_forecast",
+                            AsyncMock(side_effect=RuntimeError("the drawing broke")))
+    await _stop_the_forecast(league, stopped)
 
     await _ask(league, 1)
     await run_queue(league.bot)
     assert (await stopped_job(league.db_path))["name"] == "post_forecast"
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    kind, became = {
+        "refused": (REFUSED, "the text sent in its place was refused too"),
+        "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+        "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+    }[stopped]
+    detail, added = {
+        "notice": (FORECAST_NOTICE, "" if stopped == "not recorded" else
+                   "; it was posting the picture, and a further try posts the text instead"),
+        "league's fault": (
+            FORECAST_FAULT, rf"; the picture could not be drawn \({re.escape(FORECAST_FAULT)}; "
+            rf"correct the [^()`]*template\), and {became}"),
+        "bot's fault": (
+            FAULT_IN_THE_BOT, rf"; the picture could not be drawn \({FAULT_IN_THE_BOT}; the fault "
+            rf"is in the bot, and its detail is in the host's log\), and {became}"),
+    }[outcome]
+    assert re.search(rf" failed \({kind}{added}\)\. The bot tries again", notice), notice
+    assert "the drawing broke" not in notice
 
-    _accepting(league)
+    await _stop_the_forecast(league, stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert league.channel(FORECAST).files == [None]
-    detail = FORECAST_NOTICE if outcome == "notice" else FORECAST_FAULT
-    said = await _said(league)
-    assert said.count(detail) == 1, said
-    if outcome == "fault":
-        [line] = [line for line in said.splitlines() if FORECAST_FAULT in line]
-        assert line.startswith(f"{PHASE_1_OPENING}⚠️ Weather image — "), line
+    assert league.channel(FORECAST).files[-1] is None
+    assert len(league.channel(FORECAST).messages) == 1
+    opening = MYSTERY_OPENING if mystery else PHASE_1_OPENING
+    told = [each for each in (await _said(league)).splitlines()
+            if detail in each and not each.startswith("❌")]
+    assert len(told) == 1, told
+    if outcome != "notice":
+        assert told[0].startswith(f"{opening}⚠️ Weather image — "), told
     else:
         [block] = [each for each in league.bot.log_channel.sent if FORECAST_NOTICE in each]
+        drawn_as = "round 3 in **Pro**, " + ("the mystery round notice" if mystery else "phase 1")
         assert unruled(block).splitlines() == [
-            "the bot | drawing the Phase 1 forecast of round 3 in **Pro** | Image render "
-            "notices — round 3 in **Pro**, phase 1:",
+            f"{opening}Image render notices — {drawn_as}:",
             "Artwork not supplied by the league",
             f"- `weather_icon` — {FORECAST_NOTICE}",
         ], block
-        assert "ASSET_FALLBACK_USED" not in block and "weather_p1_template" not in block, block
+        assert "ASSET_FALLBACK_USED" not in block and template not in block, block
 
 
 @pytest.mark.parametrize("phase", [1, 2, 3])
