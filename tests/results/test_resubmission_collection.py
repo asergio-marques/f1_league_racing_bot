@@ -71,6 +71,9 @@ from tests.support.teams import seed_team_instances
 
 AMENDED_ROUND = 20
 AMEND_CHANNEL = 8200
+_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
+    strict=True, reason="#1149: the log line of a results paste is not headed in words",
+)
 QUALI_PASTE = "1, <@102>, ECH, Soft, 1:19.000, N/A\n2, <@101>, ECH, Soft, 1:19.500, +0.500"
 
 
@@ -374,9 +377,10 @@ async def test_a_resubmitted_paste_is_refused_while_another_round_is_amended(
     assert await _drafts(league) == [(QUALIFYING_TYPE.value, "ACTIVE")]
 
 
+@_HEADED_BY_A_CODE_NAME
 async def test_a_resubmitted_paste_held_by_an_amendment_is_logged(tmp_path, monkeypatch):
     """Round 2 of Pro is being amended when Alex types Qualifying for round 3's resubmission:
-    the paste is refused, and one `RESULT_SUBMISSION_REJECTED` line is logged naming season 1,
+    the paste is refused, and one `Results submitted | Refused` line is logged naming season 1,
     Pro, round 3 and the qualifying, the amendment as the reason, and the paste as typed
     [RES-LOG-002, RES-LOG-003]."""
     league = await _reviewing(tmp_path, monkeypatch)
@@ -387,9 +391,9 @@ async def test_a_resubmitted_paste_held_by_an_amendment_is_logged(tmp_path, monk
 
     logged = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
     [line] = [line.replace("`<@", "<@").replace(">`", ">") for line in logged
-              if "RESULT_SUBMISSION_REJECTED" in line]
-    assert "season: 1, division: 'Pro'" in line, line
-    assert f"round: 3, session: {QUALIFYING_TYPE.value}" in line, line
+              if "Results submitted | Refused" in line]
+    assert "season: 1, division: Pro\n" in line, line
+    assert f"round: 3, session: {QUALIFYING}\n" in line, line
     assert "reason:" in line and "is being amended" in line, line
     assert QUALI_PASTE in line, line
 

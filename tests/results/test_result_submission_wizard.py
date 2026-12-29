@@ -58,6 +58,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from leaguebot.core.models.round import RoundFormat
+from leaguebot.framework.utils.member_names import member_named
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.result_submission_service import get_sessions_for_format
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
@@ -84,6 +85,7 @@ from tests.support.season_league import (
     PRO,
     PRO_ROLE,
     SEASON_ID,
+    SEASON_NUMBER,
     SUBMISSION_CHANNEL,
     SeasonLeague,
     ongoing_league,
@@ -91,6 +93,9 @@ from tests.support.season_league import (
     round_id,
 )
 
+_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
+    strict=True, reason="#1149: the log line of a results paste is not headed in words",
+)
 REVIEW_OPEN = "results.review.open"
 
 
@@ -606,16 +611,25 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
         assert "stopped" not in lines[0]
 
 
+@_HEADED_BY_A_CODE_NAME
 async def test_the_accepted_input_is_logged_verbatim(tmp_path, monkeypatch):
     """The log is the only record of what was actually typed: each accepted paste is logged as
-    accepted, the race's text with it."""
+    accepted, headed `Results submitted | Success`, naming the admin, season 3, Pro and round 3,
+    and the session as the round names it, "Qualifying" then "Race", with what was typed
+    [RES-LOG-001, RES-LOG-011]."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, QUALI_PASTE, RACE_PASTE)
 
     logged = await _logs(league)
-    assert logged.count("RESULT_SUBMISSION_ACCEPTED") == 2
-    assert "1:30:00.000" in logged
+    assert logged.count("Results submitted | Success") == 2
+    for session, paste in ((QUALIFYING, QUALI_PASTE), (RACE, RACE_PASTE)):
+        assert (
+            f"{member_named('Admin', ADMIN_ID)} | Results submitted | Success\n"
+            f"  season: {SEASON_NUMBER}, division: Pro\n"
+            f"  round: 3, session: {session}\n"
+            f"  input:\n```\n{paste}\n```"
+        ) in logged.replace("`<@", "<@").replace(">`", ">"), logged
 
 
 # ---------------------------------------------------------------------------
@@ -638,15 +652,16 @@ async def test_a_rejected_paste_is_answered_and_the_session_asked_again(tmp_path
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
+@_HEADED_BY_A_CODE_NAME
 async def test_a_rejected_paste_is_logged_with_its_input(tmp_path, monkeypatch):
-    """The admin types "garbage". Its turn refuses it and logs it as rejected, with what was
-    typed [RES-LOG-002]."""
+    """The admin types "garbage". Its turn refuses it and logs it, headed
+    `Results submitted | Refused`, with what was typed [RES-LOG-002]."""
     league = await _paste_league(tmp_path, monkeypatch)
 
     await _paste(league, "garbage")
 
     logged = await _logs(league)
-    assert "RESULT_SUBMISSION_REJECTED" in logged
+    assert "Results submitted | Refused" in logged
     assert "garbage" in logged
 
 
@@ -1064,6 +1079,7 @@ async def test_no_configuration_saves_without_one_and_warns(tmp_path, monkeypatc
 # turn runs and the session asked again, the channel staying open.
 
 
+@_HEADED_BY_A_CODE_NAME
 async def test_a_paste_is_refused_while_another_round_is_amended(tmp_path, monkeypatch):
     """Round 1 of Pro stands open for amendment. The admin pastes the qualifying: its turn
     saves nothing and says round 1 is being amended, to paste the qualifying again then. Once
@@ -1084,7 +1100,7 @@ async def test_a_paste_is_refused_while_another_round_is_amended(tmp_path, monke
 
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
     assert len(await _review_asks(league)) == 1
-    assert (await _logs(league)).count("RESULT_SUBMISSION_ACCEPTED") == 2
+    assert (await _logs(league)).count("Results submitted | Success") == 2
 
 
 async def test_cancelling_a_session_is_refused_while_another_round_is_amended(
