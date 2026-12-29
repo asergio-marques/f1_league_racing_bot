@@ -78,6 +78,7 @@ KIND = "results.submission.turn"
 REVIEW_OPEN = "results.review.open"
 ROUND_3 = round_id(PRO, 3)
 RESULTS = DIVISIONS[PRO][3].results
+STANDINGS = DIVISIONS[PRO][3].standings
 LANE = f"channel:{SUBMISSION_CHANNEL}"
 
 
@@ -892,7 +893,7 @@ async def test_a_last_session_pasted_alone_keeps_its_tables_notices_to_the_log_c
     pastes the race, its last session. It is saved at once and the provisional results and
     standings are posted. A paste has no reply to add to: the log channel holds the notice of the
     race's picture and of the two standings pictures, and nothing in the submission channel, nor
-    in Pro's results channel, lists one ([IMG-PST-021]; the owner, 2026-12-29)."""
+    in Pro's results and standings channels, lists one ([IMG-PST-021]; the owner, 2026-12-29)."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
 
@@ -907,7 +908,7 @@ async def test_a_last_session_pasted_alone_keeps_its_tables_notices_to_the_log_c
     assert [label.partition(" — ")[2] for label in notices] == [
         "Race", "drivers standings", "constructors standings"], notices
     assert f"✅ **{RACE}** results saved." in _said(league)
-    public = [*league.texts(SUBMISSION_CHANNEL), *league.texts(RESULTS)]
+    public = [*league.texts(SUBMISSION_CHANNEL), *league.texts(RESULTS), *league.texts(STANDINGS)]
     kept_out = ["Image notices", *(line for told in notices.values() for line in told)]
     assert [text for text in public if any(each in text for each in kept_out)] == []
 
