@@ -115,6 +115,15 @@ async def record_waiting_message(
     )
 
 
+async def forget_waiting_message(db: aiosqlite.Connection, round_id: int) -> None:
+    """Forget the message saying that a round waits, taken down as its review opened."""
+    await db.execute(
+        "UPDATE round_submission_channels SET waiting_message_id = NULL, waiting_for = NULL "
+        "WHERE round_id = ?",
+        (round_id,),
+    )
+
+
 # ── The review ──────────────────────────────────────────────────────────────────────────────────
 
 

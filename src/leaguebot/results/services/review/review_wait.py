@@ -16,6 +16,10 @@ Whether the round still waits is judged in the check and again as the post runs,
 `still_due`, which the queue asks before a post's record: a message posted as the wait ends is
 still recorded, for the review's opening to take down.
 
+**The review's opening takes the message down** (`take_down_waiting_step`), in a job after its
+prompt that reads the row as it runs, so that a message recorded after the opening's save is
+found too.
+
 `wait_follow_ons_on` is what an ending of a round asks on its save's connection: the review of the
 round now free, and the message of each round whose message no longer names what it waits for.
 """
@@ -56,11 +60,12 @@ from leaguebot.results.services.submission.submission_steps import (
 from leaguebot.results.stores import submission_store
 
 __all__ = [
-    "KIND", "review_wait_change", "review_waits_on", "rounds_waited_for_on", "wait_follow_ons_on",
-    "wait_request",
+    "KIND", "TAKE_DOWN_WAITING", "review_wait_change", "review_waits_on", "rounds_waited_for_on",
+    "take_down_waiting_step", "wait_follow_ons_on", "wait_request",
 ]
 
 KIND = "results.review.wait"
+TAKE_DOWN_WAITING = "take_down_waiting"
 _POST_WAITING = "post_waiting"
 
 
@@ -268,6 +273,39 @@ def _post_waiting_step() -> Step:
         return f"saying in <#{ctx.payload['channel_id']}> that the round waits"
 
     return Step(_POST_WAITING, StepKind.ACT, run, describe=describe, record=_record_waiting)
+
+
+async def _forget_waiting(
+    db: aiosqlite.Connection, ctx: StepContext, _result: StepResult
+) -> None:
+    await submission_store.forget_waiting_message(db, int(ctx.step_payload["round_id"]))
+
+
+def take_down_waiting_step() -> Step:
+    """The job that deletes the message saying that a round waits, and forgets it. The payload is
+    ``round_id`` and ``channel_id``; the message is the one the round's row names as the job
+    runs, and one already gone, or none, completes it."""
+    delete = review_posting.delete_message_step()
+
+    async def run(ctx: StepContext) -> StepResult:
+        async with get_connection(ctx.db_path) as db:
+            row = await _submission_row(db, int(ctx.step_payload["round_id"]))
+        if row is None or row["waiting_message_id"] is None:
+            return StepResult()
+        return await delete.run(replace(ctx, step_payload={
+            "channel_id": int(row["channel_id"]), "message_id": int(row["waiting_message_id"]),
+            "what": "message saying the round waits", "kind": "owned",
+        }))
+
+    async def describe(ctx: StepContext) -> str:
+        return (
+            "taking down the message saying that the round waits in "
+            f"<#{ctx.step_payload['channel_id']}>"
+        )
+
+    return Step(
+        TAKE_DOWN_WAITING, StepKind.DELETE, run, describe=describe, record=_forget_waiting,
+    )
 
 
 def review_wait_change() -> ChangeType:
