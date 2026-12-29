@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -47,6 +48,7 @@ from tests.support.change_queue import (
     league_bot,
     league_queue,
     member_interaction,
+    refuse_the_job,
     restart_queue,
     retry_job,
     run_queue,
@@ -1015,17 +1017,30 @@ CARD_NOTICE = "no `flag` image for “Racer”"
 SHEET_NOTICE = "no `team_badge` image for “Alpha”"
 
 
-async def test_a_refused_sanction_card_s_picture_notice_reaches_the_log_once_when_it_is_retried(
-    tmp_path, drawn, monkeypatch,
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", "(Discord refused or failed a request from the bot; it was posting "
+                 "the picture, and a further try posts the text instead)", id="refused by Discord"),
+    pytest.param("dropped", "(Discord could not be reached or did not answer; it was posting "
+                 "the picture, and a further try posts the text instead)", id="connection dropped"),
+    pytest.param("not recorded", "(the bot could not read or write its database)",
+                 id="could not be recorded"),
+])
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+async def test_a_stopped_sanction_card_s_picture_notice_reaches_the_log_once_when_it_is_retried(
+    tmp_path, drawn, monkeypatch, stopped, failed,
 ):
     """Round 1 is final; its driver, a member of the server known as "Racer" (Discord user
     5101), is owed an auto-reserve, and the verdict graphic is on. The card's picture is drawn
     with one notice, a flag falling back, and the verdicts channel refuses every post carrying a
-    picture. The image module is on with the attendance graphic switched on, and the division's
+    picture, or the connection drops at each, or the card is sent and cannot be recorded. The image module is on with the attendance graphic switched on, and the division's
     attendance sheet is drawn with a notice of its own, a team badge falling back. Manager 77
-    runs `/attendance sync` from round 1 and the queue is run: it stops at the card. A Retry
-    posts the card in words: the queue runs to the end, the card names the driver, and the log
-    channel carries each notice once, never lost with the refused try, each in a message opening
+    runs `/attendance sync` from round 1 and the queue is run: it stops at the card, its notice
+    naming the kind of fault and saying that a further try posts the text only where the picture
+    did not go out. A Retry
+    posts the card in words: the queue runs to the end, one card stands and names the driver, and
+    the log channel carries each notice once, never lost with the stopped try, each in a message opening
     with Manager 77 and the command, the card's heading naming Division 1 and round 1. The sync's
     reply lists the sanction applied, then ends in one "Image notices" section listing both the
     card and the sheet, each with a link to the log message holding its notice and its notice
@@ -1074,17 +1089,29 @@ async def test_a_refused_sanction_card_s_picture_notice_reaches_the_log_once_whe
 
     async def _refuse_a_picture(content: str = "", **kwargs: Any) -> Any:
         if kwargs.get("file") is not None:
-            raise http_error(discord.Forbidden, status=403, text="Missing Access")
+            raise (aiohttp.ServerDisconnectedError() if stopped == "dropped"
+                   else http_error(discord.Forbidden, status=403, text="Missing Access"))
         return await post(content, **kwargs)
 
-    verdicts.send.side_effect = _refuse_a_picture
+    unrecorded = stopped == "not recorded"
+    if unrecorded:
+        await refuse_the_job(league.db_path, SYNC_KIND, "announce_sanction", True)
+    else:
+        verdicts.send.side_effect = _refuse_a_picture
 
     interaction = await _sync(league)
     await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is not None
+    assert (await stopped_job(league.db_path))["name"] == "announce_sanction"
+    [notice] = [line for line in league.log_lines()
+                if line.startswith("❌ The queue is stopped at job #")]
+    assert f" failed {failed}. The bot tries again" in notice, notice
+    if unrecorded:
+        await refuse_the_job(league.db_path, SYNC_KIND, "announce_sanction", False)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    [_heading, card] = [message.content for message in verdicts.posted]
+    assert "<@5101>" in card
     assert any("<@5101>" in each and "Moved to Reserve" in each for each in league.verdicts())
     log = "\n".join(league.log_lines())
     assert log.count(CARD_NOTICE) == 1, log
