@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 
+import aiohttp
 import discord
 import pytest
 
@@ -70,13 +71,15 @@ OTHER_WHY = "the template has no title; correct the title of the template"
 FLAGLESS = f"{OPENING}The drivers' standings were drawn without their flags"
 AS_TEXT = f"{OPENING}The teams' standings were posted as text: {WHY}"
 
-#: The two kinds of fault the tests stop a job with, as a stop names them.
+#: The kinds of fault the tests stop a job with, as a stop names them.
 REFUSED = "Discord refused or failed a request from the bot"
 NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
 
 NOT_DRAWN = f"the picture could not be drawn ({WHY})"
 TEXT_REFUSED = "and the text sent in its place was refused too"
 TEXT_NOT_RECORDED = "and the text sent in its place could not be recorded"
+TEXT_UNCONFIRMED = "and Discord did not confirm the text sent in its place"
 NOT_TAKEN = "Discord did not take the picture"
 TEXT_NEXT = "it was posting the picture, and a further try posts the text instead"
 DRAWN_AGAIN = "it was posting the picture, and a further try draws it again"
@@ -329,6 +332,10 @@ _STOPS: dict[str, list[tuple[str | None, str, str, str]]] = {
         (WHY, "sent", NOT_RECORDED, f"; {NOT_DRAWN}, {TEXT_NOT_RECORDED}"),
         (WHY, "refused", REFUSED, f"; {NOT_DRAWN}, {TEXT_REFUSED}"),
     ],
+    "text not confirmed": [
+        (WHY, "unconfirmed", UNREACHED, f"; {NOT_DRAWN}, {TEXT_UNCONFIRMED}"),
+        (None, "unconfirmed", UNREACHED, f"; {NOT_TAKEN}, {TEXT_UNCONFIRMED}"),
+    ],
     "not taken, text on the next try": [
         (None, "next", REFUSED, f"; {TEXT_NEXT}"),
         (None, "refused", REFUSED, f"; {NOT_TAKEN}, {TEXT_REFUSED}"),
@@ -364,7 +371,9 @@ async def test_a_stop_says_why_the_picture_failed_and_what_became_of_its_text(en
     tries = _STOPS[case]
 
     def _try(why: str | None, text: str, fault: str) -> tuple[Any, Any]:
-        error = _refusal() if fault == REFUSED else None
+        error = None if fault == NOT_RECORDED else _refusal()
+        if error is not None and fault == UNREACHED:
+            error.__cause__ = aiohttp.ServerDisconnectedError()
         if why == "early":
             return None, error
         if why == "posted":
@@ -418,9 +427,10 @@ async def test_a_stop_s_words_on_its_picture_come_before_the_job_s_own_clause(en
 
 @pytest.mark.xfail(strict=True, reason="#1178: a stop does not say why the pictures failed")
 async def test_a_stop_names_each_of_two_pictures_that_could_not_be_drawn(env):
-    """One job can draw neither the drivers' standings nor the teams', each for its own reason,
-    and Discord refuses their text."""
-    said = DrawnKept(missed=(not_posted(DRIVERS, why=OTHER_WHY, text="refused"),
+    """One job can draw neither the drivers' standings nor the teams', each for its own reason.
+    Discord does not confirm the drivers' text, and refuses the teams'. The stop notice names each
+    picture by its championship, with why it could not be drawn and what became of its own text."""
+    said = DrawnKept(missed=(not_posted(DRIVERS, why=OTHER_WHY, text="unconfirmed"),
                              not_posted(TEAMS, why=WHY, text="refused")))
     _queue(env, _type(env, _posting((said, _refusal()))))
 
@@ -430,8 +440,8 @@ async def test_a_stop_names_each_of_two_pictures_that_could_not_be_drawn(env):
     job = await stopped_job(env.db_path)
     assert job is not None
     notice = await _stop_told(env, job["id"])
-    assert (notice.index(DRIVERS) < notice.index(OTHER_WHY)
-            < notice.index(TEAMS) < notice.index(WHY))
+    assert (notice.index(DRIVERS) < notice.index(OTHER_WHY) < notice.index(TEXT_UNCONFIRMED)
+            < notice.index(TEAMS) < notice.index(WHY) < notice.index(TEXT_REFUSED))
 
 
 @pytest.mark.parametrize("posted_at, added", [

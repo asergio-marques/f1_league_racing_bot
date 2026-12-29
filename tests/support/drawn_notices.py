@@ -45,10 +45,11 @@ def not_posted(label: str, *, why: str | None = None, text: str, line: int | Non
 
     *why* is why it could not be drawn, in finished words, or None where it was drawn and Discord
     did not take it. *text* is what became of the text standing in for it: "sent", "refused",
-    "next" (a further try posts it), "redrawn" (none is to be tried, and a further try draws the
-    picture again) or "none" (no text ever stands for it). A text "sent" by a job whose save then
-    fails is the queue's to tell as one that could not be recorded. *line* is the index, among
-    the lines kept with it, of the one saying that it was posted as text."""
+    "unconfirmed" (the connection dropped, or Discord did not answer, as it was sent), "next" (a
+    further try posts it), "redrawn" (none is to be tried, and a further try draws the picture
+    again) or "none" (no text ever stands for it). A text "sent" by a job whose save then fails
+    is the queue's to tell as one that could not be recorded. *line* is the index, among the
+    lines kept with it, of the one saying that it was posted as text."""
     from leaguebot.framework.models.change import PictureMissed, TextOutcome
 
     return PictureMissed(label=label, why=why, text=TextOutcome(text), line=line)
