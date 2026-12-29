@@ -487,6 +487,9 @@ _BOT_WORDS = "the bot hit an internal fault"
     pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "not recorded",
                  marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="template fault, the text not recorded"),
+    pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "dropped",
+                 marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
+                 id="template fault, the connection dropped on the text"),
     pytest.param("DRAWING_FAULT", _BOT_WORDS, "refused",
                  marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="the bot's fault, the text refused"),
@@ -497,7 +500,7 @@ async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
     """The image module is on with the attendance graphic switched on and its template valid,
     and the image module's render of Pro's sheet fails on a template fault, for want of
     Inkscape, or inside the bot. Where *stopped*, the text is then refused, or sent and not
-    recorded: the queue stops, and its notice says why there is no picture, with what puts it
+    recorded, or the connection drops as it is sent: the queue stops, and its notice says why there is no picture, with what puts it
     right, and what became of the text; the fault is lifted and Retry is pressed. Alex runs `/attendance sync` for Pro from round 1: the sheet stands once, as text
     with no picture, and the queue runs to the end; the log channel gives the fault on one line
     opening with Alex and the command he ran, then "⚠️ Attendance sheet image", the name
@@ -527,13 +530,16 @@ async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
     await _sync_pro(league)
     await run_queue(league.bot)
     if stopped:
-        fault, became = ((REFUSED, "was refused too") if stopped == "refused"
-                         else (NOT_RECORDED, "could not be recorded"))
+        fault, became = {
+            "refused": (REFUSED, "the text sent in its place was refused too"),
+            "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+            "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+        }[stopped]
         remedy = (r"correct the [^()`]*template" if kind == "TEMPLATE_INVALID"
                   else "the fault is in the bot, and its detail is in the host's log")
         assert re.search(
             rf" failed \({fault}; the picture could not be drawn \({re.escape(detail)}; {remedy}\), "
-            rf"and the text sent in its place {became}\)\. The bot tries again",
+            rf"and {became}\)\. The bot tries again",
             _stop_notice(league),
         ), _stop_notice(league)
         await _stop_the_sheet(league, stopped, False)

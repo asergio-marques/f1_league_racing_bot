@@ -285,6 +285,9 @@ LEFT = "no call stands, and no attendance rows are open for this round until thi
     pytest.param("fault", "refused",
                  rf"{REFUSED}; {OF_THE_TEMPLATE}, and the text sent in its place was refused too; "
                  rf"{LEFT}.*", id="the league's fault, refused by Discord"),
+    pytest.param("fault", "dropped",
+                 rf"{UNREACHED}; {OF_THE_TEMPLATE}, and Discord did not confirm the text sent in "
+                 rf"its place; {LEFT}.*", id="the league's fault, connection dropped"),
     pytest.param("fault", "not recorded",
                  rf"{NOT_RECORDED}; {OF_THE_TEMPLATE}, and the text sent in its place could not be "
                  "recorded", id="the league's fault, could not be recorded"),

@@ -1492,21 +1492,23 @@ async def test_a_discarded_review_picture_s_notices_are_told(posting, stopped):
     assert told_section("Pro calendar", f"https://discord.test/{held}") in told, told
 
 
-@pytest.mark.parametrize(("fault", "why"), [
-    pytest.param("league", "the template has no rows; correct the lineup template",
+@pytest.mark.parametrize(("fault", "stopped", "why"), [
+    pytest.param("league", "refused", "the template has no rows; correct the lineup template",
                  id="the league's fault"),
-    pytest.param("bot", "the bot hit an internal fault; the fault is in the bot, and its detail "
+    pytest.param("league", "dropped", "the template has no rows; correct the lineup template",
+                 id="the league's fault, the connection dropped on the text"),
+    pytest.param("bot", "refused", "the bot hit an internal fault; the fault is in the bot, and its detail "
                  "is in the host's log", id="the bot's fault"),
 ])
 @pytest.mark.xfail(
     strict=True, reason="#1178: a stop does not say why the review's picture could not be drawn")
 async def test_a_review_picture_neither_drawn_nor_posted_as_text_stops_saying_why(
-        posting, fault, why):
+        posting, fault, stopped, why):
     """Alex's review cannot draw Pro's lineup, for a fault in its template or in the bot, and
-    channel 700 refuses the text sent in its place: the queue stops. The stop notice says why
-    there is no picture, with what puts it right by where the fault lies, and that the text was
-    refused too; it shows no raw error and does not name the command. Once the channel accepts and
-    Retry is pressed, the text is posted and the log channel says once that the picture was not
+    channel 700 refuses the text sent in its place, or the connection drops as it is sent: the
+    queue stops. The stop notice says why there is no picture, with what puts it right by where
+    the fault lies, and that the text was refused too, or that Discord did not confirm it; it
+    shows no raw error and does not name the command. Once the channel accepts and Retry is pressed, the text is posted and the log channel says once that the picture was not
     drawn."""
     from leaguebot.core.services.seasons.season_review_changes import PictureNotDrawn
 
@@ -1525,7 +1527,8 @@ async def test_a_review_picture_neither_drawn_nor_posted_as_text_stops_saying_wh
 
     async def _refuse_the_text(content: str = "", **kwargs: Any) -> Any:
         if content == PICTURES[1]["text"]:
-            raise http_error(discord.Forbidden, status=403, text="Missing Permissions")
+            raise (aiohttp.ServerDisconnectedError() if stopped == "dropped"
+                   else http_error(discord.Forbidden, status=403, text="Missing Permissions"))
         return await send(content, **kwargs)
 
     posting.channel.send.side_effect = _refuse_the_text
@@ -1534,8 +1537,12 @@ async def test_a_review_picture_neither_drawn_nor_posted_as_text_stops_saying_wh
 
     assert (await stopped_job(posting.db_path))["name"] == "draw_and_post"
     notice = _stop_notice(posting)
-    assert (f" failed ({_REFUSED}; the picture could not be drawn ({why}), and the text sent in "
-            "its place was refused too). The bot tries again") in notice
+    kind, became = {
+        "refused": (_REFUSED, "the text sent in its place was refused too"),
+        "dropped": (_UNREACHED, "Discord did not confirm the text sent in its place"),
+    }[stopped]
+    assert (f" failed ({kind}; the picture could not be drawn ({why}), and {became}). "
+            "The bot tries again") in notice
     assert "KeyError" not in notice
 
     posting.channel.send.side_effect = send
