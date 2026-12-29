@@ -2138,20 +2138,27 @@ async def test_a_round_whose_open_submission_has_accepted_nothing_is_cancelled_a
     assert CANCELLED in reply(interaction)
 
 
-@pytest.mark.parametrize("session_status", ["ACTIVE", "CANCELLED"])
+@pytest.mark.parametrize("accepted", [
+    pytest.param({"FEATURE_RACE": "ACTIVE"}, id="ACTIVE"),
+    pytest.param({"FEATURE_RACE": "CANCELLED"}, id="CANCELLED"),
+    pytest.param({"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
+                 id="every session in, waiting for round 2"),
+])
 @pytest.mark.parametrize("when", ["at ask", pytest.param("at run")])
 async def test_a_round_whose_submission_has_accepted_a_session_is_refused(
-    tmp_path, when, session_status,
+    tmp_path, when, accepted,
 ):
     """Round 3's open submission has accepted a session: its results (ACTIVE), or the session
-    entered as not held (CANCELLED). Asked then, or accepted while the cancellation waits behind
-    a stopped one: the cancellation is refused in the new words, naming the channel, with one ⛔
-    line, and nothing is written: the round still awaits its results, its submission stays open
-    and its timed work stands."""
+    entered as not held (CANCELLED); or it has accepted both its sessions and the round waits for
+    round 2, still in its penalty review [RES-SUB-047]. Asked then, or accepted while the
+    cancellation waits behind a stopped one: the cancellation is refused in the new words, naming
+    the channel, with one ⛔ line, and nothing is written: the round still awaits its results, its
+    submission stays open and its timed work stands."""
     league = await ongoing_league(tmp_path, attendance=True)
     if when == "at ask":
         await _empty_submission(league)
-        await accept_session(league, R3, status=session_status)
+        for session, status in accepted.items():
+            await accept_session(league, R3, session=session, status=status)
         interaction = await _asked(league)
         assert reply(interaction) == ACCEPTED
         assert await cancellation_changes(league) == []
@@ -2159,7 +2166,8 @@ async def test_a_round_whose_submission_has_accepted_a_session_is_refused(
         await _stopped_blocker(league)
         interaction = await _asked(league)
         await _empty_submission(league)
-        await accept_session(league, R3, status=session_status)
+        for session, status in accepted.items():
+            await accept_session(league, R3, session=session, status=status)
         await _clear_blocker(league)
         assert ACCEPTED in reply(interaction)
         assert CANCELLED not in reply(interaction)
