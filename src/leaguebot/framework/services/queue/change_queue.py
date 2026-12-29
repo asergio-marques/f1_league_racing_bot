@@ -230,7 +230,11 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.utils.in_a_job import running_job
-from leaguebot.framework.utils.interaction_errors import describe_fault, failure_line
+from leaguebot.framework.utils.interaction_errors import (
+    UPLOAD_FAULTS,
+    describe_fault,
+    failure_line,
+)
 from leaguebot.framework.utils.log_lines import (
     cleared_line,
     conversation_ended_line,
@@ -2593,6 +2597,16 @@ class ChangeQueue:
         at its check, ends DISCARDED whole. The same save writes the log line naming the admin,
         job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. Then the
         worker is woken and the notice loses its buttons.
+
+        A press that is not refused at once is acknowledged, then waits for the stopped lane's own
+        lock (`_working`, before `_asking`, as the lock order has it), which a repair running past
+        the stop may hold for a while. The job is read again and saved under both; `_asking` is
+        let go, and the lines are delivered with the lane's lock still held, so that the lane's
+        worker cannot finish the change, and write its reply, before the lines are in the log
+        channel, while no other lane's request waits for it. Pinned by
+        `test_a_discard_does_not_hold_up_another_lane_while_it_tells_the_log` and
+        `test_a_discard_pressed_while_a_repair_runs_past_the_stop_is_answered_at_once`
+        (`tests/framework/test_change_queue_drawn.py`).
         """
         found = await self._stopped_at(notice_message_id)
         what = "Discard of a stopped job" if found is None else f"Discard of job #{found[2]['id']}"
@@ -2616,9 +2630,8 @@ class ChangeQueue:
         if refusal is not None:
             await refuse(interaction, refusal, what=what)
             return
-        ids: list[int] = []
-        # Under `_asking`, which the worker holds as it chooses a change: a Discard is saved
-        # before the worker chooses, or finds the change in hand and waits for the try to end.
+        gone = "⛔ That job no longer stops the queue, so there is nothing to discard."
+        # Under `_asking`, which the worker holds as it chooses a change and sets `_trying`.
         async with self._asking:
             if self._trying.get(change["lane"]) == change["id"]:
                 await refuse(
@@ -2628,35 +2641,31 @@ class ChangeQueue:
                     what=what,
                 )
                 return
-            # Read again under the lock: a try that ended while this press waited for it may have
-            # kept more of its partial result, and the discard is saved from what stands now.
-            found = await self._stopped_at(notice_message_id)
-            if found is None:
-                await refuse(
-                    interaction,
-                    "⛔ That job no longer stops the queue, so there is nothing to discard.",
-                    what=what,
-                )
+        await self._hold_the_press(interaction)
+        ids: list[int] = []
+        async with self._lock(change["lane"]):
+            async with self._asking:
+                # Read again under the locks: a try that ended while this press waited for them
+                # may have kept more of its partial result, and the discard is saved from what
+                # stands now.
+                found = await self._stopped_at(notice_message_id)
+                if found is not None:
+                    change, steps, job = found
+                    name = await self._name_job(
+                        change, job, self._step_context(change, steps, job))
+                    started = change["state"] == ChangeState.RUNNING.value
+                    now = self._clock()
+                    follow_ons = () if started else self._discard_follow_ons(change)
+                    saved = await self._save_discard(
+                        interaction, change, job, name, started=started, now=now, ids=ids,
+                        follow_ons=follow_ons,
+                    )
+            if found is None or not saved:
+                await refuse(interaction, gone, what=what)
                 return
-            change, steps, job = found
-            name = await self._name_job(change, job, self._step_context(change, steps, job))
-            started = change["state"] == ChangeState.RUNNING.value
-            now = self._clock()
-            follow_ons = () if started else self._discard_follow_ons(change)
-            saved = await self._save_discard(
-                interaction, change, job, name, started=started, now=now, ids=ids,
-                follow_ons=follow_ons,
-            )
-        if not saved:
-            await refuse(
-                interaction,
-                "⛔ That job no longer stops the queue, so there is nothing to discard.",
-                what=what,
-            )
-            return
-        self._retrying.pop(job["id"], None)
-        await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
-        await self._router.deliver_queued(ids, interaction=interaction)
+            self._retrying.pop(job["id"], None)
+            await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
+            await self._router.deliver_queued(ids, interaction=interaction)
         await self._strip_notice(job)
         if not started:
             await self._update_reply(
@@ -2667,6 +2676,17 @@ class ChangeQueue:
             self._release(change)
         else:
             self._signal.set()
+
+    @staticmethod
+    async def _hold_the_press(interaction: discord.Interaction) -> None:
+        """Acknowledge a press whose answer must wait, privately, so that Discord's three seconds
+        do not lapse. A failed call to Discord is logged and passed over: the press is carried
+        out whether or not Discord took this."""
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True, thinking=True)
+        except UPLOAD_FAULTS:
+            log.warning("could not acknowledge a press on a stop notice", exc_info=True)
 
     async def _undiscardable_refusal(
         self, change: aiosqlite.Row, steps: list[aiosqlite.Row], job: aiosqlite.Row
