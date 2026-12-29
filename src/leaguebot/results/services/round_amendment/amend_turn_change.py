@@ -758,11 +758,11 @@ def amend_stage_one_change(
         await db.execute("RELEASE SAVEPOINT stage_one")
         covered = _covered(row)
         line = (
-            f"{ctx.named} | AMEND_STAGE_1 | Recorded\n"
-            f"  season: {row.season_number}, division: {row.division_name!r}\n"
+            f"{ctx.named} | Amended results entered | Recorded\n"
+            f"  season: {row.season_number}, division: {row.division_name}\n"
             f"  round: {row.round_number}, sessions: "
             + ", ".join(
-                f"{label_of(each.session_type, is_sprint=row.is_sprint)}={each.config_name}"
+                f"{label_of(each.session_type, is_sprint=row.is_sprint)} ({each.config_name})"
                 for each in sessions
             )
             + "\n"

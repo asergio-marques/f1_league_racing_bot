@@ -110,10 +110,6 @@ DIVISION_ID = 11
 ROUND_ID = 21
 STEWARD = 77
 
-_NOT_IN_WORDS = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a review's approval, or an amendment's, is not in words",
-)
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -1097,7 +1093,6 @@ async def test_an_accepted_clear_asks_the_question_and_approve_makes_the_round_f
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
-@_NOT_IN_WORDS
 async def test_an_amendment_s_appeals_clear_asks_the_question_and_approve_commits_it(tmp_path):
     """**S2-4, S2-6; c1 of #783.** Round 3's amendment (Pro) is at its appeals stage in the
     amendment channel, Liam's correction staged. Alex presses No Changes / Confirm and "🗑️ Clear
@@ -1908,7 +1903,6 @@ async def test_a_committed_amendment_clears_a_driver_it_struck_out(tmp_path):
     assert await _profile_former(league.db_path, 33) == 0, "a driver struck out kept their flag"
 
 
-@_NOT_IN_WORDS
 async def test_a_committed_amendment_is_logged_as_round_amended(tmp_path):
     """The results guide tells a league to look for `Round amended`; the amendment is not logged as an
     ordinary appeals approval."""
@@ -2188,7 +2182,6 @@ async def _amendment_stage(tmp_path: Any, token: str, outcome: str) -> ReviewLea
     return league
 
 
-@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "token, outcome",
     [
@@ -2211,8 +2204,8 @@ async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path,
     pytest.param("SPRINT", "Feature Race", id="sprint"),
 ])
 @pytest.mark.parametrize("token", [
-    pytest.param("Amendment's reports approved", id="amend-reports", marks=_NOT_IN_WORDS),
-    pytest.param("Round amended", id="amend-appeals", marks=_NOT_IN_WORDS),
+    pytest.param("Amendment's reports approved", id="amend-reports"),
+    pytest.param("Round amended", id="amend-appeals"),
     pytest.param("Appeals review approved", id="appeals"),
 ])
 async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(

@@ -96,10 +96,6 @@ LANE = f"channel:{AMEND_CHANNEL}"
 STALE_CHANNEL = 706
 HEAVY = "Heavy"
 
-_NOT_IN_WORDS = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of an amendment's results entered is not in words",
-)
-
 #: Marco ahead of Liam: the amended Feature Race.
 RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 QUALI_PASTE = "1, <@101>, ECH, Soft, 1:19.000, N/A\n2, <@102>, ECH, Soft, 1:19.500, +0.500"
@@ -751,7 +747,6 @@ async def test_a_message_typed_while_stage_one_is_in_hand_is_turned_away(tmp_pat
     assert logged.count("⛔") == 1, logged
 
 
-@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     ("round_format", "sessions"),
     [

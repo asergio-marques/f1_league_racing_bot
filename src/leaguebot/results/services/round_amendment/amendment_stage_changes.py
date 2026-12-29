@@ -9,7 +9,7 @@ failure. They are now changes of their own, which the queue saves and resumes:
 - **`results.amendment.reports.approve`**: `apply`, one save (the superseded announcements noted,
   the amended sessions' verdict records cleared and the approved reports written back with the
   points recalculated, `round_amend_channels.reports_approved_at` set while the amendment is still
-  unclaimed, the deadline kept) and `close`, writing `AMEND_STAGE_2 | Recorded` and asking the
+  unclaimed, the deadline kept) and `close`, writing `Amendment's reports approved | Recorded` and asking the
   amendment's lane for **`results.amend.prompt`**, which takes the stage's prompt and approval
   message down and posts the amendment's appeals prompt in the amend channel (C44c): a prompt
   Discord refuses stops that lane alone. Nothing is published: an amendment abandoned part-way has
@@ -19,7 +19,7 @@ failure. They are now changes of their own, which the queue saves and resumes:
   attendance recalculation, the release of the snapshot and the deadline, and the amend row's
   `closed_at`), then the division's rebuild between the batch notices, the superseded
   announcements and banners taken down, the amendment channel deleted, and `close`, writing
-  `RESULT_AMENDED`.
+  `Round amended`.
 
 **Nothing is undone because a stage's job failed.** A job that fails stops the queue and is
 retried ("Retry like any job"). While a stage's job is in hand, stopped included, the amendment
@@ -105,10 +105,10 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.seasons.season_service import round_facts_on, rounds_from_on
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
+from leaguebot.results.services.review.approval_record import sanction_lines
 from leaguebot.results.services.review.penalty_service import (
     StagedPenalty,
     apply_penalties_on,
@@ -123,7 +123,6 @@ from leaguebot.results.services.review.review_state import (
     StagedPardon,
     _entries_named,
     _named_drivers_on,
-    _pen_label,
     latest_round_reached,
     session_label,
 )
@@ -308,15 +307,14 @@ async def _round_names(
     )
 
 
-async def _applied_text(
-    db: aiosqlite.Connection, division_id: int, staged: list[StagedPenalty], *, is_sprint: bool
-) -> str:
-    current_of = await current_account_map_for_division(db, division_id)
-    return ", ".join(
-        f"{_pen_label(sp)} for <@{current_of.get(sp.driver_user_id, sp.driver_user_id)}> "
-        f"in {session_label(sp.session_type, is_sprint=is_sprint)}"
-        for sp in staged
-    )
+async def _applied_lines(
+    db: aiosqlite.Connection, division_id: int, staged: list[StagedPenalty], *, noun: str,
+    is_sprint: bool,
+) -> list[str]:
+    """A stage's approval log lines listing what it applied (`approval_record.sanction_lines`),
+    its drivers named as *db* holds them."""
+    named = await _named_drivers_on(db, division_id, [sp.driver_user_id for sp in staged])
+    return sanction_lines(staged, named, noun=noun, is_sprint=is_sprint)
 
 
 def _session_names(values: list[str], *, is_sprint: bool) -> list[str]:
@@ -405,8 +403,8 @@ def amendment_stage_changes(
             await apply_penalties_on(db, round_id, division_id, staged, ctx.actor_id or 0, now=when)
             # Raises where a session cannot be scored: the save is rolled back whole.
             await _recompute_session_points_on(db, round_id)
-        applied = (
-            await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""
+        applied = await _applied_lines(
+            db, division_id, staged, noun="penalties", is_sprint=is_sprint
         )
 
         # The half-hour covers both steps and is never extended: a reports approval landing after
@@ -429,19 +427,15 @@ def amendment_stage_changes(
             return StepResult(result=await _closed_unapplied(db, ctx))
         assert applied is not None
         result = applied.result or {}
-        text = (
-            f"  applied: {result['applied']}\n" if result.get("applied") else ""
-        )
-        line = (
-            f"{ctx.named} | AMEND_STAGE_2 | Recorded\n"
+        line = "\n".join([
+            f"{ctx.named} | Amendment's reports approved | Recorded",
             f"  round: {result['round_number']} ({result['division_name']}), "
-            f"sessions: {_sessions_text(result['sessions'])}\n"
-            f"  reports: {result['reports'] or 'none'}\n"
-            f"{text}"
-            "  Nothing is published until the appeal stage is approved."
-            + ("\n  The half-hour had passed: the amendment is undone at the next sweep."
-               if result.get("late") else "")
-        )
+            f"sessions: {_sessions_text(result['sessions'])}",
+            *result["applied"],
+            "  Nothing is published until the appeal stage is approved.",
+        ])
+        if result.get("late"):
+            line += "\n  The half-hour had passed: the amendment is undone at the next sweep."
         if result.get("late"):
             return StepResult(result={"closed": True}, lines=(line,))
         # The amendment's lane is asked, in the last save, to take the stage's two screens down
@@ -535,8 +529,8 @@ def amendment_stage_changes(
         await round_amendment_store.drop_snapshot(db, round_id)
         await submission_store.close(db, round_id)
         await round_amendment_store.close_in_channel(db, round_id, channel_id, when)
-        applied = (
-            await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""
+        applied = await _applied_lines(
+            db, division_id, staged, noun="corrections", is_sprint=is_sprint
         )
 
         then = await _plan_rebuild(db, config, round_id, division_id, division_name, channel_id)
@@ -558,13 +552,12 @@ def amendment_stage_changes(
         result = applied.result or {}
         left = _left(ctx)
         hint = [line for line in left if line.startswith("Repair the cause")]
-        summary = (
-            f"{ctx.named} | RESULT_AMENDED | {'Incomplete' if left else 'Success'}\n"
-            f"  season: {result.get('season_number')}, division: {result['division_name']!r}\n"
-            f"  round: {result['round_number']}, sessions: {_sessions_text(result['sessions'])}"
-        )
-        if result.get("applied"):
-            summary += f"\n  appeals applied: {result['applied']}"
+        summary = "\n".join([
+            f"{ctx.named} | Round amended | {'Incomplete' if left else 'Success'}",
+            f"  season: {result.get('season_number')}, division: {result['division_name']}",
+            f"  round: {result['round_number']}, sessions: {_sessions_text(result['sessions'])}",
+            *result["applied"],
+        ])
         if left:
             summary += "".join(f"\n  {line}" for line in left if line not in hint)
             summary += "".join(f"\n  {line}" for line in hint)
@@ -894,8 +887,14 @@ def _prompt_change(
         will read it: the reply that approved them has long been sent."""
         if not _not_posted(ctx):
             return ()
+        # Headed by the stage behind the prompt: nothing has been approved where the report
+        # stage's own prompt is the one discarded.
+        stage = (
+            "Amended results entered" if ctx.payload.get("stage") == "reports"
+            else "Amendment's reports approved"
+        )
         return (
-            f"{ctx.named} | AMEND_STAGE_2 | Incomplete\n"
+            f"{ctx.named} | {stage} | Incomplete\n"
             f"  round: {ctx.payload.get('round_number') or ctx.payload['round_id']} "
             f"({ctx.payload.get('division_name', '?')})\n"
             f"  {_cannot_go_on(ctx.payload)}",

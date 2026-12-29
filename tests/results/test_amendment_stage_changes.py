@@ -118,9 +118,6 @@ from tests.support.review_league import (
 #: Only the half-hour lapse's log line says this: the amendment's stages were not approved in time.
 LAPSED = "were not approved in time"
 
-_NOT_IN_WORDS = pytest.mark.xfail(
-    strict=True, reason="#1149: the log lines of an amendment are not in words",
-)
 _NAMES_NO_RESULT = pytest.mark.xfail(
     strict=True, reason="#1149: an amendment's last log line does not name the results it changed",
 )
@@ -328,7 +325,6 @@ async def test_the_report_stage_is_approved_once_across_a_restart(tmp_path):
     assert "already approved" in acknowledgement(again)
 
 
-@_NOT_IN_WORDS
 async def test_the_report_stage_writes_the_reports_the_manager_approved(tmp_path):
     league = await _amend_league(tmp_path)
     await _approve_reports(league)
@@ -385,7 +381,6 @@ async def test_a_discarded_report_stage_apply_leaves_its_prompt_to_approve_again
     assert AMEND_PROMPT not in league.channel(AMEND_CHANNEL).messages
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_amendment_appeals_prompt_says_so_in_the_reply(tmp_path):
     """The amendment's appeals prompt is the amendment's lane's, yet Alex's reply to the approval,
     still open to update, hears of its discard; the log channel carries the warning too."""
@@ -410,7 +405,6 @@ async def test_a_discarded_amendment_appeals_prompt_says_so_in_the_reply(tmp_pat
     assert _amend_appeals_prompts(league) == []
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_stage_prompt_is_headed_by_the_stage_it_followed(tmp_path):
     """Round 3's amendment has its corrected results entered, and Discord refuses its report
     stage's prompt, which a league admin discards. The log line that says so is headed "Amended
@@ -808,7 +802,6 @@ async def test_recovery_leaves_alone_an_amendment_whose_stage_is_in_hand(tmp_pat
 # ---------------------------------------------------------------------------
 
 
-@_NOT_IN_WORDS
 async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_restart(tmp_path):
     """Round 3's amendment is at its appeals stage, a points-configuration picker of the round
     still recorded in the amendment channel. The stage is approved and the bot stops just after
@@ -838,7 +831,6 @@ async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_rest
     assert "Round amended | Success" in league.log()
 
 
-@_NOT_IN_WORDS
 async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded(tmp_path):
     league = await _amend_league(tmp_path, reports_approved=True)
     # The heading goes first and is a job of its own (owner, Gate 2): only Liam's verdict, the
@@ -907,7 +899,6 @@ async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_dis
     assert f"/{VERDICTS_CHANNEL}/{young}" not in line
 
 
-@_NOT_IN_WORDS
 async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     league = await _amend_league(tmp_path, reports_approved=True)
     results = league.channel(RESULTS_CHANNEL)
@@ -927,7 +918,6 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     assert "Round amended | Success" in league.log()
 
 
-@_NOT_IN_WORDS
 async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog):
     """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
     in the amendment channel. Discord refuses the results channel's repost, which a league admin
@@ -1805,10 +1795,10 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
 @pytest.mark.parametrize("stage, seconds, round_format, session, liam_now", [
     pytest.param("reports", -5, "NORMAL", "Race", f"<@{LIAM}>", id="report-stage"),
     pytest.param("appeals", -10, "SPRINT", "Feature Race", f"<@{LIAM}>",
-                 id="appeals-stage-of-a-sprint-round", marks=_NOT_IN_WORDS),
+                 id="appeals-stage-of-a-sprint-round"),
     pytest.param("reports", -5, "NORMAL", "Race", TEST_LIAM, id="test-driver"),
     pytest.param("appeals", -10, "NORMAL", "Race", f"<@{LIAM_NOW}>",
-                 id="driver-changed-account", marks=_NOT_IN_WORDS),
+                 id="driver-changed-account"),
 ])
 async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_penalties(
     tmp_path, stage, seconds, round_format, session, liam_now,
