@@ -16,6 +16,7 @@ import json
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -26,6 +27,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     queued_log_lines,
+    refuse_the_job,
     register,
     retry_job,
     run_queue,
@@ -546,20 +548,85 @@ async def test_a_drawn_lineup_s_notices_reach_the_log_once_in_its_posting_job(
     assert sum(notices[2] in each for each in logged) == 1, logged
 
 
-@pytest.mark.parametrize("start", [
-    pytest.param(_lineup_asked, id="a lineup asked"),
-    pytest.param(_placements_approved, id="the placements approved"),
+#: The kinds of fault a stop names in the tests below, and what it says became of the text sent in
+#: a picture's place, by what stops the queue.
+REFUSED = "Discord refused or failed a request from the bot"
+NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
+TEXT_BECAME = {
+    "refused": (REFUSED, "the text sent in its place was refused too"),
+    "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+    "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+}
+
+
+def _stop_notice(league: Any) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
+
+
+async def _stop_the_lineup(league: Any, stopped: str, stopping: bool = True, *,
+                           kind: str = KIND, job: str = "post_lineup") -> None:
+    """While *stopping*, Discord refuses every send in Pro's lineup channel (*stopped* "refused"),
+    or the connection drops at each ("dropped"), or a picture is refused and the connection drops
+    at the text ("text dropped"), or each lands and the bot cannot save the job *job* of a change of
+    *kind* ("not recorded"); otherwise the fault is lifted."""
+    from tests.support.season_league import refuses_pictures
+
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, kind, job, stopping)
+        return
+    channel = league.channel(LINEUP[PRO])
+    channel.fail_when = channel.send_fails = None
+    if not stopping:
+        return
+    if stopped == "refused":
+        channel.fail_when = lambda _content, _kwargs: True
+    elif stopped == "dropped":
+        channel.send_fails = aiohttp.ServerDisconnectedError()
+    else:
+        def _picture_refused_text_dropped(content: Any, kwargs: dict[str, Any]) -> bool:
+            if refuses_pictures(content, kwargs):
+                return True
+            raise aiohttp.ServerDisconnectedError()
+
+        channel.fail_when = _picture_refused_text_dropped
+
+
+@pytest.mark.parametrize(("start", "kind", "job"), [
+    pytest.param(_lineup_asked, KIND, "post_lineup", id="a lineup asked"),
+    pytest.param(_placements_approved, "season.approve", "refresh_lineup",
+                 id="the placements approved"),
 ])
-async def test_a_refused_lineup_s_notices_reach_the_log_once_when_it_is_retried(
-    tmp_path, monkeypatch, start,
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", f"({REFUSED}; Discord did not take the picture, and the text sent in "
+                 "its place was refused too)", id="refused by Discord"),
+    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
+                 "the text instead)", id="connection dropped"),
+    pytest.param("text dropped", f"({UNREACHED}; Discord did not take the picture, and Discord "
+                 "did not confirm the text sent in its place)",
+                 id="the picture refused, connection dropped on its text"),
+    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
+])
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+async def test_a_stopped_lineup_s_notices_reach_the_log_once_when_it_is_retried(
+    tmp_path, monkeypatch, start, kind, job, stopped, failed,
 ):
     """Pro's lineup posted by a change (asked of the queue, as a driver command asks it, or by the
     placements approved on `/season placements-review`), and the drawing the builder handed draws
     it as a PNG with two notices, Zara's flag and portrait each falling back. Pro's lineup channel
-    refuses every send, the picture and then the text, so the queue stops at the posting job. The
-    channel is let accept, and a Retry posts the lineup: the queue runs to the end, and the log
-    channel holds the two notices once, in one line naming the lineup and Pro and carrying them
-    grouped as the drawing handed them back, never lost with the refused try. Where the change has
+    refuses the picture and then the text, or the connection drops as the picture is sent, or as
+    the text is sent after the picture was refused, or the picture is sent and the bot cannot
+    record it, so the queue stops at the posting job. The stop notice names the kind of fault and
+    what became of the picture and its text, and nothing of a picture that went out. The fault is
+    lifted, and a Retry posts the lineup as text: the queue runs to the end, one new lineup
+    stands, and the log channel holds the two notices once, in one line naming the lineup and Pro
+    and carrying them grouped as the drawing handed them back, never lost with the stopped try.
+    A picture Discord refused is told as posted as text, once. Where the change has
     a reply, it still lists both notices, grouped, under the lineup,
     linked to that line's message (#550)."""
     from tests.support.change_queue import queued_log_lines
@@ -572,22 +639,25 @@ async def test_a_refused_lineup_s_notices_reach_the_log_once_when_it_is_retried(
         tmp_path, monkeypatch,
         LineupDrawingStub(picture=png, by_division={PRO: {"notices": notices}}),
     )
-    channel = league.channel(LINEUP[PRO])
-    channel.fail_when = lambda _content, _kwargs: True
+    standing = set(league.channel(LINEUP[PRO]).messages)
+    await _stop_the_lineup(league, stopped, kind=kind, job=job)
 
     await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is not None
-    channel.fail_when = None
+    assert (await stopped_job(league.db_path))["name"] == job
+    assert f" failed {failed}. The bot tries again" in _stop_notice(league)
+    await _stop_the_lineup(league, stopped, False, kind=kind, job=job)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    assert len(set(league.channel(LINEUP[PRO]).messages) - standing) == 1
     logged = [*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)]
     named = [line for line in logged if notices[0] in line]
     assert len(named) == 1, logged
     [line] = named
     assert f"| {logged_block('lineup — Pro', notices)}" in line, line
     refused = [line for line in logged if "Discord refused the picture" in line]
-    assert len(refused) == 1 and "Lineup posted as text" in refused[0], logged
+    assert len(refused) == (stopped in ("refused", "text dropped")), logged
+    assert all("Lineup posted as text" in each for each in refused), logged
     if asked is not None:
         from tests.support.season_league import reply
 
@@ -595,6 +665,50 @@ async def test_a_refused_lineup_s_notices_reach_the_log_once_when_it_is_retried(
         assert told_section(
             "lineup — Pro", f"https://discord.test/{held}", notices
         ) in reply(asked), reply(asked)
+
+
+@pytest.mark.parametrize(("answers", "stopped", "why"), [
+    pytest.param(dict(problem=PROBLEM), "refused", f"{PROBLEM}; correct the lineup template",
+                 id="the league's fault, the text refused"),
+    pytest.param(dict(problem=PROBLEM), "dropped", f"{PROBLEM}; correct the lineup template",
+                 id="the league's fault, the connection dropped on the text"),
+    pytest.param(dict(problem=PROBLEM), "not recorded", f"{PROBLEM}; correct the lineup template",
+                 id="the league's fault, the text not recorded"),
+    pytest.param(dict(fault=RuntimeError("KeyError: 7")), "refused",
+                 "the bot hit an internal fault; the fault is in the bot, and its detail is in "
+                 "the host's log", id="the bot's fault, the text refused"),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a stop does not say why the lineup could not be drawn")
+async def test_a_lineup_neither_drawn_nor_posted_as_text_stops_saying_why(
+    tmp_path, monkeypatch, answers, stopped, why,
+):
+    """Pro's lineup asked of the queue, as a driver command asks it. It cannot be drawn, for a
+    fault in its template or in the bot, and its text is refused, or the connection drops as it is
+    sent, or it is sent and not recorded: the queue stops. The stop notice says why there is no
+    picture, with what puts it right by where the fault lies, and what became of the text; it
+    shows no raw error. Once the fault is lifted and Retry pressed, the lineup is posted as text
+    and the line saying so is in the log channel once."""
+    from tests.support.lineup_drawing import LineupDrawingStub
+
+    league, _ = await _lineup_asked(tmp_path, monkeypatch, LineupDrawingStub(**answers))
+    await _stop_the_lineup(league, stopped)
+
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "post_lineup"
+    notice = _stop_notice(league)
+    fault, became = TEXT_BECAME[stopped]
+    assert (f" failed ({fault}; the picture could not be drawn ({why}), and {became}). "
+            "The bot tries again") in notice
+    assert "KeyError" not in notice
+
+    await _stop_the_lineup(league, stopped, False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    told = [line for line in league.bot.log_channel.sent if "Lineup posted as text" in line]
+    assert len(told) == 1, told
 
 
 @pytest.mark.parametrize(("start", "member", "change", "divisions"), [
