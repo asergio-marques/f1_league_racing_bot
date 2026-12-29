@@ -1142,10 +1142,13 @@ async def test_a_deleted_role_is_replaced_while_the_season_is_raced(tmp_path, st
     amend` of Pro with a new role alone, 870, "Pro drivers". They are acknowledged, and the queue
     runs the change. Pro has the role 870 and is otherwise as it was; one audit entry,
     `DIVISION_AMENDED`, by Admin, on Pro, stamped with the queue's clock, holds the division as it
-    stood and as it stands; Liam and Marco are each given 870, and nobody else is given a role, nor
-    has one taken; the log channel holds one line, naming the role, the one it replaced and the two
-    drivers given it; and the reply says so and lists the season's divisions."""
-    from tests.support.change_queue import run_queue, stopped_job
+    stood and as it stands; Liam and Marco are each given 870, each by a job of their own, and
+    nobody else has a job, is given a role or has one taken; the log channel holds one line, naming
+    the role, the one it replaced and the two drivers given it; and the reply says so and lists the
+    season's divisions."""
+    import json
+
+    from tests.support.change_queue import run_queue, step_rows, stopped_job
     from tests.support.season_league import LIAM, MARCO, PRO, TEST_DRIVER
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
 
@@ -1166,6 +1169,10 @@ async def test_a_deleted_role_is_replaced_while_the_season_is_raced(tmp_path, st
     assert entry["old_value"] == {"name": "Pro", "tier": 1, "mention_role_id": 801}
     assert entry["new_value"] == {"name": "Pro", "tier": 1, "mention_role_id": WANTED}
     assert entry["timestamp"] == league.clock.now.isoformat()
+    assert sorted(
+        json.loads(row["payload"])["user_id"]
+        for row in await step_rows(league.db_path) if row["name"] == "move_roles"
+    ) == [LIAM, MARCO]
     assert league.granted == {LIAM: [WANTED], MARCO: [WANTED]}
     assert league.revoked == {}
     assert await log_lines(league) == [_replaced_line(2)]
