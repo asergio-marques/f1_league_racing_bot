@@ -165,8 +165,8 @@ that drew puts on its result (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES
 `DRAWN_LINKED`, `DRAWN_PICTURES`, `DRAWN_MISSED`, `DRAWN_TOLD`, gathered in `DRAWN_KEYS`). The
 engineering decisions that govern the queue are in its module docstring, and those that govern a
 step's kinds, its record and a fault's ending in `change_types`', each pinned by a test in
-`tests/framework/test_change_queue.py`, `test_change_queue_lanes.py` or
-`test_change_queue_controls.py`. Among them:
+`tests/framework/test_change_queue.py`, `test_change_queue_lanes.py`,
+`test_change_queue_controls.py` or `test_change_queue_drawn.py`. Among them:
 
 - **One save at a time across lanes**, under an in-process lock (`ChangeQueue._writing`) held for
   the save alone, with a fixed lock order. *Rejected:* one worker for every lane, which holds a
