@@ -54,7 +54,7 @@ from leaguebot.image.models.standings_drawing import (  # noqa: F401 — the mod
 )
 from leaguebot.image.utils.svg_document import FieldIndex, stylesheet
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.image.utils.country_data import country_for_nationality
+from leaguebot.core.utils.nationality_data import country_for_nationality
 
 _ROW_PREFIX = "row"
 _ROUND_PREFIX = "round"

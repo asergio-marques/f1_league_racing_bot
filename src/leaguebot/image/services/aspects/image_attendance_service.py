@@ -28,7 +28,7 @@ from leaguebot.image.models.image_catalogues import (
 )
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.image.utils.country_data import country_for_nationality
+from leaguebot.core.utils.nationality_data import country_for_nationality
 
 # The sheet's models and their resolution are image's models, which the attendance module
 # composes its sheet through (`leaguebot.image.models.attendance_drawing`); this file projects them.

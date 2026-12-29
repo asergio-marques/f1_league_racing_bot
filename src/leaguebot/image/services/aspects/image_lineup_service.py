@@ -32,7 +32,7 @@ from leaguebot.image.models.image_catalogues import (
 )
 from leaguebot.image.models.image_module import DrawingRefused
 from leaguebot.image.utils.asset_resolver import normalise
-from leaguebot.image.utils.country_data import country_for_nationality
+from leaguebot.core.utils.nationality_data import country_for_nationality
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
 from leaguebot.utils.messages import as_written

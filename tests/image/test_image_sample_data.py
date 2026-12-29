@@ -252,7 +252,7 @@ def test_every_sample_nationality_maps_to_a_country():
     would silently draw the flag directory's fallback on every test render.
     """
     from tests.support.image_sample_data import SAMPLE_LINEUP_NATIONALITIES
-    from leaguebot.image.utils.country_data import NATIONALITY_COUNTRIES, country_for_nationality
+    from leaguebot.core.utils.nationality_data import NATIONALITY_COUNTRIES, country_for_nationality
 
     for nationality in SAMPLE_LINEUP_NATIONALITIES:
         assert nationality in NATIONALITY_COUNTRIES, (

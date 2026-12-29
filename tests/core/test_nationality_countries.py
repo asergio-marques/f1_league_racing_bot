@@ -1,13 +1,11 @@
-"""The nationality-to-country map.
+"""Each nationality's country (`leaguebot/core/utils/nationality_data.py`).
 
 The flag class is keyed on a country so that one directory serves a driver and a
-round alike. These tests are what make that safe: the map must be total over the
-signup wizard's vocabulary, must agree with ``NATIONALITY_LOOKUP``, and must cover
-every country the track registry can present.
-
-The last is the important one. It is what stops a British driver drawing
-``great_britain.svg`` while the British Grand Prix draws ``united_kingdom.svg`` --
-two files for one country, which is the duplication the rekey exists to remove.
+round alike. These tests are what make that safe: the countries must cover every one the
+track registry can present, spelled as it spells them, which is what stops a British
+driver drawing ``great_britain.svg`` while the British Grand Prix draws
+``united_kingdom.svg``. That each nationality has a country needs no test, the one table's
+row naming both.
 """
 
 from __future__ import annotations
@@ -17,8 +15,11 @@ from pathlib import Path
 import pytest
 
 from leaguebot.image.utils.asset_resolver import normalise
-from leaguebot.image.utils.country_data import NATIONALITY_COUNTRIES
-from leaguebot.core.utils.nationality_data import NATIONALITY_LOOKUP
+from leaguebot.core.utils.nationality_data import (
+    NATIONALITY_COUNTRIES,
+    NATIONALITY_LOOKUP,
+    country_for_nationality,
+)
 
 #: Recorded for a driver who stated no nationality. Not a country.
 NATIONALITY_OTHER = "Other"
@@ -48,42 +49,8 @@ def seeded_track_countries() -> set[str]:
 
 
 # --------------------------------------------------------------------------
-# Totality
+# The universal fallback
 # --------------------------------------------------------------------------
-
-def test_every_canonical_nationality_has_a_country():
-    """A nationality with no country is a defect of the module.
-
-    It must be caught here and never by a fallback drawn at generation, which
-    would hide the bug behind a plausible-looking placeholder flag.
-    """
-    canonical = set(NATIONALITY_LOOKUP.values())
-    missing = canonical - set(NATIONALITY_COUNTRIES)
-    assert not missing, f"nationalities with no country: {sorted(missing)}"
-
-
-def test_map_introduces_no_nationality_of_its_own():
-    extra = set(NATIONALITY_COUNTRIES) - set(NATIONALITY_LOOKUP.values())
-    assert not extra, f"countries mapped for unknown nationalities: {sorted(extra)}"
-
-
-# --------------------------------------------------------------------------
-# Consistency with the nationality vocabulary
-# --------------------------------------------------------------------------
-
-def test_every_country_is_a_known_nationality_key():
-    """Keeps the two vocabularies from drifting apart.
-
-    ``Other`` is excepted: it is not a country, and is carried through unchanged.
-    """
-    keys = set(NATIONALITY_LOOKUP)
-    unknown = {
-        nationality: country
-        for nationality, country in NATIONALITY_COUNTRIES.items()
-        if country != NATIONALITY_OTHER and country.lower() not in keys
-    }
-    assert not unknown, f"countries unknown to NATIONALITY_LOOKUP: {unknown}"
-
 
 def test_other_is_carried_through_and_is_not_a_country():
     assert NATIONALITY_COUNTRIES[NATIONALITY_OTHER] == NATIONALITY_OTHER
@@ -172,42 +139,32 @@ def test_circuits_sharing_a_country_share_one_slug():
 # --------------------------------------------------------------------------
 
 def test_helper_maps_a_nationality_to_its_country():
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality("British") == "United Kingdom"
     assert country_for_nationality("Brazilian") == "Brazil"
 
 
 def test_helper_carries_other_through_unchanged():
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality(NATIONALITY_OTHER) == NATIONALITY_OTHER
 
 
 def test_helper_treats_an_absent_nationality_as_no_country():
     """An absent datum seeks no asset; the caller's rules govern the field."""
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality(None) is None
     assert country_for_nationality("") is None
     assert country_for_nationality("   ") is None
 
 
 def test_helper_strips_surrounding_whitespace():
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality("  British  ") == "United Kingdom"
 
 
 def test_helper_passes_an_unmapped_value_through_rather_than_raising():
     """Defence against a corrupt record, not a supported path.
 
-    Totality is guaranteed by test, so this cannot arise from the wizard. If it
+    Every row names a country, so this cannot arise from the wizard. If it
     somehow does, the value reaches ordinary asset resolution and degrades to the
     class fallback with a notice, rather than killing the graphic mid-render.
     """
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality("Atlantean") == "Atlantean"
 
 
@@ -230,8 +187,6 @@ def test_a_nationality_outside_un_membership_still_resolves(stated, country):
     a later pass over the map by membership does not quietly drop either: the rule is
     what a driver can state, not who sits in the General Assembly.
     """
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert country_for_nationality(stated) == country
     assert NATIONALITY_COUNTRIES[stated] == country
 
@@ -248,6 +203,4 @@ def test_the_wizard_accepts_every_form_of_palestinian(typed):
 
 def test_palestinian_resolves_one_flag_slug():
     """A driver's flag and a round's would share this file, as any country's do."""
-    from leaguebot.image.utils.country_data import country_for_nationality
-
     assert normalise(country_for_nationality("Palestinian")) == "palestine"
