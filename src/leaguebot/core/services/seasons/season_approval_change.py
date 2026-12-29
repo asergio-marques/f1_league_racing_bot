@@ -11,8 +11,8 @@ press.
 first that fails being the refusal: another approval of the season in hand, queued, running or
 stopped, **naming no job** and asking no backup question (`approval_in_hand`); the season no longer
 in Placements; the season changed since the review (the review's own fingerprint, which covers
-everything the press's gates read of the season); a date gone by (the clock); a channel no longer on
-the server (Discord); the first refusal any module gives the approval, as the press asks it
+everything the press's gates read of the season); a date gone by (the clock); a division's role the
+bot cannot give its drivers, or a channel no longer on the server (Discord); the first refusal any module gives the approval, as the press asks it
 (`confirmation_refused`, handed the server); the rasteriser gone from the host, where images is
 on. The press keeps every gate in its own words and order, so a refusal there answers the member
 at once; the check is what stands between a season changed while the approval waited on the queue
@@ -390,14 +390,18 @@ def season_approval_change(
             return Verdict.refuse(dates.reply, dates.reason)
 
         guild = await league_guild(ctx.bot)
-        channels = await approval_checks.division_channel_faults(
-            ctx.db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
-        )
-        if channels:
-            bullets = "\n".join(f"- {line}" for line in channels)
+        faults = [
+            *await approval_checks.division_role_faults(ctx.db_path, season_id, guild),
+            *await approval_checks.division_channel_faults(
+                ctx.db_path, season_id, guild,
+                division_channel_faults_read=division_channel_faults_read,
+            ),
+        ]
+        if faults:
+            bullets = "\n".join(f"- {line}" for line in faults)
             return Verdict.refuse(
                 f"⛔ Season cannot be approved:\n{bullets}",
-                "the season cannot be approved:\n" + "\n".join(channels),
+                "the season cannot be approved:\n" + "\n".join(faults),
             )
 
         # What the modules refuse the approval on, as the press asks it: the first refusal ends

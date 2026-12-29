@@ -13,8 +13,8 @@ stopped, **naming no job**; the season no longer in Ongoing, placements; every d
 season done, there being nothing left to place drivers into (the wind-down that moves such a season
 on discards the placements not yet committed, so confirming them would be undone); the season
 changed since the review (the review's own fingerprint); then the faults the review withholds its
-button on: an unsettled signup, a channel a division posts to that is gone, and the host's drawing
-program missing where images is on. The press keeps the same refusals in its own words and order,
+button on: an unsettled signup, a division's role the bot cannot give its drivers, a channel a
+division posts to that is gone, and the host's drawing program missing where images is on. The press keeps the same refusals in its own words and order,
 so a refusal there answers the member at once; the check is what stands between a season changed
 while the confirmation waited on the queue and its commitment. It imports no module and no cog, and
 reaches a service only through what the builder hands it; `ctx.bot` is used for Discord alone.
@@ -261,10 +261,13 @@ def mid_season_confirm_change(
         unsettled = await approval_checks.unsettled_signups(
             ctx.db_path, driver_names_read, in_code=True, guild=guild
         )
+        roles_at_fault = await approval_checks.division_role_faults(ctx.db_path, season_id, guild)
         channels = await approval_checks.division_channel_faults(
             ctx.db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
         )
-        faults = [*(f"Unsettled signup: {line}" for line in unsettled), *channels]
+        faults = [
+            *(f"Unsettled signup: {line}" for line in unsettled), *roles_at_fault, *channels
+        ]
         if await modules.is_enabled("images"):
             fault = rasteriser_fault()
             if fault:

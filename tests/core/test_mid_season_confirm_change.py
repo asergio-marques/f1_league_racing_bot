@@ -271,17 +271,6 @@ _REFUSALS = {
 }
 
 
-def _changes(cases: Any) -> list[Any]:
-    """The names of *cases*, each a case of a parametrised test, those of a division's role marked
-    as failing until the confirmation judges it again."""
-    return [
-        pytest.param(change, marks=pytest.mark.xfail(
-            strict=True, reason="#1111: a queued confirmation does not judge the divisions' roles",
-        )) if change.startswith("a division's role") else change
-        for change in sorted(cases)
-    ]
-
-
 # ── The defects ─────────────────────────────────────────────────────────────────────
 
 
@@ -703,7 +692,7 @@ async def test_the_confirmation_s_check_takes_the_fingerprint_with_the_image_mod
         assert SEASON_ID in (*each["args"], each.get("season_id")), each
 
 
-@pytest.mark.parametrize("change", _changes(_REFUSALS))
+@pytest.mark.parametrize("change", sorted(_REFUSALS))
 async def test_a_refusal_found_when_the_confirmation_runs_updates_the_reply_and_the_queue_goes_on(
     tmp_path, monkeypatch, change,
 ):
@@ -768,7 +757,7 @@ async def test_a_season_no_longer_placing_when_the_confirmation_runs_is_refused_
     assert league.granted == {}
 
 
-@pytest.mark.parametrize("change", _changes([
+@pytest.mark.parametrize("change", sorted([
     "a round edited", "a division's role deleted", "a division's role moved above the bot's",
 ]))
 async def test_a_retried_save_judges_the_confirmation_again_and_refuses_what_changed_while_it_was_stopped(
