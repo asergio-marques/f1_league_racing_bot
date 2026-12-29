@@ -1200,8 +1200,8 @@ async def _amend_round_two(league: ReviewLeague) -> None:
 
 @pytest.mark.parametrize("returning, unposted", [
     ("cancelled", False), ("failed", False), ("recovery", False),
-    ("cancelled", True),
-    ("recovery", True),
+    pytest.param("cancelled", True),
+    pytest.param("recovery", True),
 ])
 async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is_amended(
     tmp_path, returning, unposted,
