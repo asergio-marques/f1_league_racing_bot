@@ -44,6 +44,17 @@ from leaguebot.core.cogs.division_cog import DivisionCog
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.db.database import get_connection
 from leaguebot.utils.messages import discord_ts
+from tests.support.division_roles import (
+    HELD,
+    LOST_MEANWHILE,
+    MADE_THE_LEAGUE_ADMIN_ROLE,
+    UNGRANTABLE,
+    WANTED,
+    as_logged,
+    refused_as,
+    role_server,
+    write_each,
+)
 from tests.support.setup_rounds import (
     acknowledged,
     ask_duplicate,
@@ -712,9 +723,8 @@ async def test_a_division_duplicate_asked_again_while_it_waits_is_refused_as_a_r
 
 
 def test_division_duplicate_describes_itself_as_a_placements_command():
-    """`/division duplicate` runs in Placements alone, as `/division rename` and `/division amend`
-    do, and the description Discord shows a manager beside the command says so, as theirs do,
-    rather than "(setup only)": a season being set up but not yet in Placements refuses it."""
+    """`/division duplicate` runs in Placements alone, as `/division rename` does, and the
+    description Discord shows a manager beside the command says so, as rename's does, "(setup only)": a season being set up but not yet in Placements refuses it."""
     assert DivisionCog.division_duplicate.description == (
         "Copy a division's rounds with a datetime offset while the season is in placements."
     )
@@ -724,6 +734,151 @@ def test_division_add_describes_itself_by_the_season():
     """No season has a stage called a "pending setup", so the description Discord shows a manager
     beside `/division add` names the season the division is added to."""
     assert DivisionCog.division_add.description == "Add a division to the season."
+
+
+# ---------------------------------------------------------------------------
+# The role a division is given (#1111)
+# ---------------------------------------------------------------------------
+#
+# The bot gives a division's role to every driver placed in it, so a role the bot cannot grant, or
+# one that already stands for something else, is refused as the division is created
+# [COR-DIV-026]. What the bot can grant is judged at the ask and not again; what holds the role, at
+# the ask, again as the change starts, and in its save. These run on `_duplicate_league`'s season,
+# in Placements, holding Pro (tier 1, role 10), the division asked for being Am at tier 2.
+
+_ROLE_NOT_JUDGED = "#1111: a new division's role is not judged"
+
+
+async def _ask_am(league, command: str):
+    """`/division add` of Am at tier 2, or `/division duplicate` of Pro as it, as *command* says,
+    with the role `WANTED`: the interaction."""
+    if command == "add":
+        return await _ask_add(league, "Am", 2, WANTED)
+    return await ask_duplicate(league, "Pro", "Am", 2, role_id=WANTED)
+
+
+def _refused(command: str, reply: str) -> str:
+    """The log channel's line for `/division <command>` refused with *reply*, its mentions in
+    code."""
+    return as_logged(refusal_line(f"`/division {command}`", reply))
+
+
+@pytest.mark.parametrize("command", ["add", "duplicate"])
+@pytest.mark.parametrize("when", ["ask", "start"])
+@pytest.mark.parametrize("holds, reply", HELD)
+@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
+async def test_a_new_division_is_refused_a_role_something_else_has(
+    tmp_path, command, when, holds, reply
+):
+    """[COR-DIV-026], [COR-ROL-031], [COR-ROL-032]: the bot gives a division's role to each driver
+    it places there, so the league admin role given a division would make a league admin of each of
+    them. The season is in Placements, holding Pro. The manager runs `/division add` of Am, or
+    `/division duplicate` of Pro as Am, with a role that is the league admin role, the manager role,
+    both, the base role, the driver role, a team's, the Reserve team's or that of another division,
+    Rookie: before they ask (*ask*), or once they are acknowledged and before the queue runs the
+    change (*start*). They are refused, told what has the role; no division is created, no audit
+    entry is written, the log channel takes the refusal as its one line, and the queue is not
+    stopped."""
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _duplicate_league(tmp_path)
+    if when == "ask":
+        await write_each(league.db_path, holds)
+    asked = await _ask_am(league, command)
+    assert len(await change_rows(league.db_path)) == (0 if when == "ask" else 1)
+    if when == "start":
+        await write_each(league.db_path, holds)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == reply
+    assert "Am" not in [name for name, _tier, _role_id in await _division_rows(league.db_path)]
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_refused(command, reply)]
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("command", ["add", "duplicate"])
+@pytest.mark.parametrize("server, reply", UNGRANTABLE)
+@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
+async def test_a_new_division_is_refused_a_role_the_bot_cannot_grant(
+    tmp_path, command, server, reply
+):
+    """[COR-DIV-026], [COR-ROL-009]: a role the bot cannot grant would stop the queue at every
+    driver placed in the division. The season is in Placements, holding Pro. The manager runs
+    `/division add` of Am, or `/division duplicate` of Pro as Am, with `@everyone`, a role an
+    integration manages, one above the bot's highest, any role while the bot lacks Manage Roles, or
+    one no longer on the server. They are refused at once, told why and what to do; nothing is
+    asked of the queue, Pro stands alone, no audit entry is written, and the log channel takes the
+    refusal as its one line."""
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _duplicate_league(tmp_path)
+    role_server(league.bot, **server)
+    asked = await _ask_am(league, command)
+
+    assert last_said(asked) == reply
+    assert await change_rows(league.db_path) == []
+    assert await _division_rows(league.db_path) == [("Pro", 1, 10)]
+    assert await audit_rows(league.db_path) == []
+    assert await log_lines(league) == [_refused(command, reply)]
+
+
+@pytest.mark.parametrize("command", ["add", "duplicate"])
+@pytest.mark.parametrize("server", LOST_MEANWHILE)
+async def test_a_new_division_s_role_is_not_judged_grantable_again_as_it_starts(
+    tmp_path, command, server
+):
+    """[COR-ROL-009]: whether the bot can grant a role is judged as it is given and not again. The
+    season is in Placements, holding Pro. The manager runs `/division add` of Am, or `/division
+    duplicate` of Pro as Am, with a role the bot can grant, and is acknowledged; before the queue
+    runs it, an integration takes over the role, it is moved above the bot's highest, the bot loses
+    Manage Roles, or the role is deleted from the server. The queue runs, and Am is created with
+    the role: the confirmation of placements judges it later."""
+    from tests.support.change_queue import run_queue
+
+    league = await _duplicate_league(tmp_path)
+    role_server(league.bot)
+    await _ask_am(league, command)
+    role_server(league.bot, **server)
+    await run_queue(league.bot)
+
+    assert await _division_rows(league.db_path) == [("Pro", 1, 10), ("Am", 2, WANTED)]
+
+
+@pytest.mark.parametrize("command", ["add", "duplicate"])
+@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
+async def test_a_new_division_s_save_refuses_a_role_made_the_league_admin_role_since_its_check(
+    tmp_path, command
+):
+    """`/bot admin-role` overtakes a stop on the league lane, so it may take a role after a
+    division's change has passed its check. The season is in Placements, holding Pro. The manager
+    runs `/division add` of Am, or `/division duplicate` of Pro as Am, and then `/division add` of
+    Rookie at tier 3 with another role. The first change's check passes as it starts, and its role
+    is made the league admin role before its save. It ends refused in the words the ask would give,
+    the log channel taking the refusal, with no Am, no team of it and no audit entry of it; the
+    queue is not stopped, and Rookie, asked after, is added."""
+    from tests.core.test_team_changes import _check_then
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    async def _taken(league) -> None:
+        await write_each(league.db_path, MADE_THE_LEAGUE_ADMIN_ROLE)
+
+    league = await _duplicate_league(tmp_path)
+    asked = await _ask_am(league, command)
+    await _ask_add(league, "Rookie", 3, 871)
+    taken = _check_then(league, f"core.division_{command}", _taken)
+    await run_queue(league.bot)
+
+    reply = refused_as("the league admin role")
+    assert taken == [True]
+    assert last_said(asked) == reply
+    assert await _division_rows(league.db_path) == [("Pro", 1, 10), ("Rookie", 3, 871)]
+    assert [entry["new_value"]["name"] for entry in await audit_rows(league.db_path)] == ["Rookie"]
+    assert await log_lines(league) == [_refused(command, reply), _success_line("Rookie", 3)]
+    assert await stopped_job(league.db_path) is None
 
 
 # ---------------------------------------------------------------------------
