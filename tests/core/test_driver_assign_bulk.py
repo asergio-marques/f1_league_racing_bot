@@ -969,9 +969,6 @@ async def test_a_driver_who_leaves_after_the_paste_is_judged_is_seated_and_named
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: any fault of Discord's has a driver said to be off the server"
-)
 async def test_a_line_whose_driver_discord_cannot_look_up_is_placed(tmp_path):
     """Only Discord's answer that it knows no such member says that a driver has left. The season
     is in Placements; Victor is approved and never placed, and Discord fails (a server error)

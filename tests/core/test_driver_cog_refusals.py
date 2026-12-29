@@ -415,9 +415,6 @@ async def test_a_command_that_settles_a_driver_refuses_what_names_none(
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: any fault of Discord's has a driver said to have left"
-)
 async def test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver_has_left(tmp_path):
     """Only Discord's answer that it knows no such member says that a driver has left. The season is
     ongoing; Liam sits at Echo in Pro, and his current account is 9999, 101 being a past one.
