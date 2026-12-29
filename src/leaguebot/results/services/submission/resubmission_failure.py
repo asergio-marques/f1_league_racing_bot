@@ -126,6 +126,9 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
     resubmission. *starting* is set for the start's: its resubmission is the change itself, and a
     failure of it is the press's own, naming who pressed.
 
+    The round and the resubmission are read from the change's payload and, where it names neither,
+    as a paste's turn does not, from the first of those jobs'.
+
     Where one of them was discarded and the resubmission is still in hand, it asks for the review
     back as failed, and its result says ``failed``; where the resubmission is no longer in hand,
     its result says ``ended``; else it does nothing, as where the change carried none of them.
@@ -133,11 +136,16 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
     **It cannot be discarded** [RES-REV-022]: dropped, the round would be left being resubmitted
     with no prompt until the bot restarts."""
 
+    def asked_for(ctx: StepContext) -> dict[str, Any]:
+        named = next((view.payload for view in ctx.steps if view.name in ending_jobs), {})
+        return {**named, **ctx.payload}
+
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         watched = [view for view in ctx.steps if view.name in ending_jobs]
         if not watched:
             return StepResult()
-        round_id = int(ctx.payload["round_id"])
+        payload = asked_for(ctx)
+        round_id = int(payload["round_id"])
         row = await (
             await db.execute(
                 "SELECT resubmitting, resubmission_change FROM round_submission_channels "
@@ -145,7 +153,6 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
                 (round_id,),
             )
         ).fetchone()
-        payload = ctx.payload
         if starting:
             payload = {**payload, "resubmission_change": ctx.change_id}
         if row is None or not in_hand(payload, row["resubmitting"], row["resubmission_change"]):
@@ -164,7 +171,7 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
         return "checking whether the resubmission has failed"
 
     async def would_be_left(ctx: StepContext) -> str:
-        called = await season_service.round_called(ctx.db_path, int(ctx.payload["round_id"]))
+        called = await season_service.round_called(ctx.db_path, int(asked_for(ctx)["round_id"]))
         return f"{called} could be left with no penalty review prompt until the bot restarts"
 
     return Step(CLOSE, StepKind.SAVE, close, describe=describe, undiscardable=would_be_left)

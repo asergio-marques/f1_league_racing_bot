@@ -1094,7 +1094,6 @@ async def test_a_resubmission_whose_first_session_cannot_be_asked_for_ends_as_fa
     assert "Resubmission started" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a discarded request for a later session ends nothing")
 @pytest.mark.parametrize("after", ["accepted paste", "refused paste", "configuration chosen"])
 async def test_a_discarded_request_for_a_later_session_ends_the_resubmission_as_failed(
     tmp_path, monkeypatch, after,
@@ -1237,7 +1236,6 @@ async def test_a_cancel_waiting_behind_a_stopped_swap_ends_the_resubmission_once
     assert MARK not in last.marks
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a resubmission has no closing jobs yet")
 @pytest.mark.parametrize("kind, lane", [
     pytest.param(SWAP_KIND, "league", id="swap"),
     pytest.param(START_KIND, LANE, id="start"),
@@ -1358,7 +1356,6 @@ async def test_a_mark_discord_will_not_take_off_does_not_stop_the_league_s_lane(
     assert MARK not in last.marks
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a waiting request acts on any resubmission it finds")
 @pytest.mark.parametrize("left", ["swap", "failed return", "cancel"])
 async def test_a_request_left_by_an_ended_resubmission_leaves_the_next_one_alone(
     tmp_path, monkeypatch, left,

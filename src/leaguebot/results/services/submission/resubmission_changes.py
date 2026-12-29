@@ -33,8 +33,9 @@ cancelled sessions posted and the channel closed instead. **Cancel** asks the re
 cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on the resubmission
 they were asked for, never on a later one of the round (`resubmission_failure`).
 
-**The swap's Discard fails the resubmission** [RES-REV-069], as the start's request for the first
-session does: the change's last job asks the review back as failed (`resubmission_failure`).
+**The swap's Discard fails the resubmission** [RES-REV-069], as that of any request for a session
+does, the start's or a paste's: the change's last job asks the review back as failed
+(`resubmission_failure`).
 Wherever the swap replaced nothing, its last job also asks the last paste's ⏳ taken off.
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
