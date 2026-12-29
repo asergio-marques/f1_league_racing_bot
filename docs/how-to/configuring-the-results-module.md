@@ -14,7 +14,7 @@ This guide covers the results & standings module only. Setting the bot up, creat
 
 **Submission channel** — a channel the bot creates by itself when a round is due to start, visible only to your league managers, in which you paste each session's classification. It is where the whole round is handled, and the bot deletes it when the round is finished with.
 
-**The three stages of a result** — every round's results are published three times, under a label saying which stage they are at. **Provisional Results** the moment you finish submitting, **Post-Race Penalty Results** once your stewarding decisions are applied, and **Final Results** once appeals are closed. The tables are replaced in place, so your drivers see one post per session that changes label as the round is settled.
+**The three stages of a result** — every round's results are published three times, under a label saying which stage they are at. **Provisional Results** once you finish submitting and every earlier round of the division is final or cancelled, **Post-Race Penalty Results** once your stewarding decisions are applied, and **Final Results** once appeals are closed. The tables are replaced in place, so your drivers see one post per session that changes label as the round is settled.
 
 **Verdict** — the announcement of one stewarding decision: who, which session, what sanction, and why. It goes to the division's verdicts channel, where your league can read it.
 
