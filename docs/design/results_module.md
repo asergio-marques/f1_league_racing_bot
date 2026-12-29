@@ -969,7 +969,9 @@ docstring holds the shape:
 - **The job reads its channel when it runs** [ARC-PST-015].
 - **A division is rebuilt whole and in round order**, a repost landing at the bottom of a
   channel (`plan_division_posts`'s docstring); where the league keeps only the latest round's
-  standings, whole means every round's results and the latest raced round's standings alone.
+  standings, whole means every round's results and the latest raced round's standings alone. A
+  round still awaiting its results is passed over [RES-SUB-062]: `plan_division_posts` plans
+  nothing for it, and neither it nor `final_round_on` counts it as the latest raced.
 - **Where only the latest round's standings are kept, the planners plan one standings job**, for
   the latest raced round, wherever a round's own or a later round's would have been planned.
   `plan_posts` reads it through `final_round_on`, the reading of "the last round with results";
@@ -1125,7 +1127,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `season_approved` | `season_points_service.snapshot_configs_to_season_on` | copies the attached configurations onto the season |
 | `placements_confirmed`, `placements_confirmed_steps` | `season_standings_posts.placements_confirmed_on`, `opening_steps` | plans and defines the opening classification |
 | `season_completed`, `season_completed_steps` | `season_standings_posts.season_completed_on`, `final_steps` | plans and defines the final classification |
-| `final_round_read` | `season_standings_posts.final_round_on` | reads a division's last round with results |
+| `final_round_read` | `season_standings_posts.final_round_on` | reads a division's last round with results, passing over one still awaiting its results [RES-SUB-062] |
 | `season_standing_read` | `season_standings_posts.season_standing_on` | reads a driver's standing for the season's history |
 | `season_end_refused` | `amendment_writes.season_end_refusal` | refuses a season's end while a round is being amended |
 | `divisions_raced_read` | `results_purge_service.divisions_raced_on` | reads the divisions a driver's accounts raced in |
