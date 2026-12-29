@@ -506,9 +506,6 @@ async def test_a_drawn_lineup_s_notices_reach_the_log_once_in_its_posting_job(
     assert sum(notices[2] in each for each in logged) == 1, logged
 
 
-#: Why the tests below fail today: the change draws its lineups, and its reply never lists them.
-NOT_LISTED = "#572: the reply does not list the notices of the lineups its change drew"
-
 #: The one notice Am's lineup is drawn with where Pro's is drawn with `ZARA_FALLBACKS`.
 AM_NOTICES = ("Text set smaller", "- `team_name_2` — Golf GP did not fit")
 
@@ -583,8 +580,7 @@ def _latest(asked: Any) -> str:
     pytest.param(_liam_moved_to_am, (PRO, AM), id="move across two divisions"),
     pytest.param(_liam_released_from_am, (AM,), id="release"),
     pytest.param(_liam_sacked, (PRO,), id="sack"),
-    pytest.param(_new_placements_confirmed, (PRO, AM), id="mid-season confirmation",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_new_placements_confirmed, (PRO, AM), id="mid-season confirmation"),
 ])
 async def test_a_driver_change_s_reply_names_the_lineups_drawn_with_notices(
     tmp_path, monkeypatch, start, drawn,

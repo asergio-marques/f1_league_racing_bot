@@ -71,6 +71,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    with_image_notices,
 )
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.core.services.seasons.season_approval_change import (
@@ -486,9 +487,10 @@ def mid_season_confirm_change(
             ", and the updated lineups posted in the lineup channel of each division that "
             "gained a driver" if _lineups_posted(ctx) else ""
         )
-        return (
+        return with_image_notices(
+            ctx,
             f"✅ {applied.get('placements', 0)} placement(s) confirmed{lineups_posted}."
-            + approval_checks.not_done_section(_left(ctx, told=False))
+            + approval_checks.not_done_section(_left(ctx, told=False)),
         )
 
     def doing(payload: dict[str, Any]) -> str:
