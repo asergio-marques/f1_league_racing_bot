@@ -385,6 +385,12 @@ cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as
 waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
 plans the note in place of drawing, while the note is still due by the weather specification's
 [WTH-CAN-006, WTH-CAN-009, WTH-CAN-010] (the round's `cancellation_note_given` records it given).
+A note Discord refuses can stand stopped on the queue until the race has started, so its job judges
+the start again on every try, in the job itself and not in its `still_due`, which the queue asks
+again before it saves the record of a note already posted. The job planned here carries `until_race`;
+one planned by the cancellation itself does not, a note that replaces a standing forecast being owed
+however late it is retried [WTH-CAN-008]. Pinned by
+`test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_race`.
 The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so nothing is drawn for one.
 Where a forecast or notice stands, the cancellation plans the note and the deletion of each at once,
 the note first as attendance's is before the call's take-down, and the timer finds the note given.
