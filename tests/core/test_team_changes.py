@@ -65,7 +65,6 @@ def _division_has(role_id: int = DELTA_ROLE):
 
 #: How a refusal names a role that is Pro's.
 _PRO_S_ROLE = "the role of division **Pro**"
-_NOT_KEPT_APART = "#1111: a team is not refused a division's role"
 
 #: The league's own roles, which no team's may be: the settings holding the role, and how a
 #: refusal names them. One role may be both of the first two. Pro's role, which no setting holds
@@ -79,8 +78,7 @@ _LEAGUE_ROLES = [
     ),
     pytest.param(("base_role_id",), "the base role", id="base"),
     pytest.param(("driver_role_id",), "the driver role", id="driver"),
-    pytest.param(None, _PRO_S_ROLE, id="division",
-                 marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART)),
+    pytest.param(None, _PRO_S_ROLE, id="division"),
 ]
 
 
@@ -465,7 +463,6 @@ async def _delta_added_meanwhile(league):
         pytest.param(
             _division_has(), _is_the(_PRO_S_ROLE, DELTA_ROLE), _STANDING,
             id="the-role-made-a-division-s",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
         ),
     ],
 )
@@ -1272,7 +1269,6 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
             {"role_id": DELTA_ROLE}, _division_has(),
             f"{_is_the(_PRO_S_ROLE, DELTA_ROLE)} Nothing was written.", _STANDING,
             id="the-role-made-a-division-s",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
         ),
         pytest.param(
             {"shorthand": "GLF"}, _glf_added_meanwhile,
@@ -1881,7 +1877,6 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
         pytest.param(
             _division_has(RESERVES_ROLE), _is_the(_PRO_S_ROLE, RESERVES_ROLE), _RESERVE_STANDING,
             id="the-role-made-a-division-s",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_APART),
         ),
     ],
 )

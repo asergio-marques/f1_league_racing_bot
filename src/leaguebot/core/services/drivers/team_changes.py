@@ -204,8 +204,9 @@ async def _role_refusal(
     other_than: str | None = None, suffix: str = "",
 ) -> Verdict | None:
     """The refusal of the role *role_id* for a team, or None: a role no longer on the server, one
-    the bot cannot grant, or one a team other than *other_than* holds or the league has as one of
-    its own four roles (`TeamRoleService.held_refusal`), each in its words, *suffix* following it.
+    the bot cannot grant, or one already held, by a team other than *other_than*, by the league as
+    one of its own four roles, or by a division of the live season
+    (`TeamRoleService.held_refusal`), each in its words, *suffix* following it.
 
     Where the league's server is not in the cache the role cannot be looked up and is not refused
     for it: only what holds it is checked, and a role job that finds no server ends with the problem

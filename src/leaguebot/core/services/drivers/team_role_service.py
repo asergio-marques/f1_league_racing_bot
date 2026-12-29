@@ -29,6 +29,7 @@ from leaguebot.framework.models.refusal import Refused
 from leaguebot.core.models.team import TeamRoleConfig
 from leaguebot.core.stores import seat_store, team_store
 from leaguebot.core.services.drivers.team_service import RESERVE_NAME
+from leaguebot.core.services.seasons.season_service import division_role_held_on
 from leaguebot.core.services.settings.config_service import league_role_held_on
 
 log = logging.getLogger(__name__)
@@ -270,8 +271,9 @@ class TeamRoleService:
         self, db: aiosqlite.Connection, role_id: int, other_than: str | None
     ) -> str | None:
         """Why *role_id* cannot be a team's role for what holds it already, read on *db*, or None:
-        a team other than *other_than*, or the league itself, as its league admin, manager, base
-        or driver role. The one judgement, asked by the check and again by the save."""
+        a team other than *other_than*, the league itself, as its league admin, manager, base or
+        driver role, or a division of the live season. The one judgement, asked by the check and
+        again by the save."""
         holder = await self.team_holding_role_on(db, role_id, other_than=other_than)
         if holder is not None:
             return (
@@ -281,6 +283,12 @@ class TeamRoleService:
         held = await league_role_held_on(db, role_id)
         if held is not None:
             return f"<@&{role_id}> is already {held}, so it cannot be a team's role."
+        division = await division_role_held_on(db, role_id)
+        if division is not None:
+            return (
+                f"<@&{role_id}> is already the role of division **{division}**, so it cannot be "
+                "a team's role."
+            )
         return None
 
     async def set_team_role_config_on(
@@ -295,10 +303,10 @@ class TeamRoleService:
         ``Refused`` naming the team that holds it, and writes nothing; re-setting a team's own role
         is allowed. The schema's unique index on ``role_id`` is the backstop.
 
-        **Nor may it be one of the league's own four roles,** refused in the same way. It is judged
-        here, and not in the check alone, because `/bot admin-role` and `/bot manager-role`
-        overtake a stop on the league lane: one may take the role while a team's save that has
-        passed its check stands stopped, to be retried.
+        **Nor may it be one of the league's own four roles, or the role of a division of the live
+        season,** refused in the same way. Both are judged here, and not in the check alone, because
+        `/bot admin-role` and `/bot manager-role` overtake a stop on the league lane: one may take
+        the role while a team's save that has passed its check stands stopped, to be retried.
         """
         refusal = await self._held_refusal_on(db, role_id, team_name)
         if refusal is not None:
