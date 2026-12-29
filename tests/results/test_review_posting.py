@@ -3016,6 +3016,9 @@ async def test_a_stop_names_each_championship_whose_standings_picture_could_not_
     assert await stopped_job(league.db_path) is None
     others = [line for line in league.bot.log_channel.sent if not line.startswith("❌")]
     assert ["\n".join(others).count(reason) for reason in reasons] == [1, 1], others
+    drivers_line, teams_line = (
+        next(line for line in others if reason in line) for reason in reasons)
+    assert drivers_line != teams_line, others
 
 
 @pytest.mark.parametrize(("picture", "ending"), [
