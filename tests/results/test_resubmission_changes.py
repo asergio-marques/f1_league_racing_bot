@@ -1423,10 +1423,6 @@ async def test_a_request_left_by_an_ended_resubmission_leaves_the_next_one_alone
         assert "The resubmission has already ended." in updated_reply(cancel)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#792: a stopped request for a session is posted, or told as started, after "
-                        "a Cancel",
-)
 @pytest.mark.parametrize("request_of, cleared_by", [
     pytest.param("start", retry_job, id="start-retried"),
     pytest.param("start", discard_job, id="start-discarded"),

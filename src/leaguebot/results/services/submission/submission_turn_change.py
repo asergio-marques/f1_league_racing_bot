@@ -910,7 +910,10 @@ def turn_steps(
         SAVE_SESSION: Step(SAVE_SESSION, StepKind.SAVE, save_session, describe=describe_save),
         SAVE_DRAFT: Step(SAVE_DRAFT, StepKind.SAVE, save_draft, describe=describe_draft),
         POST: post_step(describing="posting a line in the submission channel"),
-        POST_PROMPT: post_prompt_step(),
+        POST_PROMPT: dataclasses.replace(
+            post_prompt_step(),
+            still_due=resubmission_failure.still_resubmitting if resubmission else None,
+        ),
         POST_CONFIG_CHOICE: dataclasses.replace(
             post_choice_step(
                 POST_CONFIG_CHOICE, choice_view,
