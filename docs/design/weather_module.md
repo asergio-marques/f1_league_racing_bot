@@ -450,8 +450,8 @@ and the work's own check decides whether it is still due. Pinned by
 
 A timer, the start-up sweep and `/test-mode advance` reach the same asks (`ask_forecast`,
 `ask_forecast_clean_up`) and the same keys, so a phase asked by both is drawn once and a forecast
-asked by both is taken down once. The advance alone lends its ask the command's reply, which the
-change adds its picture's notices to (`tell_image_notices`; `framework.md`, "How a change is
+asked by both is taken down once. The advance alone lends `ask_forecast` the command's reply, which
+the change adds its picture's notices to (`tell_image_notices`; `framework.md`, "How a change is
 carried out").
 
 ### The two start-up steps

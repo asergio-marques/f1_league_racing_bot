@@ -1492,8 +1492,8 @@ pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. It
 hands the step the command's reply, lent (`framework.md`, "How a change is carried out"), which
-the step passes to the change it asks, so that a forecast or a check-in call posted adds its
-picture's notices to the reply, which stays the command's own. The
+a step whose change draws a picture passes to that change, so that a forecast or a check-in call
+posted adds its picture's notices to the reply, which stays the command's own. The
 status reads its rounds through the same reader, `read_active_rounds`, cancelled divisions
 included, and asks the modules nothing of a round called off (see "The season lifecycle"). The
 advance reads a round called off too, its division not cancelled: its clean-ups as for any ended
