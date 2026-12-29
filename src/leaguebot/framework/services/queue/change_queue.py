@@ -340,7 +340,10 @@ class _Held:
     *log_links* keeps, against the id of each job of the change, the link to the log message
     holding the line the job named (`StepResult.linked`), for the outcome to read as
     `StepView.log_link`. Memory alone, like the reply it feeds: a restart loses both, and no table
-    carries it. It is keyed by job and stays with a reply kept for a later change."""
+    carries it. It is keyed by job and stays with a reply kept for a later change.
+
+    *gone* is set once the change has taken down the channel the reply stood in, for a follow-on's
+    note to leave it alone too: the follow-on's own steps say nothing of that channel."""
 
     interaction: discord.Interaction
     message: discord.WebhookMessage | None
@@ -351,6 +354,7 @@ class _Held:
     keep_for: tuple[str, str] | None = None
     kept: bool = False
     log_links: dict[int, str] = field(default_factory=dict)
+    gone: bool = False
 
 
 @dataclass(frozen=True)
@@ -3233,7 +3237,10 @@ class ChangeQueue:
         updated carries the note when it is. A note that cannot be worded is logged and left: the
         queue's own telling of a change's outcome never fails the change.
 
-        A reply lent by a command (`send_lent`) is noted as a change's is."""
+        A reply lent by a command (`send_lent`) is noted as a change's is. One gone with the
+        channel its change took down (`_Held.gone`) is left alone, the note standing in the log
+        channel, as an edit of it could only fail. Pinned by
+        `test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone`."""
         lent = self._held.get(change["id"])
         if lent is None or lent.borrowed is None or lent.acknowledged is None:
             return
@@ -3248,6 +3255,8 @@ class ChangeQueue:
         if note is None or self._clock() - lent.acknowledged >= UPDATABLE_FOR:
             return
         reply = lent.borrowed
+        if reply.gone:
+            return
         if reply.told is None:
             reply.notes.append(note)
             return
@@ -3302,6 +3311,7 @@ class ChangeQueue:
             return
         taken_down = None if change is None else await self._taken_down_now(change)
         if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
+            held.gone = True
             return
         own_messages = [text] if apart else []
         if onto is None:

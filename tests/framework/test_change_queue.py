@@ -856,6 +856,53 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     assert _lost_reply_errors(caplog) == []
 
 
+@pytest.mark.parametrize("note", [
+    pytest.param("ℹ️ The other thing is done.", id="a note with room"),
+    pytest.param("ℹ️ " + "a" * 1980, id="a note with no room"),
+])
+async def test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone(env, caplog, note):
+    """A member presses in channel 707 for a change that asks for another, stops at its next job,
+    and once retried takes channel 707 down, as an appeals approval that frees a waiting round
+    does. The reply told of the stop while the channel stood. The other change is then done with a
+    note for that reply: the reply, gone with its channel, is not edited, no follow-up is sent to
+    the press and no error is logged for it."""
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    api = _api()
+    holder: dict[str, Any] = {"fail": RuntimeError("boom")}
+
+    async def _ask_for_more(db, _ctx):
+        return api.StepResult(follow_ons=(api.FollowOn("other", {}, "Doing more"),))
+
+    _queue(
+        env,
+        _taking_down(_type(steps=[
+            api.Step("a", api.StepKind.SAVE, _ask_for_more), _fails_while(holder, "post"),
+            _act("take_down", []),
+        ])),
+        dataclasses.replace(_type("other", steps=[_act("o", [])]), tell_origin=lambda _ctx: note),
+        channel_tell_change(),
+    )
+    interaction = member_interaction(env.bot)
+    interaction.channel_id = TAKEN_DOWN
+    await _ask(env, interaction=interaction)
+    await run_queue(env.bot)
+    assert (await stopped_job(env.db_path))["name"] == "post"
+    assert "is stopped at job #" in updated_reply(interaction)
+    edits = interaction.edit_original_response.await_count
+    reply_lost(interaction)
+
+    with caplog.at_level(logging.INFO):
+        holder["fail"] = None
+        await retry_job(env.bot)
+
+    assert set(await _states(env)) == {"DONE"}
+    assert env.bot.interaction_channel.sent == [TOLD]
+    assert interaction.edit_original_response.await_count == edits
+    assert interaction.followup.send.await_count == 0
+    assert _lost_reply_errors(caplog) == []
+
+
 @pytest.mark.parametrize("refused", ["a line delivered", "the stop notice"])
 async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
     env, caplog, refused,

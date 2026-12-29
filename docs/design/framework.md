@@ -241,7 +241,9 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   that same one, as of the first acknowledgement (`ChangeQueue._reply_to_lend`), so a member's
   reply reaches a change asked two changes on; the change between them declares the hook even
   where it draws nothing
-  (`test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`).
+  (`test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`). A reply gone with the channel
+  its change took down is left alone by the follow-on too (`_Held.gone`,
+  `test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone`).
 - **A reply that is not a change's can be lent to one** (`ChangeQueue.lend_reply`, `ask`'s *lent*,
   `send_lent`). A command that words and sends its own reply after asking (`/test-mode advance`)
   lends it with the ask, which registers it on the change under the asking lock
