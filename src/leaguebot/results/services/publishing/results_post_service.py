@@ -322,23 +322,6 @@ async def _build_test_driver_display(
     return {uid: f"<@{uid}> ({name})" for uid, name in names.items() if name}
 
 
-async def _build_member_display(
-    guild: discord.Guild,
-    user_ids: list[int],
-) -> dict[int, str]:
-    """Return {user_id: display_name} for the given IDs."""
-    result: dict[int, str] = {}
-    for uid in user_ids:
-        member = guild.get_member(uid)
-        if member is None:
-            try:
-                member = await guild.fetch_member(uid)
-            except (discord.NotFound, discord.HTTPException):
-                member = None
-        result[uid] = member.display_name if member else f"User {uid}"
-    return result
-
-
 async def driver_standings_for_display(
     db_path: str,
     division_id: int,

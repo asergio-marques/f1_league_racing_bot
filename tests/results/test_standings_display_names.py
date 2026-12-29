@@ -35,7 +35,6 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.publishing.results_post_service import (
-    _build_member_display,
     _build_test_driver_display,
     driver_standings_for_display,
     standings_display_names,
@@ -109,34 +108,6 @@ def _snap(user_id: int):
     return SimpleNamespace(driver_user_id=user_id)
 
 
-def _guild(members: dict[int, str] | None = None, *, fetchable: dict | None = None):
-    guild = MagicMock()
-    resolved = members or {}
-
-    def _get(uid):
-        name = resolved.get(uid)
-        if name is None:
-            return None
-        member = MagicMock()
-        member.display_name = name
-        return member
-
-    guild.get_member = MagicMock(side_effect=_get)
-
-    async def _fetch(uid):
-        name = (fetchable or {}).get(uid)
-        if name is None:
-            import discord
-
-            raise discord.NotFound(MagicMock(), "unknown member")
-        member = MagicMock()
-        member.display_name = name
-        return member
-
-    guild.fetch_member = AsyncMock(side_effect=_fetch)
-    return guild
-
-
 # ---------------------------------------------------------------------------
 # Test driver names
 # ---------------------------------------------------------------------------
@@ -178,52 +149,6 @@ async def test_asking_about_nobody_queries_nothing(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Member names
-# ---------------------------------------------------------------------------
-
-
-async def test_a_cached_member_is_used_without_a_fetch(tmp_path):
-    """Every standings post resolves the whole grid; fetching each would be a request per
-    driver per round."""
-    guild = _guild({DRIVER_A: "Liam"})
-
-    result = await _build_member_display(guild, [DRIVER_A])
-
-    assert result[DRIVER_A] == "Liam"
-    guild.fetch_member.assert_not_awaited()
-
-
-async def test_a_member_not_in_the_cache_is_fetched(tmp_path):
-    """A driver who has not spoken since the bot started is absent from the cache but is
-    still of the server."""
-    guild = _guild({}, fetchable={DRIVER_A: "Liam"})
-
-    result = await _build_member_display(guild, [DRIVER_A])
-
-    assert result[DRIVER_A] == "Liam"
-    guild.fetch_member.assert_awaited_once()
-
-
-async def test_a_member_who_has_left_is_named_by_id(tmp_path):
-    """They raced, so they are in the standings — a blank would leave a row with points
-    and nobody against them."""
-    guild = _guild({})
-
-    result = await _build_member_display(guild, [DRIVER_A])
-
-    assert result[DRIVER_A] == f"User {DRIVER_A}"
-
-
-async def test_every_driver_asked_about_is_answered(tmp_path):
-    """The caller indexes into this by id, so a missing key would raise while drawing."""
-    guild = _guild({DRIVER_A: "Liam"})
-
-    result = await _build_member_display(guild, [DRIVER_A, DRIVER_B])
-
-    assert set(result) == {DRIVER_A, DRIVER_B}
-
-
-# ---------------------------------------------------------------------------
 # The double computation
 # ---------------------------------------------------------------------------
 
@@ -255,7 +180,7 @@ async def test_the_standings_are_computed_twice_to_order_by_name(tmp_path):
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
         new=AsyncMock(return_value={DRIVER_A: "Abbott", DRIVER_B: "Blanc"}),
     ):
-        await driver_standings_for_display(db_path, DIVISION_ID, 1, _guild(), MagicMock())
+        await driver_standings_for_display(db_path, DIVISION_ID, 1, MagicMock(), MagicMock())
 
     assert len(calls) == 2
     assert calls[0] is None  # the first pass knows no names
@@ -279,7 +204,7 @@ async def test_without_a_bot_the_standings_are_computed_once(tmp_path):
     calls: list = []
 
     with _standings(calls):
-        await driver_standings_for_display(db_path, DIVISION_ID, 1, _guild(), None)
+        await driver_standings_for_display(db_path, DIVISION_ID, 1, MagicMock(), None)
 
     assert len(calls) == 1
 
@@ -297,7 +222,7 @@ async def test_an_empty_division_is_not_computed_twice(tmp_path):
         "leaguebot.results.services.standings.standings_service.compute_driver_standings",
         new=AsyncMock(side_effect=_compute),
     ):
-        await driver_standings_for_display(db_path, DIVISION_ID, 1, _guild(), MagicMock())
+        await driver_standings_for_display(db_path, DIVISION_ID, 1, MagicMock(), MagicMock())
 
     assert len(calls) == 1
 
@@ -325,7 +250,7 @@ async def test_the_names_are_resolved_from_the_division_s_last_round(tmp_path):
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
         new=AsyncMock(return_value={DRIVER_A: "Abbott"}),
     ):
-        await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
+        await standings_display_names(db_path, DIVISION_ID, MagicMock(), MagicMock())
 
     assert seen == [3]
 
@@ -347,7 +272,7 @@ async def test_a_cancelled_round_is_not_used_to_resolve_names(tmp_path):
         "leaguebot.results.services.publishing.results_post_service.read_driver_names",
         new=AsyncMock(return_value={DRIVER_A: "Abbott"}),
     ):
-        await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
+        await standings_display_names(db_path, DIVISION_ID, MagicMock(), MagicMock())
 
     assert seen == [1]
 
@@ -355,7 +280,7 @@ async def test_a_cancelled_round_is_not_used_to_resolve_names(tmp_path):
 async def test_a_division_with_no_rounds_resolves_nothing(tmp_path):
     db_path = await _make_db(tmp_path, rounds=())
 
-    result = await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
+    result = await standings_display_names(db_path, DIVISION_ID, MagicMock(), MagicMock())
 
     assert result is None
 
@@ -368,7 +293,7 @@ async def test_a_division_with_no_standings_resolves_nothing(tmp_path):
         "leaguebot.results.services.standings.standings_service.compute_driver_standings",
         new=AsyncMock(return_value=[]),
     ):
-        result = await standings_display_names(db_path, DIVISION_ID, _guild(), MagicMock())
+        result = await standings_display_names(db_path, DIVISION_ID, MagicMock(), MagicMock())
 
     assert result is None
 
