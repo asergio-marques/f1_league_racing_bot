@@ -1466,8 +1466,8 @@ async def test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_r
     """Pro's round 3 is called off with no forecast of it up, its race an hour off. Its kept
     Phase 1 timer falls due, Discord refuses the note and the queue stops. *minutes* on, Discord
     would take it and the job is tried again: before the race's start the note is posted and marked
-    given; past it nothing is posted, the note is not marked given and the log channel names none
-    as not posted. Either way the queue runs on [WTH-CAN-006]."""
+    given; past it nothing is posted, the note is not marked given and the log channel says the
+    job was no longer due and was dropped, never that it went through. Either way the queue runs on [WTH-CAN-006]."""
     league = await _league(tmp_path)
     await league.write(
         "UPDATE rounds SET status = 'CANCELLED', scheduled_at = ? WHERE id = ?",
@@ -1491,7 +1491,11 @@ async def test_a_called_off_round_s_stopped_note_is_tried_again_only_until_its_r
         [CALLED_OFF_NOTE.format(label=label)] if posted else []
     )
     assert await _note_given(league) == int(posted)
-    assert "cancellation note | NOT POSTED" not in await _said(league)
+    said = await _said(league)
+    assert "cancellation note | NOT POSTED" not in said
+    line = "it is no longer due, so it was dropped"
+    assert (line in said) is not posted
+    assert ("went through" in said) is posted
     assert await stopped_job(league.db_path) is None
     assert await _states(league, KIND) == ["DONE"]
 

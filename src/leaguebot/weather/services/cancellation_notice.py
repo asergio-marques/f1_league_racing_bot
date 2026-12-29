@@ -212,7 +212,8 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         return ctx.now >= facts.scheduled_at
 
     async def notify_forecast(ctx: StepContext) -> StepResult:
-        """Post the note, or nothing where it is too late.
+        """Post the note, or nothing where it is too late: the job is then `dropped`, by which the
+        queue says in the log channel that it was no longer due, never that it went through.
 
         The race's start is judged here and never in the job's `still_due`, which the queue asks
         again before the record is saved: a race starting while the note was being sent would drop
@@ -221,7 +222,7 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         if await too_late(ctx):
             log.info("round %s's race time has passed — its cancellation note is not posted",
                      payload["round_id"])
-            return StepResult(result={"too_late": True})
+            return StepResult(result={"dropped": True})
         guild = await require_guild(ctx.bot)
         division = await require_division(seasons, payload["season_id"], payload["division_id"])
         problem = await post_notice(
@@ -236,7 +237,7 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         """Record the note of a round called off as given, so that the round's kept Phase 1
         timer, and `/test-mode advance`, find nothing owed. One too late to post is not recorded
         as given, as one whose first try comes too late is not."""
-        if ctx.step_payload.get("called_off") and not result.result.get("too_late"):
+        if ctx.step_payload.get("called_off") and not result.result.get("dropped"):
             await forecast_store.record_cancellation_note(db, int(ctx.step_payload["round_id"]))
 
     async def weather_on(_ctx: StepContext) -> bool:

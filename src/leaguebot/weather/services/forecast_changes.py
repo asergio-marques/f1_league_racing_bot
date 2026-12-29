@@ -32,9 +32,9 @@ A round called off is owed no forecast, and its first one's moment (Phase 1, or 
 notice) brings its cancellation note in its place (#757): the check lets that phase through while
 the race is ahead and the note not given, the draw plans `notify_forecast` in place of drawing,
 and nothing is drawn, recorded or posted as a forecast. A note Discord refuses can outlast the
-race's start, so its own job judges that again on every try (`until_race`). Where the note found no forecast channel
-set, or a league admin discarded it, the change's closing line names it in the log channel, there
-being no command to reply to.
+race's start, so its own job judges that again on every try (`until_race`). Where the note found no
+forecast channel set, or a league admin discarded it, the change's closing line names it in the log
+channel, there being no command to reply to.
 
 A forecast whose turn comes after its round's race is dropped as the change starts (its check) and
 again as the post comes up, a draw already made being kept. The draws are reached through their
