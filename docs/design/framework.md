@@ -180,9 +180,9 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   (`test_messages_a_failed_post_left_standing_are_kept_beside_what_the_job_already_kept`,
   `test_an_edit_whose_message_is_gone_still_stops_where_an_extra_message_is_left_standing`).
   The Discard forms those links once, for its log line, and saves them in its discard mark as
-  `standing`, which `StepView.left_standing` hands the change's outcome, so that the reply names the
-  messages the log does (`test_a_discarded_post_s_line_names_each_message_it_left_standing`).
-  *Rejected:* each outcome forming links from `new`, a second place to form them.
+  `standing`, which `StepView.left_standing` hands the change's outcome, so that a reply can name
+  the messages the log does (`test_a_discarded_post_s_line_names_each_message_it_left_standing`).
+  An outcome that does not read it says nothing of them. *Rejected:* each outcome forming links from `new`, a second place to form them.
 - **A post's id is saved with its mark** (`Step.record`). *Rejected:* a `SAVE` job after each post
   to write its id, which doubles the jobs a change numbers and stops on (`change_types`' docstring).
 - **A change starts only if it is still queued:** the claim that sets it running is conditioned
