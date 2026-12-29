@@ -274,28 +274,6 @@ ASSET_LABELS: dict[str, str] = {
 }
 
 
-# ── Test kinds ────────────────────────────────────────────────────────────
-
-#: The eleven `/images test` kinds -> the templates each renders.
-#: The eight aspects with weather split into its four phases: 8 - 1 + 4 = 11.
-#: Four kinds cover more than one template. The preview of the results or the standings draws
-#: from both, and that of a forecast from the one a posting for its round would [IMG-WEA-028].
-TEST_KIND_TEMPLATES: dict[str, tuple[str, ...]] = {
-    "calendar": ("calendar_template",),
-    "lineup": ("lineup_template",),
-    "results": ("results_qualifying_template", "results_race_template"),
-    "standings": ("standings_drivers_template", "standings_constructors_template"),
-    "attendance": ("attendance_template",),
-    "rsvp": ("rsvp_template",),
-    "weather-p1": ("weather_p1_template",),
-    "weather-p2": ("weather_p2_template", "weather_p2_sprint_template"),
-    "weather-p3": ("weather_p3_template", "weather_p3_sprint_template"),
-    "weather-mystery": ("weather_mystery_template",),
-    "verdicts": ("verdicts_template",),
-    "verdict-banner": ("verdict_banner_template",),
-}
-
-
 # ── Presentation ──────────────────────────────────────────────────────────
 
 #: The class that marks, in the race results template, a shape drawn behind the fastest-lap
