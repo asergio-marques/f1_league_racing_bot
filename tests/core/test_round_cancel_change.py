@@ -438,23 +438,40 @@ async def test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_na
     assert len(lines) == 1 and f"\n  not notified: {named}" in lines[0]
 
 
+@pytest.mark.parametrize("module, days", [
+    pytest.param("attendance", 0, id="check-in notice"),
+    pytest.param("attendance", 91, id="check-in notice, past the deadline"),
+    pytest.param("weather", 91, id="forecast note, past the race"),
+])
 async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it_is_set_again(
-    tmp_path,
+    tmp_path, module, days,
 ):
-    league = await ongoing_league(tmp_path, attendance=True)
-    league.remove_channel(PRO_CH.checkin)
+    """Pro's round 3, 90 days ahead, has its check-in call or its Phase 1 forecast (8101) standing
+    when it is cancelled, so its notice is posted with the cancellation. The channel is gone and the
+    queue stops. Set again and retried, at once or *days* on, past the check-in deadline and the
+    race, the notice is posted: only one left to its post's own moment is ever too late
+    [ATT-CAN-009, WTH-CAN-008]."""
+    league = await ongoing_league(tmp_path, **{module: True})
+    channel, job = PRO_CH.checkin, "notify_checkin"
+    if module == "weather":
+        channel, job = PRO_CH.forecast, "notify_forecast"
+        await posted_forecast(league, R3, 1, 8101)
+    league.remove_channel(channel)
     interaction = await _asked(league)
 
     await run_queue(league.bot)
-    assert await _stopped_at(league) == "notify_checkin"
+    assert await _stopped_at(league) == job
 
-    league.restore_channel(PRO_CH.checkin)
+    league.clock.advance(days=days)
+    league.restore_channel(channel)
     await retry_job(league.bot)
 
-    assert len(league.texts(PRO_CH.checkin)) == 1
-    assert CANCELLED in reply(interaction)
-    assert "Not notified" not in reply(interaction)
-    assert "not notified" not in _success_lines(league)[0]
+    assert len(league.texts(channel)) == 1
+    [success] = _success_lines(league)
+    assert "not notified" not in success
+    if not days:  # Discord takes no edit of a reply that old
+        assert CANCELLED in reply(interaction)
+        assert "Not notified" not in reply(interaction)
 
 
 @pytest.mark.parametrize("cleared", [

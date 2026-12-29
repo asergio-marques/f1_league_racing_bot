@@ -28,10 +28,12 @@ is asked and again when it runs. A call is not repeatable.
 fires at the moment the call would have posted, and `give_up` plans the check-in notice
 (`NOTIFY_CHECKIN`, mentioning nobody) in place of the call while the check-in deadline is ahead,
 or the ask is advance's. Past the deadline nothing is posted and the round's check-in is closed
-without a word, the notice being owed to drivers who could still have answered. The notice's
-record closes the check-in, which is what drops a second ask. A hand post of a call is refused as
-for any cancelled round. Where the notice found no channel set, or a league admin discarded it,
-the change's closing line names it in the log channel, there being no command to reply to.
+without a word, the notice being owed to drivers who could still have answered. A notice Discord
+refuses can outlast the deadline as a call can, so the notice's own job judges it again on every
+try (`until_deadline`) [ATT-CAN-012]. The notice's record closes the check-in, which is what drops
+a second ask. A hand post of a call is refused as for any cancelled round. Where the notice found no
+channel set, or a league admin discarded it, the change's closing line names it in the log channel,
+there being no command to reply to.
 
 A step that `/test-mode advance` asks carries `advanced` in its payload and is judged by no clock:
 a past-dated round's call is posted rather than given up. Under test mode a restart posts no call
@@ -296,7 +298,9 @@ def check_in_steps(
     async def tell_called_off(db: aiosqlite.Connection, row: CallRow, *, advanced: bool) -> StepResult:
         """The call of a round called off, falling due: its cancellation notice is planned in the
         call's place while the check-in deadline is ahead (or the ask is advance's); past it the
-        round's check-in is closed and nothing is posted, said nowhere."""
+        round's check-in is closed and nothing is posted, said nowhere. The notice carries
+        `until_deadline`, unless the ask is advance's, so that its job judges the deadline again
+        on every try."""
         if not advanced and now() >= deadline_of(row):
             await check_in_call_store.close_check_in(db, row["id"])
             log.info("round %d's deadline has passed — its cancellation notice is not posted",
@@ -308,6 +312,7 @@ def check_in_steps(
             "round_number": row["round_number"], "track_name": row["track_name"],
             "scope": SCOPE_ROUND, "notice_target": "check-in channel",
             "notice_command": "/attendance channel rsvp", "called_off": True,
+            "until_deadline": not advanced,
         }
         return StepResult(result={"notice": True}, then=(PlannedStep(NOTIFY_CHECKIN, notice),))
 

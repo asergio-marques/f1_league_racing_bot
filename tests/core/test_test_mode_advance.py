@@ -1435,6 +1435,47 @@ async def test_advance_posts_a_past_dated_rounds_call_instead_of_giving_it_up(
     assert set((await _answers(league)).values()) == {"NO_RSVP"}
 
 
+@pytest.mark.parametrize("refused_first", [False, True])
+async def test_advance_posts_a_called_off_rounds_notice_past_its_deadline(tmp_path, refused_first):
+    """Round 4 was called off with no call posted for it, and its start passed an hour ago, so its
+    check-in deadline passed three hours ago. With test mode on, the maintainer advances its call
+    (5) and the queue runs: the round's cancellation notice is posted in Pro's check-in channel, no
+    call is, and the round's check-in is closed. With *refused_first*, Discord refuses its first
+    try, the queue stops, and the retry posts it all the same: no try of an advanced notice is
+    judged by the clock [ATT-TST-022]."""
+    from datetime import timedelta as delta
+
+    from tests.attendance.test_check_in_call_change import (
+        CHECK_IN,
+        ROUND_4,
+        ROUND_4_NOTICE,
+        _call_league,
+        _call_record,
+        _called_off,
+        _checkin_cleared,
+        _round_4_in,
+    )
+    from tests.support.change_queue import http_error, retry_job, run_queue, stopped_job
+
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, delta(hours=-1))
+    await _called_off(league)
+
+    if refused_first:
+        league.channel(CHECK_IN).send_fails = http_error(status=500, text="Internal Server Error")
+    await _ask_as_advance(league, 5, ROUND_4, 4)
+    await run_queue(league.bot)
+    if refused_first:
+        assert await stopped_job(league.db_path) is not None
+        league.channel(CHECK_IN).send_fails = None
+        await retry_job(league.bot)
+
+    assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
+    assert await _call_record(league) == []
+    assert await _checkin_cleared(league) == 1
+    assert await stopped_job(league.db_path) is None
+
+
 async def test_an_advanced_last_notice_is_posted_after_the_real_deadline(tmp_path):
     """Round 3 is an hour off, so its two-hour deadline passed an hour ago, and its call stands
     with no last notice. With test mode on, the maintainer advances the last notice (6) and the
