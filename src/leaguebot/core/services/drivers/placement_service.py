@@ -7,8 +7,6 @@ reads a team's role (`TeamRoleService`); its own queries join `team_role_configs
 driver's placements carry, and read the driver role from the settings row. A change that moves a
 seat names the divisions whose lineup is owed and the roles to give or take; it posts no lineup
 (`LineupPoster`), and the change queue's jobs give and take the roles.
-`revoke_all_placement_roles` takes a
-member's placement roles itself, through the team-role service's logging helpers.
 """
 from __future__ import annotations
 
@@ -16,7 +14,6 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import aiosqlite
-import discord
 
 from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.core.models.driver_profile import DriverState
@@ -1118,27 +1115,8 @@ class PlacementService:
         await seat_store.discard_drivers_uncommitted(db, driver_profile_id, season_id)
 
     # ------------------------------------------------------------------
-    # Revoke all placement roles
+    # A driver's roles follow their current account
     # ------------------------------------------------------------------
-
-    async def revoke_all_placement_roles(
-        self,
-        driver_profile_id: int,
-        season_id: int | None,
-        member: discord.Member,
-    ) -> None:
-        """Revoke all division and team roles for a driver across all active assignments.
-
-        Nothing calls it yet. It is kept callable on its own for the ban commands to come, which
-        would take the same roles as a sack does.
-        """
-        if season_id is None:
-            return
-
-        async with get_connection(self._db_path) as db:
-            all_role_ids = await self._placement_role_ids_on(db, driver_profile_id, season_id)
-        if all_role_ids:
-            await self._roles._revoke_roles(member, *all_role_ids)
 
     @staticmethod
     async def _placement_role_ids_on(db, driver_profile_id: int, season_id: int) -> set[int]:
@@ -1170,10 +1148,6 @@ class PlacementService:
         return {r["mention_role_id"] for r in div_role_rows} | {
             r["role_id"] for r in team_role_rows
         }
-
-    # ------------------------------------------------------------------
-    # A driver's roles follow their current account
-    # ------------------------------------------------------------------
 
     async def driver_role_ids(
         self, driver_profile_id: int, *, signup_off: bool = False
