@@ -88,9 +88,6 @@ CALENDAR_DISCARDED = (
     "**Pro** — calendar: the calendar could not be posted, and a league admin discarded it; run "
     "`/division calendar-sync` while the season is still being raced"
 )
-_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a round ending cancelled is not headed in words",
-)
 #: The head of the line that records the round ending cancelled.
 ENDED_LINE = "| Round cancelled | Success"
 CHECKIN = DIVISIONS[PRO][3].checkin
@@ -398,7 +395,6 @@ async def test_no_calendar_is_posted_where_none_stood(tmp_path):
     assert league.texts(CALENDAR) == []
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_discarded_calendar_is_named_with_division_calendar_sync(tmp_path):
     """Discord refuses Pro's calendar repost after round 3 ends cancelled, and a league admin
     discards it. The round stays cancelled, and the log channel's `Round cancelled` line names
@@ -447,7 +443,6 @@ async def test_the_round_s_ending_cannot_be_discarded(tmp_path):
     assert await _round(league) == ("CANCELLED", 1)
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_the_round_s_ending_is_written_once_to_the_log_channel(tmp_path):
     """Round 3 ends cancelled when the admin types CANCELLED for its race. The log channel gets
     one line, naming the admin, `Round cancelled | Success`, the division, the round and the
@@ -613,7 +608,6 @@ async def test_a_round_ending_cancelled_leaves_its_call_and_forecast_until_the_d
     assert ROUND_3 not in league.unarmed
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     """Weather is on, and Discord refuses Pro's forecast note after round 3 ends cancelled. The
     queue stops at the note; a league admin discards it. The results note is still posted, and
@@ -635,7 +629,6 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
             "league admin discarded it") in line
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("unset, target, command", [
     pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
                  "forecast channel", "/weather channel", id="forecast"),
@@ -688,7 +681,6 @@ def _read_check_in_renamed(monkeypatch: Any) -> str:
     return RENAMED_JOB
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("renamed", [pytest.param(False, id="as attendance names it"), _RENAMED])
 async def test_a_round_ending_cancelled_writes_its_check_in_record_beneath_its_line(
     tmp_path, monkeypatch, renamed,
@@ -752,7 +744,6 @@ def _check_in_read_failing() -> ExitStack:
     return stack
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("renamed", [pytest.param(False, id="as attendance names it"), _RENAMED])
 async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_cancelled(
     tmp_path, monkeypatch, renamed,
@@ -781,7 +772,6 @@ async def test_a_discarded_check_in_record_is_named_and_the_round_still_ends_can
     assert RECORD_HEADING not in line
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
     """Attendance is on, but round 3's check-in call was never posted, so it recorded nobody.
     Round 3 ends cancelled when the admin types CANCELLED for its race: its `Round cancelled`
@@ -798,7 +788,6 @@ async def test_no_check_in_record_is_written_where_no_call_was_posted(tmp_path):
     assert "check-in, Pro" not in line
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_no_check_in_record_is_written_while_attendance_is_off(tmp_path):
     """Attendance is off, though round 3's check-in recorded Liam and Marco. Round 3 ends
     cancelled when the admin types CANCELLED for its race: its `Round cancelled` line is written
@@ -1173,7 +1162,6 @@ async def test_the_next_round_s_movement_is_measured_against_the_round_before(
     assert await reference_round_id(league.db_path, DIVISION_ID, LATER_ROUND) == EARLIER_ROUND
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_discarded_standings_deletion_is_named_for_deletion_by_hand(
     tmp_path, monkeypatch,
 ):
@@ -1273,7 +1261,6 @@ async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
     assert "<@101> — **25 pts**" in str(channel.messages[new].content)
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("discarded", ["the repost", "the old standings' deletion"])
 async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the_log(
     tmp_path, discarded,
@@ -1364,7 +1351,6 @@ async def test_a_first_round_ended_not_held_reposts_the_opening_posts(tmp_path):
         assert len(headed) == 1, messages
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("refused, job, target", [
     pytest.param(STANDINGS, "redraw_opening_standings", "standings",
                  id="the opening classification"),

@@ -353,7 +353,8 @@ def _refused_paste_line(
     session: str, content: str, reason: str | None = None,
 ) -> str:
     """The log channel's line for a results paste refused at its turn [RES-LOG-002, RES-LOG-003]:
-    who pasted it, the season, division, round and session, the paste as typed
+    who pasted it, the season, division, round and session (as the round names
+    it, [RES-CON-002]), the paste as typed
     (to 500 characters) and, where *reason* is given, a `reason:` line beneath the round's.
 
     A paste refused for its errors gives no reason, since the errors are its reason and the
@@ -361,8 +362,8 @@ def _refused_paste_line(
     """
     why = "" if reason is None else f"  reason: {reason}\n"
     return (
-        f"{named} | RESULT_SUBMISSION_REJECTED | \n"
-        f"  season: {season_number}, division: {division_name!r}\n"
+        f"{named} | Results submitted | Refused\n"
+        f"  season: {season_number}, division: {division_name}\n"
         f"  round: {round_number}, session: {session}\n"
         f"{why}"
         f"  input:\n```\n{content[:500]}\n```"
@@ -374,7 +375,7 @@ def _refusal_of(named: str, payload: dict[str, Any], told: str) -> str:
     was *told*."""
     return _refused_paste_line(
         named, season_number=payload["season_number"], division_name=payload["division_name"],
-        round_number=payload["round_number"], session=str(payload["session_type"]),
+        round_number=payload["round_number"], session=str(payload["label"]),
         content=str(payload["input"]), reason=reply_reason(told),
     )
 
@@ -414,14 +415,13 @@ def turn_steps(
         round_id = row.round_id
         label = _label(expected, row)
         content = str(payload["content"]).strip()
-        session_value = expected.value
         season_number, division_name = row.season_number, row.division_name
         round_number = row.round_number
 
         def refused(reason: str | None = None) -> str:
             return _refused_paste_line(
                 ctx.named, season_number=season_number, division_name=division_name,
-                round_number=round_number, session=session_value, content=content, reason=reason,
+                round_number=round_number, session=label, content=content, reason=reason,
             )
 
         closed = await amendment_writes.closed_by_cancellation(ctx.db_path, round_id)
@@ -533,9 +533,9 @@ def turn_steps(
             for each in driver_rows if each["driver_user_id"] in data.driver_team_map
         ]
         accepted = (
-            f"{ctx.named} | RESULT_SUBMISSION_ACCEPTED | Success\n"
-            f"  season: {row.season_number}, division: {row.division_name!r}\n"
-            f"  round: {row.round_number}, session: {expected.value}\n"
+            f"{ctx.named} | Results submitted | Success\n"
+            f"  season: {row.season_number}, division: {row.division_name}\n"
+            f"  round: {row.round_number}, session: {label}\n"
             f"  input:\n```\n{content[:500]}\n```"
         )
         settle_paste = {

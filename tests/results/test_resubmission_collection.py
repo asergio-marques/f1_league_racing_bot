@@ -71,9 +71,6 @@ from tests.support.teams import seed_team_instances
 
 AMENDED_ROUND = 20
 AMEND_CHANNEL = 8200
-_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a results paste is not headed in words",
-)
 QUALI_PASTE = "1, <@102>, ECH, Soft, 1:19.000, N/A\n2, <@101>, ECH, Soft, 1:19.500, +0.500"
 
 
@@ -377,7 +374,6 @@ async def test_a_resubmitted_paste_is_refused_while_another_round_is_amended(
     assert await _drafts(league) == [(QUALIFYING_TYPE.value, "ACTIVE")]
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_resubmitted_paste_held_by_an_amendment_is_logged(tmp_path, monkeypatch):
     """Round 2 of Pro is being amended when Alex types Qualifying for round 3's resubmission:
     the paste is refused, and one `Results submitted | Refused` line is logged naming season 1,

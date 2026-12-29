@@ -93,9 +93,6 @@ from tests.support.season_league import (
     round_id,
 )
 
-_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a results paste is not headed in words",
-)
 REVIEW_OPEN = "results.review.open"
 
 
@@ -611,7 +608,6 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
         assert "stopped" not in lines[0]
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_the_accepted_input_is_logged_verbatim(tmp_path, monkeypatch):
     """The log is the only record of what was actually typed: each accepted paste is logged as
     accepted, headed `Results submitted | Success`, naming the admin, season 3, Pro and round 3,
@@ -655,7 +651,6 @@ async def test_a_rejected_paste_is_answered_and_the_session_asked_again(tmp_path
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_rejected_paste_is_logged_with_its_input(tmp_path, monkeypatch):
     """The admin types "garbage" and 600 more characters. Its turn refuses it and logs it, headed
     `Results submitted | Refused`, with the first 500 characters typed and no more
@@ -1084,7 +1079,6 @@ async def test_no_configuration_saves_without_one_and_warns(tmp_path, monkeypatc
 # turn runs and the session asked again, the channel staying open.
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_paste_is_refused_while_another_round_is_amended(tmp_path, monkeypatch):
     """Round 1 of Pro stands open for amendment. The admin pastes the qualifying: its turn
     saves nothing and says round 1 is being amended, to paste the qualifying again then. Once

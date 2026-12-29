@@ -1024,7 +1024,7 @@ def submission_all_cancelled_change(
             view for view in ctx.steps if "deletion_target" not in view.payload
         ))
         line = (
-            f"{ctx.named} | ROUND_CANCELLED | Success\n"
+            f"{ctx.named} | Round cancelled | Success\n"
             f"  division: {ended['division_name']}\n"
             f"  round: {ended['round_number']}\n"
             "  reason: every session was entered as not held"

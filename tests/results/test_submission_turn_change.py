@@ -82,9 +82,6 @@ STANDINGS = DIVISIONS[PRO][3].standings
 LANE = f"channel:{SUBMISSION_CHANNEL}"
 
 
-_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a results paste is not headed in words",
-)
 QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
     for session in get_sessions_for_format(RoundFormat.NORMAL)[:2]
@@ -256,7 +253,6 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     assert "<@103>" in "\n".join(await queued_log_lines(league.db_path)) + league.log()
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize(("round_format", "recorded_in", "refused_in"), [
     pytest.param(
         "NORMAL", "Qualifying", "Race", id="normal",
@@ -371,7 +367,6 @@ async def test_a_refused_prompt_stops_the_queue_with_the_session_saved(tmp_path,
     assert await stopped_job(league.db_path, "league") is None
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize("why", ["closed by a cancellation", "held by an amendment"])
 async def test_a_paste_in_a_channel_held_by_an_amendment_or_closed_by_a_cancellation_is_refused_when_it_runs(
     tmp_path, monkeypatch, why,
@@ -406,7 +401,6 @@ async def test_a_paste_in_a_channel_held_by_an_amendment_or_closed_by_a_cancella
     )
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_path, monkeypatch):
     """The admin pastes round 3's qualifying; before its turn comes, round 3 is cancelled. When
     the turn runs nothing is saved, the channel is told the round has been cancelled, and one
@@ -430,7 +424,6 @@ RACE_PASTE_MAX_NO_LAP = (
 )
 
 
-@_HEADED_BY_A_CODE_NAME
 @pytest.mark.parametrize(
     ("paste", "reason"),
     [
@@ -474,7 +467,6 @@ async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, p
     _names_the_paste(line, content=paste, session=RACE, reason=reason)
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_the_validation_refusal_s_line_in_full(tmp_path, monkeypatch):
     """The admin pastes a qualifying naming Conor, who races in Am. The one
     `Results submitted | Refused` line logged when its turn comes names the admin, then season 3
@@ -495,7 +487,6 @@ async def test_the_validation_refusal_s_line_in_full(tmp_path, monkeypatch):
     assert "reason:" not in line, line
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_cancellation_saved_between_the_settling_and_the_save_saves_no_session(
     tmp_path, monkeypatch,
 ):
@@ -783,7 +774,6 @@ async def test_a_configuration_choice_saves_the_session_and_moves_on(tmp_path, m
 PRESSER = 78
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_paste_held_once_its_configuration_is_chosen_is_logged_naming_the_presser(
     tmp_path, monkeypatch,
 ):
