@@ -116,7 +116,7 @@ Each `/attendance config` command, here and in the steps after, is acknowledged 
 
 They have to stay in that order — the call first, the last notice after it, the deadline last — and the bot works it out in hours, so a notice of 1 day and a last notice of 24 hours is refused for landing at the same moment. When it refuses, it shows you both values in hours so you can see why. The notice must be at least a day.
 
-**Two of the three can be switched off by setting them to `0`.** A last notice of `0` means no chasing message at all; the call must still come before the deadline, so a notice of 5 days (120 hours) and a deadline of 200 hours is refused. A deadline of `0` means check-in stays open right up to the moment the race is scheduled to start. The notice itself cannot be switched off; there is no check-in without a call.
+**Two of the three can be switched off by setting them to `0`.** A last notice of `0` means no chasing message at all; the call must still come before the deadline, so a notice of 5 days (120 hours) and a deadline of 200 hours is refused. A deadline of `0` means check-in stays open right up to the moment the race is scheduled to start. The call itself cannot be switched off; there is no check-in without one.
 
 **Do this before the season is approved.** The bot reads all three at approval and schedules every round of the season against them there and then. Afterwards the commands are refused, and there is no way to shift a running season's check-ins.
 
