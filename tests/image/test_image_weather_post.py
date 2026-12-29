@@ -285,10 +285,9 @@ def test_a_render_with_a_png_draws():
 # ── 8. The fallback matrix ────────────────────────────────────────────────
 
 
-def _decision(*, posts_image=True, rejects=False, problem_detail=None, notices=()):
+def _decision(*, posts_image=True, problem_detail=None, notices=()):
     decision = MagicMock()
     decision.posts_image = posts_image
-    decision.rejects = rejects
     decision.notices = list(notices)
     if problem_detail is None:
         decision.problem = None
@@ -307,7 +306,7 @@ def _render_bot(decision):
 
 
 @pytest.mark.asyncio
-async def test_a_scheduled_posting_falls_back_rather_than_rejecting():
+async def test_a_forecast_that_cannot_be_drawn_falls_back_to_the_text():
     """Nobody is at the keyboard, and the league still needs its forecast [WTH-PST-021]."""
     from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.services.aspects.image_weather_post import render_forecast
@@ -319,26 +318,7 @@ async def test_a_scheduled_posting_falls_back_rather_than_rejecting():
         origin=PostingOrigin.SCHEDULED,
     )
     assert render.draws is False
-    assert render.rejects is False
     assert render.problem == "template too small"
-
-
-@pytest.mark.asyncio
-async def test_a_commanded_posting_rejects_rather_than_falling_back():
-    """The one person able to fix the template is standing there."""
-    from leaguebot.image.models.image_module import PostingOrigin
-    from leaguebot.image.services.aspects.image_weather_post import render_forecast
-
-    bot = _render_bot(_decision(rejects=True, problem_detail="missing track_name"))
-    render = await render_forecast(
-        bot.image_config_service, bot.image_render_service,
-        MagicMock(template_key="weather_p3_template"),
-        origin=PostingOrigin.COMMANDED,
-    )
-    assert render.rejects is True
-    assert render.draws is False
-    assert render.problem == "missing track_name"
-
 
 
 @pytest.mark.asyncio

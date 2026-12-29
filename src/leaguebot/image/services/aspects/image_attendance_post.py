@@ -50,7 +50,6 @@ class SheetRender:
     png: Path | None = None
     notices: list = field(default_factory=list)
     problem: str | None = None
-    rejects: bool = False
 
     @property
     def draws(self) -> bool:
@@ -121,13 +120,6 @@ async def render_sheet(
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing, ATTENDANCE_TEMPLATE_KEY),
     )
-
-    if decision.rejects:
-        return SheetRender(
-            problem=(decision.problem.words if decision.problem else None),
-            rejects=True,
-            notices=decision.notices,
-        )
 
     if not decision.posts_image:
         return SheetRender(

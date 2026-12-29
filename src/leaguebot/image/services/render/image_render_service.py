@@ -50,17 +50,14 @@ from leaguebot.image.utils.svg_document import off_the_loop
 #: What a caller should do with the result of ``render_for_posting``.
 POST_IMAGE = "POST_IMAGE"
 POST_TEXT_FALLBACK = "POST_TEXT_FALLBACK"
-REJECT_COMMAND = "REJECT_COMMAND"
 
 
 @dataclass
 class PostingDecision:
-    """The render's outcome, resolved against who asked for the posting
+    """What a caller does with a render: post the picture, or the text it stands for
     (`docs/design/image_module.md`, "A command whose picture cannot be drawn").
 
-    A caller reads ``action`` and does exactly one thing. It never has to re-derive the
-    commanded/uncommanded rule for itself, which is what keeps the two behaviours from
-    drifting apart across the call sites the image types will add.
+    A caller reads ``action`` and does exactly one thing.
     """
 
     action: str
@@ -72,19 +69,6 @@ class PostingDecision:
     def posts_image(self) -> bool:
         return self.action == POST_IMAGE
 
-    @property
-    def falls_back_to_text(self) -> bool:
-        return self.action == POST_TEXT_FALLBACK
-
-    @property
-    def rejects(self) -> bool:
-        return self.action == REJECT_COMMAND
-
-    def caller_message(self, label: str | None = None) -> str:
-        """What to tell the person who ran the command."""
-        if self.problem is None:
-            return ""
-        return f"❌ {self.problem.message(label)}"
 
 log = logging.getLogger(__name__)
 
@@ -1037,13 +1021,6 @@ class ImageRenderService:
                 "render_for_posting: internal problem for %s — %s",
                 image_type,
                 problem.detail,
-            )
-
-        if posting_origin is PostingOrigin.COMMANDED:
-            return PostingDecision(
-                action=REJECT_COMMAND,
-                problem=problem,
-                notices=outcome.notices,
             )
 
         return PostingDecision(

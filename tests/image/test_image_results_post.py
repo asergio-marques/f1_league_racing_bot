@@ -108,14 +108,12 @@ def _bot(db_path, *, module=True, toggle=True, valid=True):
     return bot
 
 
-def _decision(*, posts=True, rejects=False, png=None, notices=(), problem=None):
+def _decision(*, posts=True, png=None, notices=(), problem=None):
     decision = MagicMock()
     decision.posts_image = posts
-    decision.rejects = rejects
     decision.png_paths = [png] if png is not None else []
     decision.notices = list(notices)
     decision.problem = problem
-    decision.caller_message = MagicMock(return_value="❌ the template is at fault")
     return decision
 
 

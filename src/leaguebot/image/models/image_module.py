@@ -319,8 +319,5 @@ class PostingOrigin(Enum):
     a new one cannot fall into the wrong behaviour by omission.
     """
 
-    #: A user ran a command that posts. On a problem: reject, post nothing, tell them.
-    COMMANDED = "COMMANDED"
-
     #: A horizon, the scheduler, startup, the retry queue. On a problem: text fallback.
     SCHEDULED = "SCHEDULED"

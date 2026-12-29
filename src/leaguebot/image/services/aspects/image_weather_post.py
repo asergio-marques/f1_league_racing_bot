@@ -50,7 +50,6 @@ class ForecastRender:
     png: Path | None = None
     notices: list = field(default_factory=list)
     problem: str | None = None
-    rejects: bool = False
 
     @property
     def draws(self) -> bool:
@@ -134,13 +133,6 @@ async def render_forecast(
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing),
     )
-
-    if decision.rejects:
-        return ForecastRender(
-            problem=_fault_words(decision.problem),
-            rejects=True,
-            notices=decision.notices,
-        )
 
     if not decision.posts_image:
         return ForecastRender(
