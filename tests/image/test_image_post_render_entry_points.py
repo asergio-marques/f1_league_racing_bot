@@ -271,7 +271,7 @@ async def _draw_check_in_call(drawing):
 
 async def _draw_sheet(drawing):
     return await drawing.draw_attendance_sheet(
-        SimpleNamespace(), what="Season 3 Pro — attendance after round 4"
+        SimpleNamespace(division_name="Pro"), what="Season 3 Pro — attendance after round 4"
     )
 
 
@@ -336,3 +336,126 @@ async def test_a_picture_riding_on_a_post_names_a_fault_in_the_bot_by_its_kind(
     assert len(lines) == 1
     assert lines[0].endswith(f": {said}")
     assert "KeyError" not in lines[0]
+
+
+# ── Why a picture was not drawn, carried on its line (#1178) ─────────────
+
+
+async def _draw_forecast(drawing):
+    return await drawing.attach_forecast(1, 2, values=SimpleNamespace())
+
+
+async def _draw_verdict(drawing):
+    return await drawing.draw_verdict(
+        guild=None, db_path="unused.db", round_id=1, kind=None, season_number=3,
+        division_name="Pro", round_number=4, session_label="Feature Race",
+        driver_name="Liam Lavoie", driver_discord_id=1, penalty_description="5 seconds",
+        description_text="", justification_text="",
+    )
+
+
+async def _draw_results(drawing):
+    from leaguebot.image.models.results_drawing import ResultsDrawing
+
+    return await drawing.draw_results(ResultsDrawing(
+        template_key="results_race_template", session_name="Feature Race", season_number="3",
+        division_tier="1", division_name="Pro", round_number="4", race_name="Monaco",
+        result_status_label="Final Results", penalty_phase_closed=True, appeal_phase_closed=True,
+    ))
+
+
+async def _draw_standings(drawing):
+    drawn = await drawing.draw_standings(
+        {"drivers": SimpleNamespace(
+            template_key="standings_drivers_template", season_number=3, division_tier=1,
+            division_name="Pro", round_number=4,
+        )},
+        subject="Pro round 4",
+    )
+    return drawn.drivers, drawn.lines
+
+
+_DRAWN = {
+    "forecast": _draw_forecast, "check_in_call": _draw_check_in_call, "sheet": _draw_sheet,
+    "verdict": _draw_verdict, "banner": _draw_banner, "results": _draw_results,
+    "standings": _draw_standings,
+}
+_NO_ROWS = "the template has no rows"
+_INTERNAL = "the bot hit an internal fault"
+
+
+@pytest.mark.parametrize(("kind", "met", "reason", "source"), [
+    *(pytest.param(kind, "render", _NO_ROWS, "LEAGUE", id=f"{kind}-the_league_s")
+      for kind in _DRAWN),
+    *(pytest.param(kind, "render", _INTERNAL, "BOT", id=f"{kind}-the_bot_s") for kind in _DRAWN),
+    # These four hand back a fault that broke the drawing itself as a line too.
+    *(pytest.param(kind, "raised", _INTERNAL, "BOT", id=f"{kind}-the_bot_s_and_raised")
+      for kind in ("forecast", "check_in_call", "sheet", "banner")),
+    # A forecast alone says why its picture is not due.
+    pytest.param("forecast", "invalid template", _NO_ROWS, "LEAGUE", id="forecast-not_valid"),
+    pytest.param(
+        "forecast", "unread switch",
+        f"it could not be read whether a picture is due: {_INTERNAL}", "BOT",
+        id="forecast-switch_not_read"),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a picture's fault line does not carry its bare reason")
+async def test_a_picture_s_fault_line_carries_its_reason_and_whose_fault_it_is(
+    monkeypatch, kind, met, reason, source,
+):
+    """One picture of Pro's round 4, of each kind that hands its post a line, cannot be drawn:
+    for a template with no rows, which is the league's, or for a fault in the bot, whether the
+    render reports it or the drawing breaks on it; a forecast's template is also found not valid,
+    and its switch unreadable. The line reads as it does in the log channel, ending in the reason,
+    and carries that reason bare and whose fault it is, so that a stop notice need not read it out
+    of the line. A line of the render's notices, about what was drawn, carries neither."""
+    from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
+    from leaguebot.image.models.image_constants import NOTICE_FONT_SUBSTITUTED
+    from leaguebot.image.models.image_module import PROBLEM_DRAWING_FAULT, Problem, RenderNotice
+    from leaguebot.image.services.aspects import image_verdict_post, image_weather_post
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+    from leaguebot.image.services.render.image_render_service import (
+        POST_TEXT_FALLBACK,
+        PostingDecision,
+    )
+
+    bot = MagicMock()
+    bot.image_config_service.get_config = AsyncMock(return_value=_config())
+    bot.image_config_service.get_toggles = AsyncMock(return_value={"weather": True})
+    answer_switch(bot.module_service, "images", True)
+    if met == "unread switch":
+        bot.module_service.is_enabled = AsyncMock(side_effect=RuntimeError("KeyError: 7"))
+    bot.image_validity_service.template_reports = AsyncMock(return_value={
+        "weather_p2_sprint_template": SimpleNamespace(
+            valid=met != "invalid template", reason=_NO_ROWS),
+    })
+    bot.image_render_service.render_for_posting = AsyncMock(
+        side_effect=RuntimeError("KeyError: 7") if met == "raised" else None,
+        return_value=PostingDecision(
+            action=POST_TEXT_FALLBACK,
+            problem=Problem(
+                kind="MISSING_MANDATORY_FIELD" if source == "LEAGUE" else PROBLEM_DRAWING_FAULT,
+                detail=reason),
+            notices=[RenderNotice("weather", NOTICE_FONT_SUBSTITUTED, "a font was substituted")],
+        ),
+    )
+    heading = dict(season_number=3, division_tier=1, division_name="Pro", round_number=4)
+    monkeypatch.setattr(image_weather_post, "build_drawing_for_round", AsyncMock(
+        return_value=SimpleNamespace(
+            template_key="weather_p2_sprint_template", is_mystery=False, **heading)))
+    monkeypatch.setattr(
+        image_verdict_post, "build_drawing", AsyncMock(return_value=SimpleNamespace(**heading)))
+    drawing = ImageDrawing(
+        bot.module_service, bot.image_config_service, bot.image_validity_service,
+        renderer=bot.image_render_service, post_log=AsyncMock(), db_path="unused.db",
+    )
+    monkeypatch.setattr(drawing, "aspect_wanted", AsyncMock(return_value=True))
+
+    picture, (*notices, line) = await _DRAWN[kind](drawing)
+
+    assert picture is None
+    assert line.endswith(f": {reason}") and "KeyError" not in line, line
+    assert len(notices) == (1 if met == "render" else 0), notices
+    assert not any(isinstance(notice, FaultWords) for notice in notices), notices
+    assert getattr(line, "reason", None) == reason
+    assert source_of(line) is FaultSource[source]
