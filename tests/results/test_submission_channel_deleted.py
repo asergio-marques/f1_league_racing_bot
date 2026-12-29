@@ -1235,6 +1235,49 @@ async def test_an_opening_waiting_as_its_channel_is_replaced_names_its_held_back
     assert STILL_HELD_BACK not in league.log()
 
 
+@pytest.mark.parametrize("case", ["the-bot-s", "a-cancel-s"])
+async def test_an_opening_waiting_that_records_no_held_back_tables_leaves_it_to_the_deletion_s_entry(
+    tmp_path, case,
+):
+    """Round 2 of Pro is being amended, and round 3's race table was never posted. Its review is
+    being put back by the bot after a restart, or by Alex's Cancel of a resubmission, and its
+    prompt, which Discord refuses, stops. The submission channel is then deleted by hand and a
+    league admin discards the prompt, so the review is asked for again, and is still waiting as the
+    channel is replaced. That opening writes nothing of the tables, being the bot's or a cancel's,
+    so the entry of the deletion says once that they are held back. One prompt stands in the fresh
+    channel, no table posted [RES-REV-134]."""
+    holder = None
+    if case == "the-bot-s":
+        league = await _league(tmp_path, in_review=True, round_status="AWAITING_REPORT_VERDICTS")
+        lane = "league"
+    else:
+        league = await _cancelled_resubmission(tmp_path)
+        await _write(league, "UPDATE round_submission_channels SET results_posted = 0")
+        lane = LANE
+    await _amend_round_two(league)
+    league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
+    if case == "the-bot-s":
+        await _open(league, by_bot=True)
+    else:
+        await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+        holder = await block_queue(league, lane="league")
+    assert await stopped_job(league.db_path, lane) is not None
+    await _delete_by_hand(league)
+
+    await discard_job(league.bot, lane=lane)
+    if holder is not None:
+        await _release(league, holder)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert NOT_ALL_POSTED in _prompt_text_in(league, made)
+    assert _in_tables_channels(league) == []
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    assert _replacement_entry(league).count(STILL_HELD_BACK) == 1
+    assert league.log().count(STILL_HELD_BACK) == 1
+    assert HELD_BACK not in league.log()
+
+
 # ---------------------------------------------------------------------------
 # What is said to be lost
 # ---------------------------------------------------------------------------

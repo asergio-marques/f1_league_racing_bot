@@ -40,9 +40,11 @@ division is being amended: the opening's save holds them back while it is (`revi
 the tables are held back**. The lines carried over from a prompt left stopped on the deleted
 channel say what posts a table held back, and its own line adds that the round's tables are held
 back and that approving the reports posts them all, whether or not the prompt had stood. It adds
-nothing where a stopped prompt's held-back line is carried over, where it was asked for a member,
-whose opening records it as Incomplete, where an opening of the round is already in hand, or for an
-appeals review, the reports' approval having posted the tables.
+nothing where a stopped prompt's held-back line is carried over, where the opening that follows
+records it as Incomplete, or for an appeals review, the reports' approval having posted the tables.
+Only an opening asked for a member and returning from no resubmission records it, whether
+``ask_review`` asks for it or finds it already in hand: the bot's writes no line, and a cancel's the
+cancel's alone.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
@@ -294,11 +296,30 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             + "".join(f"\n  {text}" for text in left)
         )
 
+        # Said once: a stopped prompt's own line says it where it is carried over, an opening that
+        # records it as Incomplete says it itself, and the appeals review's tables are posted.
+        held_back = "" if (
+            amendment is None or (unposted or {}).get("tables_withheld")
+            or facts.status is RoundStatus.AWAITING_APPEAL_VERDICTS
+        ) else (
+            f"\n  ⚠️ Not all of round {number}'s results and standings were posted, and "
+            f"they are held back while round {int(amendment['round_number'])} is being "
+            f"amended. Approving round {number}'s reports posts them all."
+        )
+
         openings = await unfinished_on(
             db, (review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND)
         )
         if any(opening.get("round_id") == round_id for opening in openings):
-            return StepResult(result={"asked": False}, lines=(line,))
+            recorded = any(
+                opening.get("round_id") == round_id and not opening.get("returning")
+                for opening in await unfinished_on(
+                    db, (review_open_change.KIND,), for_a_member=True
+                )
+            )
+            return StepResult(
+                result={"asked": False}, lines=(line if recorded else line + held_back,)
+            )
         if facts.status is RoundStatus.AWAITING_APPEAL_VERDICTS:
             follow_on = FollowOn(
                 review_open_change.APPEALS_OPEN_KIND,
@@ -330,17 +351,8 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                     returning="cancelled",
                     cancelled_by_named=cancelled.get("cancelled_by_named"),
                 )
-            # Said once: a stopped prompt's own line says it where it is carried over, and an
-            # opening asked for a member records it as Incomplete.
-            if (
-                amendment is not None and ctx.actor_id is None
-                and not (unposted or {}).get("tables_withheld")
-            ):
-                line += (
-                    f"\n  ⚠️ Not all of round {number}'s results and standings were posted, and "
-                    f"they are held back while round {int(amendment['round_number'])} is being "
-                    f"amended. Approving round {number}'s reports posts them all."
-                )
+            if ctx.actor_id is None or asked.get("returning"):
+                line += held_back
             follow_on = FollowOn(
                 review_open_change.KIND, asked,
                 f"opening the penalty review of round {number} ({division}) again",

@@ -2911,7 +2911,8 @@ async def test_unfinished_on_gives_the_payloads_in_hand_as_the_caller_s_transact
     asked that are in hand, oldest first. Five changes are written in the caller's own
     transaction, not committed: a "watched" one queued, an "also" one running and stopped on a
     failure, a "watched" one done, a "watched" one discarded and an "other" one queued. Asked
-    about "watched" and "also", it gives the first two alone, in that order."""
+    about "watched" and "also", it gives the first two alone, in that order. The second alone was
+    asked for a member: asked for those only, it gives that one."""
     from leaguebot.framework.services.queue.queue_records import unfinished_on
 
     db_path = str(tmp_path / "queue.db")
@@ -2927,7 +2928,10 @@ async def test_unfinished_on_gives_the_payloads_in_hand_as_the_caller_s_transact
                 "UPDATE queued_changes SET payload = ? WHERE id = (SELECT MAX(id) FROM "
                 "queued_changes)", (json.dumps({"number": number}),),
             )
+        await db.execute("UPDATE queued_changes SET actor_id = NULL")
+        await db.execute("UPDATE queued_changes SET actor_id = 77 WHERE kind = 'also'")
         assert await unfinished_on(db, ("watched", "also")) == [{"number": 1}, {"number": 2}]
+        assert await unfinished_on(db, ("watched", "also"), for_a_member=True) == [{"number": 2}]
         await db.rollback()
 
 
