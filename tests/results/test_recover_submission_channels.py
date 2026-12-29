@@ -853,6 +853,51 @@ async def test_a_restart_mid_resubmission_with_its_channel_gone_is_still_closed_
     ]
 
 
+@pytest.mark.parametrize("deleted", [
+    pytest.param(False, id="channel-standing"), pytest.param(True, id="channel-deleted"),
+])
+@pytest.mark.xfail(strict=True, reason="#1104: a resubmission a restart ends posts no unposted table")
+async def test_a_restart_that_ends_a_resubmission_posts_the_tables_a_discard_left_unposted(
+    tmp_path, deleted,
+):
+    """Round 3's race table was posted (8800), and its standings, which Discord refused, were
+    discarded by a league admin. Alex (id 4242) was resubmitting the round when the bot restarted,
+    its submission channel standing or deleted while the bot was stopped. The resubmission ends,
+    its lapse recorded once, and one review prompt stands, in that channel or in a fresh one. The
+    race table and the standings are each posted once with it, the earlier race table replaced,
+    and count as posted, as the prompt says [RES-RST-008, RES-RST-010]."""
+    from tests.results.test_review_open_change import (
+        OLD_RESULTS,
+        RESULTS_CHANNEL,
+        STANDINGS_CHANNEL,
+        SUBMISSION_CHANNEL,
+        TABLES_POSTED,
+        _channel_row,
+    )
+    from tests.results.test_review_open_change import _recover as _recover_and_run
+    from tests.support.change_queue import stopped_job
+
+    league = await _resubmitting_league(tmp_path, started_by=STARTER)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE round_submission_channels SET results_posted = 0")
+        await db.commit()
+    if deleted:
+        league.channels.pop(SUBMISSION_CHANNEL)
+
+    await _recover_and_run(league)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _resubmitting_flag(league.db_path) == 0
+    assert len(_lapse_lines(league)) == 1
+    [channel_id] = league.created if deleted else [SUBMISSION_CHANNEL]
+    [prompt] = _standing_prompts(league, channel_id)
+    assert TABLES_POSTED in league.channel(channel_id).messages[prompt].content
+    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+    assert len(league.sent_to(STANDINGS_CHANNEL)) == 1
+    assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
+    assert (await _channel_row(league.db_path))["results_posted"] == 1
+
+
 # ---------------------------------------------------------------------------
 # A channel deleted, with jobs of the round left on the queue (#1023)
 # ---------------------------------------------------------------------------
