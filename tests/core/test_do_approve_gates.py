@@ -48,6 +48,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.review_workflows import (
+    placement_faults,
     run_workflow,
     sign_up_confirmation_refused,
     sign_up_signup_refusals,
@@ -178,7 +179,7 @@ def _cog(db_path, **overrides):
     from leaguebot.core.models.season import SeasonStage
 
     season_svc.get_stage = AsyncMock(return_value=SeasonStage.PLACEMENTS)
-    cog.placement_confirmation_faults = AsyncMock(return_value=([], []))
+    cog.placement_confirmation_faults = AsyncMock(return_value=placement_faults())
     # A season with no division is refused on its own terms, pinned in test_placements_confirmation.py.
     cog.season_has_divisions = AsyncMock(return_value=True)
 
@@ -492,7 +493,9 @@ async def test_the_gate_does_no_arithmetic_without_rounds(db_path):
 # second while the first is outstanding would send a manager to reschedule a season whose
 # real fault was one unset channel.
 
-_NO_ATTENDANCE_CHANNEL = ([], ["**Pro** has no attendance channel — `/attendance channel attendance`."])
+_NO_ATTENDANCE_CHANNEL = placement_faults(
+    channels=["**Pro** has no attendance channel — `/attendance channel attendance`."]
+)
 
 
 async def test_a_missing_attendance_channel_refuses_before_the_window_gate(db_path):
@@ -1037,9 +1040,9 @@ async def _gate_s_unsettled_signups_and_channel_faults(db_path, monkeypatch):
     cog = _cog(
         db_path,
         placement_confirmation_faults=AsyncMock(
-            return_value=(
-                ["Driver <@501>'s signup is not settled"],
-                ["**Pro** has no results channel set"],
+            return_value=placement_faults(
+                unsettled=["Driver <@501>'s signup is not settled"],
+                channels=["**Pro** has no results channel set"],
             )
         ),
     )

@@ -18,7 +18,7 @@ import pytest
 from leaguebot.core.cogs.season_cog import _ReviewPoster
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.change_queue import REPLACED_PANEL, settle_background
-from tests.support.review_workflows import run_workflow
+from tests.support.review_workflows import placement_faults, run_workflow
 from tests.support.setup_reads import hold_setup
 from tests.support.switches import answer_switch
 
@@ -302,7 +302,7 @@ async def _gated_view(tmp_path, monkeypatch, *, round_in_days: float = 30.0,
     bot.season_service.get_stage = AsyncMock(return_value=SeasonStage.PLACEMENTS)
     monkeypatch.setattr(approval_checks, "season_has_divisions", AsyncMock(return_value=True))
     monkeypatch.setattr(approval_checks, "placement_confirmation_faults",
-                        AsyncMock(return_value=([], [])))
+                        AsyncMock(return_value=placement_faults()))
     bot.season_service.validate_division_tiers = AsyncMock()
     bot.season_service.get_divisions = AsyncMock(
         return_value=[SimpleNamespace(id=1, name="Premier", tier=1)]
