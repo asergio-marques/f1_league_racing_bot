@@ -12,6 +12,10 @@ round. The round's submission row names the change that started the resubmission
 for it after a failure carry that id, and each is due only while the round is being resubmitted
 under it (`in_hand`). A request that names none, one the bot makes at a restart or a replaced
 channel, or one saved before the update, is judged by the round's flag alone.
+
+**The last paste's ⏳** is taken off by the review its replacement asks. Where the replacement does
+nothing, discarded or its resubmission ended, `clear_mark_change` takes it off instead, on the
+round's lane.
 """
 from __future__ import annotations
 
@@ -20,14 +24,25 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.core.services.seasons import season_service
-from leaguebot.framework.models.change import FollowOn, StepKind, StepResult
-from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
+from leaguebot.framework.services.queue import typed_turns
+from leaguebot.framework.services.queue.change_types import (
+    ChangeType,
+    CheckContext,
+    OutcomeContext,
+    Step,
+    StepContext,
+)
 from leaguebot.results.services.submission.submission_steps import REVIEW_OPEN_KIND
 
-__all__ = ["CLOSE", "close_step", "failed_return", "in_hand"]
+__all__ = [
+    "CLEAR_MARK_KIND", "CLOSE", "clear_mark_change", "close_step", "failed_return", "in_hand",
+]
 
 #: The last job of a change of a resubmission that can fail.
 CLOSE = "close"
+
+CLEAR_MARK_KIND = "results.resubmission.clear_mark"
 
 
 def in_hand(payload: dict[str, Any], resubmitting: int | None, change: int | None) -> bool:
@@ -111,3 +126,47 @@ def close_step(ending_jobs: tuple[str, ...]) -> Step:
         return f"{called} could be left with no penalty review prompt until the bot restarts"
 
     return Step(CLOSE, StepKind.SAVE, close, describe=describe, undiscardable=would_be_left)
+
+
+async def _channel_open(db: aiosqlite.Connection, payload: dict[str, Any]) -> bool:
+    row = await (
+        await db.execute(
+            "SELECT 1 FROM round_submission_channels WHERE round_id = ? AND channel_id = ? "
+            "AND closed = 0",
+            (int(payload["round_id"]), int(payload["channel_id"])),
+        )
+    ).fetchone()
+    return row is not None
+
+
+def clear_mark_change() -> ChangeType:
+    """The `results.resubmission.clear_mark` change type, for the builder to register: the ⏳
+    taken off the last paste of a resubmission whose replacement replaced nothing, and so asked no
+    review to take it off. The payload is ``round_id``, ``round_number``, ``channel_id`` and
+    ``message_id``.
+
+    It runs on the round's lane, so that a mark Discord refuses to take off stops that lane and
+    never the league's, and it is dropped where the round's channel is closed or gone. It is not
+    among `review_recovery.SUBMISSION_KINDS`: a mark that will not come off must not keep a
+    restart from putting the review back."""
+
+    async def check(_ctx: CheckContext) -> Verdict:
+        return Verdict.go()
+
+    def outcome(_ctx: OutcomeContext) -> str:
+        return ""
+
+    return ChangeType(
+        kind=CLEAR_MARK_KIND,
+        opening=(PlannedStep(typed_turns.CLEAR_MARK),),
+        steps={typed_turns.CLEAR_MARK: typed_turns.clear_mark_step()},
+        check=check,
+        key=lambda payload: f"{CLEAR_MARK_KIND}:{payload['message_id']}",
+        doing=lambda payload: (
+            f"Taking the ⏳ off the last paste of round {payload['round_number']}'s resubmission"
+        ),
+        outcome=outcome,
+        lane=lambda payload: f"channel:{int(payload['channel_id'])}",
+        conversation_open=_channel_open,
+        writes=(),
+    )

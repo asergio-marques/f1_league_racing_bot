@@ -1027,7 +1027,6 @@ async def _assert_the_review_is_back(league: ReviewLeague, line: str) -> None:
     assert sent.index(prompt) < sent.index(told)
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a discarded swap brings no review back")
 async def test_a_discarded_swap_brings_the_review_back_as_failed(tmp_path, monkeypatch):
     """Liam has a penalty staged in round 3's review when Alex presses Resubmit and enters every
     session again: CANCELLED for Qualifying, and the Feature Race's results. The save that replaces
@@ -1216,7 +1215,6 @@ async def test_discarding_any_other_job_of_a_resubmitted_paste_leaves_the_resubm
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#792: the last paste keeps its mark after a Cancel")
 async def test_a_cancel_waiting_behind_a_stopped_swap_ends_the_resubmission_once(
     tmp_path, monkeypatch,
 ):
@@ -1308,7 +1306,6 @@ async def _swap_behind_the_end(
     return holder, last
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a swap no longer due leaves the last paste's mark")
 @pytest.mark.parametrize("end, line", [
     pytest.param("cancel", CANCELLED_LINE, id="cancel"),
     pytest.param("restart", RESTART_NOTICE, id="restart"),
@@ -1334,7 +1331,6 @@ async def test_a_swap_whose_resubmission_has_ended_replaces_nothing(
     assert MARK not in last.marks
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a swap no longer due leaves the last paste's mark")
 async def test_a_mark_discord_will_not_take_off_does_not_stop_the_league_s_lane(
     tmp_path, monkeypatch,
 ):
@@ -1487,7 +1483,6 @@ async def test_a_request_for_a_session_is_not_posted_once_cancel_has_ended_the_r
         ) in updated_reply(press)
 
 
-@pytest.mark.xfail(strict=True, reason="#792: a swap that cannot be judged is dropped whole")
 async def test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded(
     tmp_path, monkeypatch,
 ):

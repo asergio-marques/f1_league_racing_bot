@@ -31,7 +31,8 @@ cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on
 they were asked for, never on a later one of the round (`resubmission_failure`).
 
 **The swap's Discard fails the resubmission** [RES-REV-069]: its change's last job asks the review
-back as failed (`resubmission_failure`).
+back as failed (`resubmission_failure`). Wherever the swap replaced nothing, that job also asks the
+last paste's ⏳ taken off.
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
@@ -338,7 +339,11 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     reply, which it passes on to the review it asks (`ChangeQueue._ask_on`).
 
     **A Discard of ``swap`` fails the resubmission** [RES-REV-069]: ``close``, the second job,
-    asks for the review again as failed (`resubmission_failure.close_step`).
+    asks for the review again as failed (`resubmission_failure.close_step`). Wherever ``swap``
+    replaced nothing, discarded or dropped as its resubmission had ended, ``close`` also asks the
+    last paste's ⏳ taken off, on the round's lane (`resubmission_failure.clear_mark_change`). The
+    mark is not handed to the review's request, which a Cancel ahead of it would drop, mark and
+    all.
 
     **Its check always goes**, and ``swap``'s `still_due` judges whether its own resubmission
     stands, finding the row by the round and not the channel, since a finished resubmission
@@ -348,6 +353,24 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     only. Pinned by
     `test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded`.
     """
+
+    ending = resubmission_failure.close_step((SWAP,))
+
+    async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+        result: StepResult = await ending.run(db, ctx)
+        mark = ctx.payload.get("mark")
+        replaced = any(
+            view.name == SWAP and "swapped" in (view.result or {}) for view in ctx.steps
+        )
+        if mark is None or replaced:
+            return result
+        number = ctx.payload["round_number"]
+        clear = FollowOn(
+            resubmission_failure.CLEAR_MARK_KIND,
+            {"round_id": int(ctx.payload["round_id"]), "round_number": number, **mark},
+            f"taking the ⏳ off the last paste of round {number}'s resubmission",
+        )
+        return dataclasses.replace(result, follow_ons=(*result.follow_ons, clear))
 
     async def check(_ctx: CheckContext) -> Verdict:
         return Verdict.go()
@@ -442,7 +465,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
         opening=(PlannedStep(SWAP), PlannedStep(resubmission_failure.CLOSE)),
         steps={
             SWAP: Step(SWAP, StepKind.SAVE, swap, still_due=still_due, describe=describe_swap),
-            resubmission_failure.CLOSE: resubmission_failure.close_step((SWAP,)),
+            resubmission_failure.CLOSE: dataclasses.replace(ending, run=close),
         },
         check=check,
         key=lambda payload: f"{SWAP_KIND}:{payload['round_id']}",
