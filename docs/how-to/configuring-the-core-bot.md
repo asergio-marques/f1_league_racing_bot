@@ -941,6 +941,7 @@ If a member asks what the bot holds about them, point them to this section.
 - their answers to each signup they submitted: nationality, platform and platform ID, availability, whether they race full-time or as a reserve, preferred teams and teammate, lap times and notes;
 - the nationality they hold now;
 - their check-in answers, attendance, placements, results, standings and penalties;
+- what your league managers decided about them, and any reasons they gave: signups turned down or sent back, placements, moves, sackings, penalties, appeals and attendance pardons;
 - their profile picture, only where your league draws portraits from Discord (`/images use-pfp toggle`). Switching that off keeps the pictures already obtained; and
 - what they did with the bot, in your log channel and in its own audit. The log channel shows what they chose with a button or a menu during a signup.
 
