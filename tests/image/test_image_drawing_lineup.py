@@ -343,10 +343,6 @@ _INTERNAL_WORDS = (
 #: The converter's absence, in the words the render gives it.
 _ABSENT_WORDS = "Inkscape is not installed on this host."
 
-_NOTICES_STILL_HANDED_BACK = (
-    "#672: a lineup drawn for a command still hands its notices back for the reply"
-)
-
 
 @pytest.mark.parametrize(
     "draw,drawn,problem,source",
@@ -357,19 +353,15 @@ _NOTICES_STILL_HANDED_BACK = (
         pytest.param("draw_lineup", "a converter absent", _ABSENT_WORDS, "HOST",
                      id="of_record-a_converter_absent"),
         pytest.param("draw_lineup_for_command", "a picture", None, "LEAGUE",
-                     id="for_command-a_picture",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOTICES_STILL_HANDED_BACK)),
+                     id="for_command-a_picture"),
         pytest.param("draw_lineup_for_command", "a field problem",
                      "the lineup: `team_1` — the template has no rows", "LEAGUE",
-                     id="for_command-a_field_problem",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOTICES_STILL_HANDED_BACK)),
+                     id="for_command-a_field_problem"),
         pytest.param("draw_lineup_for_command", "an internal problem", _INTERNAL_WORDS, "BOT",
-                     id="for_command-an_internal_problem",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOTICES_STILL_HANDED_BACK)),
+                     id="for_command-an_internal_problem"),
         pytest.param("draw_lineup_for_command", "a converter absent",
                      f"the lineup: {_ABSENT_WORDS}", "HOST",
-                     id="for_command-a_converter_absent",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOTICES_STILL_HANDED_BACK)),
+                     id="for_command-a_converter_absent"),
     ],
 )
 async def test_the_lineup_drawing_hands_back_the_picture_the_problem_and_the_notices(

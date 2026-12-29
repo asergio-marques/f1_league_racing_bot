@@ -161,16 +161,14 @@ class LineupPicture:
     headings, repeats counted, a lone notice naming its field, no line
     indented. `draw_lineup` and `draw_review_lineup` write nothing
     to the log channel: the lineup of record and a review's are drawn inside a job, which records
-    them among its own lines, once. `draw_lineup_for_command` runs in no job and reports them
-    itself, handing back *log_link*, the link to the log message holding them, or None where it
-    posted none. *fault_source* says where the fault in *problem* lies, as it does for
-    `CalendarPicture`.
+    them among its own lines, once. `draw_lineup_for_command` runs in no job: it reports them
+    itself and hands back none. *fault_source* says where the fault in *problem* lies, as it does
+    for `CalendarPicture`.
     """
 
     path: Path | None
     problem: str | None
     notices: tuple[str, ...] = field(default_factory=tuple)
-    log_link: str | None = None
     fault_source: FaultSource = FaultSource.LEAGUE
 
 
@@ -283,14 +281,13 @@ class ImageDrawing(Protocol):
         lineup of record: not written to the lineup of record. *named* is the member who ran the
         command, named as the log channel names them, and *what* the command, as a job line names
         it. Hands back the picture drawn, or the problem naming why it could not be — worded for
-        the command's own refusal rather than the text fallback's — and the notices it survived,
-        grouped by kind as the log shows them, which it has reported to the log channel in one
-        message opening with *named* and *what*, the command running in no job, with the link to
-        that message where one was posted. A refusal, even one met before the render, comes back as
-        the problem, and the picture says where its fault lies. Whatever is raised, a fault in the
-        bot while drawing or in reading the division itself (the database cannot be opened), is
-        let out, for the command's own failure path to report, rather than turned into refusal
-        words."""
+        the command's own refusal rather than the text fallback's. The notices it survived are
+        not handed back: the command running in no job, it has reported them to the log channel,
+        grouped by kind, in one message opening with *named* and *what*. A refusal, even one met
+        before the render, comes back as the problem, and the picture says where its fault lies.
+        Whatever is raised, a fault in the bot while drawing or in reading the division itself
+        (the database cannot be opened), is let out, for the command's own failure path to report,
+        rather than turned into refusal words."""
 
     async def draw_review_lineup(
         self, guild: Any, division_id: int, *, include_uncommitted: bool,

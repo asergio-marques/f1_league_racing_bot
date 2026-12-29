@@ -20,7 +20,7 @@ looks like now, for the fingerprint to digest. ``draw_lineup_for_command`` draws
 command's output, ``draw_review_lineup`` draws it for a season review, and ``discard_portraits``
 removes the portraits of accounts no longer drawn. A picture drawn inside a job hands its notices
 back for the job to record, writing nothing to the log channel itself: the one picture it reports
-for is the lineup a command draws, which runs in no job.
+for is the lineup a command draws, which runs in no job, and whose notices it does not hand back.
 """
 from __future__ import annotations
 
@@ -1191,29 +1191,21 @@ class ImageDrawing:
 
         The command runs in no job, so its notices are reported to the log channel in one
         message before this returns, opening with *named*, the member who ran the command, and
-        *what*, the command, as every job line does, then naming the lineup and the division,
-        as well as handed back for its own output, with the link to that message
-        (`LineupPicture.log_link`), or None where no message was posted. (`post_log` contains
-        its own failures.)"""
+        *what*, the command, as every job line does, then naming the lineup and the division.
+        None is handed back: the command's reply does not list them [IMG-PST-039]. (`post_log`
+        contains its own failures.)"""
         division, outcome = await self._render_lineup(guild, division_id, raise_faults=True)
 
-        log_link: str | None = None
         if outcome.notices:
-            logged = await self._post_log(
+            await self._post_log(
                 drawn_notices_line(
                     named, what, f"lineup — {division.name}",
                     grouped_notice_lines(outcome.notices),
                 )
             )
-            jump_url = getattr(logged, "jump_url", None)
-            log_link = jump_url if isinstance(jump_url, str) and jump_url else None
         problem = outcome.problem.message("the lineup") if outcome.problem is not None else None
-        notices = tuple(grouped_notice_lines(outcome.notices))
         path = outcome.png_paths[0] if outcome.png_paths else None
-        return LineupPicture(
-            path=path, problem=problem, notices=notices, log_link=log_link,
-            fault_source=_source_of(outcome),
-        )
+        return LineupPicture(path=path, problem=problem, fault_source=_source_of(outcome))
 
     async def draw_review_lineup(
         self, guild: Any, division_id: int, *, include_uncommitted: bool,

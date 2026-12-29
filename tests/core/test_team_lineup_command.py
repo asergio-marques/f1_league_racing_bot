@@ -394,9 +394,6 @@ _GROUPED = ("Artwork not supplied by the league", f"- `driver_flag_1` — {_NOTI
 _NEUTRAL_LINE = "⛔ The lineup could not be shown."
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#672: `/team lineup` still lists its pictures' notices in its reply"
-)
 @pytest.mark.parametrize(
     "asked",
     [
