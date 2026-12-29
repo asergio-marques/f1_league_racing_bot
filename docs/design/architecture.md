@@ -2175,8 +2175,8 @@ Every post keeps three things, whichever handler sends it:
   which records the one a task is answering, or takes the one the change queue holds, and the host's
   log alone records the failure where none can still be answered.
 
-- [ARC-PST-012] Every log line shall be kept until it is delivered, the factory reset's closing line
-  and the retry worker's own excepted [COR-LOG-021].
+- [ARC-PST-012] While the bot serves a server, every log line shall be kept until it is delivered, the
+  factory reset's closing line and the retry worker's own excepted [COR-LOG-021].
   *Held by:*
   `test_output_router_log_message.py::test_a_line_whose_log_channel_cannot_be_fetched_is_kept_and_the_member_warned`,
   `test_retry_worker.py::test_its_own_line_the_log_channel_cannot_take_is_not_queued`.
