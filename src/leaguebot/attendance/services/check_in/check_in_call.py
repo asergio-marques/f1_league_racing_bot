@@ -578,11 +578,10 @@ def check_in_steps(
             await attendance_record_store.keep_only(db, round_id, drivers)
 
     async def describe_post(ctx: StepContext) -> str:
-        return (
-            f"{call_what(ctx.payload)} (a call discarded is posted by hand with "
-            f"`/attendance post-check-in division: {ctx.payload.get('division_name', '?')} "
-            f"round: {ctx.payload.get('round_number', '?')}`)"
+        by_hand = rsvp_service.posted_by_hand(
+            ctx.payload.get("division_name", "?"), ctx.payload.get("round_number", "?")
         )
+        return f"{call_what(ctx.payload)} ({by_hand})"
 
     return {
         GIVE_UP: Step(GIVE_UP, StepKind.SAVE, give_up, still_due=give_up_still_due,

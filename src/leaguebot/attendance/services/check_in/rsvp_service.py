@@ -364,6 +364,15 @@ MAY_HAVE_LANDED = (
 )
 
 
+def posted_by_hand(division: object, round_number: object) -> str:
+    """How a stop notice says a discarded call is posted: `/attendance post-check-in`, the division
+    and the round filled in for a manager to copy [ATT-CAL-041]."""
+    return (
+        f"a call discarded is posted by hand with "
+        f"`/attendance post-check-in division: {division} round: {round_number}`"
+    )
+
+
 def left_for_the_queue(
     earlier: bool, answers_kept: bool, vanished: bool, timed_out: bool = False
 ) -> str:
