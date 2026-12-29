@@ -25,6 +25,10 @@ back. A round with no change in hand is put back by the stage it was left at:
   results_posted``, so interim results already posted are not posted again, and the old prompt's id
   (and the approval message's) for the change to delete once the new prompt stands, with every
   part of either where it was posted in several messages;
+- every session in, no review yet, and an earlier round still unfinished [RES-SUB-048]: it goes
+  on waiting [RES-RST-004], its sessions and channel kept. ``results.review.wait`` is asked only
+  where the row names no message, the bot having stopped or the post having been discarded before
+  one was recorded;
 - its appeals stage: ``results.appeals.open`` with the old prompt's id, and every part of it;
 - a FINAL round with its channel still open, which only a run from before this change can leave:
   ``results.review.close_stale``, in place of a dead review posted again at every restart;
@@ -34,9 +38,9 @@ back. A round with no change in hand is put back by the stage it was left at:
   its notes were posted, so it is never taken for a first paste cut short, whose results recovery
   deletes, nor for a review, whatever the flag a resubmission left up;
 - a round whose last paste finished but whose review never opened, because its opening was
-  discarded: ``results.review.open`` again. **The queue's own record is the durable mark that the
+  discarded, or because its wait ended with nothing asked: ``results.review.open`` again. **The queue's own record is the durable mark that the
   last paste finished** (:func:`~leaguebot.framework.services.queue.queue_records.ever_asked`): the paste asks
-  for the review as its last act, and the request is kept in whatever state it ends. Without the
+  for the review, or says that the round waits, as its last act, and the request is kept in whatever state it ends. Without the
   mark such a round, results all in and review flag still down, is indistinguishable from a first
   paste cut short, whose results recovery deletes.
 
@@ -62,6 +66,7 @@ from typing import Any, Protocol
 
 import discord
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -69,7 +74,7 @@ from leaguebot.framework.services.queue.queue_records import ever_asked, unfinis
 from leaguebot.framework.utils.channels import channel_gone
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import name_of_member
-from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.review import review_open_change, review_wait
 from leaguebot.results.services.submission import resubmission_changes, submission_changes, submission_turn_change
 from leaguebot.results.services.submission.channel_replacement import (
     KIND as REPLACE_CHANNEL_KIND,
@@ -107,8 +112,9 @@ def _name_every_part(
 #: Every kind of change that carries out part of a round's submission: a paste's turn, the
 #: cancelled sessions' lines and the closing of a channel they leave, a resubmission and its swap,
 #: the opening of the submission and its clearing at a restart (the row of an opening whose
-#: prompt is still to be posted already stands open), and the replacement of a deleted channel. A
-#: payload names its round, or only the channel it was typed in.
+#: prompt is still to be posted already stands open), the replacement of a deleted channel, and
+#: the message saying that a round waits. A payload names its round, or only the channel it was
+#: typed in.
 SUBMISSION_KINDS: tuple[str, ...] = (
     submission_changes.KIND,
     submission_changes.RESTART_KIND,
@@ -121,6 +127,7 @@ SUBMISSION_KINDS: tuple[str, ...] = (
     submission_changes.CLOSE_KIND,
     resubmission_changes.KIND,
     REPLACE_CHANNEL_KIND,
+    review_wait.KIND,
 )
 
 #: Those of `SUBMISSION_KINDS` that run on the lane of the channel their payload names.
@@ -131,6 +138,7 @@ _CHANNEL_LANE_KINDS: tuple[str, ...] = (
     submission_turn_change.RESUBMISSION_CONFIG_KIND,
     submission_changes.CLOSE_KIND,
     resubmission_changes.KIND,
+    review_wait.KIND,
 )
 
 
@@ -208,7 +216,8 @@ async def recover_review(
 
 async def _stage(db_path: str, row: OpenChannelRow) -> str | None:
     """The stage a round with no change in hand was left at: ``"final"``, ``"cancelled"``,
-    ``"appeals"``, ``"report"`` or ``"opening"``, or ``None`` where it is a first paste cut short.
+    ``"appeals"``, ``"report"``, ``"waiting"`` or ``"opening"``, or ``None`` where it is a first
+    paste cut short.
 
     A round that ended cancelled is told before its review flag is read: a resubmission leaves the
     flag at 1, and the round is no review but one whose channel is left to close."""
@@ -220,9 +229,12 @@ async def _stage(db_path: str, row: OpenChannelRow) -> str | None:
     if row["in_penalty_review"]:
         return "appeals" if status == RoundStatus.AWAITING_APPEAL_VERDICTS.value else "report"
     round_id = int(row["round_id"])
+    async with get_connection(db_path) as db:
+        if await review_wait.review_waits_on(db, round_id):
+            return "waiting"
     if any(
         payload.get("round_id") == round_id
-        for payload in await ever_asked(db_path, [review_open_change.KIND])
+        for payload in await ever_asked(db_path, [review_open_change.KIND, review_wait.KIND])
     ):
         return "opening"
     return None
@@ -281,6 +293,15 @@ async def _put_back(
         )
         return
 
+    if stage == "waiting":
+        if row["waiting_message_id"] is None:
+            wait = review_wait.wait_request(
+                round_id, channel_id, round_number=int(row["round_number"]),
+                division_name=row["division_name"],
+            )
+            await queue.ask(wait.kind, wait.payload, origin=_BOT, what=wait.what)
+        log.info("Recovery: round %s still waits for earlier rounds", round_id)
+        return
     if stage == "final":
         await queue.ask(
             review_open_change.CLOSE_STALE_KIND,

@@ -521,7 +521,6 @@ async def test_a_wait_ended_during_an_amendment_opens_the_review_without_its_tab
 # ---------------------------------------------------------------------------
 
 
-@NOT_WAITING
 @pytest.mark.parametrize("recorded", [
     pytest.param(True, id="its message standing"),
     pytest.param(False, id="stopped before its message was posted"),
