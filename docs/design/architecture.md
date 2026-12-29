@@ -537,9 +537,12 @@ what the other modules ask of a driver in a league whose image module is off.
 
 - [ARC-MOD-014] The image module shall draw what it is handed, and import no other module.
   *Held by:* for the imports, `.importlinter`, `image-uses-no-other-module`.
-  - [ARC-MOD-015] It shall post nothing. A lineup a command draws, which runs in no job, reports its
-    own notices.
-    *Held by:* none.
+  - [ARC-MOD-015] It shall post nothing. The two drawings that run in no job, a lineup a command
+    draws and an `/images test` preview, shall each write their own notices to the log channel.
+    *Held by:* for the two drawings' notices,
+    `test_image_drawing_lineup.py::test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_channel_in_one_message`
+    and `test_image_cog_test_commands.py::test_the_notices_are_logged_as_well_as_shown`; for the
+    rest, none.
   - [ARC-MOD-016] Another module shall reach it only through the drawing it is handed and the models
     image declares.
     *Held by:* in part: `.importlinter`,
@@ -557,27 +560,29 @@ posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST
 module hands back the picture, or none, and the lines saying what the drawing had to report, so the
 module that posts keeps the posting and chooses the kind of post (a standing post for a session's
 table and the standings, a notice for a verdict and the batch's heading), and the lines reach the
-log channel as lines of the job that posts. The one drawing the builder hands every other module
-carries each picture's gate, drawing and discard. The remedy for a fault names the posting part's
-own command, which image, only drawing, does not know. Image's render and its configuration are
-image's alone, so that the one gate and the fall back to text are the image module's to keep and no
-module reaches round them. The builder joins the parts of `PreviewSources` and hands them in. The
-image module implements the protocol core declares, and the builder hands it in, as results reaches
-attendance [ARC-MOD-019]. Core's own graphics (the calendar, the lineup) are asked for through it,
-with the capacity guards, the artwork signature and the checks that a calendar or a lineup is
-wanted, and both season reviews' image section is asked for through it too, with the faults that
-refuse a confirmation or an approval (the rasteriser, the templates, the per-tier colours, the
-portrait settings), rather than drawn or read by importing the module. With the module off the
-reviews ask it for the switch's line alone (`nationality_review_lines`), through the same protocol
-and under the same catch-all as the module's review section (`review_section`; the season cog's
-image review section, under "Errors and failures"), because the switch governs with the module off.
-Whether a driver's nationality is accepted at all is asked of it too, as the nationality switch it
-reads on the caller's own connection whatever the module's switch says, by core's reader of a
-driver's names, by the bulk sign-up of test mode and by the check of `/driver nationality`, each
-handed the drawing; signup, results, attendance and the image module hand it on to the reader, so
-that no module reads the switch's table but image. That is not the object of named operations
-rejected above: a hook is a moment several modules take part in, and this is a question one module
-answers.
+log channel as lines of the job that posts. The two drawings that run in no job each write
+their notices through the log writer they are handed (`ImageDrawing.draw_lineup_for_command`,
+and `preview_runner` for a preview). The one `ImageDrawing` the builder hands every other
+module carries each picture's gate, drawing and discard. The remedy for a fault names the
+posting part's own command, which image, only drawing, does not know. Image's render and its
+configuration are image's alone, so that the one gate and the fall back to text are the image
+module's to keep and no module reaches round them. The builder joins the parts of `PreviewSources`
+and hands them in. The image module implements the protocol core declares, and the builder
+hands it in, as results reaches attendance [ARC-MOD-019]. Core's own graphics (the calendar,
+the lineup) are asked for through it, with the capacity guards, the artwork signature and the checks
+that a calendar or a lineup is wanted, and both season reviews' image section is asked for through
+it too, with the faults that refuse a confirmation or an approval (the rasteriser, the templates,
+the per-tier colours, the portrait settings), rather than drawn or read by importing the module.
+With the module off the reviews ask it for the switch's line alone (`nationality_review_lines`),
+through the same protocol and under the same catch-all as the module's review section
+(`review_section`; the season cog's image review section, under "Errors and failures"), because the
+switch governs with the module off. Whether a driver's nationality is accepted at all is asked of it
+too, as the nationality switch it reads on the caller's own connection whatever the module's switch
+says, by core's reader of a driver's names, by the bulk sign-up of test mode and by the check of
+`/driver nationality`, each handed the drawing; signup, results, attendance and the image module
+hand it on to the reader, so that no module reads the switch's table but image. That is not the
+object of named operations rejected above: a hook is a moment several modules take part in, and this
+is a question one module answers.
 
 ### A module and one that depends on it
 

@@ -229,14 +229,16 @@ each pinned by a test in
   block or not, once, through `framed_picture_lines` (`job_notice_lines`), with `named | what |`, a
   line already so opened being left as it is. It joins only its blocks in one line, so that they
   reach the log in one message and the reply links to it once: the mark tells a block from the job's
-  other lines, and opening needs no mark. What `ImageDrawing` draws for core (the calendar, the
-  lineups and a review's pictures) comes back as the grouped lines alone (`grouped_notice_lines`),
-  with no heading and no mark, which core's jobs head and open in one go through
-  `drawn_notices_line`, as does the lineup a command draws; a preview's runner opens its own message
-  (`preview_runner._log_notices`). The framing is done before `StepFailedOnDiscord.carrying` keeps
-  the lines, because a `str` subclass does not survive being saved in a result; a job that drew
-  several pictures keeps each one's label and notices (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a
-  stop loses neither which picture a notice belongs to nor the block's opening
+  other lines, and opening needs no mark. What `ImageDrawing` draws for core's jobs (the calendar,
+  the lineups of record and a review's pictures) comes back as the grouped lines alone
+  (`grouped_notice_lines`), with no heading and no mark, which the jobs head and open in one go
+  through `drawn_notices_line`. The lineup a command draws hands back no notices: its drawing opens
+  its own log message through `drawn_notices_line`. A preview's runner opens the one message
+  holding its blocks through `job_notice_lines` (`preview_runner._log_notices`). The framing is done
+  before `StepFailedOnDiscord.carrying` keeps the lines, because a `str` subclass does not survive
+  being saved in a result; a job that drew several pictures keeps each one's label and notices
+  (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a stop loses neither which picture a notice belongs to
+  nor the block's opening
   (`test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label`).
 
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue starts.

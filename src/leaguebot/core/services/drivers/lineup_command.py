@@ -6,10 +6,8 @@ The command's output is **not** the lineup of record [COR-LIN-018]: nothing is w
 command rather than falling back to text**: the caller is the one person able to fix the template,
 and text in its place would hide a broken template from them [COR-LIN-021, IMG-PST-008]. The drawing
 has already reported each division's notices to the log channel, opening with the member and the
-command it is handed and headed with the division, so nothing here reports them a second time;
-what is kept here is each division's notices with the link to that message, labelled as the log
-line names the picture, for the command to tell the manager alone ([COR-LIN-020, IMG-PST-021]: no
-notice in a channel the drivers read).
+command it is handed and headed with the division, so nothing here reports them a second time,
+and the command's reply does not list them [COR-LIN-020, IMG-PST-039].
 
 The cog chooses the replies and their visibility; the rules are here, so they can be tested with
 no interaction involved [ARC-LAY-023].
@@ -25,7 +23,6 @@ from typing import Any
 
 from leaguebot.core.models.division import Division
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
-from leaguebot.framework.models.change import DrawnNotices
 
 
 @dataclass(frozen=True)
@@ -37,15 +34,13 @@ class CommandLineups:
     one released as the drawing ends. *refused* is the division that could not be drawn, by name,
     and *problem* the image module's words for why, worded for the command's own refusal; both
     are None where every division drew. A refusal stops the drawing there: no division after it
-    is drawn. *notices* are the notices of each division drawn, refused or not, in order, each
-    labelled `lineup — <division>` as the drawing's log line is, with the link to that line.
+    is drawn.
     """
 
     drawn: bool
     paths: tuple[Path, ...] = field(default_factory=tuple)
     refused: str | None = None
     problem: str | None = None
-    notices: tuple[DrawnNotices, ...] = field(default_factory=tuple)
 
 
 @asynccontextmanager
@@ -66,7 +61,6 @@ async def lineups_for_command(
     they would be the one leak no posting path accounts for.
     """
     drawn_paths: list[Path] = []
-    noticed: list[DrawnNotices] = []
     try:
         if not await drawing.lineup_wanted():
             yield CommandLineups(drawn=False)
@@ -77,20 +71,13 @@ async def lineups_for_command(
             )
             if picture.path is not None:
                 drawn_paths.append(picture.path)
-            if picture.notices:
-                noticed.append(DrawnNotices(
-                    f"lineup — {division.name}", tuple(picture.notices), picture.log_link
-                ))
             if picture.problem is not None:
                 yield CommandLineups(
                     drawn=True, paths=tuple(drawn_paths),
                     refused=division.name, problem=picture.problem,
-                    notices=tuple(noticed),
                 )
                 return
-        yield CommandLineups(
-            drawn=True, paths=tuple(drawn_paths), notices=tuple(noticed)
-        )
+        yield CommandLineups(drawn=True, paths=tuple(drawn_paths))
     finally:
         for path in drawn_paths:
             drawing.discard_picture(path)

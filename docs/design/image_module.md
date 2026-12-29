@@ -416,18 +416,18 @@ kind (`grouped_notice_lines`), each kind headed by its words (`KIND_WORDS` in `i
 post aspect's drawing comes back as a `NoticeBlock`, marked and left unopened, and the line saying
 why a picture was not drawn comes back unopened too: a drawing knows no member, so the job that drew
 the picture opens each with the member and the change (`framework.md`, "How a change is carried
-out"). What `ImageDrawing` draws for core comes back as the grouped lines alone, for core's jobs to
+out"). What `ImageDrawing` draws for core's jobs comes back as the grouped lines alone, for them to
 head and open. The rules a league reads, the headings in plain words, repeats counted, a lone notice
 naming its field and no template's key, are the image specification's [IMG-PST-020, IMG-PST-023,
-IMG-PST-024]. The one drawing that writes its own notices, the lineup a command draws, is
+IMG-PST-024]. Two drawings write their own notices [ARC-MOD-015]. The lineup a command draws is
 `ImageDrawing.draw_lineup_for_command`, which, handed the member and the command, writes its notices
-to the log, opening with both, and hands back the link to the message it logs, for the command to
-tell its manager the notices with (`LineupPicture.log_link`). The `/images test` previews write
-their notices through the writer the runner is handed (`preview_runner`), opening with the member
-and the preview's command and naming what each picture drew. A new kind of notice takes its words
-from `KIND_WORDS` (`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork
-fell back", for a fallback and the bot's own artwork alike, which would state a fallback where the
-bot's own artwork was drawn [IMG-ART-013].
+to the log, opening with both, and hands back neither notices nor link, the command's reply not
+listing them [IMG-PST-039]. The `/images test` previews write theirs through the writer the runner
+is handed (`preview_runner`), opening with the member and the preview's command and naming what each
+picture drew. A new kind of notice takes its words from `KIND_WORDS`
+(`test_every_notice_kind_has_a_heading_case`). *Rejected:* one heading, "Artwork fell back", for a
+fallback and the bot's own artwork alike, which would state a fallback where the bot's own artwork
+was drawn [IMG-ART-013].
 
 As the new picture is posted before the old is deleted [ARC-CHG-020], a refused post leaves the
 league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014].

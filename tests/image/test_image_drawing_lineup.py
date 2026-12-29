@@ -4,9 +4,10 @@ Core asks whether the league draws its lineup and has one division's lineup draw
 (`core/services/modules/image_drawing.py`); the image module answers in `image/services/render/image_drawing.py`.
 These tests hold its answers: the three gates read, a gate that cannot be read answering text with
 the error in the host's log alone, the lineup drawn from the division's committed seats with the
-portraits refreshed at the league's own trigger, the picture, the problem and the notices handed
-back with nothing posted, and the notices reported to the log channel in one message naming the
-division. Core's posting of the lineup is tested against a stand-in for this drawing, under
+portraits refreshed at the league's own trigger, the picture and the problem handed back with
+nothing posted, and the notices handed back to the job that draws the lineup or, for
+`/team lineup`, which runs in none, written to the log channel in one message naming the division.
+Core's posting of the lineup is tested against a stand-in for this drawing, under
 `tests/core/`.
 """
 from __future__ import annotations
@@ -41,8 +42,7 @@ def _asked(draw: str, **handed):
 
 
 #: The lineup drawn as the lineup of record (`draw_lineup`), and as `/team lineup`'s output
-#: (`draw_lineup_for_command`); both draw the same seats, at the same trigger, and report their
-#: notices the same way.
+#: (`draw_lineup_for_command`); both draw the same seats, at the same trigger.
 DRAWS = [
     pytest.param("draw_lineup", id="of_record"),
     pytest.param(
@@ -245,41 +245,27 @@ def _two_lineup_notices():
     ]
 
 
-#: The link Discord gives the log channel's message holding the notices, where it takes it.
-NOTICES_LINK = "https://discord.test/4242/7"
-
-
-@pytest.mark.parametrize("log_channel", ["takes", "refuses"])
 async def test_a_lineup_drawn_for_a_command_reports_its_notices_to_the_log_channel_in_one_message(
-    db_path, monkeypatch, log_channel,
+    db_path, monkeypatch,
 ):
     """Pro's lineup drawn with two notices as `/team lineup`'s output, which runs in no job: the
     drawing itself reports them to the log channel, in one message opening with the member and the
     command, as every entry does, then the lineup and the division and the notices grouped by kind,
-    and never to the lineup channel [IMG-PST-021, IMG-PST-022].
-    The same grouped notices come back for the command's reply.
-    It hands back the link to that message, for the command's reply to point to [IMG-PST-025,
-    IMG-PST-026];
-    where the log channel would not take it, and no message was posted, it hands back
-    no link."""
+    and never to the lineup channel [IMG-PST-021, IMG-PST-022]."""
     _portraits_spied(monkeypatch)
     guild, channel, _ = _guild()
     drawing, _, post_log, _ = _drawing(
         db_path, outcome=NS(problem=None, notices=_two_lineup_notices(), png_paths=[])
     )
-    post_log.return_value = (MagicMock(jump_url=NOTICES_LINK) if log_channel == "takes"
-                             else None)
 
-    picture = await drawing.draw_lineup_for_command(guild, DIVISION_ID, **COMMANDED)
+    await drawing.draw_lineup_for_command(guild, DIVISION_ID, **COMMANDED)
 
     grouped = grouped_notice_lines(_two_lineup_notices())
     [call] = post_log.await_args_list
     assert call.args[0] == "\n".join(
         ["`Alex` (<@4242>) | `/team lineup` | Image render notices — lineup — Pro:", *grouped]
     )
-    assert tuple(picture.notices) == tuple(grouped)
     channel.send.assert_not_awaited()
-    assert picture.log_link == (NOTICES_LINK if log_channel == "takes" else None)
 
 
 #: The lineups drawn inside a change's job: the lineup of record (the lineup job's), and the lineup
@@ -382,9 +368,11 @@ async def test_the_lineup_drawing_hands_back_the_picture_the_problem_and_the_not
     db_path, monkeypatch, tmp_path, draw, drawn, problem, source,
 ):
     """Pro's lineup drawn, with one notice: the drawing hands core the picture's path where it was
-    drawn, or the problem's words where it could not be, and the notices grouped by kind either
-    way. It
-    posts nothing to Pro's lineup channel. Drawn as the lineup of record, the problem is its bare
+    drawn, or the problem's words where it could not be. Drawn as the lineup of record, the notices
+    come back grouped by kind either way, for the job that posts it to record. Drawn as
+    `/team lineup`'s output, picture or refusal alike, none comes back, the command's reply not
+    listing them, and one message to the log channel holds the notice [COR-LIN-020, IMG-PST-039].
+    It posts nothing to Pro's lineup channel. Drawn as the lineup of record, the problem is its bare
     detail, which the text lineup's fallback line carries. Drawn as `/team lineup`'s output, it
     is the words the command's refusal reads today: the lineup and the field at fault named before
     the detail, and an internal fault, which no league can act on, never detailed. The converter's
@@ -420,14 +408,19 @@ async def test_the_lineup_drawing_hands_back_the_picture_the_problem_and_the_not
         else NS(problem=fault, notices=[notice], png_paths=[])
     )
     guild, channel, _ = _guild()
-    drawing, captured, *_ = _drawing(db_path, outcome=outcome)
+    drawing, captured, post_log, _ = _drawing(db_path, outcome=outcome)
 
     picture = await getattr(drawing, draw)(guild, DIVISION_ID, **_asked(draw))
 
     assert picture.path == (png if fault is None else None)
     assert picture.problem == problem
     assert picture.fault_source is FaultSource[source]
-    assert tuple(picture.notices) == tuple(grouped_notice_lines([notice]))
+    if draw == "draw_lineup_for_command":
+        [logged] = post_log.await_args_list
+        assert notice.detail in logged.args[0]
+        assert tuple(picture.notices) == ()
+    else:
+        assert tuple(picture.notices) == tuple(grouped_notice_lines([notice]))
     channel.send.assert_not_awaited()
     assert bool(captured["kwargs"].get("raise_faults")) is (draw == "draw_lineup_for_command")
 

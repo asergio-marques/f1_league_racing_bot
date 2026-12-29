@@ -8,8 +8,9 @@ The rasteriser is an external binary (Inkscape) that no package declaration inst
 absence is fatal to the module [IMG-MOD-027] and is reported rather than raised.
 
 The render writes nothing to Discord and holds no log writer: its notices go back on the outcome,
-for a job to hand back as a line, or for the `/images test` preview to write through the router's
-`post_log`, which it is handed (`preview_runner`).
+for a job to hand back as a line, or, for the two drawings that run in no job, to be written through
+the router's `post_log`, which each is handed: a lineup a command draws
+(`ImageDrawing.draw_lineup_for_command`) and an `/images test` preview (`preview_runner`).
 """
 from __future__ import annotations
 

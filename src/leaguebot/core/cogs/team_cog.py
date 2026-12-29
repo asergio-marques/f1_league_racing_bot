@@ -29,9 +29,9 @@ from leaguebot.core.utils.channel_guard import league_admin_only, league_manager
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
-from leaguebot.framework.utils.log_lines import drawn_notices_section, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
-from leaguebot.utils.messages import as_written, chunk_message
+from leaguebot.utils.messages import as_written
 
 log = logging.getLogger(__name__)
 
@@ -399,16 +399,6 @@ class TeamCog(commands.Cog):
     # /team lineup  — show placed drivers per team for the active season
     # ------------------------------------------------------------------
 
-    @staticmethod
-    async def _tell_notices(interaction: discord.Interaction, section: str) -> None:
-        """Tell the manager alone the notices of the pictures drawn, one follow-up for each part
-        Discord's message limit leaves: a lineup of several divisions can note more than one
-        message holds, and a failed send would cost the manager the notices and their link."""
-        if not section:
-            return
-        for part in chunk_message(section):
-            await interaction.followup.send(part, ephemeral=True)
-
     @team.command(
         name="lineup",
         description="Show the confirmed team lineups of the season being raced.",
@@ -447,7 +437,7 @@ class TeamCog(commands.Cog):
         Every refusal is sent to the manager alone, and so first takes down the public
         acknowledgement (`_PublicAcknowledgement`), which would otherwise give the first
         follow-up its own visibility and show the refusal in the channel [COR-LIN-020, 022,
-        IMG-PST-021].
+        IMG-PST-038].
         """
         season = await self.bot.season_service.get_confirmed_season(
 
@@ -490,19 +480,13 @@ class TeamCog(commands.Cog):
             named=interaction_member(interaction), what=describe(interaction),
         ) as lineups:
             if lineups.drawn:
-                # The notices are told to the manager alone, whatever `public` says: a channel
-                # the drivers read carries the picture and nothing else [COR-LIN-020, 022,
-                # IMG-PST-021].
-                section = drawn_notices_section(lineups.notices)
                 if lineups.problem is not None:
                     refusal = (
                         f"❌ {lineups.problem}\n"
                         f"_Lineup for **{lineups.refused}** was not drawn._"
                     )
-                    # The section is always a follow-up of its own, never carried in the refusal.
                     await acknowledgement.take_down()
                     await interaction.followup.send(refusal, ephemeral=True)
-                    await self._tell_notices(interaction, section)
                     return
 
                 if lineups.paths:
@@ -519,7 +503,6 @@ class TeamCog(commands.Cog):
                                 files=list(batch), ephemeral=not public
                             )
                             acknowledgement.sent()
-                        await self._tell_notices(interaction, section)
                         return
                     finally:
                         for attachment in files:
@@ -592,7 +575,7 @@ class _PublicAcknowledgement:
 
     Discord gives the first follow-up after a deferral the deferral's visibility, whatever the
     follow-up asks, so a refusal sent first would be shown in the channel the drivers read
-    [COR-LIN-020, 022, IMG-PST-021]. `take_down` deletes the acknowledgement while it stands, so
+    [COR-LIN-020, 022, IMG-PST-038]. `take_down` deletes the acknowledgement while it stands, so
     that the next follow-up is seen as it asks, by the manager alone. Where Discord refuses the
     deletion, the channel is given one neutral line, naming no problem, as that first follow-up, and
     the refusal follows privately all the same. `standing` is cleared once anything has been sent,

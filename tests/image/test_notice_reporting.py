@@ -194,13 +194,23 @@ async def test_twenty_notices_post_one_message_not_twenty():
 
 
 @pytest.mark.asyncio
-async def test_the_posted_message_is_returned_so_a_caller_can_link_to_it():
+async def test_two_pictures_are_logged_in_one_message_opened_once_and_handed_back():
+    """A preview drew two pictures, each with a flag falling back. Both are logged in one message,
+    opened once with the member and the command, with a block for each picture beneath [IMG-PST-021,
+    IMG-PST-022]; and the message is handed back, for the reply to link to."""
     bot = _bot()
 
     message = await _log_notices(
-        bot.output_router.post_log, [("Standings", [_notice()])], named=NAMED, what=WHAT
+        bot.output_router.post_log,
+        [("Drivers — Pro", [_notice()]), ("Teams — Pro", [_notice()])],
+        named=NAMED, what=WHAT,
     )
 
+    notices = "\n".join(grouped_notice_lines([_notice()]))
+    bot.output_router.post_log.assert_awaited_once_with(
+        f"{NAMED} | {WHAT} | Image render notices — Drivers — Pro:\n{notices}\n"
+        f"Image render notices — Teams — Pro:\n{notices}"
+    )
     assert message.jump_url == "http://j/1"
 
 

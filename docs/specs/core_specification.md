@@ -232,7 +232,7 @@
 - [COR-LOG-027] Every change a member makes to a driver's placement or account shall be audited as a change to the configuration is [COR-LOG-002]: assigning, unassigning, moving, releasing, sacking and turning down a driver, and changing the account they use, a merge included.
 - [COR-LOG-004] Every command, button and form that changes something, or tries to, whoever uses it, shall record every outcome in the log channel: its success, its refusal and its failure and, where it asks for a confirmation, that confirmation cancelled, left to lapse, replaced by a newer one, or closed by a change to what it was drawn from.
 - [COR-LOG-005] A view, a list and a preview change nothing and shall record nothing, their refusals included.
-  - [COR-LOG-006] A preview's failure is recorded all the same, as any command's is, and what it was drawn without as the image specification says [IMG-LOG-003].
+  - [COR-LOG-006] A preview's failure is recorded all the same, as any command's is, and what it was drawn without as the image specification says [IMG-LOG-003]. What the pictures of "team lineup" were drawn without is recorded too [COR-LIN-018].
 
 ### A line
 - [COR-LOG-007] A line shall name the member, the command and its outcome, and state beneath it the values that were set, each in words a league reads, never by a column's name, a stored code or a database id.
@@ -1280,9 +1280,9 @@
 - [COR-LIN-017] One that a league admin discards shall be named with what puts it right: that it is posted with the next change to the division's drivers.
 
 ### "team lineup"
-- [COR-LIN-018] "team lineup" shall show the lineup of one division, or of every division by tier where none is named. It is a league manager's, changes nothing and records nothing, and replaces nothing in a lineup channel.
+- [COR-LIN-018] "team lineup" shall show the lineup of one division, or of every division by tier where none is named. It is a league manager's, changes nothing and records nothing but what its pictures were drawn without [IMG-PST-021], and replaces nothing in a lineup channel.
 - [COR-LIN-019] It shall be refused while no season is being raced, Pending completion apart.
-- [COR-LIN-020] It shows them to the member alone, or to the channel where its "public" option says so. A refusal, and what a picture was drawn without, are told to the member alone whatever it says.
+- [COR-LIN-020] It shows them to the member alone, or to the channel where its "public" option says so. A refusal is told to the member alone whatever it says. What a picture was drawn without is not told in the reply, only recorded [COR-LIN-018].
 - [COR-LIN-021] Where lineups are posted as pictures it shall draw one for each division, ten at most to a message. Where one cannot be drawn none shall be shown, and that division named.
 - [COR-LIN-022] Where the reply was to be public, its acknowledgement in the channel is deleted before the refusal. Where Discord refuses that, the channel is shown "The lineup could not be shown" and nothing of the problem.
 - [COR-LIN-023] Where Discord refuses a later message of several, those sent stay and the member alone is told.

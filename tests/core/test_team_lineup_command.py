@@ -34,7 +34,6 @@ import discord
 import pytest
 
 from leaguebot.core.cogs.team_cog import TeamCog
-from tests.support.drawn_notices import told_section
 from tests.support.lineup_drawing import LineupDrawingStub
 from tests.support.undecorate import undecorate
 
@@ -384,12 +383,11 @@ async def test_a_drawn_lineup_is_sent_as_files(tmp_path, public):
     cog.bot.output_router.post_log.assert_not_awaited()
 
 
-#: What the drawing noted of Division 1's lineup, and the link to the log channel's message it
-#: reported the notice in.
+#: What the drawing noted of Division 1's lineup.
 _NOTICE = "a fallback flag stood in for Zara's"
-#: That notice as the drawing hands it back: its kind's heading, then the notice naming its field.
+#: That notice as the stand-in for the drawing hands it back: its kind's heading, then the notice
+#: naming its field.
 _GROUPED = ("Artwork not supplied by the league", f"- `driver_flag_1` — {_NOTICE}")
-_NOTICES_LINK = "https://discord.test/4242/7"
 
 
 #: The one line the channel is shown where Discord refuses to delete the acknowledgement.
@@ -404,39 +402,23 @@ _NEUTRAL_LINE = "⛔ The lineup could not be shown."
         "refused_after",
         "refused_after_public",
         "refused_after_public_undeletable",
-        "unlinked",
     ],
 )
-async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_link(
-    tmp_path, asked,
-):
+async def test_a_drawn_lineup_s_notices_are_not_told_in_the_reply(tmp_path, asked):
     """The league draws its lineup, and Division 1's lineup is drawn with a notice, a fallback
-    flag standing in for Zara's, which the drawing reported to the log channel and hands back
-    grouped under its kind's heading, naming its field. Asked for
-    privately or publicly, the manager is sent the picture as asked, and the picture's post
-    carries no text at all, so neither the notice nor a link; the manager is also sent, seen by them
-    alone whatever `public` says, one follow-up listing the notice, grouped as it came, under "Image
-    notices", labelled as the log line names the picture (`lineup — Division 1`) and linked to the
-    log channel's message holding it
-    ([COR-LIN-020, IMG-PST-021]: no notice in a channel the drivers read). Where
-    Division 2 is then refused (the template is missing a field), no picture is sent, and the
-    manager is told the refusal and, seen by them alone, the notice already logged, linked. Asked
-    for publicly, the channel is shown neither: the public acknowledgement is deleted before
-    anything is sent, and the refusal and then the notice are each seen by the manager alone
-    [COR-LIN-022]; where Discord refuses to delete the acknowledgement,
-    the channel is shown one line naming no problem ("⛔ The lineup could not be shown.") and the
-    manager is still told the refusal and the notice privately. Where
-    the log channel would not take the notice, which costs the link and nothing else
-    [IMG-PST-026], the picture is still sent privately and the
-    follow-up still lists the notice under its label, with no link."""
+    flag standing in for Zara's. Asked for privately or publicly, the manager is sent the picture
+    as asked, with no text, and nothing else. Where Division 2 is then refused (the template is
+    missing a field), no picture is sent and the manager alone is told the refusal, and nothing
+    else. Asked for publicly, the public acknowledgement is deleted before the refusal is sent, so
+    the channel is shown nothing [COR-LIN-022]; where Discord refuses to delete it, the channel is
+    shown one line naming no problem ("⛔ The lineup could not be shown.") and the manager is still
+    told the refusal privately. No message sent, in the channel or to the manager, holds the
+    "Image notices" heading or the notice: the log channel alone records it, which the image
+    module's drawing does [COR-LIN-020, IMG-PST-039]."""
     png = tmp_path / "lineup.png"
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    linked = asked != "unlinked"
-    division_1 = {"picture": png, "notices": _GROUPED}
-    if linked:
-        division_1["log_link"] = _NOTICES_LINK
     divisions = [_division(11, "Division 1", 1)]
-    by_division = {11: division_1}
+    by_division = {11: {"picture": png, "notices": _GROUPED}}
     refused = asked.startswith("refused_after")
     if refused:
         divisions.append(_division(12, "Division 2", 2))
@@ -445,101 +427,30 @@ async def test_a_drawn_lineup_s_notices_are_told_to_the_manager_alone_with_a_lin
     cog = _make_cog(
         divisions=divisions, teams=[_team("Alpha", 1, [(1, None, None)])], drawing=drawing
     )
-    interaction = _interaction(deletable=not asked.endswith("undeletable"))
+    undeletable = asked.endswith("undeletable")
+    interaction = _interaction(deletable=not undeletable)
 
     await _lineup(cog, interaction, public="public" in asked)
 
-    section = told_section("lineup — Division 1", _NOTICES_LINK if linked else None, _GROUPED)
     calls = interaction.followup.send.await_args_list
-
-    def _content(call) -> str:
-        return str(call.args[0] if call.args else call.kwargs.get("content", ""))
-
-    told = [call for call in calls if section in _content(call)]
-    assert len(told) == 1, calls
-    assert told[0].kwargs["ephemeral"] is True
-    assert "files" not in told[0].kwargs
     pictures = [call for call in calls if "files" in call.kwargs]
     if refused:
         assert pictures == [], calls
-        assert any(f"❌ {_PROBLEM}" in _content(call) for call in calls), calls
-        if "public" in asked:
-            interaction.response.defer.assert_awaited_once_with(ephemeral=False)
-            undeletable = asked.endswith("undeletable")
-            channel = [text for text, alone in interaction.shown if not alone]
-            assert channel == ([_NEUTRAL_LINE] if undeletable else []), interaction.shown
-            if not undeletable:
-                assert interaction.deleted_after == 0, interaction.shown
-            private = [text for text, alone in interaction.shown if alone]
-            assert private[0] == (
-                f"❌ {_PROBLEM}\n_Lineup for **Division 2** was not drawn._"
-            ), interaction.shown
-            assert [text for text in private[1:] if section in text] == [section], (
-                interaction.shown
-            )
-        return
-    if not linked:
-        assert not any("see them in the log" in _content(call) for call in calls), calls
-    [picture] = pictures
-    assert picture.args == () and "content" not in picture.kwargs
-    assert picture.kwargs["ephemeral"] is (asked != "public")
-
-
-@pytest.mark.parametrize("refused", [False, True], ids=["both_drawn", "division_2_refused"])
-async def test_a_notices_section_over_the_message_limit_is_sent_in_parts(tmp_path, refused):
-    """The league draws its lineup across two divisions, and each division's lineup is drawn with
-    twelve long notices (a fallback flag standing in for a driver's own), grouped under their
-    kind's heading as the drawing hands them back, each division's reported
-    to the log channel in a message of its own, so that the notices section runs past the 2,000
-    characters one Discord message holds. Asked for publicly, with both divisions drawn or with
-    Division 2 then refused (the template is missing a field), the command does not fail: every
-    follow-up carrying the section holds at most 1,990 characters and is seen by the manager
-    alone, and together they carry every notice and both links to the log."""
-    png = tmp_path / "lineup.png"
-    png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    notices = {
-        division: ("Artwork not supplied by the league ×12", *(
-            f"- `driver_flag_{n}` — Division {division} notice {n}: a fallback flag stood in "
-            f"for the driver's own, since the league's flag artwork names no country of that code"
-            for n in range(1, 13)
-        ))
-        for division in (1, 2)
-    }
-    links = {division: f"https://discord.test/4242/{division}" for division in (1, 2)}
-    division_2 = {"picture": None if refused else png, "notices": notices[2], "log_link": links[2]}
-    if refused:
-        division_2["problem"] = _PROBLEM
-    drawing = LineupDrawingStub(by_division={
-        11: {"picture": png, "notices": notices[1], "log_link": links[1]},
-        12: division_2,
-    })
-    cog = _make_cog(
-        divisions=[_division(11, "Division 1", 1), _division(12, "Division 2", 2)],
-        teams=[_team("Alpha", 1, [(1, None, None)])],
-        drawing=drawing,
-    )
-    interaction = _interaction()
-
-    await _lineup(cog, interaction, public=True)
-
-    calls = interaction.followup.send.await_args_list
-    refusal = f"❌ {_PROBLEM}\n_Lineup for **Division 2** was not drawn._"
-    parts = [
-        call for call in calls
-        if "files" not in call.kwargs and str(call.args[0]) != refusal
-    ]
-    told = "\n".join(str(call.args[0]) for call in parts)
-    assert len(told) > 2000, told
-    assert told.startswith("⚠️ **Image notices**")
-    assert all(len(str(call.args[0])) <= 1990 for call in parts), calls
-    assert all(call.kwargs["ephemeral"] is True for call in parts), calls
-    for division in (1, 2):
-        assert f"([see them in the log]({links[division]}))" in told
-        for notice in notices[division][1:]:
-            assert notice in told
-    # The pictures' own message has no text to read.
-    texts = [str(call.args[0]) for call in calls if "files" not in call.kwargs]
-    assert [text for text in texts if text == refusal] == ([refusal] if refused else [])
+        private = [text for text, alone in interaction.shown if alone]
+        channel = [text for text, alone in interaction.shown if not alone]
+        assert private[0] == (
+            f"❌ {_PROBLEM}\n_Lineup for **Division 2** was not drawn._"
+        ), interaction.shown
+        assert channel == ([_NEUTRAL_LINE] if undeletable else []), interaction.shown
+        if asked == "refused_after_public":
+            assert interaction.deleted_after == 0, interaction.shown
+    else:
+        [picture] = pictures
+        assert picture.args == () and "content" not in picture.kwargs
+        assert picture.kwargs["ephemeral"] is (asked != "public")
+    for text, _alone in interaction.shown:
+        assert "Image notices" not in text and _NOTICE not in text, interaction.shown
+    assert len(interaction.shown) == (2 if undeletable else 1), interaction.shown
 
 
 async def test_the_drawing_is_handed_the_member_and_the_command(tmp_path):

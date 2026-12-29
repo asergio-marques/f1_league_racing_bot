@@ -25,7 +25,7 @@ import discord
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.models.change import DrawnNotices
 from leaguebot.framework.utils.interaction_errors import describe
-from leaguebot.framework.utils.log_lines import drawn_notices_section
+from leaguebot.framework.utils.log_lines import drawn_notices_section, job_notice_lines
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.utils.messages import chunk_message
 from leaguebot.image.services.preview import image_preview_service
@@ -136,12 +136,12 @@ async def _log_notices(
     where there were none to write or the write did not stand.
 
     The message opens with *named*, the member who ran the preview, and *what*, the command, as
-    every entry in the log does, then holds a block for each of *pictures*, a subject (what was
-    drawn) and the notices met drawing it, headed by that subject. *post_log* is the router's log
-    writer, handed in. It contains its own failures and answers None, so a log channel that cannot
-    be written to costs the reply its link to the block and nothing else, as the preview is what
-    was asked for: nothing here catches. The notices are the command's own to report, as a
-    preview runs in no job to hand them back as a line of.
+    every entry in the log does (`job_notice_lines`), then holds a block for each of *pictures*, a
+    subject (what was drawn) and the notices met drawing it, headed by that subject. *post_log* is
+    the router's log writer, handed in. It contains its own failures and answers None, so a log
+    channel that cannot be written to costs the reply its link to the block and nothing else, as the
+    preview is what was asked for: nothing here catches. The notices are the command's own to
+    report, as a preview runs in no job to hand them back as a line of.
     """
     blocks = [
         image_render_service.ImageRenderService.format_notices(list(notices), subject=subject)
@@ -150,7 +150,8 @@ async def _log_notices(
     ]
     if not blocks:
         return None
-    return await post_log(f"{named} | {what} | " + "\n".join(blocks))
+    [line] = job_notice_lines(named, what, ["\n".join(blocks)])
+    return await post_log(line)
 
 
 async def send_preview(
