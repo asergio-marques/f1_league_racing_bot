@@ -258,10 +258,6 @@ _PARTS = {
                _signup_messages),
 }
 
-NO_WAITING_MESSAGE = pytest.mark.xfail(
-    strict=True, reason="#1043: a submission's row keeps no id of its waiting message"
-)
-
 _HELD_CASES = [
     pytest.param("core", id="core"),
     pytest.param("weather", id="weather"),
@@ -271,7 +267,6 @@ _HELD_CASES = [
 ]
 
 
-@NO_WAITING_MESSAGE
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
@@ -342,7 +337,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@NO_WAITING_MESSAGE
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

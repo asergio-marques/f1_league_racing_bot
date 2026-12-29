@@ -1,7 +1,7 @@
 """Every write to a round's submission and its review: the round's row (`round_submission_channels`), which holds where
-the two stand and the messages of their prompts; a resubmission's sessions held until the last is in
-(`resubmission_drafts`); the points-configuration pickers standing in a submission (`config_choices`); and the warnings
-standing in a locked channel (`review_lock_warnings`).
+the two stand, the messages of their prompts and the message saying that the round waits; a resubmission's sessions
+held until the last is in (`resubmission_drafts`); the points-configuration pickers standing in a submission
+(`config_choices`); and the warnings standing in a locked channel (`review_lock_warnings`).
 
 Every write that opens, closes, forgets or moves a submission drops its pickers' rows with it, so that none outlives
 the channel its message stands in. Ending a resubmission does not: the review that opens next reads its pickers, to
@@ -67,7 +67,8 @@ async def move_to_channel(
         "UPDATE round_submission_channels SET channel_id = ?, prompt_message_id = NULL, "
         "prompt_message_ids = NULL, appeals_prompt_message_id = NULL, "
         "appeals_prompt_message_ids = NULL, approval_message_id = NULL, "
-        "approval_message_ids = NULL, resubmit_prompt_message_id = NULL "
+        "approval_message_ids = NULL, resubmit_prompt_message_id = NULL, "
+        "waiting_message_id = NULL "
         "WHERE round_id = ? AND channel_id = ?",
         (channel_id, round_id, old_channel_id),
     )
@@ -89,12 +90,13 @@ async def delete_rounds(db: aiosqlite.Connection, round_ids: Sequence[int]) -> N
 
 
 async def forget_server(db: aiosqlite.Connection) -> None:
-    """Forget, in every submission, the messages of its review's prompt and of its resubmission's announcement, by
-    which they would be edited, and drop every picker: they stand on a server the bot is leaving."""
+    """Forget, in every submission, the messages of its review's prompt, of its resubmission's announcement and
+    saying that it waits, by which they would be edited or deleted, and drop every picker: they stand on a server
+    the bot is leaving."""
     await db.execute(
         "UPDATE round_submission_channels "
         "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
-        "resubmit_prompt_message_id = NULL"
+        "resubmit_prompt_message_id = NULL, waiting_message_id = NULL"
     )
     await db.execute("DELETE FROM config_choices")
 
