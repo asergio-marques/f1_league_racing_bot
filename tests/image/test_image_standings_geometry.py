@@ -18,6 +18,8 @@ import os
 import pytest
 from lxml import etree
 
+from leaguebot.image.models.driver_flag import NO_FLAG
+
 
 SVG_NS = "http://www.w3.org/2000/svg"
 _TEMPLATE_DIR = os.path.join(
@@ -331,6 +333,7 @@ def test_the_widest_cell_a_grid_can_carry_stays_inside_its_column(tmp_path):
             team_name="Team",
             points="0",
             driver_name=f"Driver {i}",
+            flag=NO_FLAG,
             cells={h.ordinal: RoundCells(sessions=dict(widest)) for h in headings},
         )
         for i in range(1, 11)
@@ -340,7 +343,6 @@ def test_the_widest_cell_a_grid_can_carry_stays_inside_its_column(tmp_path):
         division_name="Alpha",
         classification_label="After Round 12",
         result_status_label="Final Results",
-        nationality_collected=False,
         entries=entries,
         rounds=headings,
     )

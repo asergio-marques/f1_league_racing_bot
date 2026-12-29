@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import pytest
 from lxml import etree
 
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.services.aspects.image_lineup_service import build_fill_spec, resolve_drawing
 from leaguebot.image.services.render.image_render_service import (
     _removed_field_ids,
@@ -60,7 +61,6 @@ def _seat(seat_number, *, occupied, uid=0):
             server_display_name=None,
             discord_username=None,
             test_display_name=None,
-            nationality=None,
         )
     return SimpleNamespace(
         seat_number=seat_number,
@@ -69,7 +69,7 @@ def _seat(seat_number, *, occupied, uid=0):
         server_display_name=f"Driver {uid}",
         discord_username="driver",
         test_display_name=None,
-        nationality="British",
+        flag=flag_of("British", accepted=True),
     )
 
 
@@ -97,7 +97,6 @@ def _verify(teams):
         season_number=1,
         teams=teams,
         display_names={},
-        nationality_collected=True,
     )
     spec = build_fill_spec(drawing, root, asset_directories={})
     return root, spec, _verify_against_data(root, spec, "lineup_template")
@@ -130,7 +129,6 @@ class TestARemovedGroupTakesItsFieldsWithIt:
             season_number=1,
             teams=teams,
             display_names={},
-            nationality_collected=True,
         )
         spec = build_fill_spec(drawing, root, asset_directories={})
 

@@ -109,7 +109,7 @@ class AvailabilitySlot:
 @dataclass
 class ConfigSnapshot:
     """Immutable snapshot of signup configuration captured at wizard start."""
-    nationality_required: bool
+    nationality_accepted: bool
     time_type: TimeType
     time_image_required: bool
     selected_track_ids: list[str]

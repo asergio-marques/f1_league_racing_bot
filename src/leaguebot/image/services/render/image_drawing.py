@@ -25,7 +25,7 @@ for is the lineup a command draws, which runs in no job, and whose notices it do
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -61,6 +61,7 @@ from leaguebot.image.models.image_catalogues import (
     reserve_capacity_problem,
     row_capacity_problem,
 )
+from leaguebot.image.models.driver_flag import DriverFlag
 from leaguebot.image.models.image_module import (
     PROBLEM_UNRESOLVED_VALUE,
     DrawingRefused,
@@ -94,11 +95,13 @@ from leaguebot.image.services.aspects import (
     image_verdict_post,
     image_weather_post,
 )
+from leaguebot.image.services.aspects.driver_flags import read_driver_flags
 from leaguebot.image.services.config.image_config_service import (
     ImageConfigService,
     nationality_accepted,
     portrait_setting_lines,
     read_config_on,
+    read_nationality_accepted,
 )
 from leaguebot.image.services.aspects.image_lineup_post import LINEUP_TEMPLATE_KEY
 from leaguebot.image.services.render.image_render_service import (
@@ -225,15 +228,15 @@ class ImageDrawing:
         self._renderer = renderer
         self._post_log = post_log
         #: The database the lineup's, the verdict's, the results' and the standings' drawings
-        #: read: the division, its committed seats, the names and whether nationality is
-        #: collected. Required like `renderer` and `post_log`, even though the calendar and the
-        #: capacity questions read none of it, so that a drawing is never built unable to do
-        #: what it is asked.
+        #: read: the division, its committed seats, the names, the drivers' flags and whether a
+        #: nationality is accepted. Required like `renderer` and `post_log`, even though the
+        #: calendar and the capacity questions read none of it, so that a drawing is never built
+        #: unable to do what it is asked.
         self._db_path = db_path
-        #: The hook signup answers how each driver is named and whether nationality is collected
-        #: (core's `driver_names_read`), which the verdict, results, standings and lineup pictures
-        #: read their drivers through. Optional, as the capacity and calendar questions use none:
-        #: an empty one names every driver by their account alone, with flags.
+        #: The hook signup answers how each driver is named (core's `driver_names_read`), which the
+        #: verdict, results, standings and lineup pictures read their drivers' names through.
+        #: Optional, as the capacity and calendar questions use none: an empty one names every
+        #: driver by their account alone.
         self._driver_names_read = (
             driver_names_read if driver_names_read is not None else AwaitedHook()
         )
@@ -794,7 +797,7 @@ class ImageDrawing:
             return None, ()
         drawing = await image_verdict_post.build_drawing(
             guild=guild, db_path=db_path, driver_names_read=self._driver_names_read,
-            drawing=self, round_id=round_id, kind=kind,
+            round_id=round_id, kind=kind,
             season_number=season_number, division_name=division_name,
             round_number=round_number, session_label=session_label, driver_name=driver_name,
             driver_discord_id=driver_discord_id, penalty_description=penalty_description,
@@ -1029,6 +1032,13 @@ class ImageDrawing:
         `aspect_attaches_files` gives for the `lineup` aspect, for core's channel checks."""
         return await self.aspect_attaches_files("lineup")
 
+    async def nationality_accepted(self) -> bool:
+        """Whether a driver's nationality is accepted at all
+        (core/services/modules/image_drawing.py): `nationality_accepted_on`, read on a connection
+        of its own, and the switch's default where it cannot be read
+        (`read_nationality_accepted`)."""
+        return await read_nationality_accepted(self._db_path)
+
     async def nationality_accepted_on(self, db: aiosqlite.Connection) -> bool:
         """Whether a driver's nationality is accepted at all, read on *db*
         (core/services/modules/image_drawing.py).
@@ -1039,6 +1049,12 @@ class ImageDrawing:
         configuration, the switch's default (`nationality_accepted`).
         """
         return nationality_accepted(await read_config_on(db))
+
+    async def driver_flags(self, user_ids: Iterable[int]) -> dict[int, DriverFlag]:
+        """The flag each driver of *user_ids*, by the account they hold now, is drawn with, for the
+        modules that compose a picture and hand it over: every one is answered, so that none of them
+        reads a nationality or the nationality switch (`read_driver_flags`)."""
+        return await read_driver_flags(self._db_path, user_ids)
 
     async def calendar_wanted(self) -> bool:
         """Whether this league conveys its calendar as a picture: both the module and the
@@ -1136,7 +1152,7 @@ class ImageDrawing:
         try:
             _division, drawing, members = await build_drawing(
                 self._db_path, self._driver_names_read, guild, division_id,
-                drawing=self, include_uncommitted=include_uncommitted,
+                include_uncommitted=include_uncommitted,
             )
         except DrawingRefused as exc:
             # The league's to put right, and found before any render: the refusal is the

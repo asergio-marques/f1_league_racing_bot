@@ -26,9 +26,9 @@ from leaguebot.image.models.image_catalogues import (
     column_crop_fields,
     row_crop_fields,
 )
+from leaguebot.image.services.aspects.driver_flags import place_driver_flag
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.image.utils.country_data import country_for_nationality
 
 # The sheet's models and their resolution are image's models, which the attendance module
 # composes its sheet through (`leaguebot.image.models.attendance_drawing`); this file projects them.
@@ -209,23 +209,10 @@ def build_fill_spec(
                 # The seating could not be read: the badge is removed rather than left stale.
                 remove.append(f"{stem}_team_image")
 
-        # The flag, in its three states. A nationality the league collects but this driver did
-        # not state is an ordinary emptied optional and reports as one; a league that switched
-        # collection off at its source has configured a graphic with no flags at all, and that
-        # is a legitimate outcome raising nothing [IMG-ART-036, IMG-SET-060].
-        flag_id = f"{stem}_driver_flag"
-        if flag_id in declared:
-            # The switch is read **first**: a driver who stated a nationality before the
-            # league turned collection off still holds one, and testing the value first
-            # would draw their flag alone among a sheet of blanks.
-            if not drawing.nationality_collected:
-                remove.append(flag_id)
-            elif entry.nationality:
-                image_data[flag_id] = ("flag", country_for_nationality(entry.nationality) or "")
-            else:
-                # Emptied and never removed as well: the removals run first, and would take
-                # the field away before its notice could be raised.
-                empty.append(flag_id)
+        place_driver_flag(
+            f"{stem}_driver_flag", entry.flag, declared,
+            image_data=image_data, reported=empty, quietly=remove,
+        )
 
         # The cells of the rounds actually drawn. Zero is empty (see ``cell_text``).
         for heading in drawn_rounds:
@@ -240,8 +227,8 @@ def build_fill_spec(
         put(f"{stem}_number", heading.number)
         # A round stands here as a column heading, so it draws its **country flag** and
         # never a circuit map: no circuit outline survives this size [IMG-ART-038, IMG-TPL-011]. The
-        # flag stands for the round, not for a driver, so the league's nationality
-        # collection switch does not reach it.
+        # flag stands for the round, not for a driver, so the nationality switch
+        # does not reach it.
         flag_id = f"{stem}_flag"
         if flag_id in declared:
             if heading.country:

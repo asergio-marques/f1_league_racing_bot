@@ -62,7 +62,7 @@ _ENDED = "This correction request has ended. Nothing was changed."
 
 #: The configuration Kevin's wizard started against.
 SNAPSHOT = {
-    "nationality_required": True,
+    "nationality_accepted": True,
     "time_type": "TIME_TRIAL",
     "time_image_required": False,
     "selected_track_ids": ["1", "2"],

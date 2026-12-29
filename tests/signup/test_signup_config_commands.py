@@ -91,7 +91,7 @@ async def _make_db(tmp_path, *, config: bool = True) -> str:
 def _drawing(accepted: bool = True) -> MagicMock:
     """The image drawing, answering whether the image module's nationality switch is on."""
     drawing = MagicMock()
-    drawing.nationality_accepted_on = AsyncMock(return_value=accepted)
+    drawing.nationality_accepted = AsyncMock(return_value=accepted)
     return drawing
 
 
@@ -584,7 +584,7 @@ async def test_the_nationality_line_states_the_image_switch(tmp_path, accepted, 
         f"  Nationality required: **{shown}** — `/images config nationality-toggle`"
         in _reply(interaction).splitlines()
     )
-    cog.bot.image_drawing.nationality_accepted_on.assert_awaited_once()
+    cog.bot.image_drawing.nationality_accepted.assert_awaited_once()
 
 
 async def test_open_signups_are_reported_as_open(tmp_path):

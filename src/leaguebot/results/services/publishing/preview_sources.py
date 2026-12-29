@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any, Callable, Collection, Mapping, Sequence
 
 from leaguebot.core.models.round import RoundFormat
+from leaguebot.image.models.driver_flag import DriverFlag
 from leaguebot.image.models.results_drawing import ResultsDrawing
 from leaguebot.image.models.standings_drawing import (
     CONSTRUCTORS_TEMPLATE_KEY,
@@ -195,11 +196,10 @@ class ResultsPreviewSources:
         driver_names: Mapping[int, str],
         team_names: Mapping[int, str],
         team_keys: Mapping[int, str],
-        nationalities: Mapping[int, str | None],
+        flags: Mapping[int, DriverFlag],
         division_tier: str | int | None,
         season_number: str | int | None,
         fastest_lap_colour: str | None,
-        nationality_collected: bool,
     ) -> ResultsDrawing:
         # The cell shows what a posting shows, by the one rule both call.
         points_map = results_drawing_composer.points_cell_map(driver_rows)
@@ -215,11 +215,10 @@ class ResultsPreviewSources:
             driver_names=driver_names,
             team_names=team_names,
             team_keys=team_keys,
-            nationalities=nationalities,
+            flags=flags,
             division_tier=division_tier,
             season_number=season_number,
             fastest_lap_colour=fastest_lap_colour,
-            nationality_collected=nationality_collected,
         )
 
     def standings_drawings(
@@ -229,7 +228,7 @@ class ResultsPreviewSources:
         racing_teams: Sequence[Any],
         reserve_team_names: Collection[str],
         names: Mapping[int, str],
-        flags: Mapping[int, str | None],
+        flags: Mapping[int, DriverFlag],
         team_key_of: Mapping[str, int],
         reserve_driver: Any,
         unseated: int | None,
@@ -354,7 +353,7 @@ class ResultsPreviewSources:
             team_keys={d.key: (d.team_key or d.team_name) for d in seated_drivers},
             movements=driver_movements,
             gaps=driver_gaps,
-            nationalities=flags,
+            flags=flags,
             reserve_user_ids={reserve_driver.key} if reserve_driver else set(),
             show_reserves=reserve_driver is not None,
             rounds=rounds,

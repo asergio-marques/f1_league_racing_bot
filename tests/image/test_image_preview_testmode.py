@@ -13,7 +13,7 @@ And the nationality of a mock driver, which is the one it holds, as a real drive
 says so — otherwise a maintainer reads the blank flags as a broken flag directory. One holding one
 is drawn with a flag like anybody else.
 Whether a nationality is accepted at all is the image module's nationality switch
-(`/images config nationality-toggle`), asked of the drawing the command hands the preview.
+(`/images config nationality-toggle`).
 
 Discord is stubbed. Test drivers are created through `test_roster_service`, the same code
 `/test-mode roster add` calls, with an ID and a name alone, so the fixture cannot drift from what
@@ -24,19 +24,18 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import aiosqlite
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.test_mode import test_roster_service
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG
 from leaguebot.image.services.config.image_config_service import ImageConfigService
 from leaguebot.image.services.preview.image_preview_service import resolve_context as _resolve_context
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.driver_records_hooks import signed_up_read
 from tests.support.saves import create_image_defaults
-from tests.support.switches import answer_switch
 
 
 async def resolve_context(bot, *args, **kwargs):
@@ -72,19 +71,6 @@ async def db_path(tmp_path):
     return path
 
 
-def _drawing(db_path):
-    """Image's drawing over the league's own configuration, the image module on, as the
-    command hands it to the preview."""
-    from leaguebot.image.services.render.image_drawing import ImageDrawing
-
-    modules = MagicMock()
-    answer_switch(modules, "images", True)
-    return ImageDrawing(
-        modules, ImageConfigService(db_path), MagicMock(),
-        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
-    )
-
-
 @pytest.fixture
 async def bot(db_path):
     config_service = ImageConfigService(db_path)
@@ -93,7 +79,6 @@ async def bot(db_path):
         db_path=db_path,
         season_service=SeasonService(db_path),
         image_config_service=config_service,
-        drawing=_drawing(db_path),
     )
 
 
@@ -271,7 +256,6 @@ class TestTheNationalityTally:
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
 
-        assert context.nationality_collected is True
         assert context.drivers_without_nationality == len(MOCK_NAMES)
 
     async def test_they_are_drawn_without_a_flag_rather_than_given_one(
@@ -281,9 +265,9 @@ class TestTheNationalityTally:
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
 
-        assert all(d.nationality in (None, "") for d in context.drivers)
+        assert all(d.flag == FLAG_MISSING for d in context.drivers)
 
-    async def test_nothing_is_counted_where_the_league_collects_no_nationality(
+    async def test_nothing_is_counted_where_nationalities_are_not_accepted(
         self, bot, db_path
     ):
         """The image module's nationality switch is off, and every mock driver holds British,
@@ -296,9 +280,8 @@ class TestTheNationalityTally:
 
         context = await resolve_context(bot, "Division 1", kind="lineup")
 
-        assert context.nationality_collected is False
         assert context.drivers_without_nationality == 0
-        assert all(d.nationality is None for d in context.drivers)
+        assert all(d.flag == NO_FLAG for d in context.drivers)
 
     async def test_a_driver_who_records_one_is_not_counted(self, bot, db_path):
         """The tally is of drivers drawn without a flag, not of test drivers: one mock driver
@@ -328,9 +311,9 @@ class TestTheNationalityTally:
         context = await resolve_context(bot, "Division 1", kind="lineup")
 
         assert context.drivers_without_nationality == 0
-        assert sorted(d.nationality for d in context.drivers) == [
-            "Brazilian",
-            "British",
-            "British",
-            "Dutch",
+        assert sorted(d.flag.country for d in context.drivers) == [
+            "Brazil",
+            "Netherlands",
+            "United Kingdom",
+            "United Kingdom",
         ]

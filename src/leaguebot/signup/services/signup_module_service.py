@@ -16,10 +16,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep
 from leaguebot.core.models.driver_names import SignupName, SignupNames
 from leaguebot.core.models.driver_profile import DriverState
-from leaguebot.core.services.drivers.driver_names import (
-    read_nationality_collected,
-    resolve_driver_name,
-)
+from leaguebot.core.services.drivers.driver_names import resolve_driver_name
 from leaguebot.core.services.drivers.driver_service import (
     accounts_of_profile,
     driver_names_for_profiles,
@@ -857,7 +854,7 @@ class SignupModuleService:
                 for i, s in enumerate(snapshot_slots, start=1)
             ]
             snapshot = ConfigSnapshot(
-                nationality_required=d["nationality_required"],
+                nationality_accepted=d["nationality_accepted"],
                 time_type=d["time_type"],
                 time_image_required=d["time_image_required"],
                 selected_track_ids=d["selected_track_ids"],
@@ -882,16 +879,16 @@ class SignupModuleService:
 
     # ── Config snapshot ───────────────────────────────────────────────
 
-    async def capture_config_snapshot(self, nationality_required: bool) -> ConfigSnapshot:
+    async def capture_config_snapshot(self, nationality_accepted: bool) -> ConfigSnapshot:
         """Capture a copy of current settings + slots + selected tracks for wizard isolation.
 
         Whether a nationality is asked is not a setting of this module: the caller hands the
-        image module's switch as it stands (`read_nationality_collected`)."""
+        image module's switch as it stands (`ImageDrawing.nationality_accepted`)."""
         settings = await self.get_settings()
         slots = await self.get_slots()
         cfg = await self.get_config()
         return ConfigSnapshot(
-            nationality_required=nationality_required,
+            nationality_accepted=nationality_accepted,
             time_type=settings.time_type,
             time_image_required=settings.time_image_required,
             selected_track_ids=cfg.selected_tracks if cfg else [],
@@ -907,7 +904,7 @@ class SignupModuleService:
         was. ``_row_to_wizard_record`` rebuilds it from the snapshot's own order.
         """
         return {
-            "nationality_required": snapshot.nationality_required,
+            "nationality_accepted": snapshot.nationality_accepted,
             "time_type": snapshot.time_type,
             "time_image_required": snapshot.time_image_required,
             "selected_track_ids": snapshot.selected_track_ids,
@@ -1231,7 +1228,7 @@ async def review_section(
 ) -> ReviewSection | None:
     """Signup's section of a season review: its channel, settings and available slots, or None
     where the module is off. Whether a nationality is asked is the image module's switch, asked of
-    *drawing* through core's reader.
+    *drawing*.
 
     Subscribed to core's `review_sections_read`. Both reviews also get the signup channel they
     show beside the module's line in their Modules section, where signup has a configuration.
@@ -1250,8 +1247,7 @@ async def review_section(
     time_type = settings.time_type.replace("_", " ").title()
     time_image = "Required" if settings.time_image_required else "Not required"
     nationality = (
-        "Required" if await read_nationality_collected(service._db_path, drawing)
-        else "Not required"
+        "Required" if await drawing.nationality_accepted() else "Not required"
     )
     labels = [slot.display_label for slot in slots] if slots else ["*(none configured)*"]
     return ReviewSection(

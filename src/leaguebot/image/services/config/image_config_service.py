@@ -12,8 +12,9 @@ stay.
 from __future__ import annotations
 
 import dataclasses
-from typing import Any
 import logging
+import sqlite3
+from typing import Any
 
 import aiosqlite
 
@@ -163,11 +164,29 @@ def nationality_accepted(config: ImageConfig | None) -> bool:
     nationality switch as stored, and on where the league holds no image configuration (*config*
     None), its default.
 
-    The one place that default is held. `ImageDrawing.nationality_accepted_on`,
-    `ImageDrawing._nationality_review_line` and `season_config.configuration_confirmed_on` ask it,
-    as does the configuration report's `nationality_switch_line`, so no reader restates it.
+    The one place that default is held. `read_nationality_accepted`,
+    `ImageDrawing.nationality_accepted_on`, `ImageDrawing._nationality_review_line` and
+    `season_config.configuration_confirmed_on` ask it, as does the configuration report's
+    `nationality_switch_line`, so no reader restates it.
     """
     return True if config is None else config.nationality_accepted
+
+
+async def read_nationality_accepted(db_path: str) -> bool:
+    """Whether a driver's nationality is accepted at all, read on a connection of its own: the
+    nationality switch, whatever the image module's own switch says, whatever the signup module's
+    state, and test mode or not (`nationality_accepted`).
+
+    Where the switch cannot be read the answer is its default, so that flags are drawn: a broken
+    read is not a reason to fail a picture. A caller holding a connection asks
+    `ImageDrawing.nationality_accepted_on` instead [ARC-DAT-006].
+    """
+    try:
+        async with get_connection(db_path) as db:
+            return nationality_accepted(await read_config_on(db))
+    except sqlite3.Error:
+        log.warning("the nationality switch could not be read, so flags are drawn", exc_info=True)
+        return nationality_accepted(None)
 
 
 async def enabled_aspects_on(db: aiosqlite.Connection) -> frozenset[str]:

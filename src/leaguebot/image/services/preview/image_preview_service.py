@@ -16,22 +16,24 @@ Nothing here writes. A preview leaves the league's records exactly as it found t
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+from leaguebot.image.models.driver_flag import NO_FLAG, DriverFlag
 from leaguebot.image.models.image_constants import ASSET_CLASS_TO_COLUMN, PREVIEW_KINDS
 from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.image.services.aspects.driver_flags import read_flags_of
 from leaguebot.image.services.preview.preview_sources import PreviewSources
 
 if TYPE_CHECKING:
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.image.services.config.image_config_service import ImageConfigService
-    from leaguebot.core.services.modules.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
 
@@ -49,8 +51,6 @@ class PreviewServices:
     season_service: SeasonService
     image_config_service: ImageConfigService
     preview_sources: PreviewSources
-    #: The image module's own drawing, asked whether a nationality is accepted.
-    drawing: ImageDrawing
 
 
 # ── Refusal ───────────────────────────────────────────────────────────────
@@ -101,7 +101,7 @@ class PreviewDriver:
     seat_number: int
     #: The team's shorthand, which its artwork is found by, and the key its team is held under.
     team_key: str = ""
-    nationality: str | None = None
+    flag: DriverFlag = NO_FLAG
     fabricated: bool = False
 
 
@@ -142,7 +142,6 @@ class PreviewContext:
     teams: list = field(default_factory=list)
     drivers: list[PreviewDriver] = field(default_factory=list)
     display_names: dict[str, str] = field(default_factory=dict)
-    nationality_collected: bool = True
     asset_directories: dict[str, Path] = field(default_factory=dict)
     directory_faults: list[DirectoryFault] = field(default_factory=list)
     #: Drivers invented into the empty seats of a **real** division. The only thing
@@ -153,7 +152,7 @@ class PreviewContext:
     fabricated_drivers: bool = False
     #: The season drawn is still awaiting the confirmation of placements.
     season_pending_approval: bool = False
-    #: Seated drivers drawn with no flag where the league collects nationality. A test-mode
+    #: Seated drivers drawn with no flag while nationalities are accepted. A test-mode
     #: mock driver records none, and a manager reading the reply should be told why the
     #: flags are absent rather than left to guess.
     drivers_without_nationality: int = 0
@@ -195,9 +194,11 @@ _FABRICATED_NATIONALITIES = (
 
 
 def _fabricated_driver(
-    index: int, team_name: str, seat_number: int, *, collected: bool, team_key: str = ""
+    index: int, team_name: str, seat_number: int, *, flags: Sequence[DriverFlag],
+    team_key: str = "",
 ):
-    """One invented driver. Deterministic in *index*, so a picture is reproducible."""
+    """One invented driver, flying one of *flags*, those of `_FABRICATED_NATIONALITIES`.
+    Deterministic in *index*, so a picture is reproducible."""
     from leaguebot.image.services.preview.image_preview_data import LONG_DRIVER_NAME
 
     # The third fabricated driver carries a name no league controls the length of, so that
@@ -213,11 +214,7 @@ def _fabricated_driver(
         team_name=team_name,
         team_key=team_key or team_name,
         seat_number=seat_number,
-        nationality=(
-            _FABRICATED_NATIONALITIES[index % len(_FABRICATED_NATIONALITIES)]
-            if collected
-            else None
-        ),
+        flag=flags[index % len(flags)],
         fabricated=True,
     )
 
@@ -243,8 +240,6 @@ async def resolve_context(
 
     *driver_names_read* is the hook signup answers how each driver is named (core's
     `driver_names_read`), handed by the command; none draws every driver by their account alone.
-    Whether a nationality is accepted, and so whether a flag is drawn, is asked of
-    `services.drawing`.
 
     The refusals are evaluated in one fixed order, so that a mistyped division is never
     reported as a missing round and a wrong round number is never reported as a missing team
@@ -410,10 +405,7 @@ async def _load_teams_and_drivers(
     `TeamRoleService.runs_reserves_on`) is given no Reserve team, so none is drawn and no
     reserve is invented for it.
     """
-    from leaguebot.core.services.drivers.driver_names import (
-        read_nationality_collected,
-        season_of_division,
-    )
+    from leaguebot.core.services.drivers.driver_names import season_of_division
 
     season_id = await season_of_division(services.db_path, context.division_id)
     from leaguebot.image.services.aspects.image_lineup_post import seated_teams
@@ -424,9 +416,6 @@ async def _load_teams_and_drivers(
             teams = [team for team in teams if not team.is_reserve]
 
     context.teams = teams
-    context.nationality_collected = await read_nationality_collected(
-        services.db_path, services.drawing
-    )
 
     # The first link of the name chain is the account's display name on the server at the
     # moment of generation, which only the guild can answer. Read through the same helper the
@@ -448,23 +437,22 @@ async def _load_teams_and_drivers(
     )
 
     context.drivers, context.fabricated_drivers = _drivers_from_teams(
-        teams, context.display_names, collected=context.nationality_collected
+        teams, context.display_names,
+        invented_flags=await read_flags_of(services.db_path, _FABRICATED_NATIONALITIES),
     )
 
     # A seated driver with no nationality of their own is drawn without a flag, as a
     # posting would draw them [IMG-PRE-016]. Counting them lets the reply say why the flags are
     # missing — a mock driver records one only where `/test-mode roster add` was given one,
     # and a maintainer would otherwise read the blank flags as a broken asset directory.
-    if context.nationality_collected:
-        context.drivers_without_nationality = sum(
-            1
-            for driver in context.drivers
-            if not driver.fabricated and not driver.nationality
-        )
+    # With nationalities not accepted, no flag is missing and nobody is counted.
+    context.drivers_without_nationality = sum(
+        1 for driver in context.drivers if not driver.fabricated and driver.flag.missing
+    )
 
 
 def _drivers_from_teams(
-    teams, display_names: dict[str, str], *, collected: bool
+    teams, display_names: dict[str, str], *, invented_flags: Sequence[DriverFlag]
 ) -> tuple[list[PreviewDriver], bool]:
     """The flat driver list, fabricating only where the division has seated nobody.
 
@@ -495,7 +483,7 @@ def _drivers_from_teams(
                     team_name=getattr(team, "full_name", "") or team.name,
                     team_key=team.name,
                     seat_number=int(seat.seat_number),
-                    nationality=seat.nationality if collected else None,
+                    flag=seat.flag,
                     fabricated=False,
                 )
             )
@@ -511,7 +499,7 @@ def _drivers_from_teams(
                 index,
                 getattr(team, "full_name", "") or team.name,
                 int(seat.seat_number),
-                collected=collected,
+                flags=invented_flags,
                 team_key=team.name,
             )
             fabricated.append(driver)
@@ -523,7 +511,7 @@ def _drivers_from_teams(
             seat.discord_user_id = driver.key
             seat.server_display_name = driver.display_name
             seat.discord_username = driver.display_name
-            seat.nationality = driver.nationality
+            seat.flag = driver.flag
             index += 1
     return fabricated, bool(fabricated)
 
@@ -655,7 +643,6 @@ async def build_lineup_preview(services: PreviewServices, context: PreviewContex
         season_number=context.season_number,
         teams=context.teams,
         display_names=context.display_names,
-        nationality_collected=context.nationality_collected,
     )
 
     def _spec(root):
@@ -755,7 +742,7 @@ def _racing_teams(context: PreviewContext) -> list:
 
 
 def _driver_maps(context: PreviewContext, drivers=None):
-    """Names, teams and nationalities keyed as the drawings expect them."""
+    """Names, teams and flags keyed as the drawings expect them."""
     drivers = list(context.drivers if drivers is None else drivers)
     team_key_of = _team_keys(context)
     names = {d.key: d.display_name for d in drivers}
@@ -764,7 +751,7 @@ def _driver_maps(context: PreviewContext, drivers=None):
         for d in drivers
         if (d.team_key or d.team_name) in team_key_of
     }
-    flags = {d.key: d.nationality for d in drivers}
+    flags = {d.key: d.flag for d in drivers}
     return names, teams, flags, team_key_of
 
 
@@ -906,11 +893,10 @@ async def build_results_preview(
                 for d in drivers
                 if (d.team_key or d.team_name) in team_key_of
             },
-            nationalities=flags,
+            flags=flags,
             division_tier=context.division_tier,
             season_number=context.season_number,
             fastest_lap_colour=getattr(config, "fastest_lap_colour", None),
-            nationality_collected=context.nationality_collected,
         )
         requests.append(
             (
@@ -1076,7 +1062,6 @@ async def build_standings_preview(
             division_tier=context.division_tier,
             season_number=context.season_number,
             race_name=await _race_name(services, context),
-            nationality_collected=context.nationality_collected,
         ),
     )
 
@@ -1270,7 +1255,7 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         display_names=names,
         team_names={d.key: d.team_name for d in seated},
         team_keys={d.key: (d.team_key or d.team_name) for d in seated},
-        nationalities=flags,
+        flags=flags,
         rounds=headings,
         # One threshold, because a league can only have one: the two config commands refuse
         # each other, and a preview seeding both would draw a plate and a set of marks no
@@ -1280,7 +1265,6 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         division_tier=context.division_tier,
         season_number=context.season_number,
         race_name=await _race_name(services, context),
-        nationality_collected=context.nationality_collected,
     )
 
     return [
@@ -1342,9 +1326,8 @@ async def build_verdict_preview(
             race_name=await _race_name(services, context),
             session_name=case["session_name"],
             team_name=driver.team_name,
-            driver_nationality=driver.nationality,
+            driver_flag=driver.flag,
             team_slug_source=driver.team_key or driver.team_name,
-            nationality_collected=context.nationality_collected,
         )
         requests.append(
             (

@@ -458,7 +458,7 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
 ])
 @pytest.mark.asyncio
 async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
-    sheet_db, monkeypatch, kind, seat, team
+    sheet_db, kind, seat, team
 ):
     """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2, and now sits in the
     reserve team, in no seat, or in Apex Racing on a placement not yet confirmed. Division 1's
@@ -469,13 +469,8 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     being no seat [ATT-SHT-014]."""
     from types import SimpleNamespace
 
-    from leaguebot.core.services.drivers import driver_names
     from leaguebot.image.models.attendance_drawing import SANCTION_ANNOTATIONS
 
-    async def _empty(*_args, **_kwargs):
-        return {}
-
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
@@ -609,11 +604,7 @@ async def test_the_sheet_lists_the_most_points_first_then_by_name(sheet_db, monk
     async def _names(*_args, **_kwargs):
         return {111: "Aaron", 222: "Mike", 333: "Zoe"}
 
-    async def _empty(*_args, **_kwargs):
-        return {}
-
     monkeypatch.setattr(driver_names, "read_driver_names", _names)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     await _config(sheet_db, prior=None)
     async with get_connection(sheet_db) as db:
         await db.execute("UPDATE driver_round_attendance SET total_points_after = 3")
@@ -660,11 +651,7 @@ async def test_drivers_level_on_points_are_ordered_by_the_standings_final_tiebre
     async def _names(*_args, **_kwargs):
         return {111: "Aaron", 222: "Mike", 333: "Zoe", 444: "Rex", 555: "Sam", 666: "Zoe"}
 
-    async def _empty(*_args, **_kwargs):
-        return {}
-
     monkeypatch.setattr(driver_names, "read_driver_names", _names)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     await _config(sheet_db, prior=None)
     async with get_connection(sheet_db) as db:
         await db.executemany(
@@ -1087,7 +1074,7 @@ def _drawing_that_draws_nothing(fault: str):
 
     return SimpleNamespace(
         attendance_wanted=AsyncMock(return_value=True),
-        nationality_accepted_on=AsyncMock(return_value=True),
+        driver_flags=AsyncMock(return_value={}),
         draw_attendance_sheet=AsyncMock(side_effect=_draw),
         discard_attachment=discard_attachment,
         drawing_fault=_drawing_fault,
@@ -1126,7 +1113,6 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
         raise RuntimeError(f"{fault} unreadable")
 
     monkeypatch.setattr(driver_names, "read_driver_names", _empty)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     if fault == "track registry":
         monkeypatch.setattr(calendar_post_service, "tracks_by_name", _unreadable)
     if fault == "round unreadable":
@@ -1190,14 +1176,15 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     """Division 1's sheet after round 3, the images module on, the division's seats stubbed to give
     driver 111 a confirmed seat in Echo (shorthand ECH) once and to fail if read again, and the
     placements read apart from the seats stubbed to fail. The sheet reads the seats once, for its
-    rows and its picture alike, draws driver 111 under Echo with the ECH badge, and its job
-    carries no fault line."""
+    rows and its picture alike, draws driver 111 under Echo with the ECH badge, flying the flag the
+    image drawing answers for them, and its job carries no fault line."""
     from types import SimpleNamespace
 
     from leaguebot.core.models.team import SeatHolder
     from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.core.services.drivers import driver_names
     from leaguebot.image.models import attendance_drawing
+    from leaguebot.image.models.driver_flag import DriverFlag
 
     reads: list[int] = []
     drawn: dict = {}
@@ -1225,21 +1212,25 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     monkeypatch.setattr(TeamService, "placed_drivers_on", _placed)
     monkeypatch.setattr(attendance_drawing, "resolve_drawing", _resolve)
     monkeypatch.setattr(driver_names, "read_driver_names", _empty)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
     guild = _FakeGuild(channel, {111: "Adam"})
 
+    drawing = _drawing_that_draws_nothing("none")
+    drawing.driver_flags.return_value = {111: DriverFlag(country="Germany")}
+
     with in_a_job():
         posted = await post_attendance_sheet(
             SimpleNamespace(db_path=sheet_db), guild, sheet_db, round_id=3, division_id=7,
-            drawing=_drawing_that_draws_nothing("none"),
+            drawing=drawing,
         )
 
     assert posted is not None and channel.sent_content is not None
     assert reads == [7]
     assert drawn["team_names"] == {111: "Echo"}
     assert drawn["team_keys"] == {111: "ECH"}
+    drawing.driver_flags.assert_awaited_once_with([111])
+    assert drawn["flags"] == {111: DriverFlag(country="Germany")}
     assert list(posted.faults) == []
 
 
@@ -1279,7 +1270,6 @@ async def test_the_sheet_is_drawn_and_named_for_its_season_division_and_occasion
         return {}
 
     monkeypatch.setattr(driver_names, "read_driver_names", _empty)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     async with get_connection(sheet_db) as db:
         await db.execute("UPDATE seasons SET season_number = 3 WHERE id = 1")
         await db.execute("UPDATE divisions SET tier = 2 WHERE id = 7")
@@ -1318,11 +1308,7 @@ async def test_the_opening_sheet_and_its_picture_list_drivers_by_team_then_name(
     async def _names(*_args, **_kwargs):
         return {111: "Zane", 222: "Aaron"}
 
-    async def _empty(*_args, **_kwargs):
-        return {}
-
     monkeypatch.setattr(driver_names, "read_driver_names", _names)
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     async with get_connection(sheet_db) as db:
         await db.execute(
             "INSERT INTO team_instances (id, division_id, name, full_name) "

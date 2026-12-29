@@ -6,6 +6,8 @@ and no Discord in view. The projection onto a template is covered by
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from leaguebot.results.models.points_config import SessionType
@@ -14,6 +16,7 @@ from leaguebot.results.models.session_result import (
     QualifyingSessionResult,
     RaceSessionResult,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.services.aspects.image_results_service import (
     QUALIFYING_TEMPLATE_KEY,
     RACE_TEMPLATE_KEY,
@@ -318,15 +321,38 @@ def test_a_tyre_that_was_never_recorded_is_none():
 # ── Nationality ───────────────────────────────────────────────────────────
 
 
-def test_a_recorded_nationality_reaches_the_entry():
-    drawing = _resolve([_qual(1, 10)], nationalities={10: "British"})
-    assert drawing.entries[0].nationality == "British"
+def test_each_drivers_flag_reaches_their_entry():
+    """The composer places the flag it is handed for each driver; one it is handed none for is
+    missing theirs."""
+    drawing = _resolve([_qual(1, 10), _qual(2, 20)], flags={10: DriverFlag(country="United Kingdom")})
+    assert [e.flag for e in drawing.entries] == [DriverFlag(country="United Kingdom"), FLAG_MISSING]
 
 
-def test_nationality_collection_switched_off_is_carried_on_the_drawing():
-    drawing = _resolve([_qual(1, 10)], nationality_collected=False)
-    assert drawing.nationality_collected is False
-    assert drawing.entries[0].nationality is None
+async def test_the_picture_of_a_session_asks_the_drawing_for_its_drivers_flags(monkeypatch):
+    """A qualifying session of two drivers, 10 and 20: the composer asks the image drawing for the
+    flags of both, and each row carries the one answered for its driver."""
+    from unittest.mock import AsyncMock
+
+    from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.results.services.publishing import results_drawing_composer as composer
+
+    monkeypatch.setattr(composer, "read_driver_names", AsyncMock(return_value={10: "A", 20: "B"}))
+    monkeypatch.setattr(composer, "team_names_for_instances", AsyncMock(return_value={}))
+    monkeypatch.setattr(composer, "team_artwork_keys_for_instances", AsyncMock(return_value={}))
+    drawing = SimpleNamespace(driver_flags=AsyncMock(
+        return_value={10: DriverFlag(country="Germany"), 20: NO_FLAG}
+    ))
+
+    drawn = await composer.build_drawing(
+        "unread.db", None, driver_names_read=AwaitedHook(), drawing=drawing,
+        session_result=SimpleNamespace(division_id=7, session_type=SessionType.FEATURE_QUALIFYING),
+        driver_rows=[_qual(1, 10), _qual(2, 20)], points_map={}, round_number=1,
+        race_name="Belgian Grand Prix", is_sprint=False, result_status="FINAL",
+        division_name="Pro",
+    )
+
+    drawing.driver_flags.assert_awaited_once_with([10, 20])
+    assert [entry.flag for entry in drawn.entries] == [DriverFlag(country="Germany"), NO_FLAG]
 
 
 # ── The name drawn and the artwork key part company (#381) ────────────────

@@ -204,12 +204,12 @@ def test_one_fabricated_text_carries_the_paragraphs_a_steward_wrote():
 
 
 def test_the_nationalities_are_ones_the_signup_wizard_accepts():
+    from leaguebot.core.utils.input_validator import parse_nationality
     from tests.support.image_sample_data import SAMPLE_LINEUP_NATIONALITIES
 
+    assert [parse_nationality(n) for n in SAMPLE_LINEUP_NATIONALITIES] == SAMPLE_LINEUP_NATIONALITIES
     drawings = _all_verdict_drawings()
-    used = {d.driver_nationality for d in drawings.values()}
-    assert used <= set(SAMPLE_LINEUP_NATIONALITIES)
-    assert "Other" in used, "the value recorded for a driver who stated none must appear"
+    assert "Other" in {d.driver_flag.country for d in drawings.values()}, "the value recorded for a driver who stated none must appear"
 
 
 def test_build_spec_draws_each_case_from_the_verdicts_template():
@@ -252,7 +252,7 @@ def test_every_sample_nationality_maps_to_a_country():
     would silently draw the flag directory's fallback on every test render.
     """
     from tests.support.image_sample_data import SAMPLE_LINEUP_NATIONALITIES
-    from leaguebot.image.utils.country_data import NATIONALITY_COUNTRIES, country_for_nationality
+    from leaguebot.core.utils.nationality_data import NATIONALITY_COUNTRIES, country_for_nationality
 
     for nationality in SAMPLE_LINEUP_NATIONALITIES:
         assert nationality in NATIONALITY_COUNTRIES, (

@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 from lxml import etree
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.services.aspects.image_standings_service import (
     CONSTRUCTORS_TEMPLATE_KEY,
     DRIVERS_TEMPLATE_KEY,
@@ -80,7 +81,7 @@ def _entry(ordinal: int, **overrides) -> StandingsEntry:
         driver_name=f"Driver {ordinal}",
         team_name=f"Team {ordinal}",
         points=str(50 - ordinal),
-        nationality="dutch",
+        flag=DriverFlag(country="Netherlands"),
         gap_to_leader=(ordinal - 1) * 6,
         movement=Movement(
             previous_position=ordinal,
@@ -385,16 +386,16 @@ def test_the_marker_resolves_from_the_direction():
     assert spec.image_data["row_1_position_change_marker"] == ("marker", MOVEMENT_GAINED)
 
 
-def test_the_flag_resolves_from_the_nationality():
-    spec = build_fill_spec(_drawing([_entry(1, nationality="british")]), _template(2))
-    assert spec.image_data["row_1_driver_flag"] == ("flag", "british")
+def test_the_flag_resolves_from_the_drivers_country():
+    spec = build_fill_spec(_drawing([_entry(1, flag=DriverFlag(country="United Kingdom"))]), _template(2))
+    assert spec.image_data["row_1_driver_flag"] == ("flag", "United Kingdom")
 
 
 # ── 5. The flag's three states ────────────────────────────────────────────
 
 
 def test_a_driver_who_stated_no_nationality_empties_the_flag_with_a_notice():
-    spec = build_fill_spec(_drawing([_entry(1, nationality=None)]), _template(2))
+    spec = build_fill_spec(_drawing([_entry(1, flag=FLAG_MISSING)]), _template(2))
     assert "row_1_driver_flag" in spec.empty
     assert "row_1_driver_flag" not in spec.image_data
 
@@ -402,38 +403,17 @@ def test_a_driver_who_stated_no_nationality_empties_the_flag_with_a_notice():
 def test_nationality_switched_off_at_source_reports_nothing():
     """[IMG-ART-036]: the graphic draws exactly what the league configured."""
     spec = build_fill_spec(
-        _drawing([_entry(1, nationality=None)], nationality_collected=False),
+        _drawing([_entry(1, flag=NO_FLAG)]),
         _template(2),
     )
     assert "row_1_driver_flag" in spec.empty_quietly
     assert "row_1_driver_flag" not in spec.empty
 
 
-def test_the_switch_beats_a_nationality_the_driver_already_stated():
-    """The switch is read before the value, so no driver keeps a flag the others lost.
-
-    A league that turns collection off does not thereby erase what its drivers stated
-    earlier. Testing the value first drew a flag for every driver who had answered before
-    the switch and none for anyone since — one table disagreeing with itself, and with the
-    preview, which blanks them all.
-    """
-    spec = build_fill_spec(
-        _drawing(
-            [_entry(1, nationality="british"), _entry(2, nationality=None)],
-            nationality_collected=False,
-        ),
-        _template(2),
-    )
-    for ordinal in (1, 2):
-        assert f"row_{ordinal}_driver_flag" not in spec.image_data
-        assert f"row_{ordinal}_driver_flag" in spec.empty_quietly
-        assert f"row_{ordinal}_driver_flag" not in spec.empty
-
-
 def test_the_constructors_graphic_fills_no_flag_and_no_driver_name():
     spec = build_fill_spec(
         _drawing(
-            [_entry(1, driver_name=None, nationality=None)],
+            [_entry(1, driver_name=None)],
             template_key=CONSTRUCTORS_TEMPLATE_KEY,
         ),
         _template(2),

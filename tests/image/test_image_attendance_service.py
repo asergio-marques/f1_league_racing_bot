@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+from leaguebot.image.models.driver_flag import NO_FLAG, DriverFlag
 from leaguebot.image.services.aspects.image_attendance_service import (
     LIMIT_LABEL_RESERVE,
     LIMIT_LABEL_SACK,
@@ -108,7 +109,7 @@ def test_one_driver_against_a_ten_row_template_draws_with_no_error():
         round_number=3,
         records=_records((1, 5, {}, False)),
         display_names={1: "Adam"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=10))
     assert spec.text["row_1_driver_name"] == "Adam"
@@ -165,7 +166,7 @@ def test_every_emptying_of_a_cell_is_quiet():
         round_number=2,
         records=_records((1, 0, {1: 0, 2: None}, False)),
         display_names={1: "A"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
         rounds=[RoundHeading(1, "1", "Silverstone"), RoundHeading(2, "2", None)],
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=1, rounds=2))
@@ -234,7 +235,7 @@ def test_every_other_driver_has_the_sanction_field_emptied_quietly():
         round_number=1,
         records=_records((1, 4, {}, None)),
         display_names={1: "A"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=1))
     assert "row_1_sanction" in spec.empty_quietly
@@ -281,7 +282,7 @@ def test_a_disabled_functionality_removes_its_block_whole_and_reports_nothing():
         round_number=1,
         records=_records((1, 4, {}, False)),
         display_names={1: "A"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
         autoreserve_threshold=None,
         autosack_threshold=0,
     )
@@ -480,40 +481,23 @@ def test_a_recorded_nationality_resolves_a_flag():
         round_number=1,
         records=_records((1, 4, {}, False)),
         display_names={1: "A"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=1))
     assert spec.image_data["row_1_driver_flag"] == ("flag", "United Kingdom")
 
 
 def test_nationality_switched_off_at_its_source_reports_nothing():
-    """A league that switched collection off has configured a sheet with no flags [IMG-ART-036,
+    """A league that turned the nationality switch off has configured a sheet with no flags [IMG-ART-036,
     IMG-SET-060]."""
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
         records=_records((1, 4, {}, False)),
         display_names={1: "A"},
-        nationalities={1: None},
-        nationality_collected=False,
+        flags={1: NO_FLAG},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=1))
-    assert "row_1_driver_flag" in spec.remove
-    assert spec.empty == []
-
-
-def test_the_switch_beats_a_nationality_the_driver_already_stated():
-    """The switch is read before the value, so no driver keeps a flag the others lost."""
-    drawing = resolve_drawing(
-        division_name="D",
-        round_number=1,
-        records=_records((1, 4, {}, False)),
-        display_names={1: "A"},
-        nationalities={1: "British"},
-        nationality_collected=False,
-    )
-    spec = build_fill_spec(drawing, _sheet_svg(rows=1))
-    assert "row_1_driver_flag" not in spec.image_data
     assert "row_1_driver_flag" in spec.remove
     assert spec.empty == []
 
@@ -661,7 +645,7 @@ def test_unused_rows_leave_by_their_group_with_their_fields_off_canvas():
         round_number=1,
         records=_records((1, 4, {}, False)),
         display_names={1: "A"},
-        nationalities={1: "British"},
+        flags={1: DriverFlag(country="United Kingdom")},
     )
     spec = build_fill_spec(drawing, _sheet_svg(rows=3))
     assert "row_2_group" in spec.remove

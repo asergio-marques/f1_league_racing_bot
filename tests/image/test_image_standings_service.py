@@ -15,6 +15,7 @@ import pytest
 
 from leaguebot.results.models.session_result import OutcomeModifier, QualifyingSessionResult, RaceSessionResult
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.services.aspects.image_standings_service import (
     CONSTRUCTORS_TEMPLATE_KEY,
     DRIVERS_TEMPLATE_KEY,
@@ -261,13 +262,14 @@ def test_the_constructors_graphic_carries_no_driver_name():
         movements={10: None},
     )
     assert drawing.entries[0].driver_name is None
-    assert drawing.entries[0].nationality is None
+    assert drawing.entries[0].flag == NO_FLAG
 
 
-def test_a_nationality_is_carried_where_one_is_recorded():
-    drawing = _drivers_drawing(nationalities={1: "dutch", 2: None})
-    assert drawing.entries[0].nationality == "dutch"
-    assert drawing.entries[1].nationality is None
+def test_each_drivers_flag_reaches_their_entry():
+    """The composer places the flag it is handed for each driver; one it is handed none for is
+    missing theirs."""
+    drawing = _drivers_drawing(flags={1: DriverFlag(country="Netherlands")})
+    assert [e.flag for e in drawing.entries] == [DriverFlag(country="Netherlands"), FLAG_MISSING]
 
 
 # ── 4. The derived columns arrive finished ────────────────────────────────
@@ -304,14 +306,6 @@ def test_the_utility_holds_no_arithmetic_over_points_or_positions():
         999, is_leader=False
     )
     assert drawing.entries[0].movement.change == results_formatter.format_position_change(97)
-
-
-# ── 5. Configured absence ─────────────────────────────────────────────────
-
-
-def test_nationality_collection_switched_off_is_carried_on_the_drawing():
-    drawing = _drivers_drawing(nationality_collected=False)
-    assert drawing.nationality_collected is False
 
 
 def test_the_points_are_the_recorded_totals_rendered_as_text():

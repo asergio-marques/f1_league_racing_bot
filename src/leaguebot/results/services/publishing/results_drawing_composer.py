@@ -16,15 +16,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Mapping, Sequence
 
-from leaguebot.core.services.drivers.driver_names import (
-    read_driver_names,
-    read_driver_nationalities,
-    read_nationality_collected,
-)
+from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.core.services.drivers.team_service import (
     team_artwork_keys_for_instances,
     team_names_for_instances,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.models.results_drawing import (
     QUALIFYING_TEMPLATE_KEY,
     RACE_TEMPLATE_KEY,
@@ -115,13 +112,12 @@ def resolve_drawing(
     points_map: Mapping[int, int],
     driver_names: Mapping[int, str],
     team_names: Mapping[int, str],
-    nationalities: Mapping[int, str | None] | None = None,
+    flags: Mapping[int, DriverFlag] | None = None,
     dsq_phase_map: Mapping[int, str] | None = None,
     team_keys: Mapping[int, str] | None = None,
     division_tier: str | int | None = None,
     season_number: str | int | None = None,
     fastest_lap_colour: str | None = None,
-    nationality_collected: bool = True,
     fastest_lap_override: int | None = None,
     mystery: bool = False,
 ) -> ResultsDrawing:
@@ -136,6 +132,9 @@ def resolve_drawing(
     *fastest_lap_override* is the driver the session's ``FL:`` line names, who is the holder in
     the fastest-lap block and colour where still in the running (a disqualified driver or a
     non-starter falls through to the next fastest; see ``track_fastest_lap_holder_id``).
+
+    *flags* holds what each driver is drawn with where their flag goes, by user id, as the image
+    module works it out (``ImageDrawing.driver_flags``); a driver absent from it is missing theirs.
 
     *team_keys* holds each team's shorthand, which its artwork is found by, apart from the
     full name drawn (#381). A team absent from it is found by the name drawn.
@@ -163,7 +162,7 @@ def resolve_drawing(
     names = dict(driver_names)
     teams = dict(team_names)
     keys = dict(team_keys or {})
-    flags = dict(nationalities or {})
+    flag_map = flags or {}
 
     def named(user_id: int) -> str:
         name = (names.get(user_id) or "").strip()
@@ -198,7 +197,7 @@ def resolve_drawing(
                     appeal_penalty=_sanction(
                         row.appeal_penalty, phase_closed=appeal_closed
                     ),
-                    nationality=(flags.get(row.driver_user_id) or None),
+                    flag=flag_map.get(row.driver_user_id, FLAG_MISSING),
                     tyre=row.tyre,
                     best_lap=row.best_lap,
                     gap=row.gap,
@@ -225,7 +224,7 @@ def resolve_drawing(
                     appeal_penalty=_sanction(
                         race_row.appeal_penalty, phase_closed=appeal_closed
                     ),
-                    nationality=(flags.get(race_row.driver_user_id) or None),
+                    flag=flag_map.get(race_row.driver_user_id, FLAG_MISSING),
                     time=race_row.time,
                     fastest_lap=race_row.fastest_lap,
                     # The in-game penalty belongs to no phase and is never left empty: a
@@ -255,7 +254,6 @@ def resolve_drawing(
         season_number=None if season_number is None else str(season_number),
         fastest_lap=block,
         fastest_lap_colour=fastest_lap_colour,
-        nationality_collected=nationality_collected,
         entries=entries,
         mystery=mystery,
     )
@@ -285,9 +283,7 @@ async def build_drawing(
 
     A team is named by the team itself, never by its Discord role (#375), and found by its
     shorthand (#381): nothing here asks Discord for a team. A driver's name is read through core's
-    reader, handed the hook signup answers, and their nationality is the one their profile holds.
-    Whether a nationality is accepted is asked of *drawing*, the image module's, through core's
-    reader.
+    reader, handed the hook signup answers, and their flag is asked of *drawing*, the image module's.
     """
     user_ids = [row.driver_user_id for row in driver_rows]
     team_ids = [row.team_instance_id for row in driver_rows]
@@ -309,9 +305,8 @@ async def build_drawing(
         ),
         team_names=await team_names_for_instances(db_path, team_ids),
         team_keys=await team_artwork_keys_for_instances(db_path, team_ids),
-        nationalities=await read_driver_nationalities(db_path, user_ids),
+        flags=await drawing.driver_flags(user_ids),
         dsq_phase_map=dsq_phase_map or {},
-        nationality_collected=await read_nationality_collected(db_path, drawing),
         fastest_lap_override=fastest_lap_override,
         mystery=mystery,
     )

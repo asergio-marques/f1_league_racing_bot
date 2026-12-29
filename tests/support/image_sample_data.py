@@ -16,6 +16,7 @@ on them exercises the problem/notice distinction rather than assuming it.
 """
 from __future__ import annotations
 
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
 
@@ -139,6 +140,15 @@ SAMPLE_LINEUP_NATIONALITIES = [
     "Other",
 ]
 
+
+def sample_flag(index: int):
+    """The flag of the fabricated driver at *index*, counted from 0, as the bot works it out for a
+    driver holding the nationality of that place in `SAMPLE_LINEUP_NATIONALITIES`."""
+    return flag_of(
+        SAMPLE_LINEUP_NATIONALITIES[index % len(SAMPLE_LINEUP_NATIONALITIES)], accepted=True
+    )
+
+
 #: Fabricated driver ids. Well below the Discord snowflake epoch, so no portrait file can
 #: resolve for them and the driver directory's `fallback.svg` is exercised with its notice
 #: [IMG-LIN-037].
@@ -184,9 +194,7 @@ def build_lineup_drawing(root, teams):
             server_display_name=f"Test Driver {counter}",
             discord_username=f"testdriver{counter}",
             test_display_name=None,
-            nationality=SAMPLE_LINEUP_NATIONALITIES[
-                (counter - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-            ],
+            flag=sample_flag(counter - 1),
         )
 
     def _seat(number: int, occupied: bool):
@@ -228,7 +236,6 @@ def build_lineup_drawing(root, teams):
         season_number=1,
         teams=fabricated,
         display_names={},
-        nationality_collected=True,
     )
 
 
@@ -281,7 +288,7 @@ def build_results_drawing(root, template_key: str, teams):
 
     driver_names: dict[int, str] = {}
     team_names: dict[int, str] = {}
-    nationalities: dict[int, str | None] = {}
+    flags = {}
     points_map: dict[int, int] = {}
     dsq_phase_map: dict[int, str] = {}
 
@@ -294,9 +301,7 @@ def build_results_drawing(root, template_key: str, teams):
         # `inline-size` bound being reached on a row that is not the first.
         driver_names[user_id] = LONG_DRIVER_NAME if index == 2 else f"Test Driver {index}"
         team_names[role_id] = getattr(record, "name", "") or f"Team {index}"
-        nationalities[user_id] = SAMPLE_LINEUP_NATIONALITIES[
-            (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-        ]
+        flags[user_id] = sample_flag(index - 1)
         return user_id, role_id
 
     rows: list = []
@@ -415,10 +420,9 @@ def build_results_drawing(root, template_key: str, teams):
         points_map=points_map,
         driver_names=driver_names,
         team_names=team_names,
-        nationalities=nationalities,
+        flags=flags,
         dsq_phase_map=dsq_phase_map,
         fastest_lap_colour="#A020F0",
-        nationality_collected=True,
     )
 
 
@@ -538,7 +542,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
     display_names = {}
     team_names = {}
     seats = {}
-    nationalities = {}
+    flags = {}
     records = []
 
     # The reserve driver distributed into a seat for one of the rounds run.
@@ -553,9 +557,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
             else configurable[(index - 1) % len(configurable)].name
         )
         seats[key] = (1 if index == reserve_index else 0, team_names[key])
-        nationalities[key] = SAMPLE_LINEUP_NATIONALITIES[
-            (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-        ]
+        flags[key] = sample_flag(index - 1)
 
         # The totals are pitched at the marks as well as at the ordering: driver 3 stands on
         # the limit and carries the sanction with it, driver 2 one point short of it, and
@@ -598,14 +600,13 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
         records=records,
         display_names=display_names,
         team_names=team_names,
-        nationalities=nationalities,
+        flags=flags,
         rounds=headings,
         autoreserve_threshold=None,
         autosack_threshold=10 if limits else None,
         division_tier=1,
         season_number=1,
         race_name=(headings[finalised - 1].track if finalised and headings else None),
-        nationality_collected=True,
     )
 
 
@@ -870,7 +871,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
             kind=VerdictKind.PENALTY,
             session_name="Sprint Race",
             team_name="Test Team A",
-            driver_nationality=SAMPLE_LINEUP_NATIONALITIES[0],
+            driver_flag=sample_flag(0),
             penalty=sanction_text("TIME_PENALTY", 5),
             description=_VERDICT_TEXT_SHORT,
             justification=_VERDICT_TEXT_FULL,
@@ -882,7 +883,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
             kind=VerdictKind.PENALTY,
             session_name="Race",
             team_name="Test Team B",
-            driver_nationality=SAMPLE_LINEUP_NATIONALITIES[1],
+            driver_flag=sample_flag(1),
             penalty=sanction_text("TIME_PENALTY", -3),
             description=_VERDICT_TEXT_FULL,
             justification=_VERDICT_TEXT_OVER,
@@ -894,7 +895,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
             kind=VerdictKind.PENALTY,
             session_name="Qualifying",
             team_name="Test Team A",
-            driver_nationality=SAMPLE_LINEUP_NATIONALITIES[2],
+            driver_flag=sample_flag(2),
             penalty=sanction_text("DSQ", None),
             description=_VERDICT_TEXT_SHORT,
             justification=_VERDICT_TEXT_HUGE,
@@ -906,7 +907,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
             kind=VerdictKind.PENALTY,
             session_name="Race",
             team_name="Test Team B",
-            driver_nationality=SAMPLE_LINEUP_NATIONALITIES[1],
+            driver_flag=sample_flag(1),
             penalty=sanction_text("NFA", None),
             description=_VERDICT_TEXT_SHORT,
             justification=_VERDICT_TEXT_FULL,
@@ -918,7 +919,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
             kind=VerdictKind.APPEAL,
             session_name="Feature Race",
             team_name="Test Team B",
-            driver_nationality=SAMPLE_LINEUP_NATIONALITIES[3],
+            driver_flag=sample_flag(3),
             penalty=sanction_text("TIME_PENALTY", -5),
             description=VERDICT_TEXT_NOT_PROVIDED,
             justification=VERDICT_TEXT_NOT_PROVIDED,
@@ -943,7 +944,7 @@ def build_verdict_drawing(root, *, case: str = "penalty_added_sprint"):
         kind=VerdictKind.ATTENDANCE_SANCTION,
         session_name=None,
         team_name=None,
-        driver_nationality=SAMPLE_LINEUP_NATIONALITIES[4],
+        driver_flag=sample_flag(4),
         penalty="Sacked" if sacked else "Moved to Reserve",
         description=(
             "Sacked due to accumulation of attendance points."
@@ -1294,7 +1295,7 @@ def build_standings_drawing(root, template_key: str, teams):
 
     display_names: dict[int, str] = {}
     team_names: dict[int, str] = {}
-    nationalities: dict[int, str | None] = {}
+    flags = {}
     reserve_user_ids: set[int] = set()
     snapshots: list = []
     current: list[tuple[int, int, int]] = []
@@ -1321,9 +1322,7 @@ def build_standings_drawing(root, template_key: str, teams):
             else:
                 record = configurable[(index - 1) % len(configurable)]
                 team_names[key] = getattr(record, "name", "") or f"Team {index}"
-            nationalities[key] = SAMPLE_LINEUP_NATIONALITIES[
-                (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-            ]
+            flags[key] = sample_flag(index - 1)
             snapshots.append(
                 DriverStandingsSnapshot(
                     id=0,
@@ -1373,7 +1372,7 @@ def build_standings_drawing(root, template_key: str, teams):
         team_names=team_names,
         movements=movements,
         gaps=gaps,
-        nationalities=nationalities if drivers else None,
+        flags=flags,
         reserve_user_ids=reserve_user_ids,
         show_reserves=True,
         division_tier=1,

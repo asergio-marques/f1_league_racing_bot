@@ -356,11 +356,10 @@ async def set_nationality_on(db, discord_user_id, nationality: str | None) -> st
     connection handed and in the save it belongs to; commits nothing. Hands back the nationality
     it replaced (None where the driver held none), for the audit entry of the change.
 
-    The nationality is core's, as the driver's, so the approval of a signup that gave it and the
-    manager's change of it (`driver_nationality_change`, which passes None to clear it) write it
-    through here. A merge fills the kept driver's where they hold none
-    (`driver_store.fill_nationality`). A driver no profile holds is left alone, and None is handed
-    back.
+    The nationality is core's, as the driver's, and every writer of it goes through here: the
+    approval of a signup that gave it, the manager's change of it (`driver_nationality_change`,
+    which passes None to clear it), and a merge, which gives the kept driver the other's where they
+    hold none (`_merge`). A driver no profile holds is left alone, and None is handed back.
     """
     cursor = await db.execute(
         "SELECT dp.id, dp.nationality FROM driver_accounts da "
@@ -449,7 +448,7 @@ async def _profile_holding(db, discord_user_id):
     """The driver_profiles row of the driver holding *discord_user_id*, by any account."""
     cursor = await db.execute(
         "SELECT dp.id, dp.discord_user_id, dp.current_state, dp.former_driver, "
-        "dp.is_test_driver FROM driver_accounts da "
+        "dp.is_test_driver, dp.nationality FROM driver_accounts da "
         "JOIN driver_profiles dp ON dp.id = da.driver_profile_id "
         "WHERE da.discord_user_id = ?",
         (str(discord_user_id),),
@@ -497,7 +496,8 @@ async def _merge(
     await driver_store.hand_over_accounts(db, *moved)
     if absorbed["former_driver"]:
         await driver_store.set_former_driver(db, kept["id"], True)
-    await driver_store.fill_nationality(db, *moved)
+    if kept["nationality"] is None and absorbed["nationality"] is not None:
+        await set_nationality_on(db, kept["discord_user_id"], absorbed["nationality"])
     await driver_store.delete_drivers(db, [absorbed["id"]])
     await record_change_on(
         db, actor_id=actor_id, actor_name=actor_name, change_type="DRIVER_PROFILES_MERGED",

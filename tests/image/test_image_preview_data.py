@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING
 from leaguebot.results.services.publishing.preview_sources import ResultsPreviewSources
 
 #: What the previews are handed for the sessions, rows and compounds of results: the module's own.
@@ -574,7 +575,7 @@ class TestStandingsSubstitution:
                         team_name=team_name,
                         team_key=team_name,
                         seat_number=seat_number,
-                        nationality=None,
+                        flag=FLAG_MISSING,
                     )
                 )
                 key += 1

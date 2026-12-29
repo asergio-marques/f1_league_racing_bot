@@ -77,7 +77,7 @@ ANSWERED_TO_NOTES = {
 
 
 async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
-                  lap_index: int = 0, nationality_required: bool = False,
+                  lap_index: int = 0, nationality_accepted: bool = False,
                   draft: dict[str, Any] | None = None,
                   driver_state: str = "PENDING_SIGNUP_COMPLETION") -> SeasonLeague:
     """`setup_league` at Signups, the window open; Kevin at *driver_state*, his wizard at *state*
@@ -118,7 +118,7 @@ async def _league(tmp_path: Any, state: str, *, tracks: tuple[str, ...] = (),
             wizard_state=WizardState(state),
             signup_channel_id=KEVIN_CHANNEL,
             config_snapshot=ConfigSnapshot(
-                nationality_required=nationality_required,
+                nationality_accepted=nationality_accepted,
                 time_type="TIME_TRIAL",
                 time_image_required=False,
                 selected_track_ids=list(tracks),
@@ -285,7 +285,7 @@ async def test_moving_on_saves_the_wizard_and_resets_the_timeout(tmp_path):
 async def test_nationality_leads_to_platform_when_it_is_required(tmp_path):
     """The league requires a nationality; Kevin types "British" at that question. Once the queue
     runs his wizard asks his platform."""
-    league = await _league(tmp_path, "COLLECTING_NATIONALITY", nationality_required=True)
+    league = await _league(tmp_path, "COLLECTING_NATIONALITY", nationality_accepted=True)
 
     await _answer(league, "COLLECTING_NATIONALITY")
     await run_queue(league.bot)
@@ -423,7 +423,7 @@ async def test_write_is_revoked_when_entering_a_button_only_step(tmp_path, answe
     typing in his channel has been revoked, and nothing else done to it, or, where the question
     he leaves had taken it away too (availability, preferred teams), given back and then
     revoked."""
-    league = await _league(tmp_path, answered, nationality_required=True)
+    league = await _league(tmp_path, answered, nationality_accepted=True)
 
     await _answer(league, answered)
     await run_queue(league.bot)

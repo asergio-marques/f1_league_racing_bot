@@ -55,7 +55,7 @@ def _slot(seq, label, slot_id):
 
 def _snapshot(*, nationality=False, tracks=(), time_type="TIME_TRIAL", image=False, slots=()):
     return ConfigSnapshot(
-        nationality_required=nationality,
+        nationality_accepted=nationality,
         time_type=time_type,
         time_image_required=image,
         selected_track_ids=list(tracks),

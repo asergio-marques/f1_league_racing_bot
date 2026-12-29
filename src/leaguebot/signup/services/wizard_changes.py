@@ -67,7 +67,6 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
-from leaguebot.core.services.drivers.driver_names import read_nationality_collected
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
@@ -257,7 +256,7 @@ def start_change(
     the changes that close the window, one of which waiting on the queue refuses a Sign Up.
     *cancel_timers* takes away a driver's timers and *queue_of* is the change queue the welcome's buttons
     are handed. *drawing* is the image module's, which answers whether a nationality is accepted
-    (`read_nationality_collected`): the wizard's first question and its frozen copy follow it.
+    (`nationality_accepted`): the wizard's first question and its frozen copy follow it.
 
     The driver's status moves only where the channel was made: `start`, like the 24 hours and the
     welcome, is not due where a Discard dropped `create_channel`, so that the driver is left able
@@ -418,8 +417,8 @@ def start_change(
         # typing, and is not put to a driver (#381). Whether a nationality is asked is the image
         # module's switch, which the frozen copy carries for every later step to read (a
         # correction among them), and which the first question follows.
-        nationality_asked = await read_nationality_collected(ctx.db_path, drawing)
-        snapshot = await signup().capture_config_snapshot(nationality_asked)
+        nationality_accepted = await drawing.nationality_accepted()
+        snapshot = await signup().capture_config_snapshot(nationality_accepted)
         default_teams = await teams().get_default_teams()
         snapshot.team_names = [t.full_name for t in default_teams if not t.is_reserve]
         snapshot.team_shorthands = {t.name: t.full_name for t in default_teams if not t.is_reserve}

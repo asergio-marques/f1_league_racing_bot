@@ -177,13 +177,3 @@ async def hand_over_accounts(db: aiosqlite.Connection, kept_id: int, absorbed_id
         "UPDATE driver_accounts SET driver_profile_id = ? WHERE driver_profile_id = ?",
         (kept_id, absorbed_id),
     )
-
-
-async def fill_nationality(db: aiosqlite.Connection, kept_id: int, absorbed_id: int) -> None:
-    """Give the driver *kept_id* the nationality of the driver *absorbed_id*, where they hold none."""
-    await db.execute(
-        "UPDATE driver_profiles SET nationality = "
-        "(SELECT nationality FROM driver_profiles WHERE id = ?) "
-        "WHERE id = ? AND nationality IS NULL",
-        (absorbed_id, kept_id),
-    )

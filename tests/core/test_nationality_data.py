@@ -1,10 +1,10 @@
-"""Unit tests for leaguebot.core.utils.nationality_data.NATIONALITY_LOOKUP."""
+"""Unit tests for the names a nationality is accepted by (`leaguebot.core.utils.nationality_data`)."""
 
 from __future__ import annotations
 
 import pytest
 
-from leaguebot.core.utils.nationality_data import NATIONALITY_LOOKUP
+from leaguebot.core.utils.nationality_data import NATIONALITIES, NATIONALITY_LOOKUP
 
 
 class TestNationalityLookup:
@@ -96,3 +96,12 @@ class TestNationalityLookup:
         assert NATIONALITY_LOOKUP.get("xyz123") is None
         assert NATIONALITY_LOOKUP.get("") is None
         assert NATIONALITY_LOOKUP.get("12") is None
+
+    def test_no_name_belongs_to_two_nationalities(self):
+        """Two rows claiming one name, "guinea" say, would leave the later one holding it in
+        silence, and a driver of the first stored under the other's adjective."""
+        claimed: dict[str, list[str]] = {}
+        for nationality in NATIONALITIES:
+            for name in nationality.names:
+                claimed.setdefault(name, []).append(nationality.adjective)
+        assert {name: held for name, held in claimed.items() if len(held) > 1} == {}

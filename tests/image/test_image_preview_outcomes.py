@@ -19,6 +19,7 @@ from lxml import etree
 from leaguebot.__main__ import LeaguePreviewSources
 from leaguebot.attendance.services.hooks.preview_sources import AttendancePreviewSources
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.image.models.driver_flag import NO_FLAG
 from leaguebot.image.services.config.image_config_service import ImageConfigService
 from leaguebot.image.services.preview.image_preview_service import (
     build_attendance_preview,
@@ -75,22 +76,6 @@ async def db_path(tmp_path):
 
 
 
-def _drawing(db_path):
-    """Image's drawing over the league's own configuration, the image module on, as the
-    command hands it to the preview to ask whether a nationality is accepted."""
-    from unittest.mock import AsyncMock, MagicMock
-
-    from leaguebot.image.services.render.image_drawing import ImageDrawing
-    from tests.support.switches import answer_switch
-
-    modules = MagicMock()
-    answer_switch(modules, "images", True)
-    return ImageDrawing(
-        modules, ImageConfigService(db_path), MagicMock(),
-        renderer=MagicMock(), post_log=AsyncMock(), db_path=db_path,
-    )
-
-
 @pytest.fixture
 async def bot(db_path):
     config_service = ImageConfigService(db_path)
@@ -100,7 +85,6 @@ async def bot(db_path):
         season_service=SeasonService(db_path),
         image_config_service=config_service,
         preview_sources=LeaguePreviewSources(AttendancePreviewSources(db_path)),
-        drawing=_drawing(db_path),
     )
 
 
@@ -1801,7 +1785,7 @@ class TestAttendancePreview:
             assert spec.text.get(f"row_{abe}_round_2_points") == "1"
         assert all(a[1:] <= b[1:] for a, b in level)
 
-    async def test_a_league_that_collects_no_nationality_draws_no_flag(self, bot, league, db_path):
+    async def test_a_league_that_accepts_no_nationality_draws_no_flag(self, bot, league, db_path):
         """The sheet does carry a flag element, and it obeys the image module's nationality
         switch, here off [IMG-SET-060]."""
         async with get_connection(db_path) as db:
@@ -1810,8 +1794,7 @@ class TestAttendancePreview:
 
         context = await _context(bot, round_number=1, require_teams=True)
 
-        assert context.nationality_collected is False
-        assert all(d.nationality is None for d in context.drivers)
+        assert all(d.flag == NO_FLAG for d in context.drivers)
 
 
 # ── A round really cancelled, on the grids ────────────────────────────────

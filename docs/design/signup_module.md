@@ -177,8 +177,8 @@ second press for what closing the menu already says.
 the wizard starts and holds the settings, the slots by their durable identity, the window's tracks
 and the teams' names and shorthands; the wizard judges every answer against it, so a setting changed
 mid-signup changes nothing for a driver part-way through. Whether the wizard asks a nationality is
-not signup's setting: the copy carries the answer of core's reader at the start
-(`read_nationality_collected`, which asks the image module's nationality switch, test mode or not),
+not signup's setting: the copy carries the answer of the image drawing at the start
+(`ImageDrawing.nationality_accepted`, the image module's nationality switch, test mode or not),
 a correction reading the same copy. A slot's display ordinal is
 never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, pinned by
 `test_no_display_ordinal_is_ever_stored`).
@@ -935,8 +935,8 @@ reader (`core/services/drivers/driver_names.py`, not signup's `driver_names` sub
 answer with the profile and test-mode fields it holds. The builder hands the hook to image, results
 and attendance, and each asks the reader with it, so that none reads a signup record.
 
-Whether a nationality is asked is the image module's switch, which signup reaches through core's
-`read_nationality_collected` and the drawing it is handed, never by importing image. The signup
+Whether a nationality is asked is the image module's switch, which signup asks of the drawing it is
+handed (`nationality_accepted`, on core's protocol), never by importing image. The signup
 wiring hands the bot's drawing to the services that ask (the wizard's start, the information post
 and its callers, the review section's partial), and the config view, a cog, reads it off the bot,
 so that no signup service looks the drawing up on the bot. *Rejected:* a setting of signup's own

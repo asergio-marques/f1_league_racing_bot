@@ -656,10 +656,9 @@ def _report_bot(**kwargs) -> MagicMock:
             time_type="TIME_TRIAL", time_image_required=True
         )
     )
-    # Signup's section asks the image drawing whether a nationality is accepted (#878), through
-    # core's reader on the league's database: the switch is off.
-    bot.signup_module_service._db_path = bot.db_path
-    bot.image_drawing.nationality_accepted_on = AsyncMock(return_value=False)
+    # Signup's section asks the image drawing whether a nationality is accepted (#878): the
+    # switch is off.
+    bot.image_drawing.nationality_accepted = AsyncMock(return_value=False)
     # With the image module off, the review's image section states the switch's line alone,
     # as the drawing words it (#878): the switch is off.
     bot.image_drawing.nationality_review_lines = AsyncMock(

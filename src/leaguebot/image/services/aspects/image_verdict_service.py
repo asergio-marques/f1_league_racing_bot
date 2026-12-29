@@ -23,9 +23,10 @@ from leaguebot.image.models.image_catalogues import (
     DIVISION_LOGO_FIELD,
     catalogue_for,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
+from leaguebot.image.services.aspects.driver_flags import place_driver_flag
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.image.utils.country_data import country_for_nationality
 from leaguebot.utils.messages import USER_MENTION
 from leaguebot.image.models.verdict_kind import VerdictKind
 
@@ -141,17 +142,12 @@ class VerdictDrawing:
     #: None for an attendance sanction, which names no team.
     team_name: str | None = None
 
-    #: The datum a flag is resolved from — the nationality, never a path.
-    driver_nationality: str | None = None
+    #: The flag of the driver sanctioned.
+    driver_flag: DriverFlag = FLAG_MISSING
 
     #: The datum a badge is resolved from: the team's shorthand, where ``team_name`` is its full
     #: name (#381). The drawn name stands in where None.
     team_slug_source: str | None = None
-
-    #: False where the league switched nationality collection off at its source. The
-    #: removal is then exactly what the league asked for and raises no notice [IMG-ART-036,
-    #: IMG-SET-060].
-    nationality_collected: bool = True
 
     @property
     def template_key(self) -> str:
@@ -241,17 +237,10 @@ def build_fill_spec(
 
     # The driver, and the flag that identifies them.
     place("driver_name", drawing.driver_name)
-    if "driver_flag" in declared:
-        # The switch is read **first**. A driver who stated a nationality before the league
-        # turned collection off still holds one, and drawing from the value alone would put
-        # a flag on their verdict and none on the next driver's.
-        if not drawing.nationality_collected:
-            remove.append("driver_flag")
-        elif drawing.driver_nationality:
-            image_data["driver_flag"] = ("flag", country_for_nationality(drawing.driver_nationality) or "")
-        else:
-            # The league collects a nationality and holds none for this driver: reported.
-            empty.append("driver_flag")
+    place_driver_flag(
+        "driver_flag", drawing.driver_flag, declared,
+        image_data=image_data, reported=empty, quietly=remove,
+    )
 
     # The team, which an attendance sanction does not have.
     place("team_name", drawing.team_name if drawing.names_a_team else None, quiet=True)

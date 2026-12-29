@@ -26,6 +26,7 @@ from typing import Mapping, Sequence
 
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.team import UNSEATED_TEAM_NAME
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
@@ -78,7 +79,7 @@ class AttendanceDataError(DrawingRefused):
 class DriverRecord:
     """One driver's attendance in one division, as the module persisted it.
 
-    *key* identifies the driver for the name, nationality and team lookups — the Discord user
+    *key* identifies the driver for the name, flag and team lookups — the Discord user
     id, matching what the textual sheet resolves by.
 
     *round_points* maps a round's **ordinal** to the points that round conferred. A missing
@@ -100,7 +101,8 @@ class SheetEntry:
     points: str
     #: What is drawn: the team's full name (#381).
     team_name: str = ""
-    nationality: str | None = None
+    #: What stands at ``row_<x>_driver_flag``.
+    flag: DriverFlag = FLAG_MISSING
     sanction: str = ""
     #: The mark drawn beneath the total, or None where the driver has earned none. It travels
     #: with the row rather than being derived at projection time for the reason the standings
@@ -172,10 +174,6 @@ class AttendanceDrawing:
     #: where neither functionality is switched on, and the plate leaves the canvas whole.
     limit_label: str | None = None
     limit_value: str | None = None
-    #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
-    #: IMG-SET-060].
-    nationality_collected: bool = True
     entries: list[SheetEntry] = field(default_factory=list)
     rounds: list[RoundHeading] = field(default_factory=list)
 
@@ -255,7 +253,7 @@ def resolve_drawing(
     round_number: str | int | None = None,
     display_names: Mapping[int, str],
     team_names: Mapping[int, str] | None = None,
-    nationalities: Mapping[int, str | None] | None = None,
+    flags: Mapping[int, DriverFlag] | None = None,
     rounds: Sequence[RoundHeading] | None = None,
     team_keys: Mapping[int, str] | None = None,
     autoreserve_threshold: int | None = None,
@@ -263,7 +261,6 @@ def resolve_drawing(
     division_tier: str | int | None = None,
     season_number: str | int | None = None,
     race_name: str | None = None,
-    nationality_collected: bool = True,
     mystery: bool = False,
 ) -> AttendanceDrawing:
     """Resolve every value an attendance sheet draws.
@@ -280,6 +277,10 @@ def resolve_drawing(
 
     Raises :class:`AttendanceDataError` where the division holds no driver at all
     [IMG-ATT-020], raised here against the data and before any template is in view.
+
+    *flags* holds what each driver is drawn with where their flag goes, keyed as *display_names* is,
+    as the image module works it out (``ImageDrawing.driver_flags``); a driver absent from it is
+    missing theirs.
 
     *team_keys* holds the shorthand of each driver's team, keyed as *team_names* is, which the
     team's artwork is found by apart from the full name drawn (#381).
@@ -300,7 +301,7 @@ def resolve_drawing(
     team_map = team_names or {}
     seating_read = team_names is not None
     key_map = team_keys or {}
-    nationality_map = nationalities or {}
+    flag_map = flags or {}
 
     # The one limit the plate names and the marks are measured against, decided once so a
     # row can never be marked against a limit other than the one drawn above it.
@@ -319,7 +320,7 @@ def resolve_drawing(
                 team_name=team_map.get(record.key, ""),
                 team_key=key_map.get(record.key),
                 seated=record.key in team_map or not seating_read,
-                nationality=nationality_map.get(record.key),
+                flag=flag_map.get(record.key, FLAG_MISSING),
                 sanction=SANCTION_ANNOTATIONS[record.sanction] if record.sanction else "",
                 mark=mark_for(record.total, limit[1] if limit else None),
                 round_points={
@@ -340,7 +341,6 @@ def resolve_drawing(
         # absence: the block leaves whole and nothing is reported [IMG-ATT-015].
         limit_label=limit[0] if limit else None,
         limit_value=str(limit[1]) if limit else None,
-        nationality_collected=nationality_collected,
         entries=entries,
         rounds=list(rounds or []),
     )

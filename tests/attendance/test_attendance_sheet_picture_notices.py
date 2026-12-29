@@ -1,10 +1,10 @@
 """What the sheet's picture reports when it is drawn short of something, and what it does not.
 
 Covers a driver's flag in its three states: drawn, missing for a driver who gave no nationality,
-and left out for a league that collects none; and the artwork that falls back.
+and left out for a league that accepts none; and the artwork that falls back.
 
 The distinction this file exists to hold is this one: a **configured** absence has not degraded
-and raises nothing. A league that switched nationality collection off has already been told, by
+and raises nothing. A league that turned the nationality switch off has already been told, by
 itself; reporting it back once per driver on every render would bury the notices that mean
 something under the one that cannot.
 """
@@ -14,6 +14,7 @@ import pytest
 from lxml import etree as ET
 
 from leaguebot.attendance.services.sheet import attendance_sheet
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.models.image_constants import NOTICE_OPTIONAL_FIELD_EMPTIED
 from leaguebot.image.services.aspects.image_attendance_service import (
     DriverRecord,
@@ -70,15 +71,15 @@ def _reported_empty(spec) -> list[str]:
 
 
 def test_a_recorded_nationality_draws_its_flag_and_reports_nothing():
-    spec = build_fill_spec(_drawing(nationalities={1: "British"}), _sheet())
+    spec = build_fill_spec(_drawing(flags={1: DriverFlag(country="United Kingdom")}), _sheet())
     assert spec.image_data["row_1_driver_flag"] == ("flag", "United Kingdom")
     assert spec.empty == []
 
 
 def test_a_driver_who_stated_none_is_an_ordinary_emptied_optional_and_reports():
-    """The league collects nationality; this driver simply did not give one."""
+    """Nationalities are accepted; this driver simply did not give one."""
     spec = build_fill_spec(
-        _drawing(nationalities={1: None}, nationality_collected=True), _sheet()
+        _drawing(flags={1: FLAG_MISSING}), _sheet()
     )
     assert _reported_empty(spec) == ["row_1_driver_flag"]
     assert not spec.root.xpath("//*[@id='row_1_driver_flag']")
@@ -87,7 +88,7 @@ def test_a_driver_who_stated_none_is_an_ordinary_emptied_optional_and_reports():
 def test_collection_switched_off_at_its_source_reports_nothing_at_all():
     """Nothing has degraded: the graphic draws what the league configured [IMG-ART-036]."""
     spec = build_fill_spec(
-        _drawing(nationalities={1: None}, nationality_collected=False), _sheet()
+        _drawing(flags={1: NO_FLAG}), _sheet()
     )
     assert "row_1_driver_flag" in spec.remove
     assert spec.empty == []
@@ -99,8 +100,7 @@ def test_a_sheet_with_no_flags_at_all_is_a_legitimate_outcome():
         round_number=1,
         records=[DriverRecord(key=k, total=0) for k in (1, 2, 3)],
         display_names={1: "A", 2: "B", 3: "C"},
-        nationalities={1: None, 2: None, 3: None},
-        nationality_collected=False,
+        flags={1: NO_FLAG, 2: NO_FLAG, 3: NO_FLAG},
     )
     spec = build_fill_spec(drawing, _sheet(rows=3))
     assert spec.empty == []

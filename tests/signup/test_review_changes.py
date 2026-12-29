@@ -609,7 +609,7 @@ async def test_the_choices_offer_only_the_fields_the_signup_asked(
     await league.write(
         "UPDATE signup_wizard_records SET config_snapshot_json = ? WHERE discord_user_id = ?",
         json.dumps({
-            "nationality_required": nationality_asked, "time_type": "TIME_TRIAL",
+            "nationality_accepted": nationality_asked, "time_type": "TIME_TRIAL",
             "time_image_required": False, "selected_track_ids": tracks, "slots": [],
         }),
         str(SIGNING_UP),

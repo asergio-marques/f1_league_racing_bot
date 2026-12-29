@@ -27,18 +27,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from leaguebot.core.services.drivers.driver_names import (
-    read_driver_names,
-    read_driver_records,
-    read_nationality_collected,
-)
+from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.core.models.fault_source import FaultWords, source_of
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
+from leaguebot.image.services.aspects.driver_flags import read_driver_flags
 from leaguebot.image.services.aspects.image_verdict_service import VerdictDrawing, VerdictKind
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
-    from leaguebot.image.services.render.image_drawing import ImageDrawing
     from leaguebot.image.services.config.image_config_service import ImageConfigService
     from leaguebot.image.services.render.image_render_service import ImageRenderService
 
@@ -97,33 +94,28 @@ async def _round_context(db_path: str, round_id: int) -> dict:
     }
 
 
-async def _driver_nationality(
-    db_path: str, driver_names_read: AwaitedHook, discord_user_id: int
-) -> str | None:
-    """The nationality held for the driver — the datum a flag is resolved from.
-
-    Read through core's reader of a driver's record: the one nationality their profile holds,
-    whichever season the round belongs to, a fake driver's as any driver's.
+async def _driver_flag(db_path: str, discord_user_id: int) -> DriverFlag:
+    """The flag of the driver sanctioned (`read_driver_flags`): that of the one nationality their
+    profile holds, whichever season the round belongs to.
 
     The driver is found by any account they have held, as a verdict names the account the
     result was recorded under, which may be one they have since left (issue #243).
 
-    A stated exception [ARC-ERR-021]: a nationality that cannot be read answers None, and the
-    verdict is drawn without the driver's flag, because an optional field is not worth a failed
-    picture. The full error goes to the host's log. It reads no switch.
+    A stated exception [ARC-ERR-021]: a driver who cannot be read is answered as holding no
+    nationality, so that the verdict is drawn without their flag and says so, because an optional
+    field is not worth a failed picture. The full error goes to the host's log. It reads no module's
+    switch: the nationality switch is a league's setting, and answers its default where it cannot be
+    read.
     """
     try:
-        records = await read_driver_records(
-            db_path, driver_names_read, [discord_user_id], any_account=True
-        )
+        flags = await read_driver_flags(db_path, [discord_user_id], any_account=True)
     except Exception:  # noqa: BLE001 — the verdict is drawn without the driver's flag
         log.warning(
             "verdict image: the nationality of %s could not be read", discord_user_id,
             exc_info=True,
         )
-        return None
-    record = records.get(str(discord_user_id))
-    return record.nationality if record is not None else None
+        return FLAG_MISSING
+    return flags[discord_user_id]
 
 
 async def _mention_names(
@@ -185,7 +177,6 @@ async def build_drawing(
     guild,
     db_path: str,
     driver_names_read: AwaitedHook,
-    drawing: ImageDrawing,
     round_id: int,
     kind: VerdictKind,
     season_number,
@@ -209,18 +200,12 @@ async def build_drawing(
     *guild* is the server the verdict is posted to, and is what a mention in the verdict's texts
     is resolved against. Keyword-only, as everything else here is, and required rather than
     defaulted: a caller that forgets it should say so at the call site and not by quietly
-    naming drivers worse. *drawing* is the image module's own, asked through core's reader whether
-    a nationality is accepted.
+    naming drivers worse.
     """
     from leaguebot.image.services.aspects.image_verdict_service import resolve_mentions
 
     context = await _round_context(db_path, round_id)
-    nationality = await _driver_nationality(db_path, driver_names_read, driver_discord_id)
-
-    # Whether the league collects nationality at all. A league that switched it off draws no
-    # flag and is told nothing [IMG-ART-036, IMG-SET-060]; one that collects it and holds
-    # none for this driver has an ordinary emptied optional field, and is told.
-    collected = await read_nationality_collected(db_path, drawing)
+    flag = await _driver_flag(db_path, driver_discord_id)
 
     # A mention within a text, whether a person or the bot wrote it, is resolved in place to the
     # name it addresses — the driver that mention names, and not the driver being sanctioned
@@ -250,13 +235,12 @@ async def build_drawing(
         race_name=race_name,
         session_name=session_label if kind is not VerdictKind.ATTENDANCE_SANCTION else None,
         driver_name=driver_name,
-        driver_nationality=nationality,
+        driver_flag=flag,
         team_name=team_name if kind is not VerdictKind.ATTENDANCE_SANCTION else None,
         team_slug_source=team_key if kind is not VerdictKind.ATTENDANCE_SANCTION else None,
         penalty=penalty_description,
         description=resolve_mentions(description_text, _name_for),
         justification=resolve_mentions(justification_text, _name_for),
-        nationality_collected=collected,
     )
 
 

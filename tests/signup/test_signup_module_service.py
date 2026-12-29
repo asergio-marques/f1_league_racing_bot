@@ -237,7 +237,7 @@ class TestSnapshotStoresTheDurableIdentity:
             wizard_state=WizardState.COLLECTING_AVAILABILITY,
             signup_channel_id=888,
             config_snapshot=ConfigSnapshot(
-                nationality_required=False,
+                nationality_accepted=False,
                 time_type="TIME_TRIAL",
                 time_image_required=False,
                 selected_track_ids=[],
@@ -309,7 +309,7 @@ class TestSnapshotStoresTheDurableIdentity:
         from leaguebot.signup.services.signup_module_service import SignupModuleService
 
         legacy = {
-            "nationality_required": False,
+            "nationality_accepted": False,
             "time_type": "TIME_TRIAL",
             "time_image_required": False,
             "selected_track_ids": [],
@@ -547,11 +547,11 @@ class TestConfigSnapshotIsolation:
             WizardState, SignupWizardRecord,
         )
         svc = SignupModuleService(db_path)
-        # Add a slot and capture a snapshot with nationality_required=True
+        # Add a slot and capture a snapshot with nationality_accepted=True
         await _add_slot(db_path, 1, "20:00")
         slot = (await svc.get_slots())[0]
         snapshot = ConfigSnapshot(
-            nationality_required=True,
+            nationality_accepted=True,
             time_type="TIME_TRIAL",
             time_image_required=True,
             selected_track_ids=["01", "02"],
@@ -572,7 +572,7 @@ class TestConfigSnapshotIsolation:
         assert fetched is not None
         snap = fetched.config_snapshot
         assert snap is not None
-        assert snap.nationality_required is True
+        assert snap.nationality_accepted is True
         assert snap.selected_track_ids == ["01", "02"]
         assert len(snap.slots) == 1
         assert snap.slots[0].day_of_week == 1

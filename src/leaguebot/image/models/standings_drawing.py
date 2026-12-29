@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from leaguebot.core.models.team import UNSEATED_TEAM_NAME
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
@@ -173,8 +174,8 @@ class StandingsEntry:
     points: str
     #: Drivers graphic only; None on the constructors graphic, which names no driver here.
     driver_name: str | None = None
-    #: The datum behind ``row_<x>_driver_flag``. None where the driver recorded none.
-    nationality: str | None = None
+    #: What stands at ``row_<x>_driver_flag``. Drivers graphic only: a team flies no flag.
+    flag: DriverFlag = FLAG_MISSING
     #: The leader's points less this entry's, as the text drawn. Always available: it is
     #: worked out over the classification being drawn alone, so it survives a first round with
     #: no reference. None where the composer holds none; the first-placed entry is drawn empty.
@@ -245,10 +246,6 @@ class StandingsDrawing:
     division_tier: str | None = None
     season_number: str | None = None
     race_name: str | None = None
-    #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
-    #: IMG-SET-060].
-    nationality_collected: bool = True
     entries: list[StandingsEntry] = field(default_factory=list)
     rounds: list[RoundHeading] = field(default_factory=list)
     #: Constructors only: team name -> the team's currently configured seat count. A car

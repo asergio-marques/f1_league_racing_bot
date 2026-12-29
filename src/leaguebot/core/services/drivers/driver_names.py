@@ -1,22 +1,19 @@
 """How a driver is named and where they come from, as every picture and every ordering draws them.
 
 Core owns the drivers, so this is the one reader of a driver's profile, accounts and test-mode
-fields, and of whether the league accepts a nationality. What a signup records of a driver is
-signup's, asked through core's `driver_names_read` hook for the season drawn (`read_driver_records`);
-core merges it with what it holds itself: a driver's one nationality, and a fake driver's own test
-name. Whether a nationality is accepted at all is the
-image module's switch, asked of the drawing the caller is handed (`read_nationality_collected`).
+fields. What a signup records of a driver is signup's, asked through core's `driver_names_read` hook
+for the season drawn (`read_driver_records`); core merges it with what it holds itself: a driver's
+one nationality, and a fake driver's own test name. Whether a nationality is accepted at all is the
+image module's switch, which this reader knows nothing of: a picture is given its drivers' flags by
+that module.
 
 A caller is handed the hook (`bot.driver_names_read`) and passes it in: an empty one, as a bare test
 stand-in carries, names a driver by their account alone.
 """
 from __future__ import annotations
 
-import logging
-import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import aiohttp
 import discord
@@ -26,11 +23,6 @@ from leaguebot.core.models.driver_names import SignupName
 from leaguebot.core.services.rounds.round_context import division_context
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.core.utils.input_validator import DRAWN_NAME
-
-if TYPE_CHECKING:
-    from leaguebot.core.services.modules.image_drawing import ImageDrawing
-
-log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -150,28 +142,6 @@ async def read_driver_records(
     return records
 
 
-async def read_nationality_collected(db_path: str, drawing: ImageDrawing) -> bool:
-    """Whether the league accepts a driver's nationality at all.
-
-    The answer is the image module's nationality switch, asked of *drawing* on one connection of
-    the reader's own: whatever the image module's own switch says, whatever the signup module's
-    state, and test mode or not. Where it is off, a graphic with no flags is exactly what was
-    configured and raises nothing [IMG-ART-036, IMG-SET-060]. Where it is on, a driver who
-    holds no nationality is an ordinary emptied optional field and reports as one.
-
-    Where the switch cannot be read, flags are drawn: a broken read is not a reason to fail a
-    render.
-    """
-    try:
-        async with get_connection(db_path) as db:
-            return await drawing.nationality_accepted_on(db)
-    except sqlite3.Error:
-        log.warning(
-            "the nationality switch could not be read, so flags are drawn", exc_info=True
-        )
-        return True
-
-
 async def read_driver_names(
     db_path: str,
     driver_names_read: AwaitedHook,
@@ -214,12 +184,17 @@ async def read_driver_names(
     return names
 
 
-async def read_driver_nationalities(db_path: str, user_ids: list[int]) -> dict[int, str | None]:
+async def read_driver_nationalities(
+    db_path: str, user_ids: list[int], *, any_account: bool = False
+) -> dict[int, str | None]:
     """Each driver's nationality, or None where they hold none.
 
     The one the driver's profile holds, a fake driver's as a real driver's, found by the account
-    their profile holds now. A driver core holds no profile for is absent. It reads no signup: a
-    driver holds one nationality, whichever season is drawn.
+    their profile holds now, or, with *any_account*, by any they have held (`read_driver_records`).
+    A driver core holds no profile for is absent. It reads no signup: a driver holds one
+    nationality, whichever season is drawn.
     """
-    records = await read_driver_records(db_path, AwaitedHook(), user_ids)
+    records = await read_driver_records(
+        db_path, AwaitedHook(), user_ids, any_account=any_account
+    )
     return {int(user_id): record.nationality for user_id, record in records.items()}
