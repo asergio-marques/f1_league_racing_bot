@@ -68,7 +68,7 @@ async def move_to_channel(
         "prompt_message_ids = NULL, appeals_prompt_message_id = NULL, "
         "appeals_prompt_message_ids = NULL, approval_message_id = NULL, "
         "approval_message_ids = NULL, resubmit_prompt_message_id = NULL, "
-        "waiting_message_id = NULL "
+        "waiting_message_id = NULL, waiting_for = NULL "
         "WHERE round_id = ? AND channel_id = ?",
         (channel_id, round_id, old_channel_id),
     )
@@ -96,9 +96,23 @@ async def forget_server(db: aiosqlite.Connection) -> None:
     await db.execute(
         "UPDATE round_submission_channels "
         "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
-        "resubmit_prompt_message_id = NULL, waiting_message_id = NULL"
+        "resubmit_prompt_message_id = NULL, waiting_message_id = NULL, waiting_for = NULL"
     )
     await db.execute("DELETE FROM config_choices")
+
+
+# ── The wait ────────────────────────────────────────────────────────────────────────────────────
+
+
+async def record_waiting_message(
+    db: aiosqlite.Connection, round_id: int, message_id: int, waiting_for: str
+) -> None:
+    """Record the message saying that a round waits, and the numbers of the rounds it names."""
+    await db.execute(
+        "UPDATE round_submission_channels SET waiting_message_id = ?, waiting_for = ? "
+        "WHERE round_id = ?",
+        (message_id, waiting_for, round_id),
+    )
 
 
 # ── The review ──────────────────────────────────────────────────────────────────────────────────

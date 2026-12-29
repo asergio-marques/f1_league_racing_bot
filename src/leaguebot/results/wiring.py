@@ -426,6 +426,7 @@ def register_change_types(
         review_prompt_change,
     )
     from leaguebot.results.services.review.review_stage_change import review_stage_change
+    from leaguebot.results.services.review.review_wait import review_wait_change
     from leaguebot.results.services.publishing.channel_move import channel_move_change
     from leaguebot.results.services.publishing.cancellation_notice import (
         round_cancelled_notice_change,
@@ -580,6 +581,7 @@ def register_change_types(
             router=bot.output_router, attendance=attendance,
         )
     )
+    bot.change_queue.register(review_wait_change())
     bot.change_queue.register(review_stage_change())
     bot.change_queue.register(review_confirm_change())
     bot.change_queue.register(

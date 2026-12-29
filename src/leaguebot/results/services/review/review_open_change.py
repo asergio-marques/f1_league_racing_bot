@@ -192,6 +192,7 @@ from leaguebot.results.services.standings.standings_service import (
 )
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import (
+    REVIEW_OPEN_KIND,
     TAKE_DOWN_CHOICE,
     channel_replacement_request,
     post_step,
@@ -204,7 +205,7 @@ __all__ = [
     "close_stale_change", "review_open_change", "review_prompt_change",
 ]
 
-KIND = "results.review.open"
+KIND = REVIEW_OPEN_KIND
 APPEALS_OPEN_KIND = "results.appeals.open"
 CLOSE_STALE_KIND = "results.review.close_stale"
 PROMPT_KIND = "results.review.prompt"
