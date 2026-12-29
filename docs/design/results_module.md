@@ -522,7 +522,7 @@ earlier turn waits [ARC-PST-004]; a message typed in a locked review channel is 
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs; the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
+| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs (those and the snapshots left out where another round of the division is being amended as the save runs); the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
 | `results.review.prompt` | the review's or the report approval's `close` | the prompt (the appeals prompt for stage two) put up on the round's lane, with its line; `close`† |
 | `results.resubmission.swap` | the last resubmission draft | **`swap`**: the round's results replaced by the drafts, the records of what the sessions posted left standing, the drafts deleted, the review asked again. Where every session is cancelled, the records of the sessions not entered again are removed and their messages handed to `results.submission.all_cancelled`, asked in place of the review |
 | `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings (where only the latest round's are kept, the latest raced round's alone, which puts the round before back); the notices, with the live attendance sheet posted again by attendance's own subscriber to the same hook, and the latest raced round's standings, or the opening classification where no round is raced, posted again, the former dropped where the later-rounds repost already posts that round; the calendar; `ask_close` |
@@ -612,6 +612,17 @@ round's lane and approved on the league lane:
 - **The prompt is the conversation's.** Where a member's request opened the review or approved stage
   one, the prompt is put up by `results.review.prompt` on the round's lane, so a prompt Discord
   refuses stops that round alone.
+- **The opening judges another round's amendment in its own save** (`review_open_change`'s `open`):
+  while one is open it works out no standings and plans no posting job, and the review opens all the
+  same [RES-REV-133, RES-RST-016]. Every opening that publishes (a last paste, a swap, a restart, a
+  replaced channel, a discarded approval, a discarded opening or prompt) is the queue's own request,
+  so none is refused for the amendment: the review is owed whatever the amendment does, which may be
+  undone before the opening's turn comes. A resubmission's Cancel publishes nothing. The check's
+  refusal goes by origin, not by whom the opening is for, and no request reaches it today.
+  *Rejected:* asking the review publishing nothing while an amendment is open: that is judged as the
+  change is asked, so a restart, which undoes the amendment ahead of the opening, would leave
+  unposted tables it could post. The prompt's state carries whether the round's tables stand, so
+  that a redraw keeps the sentence that not all were posted [RES-REV-026].
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
   row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). One left on the
@@ -668,17 +679,23 @@ server missing from the cache, or marked unavailable, says nothing.
   a submission's opening posts) a stop would hold the replacement. In `results.review.prompt`, on
   the round's lane, a stop would keep its closing save from asking for the replacement. A
   submission's closing line is not due, so that the deletion goes on to close the row.
-- **A replaced review comes back while another round of the division is being amended**, asked to
-  publish nothing where it would otherwise publish: the opening drops a publishing request of the
-  bot's while the amendment holds the division, which would leave the fresh channel with no prompt.
-  A table discarded before then stays unposted, its line in the log channel naming the commands that
-  post it.
+- **A replaced review is asked to post what is owed**, whether or not another round of the division
+  is being amended: the opening holds the tables back while one is ("The two stages of a round's
+  review"). The log channel is told of that once [RES-REV-134]. The lines carried over from a
+  prompt left stopped on the deleted channel say what posts a table held back, and the replacement's
+  own entry adds that the round's tables are held back, whether or not the prompt had stood. It adds
+  nothing where a stopped prompt's held-back line is carried over, where the opening that follows,
+  asked now or already in hand, records it itself, or for an appeals review, the reports' approval
+  having posted the tables. Only an opening asked for a member and returning from no resubmission
+  records it, so the entry says it for the bot's and for a cancel's. *Rejected:* leaving it to the
+  fresh prompt, which the log channel does not show.
 - **What waits on the deleted channel's lane refuses no Approve and no restart's put-back, and is
   not discarded.** A review's prompt there is still counted by `division_job_in_hand` ("The
   lanes"). The queue discards nothing by itself; a conversation's job is dropped on its Retry, the
   row naming another channel. What a `results.review.prompt` left there still owed, `ask_review`
-  carries over: whether the tables stand, the lines naming a discarded one, and a cancel's line and
-  record.
+  carries over: whether the tables stand, the lines naming a discarded one or saying that they were
+  held back, and a cancel's line and record. A prompt asked without publishing says nothing of the
+  tables: the submission row does.
 - **The reopened first submission is the restart's**: both clear it by `clear_submission_on`, and
   the replacement's channel is created as an opening's is (`submission_channel_request`).
 
@@ -847,8 +864,11 @@ results is on (`core.md`, "Start-up"):
    (`rounds_owed_a_lineup`), to `ask_round_start`.
 
 The amendments come before the submissions so that the standings a recovered submission posts are
-built from the round as it raced, and the missed starts come last so that a round one of the
-recoveries asked open again is left to that opening (the comments in `start_up_steps`;
+built from the round as it raced, and so that, wherever the restart undoes an amendment, its hold on
+a returning review's tables has ended by the time that review's opening judges it; one that goes on,
+with a stage, a paste or a choice in hand [RES-RST-012, RES-RST-013], still holds them back
+[RES-RST-016]. The missed starts come last so that a round one of the recoveries asked open again is
+left to that opening (the comments in `start_up_steps`;
 `test_the_builder_orders_the_start_up_steps`). Each recovery asks the queue and posts nothing
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
 save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
@@ -1247,7 +1267,8 @@ results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST
 - **a submission channel deleted while the bot was stopped** is replaced, before anything else of
   the round is judged [RES-SUB-014, RES-REV-012, RES-RST-007, RES-RST-010];
 - **a first paste cut short** is restarted (`results.submission.restart`), the sessions entered
-  lost, and **a review** is put back at its stage with a fresh prompt (`recover_review`);
+  lost, and **a review** is put back at its stage with a fresh prompt (`recover_review`), tables
+  not all posted going out with it [RES-RST-016];
 - **what a review staged** is lost with the memory that held it (above, "What a restart loses");
 - **a resubmission** is ended by the review's opening, the round's results standing;
 - **an amendment** is lapsed, the round put back where stage one had written;
@@ -1314,7 +1335,8 @@ Each is stated where it lives and pinned by the test named.
 | Under test mode a start that passed before the bot came up is left to the advance | `ask_round_start` | `test_under_test_mode_a_missed_round_start_is_left_to_the_advance` |
 | The amendment sweep is a standing interval job, not a timer per amendment nor one that re-arms itself | `amendment_writes.schedule_amendment_sweep` | `test_the_sweep_is_re_armed_by_the_scheduler_not_by_its_own_callback` |
 | Turning results off removes the sweep turning it on arms | `results_off_change`'s docstring | `test_turning_results_off_removes_the_amendment_sweep` |
-| Amendments are recovered before submissions, and missed starts after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps` |
+| Amendments are recovered before submissions, and missed starts after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps`, `test_a_restart_brings_a_review_back_while_another_round_is_amended` |
+| Another round's amendment holds a returning review's tables back as judged in the opening's save, never as the bot's request is asked [RES-REV-133, RES-RST-016] | `review_open_change`'s module docstring and the comments in its `check` and `open` | `test_a_restart_brings_a_review_back_while_another_round_is_amended`, `test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended` |
 | A failed recovery stops none of the other rounds and is reported once | `recover_orphaned_submission_channels`, `RecoveryFailed` | `test_a_round_that_cannot_be_recovered_is_reported_and_the_others_still_are` |
 | A staging against a prompt a restart replaced is no longer due, and stages nothing | `review_stage_change`'s docstring | `test_a_staging_against_a_replaced_prompt_is_not_due` |
 | A removal is measured, and a negative sanction measured again, as the staging's turn comes, on the list the stage works on alone [RES-REV-045, RES-REV-047] | `review_stage_change`'s docstring | `test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refused`, `test_a_removal_that_leaves_no_more_taken_back_than_penalties_is_carried_out`, `test_a_removal_is_measured_again_when_its_turn_comes`, `test_a_negative_sanction_is_measured_again_when_its_turn_comes` |

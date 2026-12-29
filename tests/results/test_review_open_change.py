@@ -71,6 +71,7 @@ from tests.support.review_league import (
     LIAM_PROFILE,
     MARCO,
     MARCO_PROFILE,
+    OLD_STANDINGS,
     PROMPT,
     ReviewLeague,
     block_queue,
@@ -99,6 +100,21 @@ CANCEL_MESSAGE = 8960
 #: The earlier part of a prompt, of an approval question and of an appeals prompt each posted in
 #: two, the parts carrying the buttons being `PROMPT`, `APPROVAL` and `OLD_APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART, EARLIER_APPEALS_PART = 8890, 8891, 8892
+#: What the review's prompt says of the round's tables: that they are posted, or that one was held
+#: back or discarded.
+TABLES_POSTED = (
+    "Interim results and standings have been posted. Review them and apply any penalties below "
+    "before approving."
+)
+NOT_ALL_POSTED = (
+    "⚠️ Not all of this round's interim results and standings were posted with its review. "
+    "Approving posts them all. Apply any penalties below before approving."
+)
+#: What the log channel says of round 3's tables while round 2 is being amended.
+HELD_BACK = (
+    "⚠️ Round 3's results and standings were not posted, as round 2 is being amended. "
+    "Approving round 3's reports posts them."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -213,12 +229,13 @@ async def _league(tmp_path, **kwargs: Any) -> ReviewLeague:
     return league
 
 
-async def _open(league: ReviewLeague, *, by_bot: bool = False, run: bool = True,
-                interaction: Any = None, **changes: Any) -> int | None:
+async def _open(league: ReviewLeague, *, by_bot: bool = False, for_alex: bool = False,
+                run: bool = True, interaction: Any = None, **changes: Any) -> int | None:
     """Ask for round 3's review to open, as the paste of the league manager Alex or as the bot,
-    then run the queue. *changes* replace the payload's defaults; one given as None is left out.
-    With *interaction*, Alex asks through it, and its reply is updated with the outcome.
-    Gives what the queue's `ask` gives."""
+    then run the queue. With *for_alex*, the bot asks it for Alex, as the queue does of a review
+    his last paste or his resubmission has asked for. *changes* replace the payload's defaults;
+    one given as None is left out. With *interaction*, Alex asks through it, and its reply is
+    updated with the outcome. Gives what the queue's `ask` gives."""
     from leaguebot.framework.models.change import ChangeOrigin
 
     payload: dict[str, Any] = {"round_id": ROUND_ID, "label": "Provisional Results",
@@ -229,7 +246,7 @@ async def _open(league: ReviewLeague, *, by_bot: bool = False, run: bool = True,
         KIND, payload, interaction=interaction,
         actor=None if by_bot else tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="the penalty review of round 3",
-        origin=ChangeOrigin.BOT if by_bot else ChangeOrigin.MEMBER,
+        origin=ChangeOrigin.BOT if by_bot or for_alex else ChangeOrigin.MEMBER,
     )
     if run:
         await run_queue(league.bot)
@@ -249,8 +266,19 @@ def _prompt_view(league: ReviewLeague) -> Any:
     return league.channel(SUBMISSION_CHANNEL).messages[prompts[0]].view
 
 
+def _prompt_text(league: ReviewLeague) -> str:
+    """The text of the one penalty review prompt standing in the submission channel."""
+    [prompt] = _prompts(league)
+    return str(league.channel(SUBMISSION_CHANNEL).messages[prompt].content)
+
+
 def _at(league: ReviewLeague, kind: str, channel_id: int, message_id: int) -> int:
     return league.events.index((kind, channel_id, message_id))
+
+
+def _in_tables_channels(league: ReviewLeague) -> list[tuple[str, int, int]]:
+    """Every message posted, edited or deleted in the results and standings channels, in order."""
+    return [event for event in league.events if event[1] in (RESULTS_CHANNEL, STANDINGS_CHANNEL)]
 
 
 def _contents(league: ReviewLeague, channel_id: int) -> list[str]:
@@ -390,7 +418,7 @@ async def test_a_round_in_review_can_no_longer_be_cancelled(tmp_path):
 
 async def test_the_interim_results_and_standings_are_posted(tmp_path):
     """Round 3's review opens: its results table and its standings are each posted for the first
-    time, notifying the drivers they name."""
+    time, notifying the drivers they name, and the prompt says that they have been posted."""
     league = await _league(tmp_path, name="open_posts")
 
     await _open(league)
@@ -401,6 +429,7 @@ async def test_the_interim_results_and_standings_are_posted(tmp_path):
         [sent] = league.channel(channel_id).send.await_args_list
         assert notified(sent.kwargs.get("allowed_mentions")) == USERS_ONLY
     assert (await _channel_row(league.db_path))["results_posted"] == 1
+    assert TABLES_POSTED in _prompt_text(league)
 
 
 async def test_the_standings_are_ordered_by_the_names_they_are_posted_under(tmp_path):
@@ -847,7 +876,11 @@ async def test_a_discarded_interim_post_leaves_results_unposted_and_the_prompt_s
     tmp_path,
 ):
     """The review's own log line reads `| Incomplete`, not `| Success`, naming the table not
-    posted and ending with the two commands that post it, as the approvals' lines do."""
+    posted and ending with the two commands that post it, as the approvals' lines do. The prompt
+    says that not all the tables were posted, and still does once Alex stages a penalty and it is
+    redrawn."""
+    from tests.results.test_review_stage_change import _add_penalty, _alex
+
     league = await _league(tmp_path, name="open_post_discarded")
     league.channel(RESULTS_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
     await _open(league)
@@ -865,6 +898,14 @@ async def test_a_discarded_interim_post_leaves_results_unposted_and_the_prompt_s
     assert "Round 3's Feature Race results were not posted." in opened
     assert "standings were not posted" not in opened
     assert "Repair the cause, then run `/results rounds sync` and `/results standings sync`." in opened
+    assert NOT_ALL_POSTED in _prompt_text(league)
+    assert TABLES_POSTED not in _prompt_text(league)
+
+    await _add_penalty(_prompt_view(league).state, _alex(league, message=_prompts(league)[0]))
+    await run_queue(league.bot)
+
+    assert "**Staged Penalties (1):**" in _prompt_text(league)
+    assert NOT_ALL_POSTED in _prompt_text(league)
 
 
 @pytest.mark.parametrize("job", ["open", "post_review_prompt"])
@@ -1157,18 +1198,26 @@ async def _amend_round_two(league: ReviewLeague) -> None:
         await db.commit()
 
 
-@pytest.mark.parametrize("returning", ["cancelled", "failed", "recovery"])
+@pytest.mark.parametrize("returning, unposted", [
+    ("cancelled", False), ("failed", False), ("recovery", False),
+    pytest.param("cancelled", True),
+    pytest.param("recovery", True),
+])
 async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is_amended(
-    tmp_path, returning,
+    tmp_path, returning, unposted,
 ):
     """Round 3 is resubmitting while round 2 of the same division is under an amendment. The
     amendment holds back only what would publish: the review put back without publishing, by the
     manager's Cancel, by the bot after a resubmission failed before the swap, or by restart
-    recovery, posts nothing it could expose, so it is accepted and runs. A paste of round 3, which
-    publishes, is still refused."""
+    recovery, posts nothing it could expose, so it is accepted and runs. So does restart recovery's
+    of a round whose tables were not all posted, which asks to publish them: the review comes back
+    and they are held back. Where a table had been discarded before Alex pressed Cancel, his Cancel
+    posts none either. Whether the tables count as posted is left as it stood, and the prompt
+    says which. A paste of round 3, which publishes, is still refused."""
+    restarted = returning == "recovery"
     league = await _league(tmp_path, name=f"open_held_{returning}", in_review=True,
-                           results_posted=True, resubmitting=returning != "recovery",
-                           prompt=PROMPT if returning == "recovery" else None,
+                           results_posted=not unposted, resubmitting=not restarted,
+                           prompt=PROMPT if restarted else None,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
     await _amend_round_two(league)
     submission = league.channel(SUBMISSION_CHANNEL)
@@ -1181,7 +1230,7 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     elif returning == "failed":
         change_id = await _open(league, by_bot=True, publish=False, returning="failed")
     else:
-        change_id = await _open(league, by_bot=True, publish=False, old_prompt_id=PROMPT)
+        change_id = await _open(league, by_bot=True, publish=unposted, old_prompt_id=PROMPT)
 
     assert change_id is not None
     assert await stopped_at(league) is None
@@ -1191,6 +1240,8 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     row = await _channel_row(league.db_path)
     assert row["in_penalty_review"] == 1
     assert row["resubmitting"] == 0
+    assert row["results_posted"] == (0 if unposted else 1)
+    assert (NOT_ALL_POSTED if unposted else TABLES_POSTED) in _prompt_text(league)
     if returning == "cancelled":
         assert submission.messages[CANCEL_MESSAGE].view is None
         assert "↩️ **Resubmission cancelled.** The earlier results stand." in _contents(
@@ -1209,6 +1260,96 @@ async def test_a_cancelled_resubmission_returns_to_review_while_another_round_is
     assert len(_prompts(league)) == 1
     assert league.sent_to(RESULTS_CHANNEL) == []
     assert league.sent_to(STANDINGS_CHANNEL) == []
+
+
+@pytest.mark.parametrize("opening, approved", [
+    pytest.param("restart", False, id="a-restart-s"),
+    pytest.param("last paste", False, id="a-last-paste-s"),
+    pytest.param("resubmission", False, id="a-resubmission-s"),
+    pytest.param("last paste", True, id="a-last-paste-s-approved"),
+])
+async def test_tables_held_back_by_an_amendment_are_posted_once_it_has_ended(
+    tmp_path, opening, approved,
+):
+    """Round 2 of Pro is being amended as round 3's review opens: put back by a restart, its tables
+    never posted, or asked for by Alex's last paste or by his resubmission, which has replaced
+    results whose race table and standings stand posted. Discord refuses the prompt, a league admin
+    discards it and the review is asked for again: one prompt stands, saying that not all the
+    tables were posted, no table is posted, redrawn or taken down, and they do not count as posted
+    [RES-REV-024]. The log channel records Alex's opening as Incomplete, once, saying why the
+    tables were held back and what posts them, and never as a Success; of the restart's it says
+    nothing. The amendment then ends and the bot restarts, or Alex approves round 3's reports: the
+    race table and the standings are posted once each, a resubmission's in place of the earlier
+    ones."""
+    for_alex, resubmitted = opening != "restart", opening == "resubmission"
+    if resubmitted:
+        league = await _league(tmp_path, name="open_held_back", in_review=True,
+                               results_posted=True,
+                               round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+        async with get_connection(league.db_path) as db:
+            await set_standings_message_id_on(
+                db, DIVISION_ID, ROUND_ID, OLD_STANDINGS, message_ids=f"[{OLD_STANDINGS}]",
+            )
+            await db.execute("UPDATE round_submission_channels SET results_posted = 0")
+            await db.commit()
+    elif for_alex:
+        league = await _league(tmp_path, name="open_held_back")
+    else:
+        league = await _league(tmp_path, name="open_held_back", in_review=True, prompt=PROMPT,
+                               round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+    await _amend_round_two(league)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    submission.fail_when = (
+        lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
+    )
+
+    await _open(league, by_bot=not for_alex, for_alex=for_alex,
+                old_prompt_id=None if for_alex else PROMPT)
+    assert await stopped_at(league) == "post_review_prompt"
+    await discard_job(league.bot, run=False)
+    submission.fail_when = None
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    [held] = _prompts(league)
+    assert NOT_ALL_POSTED in _prompt_text(league)
+    assert _in_tables_channels(league) == []
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    assert "Penalty review opened | Success" not in league.log()
+    told = [line for line in league.bot.log_channel.sent if HELD_BACK in line]
+    if for_alex:
+        [opened] = told
+        assert f"| Penalty review opened | Incomplete\n  round 3 (Pro)\n  {HELD_BACK}" in opened
+    else:
+        assert told == []
+
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM round_amend_channels")
+        await db.commit()
+    if approved:
+        await _ask_report_approval(league, prompt=held, penalised=False)
+        await run_queue(league.bot)
+    else:
+        await _recover(league)
+
+    assert await stopped_at(league) is None
+    if approved:
+        assert await _round_status(league.db_path) == RoundStatus.AWAITING_APPEAL_VERDICTS.value
+    else:
+        assert _prompts(league) != [held]
+        assert TABLES_POSTED in _prompt_text(league)
+        assert (await _channel_row(league.db_path))["results_posted"] == 1
+    [race] = league.sent_to(RESULTS_CHANNEL)
+    if resubmitted:
+        assert _in_tables_channels(league) == [
+            ("send", RESULTS_CHANNEL, race), ("delete", RESULTS_CHANNEL, OLD_RESULTS),
+            ("edit", STANDINGS_CHANNEL, OLD_STANDINGS),
+        ]
+    else:
+        [standings] = league.sent_to(STANDINGS_CHANNEL)
+        assert _in_tables_channels(league) == [
+            ("send", RESULTS_CHANNEL, race), ("send", STANDINGS_CHANNEL, standings),
+        ]
 
 
 @pytest.mark.parametrize("by_bot", [
@@ -1267,12 +1408,65 @@ async def test_a_bot_s_open_with_its_channel_unusable_stops_the_queue_with_the_r
 # ---------------------------------------------------------------------------
 
 
-async def _ask_report_approval(league: ReviewLeague) -> None:
+async def test_a_restart_brings_a_review_back_while_another_round_is_amended(tmp_path):
+    """Discord refused the race table of round 3 of Pro and a league admin discarded it, the
+    standings posted and the review's prompt standing. Round 2 is then being amended, its
+    corrections written, when the bot restarts: results' two recoveries ask the queue in the order
+    the start-up runs them, before it starts. The amendment is undone and its channel deleted, and
+    only then are round 3's tables posted: the race table for the first time, the standings again
+    in place of the earlier ones, once each. One new prompt stands, saying that they have been
+    posted, and the old one is deleted [RES-RST-005, RES-RST-012]."""
+    from leaguebot.results.wiring import start_up_steps
+
+    league = await _league(tmp_path, name="recover_while_amended")
+    results = league.channel(RESULTS_CHANNEL)
+    results.send_fails = http_error(status=403, text="Missing Access")
+    await _open(league)
+    await discard_job(league.bot)
+    results.send_fails = None
+    [old] = _prompts(league)
+    [standings] = league.sent_to(STANDINGS_CHANNEL)
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    await _amend_round_two(league)
+    before = len(league.events)
+
+    for name, step in start_up_steps(league.bot):
+        if name in ("orphaned amend channels", "orphaned submission channels"):
+            await step()
+    await restart_queue(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(
+            "SELECT COUNT(*) FROM round_amend_channels WHERE closed_at IS NULL"
+        )
+        assert (await cursor.fetchone())[0] == 0
+    [new] = _prompts(league)
+    assert new != old
+    assert old not in league.channel(SUBMISSION_CHANNEL).messages
+    assert TABLES_POSTED in _prompt_text(league)
+    since = league.events[before:]
+    undone = since.index(("delete_channel", AMEND_CHANNEL, AMEND_CHANNEL))
+    [race] = league.sent_to(RESULTS_CHANNEL)
+    assert undone < since.index(("send", RESULTS_CHANNEL, race))
+    assert [event for event in since if event[1] == STANDINGS_CHANNEL] == [
+        ("edit", STANDINGS_CHANNEL, standings)
+    ]
+    assert undone < since.index(("edit", STANDINGS_CHANNEL, standings))
+    assert (await _channel_row(league.db_path))["results_posted"] == 1
+
+
+async def _ask_report_approval(
+    league: ReviewLeague, *, prompt: int = PROMPT, penalised: bool = True,
+) -> None:
+    """Alex approves round 3's reports on the review's prompt *prompt*, one penalty staged against
+    Liam where *penalised*."""
     await league.bot.change_queue.ask(
         "results.reports.approve",
         {"round_id": ROUND_ID, "division_id": DIVISION_ID,
-         "staged": [penalty(LIAM).to_payload()], "pardons": [],
-         "prompt_message_id": PROMPT, "approval_message_id": None},
+         "staged": [penalty(LIAM).to_payload()] if penalised else [], "pardons": [],
+         "prompt_message_id": prompt, "approval_message_id": None},
         actor=tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="✅ Approve on round 3's penalty review",
     )

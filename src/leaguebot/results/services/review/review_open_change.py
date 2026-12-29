@@ -13,11 +13,16 @@ It is now a list of jobs the queue saves and resumes:
    reached appeals backwards), and, for a return, the resubmission's flag and prompt cleared. The
    flag goes up before anything is posted: a stop during posting has to look like a penalty-review
    orphan on the next restart, not a mid-submission one. It plans every job after it.
-3. **The posting jobs** (`review_posting`), where the interim results are to be published.
+   **Another round's amendment is judged here**: where one is open as the save runs, it works out
+   no standings, plans no posting job and returns ``withheld``, the number of the round being
+   amended. The review opens all the same, and approving its reports posts the tables.
+3. **The posting jobs** (`review_posting`), where the interim results are to be published and no
+   other round is being amended.
 4. **`post_review_prompt`**, after them ("Prompt waits"): a post Discord refuses stops the queue
    and is tried again, and the prompt is not posted until the results are up. Its `record` saves
-   the prompt's message id, and `results_posted` where the results were published and none of
-   their jobs was discarded.
+   the prompt's message id, and `results_posted` where the results were published, none held back
+   and none of their jobs discarded. The prompt says that not all the tables were posted where
+   neither this opening nor the round's row says they stand.
 5. For a restart, **`delete_message`** for the old prompt, once the new one stands; for a
    resubmission's return, **`take_down_cancel`** (an `EDIT`) taking the Cancel button off its
    announcement, and **`take_down_choice`** (an `EDIT`, `submission_steps`) closing each
@@ -29,7 +34,10 @@ It is now a list of jobs the queue saves and resumes:
    it, writing the log line: for a paste, that the review is open, `| Incomplete` where a
    league admin discarded a posting job or the prompt's post, naming each table not posted with
    the commands that post it, or, where the prompt's post was discarded too, as posted again with
-   the review, and the prompt as being posted again (`_not_done`, as the approvals do); for a
+   the review, and the prompt as being posted again (`_not_done`, as the approvals do), and
+   `| Incomplete` too where `open` held the tables back, saying which round is being amended and
+   that approving the reports posts them, a line left out where the review is asked for again, as
+   its own `open` judges the hold afresh; for a
    cancel, the cancel's line, now after the prompt is back, and none where the prompt was discarded, the review asked for
    again writing it once its own prompt stands; for a lapse or a failure, the line of the
    resubmission that ended. **It cannot be discarded**, nor can the prompt change's: dropping it
@@ -48,7 +56,8 @@ for a member (a last paste, a resubmission's swap or Cancel) opens the review on
 without the jobs 4 and 5 above: its `close` asks `results.review.prompt` (`review_prompt_change`),
 which runs on the round's lane (`channel:<id>`) and carries out jobs 4 and 5 and the closing line
 itself, so a prompt Discord refuses stops that round's lane alone. The opening hands it what only it
-knows (whether the tables stand, and the lines naming those a league admin discarded). A request made
+knows (whether the tables stand, and the lines naming those a league admin discarded or an
+amendment held back). A request made
 by the bot alone (a restart's recovery, which has no member) keeps all the jobs on the league
 lane. Discarding the prompt's post asks the review again, as before, for the same member. The
 choice is read from the actor, not the origin: the review asked for again is the bot's, though made
@@ -57,8 +66,12 @@ for a member, and the member's conversation is still waiting on its prompt.
 **The check refuses a member and drops the bot.** A member's request is refused where the round
 cannot enter a review, its submission channel's row is closed, or the round's reports are already
 being approved. The bot's request (a lapse, a failure, a restart) is no longer due in those cases
-and is dropped. The check does not judge whether the channel can be posted in: one that stands and
-cannot be stops the queue at the prompt's post, until it is set right and someone presses Retry.
+and is dropped. Another round's amendment refuses only a publishing request of member origin, which
+nothing asks today: every opening that publishes (a last paste, a swap, a restart, a replaced
+channel, a discarded approval, a discarded opening or prompt) is the queue's own, and a cancel
+publishes nothing. So its review is still owed, and `open` holds its tables back. The check does not
+judge whether the channel can be posted in: one that stands and cannot be stops the queue at the
+prompt's post, until it is set right and someone presses Retry.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
 heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
@@ -67,20 +80,20 @@ cancel's line completes too, and `close` asks for `results.submission.replace_ch
 (`channel_replacement`), which posts the review in a fresh channel. Gone is the channel's absence
 from a cached server that is available (`channel_gone`).
 
-The payload is ``round_id``, ``label``, ``publish`` (whether the interim results go out),
-``returning`` (``"cancelled"`` or ``"failed"`` for a resubmission's return, ``"restart"`` for
-one a restart cut short), ``while_resubmitting`` (set on those first requests: the check finds
-the request no longer due, or refuses it, where the round is no longer resubmitting, as its swap
-may have replaced the results while it waited), ``cancel_message_id``, ``old_prompt_id`` and
-``old_approval_id`` (the approval message a restart left on the row, deleted once the new prompt
-stands, after the old prompt, and the row cleared). ``old_prompt_ids`` and ``old_approval_ids``
-name every part of a prompt or approval question posted in several messages (#722), in the order
-posted, the one carrying the buttons last; the ``_id`` names that part alone, and stands for the
-whole where a request names no parts. Each part is deleted by a job of its own, earlier parts first,
-and the row is cleared with the last. ``cancelled_by_named``
-names who cancelled, for a request that is not that member's own: the one asked after a deleted
-channel was replaced (`channel_replacement`). ``channel_deleted`` marks a resubmission ended
-because its channel was deleted, which the notice then says.
+The payload is ``round_id``, ``label``, ``publish`` (whether the interim results are asked to go
+out; `open` holds them back while another round is being amended), ``returning`` (``"cancelled"`` or
+``"failed"`` for a resubmission's return, ``"restart"`` for one a restart cut short),
+``while_resubmitting`` (set on those first requests: the check finds the request no longer due, or
+refuses it, where the round is no longer resubmitting, as its swap may have replaced the results
+while it waited), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
+message a restart left on the row, deleted once the new prompt stands, after the old prompt, and the
+row cleared). ``old_prompt_ids`` and ``old_approval_ids`` name every part of a prompt or approval
+question posted in several messages (#722), in the order posted, the one carrying the buttons last;
+the ``_id`` names that part alone, and stands for the whole where a request names no parts. Each
+part is deleted by a job of its own, earlier parts first, and the row is cleared with the last.
+``cancelled_by_named`` names who cancelled, for a request that is not that member's own: the one
+asked after a deleted channel was replaced (`channel_replacement`). ``channel_deleted`` marks a
+resubmission ended because its channel was deleted, which the notice then says.
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -155,7 +168,10 @@ from leaguebot.results.services.review.review_message_parts import (
     ids_as_text, ids_from_text, parts_of, standing_parts,
 )
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
-from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
+from leaguebot.results.services.round_amendment.amendment_writes import (
+    another_round_amended_on,
+    held_by_amendment,
+)
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
     DELETE_MESSAGE,
@@ -265,18 +281,35 @@ def _dropped(result: dict[str, Any] | None) -> bool:
 def _not_done(ctx: OutcomeContext) -> list[str]:
     """One line for each job of an opening a league admin discarded: the posting jobs'
     (`review_posting.not_done`), then the prompt's, worded as the approvals word a lost appeals
-    prompt (`review_verdicts.not_done`). The reply and the log line both read it.
+    prompt (`review_verdicts.not_done`); and where another round's amendment held the tables
+    back, the line saying so (`_held_back`). The reply and the log line both read it.
 
     Where the prompt's post was discarded, `close` asks for the review again, and that review
     posts every table afresh where one was discarded here, so the tables not posted are named as
-    posted again with it rather than with the sync commands, which would post them twice."""
+    posted again with it rather than with the sync commands, which would post them twice. The
+    held-back line is left out there, as the review asked for again judges the amendment afresh."""
     prompt_lost = any(
         view.name == _POST_REVIEW_PROMPT and _discarded(view.result) for view in ctx.steps
     )
     lines = review_posting.not_done(ctx, reposted=prompt_lost)
     if prompt_lost:
         lines.append("⚠️ The penalty review prompt was not posted. It is being posted again.")
+    else:
+        lines.extend(_held_back(ctx))
     return lines
+
+
+def _held_back(ctx: StepContext | OutcomeContext) -> list[str]:
+    """The line saying this opening's tables were held back by another round's amendment, or
+    none."""
+    amended = _withheld(ctx)
+    if amended is None:
+        return []
+    number = (_open_result(ctx) or {})["round_number"]
+    return [
+        f"⚠️ Round {number}'s results and standings were not posted, as round {amended} is being "
+        f"amended. Approving round {number}'s reports posts them."
+    ]
 
 
 class _RoundAndChannel(TypedDict):
@@ -290,6 +323,7 @@ class _RoundAndChannel(TypedDict):
     channel_id: int | None
     closed: int | None
     resubmitting: int | None
+    results_posted: int | None
 
 
 async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | None:
@@ -299,8 +333,8 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
             return None
         channel = await (
             await db.execute(
-                "SELECT channel_id, closed, resubmitting FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT channel_id, closed, resubmitting, results_posted "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
@@ -310,6 +344,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
         "channel_id": None if channel is None else channel["channel_id"],
         "closed": None if channel is None else channel["closed"],
         "resubmitting": None if channel is None else channel["resubmitting"],
+        "results_posted": None if channel is None else channel["results_posted"],
     }
 
 
@@ -334,6 +369,8 @@ async def _post_review_prompt(
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
+        # They stand where this opening posted them or the round's row already said so.
+        results_posted=_posted_by_this_opening(ctx) or bool(row["results_posted"]),
     )
     parts = await send_review_prompt(ctx.bot, channel, state)
     return StepResult(result={
@@ -360,21 +397,12 @@ async def _record_prompt(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
     """Save the prompt's id, so the next restart can replace it, and `results_posted` where
-    the interim results went out and no job posting them was discarded.
+    the interim results went out: none held back and no job posting them discarded.
 
     Where the channel was found gone no prompt stands, so the row is left naming none: a
     resubmission deletes its review's prompt and leaves it named, and the replacement reads a
     named prompt as a review that had opened (`channel_replacement`)."""
-    if "results_posted" in ctx.payload:
-        # Asked of the round's lane: the opening on the league lane said what it posted.
-        posted = bool(ctx.payload["results_posted"])
-    else:
-        discarded = any(
-            "discarded" in (view.result or {})
-            for view in ctx.steps
-            if view.name in (POST_SESSION_RESULTS, POST_STANDINGS)
-        )
-        posted = bool(ctx.payload.get("publish", True)) and not discarded
+    posted = _posted_by_this_opening(ctx)
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
         await submission_store.record_review_prompt(
@@ -480,12 +508,36 @@ async def _describe_take_down(ctx: StepContext) -> str:
 async def _describe_cancel_line(ctx: StepContext) -> str:
     return f"posting that the resubmission was cancelled in <#{ctx.step_payload['channel_id']}>"
 
-def _tables_discarded(ctx: OutcomeContext) -> bool:
+def _tables_discarded(ctx: StepContext | OutcomeContext) -> bool:
     """Whether a league admin discarded a job that posts the interim results."""
     return any(
         _discarded(view.result) for view in ctx.steps
         if view.name in (POST_SESSION_RESULTS, POST_STANDINGS)
     )
+
+
+def _withheld(ctx: StepContext | OutcomeContext) -> int | None:
+    """The number of the round whose amendment held this opening's tables back, or None. A job
+    saved before the opening recorded it carries none."""
+    return (_open_result(ctx) or {}).get("withheld")
+
+
+def _posted(ctx: StepContext | OutcomeContext) -> bool:
+    """Whether the interim results went out in this opening: asked for, not held back, and no job
+    posting them discarded."""
+    return (
+        bool(ctx.payload.get("publish", True))
+        and _withheld(ctx) is None
+        and not _tables_discarded(ctx)
+    )
+
+
+def _posted_by_this_opening(ctx: StepContext) -> bool:
+    """`_posted`, for a job of either change that puts the prompt up: asked of the round's lane,
+    the opening on the league lane said what it posted."""
+    if "results_posted" in ctx.payload:
+        return bool(ctx.payload["results_posted"])
+    return _posted(ctx)
 
 
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
@@ -591,13 +643,13 @@ def _closing_lines(
 
 async def _reopening(
     db: aiosqlite.Connection, payload: dict[str, Any], number: Any, *, prompt_lost: bool,
-    tables_discarded: bool, carry_return: bool,
+    tables_stand: bool, carry_return: bool,
 ) -> FollowOn:
     """The request for the review again that follows a Discard ("Discard reopens the review"):
     a fresh prompt replaces the dead one, and the interim results are not posted twice where they
     already stand."""
     round_id = int(payload["round_id"])
-    if prompt_lost and bool(payload.get("publish", True)) and not tables_discarded:
+    if prompt_lost and tables_stand:
         await submission_store.mark_results_posted(db, round_id)
     stored = await (
         await db.execute(
@@ -631,7 +683,7 @@ async def _reopening(
     )
 
 
-def _open_result(ctx: StepContext) -> dict[str, Any] | None:
+def _open_result(ctx: StepContext | OutcomeContext) -> dict[str, Any] | None:
     """What the opening's ``open`` job returned, where it has run."""
     return next((view.result for view in ctx.steps if view.name == _OPEN), None)
 
@@ -642,11 +694,10 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
     The prompt is the submission channel's own post, so the round's lane posts it (R2(c)); the
     league's opening has put the interim results out by now, as the prompt waits for them. What the
     opening knows and the lane's change cannot read from its own steps goes in the payload: whether
-    the results stand, and the lines naming what a league admin discarded, worded for a prompt that
-    stood and for one that is posted again.
+    the results stand, whether an amendment held them back, and the lines naming what was not
+    posted, worded for a prompt that stood and for one that is posted again.
     """
     payload = ctx.payload
-    tables_discarded = _tables_discarded(ctx)
     asked = {
         "round_id": int(payload["round_id"]),
         "channel_id": channel_id,
@@ -661,9 +712,10 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "cancel_message_id": payload.get("cancel_message_id"),
         "pickers": (_open_result(ctx) or {}).get("pickers", []),
         "returning": payload.get("returning"),
-        "tables_discarded": tables_discarded,
-        "results_posted": bool(payload.get("publish", True)) and not tables_discarded,
-        "left": review_posting.not_done(ctx, reposted=False),
+        "tables_discarded": _tables_discarded(ctx),
+        "results_posted": _posted(ctx),
+        "tables_withheld": _withheld(ctx) is not None,
+        "left": review_posting.not_done(ctx, reposted=False) + _held_back(ctx),
         "left_reposted": review_posting.not_done(ctx, reposted=True),
         "mark": payload.get("mark"),
     }
@@ -725,12 +777,14 @@ def review_open_change(
         if any(p.get("round_id") == round_id for p in approving):
             return no("The round's reports are being approved.")
         # Another round's amendment holds the division: opening this review would publish its
-        # unapproved standings, and leave them published if it were cancelled or lapsed. The
-        # amend command is refused while this change is in hand, so this is the paste's own
-        # check, made again where the standings are posted. A review put back without publishing
-        # (a resubmission's cancel or failure, a restart's) computes and posts nothing, so the
-        # amendment holds nothing it could expose: refusing it would strand the round.
-        if bool(ctx.payload.get("publish", True)):
+        # unapproved standings, and leave them published if it were cancelled or lapsed. So a
+        # publishing request of member origin is refused, though nothing asks one today: a last
+        # paste's and a swap's openings are follow-ons, of the bot's origin. The bot's is never
+        # dropped for it: its review is still owed, and the amendment may be undone before its turn
+        # comes, so `open` judges the hold in its own save and holds only the tables back. A review
+        # put back without publishing (a resubmission's cancel or failure, a restart's) computes
+        # and posts nothing, so the amendment holds nothing it could expose.
+        if member and bool(ctx.payload.get("publish", True)):
             held = await held_by_amendment(
                 ctx.db_path, round_id, int(row["division_id"]),
                 then="The review opens once that ends.",
@@ -757,6 +811,13 @@ def review_open_change(
         division_id = facts.division_id
         publish = bool(payload.get("publish", True))
         label = payload.get("label") or "Provisional Results"
+        withheld: int | None = None
+        if publish:
+            # Judged here, under the lock, and not as the change is asked: an amendment a restart
+            # undoes ahead of this change no longer holds anything.
+            amendment = await another_round_amended_on(db, round_id, division_id)
+            if amendment is not None:
+                withheld, publish = int(amendment["round_number"]), False
         if publish:
             if await standings_kept_on(db) is StandingsKept.LATEST:
                 # Only the latest round's standings stand, and a round reviewed late is not it:
@@ -798,7 +859,13 @@ def review_open_change(
             then.extend(await plan_posts(db, round_id, label=label))
         if ctx.actor_id is None:
             then.extend(prompt_steps({**payload, "pickers": pickers}, channel_id))
-        return StepResult(result={"opened": True, "pickers": pickers}, then=tuple(then))
+        return StepResult(
+            result={
+                "opened": True, "pickers": pickers, "withheld": withheld,
+                "round_number": facts.round_number,
+            },
+            then=tuple(then),
+        )
 
     async def names_not_discarded(ctx: StepContext) -> bool:
         """The save reads the display names only where the results are published, and is due
@@ -847,7 +914,7 @@ def review_open_change(
             lines=lines,
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=prompt_lost,
-                tables_discarded=_tables_discarded(ctx),
+                tables_stand=_posted(ctx),
                 carry_return=open_lost or returning == "cancelled",
             ),),
         )
@@ -968,7 +1035,8 @@ def review_prompt_change(
 
     The payload is the opening's own (``round_id``, ``label``, ``publish``, ``old_prompt_id``,
     ``cancel_message_id``, ``returning``) with ``channel_id`` (the lane), ``results_posted``,
-    ``tables_discarded``, the lines ``left`` and ``left_reposted`` the opening worded, and
+    ``tables_discarded``, ``tables_withheld`` (another round's amendment held them back), the
+    lines ``left`` and ``left_reposted`` the opening worded, and
     ``pickers`` (the resubmission's pickers to close, where it ends). The
     conversation still stands while the round's row names the channel and is not closed.
 
@@ -1043,7 +1111,8 @@ def review_prompt_change(
         prompt = next((view for view in ctx.steps if view.name == _POST_REVIEW_PROMPT), None)
         prompt_lost = prompt is not None and _discarded(prompt.result)
         channel_deleted = prompt is not None and bool((prompt.result or {}).get("channel_deleted"))
-        # Either way the review asked for again posts every table afresh where one was discarded.
+        # Either way the review asked for again posts every table afresh where one was discarded,
+        # and judges another round's amendment afresh.
         left = list(payload["left_reposted" if prompt_lost or channel_deleted else "left"])
         if prompt_lost:
             left.append("⚠️ The penalty review prompt was not posted. It is being posted again.")
@@ -1061,7 +1130,7 @@ def review_prompt_change(
             lines=lines,
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=True,
-                tables_discarded=bool(payload["tables_discarded"]),
+                tables_stand=bool(payload["results_posted"]),
                 carry_return=payload.get("returning") == "cancelled",
             ),),
         )

@@ -45,7 +45,8 @@ returning ``False``, and `submission_recovery` asks the queue for it as `results
 
 A resubmission a restart cut short is ended by the review's opening itself. Its collection lived
 in memory; recovery asks ``results.review.open`` returning from a restart, whose own jobs clear the
-flag and the drafts, take the Cancel button down and tell the channel.
+flag and the drafts, take the Cancel button down and tell the channel. Its ``publish`` is that of any
+report stage, so tables never all posted go out with the review [RES-RST-016].
 The "penalties already applied" warning is gone with the column it read: the queue carries what was
 staged, so a penalty applied and unannounced cannot happen.
 
@@ -233,7 +234,7 @@ async def _restart_payload(bot: LeagueBot, row: OpenChannelRow, round_label: str
     not wait on Discord) with the round's name, for the lapse line."""
     return {
         "round_id": int(row["round_id"]), "channel_id": int(row["channel_id"]),
-        "label": "Provisional Results", "publish": False, "returning": "restart",
+        "label": "Provisional Results", "returning": "restart",
         "while_resubmitting": True,
         "round_number": int(row["round_number"]), "division_name": row["division_name"],
         "cancel_message_id": row["resubmit_prompt_message_id"],
@@ -309,8 +310,8 @@ async def _put_back(
         }
         if resubmitting:
             # The collection lived in memory and is gone: the opening ends the resubmission in
-            # its own jobs, publishing nothing, the round's results being posted already.
-            payload.update(await _restart_payload(bot, row, round_label), publish=False)
+            # its own jobs, the earlier results standing.
+            payload.update(await _restart_payload(bot, row, round_label))
         if row["prompt_message_id"] is not None:
             payload["old_prompt_id"] = int(row["prompt_message_id"])
             _name_every_part(payload, row, "prompt_message_ids", "old_prompt_ids")

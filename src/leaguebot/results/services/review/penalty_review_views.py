@@ -142,7 +142,10 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         f"🏁 **Penalty Review — Round {state.round_number} | {state.division_name}**",
         "",
         "Interim results and standings have been posted. "
-        "Review them and apply any penalties below before approving.",
+        "Review them and apply any penalties below before approving."
+        if state.results_posted else
+        "⚠️ Not all of this round's interim results and standings were posted with its review. "
+        "Approving posts them all. Apply any penalties below before approving.",
         "",
     ]
     if state.is_amendment:

@@ -28,8 +28,13 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from tests.results.test_review_open_change import (
     CANCEL_MESSAGE,
+    HELD_BACK,
+    NOT_ALL_POSTED,
     OLD_APPEALS_PROMPT,
+    TABLES_POSTED,
+    _amend_round_two,
     _channel_row,
+    _in_tables_channels,
     _fail_the_open_save,
     _league,
     _open,
@@ -77,6 +82,11 @@ PENALTY_VIEW, APPEALS_VIEW = "PenaltyReviewView", "AppealsReviewView"
 DELETED = "⚠️ The submission channel of round 3 (Pro) was deleted"
 STAGED_LOST = "Anything staged was lost: stage it again."
 CLEARED = "The sessions entered so far were cleared."
+#: What the replacement's log line adds where round 2's amendment holds round 3's tables back.
+STILL_HELD_BACK = (
+    "⚠️ Not all of round 3's results and standings were posted, and they are held back while "
+    "round 2 is being amended. Approving round 3's reports posts them all."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -143,6 +153,18 @@ def _prompts_in(league: Any, channel_id: int, view: str = PENALTY_VIEW) -> list[
 
 def _texts_in(league: Any, channel_id: int) -> list[str]:
     return [str(message.content) for message in league.channel(channel_id).messages.values()]
+
+
+def _prompt_text_in(league: Any, channel_id: int) -> str:
+    """The text of the one penalty review prompt standing in the channel."""
+    [prompt] = _prompts_in(league, channel_id)
+    return str(league.channel(channel_id).messages[prompt].content)
+
+
+def _replacement_entry(league: Any) -> str:
+    """The one entry of the log channel telling that round 3's submission channel was deleted."""
+    [entry] = [line for line in league.bot.log_channel.sent if f"{DELETED}." in line]
+    return str(entry)
 
 
 def _refuses_prompts(_content: str, kwargs: dict[str, Any]) -> bool:
@@ -269,6 +291,43 @@ async def test_a_channel_deleted_during_a_resubmission_ends_it_and_brings_the_re
     assert "channel was deleted" in notice
     assert "the sessions entered so far were lost" in notice
     assert "restarted" not in notice
+
+
+@pytest.mark.parametrize("amended", [
+    pytest.param(False, id="no-amendment"),
+    pytest.param(True, id="another-round-amended"),
+])
+async def test_a_channel_deleted_during_a_resubmission_brings_back_the_tables_left_unposted(
+    tmp_path, amended,
+):
+    """Round 3's race table was posted (8800), and its standings, which Discord refused, were
+    discarded by a league admin. The round is being resubmitted when its submission channel is
+    deleted by hand, the bot running, round 2 of Pro being amended in the second case. The
+    resubmission ends and one prompt stands in the fresh channel. With no amendment the race table
+    and the standings are each posted once with it, the earlier race table replaced, and count as
+    posted, as the prompt says. With one, nothing is posted, the earlier race table stands, the
+    prompt says that not all were posted, and the log channel's entry of the deletion says once
+    that they are held back and what posts them [RES-REV-013, RES-REV-133, RES-REV-134]."""
+    league = await _cancelled_resubmission(tmp_path)
+    await _write(league, "UPDATE round_submission_channels SET results_posted = 0")
+    if amended:
+        await _amend_round_two(league)
+
+    await _delete_by_hand(league)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    row = await _channel_row(league.db_path)
+    assert (row["resubmitting"], row["results_posted"]) == (0, 0 if amended else 1)
+    assert (NOT_ALL_POSTED if amended else TABLES_POSTED) in _prompt_text_in(league, made)
+    if amended:
+        assert _in_tables_channels(league) == []
+        assert _replacement_entry(league).count(STILL_HELD_BACK) == 1
+    else:
+        assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+        assert len(league.sent_to(STANDINGS_CHANNEL)) == 1
+        assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
+    assert league.log().count(STILL_HELD_BACK) == (1 if amended else 0)
 
 
 @pytest.mark.parametrize("job", ["open", "post_review_prompt"])
@@ -951,6 +1010,31 @@ async def test_a_cancelled_resubmission_s_stopped_prompt_is_carried_to_the_fresh
     assert "Alex" in cancel.split("\n", 1)[0]
 
 
+async def test_a_cancelled_resubmission_s_prompt_never_marks_a_discarded_table_as_posted(tmp_path):
+    """Round 3's race table was posted (8800), and its standings, which Discord refused, were
+    discarded by a league admin. Alex then resubmits the round and cancels, and Discord refuses the
+    review's prompt in channel 702, stopping the round's lane. The channel is deleted by hand. The
+    race table and the standings are each posted once with the review in the fresh channel, the
+    earlier race table replaced, and count as posted; the one prompt there says that they have
+    been, and the log channel records the cancel once [RES-REV-011]."""
+    league = await _cancelled_resubmission(tmp_path)
+    await _write(league, "UPDATE round_submission_channels SET results_posted = 0")
+    league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
+    await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+    assert (await stopped_job(league.db_path, LANE))["name"] == "post_review_prompt"
+
+    await _delete_by_hand(league)
+
+    assert await stopped_job(league.db_path, "league") is None
+    [made] = league.created
+    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+    assert len(league.sent_to(STANDINGS_CHANNEL)) == 1
+    assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
+    assert (await _channel_row(league.db_path))["results_posted"] == 1
+    assert TABLES_POSTED in _prompt_text_in(league, made)
+    assert len(_cancelled_by(league)) == 1
+
+
 async def test_an_appeals_prompt_stopped_in_the_deleted_channel_stands_once_in_the_fresh_one(
     tmp_path,
 ):
@@ -1089,6 +1173,111 @@ async def test_a_prompt_finding_its_channel_gone_names_a_discarded_table_as_post
     assert "Penalty review opened | Success" in told
 
 
+async def test_a_prompt_finding_its_channel_gone_records_its_held_back_tables_as_incomplete(
+    tmp_path,
+):
+    """Alex's last paste of round 3 opens its review while round 2 of Pro is being amended, so its
+    tables are held back, and the channel is gone, no deletion heard, when the review's prompt
+    comes to be posted. One prompt stands in the fresh channel, saying that not all the tables were
+    posted; none is, and they do not count as posted. The log channel names them as held back once,
+    recording the opening as Incomplete and never as a Success, and its entry of the deletion says
+    nothing of them [RES-REV-024, RES-REV-134]."""
+    league = await _league(tmp_path)
+    await _amend_round_two(league)
+    holder = await block_queue(league, lane=LANE)
+    await _open(league, for_alex=True)
+    assert len(await changes_of(league.db_path, PROMPT_KIND)) == 1
+    _gone(league)
+
+    await _release(league, holder, LANE)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert NOT_ALL_POSTED in _prompt_text_in(league, made)
+    assert league.sent_to(RESULTS_CHANNEL) == league.sent_to(STANDINGS_CHANNEL) == []
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    assert league.log().count(HELD_BACK) == 1
+    [opened] = [line for line in league.bot.log_channel.sent if "Penalty review opened" in line]
+    assert "Penalty review opened | Incomplete" in opened
+    assert HELD_BACK in opened
+    assert STILL_HELD_BACK not in league.log()
+
+
+async def test_an_opening_waiting_as_its_channel_is_replaced_names_its_held_back_tables_once(
+    tmp_path,
+):
+    """Round 2 of Pro is being amended and the league's lane is stopped at another job when round
+    3's submission channel is deleted by hand and Alex's last paste then asks for its review. Once
+    the stop is cleared the channel is replaced with that opening still waiting, and one prompt
+    stands in the fresh channel, no table posted. The log channel says once that the tables are
+    held back, in the opening's Incomplete line, the deletion's entry saying nothing of them
+    [RES-REV-134]."""
+    league = await _league(
+        tmp_path, sessions=(("FEATURE_QUALIFYING", "CANCELLED"), ("FEATURE_RACE", "ACTIVE")),
+    )
+    await _amend_round_two(league)
+    holder = await block_queue(league)
+    await _delete_by_hand(league)
+    await _open(league, for_alex=True)
+
+    await _release(league, holder)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert len(_prompts_in(league, made)) == 1
+    assert _in_tables_channels(league) == []
+    assert len(await changes_of(league.db_path, REVIEW_OPEN)) == 1
+    assert league.log().count(HELD_BACK) == 1
+    [opened] = [line for line in league.bot.log_channel.sent if "Penalty review opened" in line]
+    assert "Penalty review opened | Incomplete" in opened
+    assert HELD_BACK in opened
+    assert HELD_BACK not in _replacement_entry(league)
+    assert STILL_HELD_BACK not in league.log()
+
+
+@pytest.mark.parametrize("case", ["the-bot-s", "a-cancel-s"])
+async def test_an_opening_waiting_that_records_no_held_back_tables_leaves_it_to_the_deletion_s_entry(
+    tmp_path, case,
+):
+    """Round 2 of Pro is being amended, and round 3's race table was never posted. Its review is
+    being put back by the bot after a restart, or by Alex's Cancel of a resubmission, and its
+    prompt, which Discord refuses, stops. The submission channel is then deleted by hand and a
+    league admin discards the prompt, so the review is asked for again, and is still waiting as the
+    channel is replaced. That opening writes nothing of the tables, being the bot's or a cancel's,
+    so the entry of the deletion says once that they are held back. One prompt stands in the fresh
+    channel, no table posted [RES-REV-134]."""
+    holder = None
+    if case == "the-bot-s":
+        league = await _league(tmp_path, in_review=True, round_status="AWAITING_REPORT_VERDICTS")
+        lane = "league"
+    else:
+        league = await _cancelled_resubmission(tmp_path)
+        await _write(league, "UPDATE round_submission_channels SET results_posted = 0")
+        lane = LANE
+    await _amend_round_two(league)
+    league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
+    if case == "the-bot-s":
+        await _open(league, by_bot=True)
+    else:
+        await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+        holder = await block_queue(league, lane="league")
+    assert await stopped_job(league.db_path, lane) is not None
+    await _delete_by_hand(league)
+
+    await discard_job(league.bot, lane=lane)
+    if holder is not None:
+        await _release(league, holder)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert NOT_ALL_POSTED in _prompt_text_in(league, made)
+    assert _in_tables_channels(league) == []
+    assert (await _channel_row(league.db_path))["results_posted"] == 0
+    assert _replacement_entry(league).count(STILL_HELD_BACK) == 1
+    assert league.log().count(STILL_HELD_BACK) == 1
+    assert HELD_BACK not in league.log()
+
+
 # ---------------------------------------------------------------------------
 # What is said to be lost
 # ---------------------------------------------------------------------------
@@ -1157,48 +1346,80 @@ async def test_a_prompt_left_in_an_earlier_deleted_channel_does_not_hide_that_st
     assert STAGED_LOST in league.log()[len(before):]
 
 
-@pytest.mark.parametrize("prompt_stopped", [
-    pytest.param(False, id="prompt-standing"), pytest.param(True, id="prompt-stopped"),
+@pytest.mark.parametrize("case", [
+    pytest.param("prompt-standing"),
+    pytest.param("prompt-stopped"),
+    "prompt-stopped-held-back",
 ])
 async def test_a_review_replaced_while_another_round_is_amended_comes_back_publishing_nothing(
-    tmp_path, prompt_stopped,
+    tmp_path, case,
 ):
     """Discord refused the race's table of round 3 and a league admin discarded it; the review's
     prompt then stands, or Discord refused it and the round's lane stopped. Another round of Pro
-    is being amended when channel 702 is deleted by hand. One prompt stands in the fresh channel,
-    nothing more is posted or redrawn, and the tables are still not recorded as posted
-    [RES-REV-018]. Where the prompt had stopped, the log channel names the discarded table once,
-    with the command that posts it."""
+    is being amended when channel 702 is deleted by hand; or it was already as the review opened,
+    so that its tables were held back rather than discarded, its prompt stopped. One prompt stands
+    in the fresh channel, saying that not all the tables were posted, nothing more is posted or
+    redrawn, and the tables are still not recorded as posted [RES-REV-018]. The log channel's entry
+    of the deletion says once that the tables are held back and what posts them [RES-REV-134]:
+    where the prompt had stopped with them held back, in the line the opening had still to write;
+    else in a line of its own, beneath the one naming the discarded table, with the command that
+    posts it, where the prompt had stopped."""
     league = await _league(tmp_path)
+    prompt_stopped, held_back = case != "prompt-standing", case == "prompt-stopped-held-back"
     if prompt_stopped:
         league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
-    results = league.channel(RESULTS_CHANNEL)
-    results.send_fails = http_error(status=403, text="Missing Access")
-    await _open(league)
-    await discard_job(league.bot, lane="league")
-    results.send_fails = None
-    by_command: set[str] = set()
+    if held_back:
+        await _amend_round_two(league)
+        await _open(league, for_alex=True)
+    else:
+        results = league.channel(RESULTS_CHANNEL)
+        results.send_fails = http_error(status=403, text="Missing Access")
+        await _open(league)
+        await discard_job(league.bot, lane="league")
+        results.send_fails = None
+        await _amend_round_two(league)
+    named_once: set[str] = {HELD_BACK} if held_back else set()
     if prompt_stopped:
+        assert (await stopped_job(league.db_path, LANE))["name"] == "post_review_prompt"
+    if prompt_stopped and not held_back:
         [asked] = await changes_of(league.db_path, PROMPT_KIND)
         payload = json.loads(asked["payload"])
-        by_command = set(payload["left"]) - set(payload["left_reposted"])
-        assert by_command
-    await _write(
-        league, "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at, "
-        "status) SELECT 99, division_id, 2, format, scheduled_at, 'FINAL' FROM rounds "
-        "WHERE id = ?", ROUND_ID,
-    )
-    await _write(
-        league, "INSERT INTO round_amend_channels (round_id, channel_id, session_types, "
-        "created_at) VALUES (99, 799, 'FEATURE_RACE', '2026-01-01T00:00:00')",
-    )
-    posted = (list(league.sent_to(RESULTS_CHANNEL)), list(league.sent_to(STANDINGS_CHANNEL)))
+        named_once = set(payload["left"]) - set(payload["left_reposted"])
+        assert named_once
+    before = _in_tables_channels(league)
 
     await _delete_by_hand(league)
 
     assert await stopped_job(league.db_path, "league") is None
     [made] = league.created
-    assert len(_prompts_in(league, made)) == 1
-    assert (league.sent_to(RESULTS_CHANNEL), league.sent_to(STANDINGS_CHANNEL)) == posted
+    assert NOT_ALL_POSTED in _prompt_text_in(league, made)
+    assert _in_tables_channels(league) == before
     assert (await _channel_row(league.db_path))["results_posted"] == 0
-    assert all(league.log().count(line) == 1 for line in by_command)
+    assert all(league.log().count(line) == 1 for line in named_once)
+    entry = _replacement_entry(league)
+    assert all(line in entry for line in named_once)
+    assert league.log().count(STILL_HELD_BACK) == (0 if held_back else 1)
+    # The last line of the entry, but for the rule the log draws under each.
+    assert held_back or entry.splitlines()[-2] == f"  {STILL_HELD_BACK}"
+
+
+async def test_an_appeals_review_replaced_while_another_round_is_amended_says_nothing_of_tables(
+    tmp_path,
+):
+    """A table of round 3 was discarded as its review opened, so that its tables never counted as
+    posted, and the approval of its reports has posted them since. The round is in its appeals
+    review, and round 2 of Pro is being amended, when its submission channel is deleted by hand.
+    One appeals prompt stands in the fresh channel, no table is posted, and the log channel tells
+    of the deletion once, saying nothing of tables held back [RES-REV-134]."""
+    league = await _in_review(tmp_path, appeals=True)
+    await _write(league, "UPDATE round_submission_channels SET results_posted = 0")
+    await _amend_round_two(league)
+
+    await _delete_by_hand(league)
+
+    assert await stopped_job(league.db_path) is None
+    [made] = league.created
+    assert len(_prompts_in(league, made, APPEALS_VIEW)) == 1
+    assert _in_tables_channels(league) == []
+    assert "held back" not in _replacement_entry(league)
+    assert STILL_HELD_BACK not in league.log() and HELD_BACK not in league.log()

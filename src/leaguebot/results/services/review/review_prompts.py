@@ -68,12 +68,15 @@ async def _build_penalty_review_state(
     round_id: int,
     division_id: int,
     submission_channel_id: int,
+    *,
+    results_posted: bool = True,
 ) -> "PenaltyReviewState":
     """Reconstruct a :class:`~leaguebot.results.services.review.review_state.PenaltyReviewState` from the DB.
 
     Used by the changes that put a review's prompt up: the review-open and verdict changes
     (`review_open_change`, `review_verdicts`), which a restart also asks to put a review back,
-    the appeals phase's included (``status = 'AWAITING_APPEAL_VERDICTS'``).
+    the appeals phase's included (``status = 'AWAITING_APPEAL_VERDICTS'``). *results_posted* is
+    whether the round's interim tables all stand, which only the report prompt says.
     """
     from leaguebot.results.services.review.review_state import PenaltyReviewState
 
@@ -112,6 +115,7 @@ async def _build_penalty_review_state(
         round_number=round_number,
         division_name=division_name,
         is_sprint=is_sprint,
+        results_posted=results_posted,
     )
 
 
