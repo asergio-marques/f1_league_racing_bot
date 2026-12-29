@@ -884,6 +884,32 @@ async def test_the_points_button_s_reply_gains_the_notices_of_the_provisional_ta
         words, f"{words}\n\n{linked_section(league.bot.log_channel, notices)}"]
 
 
+async def test_a_last_session_pasted_alone_keeps_its_tables_notices_to_the_log_channel(
+    tmp_path, monkeypatch,
+):
+    """Images are on, each table drawn with a font substituted, and the season has one points
+    configuration attached, so no button is offered. Round 3's qualifying is saved; the admin
+    pastes the race, its last session. It is saved at once and the provisional results and
+    standings are posted. A paste has no reply to add to: the log channel holds the notice of the
+    race's picture and of the two standings pictures, and nothing in the submission channel, nor
+    in Pro's results channel, lists one ([IMG-PST-021]; the owner, 2026-12-29)."""
+    league = await _league(tmp_path, monkeypatch)
+    await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
+
+    with tables_drawn_with_notices(league, monkeypatch, tmp_path):
+        await _type(league, RACE_PASTE)
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("FEATURE_RACE", "ACTIVE") in await _sessions(league)
+    notices = logged_notices(league.bot.log_channel)
+    assert len(notices) == 3, notices
+    assert f"✅ **{RACE}** results saved." in _said(league)
+    public = [*league.texts(SUBMISSION_CHANNEL), *league.texts(RESULTS)]
+    kept_out = ["Image notices", *(line for told in notices.values() for line in told)]
+    assert [text for text in public if any(each in text for each in kept_out)] == []
+
+
 #: The season's other points configuration, attached beside "Heavy".
 STANDARD = "Standard"
 
