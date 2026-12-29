@@ -90,10 +90,13 @@ def _forecasts(changes, *, moment, windows=DEFAULT_WEATHER, drawn=None):
 
 def test_a_long_delay_puts_every_phase_back_in_question():
     """The amended moment 30 days out, the default horizons, Phase 1 drawn (the round's earlier
-    moment is not judged): every phase is armed again."""
+    moment is not judged): nothing is refused, every phase is withdrawn, and the note names Phase 1
+    alone, the one drawn."""
     moment = NOW + timedelta(days=30)
-    judgement = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True})
-    assert all(p.rearm for p in judgement.phases.values())
+    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True}).part
+    assert part.refusals == ()
+    assert part.kept == {"withdrawn": [1, 2, 3]}
+    assert part.notes == ("This will withdraw and redraw Phase 1 for this round.",)
 
 
 def test_a_delay_can_leave_phase_one_standing_while_the_later_two_are_rearmed():
@@ -101,25 +104,24 @@ def test_a_delay_can_leave_phase_one_standing_while_the_later_two_are_rearmed():
 
     The amended moment four days out, the default horizons, Phase 1 drawn; the round's earlier
     moment is not judged. Phase 1 falls five days before it, which is behind us, so the forecast
-    already drawn stands. Phases 2 and 3 have not come round under the new moment, so they are
-    armed again. Nothing is refused.
+    already drawn stands, and the note says so. Phases 2 and 3 have not come round under the new
+    moment, so they are withdrawn. Nothing is refused.
     """
     moment = NOW + timedelta(days=4)
-    judgement = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True})
-    assert not judgement.part.refusals
-    assert judgement.phases[1].stands
-    assert judgement.phases[2].rearm
-    assert judgement.phases[3].rearm
+    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True}).part
+    assert part.refusals == ()
+    assert part.kept == {"withdrawn": [2, 3]}
+    assert part.notes == ("The forecasts already posted for this round will stand.",)
 
 
 def test_a_phase_falling_exactly_now_counts_as_having_run():
     """The amended moment five days out, the default horizons, no phase drawn, so Phase 1 lands
     exactly now (the round's earlier moment is not judged): Phase 1 stands, as having run, and
-    Phase 2 is armed again."""
+    Phases 2 and 3 are withdrawn. No forecast being drawn, nothing is said of any."""
     moment = NOW + timedelta(days=5)
-    judgement = _forecasts({"scheduled_at": moment}, moment=moment)
-    assert judgement.phases[1].stands
-    assert judgement.phases[2].rearm
+    part = _forecasts({"scheduled_at": moment}, moment=moment).part
+    assert part.kept == {"withdrawn": [2, 3]}
+    assert part.notes == ()
 
 
 def test_no_phases_are_judged_without_configured_horizons():
