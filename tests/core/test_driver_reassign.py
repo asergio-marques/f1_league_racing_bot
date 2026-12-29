@@ -616,6 +616,24 @@ async def _the_new_account_a_past_one_of_another(league):
     )
 
 
+async def _the_new_account_leaves(league):
+    league.absent.add(_NEW)
+
+
+async def _the_new_account_s_driver_leaves(league):
+    """9001 is the current account of a driver of past seasons, Not Signed Up, who leaves the
+    server."""
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state) VALUES (?, 'NOT_SIGNED_UP')",
+        str(_NEW),
+    )
+    await _the_new_account_leaves(league)
+
+
+#: The refusal of a new account that has left the server, a member unnamed in the league shown by id.
+_NEW_ACCOUNT_LEFT = f"⛔ The new account, **`{_NEW}`**, has left the server."
+
+
 @pytest.mark.parametrize(
     "meanwhile, reply",
     [
@@ -631,6 +649,10 @@ async def _the_new_account_a_past_one_of_another(league):
             "belongs to one driver.",
             id="a-past-account-of-another-driver",
         ),
+        pytest.param(_the_new_account_leaves, _NEW_ACCOUNT_LEFT, id="the-new-account-left"),
+        pytest.param(
+            _the_new_account_s_driver_leaves, _NEW_ACCOUNT_LEFT, id="another-driver-s-account-left"
+        ),
     ],
 )
 async def test_a_driver_reassign_is_judged_again_as_it_starts(
@@ -638,9 +660,11 @@ async def test_a_driver_reassign_is_judged_again_as_it_starts(
 ):
     """The season is in Placements; Victor (106) is Unassigned. The league manager runs `/driver
     reassign` of Victor onto 9001 and is acknowledged; before the queue runs it, Victor begins
-    a signup, is given 9001 by other means, or 9001 becomes a past account of a driver of past
-    seasons. The queue runs. The reassign is refused as it starts, in today's words, its
-    acknowledgement updated to them. The drivers stand as the meanwhile left them, no audit entry
+    a signup, is given 9001 by other means, 9001 becomes a past account of a driver of past
+    seasons, or 9001 leaves the server, held by no driver or the current account of a driver of past
+    seasons, whom Victor would have been merged with [COR-ACC-013, COR-QUE-014]. The queue runs. The
+    reassign is refused as it starts, in the words for each, its acknowledgement updated to
+    them. The drivers stand as the meanwhile left them, nobody merged, no audit entry
     is written, the log channel holds the refusal alone, no role is moved, no portrait discarded,
     and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
@@ -659,6 +683,38 @@ async def test_a_driver_reassign_is_judged_again_as_it_starts(
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [_reassign_refusal(reply)]
     assert league.revoked == {} and league.granted == {} and discarded == []
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_new_account_that_leaves_after_the_reassign_is_judged_is_said_to_have_left(
+    tmp_path, monkeypatch,
+):
+    """A new account that leaves once the reassign has been judged is made current all the same, and
+    the reply says that they have left [COR-PLC-038]. The season is in Placements; Victor (106) is
+    Unassigned, holding the driver role. The league manager runs `/driver reassign` of Victor onto
+    9001; the queue judges it while 9001 is on the server, and its save fails on the database,
+    stopping the lane. 9001 leaves the server, and a league manager presses Retry on the stopped
+    job. Victor's current account is 9001; the driver role is taken from 106 and given to nobody,
+    and nothing is reported of it; the log channel's success line is the usual one; the reply is the
+    usual one, then "They have left the server."; and the lane is clear."""
+    from tests.support.change_queue import retry_job, run_queue, stopped_job
+    from tests.support.season_league import DRIVER_ROLE, UNASSIGNED, profile_id
+    from tests.support.settings_league import fault_in, last_said, log_lines
+
+    league = await _queue_league(tmp_path)
+    _portraits_discarded(league, monkeypatch)
+    asked = await _ask_reassign(league, UNASSIGNED, _NEW)
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+    league.absent.add(_NEW)
+    await retry_job(league.bot)
+
+    assert (await _accounts(league))[profile_id(UNASSIGNED)][0] == str(_NEW)
+    assert league.revoked == {UNASSIGNED: [DRIVER_ROLE]} and league.granted == {}
+    assert _reassign_line(UNASSIGNED, _NEW, f"106, {_NEW}") in await log_lines(league)
+    assert last_said(asked) == (
+        f"{_reassigned('given a new account', _NEW, '<@106>')}\nThey have left the server."
+    )
     assert await stopped_job(league.db_path) is None
 
 
@@ -810,6 +866,9 @@ _SHARED_PRO = (
             _the_new_account_s_leftover_standing_in_that_pro, 106, _NEW, _SHARED_PRO,
             id="leftover-results-in-a-division-the-driver-took-part-in",
         ),
+        pytest.param(
+            _the_new_account_leaves, 106, _NEW, _NEW_ACCOUNT_LEFT, id="the-new-account-left"
+        ),
     ],
 )
 async def test_a_driver_reassign_is_refused_at_the_ask(
@@ -824,14 +883,16 @@ async def test_a_driver_reassign_is_refused_at_the_ask(
     driver's account, or where 9001 is the account of a driver whose signup awaits approval; or,
     Victor having taken part in Pro of Season 1, a season gone by, of Victor onto 9001 where
     9001 is the account of a driver of past seasons who took part in it too, or an account no driver
-    holds that stands in its standings. They are refused at once, in today's words for each ("⛔ No
+    holds that stands in its standings; or of Victor onto 9001 where 9001 has left the server by the
+    time the command is judged. They are refused at once, in today's words for each ("⛔ No
     driver profile found for user 9999 on this server.", "⛔ <@106> is already this driver's current
     account.", "⛔ This driver has a signup in progress. …", "⛔ This driver and <@105> both hold a
     seat or a signup in the live season, so they cannot be merged into one driver.", "⛔ <@9001> is a
     past account of another driver in this league, …", "⛔ That driver was created by test mode. …",
     "⛔ <@9001> is a test-mode driver. …", "⛔ <@9001> has a signup in progress. …", "⛔ This driver
     and <@9001> both took part in Season 1 Pro. One person cannot stand twice in one season's
-    standings, so the accounts cannot be joined."), and the log channel takes the refusal as its one
+    standings, so the accounts cannot be joined.", "⛔ The new account, **`9001`**, has left the
+    server."), and the log channel takes the refusal as its one
     line. Nothing is asked of the queue, no account changes, no audit entry is written, no role is
     moved and no portrait discarded. Takes the place of `test_driver_cog_refusals.py`'s "reassign
     refused by the service" case and `test_driver_cog.py`'s

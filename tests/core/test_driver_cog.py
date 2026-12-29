@@ -209,6 +209,28 @@ async def test_a_mentioned_old_user_wins_over_a_raw_id(tmp_path):
     assert (str(payload["old_user_id"]), str(payload["new_user_id"])) == ("1", "2")
 
 
+async def test_a_reassign_answers_discord_before_the_queue_judges_it(tmp_path):
+    """The queue asks Discord whether the new account is still on the server before it acknowledges
+    the change, and Discord waits three seconds for a first answer. The season is in Placements and
+    the league manager runs `/driver reassign` of account 1's driver onto account 2: by the time the
+    queue is asked, the command has been answered with a private "thinking"."""
+    cog = _make_cog(season=_season())
+    interaction = _interaction()
+    answered: list[bool] = []
+
+    async def _judged(*_args, **_kwargs):
+        answered.append(interaction.response.defer.await_count == 1)
+
+    cog.bot.change_queue.ask = AsyncMock(side_effect=_judged)
+
+    await undecorate(DriverCog.reassign)(
+        cog, interaction, _member(2, "New"), _member(1, "Old"), None
+    )
+
+    assert answered == [True]
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True)
+
+
 # ---------------------------------------------------------------------------
 # The refusal ladder, command by command
 # ---------------------------------------------------------------------------
