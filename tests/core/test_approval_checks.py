@@ -16,6 +16,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.channel_faults import answer_attachments, server_holding, server_without
+from tests.support.division_roles import role_server
 from tests.support.switches import answer_switch
 
 SERVER_ID = 22071
@@ -182,6 +183,58 @@ async def test_each_division_s_module_channels_follow_its_own_in_the_modules_ord
         "**Am** has no RSVP channel — `/attendance channel rsvp`.",
         "**Am** has no attendance channel — `/attendance channel attendance`.",
     ]
+
+
+def _cannot_grant(division: str, why: str) -> str:
+    return f"**{division}**'s role: {why}"
+
+
+_ABOVE = (
+    "<@&{}> sits at or above my own highest role, so Discord will not let me grant it. "
+    "Move my role above it in the server's role list, then try again."
+)
+_NO_MANAGE_ROLES = (
+    "I cannot grant any role: the bot is missing the **Manage Roles** permission. "
+    "Grant it, then try again."
+)
+
+
+@pytest.mark.xfail(strict=True, reason="#1111: no check judges the divisions' roles")
+@pytest.mark.parametrize("server, faults", [
+    pytest.param({}, [], id="every-role-grantable"),
+    pytest.param(
+        {"gone": (872, 873)}, ["**Am**'s role is no longer on the server — `/division amend`."],
+        id="deleted",
+    ),
+    pytest.param(
+        {"above_the_bot": True},
+        [_cannot_grant("Am", _ABOVE.format(872)), _cannot_grant("Pro", _ABOVE.format(871))],
+        id="above-the-bot",
+    ),
+    pytest.param(
+        {"manage_roles": False},
+        [_cannot_grant("Am", _NO_MANAGE_ROLES), _cannot_grant("Pro", _NO_MANAGE_ROLES)],
+        id="no-manage-roles",
+    ),
+    pytest.param(None, [], id="no-server"),
+])
+async def test_the_division_role_faults_are_read_by_the_service(db_path, server, faults):
+    """Am (role 872) is the first tier, Pro (871) the fourth, and Gone (873), cancelled, the third.
+    The service names each division whose role a driver could not be given, one line a division,
+    lowest tier first: Am where its role has been deleted, and both where the roles sit above the
+    bot's own or the bot is without Manage Roles, in the words the role is refused in when set.
+    Gone is passed over, even with its role deleted too. Where every role can be granted it names
+    none, and handed no server it judges nothing [COR-CNF-054]."""
+    from leaguebot.core.services.seasons.approval_checks import division_role_faults
+
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE divisions SET mention_role_id = 870 + id")
+        await db.execute("UPDATE divisions SET tier = 4 WHERE id = 1")
+        await db.execute("UPDATE divisions SET tier = 1 WHERE id = 2")
+        await db.commit()
+    guild = None if server is None else role_server(MagicMock(), **server)
+
+    assert await division_role_faults(db_path, SEASON_ID, guild) == faults
 
 
 @pytest.mark.parametrize("found, denied, member, answer", [
