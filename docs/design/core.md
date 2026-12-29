@@ -586,13 +586,14 @@ role; nothing finds a division by its role, so a division's has none.
 **Whether the bot can grant a division's role is judged as it is set, and by the confirmations of
 placements** [COR-ROL-009], [COR-CNF-054]. The division change judges it at the ask and not as it
 starts; `approval_checks.division_role_faults` judges it again as placements are confirmed, before
-the confirmation gives it to anyone. A replacement's grants, and those of a seat confirmed at once,
-are not judged again: a role Discord refuses there ends the job [ARC-CHG-026]. A role deleted once
-the season is saved, while the confirmation's grants are running, is judged by neither: each grant
-stops the lane [COR-QUE-050], and `/division amend` waits behind the stop. A league admin discards
-those jobs, and the replacement then gives the new role to every confirmed driver of the division. A
-discarded job gives none of that driver's roles, so their team's role, and with signups off the
-driver role, are given by hand, and the confirmation's reply names each driver.
+the confirmation gives it to anyone. A replacement's grants, and those of a `/driver` command (a
+seat confirmed at once, a move, a reassignment), are not judged again: a role Discord refuses there
+ends the job [ARC-CHG-026]. A role deleted once the season is saved, while the confirmation's grants
+are running, is judged by neither: each grant stops the lane [COR-QUE-050], and `/division amend`
+waits behind the stop. A league admin discards those jobs, and the replacement then gives the new
+role to every confirmed driver of the division. A discarded job gives none of that driver's roles,
+so their team's role, and with signups off the driver role, are given by hand, and the
+confirmation's reply names each driver.
 
 Which settings overtake a stop is `Setting.repairs_the_bot` [ARC-CHG-028], set in `bot_settings.py`
 and `division_settings.py`. A step that carries the save's line writes it only once it has succeeded
