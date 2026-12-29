@@ -329,7 +329,7 @@ class _Held:
 
     *told* is what the reply last said, and *notes* what follow-ons added to it before it was
     first updated (`ChangeType.tell_origin`). A follow-on's own entry is *borrowed* from the
-    change that asked for it: the same reply, to add a note to and never to update, as of
+    change that asked for it, or from the one that change was lent it by: the same reply, to add a note to and never to update, as of
     *acknowledged*. A reply *kept* is one the change that was acknowledged with it has finished
     with, held for the later change of kind and key *keep_for* (`ChangeQueue.keep_reply`); the
     change that takes it over is updated through it as of *acknowledged*.
@@ -3053,14 +3053,24 @@ class ChangeQueue:
             actor_name=change["actor_name"], actor_display=change["actor_display"],
             what=follow_on.what, lane=change_type.lane(follow_on.payload),
         )
-        held = self._held_and_updatable(change)
-        if held is not None:
-            self._lend(
-                change_id, change_type, held,
-                datetime.fromisoformat(change["acknowledged_at"]),
-            )
+        lendable = self._reply_to_lend(change)
+        if lendable is not None:
+            self._lend(change_id, change_type, *lendable)
         for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
             await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
+
+    def _reply_to_lend(self, change: aiosqlite.Row) -> tuple[_Held, datetime] | None:
+        """The reply a follow-on of *change* is lent, with when its time began: the reply *change*
+        was itself lent, or else its own while it can still be updated; None where it has neither.
+        A change lent a reply has no acknowledgement of its own, so the time passed on is the first
+        one's. Pinned by `test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`."""
+        lent = self._held.get(change["id"])
+        if lent is not None and lent.borrowed is not None:
+            return None if lent.acknowledged is None else (lent.borrowed, lent.acknowledged)
+        held = self._held_and_updatable(change)
+        if held is None:
+            return None
+        return held, held.acknowledged or datetime.fromisoformat(change["acknowledged_at"])
 
     async def _audit(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, audit: AuditRecord

@@ -1324,8 +1324,7 @@ async def test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own(env, reply,
 
 
 @pytest.mark.parametrize("late", [
-    pytest.param(False, id="while the reply can be updated", marks=pytest.mark.xfail(
-        strict=True, reason="#572: a follow-on's own follow-on is lent no reply")),
+    pytest.param(False, id="while the reply can be updated"),
     pytest.param(True, id="fourteen minutes on"),
 ])
 async def test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks(env, late):
