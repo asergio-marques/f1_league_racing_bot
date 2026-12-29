@@ -1385,7 +1385,6 @@ async def _ask_lent(env, reply: Any) -> int | None:
     pytest.param("during", [ASKED], [f"{ASKED}\n{NOTE}"], id="while the reply is being sent"),
     pytest.param("late", [ASKED], [], id="fourteen minutes on"),
 ])
-@pytest.mark.xfail(strict=True, reason="#572: the queue cannot be lent a command's own reply")
 async def test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done(env, when, sent, edits):
     """A command defers its answer, asks the queue for a change of the bot's, lending it the reply
     it is about to send, and then sends that reply, as `/test-mode advance` does. The change, once
@@ -1422,7 +1421,6 @@ async def test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done(env, when
     interaction.edit_original_response.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#572: the queue cannot be lent a command's own reply")
 async def test_a_change_not_asked_leaves_its_lent_reply_alone(env):
     """A command lends the queue its reply as it asks for a change of the bot's, whose check finds
     it no longer due: nothing is asked. The command then sends its reply, and the queue runs: the

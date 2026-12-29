@@ -186,6 +186,16 @@ the change id, and only while fewer than 14 minutes (a minute short of Discord's
 since the acknowledgement. An interaction already answered is acknowledged through a follow-up,
 and that message is what the outcome updates. After a restart, or later, nothing is updated and the log channel alone
 records the outcome: every change type writes its outcome line as a step.
+
+**A reply that is not a change's can be lent to one.** A command that words and sends its own
+reply after asking (`/test-mode advance`) lends it (`lend_reply`) with the ask, which registers it
+against the change in the save's own lock, so that no change can finish unnoted, and sends it
+through `send_lent`; the change's note (`ChangeType.tell_origin`) is then added to it as to the
+reply of the change that asked for a follow-on. The fourteen minutes run from the lending, since
+Discord counts from the command and an ask can wait. A note arriving while the reply is being sent
+is added once it is. *Rejected:* registering by change id after the ask, by which time the change
+may have finished; and making the command's reply the change's own, which would change its words
+and its refusals. Pinned by `test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`.
 """
 
 from __future__ import annotations
@@ -338,6 +348,19 @@ class _Held:
     keep_for: tuple[str, str] | None = None
     kept: bool = False
     log_links: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class LentReply:
+    """A command's own reply, not a change's, lent to a change the command asks
+    (`ChangeQueue.lend_reply`, `ChangeQueue.ask`'s *lent*) and sent through the queue
+    (`ChangeQueue.send_lent`), so that the change can add its note to it."""
+
+    held: _Held
+
+    @property
+    def interaction(self) -> discord.Interaction:
+        return self.held.interaction
 
 
 @dataclass(frozen=True)
@@ -740,6 +763,7 @@ class ChangeQueue:
         what: str,
         refusal_what: str | None = None,
         origin: ChangeOrigin = ChangeOrigin.MEMBER,
+        lent: LentReply | None = None,
     ) -> int | None:
         """Ask for a change: check it, save it, and acknowledge it. Returns its id, or None
         where it was refused or is no longer due.
@@ -756,6 +780,9 @@ class ChangeQueue:
         Where the queue is held (`hold`), it waits first, before its check. Where it stands still
         (`stand_still`), it is answered as `_stood_against` says, before the hold and again under
         the asking lock.
+
+        *lent* is a command's own reply (`lend_reply`), for a change of a kind with a
+        `tell_origin` to add its note to; a change refused, dropped or not saved is lent nothing.
         """
         while True:
             if await self._stood_against(
@@ -767,7 +794,7 @@ class ChangeQueue:
                 async with self._out_the_hold(kind, payload, interaction):
                     return await self._ask(
                         kind, payload, interaction=interaction, actor=actor, what=what,
-                        refusal_what=refusal_what, origin=origin,
+                        refusal_what=refusal_what, origin=origin, lent=lent,
                     )
             except _StoodStill:
                 continue
@@ -782,6 +809,7 @@ class ChangeQueue:
         what: str,
         refusal_what: str | None = None,
         origin: ChangeOrigin = ChangeOrigin.MEMBER,
+        lent: LentReply | None = None,
     ) -> int | None:
         """`ask`, once the hold has let it through."""
         change_type = self._type(kind)
@@ -829,6 +857,8 @@ class ChangeQueue:
                 )
                 return None
             change_id, first_job = saved
+            if lent is not None and lent.held.acknowledged is not None:
+                self._lend(change_id, change_type, lent.held, lent.held.acknowledged)
             try:
                 await self._acknowledge_saved(
                     change_id, change_type, payload, interaction=interaction, lane=lane,
@@ -1073,6 +1103,40 @@ class ChangeQueue:
             finally:
                 self._signal.set()
             return change_id
+
+    def lend_reply(self, interaction: discord.Interaction) -> LentReply:
+        """The reply a command is about to send through *interaction*, which it has deferred, to
+        lend to a change it asks (`ask`) and to send with `send_lent`. It can be noted for
+        `UPDATABLE_FOR` from this call."""
+        return LentReply(_Held(interaction, None, acknowledged=self._clock()))
+
+    async def send_lent(self, reply: LentReply, text: str) -> None:
+        """Send *text* as the *reply* lent: a private follow-up, with any note that arrived first,
+        in as many parts as it needs. The first part's message is kept for the notes that follow,
+        and those that arrived while it was being sent are added once it is. A send Discord
+        refuses raises, for the command's own failure report."""
+        held = reply.held
+        text = "\n".join([text, *held.notes])
+        held.notes = []
+        first, *rest = chunk_message(text)
+        message = await held.interaction.followup.send(first, ephemeral=True, wait=True)
+        for part in rest:
+            await held.interaction.followup.send(part, ephemeral=True)
+        held.message = message
+        meanwhile, held.notes, held.told = held.notes, [], text
+        for note in meanwhile:
+            await self._add_note(None, held, note)
+
+    def _lend(
+        self, change_id: int, change_type: ChangeType, reply: _Held, acknowledged: datetime
+    ) -> None:
+        """Lend *reply* to change *change_id*, to note and never to update, where its kind has a
+        note to add (`ChangeType.tell_origin`); *acknowledged* is when the reply's time began."""
+        if change_type.tell_origin is None:
+            return
+        self._held[change_id] = _Held(
+            reply.interaction, reply.message, borrowed=reply, acknowledged=acknowledged,
+        )
 
     def keep_reply(self, change_id: int, kind: str, key: str) -> None:
         """Keep the reply of change *change_id* once it has finished, for the later change of *kind*
@@ -2990,10 +3054,10 @@ class ChangeQueue:
             what=follow_on.what, lane=change_type.lane(follow_on.payload),
         )
         held = self._held_and_updatable(change)
-        if change_type.tell_origin is not None and held is not None:
-            self._held[change_id] = _Held(
-                held.interaction, held.message, borrowed=held,
-                acknowledged=datetime.fromisoformat(change["acknowledged_at"]),
+        if held is not None:
+            self._lend(
+                change_id, change_type, held,
+                datetime.fromisoformat(change["acknowledged_at"]),
             )
         for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
             await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
@@ -3159,10 +3223,7 @@ class ChangeQueue:
         updated carries the note when it is. A note that cannot be worded is logged and left: the
         queue's own telling of a change's outcome never fails the change.
 
-        **A note the reply has no room for is sent on its own**, to the same member alone, and the
-        reply left as it stands: an update sends every part after the first as a new message, so
-        a long reply rewritten for a second note would repeat its tail. A send Discord refuses is
-        logged and left. Pinned by `test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`."""
+        A reply lent by a command (`send_lent`) is noted as a change's is."""
         lent = self._held.get(change["id"])
         if lent is None or lent.borrowed is None or lent.acknowledged is None:
             return
@@ -3180,25 +3241,27 @@ class ChangeQueue:
         if reply.told is None:
             reply.notes.append(note)
             return
+        await self._add_note(change, reply, note)
+
+    async def _add_note(self, change: aiosqlite.Row | None, reply: _Held, note: str) -> None:
+        """Add *note* to *reply*, which has been sent; *change* is the change it is the note of,
+        None for one that reached a lent reply while it was being sent.
+
+        **A note the reply has no room for is sent on its own**, to the same member alone, and the
+        reply left as it stands: an update sends every part after the first as a new message, so
+        a long reply rewritten for a second note would repeat its tail. Pinned by
+        `test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`."""
+        assert reply.told is not None  # its callers add to a reply already sent
         together = "\n".join([reply.told, note])
         if fits_one_chunk(together):
             reply.told = together
             await self._update_reply(change, together, onto=reply)
-            return
-        taken_down = await self._taken_down_now(change)
-        if taken_down is not None and reply.interaction.channel_id == taken_down.channel_id:
-            return
-        try:
-            for part in chunk_message(note.strip("\n")):
-                await reply.interaction.followup.send(part, ephemeral=True)
-        except Exception:  # noqa: BLE001 — the change is done whatever the note's fate
-            log.error(
-                "could not send the note on %s to the member (change %s)",
-                change["what"], change["id"], exc_info=True,
-            )
+        else:
+            await self._update_reply(change, note, onto=reply, apart=True)
 
     async def _update_reply(
-        self, change: aiosqlite.Row, text: str, *, onto: _Held | None = None
+        self, change: aiosqlite.Row | None, text: str, *, onto: _Held | None = None,
+        apart: bool = False,
     ) -> None:
         """Update the acknowledgement with *text*, in as many parts as it needs.
 
@@ -3206,8 +3269,10 @@ class ChangeQueue:
         and never fails the change: the queue's own telling of a change's outcome never does. A
         reply carries the notes follow-ons added to it before it
         was first updated (`ChangeType.tell_origin`), and what it says is kept for the notes that
-        follow; *onto* is the reply of the change that asked for *change*, which a note is added
-        to without the reply being updated as its own.
+        follow; *onto* is the reply of the change that asked for *change*, or one a command lent,
+        which a note is added to without the reply being updated as its own. *apart* sends *text*
+        as a private follow-up of its own and leaves the reply as it stands. *change* is None only
+        for a lent reply (`send_lent`).
 
         **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
         it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
@@ -3216,10 +3281,12 @@ class ChangeQueue:
         reply is updated as for any other change. Pinned by
         `test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone`.
         """
-        held = onto if onto is not None else self._held_and_updatable(change)
+        held = onto
+        if held is None and change is not None:
+            held = self._held_and_updatable(change)
         if held is None:
             return
-        taken_down = await self._taken_down_now(change)
+        taken_down = None if change is None else await self._taken_down_now(change)
         if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             return
         if onto is None:
@@ -3228,6 +3295,10 @@ class ChangeQueue:
             held.told = text
         interaction = held.interaction
         try:
+            if apart:
+                for part in chunk_message(text.strip("\n")):
+                    await interaction.followup.send(part, ephemeral=True)
+                return
             for number, part in enumerate(chunk_message(text)):
                 if number == 0 and held.message is not None:
                     await held.message.edit(content=part)
@@ -3237,6 +3308,7 @@ class ChangeQueue:
                     await interaction.followup.send(part, ephemeral=True)
         except Exception:  # noqa: BLE001 — the change is done whatever the reply's fate
             log.error(
-                "could not update the reply to %s (change %s)",
-                change["what"], change["id"], exc_info=True,
+                "could not update the reply for %s (change %s)",
+                "a lent reply" if change is None else change["what"],
+                None if change is None else change["id"], exc_info=True,
             )
