@@ -38,8 +38,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, NoReturn
 
-import discord
-
 from leaguebot.results.models.switch import SWITCH_KEY
 from leaguebot.framework.models.change import (
     PictureMissed,
@@ -70,6 +68,7 @@ from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.log_lines import (
     PictureLines,
     framed_picture_lines,
+    text_outcome_of,
     unposted_picture_lines,
 )
 from leaguebot.results.stores.results_post_store import STANDINGS_ID_COLUMNS
@@ -168,10 +167,7 @@ def text_outcomes(error: BaseException) -> dict[str, TextOutcome]:
         return outcomes
     for championship in outcomes:
         if championship == failed:
-            outcomes[championship] = (
-                TextOutcome.REFUSED if isinstance(error, discord.HTTPException)
-                else TextOutcome.UNCONFIRMED
-            )
+            outcomes[championship] = text_outcome_of(error)
             break
         outcomes[championship] = TextOutcome.SENT
     return outcomes

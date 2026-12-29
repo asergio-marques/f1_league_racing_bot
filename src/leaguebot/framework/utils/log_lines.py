@@ -523,6 +523,14 @@ def notice_pictures(lines: Iterable[str], *, default: str) -> tuple[DrawnNotices
     return tuple(found)
 
 
+def text_outcome_of(error: BaseException) -> TextOutcome:
+    """What became of a text whose send failed with *error*: refused by Discord, or else not
+    confirmed, the connection having dropped or Discord not having answered."""
+    if isinstance(error, discord.HTTPException):
+        return TextOutcome.REFUSED
+    return TextOutcome.UNCONFIRMED
+
+
 @dataclass(frozen=True)
 class PictureLines:
     """The lines a job that drew pictures hands back (`framed_picture_lines`): *lines*, the
@@ -565,10 +573,8 @@ class PictureLines:
         return replace(self, missed=tuple(replace(each, text=text) for each in self.missed))
 
     def text_failed(self, error: BaseException) -> "PictureLines":
-        """These where sending the text failed with *error*: refused by Discord, or else not
-        confirmed, the connection having dropped or Discord not having answered."""
-        refused = isinstance(error, discord.HTTPException)
-        return self.text_now(TextOutcome.REFUSED if refused else TextOutcome.UNCONFIRMED)
+        """These where sending the text failed with *error* (`text_outcome_of`)."""
+        return self.text_now(text_outcome_of(error))
 
     def result(self) -> dict[str, Any]:
         """What the job puts on its result for the reply to list its pictures (`RESULT_PICTURES`):

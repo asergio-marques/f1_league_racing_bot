@@ -51,6 +51,7 @@ from leaguebot.framework.services.posting.standing_post_handler import post_stan
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.log_lines import text_outcome_of
 from leaguebot.results.services.standings.standings_service import order_drivers
 
 if TYPE_CHECKING:
@@ -347,13 +348,9 @@ async def post_attendance_sheet(
                 PictureMissed(label=label, why=None, text=TextOutcome.NEXT),
             )
         else:
-            outcome = (
-                TextOutcome.REFUSED if isinstance(exc, discord.HTTPException)
-                else TextOutcome.UNCONFIRMED
-            )
             missed = await _not_drawn(
                 db_path, division_id, round_id, occasion, fault_lines,
-                text=outcome, season_cancelled=season_cancelled,
+                text=text_outcome_of(exc), season_cancelled=season_cancelled,
             )
         raise StepFailedOnDiscord(
             f"the attendance sheet could not be posted: {str(exc) or type(exc).__name__}"
