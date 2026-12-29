@@ -17,6 +17,7 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.review_state import session_label
 from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
+from leaguebot.results.services.submission.results_record import points_word
 
 __all__ = ["decisions", "sanction_lines", "sanctioned", "sanctioned_lines"]
 
@@ -71,13 +72,9 @@ def sanction_lines(
     return lines
 
 
-def _points(count: int) -> str:
-    return "point" if count == 1 else "points"
-
-
 def _standing(session: Mapping[str, Any]) -> str:
     scored = session["session_points"]
-    return f"P{session['finishing_position']}, {scored} {_points(scored)}"
+    return f"P{session['finishing_position']}, {scored} {points_word(scored)}"
 
 
 def sanctioned_lines(
@@ -97,7 +94,7 @@ def sanctioned_lines(
         total = driver["total_points"]
         lines.append(
             f"    {named[driver['driver_user_id']]}: {old['total_points']} → {total} "
-            f"{_points(total)} in the championship"
+            f"{points_word(total)} in the championship"
         )
         earlier = {session["session_type"]: session for session in old["sessions"]}
         lines += [

@@ -104,6 +104,8 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
     with_image_notices,
 )
+from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
+from leaguebot.core.services.drivers.team_service import team_names_for_instances_on
 from leaguebot.core.services.seasons.season_service import round_facts_on, rounds_from_on
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.results.models.points_config import SessionType
@@ -136,7 +138,7 @@ from leaguebot.results.services.round_amendment.amendment_writes import (
     _remember_superseded_announcements_on,
     snapshot_record,
 )
-from leaguebot.results.services.submission.results_record import round_record_on
+from leaguebot.results.services.submission.results_record import changed_lines, round_record_on
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
 from leaguebot.results.services.publishing.results_post_service import _delete_posting, _parse_ids
 from leaguebot.results.services.review.review_posting import (
@@ -318,6 +320,22 @@ async def _applied_lines(
     its drivers named as *db* holds them."""
     named = await _named_drivers_on(db, division_id, [sp.driver_user_id for sp in staged])
     return sanction_lines(staged, named, noun=noun, is_sprint=is_sprint)
+
+
+async def _changed_results(
+    db: aiosqlite.Connection, division_id: int, before: list[dict[str, Any]],
+    after: list[dict[str, Any]], *, is_sprint: bool,
+) -> list[str]:
+    """The closing log line's account of the results an amendment changed
+    (`results_record.changed_lines`), the drivers and teams named as *db* holds them."""
+    rows = [row for session in (*before, *after) for row in session["drivers"]]
+    current_of = await current_account_map_for_division(db, division_id)
+    named = await _named_drivers_on(
+        db, division_id,
+        [current_of.get(row["driver_user_id"], row["driver_user_id"]) for row in rows],
+    )
+    team_names = await team_names_for_instances_on(db, [row["team_instance_id"] for row in rows])
+    return changed_lines(before, after, current_of, named, team_names, is_sprint=is_sprint)
 
 
 def _session_names(values: list[str], *, is_sprint: bool) -> list[str]:
@@ -551,15 +569,19 @@ def amendment_stage_changes(
 
         # The audit's entry, in this save [RES-LOG-012, RES-LOG-014]: each amended session whole,
         # with the penalties and corrections it carries, and the round's pardons.
+        sessions_after = await round_record_on(
+            db, round_id, [SessionType(value) for value in payload["session_types"]]
+        )
+        changed = await _changed_results(
+            db, division_id, sessions_before, sessions_after, is_sprint=is_sprint
+        )
         round_of = {"round_id": round_id, "round_number": round_number}
         audit = AuditRecord(
             "ROUND_AMENDED",
             {**round_of, "sessions": sessions_before, "pardons": pardons_before},
             {
                 **round_of,
-                "sessions": await round_record_on(
-                    db, round_id, [SessionType(value) for value in payload["session_types"]]
-                ),
+                "sessions": sessions_after,
                 "pardons": await attendance.recorded_pardons_on(db, round_id),
                 "opened_by": amendment["started_by"],
                 "reports_approved_by": amendment["reports_approved_by"],
@@ -573,7 +595,7 @@ def amendment_stage_changes(
         return StepResult(
             result={
                 "round_number": round_number, "division_name": division_name,
-                "season_number": season_number, "applied": applied,
+                "season_number": season_number, "applied": applied, "changed": changed,
                 "sessions": _session_names(payload["session_types"], is_sprint=is_sprint),
                 "corrections": len(staged),
             },
@@ -594,6 +616,7 @@ def amendment_stage_changes(
             f"  season: {result.get('season_number')}, division: {result['division_name']}",
             f"  round: {result['round_number']}, sessions: {_sessions_text(result['sessions'])}",
             *result["applied"],
+            *result["changed"],
         ])
         if left:
             summary += "".join(f"\n  {line}" for line in left if line not in hint)

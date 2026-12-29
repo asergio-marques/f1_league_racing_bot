@@ -118,10 +118,6 @@ from tests.support.review_league import (
 #: Only the half-hour lapse's log line says this: the amendment's stages were not approved in time.
 LAPSED = "were not approved in time"
 
-_NAMES_NO_RESULT = pytest.mark.xfail(
-    strict=True, reason="#1149: an amendment's last log line does not name the results it changed",
-)
-
 REPORTS = "results.amendment.reports.approve"
 APPEALS = "results.amendment.appeals.approve"
 
@@ -2096,7 +2092,6 @@ async def _amended_line(league: ReviewLeague) -> str:
     return as_read(line)
 
 
-@_NAMES_NO_RESULT
 @pytest.mark.parametrize("classification, changed", [
     pytest.param(
         ((MARCO, "1:00:01.000"), (LIAM, "+1.000")),
@@ -2154,7 +2149,6 @@ async def test_the_round_amended_line_names_each_driver_whose_result_changed(
     )
 
 
-@_NAMES_NO_RESULT
 async def test_a_driver_who_changed_account_is_no_change(tmp_path):
     """Liam won round 3's race and has changed his Discord account since. An amendment enters the
     same race again, Liam under the account he uses now, and is approved: the log line says that no

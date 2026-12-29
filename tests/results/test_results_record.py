@@ -12,16 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 LIAM, MARCO, NOAH = 101, 102, 103
 ECHO, DELTA = 3001, 3002
 NAMED = {LIAM: "<@101> (Liam Lavoie)", MARCO: "<@102>", NOAH: "<@103>"}
 TEAMS = {ECHO: "Echo Racing", DELTA: "Delta Dynamics"}
-
-_NOT_BUILT = pytest.mark.xfail(
-    strict=True, reason="#1149: the results an amendment changed are not worked out",
-)
 
 
 def _raced(driver: int, position: int, points: int, **row: Any) -> dict[str, Any]:
@@ -58,7 +52,6 @@ def _changed(session_type: str, before: list[dict[str, Any]],
     return [line.strip() for line in lines if line.strip().startswith("<@")]
 
 
-@_NOT_BUILT
 def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed():
     """Liam won in an hour for Echo Racing, on 25 points and 1 more for the race's fastest lap, of
     1:20.000, and nothing carried; the amended race puts him second for Delta Dynamics, on 18
@@ -94,7 +87,6 @@ def test_a_race_s_changed_results_give_the_other_fields_only_where_they_changed(
     ]
 
 
-@_NOT_BUILT
 def test_a_qualifying_s_changed_results_give_the_tyre_only_where_it_changed():
     """Liam took pole in 1:19.000 on the soft tyre and Marco was second in 1:19.500. The amended
     qualifying puts Marco first in 1:18.900 on the same tyre and Liam second in 1:19.000 on the
