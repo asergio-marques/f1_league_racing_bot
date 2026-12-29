@@ -1139,15 +1139,15 @@ yet holds the role to clear.
 **A member's roles, moved after their driver's, their team's or their division's change**
 [ARC-CHG-026]. A `/driver`, `/team` or `/division amend` change saves the driver's, the team's or the
 division's rows and their audit record in one step, and the role changes Discord makes after it are
-work that save does not need and nothing later on the lane waits on. Each such step carries `Step.on_fault`, so a role Discord refuses is reported and the
-queue goes on; what the member and the log channel are told is the core specification's. The move of
-a held signup channel's permissions after a driver's account changes is likewise work the save does
-not need and nothing later on the lane waits on, but its step carries no `Step.on_fault`: it catches
-Discord's refusal of the permissions itself and ends with the problem in its result, so the queue
-goes on, and any other fault in it stops the lane as any job's does; what the member and the log
-channel are told is the core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a
-refused role, as other jobs do, which would hold every change behind one lost permission until Retry
-or Discard was pressed.
+work that save does not need and nothing later on the lane waits on. Each such step carries
+`Step.on_fault`, so a role Discord refuses is reported and the queue goes on; what the member and
+the log channel are told is the core specification's. The move of a held signup channel's
+permissions after a driver's account changes is likewise work the save does not need and nothing
+later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal of
+the permissions itself and ends with the problem in its result, so the queue goes on, and any other
+fault in it stops the lane as any job's does; what the member and the log channel are told is the
+core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a refused role, as other jobs
+do, which would hold every change behind one lost permission until Retry or Discard was pressed.
 
 Taking a driver's signup buttons down is the same kind of work: the signup is saved before it, and
 nothing later on the lane waits on it. Its step catches `discord.HTTPException` by name, as the

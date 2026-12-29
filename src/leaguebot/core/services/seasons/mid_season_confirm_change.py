@@ -14,10 +14,11 @@ season done, there being nothing left to place drivers into (the wind-down that 
 on discards the placements not yet committed, so confirming them would be undone); the season
 changed since the review (the review's own fingerprint); then the faults the review withholds its
 button on: an unsettled signup, a division's role the bot cannot give its drivers, a channel a
-division posts to that is gone, and the host's drawing program missing where images is on. The press keeps the same refusals in its own words and order,
-so a refusal there answers the member at once; the check is what stands between a season changed
-while the confirmation waited on the queue and its commitment. It imports no module and no cog, and
-reaches a service only through what the builder hands it; `ctx.bot` is used for Discord alone.
+division posts to that is gone, and the host's drawing program missing where images is on. The press
+keeps the same refusals in its own words and order, so a refusal there answers the member at once;
+the check is what stands between a season changed while the confirmation waited on the queue and its
+commitment. It imports no module and no cog, and reaches a service only through what the builder
+hands it; `ctx.bot` is used for Discord alone.
 
 **The placements and the season's return to Ongoing are one job** (`apply`) [ARC-CHG-008]: saved
 together or not at all, reading nothing but the connection it is handed, so a fault leaves the

@@ -12,13 +12,13 @@ first that fails being the refusal: another approval of the season in hand, queu
 stopped, **naming no job** and asking no backup question (`approval_in_hand`); the season no longer
 in Placements; the season changed since the review (the review's own fingerprint, which covers
 everything the press's gates read of the season); a date gone by (the clock); a division's role the
-bot cannot give its drivers, or a channel no longer on the server (Discord); the first refusal any module gives the approval, as the press asks it
-(`confirmation_refused`, handed the server); the rasteriser gone from the host, where images is
-on. The press keeps every gate in its own words and order, so a refusal there answers the member
-at once; the check is what stands between a season changed while the approval waited on the queue
-and its commitment. It imports nothing from a module and no cog, and reaches a module's service
-only through what the builder hands it (`season_approval_change`'s parameters); `ctx.bot` is used
-for Discord alone, the league's server.
+bot cannot give its drivers, or a channel no longer on the server (Discord); the first refusal any
+module gives the approval, as the press asks it (`confirmation_refused`, handed the server); the
+rasteriser gone from the host, where images is on. The press keeps every gate in its own words and
+order, so a refusal there answers the member at once; the check is what stands between a season
+changed while the approval waited on the queue and its commitment. It imports nothing from a module
+and no cog, and reaches a module's service only through what the builder hands it
+(`season_approval_change`'s parameters); `ctx.bot` is used for Discord alone, the league's server.
 
 **Everything the approval writes is one job** (`apply`) [ARC-CHG-008]: every round's sessions, the
 points snapshot, the commitment of the placements and the move to Ongoing are one save, reading

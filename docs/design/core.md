@@ -682,9 +682,8 @@ recur:
 - **A save that judges again.** A change whose state may move between its check and its save judges
   again on the save's connection; a refusal found there writes nothing and ends the change rather
   than stopping the lane (`core.round_amend`, `core.driver_reassign`, `season.round.amend`,
-  `core.division_add`, `core.division_duplicate`, `core.division_amend`). An
-  approval or a mid-season confirmation retried after a fault plans its judgement again before it
-  saves.
+  `core.division_add`, `core.division_duplicate`, `core.division_amend`). An approval or a
+  mid-season confirmation retried after a fault plans its judgement again before it saves.
 - **An amendment is judged by core and by each module, as it will be saved.**
   `judged_with_the_modules` derives the changes through `as_saved` once, and the save derives them
   again, so every module's part and the write see the same changes: a round made a mystery round
