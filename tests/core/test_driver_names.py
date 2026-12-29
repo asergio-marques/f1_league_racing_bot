@@ -1,6 +1,7 @@
 """Whom core's one reader of a driver's name asks Discord for, and that it names everybody.
 
-Every picture, and every ordering by name, reads its names through `read_driver_names`.
+The results, standings, attendance and verdict posts read their names through `read_driver_names`; the
+lineup picture finds its members itself.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ LIAM, KEVIN, GONE = 4001, 4002, 4003
 
 async def test_only_a_member_out_of_the_cache_is_fetched_and_every_driver_is_named(tmp_path):
     """Liam Lavoie (4001) is in the bot's cache of the server's members; Kevin Keller (4002) is on
-    the server but not in the cache, as one who has not spoken since the bot started; driver 4003
+    the server but not in the cache, as before the bot has loaded the member list; driver 4003
     has left, and the league recorded no name for them. Liam and Kevin are each named as they are
     on the server [IMG-SHW-005], and 4003 by their Discord ID [IMG-SHW-010], since a name left out
     would fail the picture that looks it up. Discord is asked for Kevin and 4003 alone: asking for
