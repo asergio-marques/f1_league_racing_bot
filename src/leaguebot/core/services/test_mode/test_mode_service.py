@@ -279,6 +279,10 @@ async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
     rsvp`), each refused while test mode is off, and any driver autocomplete among them offering
     none, so turning it on again finds the drivers usable as before (pinned by
     `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`).
+    The member `/driver reject`, `unassign`, `release` and `sack` take a typed mention in
+    `account`, which could name a kept fake driver: they refuse one by a check of their own
+    (`driver_reference.real_driver_named`, pinned by
+    `test_a_command_that_settles_a_driver_refuses_what_names_none`).
     The forecasts posted under test mode are not flushed here: that is a job of its own, before the
     save at a season's end and after it at the toggle, and the saved backup's deletion one after
     it. A server not in test mode is left as it is.

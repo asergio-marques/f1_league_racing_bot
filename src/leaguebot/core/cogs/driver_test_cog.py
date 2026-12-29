@@ -6,7 +6,9 @@ member one (`driver_cog`): the same commands at the same tiers, each driver fiel
 taking a mention, with the server's drivers offered by name as it is typed. The text is
 resolved to a driver through any account they have held (`driver_reference`), and what the command
 then does is `driver_commands`', as for the member group, so a fake driver is acted on as a real
-one is. `/driver assign-bulk` takes a mention a line in its pasted list, as the member group does,
+one is. Since any account's mention can be typed here, no command of this group takes the member
+group's `account`; a real driver who has left the server is refused, or said to have left, by the
+change itself, and a fake driver never is. `/driver assign-bulk` takes a mention a line in its pasted list, as the member group does,
 and finds each through `resolve_driver`.
 
 **Which group the server shows is the swap's** (`test_mode/driver_commands.py`): the member group is
