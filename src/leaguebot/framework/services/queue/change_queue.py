@@ -270,7 +270,7 @@ from leaguebot.framework.utils.log_lines import (
     went_through_line,
 )
 from leaguebot.framework.utils.member_names import interaction_member, member_named
-from leaguebot.utils.messages import chunk_message
+from leaguebot.utils.messages import chunk_message, fits_one_chunk
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -3157,7 +3157,12 @@ class ChangeQueue:
         """Add the note a follow-on has for the reply of the change that asked for it
         (`ChangeType.tell_origin`), while that reply can still be updated. A reply not yet
         updated carries the note when it is. A note that cannot be worded is logged and left: the
-        queue's own telling of a change's outcome never fails the change."""
+        queue's own telling of a change's outcome never fails the change.
+
+        **A note the reply has no room for is sent on its own**, to the same member alone, and the
+        reply left as it stands: an update sends every part after the first as a new message, so
+        a long reply rewritten for a second note would repeat its tail. A send Discord refuses is
+        logged and left. Pinned by `test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`."""
         lent = self._held.get(change["id"])
         if lent is None or lent.borrowed is None or lent.acknowledged is None:
             return
@@ -3175,8 +3180,22 @@ class ChangeQueue:
         if reply.told is None:
             reply.notes.append(note)
             return
-        reply.told = "\n".join([reply.told, note])
-        await self._update_reply(change, reply.told, onto=reply)
+        together = "\n".join([reply.told, note])
+        if fits_one_chunk(together):
+            reply.told = together
+            await self._update_reply(change, together, onto=reply)
+            return
+        taken_down = await self._taken_down_now(change)
+        if taken_down is not None and reply.interaction.channel_id == taken_down.channel_id:
+            return
+        try:
+            for part in chunk_message(note.strip("\n")):
+                await reply.interaction.followup.send(part, ephemeral=True)
+        except Exception:  # noqa: BLE001 — the change is done whatever the note's fate
+            log.error(
+                "could not send the note on %s to the member (change %s)",
+                change["what"], change["id"], exc_info=True,
+            )
 
     async def _update_reply(
         self, change: aiosqlite.Row, text: str, *, onto: _Held | None = None

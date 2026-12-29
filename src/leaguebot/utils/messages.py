@@ -59,7 +59,14 @@ def messages_of(text: str | Sequence[str]) -> list[str]:
     return [part.strip("\n") for part in parts if part.strip()]
 
 
-def chunk_message(content: str, limit: int = 1990, *, records: bool = False) -> list[str]:
+def fits_one_chunk(content: str) -> bool:
+    """Whether `chunk_message` gives *content* back as one message."""
+    return len(content) <= _DIVIDED_LIMIT
+
+
+def chunk_message(
+    content: str, limit: int = _DIVIDED_LIMIT, *, records: bool = False
+) -> list[str]:
     """Split *content* into chunks that fit within Discord's message limit.
 
     By default a chunk ends at a line break. With *records* the content is blocks joined by

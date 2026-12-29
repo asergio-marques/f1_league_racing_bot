@@ -1290,7 +1290,6 @@ def _sent_apart(interaction: Any) -> list[str]:
     pytest.param("✅ " + "a" * 1900 + "\n" + "b" * 1900, 200, id="a reply of two messages"),
     pytest.param("✅ " + "a" * 1900, 3000, id="a note longer than a message"),
 ])
-@pytest.mark.xfail(strict=True, reason="#572: a note that does not fit rewrites the whole reply")
 async def test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own(env, reply, note_length):
     """A member's change is done and its reply is long; it asked for two more changes, and each
     has a note for that reply (`ChangeType.tell_origin`) that does not fit the message with it.
