@@ -698,16 +698,20 @@ async def test_a_sheet_s_render_notices_reach_the_log_once_naming_the_round(tmp_
     assert "Season 3 Pro — attendance after round 1" in block.splitlines()[0], block
 
 
-@pytest.mark.parametrize(("stopped", "failed"), [
-    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
-                 "the text instead)", id="refused by Discord"),
-    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
-                 "the text instead)", id="connection dropped"),
-    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
-])
-@pytest.mark.xfail(
+_UNKEPT = pytest.mark.xfail(
     strict=True,
     reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
+
+
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
+                 "the text instead)", marks=_UNKEPT,
+                 id="refused by Discord"),
+    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
+                 "the text instead)", marks=_UNKEPT,
+                 id="connection dropped"),
+    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
+])
 async def test_a_stopped_sheet_s_render_notices_reach_the_log_once_when_it_is_retried(
     tmp_path, stopped, failed,
 ):

@@ -723,12 +723,17 @@ async def test_a_stopped_redraw_is_drawn_again_by_a_retry_which_tells_the_new_pi
     assert "check-in call of round 3 in Season 3 **Pro**" in told, told
 
 
+_LOST = pytest.mark.xfail(
+    strict=True, reason="#1178: a redrawn picture's notices are lost with its refused edit")
+
+
 @pytest.mark.parametrize("then", [
-    "discarded", "its call is gone", "its call goes as it is edited", "its season is over",
+    pytest.param("discarded", marks=_LOST),
+    pytest.param("its call is gone", marks=_LOST),
+    pytest.param("its call goes as it is edited", marks=_LOST),
+    "its season is over",
     "its picture is gone",
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a redrawn picture's notices are lost with its refused edit")
 async def test_a_discarded_restyled_call_s_notices_are_told(tmp_path, monkeypatch, then):
     """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
     run. The picture is drawn again with one notice, and Discord refuses the edit: the queue stops
