@@ -672,8 +672,7 @@ appeals approval, a round ended as not held, and, through `division_rounds_chang
 cancelled or renumbered. The opening judges the wait again in its save, since an amendment queued
 ahead of it may have put an unfinished round before it. Because status does not tell a waiting
 round apart, results refuses its amendment through `amendment_judged`, and no new lineup is taken
-once every session is in. *Rejected:* a status of its own, which every rule reading a round's
-status would have to learn. *Rejected:* keeping the ids of the rounds the message names, since a
+once every session is in. *Rejected:* keeping the ids of the rounds the message names, since a
 renumbering changes the message without changing them.
 
 ### A submission channel deleted by hand
