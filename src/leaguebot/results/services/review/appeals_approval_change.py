@@ -16,11 +16,11 @@ of jobs the queue saves and resumes:
    this round on, the round made final with its former drivers marked, the division's status
    refreshed, the round's submission row closed with the amendment record's `closed_at`, and the
    audit's entry [RES-LOG-012]. The round is final and its row closed in the same save as the
-   corrections, so a stop after it leaves no review to restore. Where the division is now done it asks for the season's wind-down
-   as a change of its own, and it asks what the division's waiting rounds are now owed
-   (`review_wait.wait_follow_ons_on`): the next one's review opens after this approval's posts.
-   A failure rolls the lot back: nothing is changed and the review is still open. It plans every
-   job after it.
+   corrections, so a stop after it leaves no review to restore. Where the division is now done it
+   asks for the season's wind-down as a change of its own, and it asks what the division's waiting
+   rounds are now owed (`review_wait.wait_follow_ons_on`): the next one's review opens after this
+   approval's posts. A failure rolls the lot back: nothing is changed and the review is still open.
+   It plans every job after it.
 3. **`post_batch_notice`**, the posting jobs under "Final Results" for this round and the standings
    of every later round, and **`delete_batch_notice`** (`review_posting`).
 4. **The verdicts** (`review_verdicts`): the heading, then one `announce_verdict` for each

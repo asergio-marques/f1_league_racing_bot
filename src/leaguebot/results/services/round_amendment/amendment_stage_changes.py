@@ -9,17 +9,17 @@ failure. They are now changes of their own, which the queue saves and resumes:
 - **`results.amendment.reports.approve`**: `apply`, one save (the superseded announcements noted,
   the amended sessions' verdict records cleared and the approved reports written back with the
   points recalculated, `round_amend_channels.reports_approved_at` set while the amendment is still
-  unclaimed, the deadline kept) and `close`, writing `Amendment's reports approved | Recorded` and asking the
-  amendment's lane for **`results.amend.prompt`**, which takes the stage's prompt and approval
-  message down and posts the amendment's appeals prompt in the amend channel (C44c): a prompt
-  Discord refuses stops that lane alone. Nothing is published: an amendment abandoned part-way has
-  nothing on Discord to take back.
+  unclaimed, the deadline kept) and `close`, writing `Amendment's reports approved | Recorded` and
+  asking the amendment's lane for **`results.amend.prompt`**, which takes the stage's prompt and
+  approval message down and posts the amendment's appeals prompt in the amend channel (C44c): a
+  prompt Discord refuses stops that lane alone. Nothing is published: an amendment abandoned
+  part-way has nothing on Discord to take back.
 - **`results.amendment.appeals.approve`**: `names`, then `apply`, one save (the upheld appeals and
   the points, the round's pardons, the former drivers, the cascade of standings snapshots, the
   attendance recalculation, the release of the snapshot and the deadline, the amend row's
-  `closed_at`, and the audit's entry [RES-LOG-014]), then the division's rebuild between the batch notices, the superseded
-  announcements and banners taken down, the amendment channel deleted, and `close`, writing
-  `Round amended`.
+  `closed_at`, and the audit's entry [RES-LOG-014]), then the division's rebuild between the batch
+  notices, the superseded announcements and banners taken down, the amendment channel deleted, and
+  `close`, writing `Round amended`.
 
 **Nothing is undone because a stage's job failed.** A job that fails stops the queue and is
 retried ("Retry like any job"). While a stage's job is in hand, stopped included, the amendment

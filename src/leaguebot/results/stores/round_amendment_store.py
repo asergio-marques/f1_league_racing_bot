@@ -128,8 +128,8 @@ async def keep_superseded_announcements(
 async def approve_reports(
     db: aiosqlite.Connection, round_id: int, approved_at: datetime, approved_by: int | None
 ) -> bool:
-    """Record that an amendment's report stage is approved, and who approved it; False where it was already, or where
-    the amendment is no longer open. The deadline is kept, never extended."""
+    """Record that an amendment's report stage is approved, and who approved it; False where it was
+    already, or where the amendment is no longer open. The deadline is kept, never extended."""
     cursor = await db.execute(
         "UPDATE round_amend_channels SET reports_approved_at = ?, reports_approved_by = ? "
         "WHERE round_id = ? AND expires_at IS NOT NULL AND reports_approved_at IS NULL",
