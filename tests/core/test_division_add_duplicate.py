@@ -748,8 +748,6 @@ def test_division_add_describes_itself_by_the_season():
 # the ask, again as the change starts, and in its save. These run on `_duplicate_league`'s season,
 # in Placements, holding Pro (tier 1, role 10), the division asked for being Am at tier 2.
 
-_ROLE_NOT_JUDGED = "#1111: a new division's role is not judged"
-
 
 async def _ask_am(league, command: str):
     """`/division add` of Am at tier 2, or `/division duplicate` of Pro as it, as *command* says,
@@ -768,7 +766,6 @@ def _refused(command: str, reply: str) -> str:
 @pytest.mark.parametrize("command", ["add", "duplicate"])
 @pytest.mark.parametrize("when", ["ask", "start"])
 @pytest.mark.parametrize("holds, reply", HELD)
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_new_division_is_refused_a_role_something_else_has(
     tmp_path, command, when, holds, reply
 ):
@@ -823,7 +820,6 @@ async def test_a_new_division_may_have_the_role_a_division_of_an_ended_season_ha
 
 @pytest.mark.parametrize("command", ["add", "duplicate"])
 @pytest.mark.parametrize("server, reply", UNGRANTABLE)
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_new_division_is_refused_a_role_the_bot_cannot_grant(
     tmp_path, command, server, reply
 ):
@@ -871,7 +867,6 @@ async def test_a_new_division_s_role_is_not_judged_grantable_again_as_it_starts(
 
 
 @pytest.mark.parametrize("command", ["add", "duplicate"])
-@pytest.mark.xfail(strict=True, reason=_ROLE_NOT_JUDGED)
 async def test_a_new_division_s_save_refuses_a_role_made_the_league_admin_role_since_its_check(
     tmp_path, command
 ):
