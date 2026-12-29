@@ -193,9 +193,12 @@ DRAWN_LINKED = "drawn_linked"
 DRAWN_PICTURES = "drawn_pictures"
 #: The pictures a job never posted (`PictureMissed`), one entry apiece.
 DRAWN_MISSED = "drawn_missed"
+#: The reasons the log channel has been told for a picture never drawn, one [label, why] apiece,
+#: which the queue keeps beside the rest, so that a Discard says only what nothing has told.
+DRAWN_TOLD = "drawn_told"
 #: Every key a post job's stop keeps what its pictures said under, which a job reading its kept
 #: result for what else was left (a table posted in part) must not take for that.
-DRAWN_KEYS = (DRAWN_LINES, DRAWN_LINKED, DRAWN_PICTURES, DRAWN_MISSED)
+DRAWN_KEYS = (DRAWN_LINES, DRAWN_LINKED, DRAWN_PICTURES, DRAWN_MISSED, DRAWN_TOLD)
 
 
 class TextOutcome(str, Enum):
@@ -222,8 +225,9 @@ class PictureMissed:
     *label* is what the picture's log line calls it. *why* is why it could not be drawn, in
     finished words, or None where it was drawn and Discord did not take it: the framework may not
     import core, so the job words it. *text* is what became of the text standing in for it.
-    *line* is the index, among the lines kept with it (`DrawnKept.lines`), of the one saying it
-    was posted as text, None where there is none.
+    *line* is the index, among the lines kept with it (`DrawnKept.lines`), of the one giving the
+    reason or saying it was posted as text, which is not written where nothing is to be posted;
+    None where there is none.
     """
 
     label: str
@@ -305,6 +309,28 @@ def drawn_kept(kept: dict[str, Any] | None) -> DrawnKept:
             for each in found.get(DRAWN_MISSED) or ()
         ),
     )
+
+
+def reasons_of(kept: dict[str, Any] | None) -> tuple[tuple[str, str], ...]:
+    """Each picture a job's *kept* result holds as never drawn, as (label, why)."""
+    return tuple(
+        (each.label, each.why) for each in drawn_kept(kept).missed if each.why is not None
+    )
+
+
+def reasons_told(kept: dict[str, Any] | None) -> tuple[tuple[str, str], ...]:
+    """The reasons of `reasons_of` that a job's *kept* result marks as told (`DRAWN_TOLD`)."""
+    return tuple(
+        (str(label), str(why)) for label, why in (kept or {}).get(DRAWN_TOLD) or ()
+    )
+
+
+def with_reasons_told(
+    kept: dict[str, Any], reasons: Sequence[tuple[str, str]]
+) -> dict[str, Any]:
+    """*kept* with *reasons* marked as told, beside those it marks already."""
+    told = dict.fromkeys([*reasons_told(kept), *reasons])
+    return {**kept, DRAWN_TOLD: [list(each) for each in told]} if told else kept
 
 
 def drawn_lines_kept(kept: dict[str, Any] | None) -> tuple[str, ...]:

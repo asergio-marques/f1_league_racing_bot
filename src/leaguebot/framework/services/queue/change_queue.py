@@ -118,6 +118,15 @@ ran, sits on its first job, so its Discard is refused where that job cannot be d
 results submission opening, a restart's clearing, a signup's review panel), and drops the whole
 change where only a later job cannot.
 
+**What a job's pictures said is kept with its stop, and told once** (`StepResult.drawn`,
+`StepFailedOnDiscord.carrying`). The stop notice and a failed Retry's line say why a picture was
+not posted, and each reason they give is marked on the job (`DRAWN_TOLD`), in the save that keeps
+where the notice landed and in that of the Retry's line, so that a reason that first arose on a try
+which wrote nothing is still owed. A Discard writes in its own save every kept line nothing has
+told (`log_lines.unposted_picture_lines`), and the job's result keeps the pictures for the reply.
+Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try`
+(`tests/framework/test_change_queue_drawn.py`).
+
 **The stop notice is one log-channel message** carrying the stop line and the buttons. It is
 posted by the router's `post_notice`, after the stop's save and never on the log-line retry queue
 (that would send it again without its buttons), and posted again by the queue, at start-up and on
@@ -201,6 +210,9 @@ from leaguebot.framework.models.change import (
     ChangeState,
     DRAWN_KEYS,
     PictureMissed,
+    reasons_of,
+    reasons_told,
+    with_reasons_told,
     FollowOn,
     LEAGUE_LANE,
     PlannedStep,
@@ -249,6 +261,7 @@ from leaguebot.framework.utils.log_lines import (
     retry_failed_line,
     stop_fault,
     stop_line,
+    unposted_picture_lines,
     went_through_line,
 )
 from leaguebot.framework.utils.member_names import interaction_member, member_named
@@ -435,9 +448,10 @@ class ChangeQueue:
         # landed: the schedule of its re-posting. Lost at a restart, which posts it at once.
         self._notice_tried: dict[int, datetime] = {}
         # A stop notice that has landed in the log channel but whose message could not be saved
-        # on its job, by job id: the channel and the message. Posted again would be a second
-        # notice, so the save is tried again instead. Lost at a restart; see `_post_notice`.
-        self._unsaved_notices: dict[int, tuple[int, int]] = {}
+        # on its job, by job id: the channel, the message and the reasons for undrawn pictures it
+        # gave. Posted again would be a second notice, so the save is tried again instead. Lost at
+        # a restart; see `_post_notice`.
+        self._unsaved_notices: dict[int, tuple[int, int, tuple[tuple[str, str], ...]]] = {}
         # A job a Retry has made due, with who pressed it and when its next try stood before: a
         # Retry that fails writes its own line and leaves the schedule as it was.
         self._retrying: dict[int, tuple[str, str | None]] = {}
@@ -1863,7 +1877,7 @@ class ChangeQueue:
         unsaved = self._unsaved_notices.pop(row["id"], None)
         if row["notice_message_id"] is not None:
             return (row["notice_channel_id"], row["notice_message_id"])
-        return unsaved
+        return None if unsaved is None else unsaved[:2]
 
     async def _strip_notice(self, row: aiosqlite.Row) -> None:
         """Take the buttons off the stop notice of the job *row*, where it has one (`_notice_of`)."""
@@ -2139,14 +2153,19 @@ class ChangeQueue:
         links = await self._router.deliver_queued(
             saved.ids, interaction=await self._answerable_in_place(change)
         )
-        held = self._held.get(change["id"])
-        # A router stood in for by a mock hands back no mapping: no link, and the reply still goes.
-        if held is not None and saved.linked is not None and isinstance(links, dict):
-            link = links.get(saved.linked)
-            if link is not None:
-                held.log_links[row["id"]] = link
+        self._keep_link(change["id"], row["id"], saved.linked, links)
         await self._strip_notice(row)
         return True
+
+    def _keep_link(self, change_id: int, job_id: int, linked: int | None, links: object) -> None:
+        """Keep, against the job *job_id*, the link to the line *linked* that *links*, what the
+        delivery gave, holds, for the change's reply (`_Held.log_links`)."""
+        held = self._held.get(change_id)
+        # A router stood in for by a mock hands back no mapping: no link, and the reply still goes.
+        if held is not None and linked is not None and isinstance(links, dict):
+            link = links.get(linked)
+            if link is not None:
+                held.log_links[job_id] = link
 
     async def _step_failed(
         self,
@@ -2312,7 +2331,8 @@ class ChangeQueue:
             partial = error.result
         # What the job keeps once this try is recorded (`queue_store.record_failed_try`): formed
         # afresh at each try, as each failure overwrites the last [COR-QUE-089].
-        held = partial or (json.loads(row["result"]) if row["result"] else None)
+        before_this = json.loads(row["result"]) if row["result"] else None
+        held = partial or before_this
         kind = self._fault_kind(error, drawn_kept(held).missed)
         named = job if job is not None else what
         line = hour_line(row["id"], named) if not first and next_try is None else None
@@ -2324,6 +2344,14 @@ class ChangeQueue:
             presser, before = retried
             next_try = None if before is None else datetime.fromisoformat(before)
             line = retry_failed_line(presser, row["id"], named, kind, change["lane"])
+        # What has been told stays marked through the try, and a failed Retry's line tells what
+        # this try gave.
+        if held is not None:
+            told = reasons_told(before_this)
+            if retried is not None:
+                told = (*told, *reasons_of(held))
+            if told:
+                partial = with_reasons_told(held, told)
         ids: list[int] = []
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
@@ -2349,7 +2377,7 @@ class ChangeQueue:
         self._retrying.pop(row["id"], None)
         await self._router.deliver_queued(ids, interaction=await self._answerable_in_place(change))
         if first:
-            await self._post_notice(change, row["id"], named, kind)
+            await self._post_notice(change, row["id"], named, kind, reasons_of(held))
             await self._update_reply(
                 change,
                 f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
@@ -2361,10 +2389,12 @@ class ChangeQueue:
     # ------------------------------------------------------------------
 
     async def _post_notice(
-        self, change: aiosqlite.Row, job_id: int, job: str, fault: str
+        self, change: aiosqlite.Row, job_id: int, job: str, fault: str,
+        reasons: tuple[tuple[str, str], ...] = (),
     ) -> None:
         """Post the stop notice of the job *job_id*, named *job* and failing with *fault*, to the
-        log channel with its Retry and Discard buttons, and keep where it landed on the job.
+        log channel with its Retry and Discard buttons, and keep where it landed on the job, with
+        the *reasons* for undrawn pictures that *fault* gives, marked as told.
 
         Never raises: where the post fails the stop stands (the router has told the member), the
         attempt is noted and `_post_missing_notices` tries again on its schedule. A notice that
@@ -2391,7 +2421,7 @@ class ChangeQueue:
                 )
                 if message is None:
                     return
-                landed = (message.channel.id, message.id)
+                landed = (message.channel.id, message.id, reasons)
                 self._unsaved_notices[job_id] = landed
             await self._keep_notice(job_id, *landed)
             self._unsaved_notices.pop(job_id, None)
@@ -2413,13 +2443,26 @@ class ChangeQueue:
         step = None if row is None else change_type.steps.get(row["name"])
         return None if step is None else step.discard_warning
 
-    async def _keep_notice(self, job_id: int, channel_id: int, message_id: int) -> None:
-        """Save where the stop notice of the job *job_id* landed, on the job. Raises where the save
-        fails: the caller, `_post_notice`, answers for it."""
+    async def _keep_notice(
+        self, job_id: int, channel_id: int, message_id: int,
+        reasons: tuple[tuple[str, str], ...],
+    ) -> None:
+        """Save where the stop notice of the job *job_id* landed, on the job, and mark the
+        *reasons* for undrawn pictures it gave as told. Raises where the save fails: the caller,
+        `_post_notice`, answers for it."""
         async with self._writing, get_connection(self._db_path) as db:
             await queue_store.record_stop_notice(
                 db, job_id, channel_id=channel_id, message_id=message_id
             )
+            if reasons:
+                cursor = await db.execute(
+                    "SELECT result FROM queued_change_steps WHERE id = ?", (job_id,)
+                )
+                row = await cursor.fetchone()
+                if row is not None and row["result"]:
+                    await queue_store.record_kept(
+                        db, job_id, with_reasons_told(json.loads(row["result"]), reasons)
+                    )
             await db.commit()
 
     async def _admins_to_notify(self, lane: str) -> int | None:
@@ -2461,7 +2504,10 @@ class ChangeQueue:
             if self._notice_due(job) > self._clock():
                 continue
             name = await self._name_job(change, job, self._step_context(change, steps, job))
-            await self._post_notice(change, job["id"], name, job["last_failure"] or "a fault")
+            kept = json.loads(job["result"]) if job["result"] else None
+            await self._post_notice(
+                change, job["id"], name, job["last_failure"] or "a fault", reasons_of(kept)
+            )
 
     # ------------------------------------------------------------------
     # Retry and Discard
@@ -2642,7 +2688,6 @@ class ChangeQueue:
                 )
                 return
         await self._hold_the_press(interaction)
-        ids: list[int] = []
         async with self._lock(change["lane"]):
             async with self._asking:
                 # Read again under the locks: a try that ended while this press waited for them
@@ -2657,15 +2702,16 @@ class ChangeQueue:
                     now = self._clock()
                     follow_ons = () if started else self._discard_follow_ons(change)
                     saved = await self._save_discard(
-                        interaction, change, job, name, started=started, now=now, ids=ids,
+                        interaction, change, job, name, started=started, now=now,
                         follow_ons=follow_ons,
                     )
-            if found is None or not saved:
+            if found is None or saved is None:
                 await refuse(interaction, gone, what=what)
                 return
             self._retrying.pop(job["id"], None)
             await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
-            await self._router.deliver_queued(ids, interaction=interaction)
+            links = await self._router.deliver_queued(saved.ids, interaction=interaction)
+            self._keep_link(change["id"], job["id"], saved.linked, links)
         await self._strip_notice(job)
         if not started:
             await self._update_reply(
@@ -2756,22 +2802,29 @@ class ChangeQueue:
         *,
         started: bool,
         now: datetime,
-        ids: list[int],
         follow_ons: tuple[FollowOn, ...] = (),
-    ) -> bool:
-        """Save a Discard in one save, with its line (its id added to *ids*), audit record and
-        the *follow_ons* the change type's `on_discarded` asked for.
+    ) -> _Saved | None:
+        """Save a Discard in one save, with its line, what the log is still owed of the job's
+        pictures (`unposted_picture_lines`), its audit record and the *follow_ons* the change
+        type's `on_discarded` asked for.
 
-        Returns False where the save matched no row: the job had cleared since it was found.
+        Returns the lines queued, with the id of the one holding the pictures' notices, or None
+        where the save matched no row: the job had cleared since it was found.
         """
         member = interaction.user
         presser = interaction_member(interaction)
         standing = await self._standing_links(job) if started else ()
+        ids: list[int] = []
+        linked: int | None = None
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute("BEGIN IMMEDIATE")
             try:
                 if started:
                     kept = json.loads(job["result"]) if job["result"] else {}
+                    # A notice that landed and could not be saved has told its reasons too.
+                    unsaved = self._unsaved_notices.get(job["id"])
+                    if unsaved is not None:
+                        kept = with_reasons_told(kept, unsaved[2])
                     discarded = {**kept, "discarded": {"by": presser, "at": now.isoformat()}}
                     dropped = await queue_store.discard_job(db, job["id"], discarded, at=now)
                 else:
@@ -2783,6 +2836,16 @@ class ChangeQueue:
                     )
                     if line_id is not None:
                         ids.append(line_id)
+                    if started:
+                        pictured = unposted_picture_lines(
+                            self._named(change), change["what"], kept
+                        )
+                        for index, line in enumerate(pictured.lines):
+                            line_id = await self._router.queue_log_on(db, line)
+                            if line_id is not None:
+                                ids.append(line_id)
+                                if index == pictured.linked:
+                                    linked = line_id
                     await record_change_on(
                         db,
                         actor_id=member.id,
@@ -2801,7 +2864,7 @@ class ChangeQueue:
             except BaseException:
                 await db.rollback()
                 raise
-        return dropped
+        return _Saved(ids, linked) if dropped else None
 
     async def _save_result(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,

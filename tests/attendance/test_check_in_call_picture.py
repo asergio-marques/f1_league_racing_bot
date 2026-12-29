@@ -725,7 +725,7 @@ _LOST = pytest.mark.xfail(
 
 
 @pytest.mark.parametrize("then", [
-    pytest.param("discarded", marks=_LOST),
+    "discarded",
     pytest.param("its call is gone", marks=_LOST),
     pytest.param("its call goes as it is edited", marks=_LOST),
     "its season is over",

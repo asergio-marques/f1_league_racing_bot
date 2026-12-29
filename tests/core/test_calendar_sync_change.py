@@ -387,8 +387,6 @@ async def test_a_discarded_calendar_sync_says_the_previous_calendar_still_stands
     assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a discarded calendar sync lists no notices in its reply")
 async def test_a_discarded_calendar_sync_lists_its_picture_s_notices(tmp_path, monkeypatch):
     """Images on: Discord refuses Pro's calendar, drawn with one notice (round 12 not fitting), and
     a league admin discards the stopped job. The reply says that the calendar was discarded and

@@ -60,6 +60,8 @@ from leaguebot.framework.models.change import (
     StepFailedOnDiscord,
     TextOutcome,
     drawn_kept,
+    reasons_of,
+    reasons_told,
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
@@ -590,6 +592,29 @@ class PictureLines:
         """*stop*, keeping all of these on the stop it saves, for the try that
         posts to hand back (`StepFailedOnDiscord.carrying`)."""
         return self.drawn().carried_by(stop)
+
+
+def unposted_picture_lines(
+    named: str, what: str, kept: dict[str, Any] | None
+) -> PictureLines:
+    """What the log is still owed of the pictures of a job that will post nothing more, from what
+    it *kept*: each line, but for those on a picture never posted (`PictureMissed.line`), which
+    this says nothing was posted in place of, and why each was not drawn where nothing has told it
+    (`reasons_told`), in a line opened with *named* and *what* as the job's lines are."""
+    earlier = drawn_kept(kept)
+    left_out = {each.line for each in earlier.missed if each.line is not None}
+    linked = earlier.linked
+    if linked is not None:
+        linked -= sum(1 for index in left_out if index < linked)
+    lines = tuple(line for index, line in enumerate(earlier.lines) if index not in left_out)
+    told = reasons_told(kept)
+    untold = tuple(
+        f"The {label} picture could not be drawn ({why})"
+        for label, why in dict.fromkeys(reasons_of(kept)) if (label, why) not in told
+    )
+    return PictureLines(
+        lines + job_notice_lines(named, what, untold), earlier.pictures, linked
+    )
 
 
 def framed_picture_lines(

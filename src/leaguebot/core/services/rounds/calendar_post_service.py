@@ -816,12 +816,13 @@ def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> Cha
     def outcome(ctx: OutcomeContext) -> str:
         name = ctx.payload["division_name"]
         posted = view(ctx, POST_CALENDAR)
+        section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
         if discarded(posted):
-            return (
+            told = (
                 f"⛔ The calendar for **{name}** was not posted: a league admin discarded it. "
                 f"The previous calendar still stands; run `/division calendar-sync` again."
             )
-        section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
+            return f"{told}\n\n{section}" if section else told
         rejected = rejection(ctx)
         if rejected is not None:
             # A refused render can still have noted things, which are in the log all the same.

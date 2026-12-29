@@ -1451,7 +1451,6 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
 
 
 @pytest.mark.parametrize("stopped", ["refused", "not recorded"])
-@pytest.mark.xfail(strict=True, reason="#1178: a discarded picture's notices are never told")
 async def test_a_discarded_review_picture_s_notices_are_told(posting, stopped):
     """Alex's review draws Pro's calendar with one notice, round 12 not fitting. Channel 700
     refuses it and then its text, and the queue stops; or the picture is posted and cannot be

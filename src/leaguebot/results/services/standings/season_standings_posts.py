@@ -67,7 +67,11 @@ from leaguebot.core.services.seasons.season_service import (
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 from leaguebot.results.stores.results_post_store import STANDINGS_ID_COLUMNS
 
 if TYPE_CHECKING:
@@ -171,21 +175,6 @@ def text_outcomes(error: BaseException) -> dict[str, TextOutcome]:
             break
         outcomes[championship] = TextOutcome.SENT
     return outcomes
-
-
-def kept_without_missed(kept: dict[str, Any] | None) -> PictureLines:
-    """What an earlier try's pictures said (*kept*), for a try that ends with nothing to post, but
-    for the lines on pictures never posted: this try posts nothing in their place, and the stop
-    has said why they were missing."""
-    earlier = drawn_kept(kept)
-    left_out = {each.line for each in earlier.missed if each.line is not None}
-    linked = earlier.linked
-    if linked is not None:
-        linked -= sum(1 for index in left_out if index < linked)
-    return PictureLines(
-        tuple(line for index, line in enumerate(earlier.lines) if index not in left_out),
-        earlier.pictures, linked,
-    )
 
 
 def _refused_picture_line(
@@ -745,9 +734,9 @@ def _posted_pictures(
 ) -> PictureLines:
     """What a job that has posted the *subject*'s *tables* hands back of its pictures: the lines
     an earlier try kept, the drawing's, and one for each picture that went out as text. With no
-    table put up, only what was kept (`kept_without_missed`)."""
+    table put up, only what was kept (`unposted_picture_lines`)."""
     if not tables:
-        return kept_without_missed(ctx.kept)
+        return unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
     new = _with_host_remedy(
         (line for table in tables for line in table.lines), subject=subject,
         season_cancelled=season_cancelled,

@@ -60,6 +60,7 @@ from leaguebot.framework.models.change import (
     FollowOn,
     LEAGUE_LANE,
     PlannedStep,
+    DRAWN_PICTURES,
     RESULT_DRAWN,
     RESULT_NOTICES,
     RESULT_PICTURES,
@@ -107,15 +108,17 @@ def _drawn_by(step: StepView, name: str) -> tuple[DrawnNotices, ...]:
     """The pictures *step* drew with notices, as its result names them: the one picture of a job
     (`RESULT_NOTICES`, `RESULT_DRAWN`, labelled *name* where none is given) and then each of the
     several of another (`RESULT_PICTURES`), every one carrying the job's `log_link`. A job
-    discarded, or a picture that came back with no notice, has none."""
+    discarded, or dropped with what its stop kept, lists what was kept (`DRAWN_PICTURES`) and
+    that alone, so that none is listed twice. A picture that came back with no notice has none."""
     result = step.result or {}
-    if "discarded" in result:
-        return ()
     found: list[DrawnNotices] = []
+    pictures = result.get(RESULT_PICTURES)
+    if "discarded" in result or ("dropped" in result and DRAWN_PICTURES in result):
+        result, pictures = {}, result.get(DRAWN_PICTURES)
     notices = tuple(str(text) for text in result.get(RESULT_NOTICES) or ())
     if notices:
         found.append(DrawnNotices(str(result.get(RESULT_DRAWN) or name), notices, step.log_link))
-    for each in result.get(RESULT_PICTURES) or ():
+    for each in pictures or ():
         grouped = tuple(str(text) for text in each.get(RESULT_NOTICES) or ())
         if grouped:
             found.append(DrawnNotices(str(each.get(RESULT_DRAWN) or name), grouped, step.log_link))

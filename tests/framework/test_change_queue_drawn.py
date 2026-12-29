@@ -222,7 +222,6 @@ async def _eventually(predicate: Any) -> None:
 
 
 @pytest.mark.parametrize("stopped", ["refused", "not recorded"])
-@pytest.mark.xfail(strict=True, reason="#1178: a discarded post's notices are never told")
 async def test_a_discarded_post_s_notices_reach_the_log_and_the_reply_once(env, stopped):
     """A job draws the drivers' standings with a notice and without their flags, and cannot draw
     the teams', whose text it sends. Discord refuses the post, or the bot cannot record it, and
@@ -285,15 +284,7 @@ async def test_a_stopped_post_no_longer_due_still_tells_its_picture_s_notices(en
     await _assert_told_once(env)
 
 
-_UNTOLD = pytest.mark.xfail(
-    strict=True, reason="#1178: a reason no stop notice gave is not told by the Discard")
-
-
-@pytest.mark.parametrize("told_by", [
-    pytest.param("the Discard", marks=_UNTOLD, id="the Discard"),
-    "a Retry",
-    pytest.param("the Discard, once it changed", marks=_UNTOLD, id="the Discard, once it changed"),
-])
+@pytest.mark.parametrize("told_by", ["the Discard", "a Retry", "the Discard, once it changed"])
 async def test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try(env, told_by):
     """A job draws its picture on every try. Discord does not take the first; the picture cannot
     be drawn on a later try, the bot's own, which writes nothing, and the job is discarded. The
@@ -477,7 +468,6 @@ async def test_a_stop_notice_posted_late_says_what_is_true_by_then(env, posted_a
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#1178: a discarded post's notices are never told")
 async def test_a_discard_does_not_hold_up_another_lane_while_it_tells_the_log(env):
     """A stopped post with a notice is discarded while the bot runs, and the log channel is slow
     to take the notice. A request on a conversation's lane is made meanwhile: it is acknowledged

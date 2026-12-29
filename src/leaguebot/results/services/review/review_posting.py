@@ -94,7 +94,11 @@ from leaguebot.framework.services.posting.notice_handler import delete_notice, s
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
-from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
+from leaguebot.framework.utils.log_lines import (
+    drawn_notices_section,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.standings_kept import StandingsKept
@@ -105,7 +109,6 @@ from leaguebot.results.models.standings_snapshot import (
 from leaguebot.results.services.standings import standings_service
 from leaguebot.results.services.standings.season_standings_posts import (
     final_round_on,
-    kept_without_missed,
     nothing_puts_it_right,
     standings_missed,
     text_outcomes,
@@ -492,8 +495,8 @@ def _results_not_rendered(
 
 def _handed_back(ctx: StepContext, result: dict[str, Any]) -> StepResult:
     """*result* of a try that ends with no table to post, handing back what an earlier try's
-    pictures said (`kept_without_missed`)."""
-    pictured = kept_without_missed(ctx.kept)
+    pictures said (`unposted_picture_lines`)."""
+    pictured = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
     return StepResult(
         result={**result, **pictured.result()}, lines=pictured.lines, linked=pictured.linked,
         drawn=pictured.drawn(),
