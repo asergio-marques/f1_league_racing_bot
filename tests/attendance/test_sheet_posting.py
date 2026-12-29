@@ -780,9 +780,9 @@ _NOT_KEPT = pytest.mark.xfail(
 @pytest.mark.parametrize(("occasion", "stopped"), [
     pytest.param("opening", "refused", id="opening, refused by Discord"),
     pytest.param("final", "refused", id="final, refused by Discord"),
-    pytest.param("opening", "dropped", id="opening, connection dropped", marks=_NOT_KEPT),
-    pytest.param("final", "dropped", id="final, connection dropped", marks=_NOT_KEPT),
-    pytest.param("opening", "not recorded", id="opening, could not be recorded", marks=_NOT_KEPT),
+    pytest.param("opening", "dropped", id="opening, connection dropped"),
+    pytest.param("final", "dropped", id="final, connection dropped"),
+    pytest.param("opening", "not recorded", id="opening, could not be recorded"),
     pytest.param("final", "not recorded", id="final, could not be recorded", marks=_NOT_KEPT),
     pytest.param("final", "not recorded, then not deleted", marks=_NOT_KEPT,
                  id="final, could not be recorded, its copy not deleted at first"),

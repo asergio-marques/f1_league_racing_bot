@@ -2,7 +2,9 @@
 
 A sheet is posted by the `post_sheet` job, which `/attendance sync` plans among the jobs of its
 own change. A sheet Discord refuses stops the queue at the `post_sheet` job, to be tried again as
-text [ATT-SHT-056, ARC-PST-013] or discarded. A division with no attendance channel set stops it
+text [ATT-SHT-056, ARC-PST-013] or discarded. One on which the connection drops does the same.
+What its picture said, its lines, its notices and why it was never posted, is kept with every stop
+(`StepResult.drawn` where the save fails), for the try that posts. A division with no attendance channel set stops it
 too, naming the command that sets one.
 
 **The opening and final sheets, posted when a season is approved and when it completes
@@ -32,11 +34,13 @@ from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.models.change import (
+    DRAWN_KEYS,
     GuildUnavailable,
     PlannedStep,
     StepFailedOnDiscord,
     StepKind,
     StepResult,
+    TextOutcome,
     drawn_kept,
 )
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
@@ -49,6 +53,7 @@ from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.core.services.seasons.season_end_changes import SEASON_CANCEL
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import division_first_round
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
 
@@ -82,13 +87,29 @@ def _sheet_pictures(ctx: StepContext, lines: tuple[str, ...] = ()) -> PictureLin
 def _posted_result(posted: dict[str, Any], drawn: PictureLines) -> dict[str, Any]:
     """A sheet job's result: the sheet posted (`attendance_sheet.sheet_result`), less the lines it
     wrote, which the job hands back as its own, and with the pictures' notices for the reply."""
-    return {**{key: value for key, value in posted.items() if key != "faults"}, **drawn.result()}
+    left_out = ("faults", *DRAWN_KEYS)
+    return {
+        **{key: value for key, value in posted.items() if key not in left_out}, **drawn.result()
+    }
+
+
+def _posted_pictures(ctx: StepContext, posted: dict[str, Any]) -> PictureLines:
+    """The lines and pictures of a sheet job whose post was made, *posted* being the sheet's
+    result: a picture never posted has had its text sent."""
+    lines = attendance_sheet.sheet_lines(posted)
+    drawn = _sheet_pictures(ctx, lines).missing_from(drawn_kept(posted).missed, lines)
+    return drawn.text_now(TextOutcome.SENT) if posted.get("new") else drawn
 
 
 def _stop_keeping_pictures(ctx: StepContext, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
     """*stop*, the posting's failure, keeping the lines an earlier try kept and this try's own,
-    each picture's notices framed with the member and the change, for the try that posts."""
-    return _sheet_pictures(ctx, drawn_kept(stop.result).lines).carried_by(stop)
+    each picture's notices framed with the member and the change, for the try that posts. Where a
+    send failed, what an earlier try kept of a picture never posted is told that its text did."""
+    new = drawn_kept(stop.result)
+    pictured = _sheet_pictures(ctx, new.lines)
+    if isinstance(stop.__cause__, UPLOAD_FAULTS):
+        pictured = pictured.text_failed(stop.__cause__)
+    return pictured.missing_from(new.missed, new.lines).carried_by(stop)
 
 
 def sheet_step(
@@ -129,10 +150,10 @@ def sheet_step(
             raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
         result = attendance_sheet.sheet_result(posted)
         then = _sheet_replaced(result, str(payload.get("division_name", "the division")))
-        drawn = _sheet_pictures(ctx, attendance_sheet.sheet_lines(result))
+        drawn = _posted_pictures(ctx, result)
         return StepResult(
             result=_posted_result(result, drawn), then=then, lines=drawn.lines,
-            linked=drawn.linked,
+            linked=drawn.linked, drawn=drawn.drawn(),
         )
 
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
@@ -217,10 +238,10 @@ async def post_opening(
     except StepFailedOnDiscord as stop:
         raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
     then = _sheet_replaced(result, str(ctx.step_payload.get("division_name", "the division")))
-    drawn = _sheet_pictures(ctx, attendance_sheet.sheet_lines(result))
+    drawn = _posted_pictures(ctx, result)
     return StepResult(
         result=_posted_result(result, drawn), then=then, lines=drawn.lines,
-        linked=drawn.linked,
+        linked=drawn.linked, drawn=drawn.drawn(),
     )
 
 
@@ -339,9 +360,10 @@ def final_steps(
             raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
         # The final sheet stands beside the last round's: nothing is saved for it and nothing
         # deleted, so it plans no deletion and carries no record.
-        drawn = _sheet_pictures(ctx, attendance_sheet.sheet_lines(result))
+        drawn = _posted_pictures(ctx, result)
         return StepResult(
             result=_posted_result(result, drawn), lines=drawn.lines, linked=drawn.linked,
+            drawn=drawn.drawn(),
         )
 
     async def still_due(_ctx: StepContext) -> bool:

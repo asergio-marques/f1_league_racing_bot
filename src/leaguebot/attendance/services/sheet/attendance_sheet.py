@@ -23,15 +23,20 @@ from leaguebot.attendance.stores import attendance_settings_store
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.models.change import (
+    DrawnKept,
+    PictureMissed,
+    StepFailedOnDiscord,
+    TextOutcome,
+)
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.team import SeatHolder
 from leaguebot.core.services.drivers.driver_service import driver_identities_on
 from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.modules.image_drawing import with_host_remedy
+from leaguebot.core.services.modules.image_drawing import why_not_drawn, with_host_remedy
 from leaguebot.core.services.seasons.season_service import (
     RoundFacts,
     division_on,
@@ -44,7 +49,7 @@ from leaguebot.image.models.attendance_drawing import SANCTION_ANNOTATIONS
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.utils.interaction_errors import describe_fault
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.services.standings.standings_service import order_drivers
 
@@ -110,7 +115,7 @@ async def post_attendance_sheet(
     where nothing was posted.
 
     **A sheet that cannot be posted is raised** (#439): a channel the division was given and the
-    guild no longer holds, or a send Discord refuses, raises `StepFailedOnDiscord`, so the queue
+    guild no longer holds, or a send Discord refuses or does not answer, raises `StepFailedOnDiscord`, so the queue
     stops on the job that called this and tries it again, and nothing is put on the old retry
     queue, which would post a second copy beside the retry. A division never given a channel
     raises too, its message naming `/attendance channel attendance`, so the queue stops there and
@@ -129,8 +134,10 @@ async def post_attendance_sheet(
     *drawing* is the image module's, which the graphic is asked of; none draws no picture, as
     *as_text* does. What it hands back, the render's notices and the fault of a picture that was
     due and not drawn, are lines of the sheet's job, kept with *faults* in `PostedSheet.faults`.
-    A post Discord refuses raises with them kept (`carrying`), so that a picture drawn once is not
-    lost with it. The lines a try before this one kept are the job's to add
+    A post Discord refuses or does not answer raises with them kept (`carrying`), so that a picture
+    drawn once is not lost with it. A picture never posted, not drawn or not taken by Discord, is
+    told beside them (`PictureMissed`, its line an index among them), in `PostedSheet.missed` or on
+    the failure. The lines a try before this one kept are the job's to add
     (`sheet_posting`'s `framed_picture_lines`), not this function's.
 
     **A sanction is marked by its kind on every sheet it stands on** (#711): a row carrying
@@ -326,14 +333,30 @@ async def post_attendance_sheet(
             new_message_ids = await post_standing(
                 channel, content, mentions=discord.AllowedMentions(users=True)
             )
-    except discord.HTTPException as exc:
+    except UPLOAD_FAULTS as exc:
         log.warning("post_attendance_sheet: failed to post sheet for division %s: %s", division_id, exc)
-        raise StepFailedOnDiscord(
-            f"the attendance sheet could not be posted: {exc}"
-        ).carrying((
+        fault_lines = (
             *await _fault_lines(db_path, division_id, round_id, occasion, faults),
             *drawn_lines,
-        )) from exc
+        )
+        # What failed was the picture's send, or else the text's standing in for one not drawn.
+        if attachment is not None:
+            label = await _label_of(db_path, division_id, round_id, occasion)
+            missed: tuple[PictureMissed, ...] = (
+                PictureMissed(label=label, why=None, text=TextOutcome.NEXT),
+            )
+        else:
+            outcome = (
+                TextOutcome.REFUSED if isinstance(exc, discord.HTTPException)
+                else TextOutcome.UNCONFIRMED
+            )
+            missed = await _not_drawn(
+                db_path, division_id, round_id, occasion, fault_lines,
+                text=outcome, season_cancelled=season_cancelled,
+            )
+        raise StepFailedOnDiscord(
+            f"the attendance sheet could not be posted: {str(exc) or type(exc).__name__}"
+        ).carrying(fault_lines, missed=missed) from exc
     finally:
         # Posted or not, the picture has done all it will ever do: a try again posts the text
         # and never the image, so nothing reads this file again.
@@ -343,15 +366,48 @@ async def post_attendance_sheet(
     # The final sheet is terminal: it stands *beside* the last round's rather than replacing
     # it, so it neither claims the slot nor deletes what is in it. Claiming the slot would
     # only hand some later posting the means to delete the season's last word.
+    fault_lines = (
+        *await _fault_lines(db_path, division_id, round_id, occasion, faults),
+        *drawn_lines,
+    )
     return PostedSheet(
         message_ids=new_message_ids, channel_id=channel_id, previous=prior_msg_ids,
         takes_slot=occasion.takes_the_live_slot,
         previous_channel=int(prior_channel_id) if prior_channel_id else None,
-        faults=(
-            *await _fault_lines(db_path, division_id, round_id, occasion, faults),
-            *drawn_lines,
+        faults=fault_lines,
+        missed=() if attachment is not None else await _not_drawn(
+            db_path, division_id, round_id, occasion, fault_lines,
+            text=TextOutcome.SENT, season_cancelled=season_cancelled,
         ),
     )
+
+
+async def _not_drawn(
+    db_path: str,
+    division_id: int,
+    round_id: int,
+    occasion: ClassificationOccasion,
+    lines: Sequence[str],
+    *,
+    text: TextOutcome,
+    season_cancelled: bool,
+) -> tuple[PictureMissed, ...]:
+    """The sheet's picture as one that could not be drawn, *text* being what became of the text
+    sent in its place, where one of *lines* says why (`FaultWords`); none otherwise. Under a
+    season's cancellation nothing puts it right, and the reason stands alone."""
+    found = next(
+        ((n, line) for n, line in enumerate(lines) if isinstance(line, FaultWords)), None
+    )
+    if found is None:
+        return ()
+    index, fault = found
+    why = why_not_drawn(
+        fault.reason, fault.source, template=None if season_cancelled else "attendance sheet"
+    )
+    return (PictureMissed(
+        label=await _label_of(db_path, division_id, round_id, occasion),
+        why=why, text=text, line=index,
+    ),)
 
 
 async def _fault_lines(
@@ -367,6 +423,19 @@ async def _fault_lines(
     round that cannot be read is named without its season."""
     if not faults:
         return ()
+    label = await _label_of(db_path, division_id, round_id, occasion)
+    return tuple(
+        FaultWords(f"{label}: {fault}", fault.source, reason=fault.reason)
+        if isinstance(fault, FaultWords) else f"{label}: {fault}"
+        for fault in faults
+    )
+
+
+async def _label_of(
+    db_path: str, division_id: int, round_id: int, occasion: ClassificationOccasion
+) -> str:
+    """The sheet's name as a fault line has it (`_sheet_label`, the division in bold), read from
+    the database."""
     # A round that cannot be read at this moment costs the line its season, never the sheet its
     # post or its result: the faults are still told, and the read's error goes to the host's log.
     try:
@@ -377,10 +446,9 @@ async def _fault_lines(
             "written without its season", round_id, exc_info=True,
         )
         facts = None
-    label = _sheet_label(
+    return _sheet_label(
         await _division_name(db_path, division_id), facts, occasion, round_id, bold=True
     )
-    return tuple(f"{label}: {fault}" for fault in faults)
 
 
 def _sheet_label(
@@ -411,7 +479,8 @@ class PostedSheet:
     *previous_channel* is the channel *previous* was recorded as posted in (None for a sheet
     posted before it was recorded; the division's attendance channel may have moved since).
     *faults* are the lines for a fault the graphic fell back from, the sheet going out as text or
-    drawn without a part (none where it was drawn whole or not asked for)."""
+    drawn without a part (none where it was drawn whole or not asked for), and *missed* the
+    picture where it could not be drawn, its line an index among them."""
 
     message_ids: list[int]
     channel_id: int
@@ -419,11 +488,13 @@ class PostedSheet:
     takes_slot: bool
     previous_channel: int | None = None
     faults: tuple[str, ...] = ()
+    missed: tuple[PictureMissed, ...] = ()
 
 
 def sheet_result(posted: PostedSheet | None) -> dict[str, Any]:
     """A sheet job's result: the sheet posted (`new`, `old`, `old_channel_id`, `channel_id`,
-    `takes_slot`, and `faults` where the graphic fell back from any), or an empty result where
+    `takes_slot`, `faults` where the graphic fell back from any, and the picture not drawn where
+    there is one, as a stop keeps it (`DrawnKept.saved`)), or an empty result where
     nothing was due (a cancelled round, a division with no opening round)."""
     if posted is None:
         return {}
@@ -433,6 +504,7 @@ def sheet_result(posted: PostedSheet | None) -> dict[str, Any]:
     }
     if posted.faults:
         result["faults"] = list(posted.faults)
+    result.update(DrawnKept(missed=posted.missed).saved())
     return result
 
 
@@ -756,11 +828,11 @@ async def _sheet_attachment(
         # Under a season's cancellation nothing posts the picture again, whatever broke it
         # [ATT-SHT-054]; otherwise the line stands as the drawing words the fault.
         tail = f". To put it right: {_NOTHING_PUTS_IT_RIGHT}" if season_cancelled else ""
-        _note(
-            faults,
-            "the graphic could not be drawn, so the sheet is posted as text: "
-            f"{drawing.drawing_fault(exc)}{tail}",
-        )
+        words = drawing.drawing_fault(exc)
+        _note(faults, FaultWords(
+            f"the graphic could not be drawn, so the sheet is posted as text: {words}{tail}",
+            source_of(words), reason=words,
+        ))
         return None
 
 
@@ -791,7 +863,10 @@ async def _put_right_lines(
     so and that the text stands."""
     if season_cancelled:
         return tuple(
-            f"{line} To put it right: {_NOTHING_PUTS_IT_RIGHT}"
+            FaultWords(
+                f"{line} To put it right: {_NOTHING_PUTS_IT_RIGHT}", line.source,
+                reason=line.reason,
+            )
             if isinstance(line, FaultWords) else line
             for line in drawn
         )

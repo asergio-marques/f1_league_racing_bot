@@ -499,6 +499,17 @@ class PictureLines:
         """These with *picture*, never posted, after those already missed."""
         return replace(self, missed=(*self.missed, picture))
 
+    def missing_from(
+        self, pictures: Iterable[PictureMissed], lines: Sequence[str]
+    ) -> "PictureLines":
+        """These with *pictures* added (`missing`), each naming its line by its index in *lines*,
+        as they were handed to be framed."""
+        found = self
+        for each in pictures:
+            line = None if each.line is None else found.line_ending(lines[each.line])
+            found = found.missing(replace(each, line=line))
+        return found
+
     def text_now(self, text: TextOutcome) -> "PictureLines":
         """These with *text* as what has become of the text standing in for each picture never
         posted."""
