@@ -1348,9 +1348,6 @@ async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_ro
     assert _headed(league) == {7}
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1043: a round still awaiting its results is posted again as raced",
-)
 @pytest.mark.parametrize("reposted_by", [
     pytest.param("results sync", id="the results sync"),
     pytest.param("standings sync", id="the standings sync"),

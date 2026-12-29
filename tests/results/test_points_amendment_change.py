@@ -1114,9 +1114,6 @@ async def test_only_raced_rounds_are_reposted_each_under_its_own_label(tmp_path)
                for job in await _jobs(league))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1043: a round still awaiting its results is posted again as raced",
-)
 async def test_a_round_awaiting_its_results_is_rescored_and_not_reposted(tmp_path):
     """Pro's round 3 has its race in and still awaits its results, nothing of it posted yet. P1
     raised from 25 to 26 is approved: Liam's win there is worth 26 like every other, while Pro's

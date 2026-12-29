@@ -56,10 +56,12 @@ from leaguebot.core.services.modules.image_drawing import (
 )
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.framework.services.switches.module_service import ModuleService
+from leaguebot.core.models.round import ROUND_CANCELLABLE
 from leaguebot.core.services.seasons.season_end_changes import SEASON_CANCEL
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import (
     division_first_round,
+    division_round_states_on,
     division_rounds_on,
     round_by_id,
 )
@@ -513,13 +515,19 @@ async def final_round_on(db: Any, division_id: int) -> int | None:
     """*division_id*'s last round with results, or None where it has none, read on the
     completion's save's connection, signed up to core's `final_round_read`.
 
+    A round still awaiting its results (`ROUND_CANCELLABLE`) is not one, whatever sessions it
+    holds: nothing of it has been published [RES-SUB-062].
+
     The final classification is drawn against that round, whose classification it *is*: results'
-    own read of its `session_results`, exactly as core's read used to be — except that the round
-    ids themselves come from core's `division_rounds_on`, read on this same connection, rather
-    than from a join of `rounds` into this query ([ARC-DAT-009]: a query that would join
-    another owner's table is split at that line, each half asked of its owner).
+    own read of its `session_results`, exactly as core's read used to be — except that the rounds
+    and their statuses come from core's `division_round_states_on`, read on this same
+    connection, rather than from a join of `rounds` into this query ([ARC-DAT-009]: a query
+    that would join another owner's table is split at that line, each half asked of its owner).
     """
-    for round_id in await division_rounds_on(db, division_id):
+    states = await division_round_states_on(db, division_id)
+    for round_id, (_number, status) in reversed(states.items()):
+        if status in ROUND_CANCELLABLE:
+            continue
         cursor = await db.execute(
             "SELECT 1 FROM session_results WHERE round_id = ? AND status = 'ACTIVE' LIMIT 1",
             (round_id,),
