@@ -962,7 +962,6 @@ async def test_a_cancelled_resubmission_s_stopped_prompt_is_carried_to_the_fresh
     assert "Alex" in cancel.split("\n", 1)[0]
 
 
-@pytest.mark.xfail(strict=True, reason="#1104: a cancel's prompt marks a discarded table as posted")
 async def test_a_cancelled_resubmission_s_prompt_never_marks_a_discarded_table_as_posted(tmp_path):
     """Round 3's race table was posted (8800), and its standings, which Discord refused, were
     discarded by a league admin. Alex then resubmits the round and cancels, and Discord refuses the
@@ -1126,7 +1125,6 @@ async def test_a_prompt_finding_its_channel_gone_names_a_discarded_table_as_post
     assert "Penalty review opened | Success" in told
 
 
-@pytest.mark.xfail(strict=True, reason="#1104: an opening is dropped while another round is amended")
 async def test_a_prompt_finding_its_channel_gone_records_its_held_back_tables_as_incomplete(
     tmp_path,
 ):

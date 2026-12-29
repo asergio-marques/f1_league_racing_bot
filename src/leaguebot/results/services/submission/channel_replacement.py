@@ -30,13 +30,14 @@ last paste may be ahead of it on the queue. Its first job, ``settle``, is one sa
 **What a prompt left stopped on the deleted channel's lane still owed is carried over.** Such a
 `results.review.prompt` is dropped once the row names another channel, so ``ask_review`` reads it
 first: tables it says stand are not posted again; where one was discarded, or held back by another
-round's amendment, the review publishes all afresh and its lines naming them are written here; a
-cancel's line and record are carried, with the name of the member who cancelled.
+round's amendment, the review is asked to post all afresh and its lines naming them are written
+here; a cancel's line and record are carried, with the name of the member who cancelled. A prompt
+asked without publishing says nothing of the tables: the round's row does.
 
-**A review is asked back even while another round of the division is being amended**, publishing
-nothing: the opening drops a publishing request of the bot's while the amendment holds the
-division, which would leave the fresh channel with no prompt. A table discarded or held back
-before then stays unposted, its line saying what posts it.
+**A review is asked back with its tables as they are owed**, whether or not another round of the
+division is being amended: the opening's save holds them back while it is (`review_open_change`).
+``ask_review`` reads the amendment only to word its own line: a table held back stays unposted,
+and its line says what posts it.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
@@ -70,9 +71,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
-from leaguebot.results.services.round_amendment.amendment_writes import (
-    open_amendment_in_division_on,
-)
+from leaguebot.results.services.round_amendment.amendment_writes import another_round_amended_on
 from leaguebot.results.services.submission import submission_changes
 from leaguebot.results.services.submission.result_submission_service import expected_session_on
 from leaguebot.results.services.submission.submission_steps import (
@@ -265,26 +264,24 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             ),
             None,
         )
-        said_to_stand = any(
-            prompt.get("results_posted") or not prompt.get("publish", True) for prompt in owed
-        )
+        said_to_stand = any(prompt.get("results_posted") for prompt in owed)
         publish = unposted is not None or not (said_to_stand or row["results_posted"])
         if not publish and not row["results_posted"]:
             await submission_store.mark_results_posted(db, round_id)
-        if publish:
-            # Another round's amendment holds the division, and the opening drops a publishing
-            # request of the bot's while it does. The prompt is owed all the same, so it is asked
-            # publishing nothing, the tables and `results_posted` left as they are.
-            amendment = await open_amendment_in_division_on(db, facts.division_id)
-            publish = amendment is None or amendment["round_id"] == round_id
+        # Another round's amendment holds the tables back. The opening's save judges that for
+        # itself; it is read here only to say what becomes of them.
+        held = publish and (
+            await another_round_amended_on(db, round_id, facts.division_id) is not None
+        )
 
         staged = (
             " Anything staged was lost: stage it again." if done.get(SETTLE, {}).get("opened")
             else ""
         )
         # The lines naming a table not posted: as posted again with the review, or, where the
-        # review is asked publishing nothing, with what posts it.
-        left = [] if unposted is None else unposted["left_reposted" if publish else "left"]
+        # review posts none or holds them back, with what posts it.
+        posted_again = publish and not held
+        left = [] if unposted is None else unposted["left_reposted" if posted_again else "left"]
         line = (
             f"⚠️ The submission channel of round {number} ({division}) was deleted.\n"
             f"  A new one was created: <#{channel_id}>. The round's results are kept, and its "
