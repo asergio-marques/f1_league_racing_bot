@@ -411,6 +411,8 @@ _AMENDMENT_PARTS = (
      "amendment_judged", "attendance's judgement"),
     ("amendment_judged", "leaguebot.weather.services.forecast_amendment", "amendment_judged",
      "weather's judgement"),
+    ("amendment_judged", "leaguebot.results.services.review.review_wait", "amendment_judged",
+     "results' judgement"),
     ("round_amended", "leaguebot.weather.services.phase_withdrawal", "round_amended_on",
      "weather's withdrawal"),
     ("round_amended", "leaguebot.attendance.services.check_in.check_in_amendment", "round_amended_on",
@@ -425,6 +427,13 @@ _AMENDMENT_PARTS = (
      "weather's clean-ups"),
     ("round_clean_ups_due", "leaguebot.attendance.services.check_in.check_in_amendment",
      "amendment_clean_ups", "attendance's clean-ups"),
+)
+
+#: Each module's part of a division's rounds changed (`division_rounds_changed`), one cancelled or
+#: renumbered, as the module names it, and what the test calls it.
+_ROUNDS_CHANGED_PARTS = (
+    ("leaguebot.results.services.review.review_wait", "wait_follow_ons_on",
+     "results' next waiting round"),
 )
 
 #: Each module's part of a season's end, as the module names it: the moment's hook on the bot, the
@@ -568,6 +577,11 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1043: results is signed up to neither an amendment's judgement nor a division's "
+           "rounds changed",
+)
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The
@@ -585,13 +599,15 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     round's leads read: attendance's check-in, then
     weather's forecasts, then results' submission; no round's timing windows read is made. A round
     amended: as it is judged,
-    attendance's judgement of its check-in, then weather's of its forecasts; inside the
-    save, weather's withdrawal of the forecasts the amendment withdraws, then attendance's reopening
+    attendance's judgement of its check-in, then weather's of its forecasts, then results' of its sessions
+    entered; inside the save, weather's withdrawal of the forecasts the amendment withdraws, then attendance's reopening
     of its check-in; as the round is armed again, the posts and timers each owes, attendance's then
     weather's then results' submission, then the clean-ups due a day after the round, weather's then attendance's; the steps each
     defines, weather's then attendance's, under the names the amendment gives them today; and the
     words an outcome gives a step that was not done, weather's for a forecast, then attendance's
-    for its check-in. A season's end: what
+    for its check-in. A division's
+    rounds changed, one cancelled or renumbered, handed the save's connection and the division's
+    id: results' release of the next waiting round. A season's end: what
     stands in its way, results' refusal while a round is being amended; the drivers it returns,
     signup's ending of their wizards in the save, and the jobs signup plans for a driver returned;
     the jobs that close what a module holds open,
@@ -677,6 +693,7 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
         *_PLACEMENTS_PARTS,
         *_FINAL_ROUND_PARTS,
         *_SEASON_COMPLETED_PARTS,
+        *_ROUNDS_CHANGED_PARTS,
         *_CONFIGURATION_CONFIRMED_PARTS,
         *_DRIVER_TURNED_DOWN_PARTS,
     ):
@@ -740,6 +757,12 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     called.clear()
     bot.amendment_step_failure.call(None)
     assert called == ["weather's words", "attendance's words"]
+    called.clear()
+    handed.clear()
+    await bot.division_rounds_changed.call(None, 0)
+    assert called == [part for _module, _name, part in _ROUNDS_CHANGED_PARTS]
+    # Each part is handed the save's connection, then the division's id.
+    assert handed == [(None, 0)] * len(called)
     for hook in dict.fromkeys(each[0] for each in _SEASON_END_PARTS):
         called.clear()
         await getattr(bot, hook).call()
