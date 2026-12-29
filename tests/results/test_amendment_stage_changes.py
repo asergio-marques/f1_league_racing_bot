@@ -46,6 +46,11 @@ from leaguebot.attendance.services.hooks.attendance_after_review import sanction
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
 from tests.results.test_appeals_approval_change import _reply_errors, _told
+from tests.results.test_report_approval_change import (
+    _holds,
+    _marco_never_answered,
+    _real_attendance,
+)
 from tests.results.test_review_stage_change import (
     LIAM_NOW,
     TEST_LIAM,
@@ -56,6 +61,7 @@ from tests.results.test_review_stage_change import (
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
+    another_manager,
     discard_job,
     http_error,
     member_interaction,
@@ -88,7 +94,9 @@ from tests.support.review_league import (
     STANDINGS_CHANNEL,
     VERDICTS_CHANNEL,
     ReviewLeague,
+    amend_stage_one,
     as_read,
+    audited,
     block_queue,
     candidate,
     changes_of,
@@ -97,6 +105,7 @@ from tests.support.review_league import (
     penalty,
     penalty_records,
     points_fail,
+    points_for_the_places,
     race_rows,
     review_league,
     stopped_at,
@@ -109,6 +118,12 @@ LAPSED = "were not approved in time"
 
 _NOT_IN_WORDS = pytest.mark.xfail(
     strict=True, reason="#1149: the log lines of an amendment are not in words",
+)
+_NAMES_NO_RESULT = pytest.mark.xfail(
+    strict=True, reason="#1149: an amendment's last log line does not name the results it changed",
+)
+_NOT_AUDITED = pytest.mark.xfail(
+    strict=True, reason="#1149: an approved amendment is not audited",
 )
 
 REPORTS = "results.amendment.reports.approve"
@@ -127,7 +142,7 @@ OLD_VERDICT = 8960
 
 async def _amend_league(
     tmp_path: Any, *, deadline: str = DEADLINE, reports_approved: bool = False,
-    attendance: bool = False, season_stage: str | None = None,
+    attendance: bool = False, season_stage: str | None = None, attendance_hook: Any = None,
 ) -> ReviewLeague:
     """Round 3 of Pro, FINAL, under an amendment of its Feature Race opened by member 77 in the
     amendment channel. Stage one is written (its snapshot taken), the half-hour runs to
@@ -136,8 +151,11 @@ async def _amend_league(
     Liam's report from the round's review has been announced as `OLD_VERDICT` in the verdicts
     channel, which the amendment noted for taking down; Marco holds an earlier report of his own.
     Where *reports_approved*, the report stage is already approved: Liam's report written back
-    without its announcement, and the appeals stage's prompt standing instead."""
-    league = await review_league(tmp_path, attendance=attendance, round_status="FINAL")
+    without its announcement, and the appeals stage's prompt standing instead. *attendance_hook*
+    is `review_league`'s."""
+    league = await review_league(
+        tmp_path, attendance=attendance, round_status="FINAL", attendance_hook=attendance_hook,
+    )
     superseded = [{"anchor": OLD_VERDICT, "chunks": None, "channel_id": VERDICTS_CHANNEL,
                    "driver_user_id": LIAM}]
     async with get_connection(league.db_path) as db:
@@ -2034,6 +2052,227 @@ async def test_an_appeal_removed_in_the_appeals_stage_is_removed_from_the_round(
     rows = await race_rows(league.db_path)
     assert rows[LIAM]["appeal_time_penalties_ms"] == 0
     assert [rows[LIAM]["finishing_position"], rows[MARCO]["finishing_position"]] == [2, 1]
+
+
+# ---------------------------------------------------------------------------
+# What an approved amendment leaves on record (#1149)
+# ---------------------------------------------------------------------------
+
+#: A driver of no result of round 3 until an amendment enters them.
+NOAH = 103
+
+
+async def _race_entered_again(
+    league: ReviewLeague, *classification: tuple[int, str], amended_by: int = 77,
+) -> None:
+    """Stage one of round 3's amendment, written in earnest: the Feature Race entered again by
+    *amended_by* under "Standard", its drivers in the order given, each with their time or their
+    gap to the first. The race as it stood is kept in the amendment's snapshot."""
+    from leaguebot.results.models.points_config import SessionType
+    from leaguebot.results.services.round_amendment.amendment_writes import AmendedSession
+
+    rows = [
+        {"driver_user_id": driver, "team_instance_id": 3001, "position": position,
+         "outcome": "CLASSIFIED", "total_time": time}
+        for position, (driver, time) in enumerate(classification, start=1)
+    ]
+    await amend_stage_one(
+        league.db_path, ROUND_ID, DIVISION_ID,
+        [AmendedSession(SessionType.FEATURE_RACE, rows, "Standard")], amended_by, league.bot,
+        now=NOW,
+    )
+
+
+async def _no_report(league: ReviewLeague) -> None:
+    """Round 3 carries no report."""
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM penalty_records")
+        await db.commit()
+
+
+async def _table(league: ReviewLeague, table: str) -> list[dict[str, Any]]:
+    """Every row of *table*, whole, oldest first."""
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(f"SELECT * FROM {table} ORDER BY id")
+        return [dict(row) for row in await cursor.fetchall()]
+
+
+async def _amended_line(league: ReviewLeague) -> str:
+    """Alex approves the amendment's appeals stage with nothing staged: the one line logged of the
+    round amended, as a league reads it."""
+    await _approve_appeals(league)
+    await run_queue(league.bot)
+    assert await stopped_at(league) is None
+    [line] = [line for line in league.bot.log_channel.sent if "Round amended" in line]
+    return as_read(line)
+
+
+@_NAMES_NO_RESULT
+@pytest.mark.parametrize("classification, changed", [
+    pytest.param(
+        ((MARCO, "1:00:01.000"), (LIAM, "+1.000")),
+        "  results changed, before → after:\n"
+        "    Race\n"
+        f"      <@{LIAM}>: P1, 1:00:01.000, 25 points → P2, 1:00:02.000, 18 points\n"
+        f"      <@{MARCO}>: P2, 1:00:02.000, 18 points → P1, 1:00:01.000, 25 points",
+        id="two-swapped",
+    ),
+    pytest.param(
+        ((LIAM, "1:00:01.000"), (NOAH, "+2.000")),
+        "  results changed, before → after:\n"
+        "    Race\n"
+        f"      <@{MARCO}>: P2, 1:00:02.000, 18 points → not in the results\n"
+        f"      <@{NOAH}>: not in the results → P2, 1:00:03.000, 18 points",
+        id="one-added-and-one-left-out",
+    ),
+    pytest.param(
+        ((LIAM, "1:00:00.500"), (MARCO, "+1.500")),
+        "  results changed, before → after:\n"
+        "    Race\n"
+        f"      <@{LIAM}>: P1, 1:00:01.000, 25 points → P1, 1:00:00.500, 25 points",
+        id="a-time-corrected-with-nobody-moved",
+    ),
+    pytest.param(
+        ((LIAM, "1:00:01.000"), (MARCO, "+1.000")), "  results changed: none",
+        id="nothing-changed",
+    ),
+])
+async def test_the_round_amended_line_names_each_driver_whose_result_changed(
+    tmp_path, classification, changed,
+):
+    """Round 3's race stood as Liam first, in 1:00:01.000 and on 25 points, and Marco second, a
+    second behind and on 18. An amendment entered it again: the two swapped; Marco left out and
+    Noah put in his place; Liam's time alone corrected, nobody moved; or the same race. Its reports
+    are approved, and Alex approves its appeals with nothing staged. The one log line names Alex,
+    the season, the division, the round and the session, that no correction was applied, and then
+    each driver whose result changed, in the order the race stood, with their position, time and
+    points before and after; one left out or put in reads "not in the results" on the side they
+    are missing from, one whose result is the same is not listed, and where none changed the line
+    says so [RES-LOG-009]."""
+    league = await _amend_league(tmp_path, reports_approved=True)
+    await points_for_the_places(league.db_path)
+    await _no_report(league)
+    await _race_entered_again(league, *classification)
+
+    assert await _amended_line(league) == (
+        f"`Alex` (<@{MEMBER_ID}>) | Round amended | Success\n"
+        "  season: 1, division: Pro\n"
+        "  round: 3, sessions: Race\n"
+        "  corrections applied: none\n"
+        f"{changed}"
+    )
+
+
+@_NAMES_NO_RESULT
+async def test_a_driver_who_changed_account_is_no_change(tmp_path):
+    """Liam won round 3's race and has changed his Discord account since. An amendment enters the
+    same race again, Liam under the account he uses now, and is approved: the log line says that no
+    result changed, a change of account alone being no change of result."""
+    league = await _amend_league(tmp_path, reports_approved=True)
+    await points_for_the_places(league.db_path)
+    await _no_report(league)
+    await _name_liam(league, f"<@{LIAM_NOW}>")
+    await _race_entered_again(league, (LIAM_NOW, "1:00:01.000"), (MARCO, "+1.000"))
+
+    line = await _amended_line(league)
+
+    assert line.endswith("\n  results changed: none"), line
+
+
+@_NOT_AUDITED
+async def test_an_approved_amendment_is_audited_with_the_results_before_and_after(tmp_path):
+    """Attendance is on. Round 3's race stood as Liam first and Marco second, Marco carrying a
+    5-second report, and Marco a pardon for not answering the check-in. A manager (77) opened an
+    amendment that enters the race again with Marco first; Alex approves its reports with 5 seconds
+    on Liam in place of Marco's; Sam (78) approves its appeals with those 5 seconds taken back, no
+    pardon being kept. As soon as that last save is made, the audit holds one entry for the
+    amendment, by Sam, in Pro. Before and after alike it gives the race whole: its state, its points
+    configuration, who entered it, every driver's row as the database held it, enough to enter the
+    race again, and its reports and appeals, each with its driver, text and author; and the round's
+    pardons, Marco's before and none after. It says who opened the amendment, who approved its
+    reports and when, and who approved its appeals [RES-LOG-012, RES-LOG-014]."""
+    league = await _amend_league(tmp_path, attendance=True, attendance_hook=_real_attendance)
+    await points_for_the_places(league.db_path)
+    await _marco_never_answered(league)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO attendance_pardons (attendance_id, pardon_type, justification, "
+            "granted_by, granted_at) VALUES (41, 'NO_RSVP', 'Told us in advance', 77, ?)",
+            (NOW.isoformat(),),
+        )
+        await db.commit()
+    stood = await _table(league, "race_session_results")
+    await _race_entered_again(league, (MARCO, "1:00:00.000"), (LIAM, "+3.000"))
+    await _approve_reports(league, staged=[penalty(LIAM)])
+    await run_queue(league.bot)
+    await _approve_appeals(league, staged=[penalty(LIAM, -5)], by=another_manager())
+    await _run_until_done(league, APPEALS, "apply")
+
+    [entry] = await audited(league.db_path, "ROUND_AMENDED")
+    assert (entry["actor_id"], entry["division_id"]) == (78, DIVISION_ID)
+    assert "Sam" in entry["actor_name"]
+    old, new = entry["old_value"], entry["new_value"]
+    assert _holds(
+        new, round_id=ROUND_ID, round_number=3, opened_by=77, reports_approved_by=MEMBER_ID,
+        reports_approved_at=NOW.isoformat(), appeals_approved_by=78,
+    ), new
+
+    [before], [after] = old["sessions"], new["sessions"]
+    assert _holds(before, session_type="FEATURE_RACE", status="ACTIVE", config_name="Standard",
+                  submitted_by=None, fl_driver_override=None), before
+    assert _holds(after, session_type="FEATURE_RACE", status="ACTIVE", config_name="Standard",
+                  submitted_by=77, submitted_at=NOW.isoformat()), after
+    assert before["drivers"] == stood
+    assert after["drivers"] == await _table(league, "race_session_results")
+    assert [row["driver_user_id"] for row in before["drivers"]] == [LIAM, MARCO]
+    assert [row["driver_user_id"] for row in after["drivers"]] == [MARCO, LIAM]
+
+    [report] = before["penalties"]
+    assert _holds(report, driver_user_id=MARCO, penalty_type="TIME", time_seconds=5,
+                  description="Corner cutting", justification="Turn 4, lap 12",
+                  applied_by=77, applied_at=NOW.isoformat()), report
+    assert before["appeals"] == []
+    given = after["penalties"][0]
+    assert _holds(given, driver_user_id=LIAM, penalty_type="TIME", time_seconds=5,
+                  description="Corner cutting", justification="Turn 4, lap 12",
+                  applied_by=MEMBER_ID, applied_at=NOW.isoformat()), given
+    [upheld] = after["appeals"]
+    assert _holds(upheld, driver_user_id=LIAM, penalty_type="TIME", time_seconds=-5,
+                  description="Corner cutting", justification="Turn 4, lap 12",
+                  submitted_by=78, submitted_at=NOW.isoformat()), upheld
+
+    [pardoned] = old["pardons"]
+    assert _holds(pardoned, discord_user_id=MARCO, pardon_type="NO_RSVP",
+                  justification="Told us in advance", granted_by=77), pardoned
+    assert new["pardons"] == []
+
+
+async def test_an_amendment_not_approved_audits_nothing(tmp_path):
+    """Round 3's race is entered again with Marco ahead of Liam, and Alex approves the amendment's
+    reports, then cancels it. The round is put back, Liam ahead, and the audit holds no entry of
+    a round amended: neither the reports' approval nor the cancellation writes one."""
+    league = await _amend_league(tmp_path)
+    await points_for_the_places(league.db_path)
+    await _race_entered_again(league, (MARCO, "1:00:01.000"), (LIAM, "+1.000"))
+    await _approve_reports(league)
+    await run_queue(league.bot)
+    row = await _amend_row(league)
+    assert row is not None and row["reports_approved_at"] is not None
+
+    await league.bot.change_queue.ask(
+        "results.amend.cancel",
+        {
+            "amend_id": row["id"], "round_id": ROUND_ID, "division_id": DIVISION_ID,
+            "channel_id": AMEND_CHANNEL, "round_number": 3, "division_name": "Pro",
+        },
+        interaction=_manager(league),
+        what="Cancel Amendment on round 3's amendment",
+    )
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert (await race_rows(league.db_path))[LIAM]["finishing_position"] == 1
+    assert await audited(league.db_path, "ROUND_AMENDED") == []
 
 
 # ---------------------------------------------------------------------------
