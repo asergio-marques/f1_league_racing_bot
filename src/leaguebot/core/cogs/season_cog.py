@@ -23,13 +23,11 @@ from discord import app_commands
 from discord.ext import commands
 
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.seasons import approval_checks
+from leaguebot.core.services.seasons import approval_checks, season_review_report
 from leaguebot.core.services.cancellations.cancellation_changes import (
     SEASON_CANCEL,
     SEASON_NO_SEASON,
 )
-from leaguebot.core.services.modules.image_drawing import Held
-from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.core.services.rounds.round_moments import read_round_leads
 from leaguebot.core.services.seasons.season_progress import build_season_status
 from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, read_refusals
@@ -60,7 +58,6 @@ from leaguebot.core.services.seasons.season_end_changes import (
     season_end_in_hand,
     season_end_refusal,
 )
-from leaguebot.core.services.seasons.season_service import SeasonCapacityCounts
 from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.core.utils.channel_guard import (
     league_admin_only,
@@ -217,137 +214,6 @@ class SeasonCog(commands.Cog):
             what=describe(interaction),
         )
 
-    async def _calendar_capacity_warning(
-        self, season_id: int
-    ) -> list[str]:
-        """Compare the calendar template against the season's most demanding division.
-
-        A **warning**, never a refusal. Season review can only compare
-        against the greatest round count any division holds; which division is actually
-        drawn is decided later, and the same divergence is fatal at that moment. Reporting
-        it here as a failure would refuse a season that may well draw perfectly.
-
-        Counts in a core service and asks the drawing on the bot. A check that cannot run —
-        its own count, or the drawing — lets the season through (`approval_checks.ask_drawing`'s stated
-        exception, [ARC-ERR-021]).
-        """
-        async def longest() -> Held | None:
-            counts = await self.bot.season_service.capacity_counts(season_id)
-            return counts.longest_calendar
-
-        async def warning(longest: Held) -> list[str]:
-            problem = await self.bot.image_drawing.calendar_review_problem(longest)
-            if problem is None:
-                return []
-            return [f"  ⚠️ {problem.problem}. {problem.remedy}", ""]
-
-        return await approval_checks.ask_drawing(
-            "season review: calendar", longest, warning, nothing=[]
-        )
-
-    async def _attendance_capacity_warning(
-        self, season_id: int
-    ) -> list[str]:
-        """Compare the attendance sheet, the standings and the check-in call against the
-        season's most demanding data.
-
-        Warnings, never refusals: the sheet's rounds against the
-        division holding the most, the standings against the division seating the most
-        drivers and the one fielding the most race teams, and the check-in call's sessions
-        against the largest number any round of the season is run over. Which division and
-        which round are actually drawn is decided later, and the same divergence is fatal
-        at that moment.
-
-        The sheet's **rows** are not compared here. They are guarded at the command that would
-        overflow them — a driver assignment — which is the earlier moment
-        [COR-PLC-014, COR-PLC-015], and where the change can still be left unapplied.
-
-        One check, as `_calendar_capacity_warning` is: a fault in the season's own counts or
-        in asking the drawing drops the sheet, the standings and the check-in call together
-        and lets the review through (`approval_checks.ask_drawing`'s stated exception,
-        [ARC-ERR-021]).
-        """
-        async def counted() -> SeasonCapacityCounts:
-            return await self.bot.season_service.capacity_counts(season_id)
-
-        async def warnings(counts: SeasonCapacityCounts) -> list[str]:
-            lines: list[str] = []
-
-            if counts.longest_calendar is not None:
-                problem = await self.bot.image_drawing.sheet_review_problem(
-                    counts.longest_calendar
-                )
-                if problem is not None:
-                    lines.append(f"  ⚠️ {problem.problem}. {problem.remedy}")
-
-            if (
-                counts.most_drivers is not None
-                and counts.most_teams is not None
-                and counts.longest_calendar is not None
-            ):
-                lines += await self._standings_capacity_lines(
-                    counts.most_drivers, counts.most_teams, counts.longest_calendar
-                )
-
-            call_problem = await self.bot.image_drawing.checkin_review_problem(
-                counts.longest_sessions
-            )
-            if call_problem is not None:
-                lines.append(f"  ⚠️ {call_problem.problem}. {call_problem.remedy}")
-
-            if lines:
-                lines.append("")
-            return lines
-
-        return await approval_checks.ask_drawing(
-            "season review: attendance", counted, warnings, nothing=[]
-        )
-
-    async def _standings_capacity_lines(
-        self, drivers: Held, teams: Held, longest: Held
-    ) -> list[str]:
-        """What the two standings templates could not draw for this season, worded
-        around the image module's answer.
-
-        *drivers* is the division seating the most, *teams* the one fielding the most race
-        teams, and *longest* the one holding the most rounds — each `Held`, from
-        `SeasonService.capacity_counts`. The drivers **row** ceiling is also guarded at a
-        driver assignment, which is the earlier moment [COR-PLC-014, COR-PLC-015]. This is the
-        season-wide view of the same rule, and the only place the constructors ceiling can
-        be caught at all: seating a driver adds no team.
-        """
-        problems = await self.bot.image_drawing.standings_review_problems(
-            drivers, teams, longest
-        )
-        return [f"  ⚠️ {problem.problem}. {problem.remedy}" for problem in problems]
-
-    async def _build_image_review_section(self, images_on: bool) -> list[str]:
-        """The image module's addendum to both reviews, beneath core's own heading.
-
-        While the module is on, the drawing's own words (`ImageDrawing.review_section`,
-        core/services/modules/image_drawing.py), which the image module builds from the same
-        `AspectStatus` list `/images config view` renders, so a divergence between the two
-        surfaces is impossible by construction. While it is off, the nationality switch's line
-        alone (`ImageDrawing.nationality_review_lines`), because the switch governs whatever
-        the module's switch says; the section then holds nothing else.
-
-        A stated exception [ARC-ERR-021]: a review must never fail because of this section, so
-        a fault reading the configuration is stated as such and the review goes on.
-        """
-        drawing = self.bot.image_drawing
-        try:
-            lines = (
-                await drawing.review_section()
-                if images_on
-                else await drawing.nationality_review_lines()
-            )
-        except SwitchNotSignedUp:
-            raise  # a module that never signed up is a fault in the bot's assembly, not a reading
-        except Exception as exc:  # noqa: BLE001 — a stated exception, see the docstring
-            log.error("season review: image section failed: %s", exc, exc_info=True)
-            return ["**Image output**", "  ⚠️ Could not be read.", ""]
-        return ["**Image output**", *lines, ""]
-
     async def _approval_windows(self):
         """The leads the enabled modules answer, read once for a whole season: the windows the
         date faults are judged against, as a flat list.
@@ -498,7 +364,9 @@ class SeasonCog(commands.Cog):
         # the module's switch says) and omits the detail. When enabled, render the
         # aspect section from the same AspectStatus list `/images config view`
         # uses, so the two surfaces cannot drift.
-        image_lines += await self._build_image_review_section(images_on)
+        image_lines += await season_review_report.image_section(
+            self.bot.image_drawing, images_on
+        )
         if images_on:
             # Every fault of the image configuration the section above names as blocking
             # — the rasteriser, a template a switched-on output draws, a per-tier colour,
@@ -510,11 +378,15 @@ class SeasonCog(commands.Cog):
             approval_blockers += await approval_checks.image_configuration_faults(
                 self.bot.image_drawing
             )
-            image_lines += await self._calendar_capacity_warning(
-                season.id
+            image_lines += await season_review_report.calendar_capacity_warning(
+                season.id,
+                season_service=self.bot.season_service,
+                image_drawing=self.bot.image_drawing,
             )
-            image_lines += await self._attendance_capacity_warning(
-                season.id
+            image_lines += await season_review_report.attendance_capacity_warning(
+                season.id,
+                season_service=self.bot.season_service,
+                image_drawing=self.bot.image_drawing,
             )
             lineup_problems = await approval_checks.lineup_problems(
                 season.id,
@@ -1051,7 +923,9 @@ class SeasonCog(commands.Cog):
 
         section_lines: list[list[str]] = [lines, *[section.lines for section in sections]]
         images_on = await module.is_enabled("images")
-        section_lines.append(await self._build_image_review_section(images_on))
+        section_lines.append(await season_review_report.image_section(
+            self.bot.image_drawing, images_on
+        ))
         report: list[str] = []
         for block in section_lines:
             body = "\n".join(block).strip()

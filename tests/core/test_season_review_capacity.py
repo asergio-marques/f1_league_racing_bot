@@ -1,7 +1,7 @@
 """The season review's capacity checks, asked of the image module through the protocol core
 declares (#283).
 
-`SeasonCog` measures no template. It counts what the season holds, from its own tables, and asks
+The review measures no template. It counts what the season holds, from its own tables, and asks
 the drawing on the bot whether the image module could draw that: each division's race teams and
 the drivers seated in them for the lineup, and for the review's warnings the division holding the most rounds, the most
 drivers and the most race teams, with the most sessions any round is run over. The image module
@@ -28,6 +28,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from leaguebot.core.cogs.season_cog import SeasonCog
+from leaguebot.core.services.seasons import season_review_report
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.core.services.drivers.team_service import TeamService
@@ -187,6 +188,20 @@ def _cog(db_path, drawing):
     return cog
 
 
+async def _calendar_warning(cog) -> list[str]:
+    """The review's calendar warning, handed *cog*'s bot's season service and drawing."""
+    return await season_review_report.calendar_capacity_warning(
+        SEASON_ID, season_service=cog.bot.season_service, image_drawing=cog.bot.image_drawing
+    )
+
+
+async def _attendance_warning(cog) -> list[str]:
+    """The review's attendance, standings and check-in call warnings, handed the same."""
+    return await season_review_report.attendance_capacity_warning(
+        SEASON_ID, season_service=cog.bot.season_service, image_drawing=cog.bot.image_drawing
+    )
+
+
 # ── The lineup ────────────────────────────────────────────────────────────
 
 
@@ -257,8 +272,8 @@ async def test_the_calendar_and_the_sheet_ask_of_the_division_holding_the_most_r
         drawing,
     )
 
-    assert await cog._calendar_capacity_warning(SEASON_ID) == [WARNING, ""]
-    assert await cog._attendance_capacity_warning(SEASON_ID) == [WARNING, ""]
+    assert await _calendar_warning(cog) == [WARNING, ""]
+    assert await _attendance_warning(cog) == [WARNING, ""]
     assert drawing.asked[:2] == [
         ("calendar_review_problem", Held(longest, 25)),
         ("sheet_review_problem", Held(longest, 25)),
@@ -280,7 +295,7 @@ async def test_the_attendance_warnings_ask_of_the_season_s_counts_in_review_orde
     })
     cog = _cog(await _seed(tmp_path, SEASON), drawing)
 
-    assert await cog._attendance_capacity_warning(SEASON_ID) == [
+    assert await _attendance_warning(cog) == [
         WARNING,
         "  ⚠️ Drivers short. Enlarge it.",
         "  ⚠️ Teams short. Enlarge that.",
@@ -300,8 +315,8 @@ async def test_a_season_with_no_divisions_is_asked_only_of_the_check_in_call(tmp
     drawing = _Drawing()
     cog = _cog(await _seed(tmp_path, []), drawing)
 
-    assert await cog._calendar_capacity_warning(SEASON_ID) == []
-    assert await cog._attendance_capacity_warning(SEASON_ID) == []
+    assert await _calendar_warning(cog) == []
+    assert await _attendance_warning(cog) == []
     assert drawing.asked == [("checkin_review_problem", 2)]
 
 
@@ -315,7 +330,7 @@ async def test_a_season_with_no_sprint_asks_the_check_in_call_of_two_sessions(tm
     drawing = _Drawing()
     cog = _cog(await _seed(tmp_path, [("Pro", 1, formats, [])]), drawing)
 
-    assert await cog._attendance_capacity_warning(SEASON_ID) == []
+    assert await _attendance_warning(cog) == []
     assert drawing.asked[-1] == ("checkin_review_problem", 2)
 
 
@@ -323,8 +338,8 @@ async def test_a_season_the_templates_draw_earns_no_warning_and_no_blank_line(tm
     drawing = _Drawing()
     cog = _cog(await _seed(tmp_path, SEASON), drawing)
 
-    assert await cog._calendar_capacity_warning(SEASON_ID) == []
-    assert await cog._attendance_capacity_warning(SEASON_ID) == []
+    assert await _calendar_warning(cog) == []
+    assert await _attendance_warning(cog) == []
     assert [question[0] for question in drawing.asked] == [
         "calendar_review_problem",
         "sheet_review_problem",
@@ -349,9 +364,9 @@ CHECKS = [
      lambda cog: run_check("lineup_problems", cog.bot, SEASON_ID), []),
     ("round", "round_capacity_problem", lambda cog: _round_refusal(cog, 25), None),
     ("calendar", "calendar_review_problem",
-     lambda cog: cog._calendar_capacity_warning(SEASON_ID), []),
+     lambda cog: _calendar_warning(cog), []),
     ("check-in", "checkin_review_problem",
-     lambda cog: cog._attendance_capacity_warning(SEASON_ID), []),
+     lambda cog: _attendance_warning(cog), []),
 ]
 
 #: Each fault a check can meet: the drawing's, for every check, and the season's own counts, for
