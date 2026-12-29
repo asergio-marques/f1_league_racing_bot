@@ -323,9 +323,6 @@ async def test_the_review_is_refused_outside_placements(db_path, stage):
     pytest.param(
         (1,), "**`Alice`** — not yet placed, and has left the server",
         id="having-left",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#1110: an unsettled driver who has left is not said to have left"
-        ),
     ),
 ])
 async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(

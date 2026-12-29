@@ -695,9 +695,6 @@ async def test_a_refusal_found_when_the_confirmation_runs_updates_the_reply_and_
     assert await _stopped_at(league) is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1110: an unsettled driver who has left is not said to have left"
-)
 async def test_an_unsettled_driver_who_has_left_is_said_to_have_left_as_the_confirmation_runs(
     tmp_path, monkeypatch,
 ):

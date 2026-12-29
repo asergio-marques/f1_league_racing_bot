@@ -241,11 +241,6 @@ async def test_channel_presence_answers_only_what_discord_proves(found, denied, 
 #: A fake driver's account: an ID no Discord account holds.
 _GHOST = 9000000000000000001
 
-_LEFT_UNSAID = pytest.mark.xfail(
-    strict=True, reason="#1110: an unsettled driver who has left is not said to have left"
-)
-
-
 @pytest.mark.parametrize(
     "asked, gone, listed",
     [
@@ -267,7 +262,6 @@ _LEFT_UNSAID = pytest.mark.xfail(
              "**Bob** — awaiting approval, and has left the server",
              "**3** — correcting their signup", "**Ghost** — not yet placed"],
             id="for the review, two having left",
-            marks=_LEFT_UNSAID,
         ),
         pytest.param(
             {"in_code": True}, {1, 2},
@@ -275,7 +269,6 @@ _LEFT_UNSAID = pytest.mark.xfail(
              "**`Bob`** — awaiting approval, and has left the server",
              "**`3`** — correcting their signup", "**`Ghost`** — not yet placed"],
             id="for a refusal, two having left",
-            marks=_LEFT_UNSAID,
         ),
     ],
 )
