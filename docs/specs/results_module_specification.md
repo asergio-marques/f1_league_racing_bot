@@ -571,6 +571,7 @@
 ### Opening the review
 - [RES-REV-015] Opening a round's review is a change of the queue, asked for when the last session is entered or, where the round waits for a previous one, when that wait ends, when a resubmission replaces the round's results, and when a resubmission is cancelled, lapses or fails.
 - [RES-REV-016] The round's results and standings shall be posted first, as Provisional Results, after a resubmission included, and the penalty review's prompt after them. A post that fails stops the queue, and the prompt waits behind it.
+  - [RES-REV-133] While another round of the division is being amended they shall be held back, and the prompt posted without them. After a resubmission the earlier tables stand meanwhile. Approving the reports posts them.
 - [RES-REV-017] The opening is worked on the league's lane, and the prompt follows on the round's.
 - [RES-REV-018] A post of the results or standings that is discarded shall be named, with the commands that post it, and the prompt shall still be posted.
 - [RES-REV-019] Where the save that opens the review, or the post of its prompt, is discarded, the review shall be opened again at once, a fresh prompt replacing the dead one.
@@ -578,11 +579,12 @@
   - [RES-REV-021] Where it was the save, nothing was changed, and the reply shall say so and that the review is being opened again.
 - [RES-REV-022] Discard shall be refused on the jobs that ask for the review again, on those that close its opening, either approval or the opening of the appeals review, and on the one that marks a resubmission. Discarding one would leave the round in its review with no prompt until the bot restarts. It shall likewise be refused on the jobs that replace a deleted submission channel: without them the round would have no submission channel, or, before its last session is entered, take no results, until the bot restarts.
 - [RES-REV-023] Where a table's post or the prompt's is discarded, the opening shall be recorded `Incomplete` rather than `Success`, naming each table not posted, with the commands that post it, and the prompt as being posted again. Where both were, the tables shall be named as posted again with the review, and no command given.
+  - [RES-REV-134] So shall an opening whose results and standings were held back, saying that they were not posted, which round is being amended, and that approving the reports posts them. A review a restart brings back adds no such line.
 - [RES-REV-024] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel deleted shall have it replaced, as set out above, and one that finds it unusable shall stop the queue, for the channel to be put right and Retry pressed.
 
 ### The penalty review
 - [RES-REV-025] The prompt shall carry the staged penalties, the staged pardons, and the buttons "Add Penalty", "No Penalties / Confirm", "Approve", "Resubmit Initial Results" and "Attendance Pardon", with one to remove each entry staged.
-  - [RES-REV-026] It shall also name the round and the division, say that the interim results are posted, and list the drivers in the round's results, each once under their current account.
+  - [RES-REV-026] It shall also name the round and the division, say that the interim results are posted or, where not all were posted with the review, say so and that approving posts them, and list the drivers in the round's results, each once under their current account.
   - [RES-REV-027] A pardon shall be listed by driver and kind, its justification being left to the log channel.
   - [RES-REV-028] It shall warn of the sanctions approving applies: after the pardons, the attendance module's warning of each driver the approval takes to or over a limit, the staged pardons counted, so that they can be pardoned first. It is redrawn as a pardon is staged or removed, and says that no sanction applies where the round is the division's last. Nothing is added where attendance is off or nobody reaches a limit.
 - [RES-REV-029] A prompt has room for a limited number of the buttons that remove: nineteen on the penalty review's, the penalties' before the pardons', and twenty on the appeals review's. The entries beyond are listed and applied like the rest, and gain a button as others are removed.
@@ -627,7 +629,7 @@
   - [RES-REV-062] It shall be refused, and nothing discarded, where the submission channel no longer exists.
   - [RES-REV-063] The press shall be recorded as one entry in the log channel, naming who pressed and every penalty and pardon discarded.
 - [RES-REV-064] The results already given shall stand, published and counted, until every session has been given again, and shall then be replaced all at once.
-- [RES-REV-065] The new tables shall then be posted, each earlier one coming down once its replacement stands.
+- [RES-REV-065] The new tables shall then be posted, save as [RES-REV-133] has it, each earlier one coming down once its replacement stands.
 - [RES-REV-066] It shall carry a button "Cancel", a league manager's, which ends it at any step, the choice of a points configuration included, and posts the penalty review's prompt again. The earlier results are kept, and the penalties and pardons discarded are not restored.
   - [RES-REV-067] Once the prompt is back, "Resubmission cancelled. The earlier results stand." shall be posted in the channel, and the log channel shall record the cancellation, naming who cancelled, and saying that the earlier results stand and that the button is pressed again to start over.
 - [RES-REV-068] However it ends, every message still offering its points configurations shall close in place, with no buttons: "ℹ️ This choice is closed: the resubmission ended." A press on one still standing shall be refused, and shall not enter its session in a later resubmission.
@@ -959,6 +961,7 @@
 - [RES-RST-005] A round awaiting its verdicts shall have its review posted again in its channel, the old prompt and any approval message being deleted. What was staged is lost.
   - [RES-RST-006] The prompt shall say that the bot restarted, that anything staged before it was lost and is to be staged again, and that the log channel lists what was staged. It shall say so whether or not anything was staged, and keep saying so as items are staged and removed.
   - [RES-RST-007] Where its channel is gone, a fresh one shall be created for it, as set out under Reviewing a round's results.
+  - [RES-RST-016] Where its results and standings were not all posted, all shall be posted afresh with it, replacing those that went out, unless another round of the division is still being amended. The review shall then come back without them.
 - [RES-RST-008] A resubmission shall end, the earlier results kept and the penalty review posted again, with the notice of a restart. The channel shall be told that the sessions entered so far were lost, and the log channel record a lapse, naming who started it.
   - [RES-RST-009] One with a paste, or a pressed choice of configuration, still in hand on the queue goes on.
   - [RES-RST-010] Where the channel is gone, the resubmission shall still be ended and its lapse recorded, and the penalty review posted in a fresh channel.
