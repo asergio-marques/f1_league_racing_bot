@@ -359,11 +359,15 @@ class ChangeType:
     no member waits on (a bot's); or the line of a job whose own was discarded with it. They are
     written in the save that marks the change done.
 
-    *tell_origin* says from what became of a change asked for by another's step (a follow-on) a
-    note for the reply of the member who made that other change, where it is still held to update:
-    a prompt the league discarded, which the member's reply has no other way of hearing of. None,
-    or a note of None, tells nothing; the note is added beneath what the reply already says, or
-    stands in the log alone once the reply can no longer be updated.
+    *tell_origin* says from what became of a change a note for a member's reply that is not its
+    own: the reply of the member who made the change whose step asked for it (a follow-on), or one
+    a command lent it (`ChangeQueue.lend_reply`). It tells what that reply has no other way of
+    hearing of, such as a prompt the league discarded, or the image notices of what the change
+    drew (`tell_image_notices`). The note is added beneath what the reply already says, or sent
+    to the same member alone where the reply has no room for it; once the reply can no longer be
+    updated it stands in the log alone. Only a kind with the hook is lent a reply, or passes the
+    one it was lent on to its own follow-ons, so a kind that draws nothing declares it for that
+    alone (`results.resubmission.swap`). A note of None tells nothing.
 
     *reply_taken_down*, on a change one of whose jobs deletes a channel the member may have pressed
     in (an approval deletes the channel it was pressed in), says from what became of the change
