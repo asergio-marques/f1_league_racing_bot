@@ -29,6 +29,7 @@ from leaguebot.framework.models.change import PlannedStep, StepFailedOnDiscord
 from leaguebot.framework.services.posting.standing_post_handler import delete_standing, post_standing
 from leaguebot.core.services.seasons.season_service import round_facts_on
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.weather.stores import forecast_store, weather_draw_store
 
 if TYPE_CHECKING:
@@ -214,6 +215,11 @@ async def _discord_delete(bot: "LeagueBot", channel_id: int, message_id: int) ->
 # The send of a forecast and of a mystery round's notice
 # ---------------------------------------------------------------------------
 
+#: The attribute set on the `StepFailedOnDiscord` a forecast's send raises, telling it from a stop
+#: before any send: only the first says what became of a picture or its text.
+SEND_FAILED_ATTRIBUTE = "forecast_send_failed"
+
+
 @posts_in_a_job
 async def post_phase_message(
     bot: "LeagueBot",
@@ -235,7 +241,8 @@ async def post_phase_message(
     is posted by `cancellation_notice`.
 
     **A transport failure stops the queue at the post job**, whose next try posts the text
-    [WTH-PST-027]: a message Discord refuses, a channel the bot cannot fetch and one that is not a
+    [WTH-PST-027]: a message Discord refuses or does not answer (`UPLOAD_FAULTS`; such a stop is
+    marked with `SEND_FAILED_ATTRIBUTE`), a channel the bot cannot fetch and one that is not a
     text channel raise `StepFailedOnDiscord`, text or graphic alike: a channel Discord reports gone
     with no cause, so that the stop notice says it is gone, and every other failure from the Discord
     fault where there is one. The text is composed again when it is finally sent, never a picture
@@ -268,15 +275,17 @@ async def post_phase_message(
             return await post_standing(
                 channel, attachment_text, file=attachment, mentions=mentions
             )
-        except discord.HTTPException as exc:
+        except UPLOAD_FAULTS as exc:
             log.warning(
                 "post_phase_message: failed to post phase %s for division %s: %s",
                 phase_number, division_id, exc,
             )
             what = "the forecast" if attachment is None else f"the Phase {phase_number} forecast"
-            raise StepFailedOnDiscord(
-                f"{what} could not be posted to <#{channel_id}>: {exc}"
-            ) from exc
+            failure = StepFailedOnDiscord(
+                f"{what} could not be posted to <#{channel_id}>: {str(exc) or type(exc).__name__}"
+            )
+            setattr(failure, SEND_FAILED_ATTRIBUTE, True)
+            raise failure from exc
     finally:
         # One `finally` around both manners, discarding the graphic where there is one. Two of
         # its exits abandon the picture *before* the send — an unfetchable channel and one that

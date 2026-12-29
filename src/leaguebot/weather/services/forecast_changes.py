@@ -16,8 +16,10 @@ the amendment gives at once [ARC-TIM-008]. The change's jobs are:
   picture on the first try alone. Its record saves the message's id with the job's mark, and it
   plans the deletion of the forecast it supersedes (phase 2 supersedes 1, 3 supersedes 2), then
   of the invalidation notice where one stands, whichever phase or mystery round notice it posted.
-  A forecast Discord refuses, or whose forecast channel is unset, stops the queue [WTH-PST-025,
-  WTH-PST-027], nothing deleted.
+  A forecast Discord refuses or does not answer, or whose forecast channel is unset, stops the
+  queue [WTH-PST-025, WTH-PST-027], nothing deleted. What the picture said (its notices, why it
+  was not drawn, what became of its text) goes with the result and with every stop
+  (`DrawnKept`), for the try that posts to hand back.
 - `delete_forecast`: the deletion of one recorded forecast, whose record carries the forgetting
   of the row; a refusal stops the queue and keeps the row. It deletes the part the row names, and
   plans a `delete_forecast_part` job, weather's own step built on the shared `delete_replaced`
@@ -59,10 +61,12 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     GuildUnavailable,
+    PictureMissed,
     PlannedStep,
     StepFailedOnDiscord,
     StepKind,
     StepResult,
+    TextOutcome,
     Verdict,
 )
 from leaguebot.core.models.cancellation import SCOPE_ROUND
@@ -87,7 +91,8 @@ from leaguebot.core.services.cancellations.cancellation_notice_service import (
     failure_log_lines,
     round_label,
 )
-from leaguebot.core.services.modules.image_drawing import with_host_remedy
+from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.services.modules.image_drawing import why_not_drawn, with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.core.services.rounds.round_steps import judge_kept, named_now, round_number_now
@@ -358,7 +363,7 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
 
     async def post(ctx: StepContext) -> StepResult:
         # What the picture said when it was drawn, on the first try, is kept with every stop that
-        # follows, so that the try which posts hands it back, never lost with a refused post.
+        # follows, so that the try which posts hands it back, never lost with a stopped post.
         pictured = framed_picture_lines(ctx.named, ctx.what, (), kept=ctx.kept, label="forecast")
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
@@ -401,13 +406,23 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 round_id, phase,
                 values=forecast_values(phase, payload, payload if phase == 1 else first),
             )
+            lines = tuple(
+                with_host_remedy(line, then="the next forecast is posted with its picture")
+                for line in drawn_lines
+            )
+            # A line marked with its fault (`FaultWords`) is why there is no picture.
             pictured = framed_picture_lines(
-                ctx.named, ctx.what,
-                tuple(
-                    with_host_remedy(line, then="the next forecast is posted with its picture")
-                    for line in drawn_lines
-                ),
-                kept=ctx.kept, label="forecast",
+                ctx.named, ctx.what, lines, kept=ctx.kept, label="forecast",
+            ).missing_from(
+                [
+                    PictureMissed(
+                        label="forecast",
+                        why=why_not_drawn(line.reason, line.source, template="weather"),
+                        text=TextOutcome.NEXT, line=index,
+                    )
+                    for index, line in enumerate(lines) if isinstance(line, FaultWords)
+                ],
+                lines,
             )
         try:
             parts = await forecast_cleanup_service.post_phase_message(
@@ -422,7 +437,18 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 drawing=drawing,
             )
         except StepFailedOnDiscord as stop:
+            if getattr(stop, forecast_cleanup_service.SEND_FAILED_ATTRIBUTE, False):
+                cause = stop.__cause__
+                assert cause is not None, "a refused send is raised from its fault"
+                pictured = (
+                    pictured.text_failed(cause) if attachment is None
+                    else pictured.missing(
+                        PictureMissed(label="forecast", why=None, text=TextOutcome.NEXT)
+                    )
+                )
             raise pictured.carried_by(stop) from stop.__cause__
+        if attachment is None:
+            pictured = pictured.text_now(TextOutcome.SENT)
         result = {
             "new": list(parts), "channel_id": int(rnd.forecast_channel_id),
             "phase": phase,
@@ -441,7 +467,10 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 "round_id": round_id, "division_id": rnd.division.id,
                 "phase": INVALIDATION_NOTICE, "message_id": notice,
             }),)
-        return StepResult(result=result, then=then, lines=pictured.lines, linked=pictured.linked)
+        return StepResult(
+            result=result, then=then, lines=pictured.lines, linked=pictured.linked,
+            drawn=pictured.drawn(),
+        )
 
     async def record_post(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         parts = [int(each) for each in result.result["new"]]
