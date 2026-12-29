@@ -30,9 +30,9 @@ from leaguebot.image.models.image_catalogues import (
     catalogue_for,
     row_crop_fields,
 )
+from leaguebot.image.services.aspects.driver_flags import place_driver_flag
 from leaguebot.image.utils.svg_document import FieldIndex
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.core.utils.nationality_data import country_for_nationality
 
 log = logging.getLogger(__name__)
 
@@ -137,20 +137,10 @@ def build_fill_spec(
         if f"{stem}_team_image" in declared:
             image_data[f"{stem}_team_image"] = ("team", entry.team_key or entry.team_name)
 
-        # The flag. A nationality the league collects but this driver did not state is an
-        # ordinary emptied optional and reports as one; a league that switched collection
-        # off at its source has configured a graphic with no flags, and that raises nothing.
-        flag_id = f"{stem}_driver_flag"
-        if flag_id in declared:
-            # The switch is read **first**: a driver who stated a nationality before the
-            # league turned collection off still holds one, and testing the value first
-            # would draw their flag alone among a table of blanks.
-            if not drawing.nationality_collected:
-                empty_quietly.append(flag_id)
-            elif entry.nationality:
-                image_data[flag_id] = ("flag", country_for_nationality(entry.nationality) or "")
-            else:
-                empty.append(flag_id)
+        place_driver_flag(
+            f"{stem}_driver_flag", entry.flag, declared,
+            image_data=image_data, reported=empty, quietly=empty_quietly,
+        )
 
         if drawing.is_qualifying:
             put(f"{stem}_best_lap", entry.best_lap)

@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 from lxml import etree
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG
+from leaguebot.image.services.aspects.driver_flags import flag_of
 from leaguebot.image.services.aspects.image_results_service import (
     QUALIFYING_TEMPLATE_KEY,
     RACE_TEMPLATE_KEY,
@@ -89,7 +91,7 @@ def _entry(ordinal: int, **overrides) -> ResultsEntry:
         points="25",
         postrace_penalty="—",
         appeal_penalty="—",
-        nationality="British",
+        flag=flag_of("British", accepted=True),
         tyre="Soft",
         best_lap="1:23.456",
         gap="+1.000",
@@ -297,10 +299,10 @@ def test_a_recorded_nationality_resolves_a_flag():
     assert spec.image_data["row_1_driver_flag"] == ("flag", "United Kingdom")
 
 
-def test_an_absent_nationality_the_league_collects_is_an_ordinary_emptied_field():
+def test_an_absent_nationality_the_league_accepts_is_an_ordinary_emptied_field():
     root = _template(1, _QUALIFYING_ROW)
     spec = build_fill_spec(
-        _drawing(QUALIFYING_TEMPLATE_KEY, [_entry(1, nationality=None)]), root
+        _drawing(QUALIFYING_TEMPLATE_KEY, [_entry(1, flag=FLAG_MISSING)]), root
     )
     assert "row_1_driver_flag" in spec.empty
     assert "row_1_driver_flag" not in spec.image_data
@@ -310,25 +312,11 @@ def test_nationality_switched_off_at_its_source_raises_nothing():
     root = _template(1, _QUALIFYING_ROW)
     drawing = _drawing(
         QUALIFYING_TEMPLATE_KEY,
-        [_entry(1, nationality=None)],
-        nationality_collected=False,
+        [_entry(1, flag=NO_FLAG)],
     )
     spec = build_fill_spec(drawing, root)
     assert "row_1_driver_flag" in spec.empty_quietly
     assert "row_1_driver_flag" not in spec.empty
-
-
-def test_the_switch_beats_a_nationality_the_driver_already_stated():
-    """The switch is read before the value, so no driver keeps a flag the others lost."""
-    root = _template(1, _QUALIFYING_ROW)
-    drawing = _drawing(
-        QUALIFYING_TEMPLATE_KEY,
-        [_entry(1, nationality="British")],
-        nationality_collected=False,
-    )
-    spec = build_fill_spec(drawing, root)
-    assert "row_1_driver_flag" not in spec.image_data
-    assert "row_1_driver_flag" in spec.empty_quietly
 
 
 def test_a_tyre_is_always_offered_to_the_resolver():
@@ -527,7 +515,7 @@ def test_the_bonus_is_held_by_the_entry_that_did_not_finish():
 def test_a_driver_who_stated_no_nationality_is_among_the_sample():
     root = _template(6, _QUALIFYING_ROW)
     drawing = build_results_drawing(root, QUALIFYING_TEMPLATE_KEY, _teams())
-    assert "Other" in {entry.nationality for entry in drawing.entries}
+    assert "Other" in {entry.flag.country for entry in drawing.entries}
 
 
 def test_a_server_with_no_team_beyond_the_reserve_is_rejected():

@@ -14,6 +14,7 @@ from leaguebot.results.models.session_result import (
     QualifyingSessionResult,
     RaceSessionResult,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.services.aspects.image_results_service import (
     QUALIFYING_TEMPLATE_KEY,
     RACE_TEMPLATE_KEY,
@@ -318,15 +319,11 @@ def test_a_tyre_that_was_never_recorded_is_none():
 # ── Nationality ───────────────────────────────────────────────────────────
 
 
-def test_a_recorded_nationality_reaches_the_entry():
-    drawing = _resolve([_qual(1, 10)], nationalities={10: "British"})
-    assert drawing.entries[0].nationality == "British"
-
-
-def test_nationality_collection_switched_off_is_carried_on_the_drawing():
-    drawing = _resolve([_qual(1, 10)], nationality_collected=False)
-    assert drawing.nationality_collected is False
-    assert drawing.entries[0].nationality is None
+def test_each_drivers_flag_reaches_their_entry():
+    """The composer places the flag it is handed for each driver; one it is handed none for is
+    missing theirs."""
+    drawing = _resolve([_qual(1, 10), _qual(2, 20)], flags={10: DriverFlag(country="United Kingdom")})
+    assert [e.flag for e in drawing.entries] == [DriverFlag(country="United Kingdom"), FLAG_MISSING]
 
 
 # ── The name drawn and the artwork key part company (#381) ────────────────

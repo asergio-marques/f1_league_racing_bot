@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
 from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
@@ -47,8 +48,8 @@ class ResultsEntry:
     appeal_penalty: str | None
     #: What the team's artwork is found by: its shorthand (#381). The drawn name where None.
     team_key: str | None = None
-    #: The datum behind ``row_<x>_driver_flag``. None where the driver recorded none.
-    nationality: str | None = None
+    #: What stands at ``row_<x>_driver_flag``.
+    flag: DriverFlag = FLAG_MISSING
     #: Qualifying only.
     tyre: str | None = None
     best_lap: str | None = None
@@ -85,10 +86,6 @@ class ResultsDrawing:
     season_number: str | None = None
     fastest_lap: FastestLapBlock | None = None
     fastest_lap_colour: str | None = None
-    #: True where the league collects a driver's nationality at all. Where it does not, an
-    #: empty flag field is exactly what was configured and raises nothing [IMG-ART-036,
-    #: IMG-SET-060].
-    nationality_collected: bool = True
     entries: list[ResultsEntry] = field(default_factory=list)
     #: Whether the round is a mystery round, which the composer says and never spells: the
     #: race name is then ``MYSTERY_GRAND_PRIX`` whatever it was handed.

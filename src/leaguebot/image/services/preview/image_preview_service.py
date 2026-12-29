@@ -916,11 +916,10 @@ async def build_results_preview(
                 for d in drivers
                 if (d.team_key or d.team_name) in team_key_of
             },
-            nationalities=flags,
+            flags={d.key: d.flag for d in drivers},
             division_tier=context.division_tier,
             season_number=context.season_number,
             fastest_lap_colour=getattr(config, "fastest_lap_colour", None),
-            nationality_collected=context.nationality_collected,
         )
         requests.append(
             (

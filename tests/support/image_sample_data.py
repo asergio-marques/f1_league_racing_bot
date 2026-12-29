@@ -288,7 +288,7 @@ def build_results_drawing(root, template_key: str, teams):
 
     driver_names: dict[int, str] = {}
     team_names: dict[int, str] = {}
-    nationalities: dict[int, str | None] = {}
+    flags = {}
     points_map: dict[int, int] = {}
     dsq_phase_map: dict[int, str] = {}
 
@@ -301,9 +301,7 @@ def build_results_drawing(root, template_key: str, teams):
         # `inline-size` bound being reached on a row that is not the first.
         driver_names[user_id] = LONG_DRIVER_NAME if index == 2 else f"Test Driver {index}"
         team_names[role_id] = getattr(record, "name", "") or f"Team {index}"
-        nationalities[user_id] = SAMPLE_LINEUP_NATIONALITIES[
-            (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-        ]
+        flags[user_id] = sample_flag(index - 1)
         return user_id, role_id
 
     rows: list = []
@@ -422,10 +420,9 @@ def build_results_drawing(root, template_key: str, teams):
         points_map=points_map,
         driver_names=driver_names,
         team_names=team_names,
-        nationalities=nationalities,
+        flags=flags,
         dsq_phase_map=dsq_phase_map,
         fastest_lap_colour="#A020F0",
-        nationality_collected=True,
     )
 
 

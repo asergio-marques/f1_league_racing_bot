@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Callable, Collection, Mapping, Protocol, Sequence
 
+from leaguebot.image.models.driver_flag import DriverFlag
 from leaguebot.image.models.results_drawing import ResultsDrawing
 from leaguebot.image.models.standings_drawing import RoundHeading, StandingsDrawing
 
@@ -179,11 +180,10 @@ class PreviewSources(Protocol):
         driver_names: Mapping[int, str],
         team_names: Mapping[int, str],
         team_keys: Mapping[int, str],
-        nationalities: Mapping[int, str | None],
+        flags: Mapping[int, DriverFlag],
         division_tier: str | int | None,
         season_number: str | int | None,
         fastest_lap_colour: str | None,
-        nationality_collected: bool,
     ) -> ResultsDrawing:
         """What a session's results graphic draws, composed as a posting composes it from the
         sample classification, as scored by ``score_rows``, and the names handed in; the points
