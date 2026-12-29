@@ -61,7 +61,8 @@ class SeasonReview:
     follows. *faults* are the private messages, in order, each whole, saying what withholds the
     button. *view* names the button's family, as the builder's factory knows it.
 
-    *question* and *evidence* are None where the button is withheld. The evidence is the season's
+    *question* and *evidence* are None where the review itself withholds the button; the queue
+    withholds it too where a picture it was to draw will not draw. The evidence is the season's
     fingerprint, taken once the report is complete, which a press compares the season against.
     """
 
@@ -175,6 +176,8 @@ async def placements_review(
     # queue, which draws and posts each after the report sections queued before it
     # (`after_sections`), so a division's pictures stand under its own banner; the section
     # that stands in for each is carried with it (posted only where Discord refuses the file).
+    # Both gates are stated exceptions of their own [ARC-ERR-021]: a fault in either already
+    # answers False there, so neither needs a catch-all here.
     pictures: list[dict[str, Any]] = []
     draws_calendar = await image_drawing.calendar_wanted()
     draws_lineup = await image_drawing.lineup_wanted()
@@ -486,8 +489,9 @@ async def mid_season_review(
 
     **It withholds its button on what would stop the confirmation**, as the first
     review does: an unsettled signup, a division's role the bot cannot give its drivers, a
-    channel a division posts to that is not set or no longer on the server, a fault of the
-    image configuration, and any lineup the review shows that will not draw.
+    channel a division posts to that is not set or no longer on the server, and a fault of the
+    image configuration. A lineup that will not draw withholds it too, which the queue finds as it
+    draws the review (`season_review_changes`).
     """
     report: list[str] = []
     pictures: list[dict[str, Any]] = []
