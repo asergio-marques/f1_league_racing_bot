@@ -903,7 +903,9 @@ async def test_a_last_session_pasted_alone_keeps_its_tables_notices_to_the_log_c
     assert await stopped_job(league.db_path) is None
     assert ("FEATURE_RACE", "ACTIVE") in await _sessions(league)
     notices = logged_notices(league.bot.log_channel)
-    assert len(notices) == 3, notices
+    # The stand-in race drawing names no season, division or round: each is known by its end.
+    assert [label.partition(" — ")[2] for label in notices] == [
+        "Race", "drivers standings", "constructors standings"], notices
     assert f"✅ **{RACE}** results saved." in _said(league)
     public = [*league.texts(SUBMISSION_CHANNEL), *league.texts(RESULTS)]
     kept_out = ["Image notices", *(line for told in notices.values() for line in told)]
