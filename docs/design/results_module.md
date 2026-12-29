@@ -893,7 +893,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The opening and final classifications | standing post | the division's standings channel | as for a table | `classification_posts`, with each championship's channel, written in the record that marks the posting done; where a posting fails part-way, the job keeps what was already posted for the other championship and any message of the refused one that could not be taken down, and its next try removes them | takes the opening one down, from the channel it was posted in; a final classification belongs to a completed season, which the switch-off never reads |
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, every message of it, saved in the job's `record` (`verdict_store.record_announcement`) | takes every message down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
-| An attendance sanction card | notice | the verdicts channel | the driver it names | kept in no table; the job's result alone, for its next try to remove; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [RES-VER-009, RES-AMD-084, RES-VER-026]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
+| An attendance sanction card | notice | the verdicts channel | the driver it names | kept in no table; the job's result alone, for its next try to remove or a Discard to name; the round's banner above it is marked `heads_sanctions`, where one heads it, and none where the heading raised for it was discarded (which banner: [RES-VER-009, RES-AMD-084, RES-VER-026]; `_sanction_heading_on` holds the cases, and `_round_banner_stands_last_on` judges whether the round's banner stands last) | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply, or a refusal, went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser, or a refused amendment's opener, is named, not pinged) | not kept | leaves it |
 | The batch notice (not posted where its channel is gone) | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
@@ -1245,6 +1245,14 @@ prompt change's `close`, `results.appeals.open`'s
 `open` and `close`, both approvals' `close`, and the resubmission's `mark` (each reader says what
 dropping it would leave). The results specification says what each discard leaves a league
 [RES-REV-022].
+
+**A discarded post that left a message standing is told as posted.** `review_verdicts.not_done`
+words each line from what the job left (`StepView.left_standing`) as well as from its name, so that
+"not posted" and "not announced" are said only where nothing stands [RES-VER-030]. So every job of
+the announcements keeps its messages under `new`, the heading's included, and a try that removes an
+earlier one's copy takes it out of there (`standing_posts.remove_kept`)
+(`test_a_review_post_sent_but_not_recorded_is_named_as_standing_once_discarded`,
+`test_a_heading_a_retry_took_down_is_named_as_not_posted_once_discarded`).
 
 **Refusals by name.** A change's refusals are its check's, worded where the check is written. Two
 are raised inside a save and caught by name there: `StagedPointsNotApprovable`, which refuses a
