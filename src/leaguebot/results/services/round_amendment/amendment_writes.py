@@ -359,7 +359,10 @@ async def snapshot_before_amendment_on(
 def snapshot_record(snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The results *snapshot* holds, as `results_record.round_record_on` records a round's, for
     the audit's account of what an approved amendment replaced [RES-LOG-014]. The snapshot's
-    `pardons` are attendance's own value, and are left unread."""
+    `pardons` are attendance's own value, and are left unread.
+
+    The audit reads the snapshot rather than a copy kept for it: the snapshot holds the round as
+    it stood until the final save drops it, so a copy would hold the same rows twice."""
     records: list[dict[str, Any]] = []
     for state in snapshot["sessions"]:
         drivers = state["driver_rows"]

@@ -790,8 +790,7 @@ the other deletes the round's sessions.
 - **The results an amendment replaced are read from its snapshot**
   (`amendment_writes.snapshot_record`), which is the round as it stood before stage one and what
   a revert restores. The snapshot's own pardons are attendance's value, and are left unread.
-  *Rejected:* a second copy kept for the audit, which would have to be kept in step with the
-  snapshot.
+  *Rejected:* a second copy kept for the audit, which would hold the same rows twice.
 - **Pardons are read through the hook** (`recorded_pardons_on`, "Attendance, through
   `AttendanceAfterReview`"), on the save's connection, as the round carries them: a report
   approval reads them after its writes, and an approved amendment twice, before its save
