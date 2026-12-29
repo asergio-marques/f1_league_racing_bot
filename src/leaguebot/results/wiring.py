@@ -727,7 +727,9 @@ def start_up_steps(bot: "LeagueBot") -> "tuple[StartUpStep, ...]":
         # database, unapproved; recovering a submission channel whose results were saved but never
         # posted posts its standings from that database. Reverting the amendments first means
         # those standings are built from the round as it raced, wherever the revert succeeds.
-        ("orphaned amend channels", lambda: recover_orphaned_amend_channels(bot, queue=bot.change_queue)),
+        # And a review brought back holds its tables back while another round is being amended,
+        # judged in its own save: the undoing, asked first, has ended that hold by then.
+        ("orphaned amend channels",lambda: recover_orphaned_amend_channels(bot, queue=bot.change_queue)),
         # Submission channels left open by a previous run. The paste they were waiting for died
         # with the process, so each is asked of the queue as a review put back or a submission
         # restarted, which asks `results.submission.open` afresh as a follow-on.
