@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -3546,15 +3547,21 @@ async def test_a_discard_hook_that_raises_is_logged_and_the_discard_goes_ahead_w
                      id="a database fault"),
         pytest.param(RuntimeError("boom"), "the bot hit an internal fault", "RuntimeError",
                      id="an unexpected fault"),
+        pytest.param(aiohttp.ServerDisconnectedError("Server disconnected"),
+                     "Discord could not be reached or did not answer", "ServerDisconnectedError",
+                     id="a dropped connection",
+                     marks=pytest.mark.xfail(
+                         strict=True,
+                         reason="#1178: a dropped connection still reads as an internal fault")),
     ],
 )
 async def test_a_stop_notice_names_its_fault_in_plain_words_never_the_exception(
     env, error, words, kind,
 ):
-    """A job faults, once on the database ("database is locked") and once on something nobody
-    foresaw ("boom"). The stop notice in the log channel names the kind of fault in plain words,
-    "failed (the bot could not read or write its database)" or "failed (the bot hit an internal
-    fault)", and carries neither the exception's type nor its message; so does the line of a
+    """A job faults, once on the database ("database is locked"), once on something nobody foresaw
+    ("boom") and once on a connection to Discord that drops. The stop notice in the log channel names the kind of fault in plain words,
+    "failed (the bot could not read or write its database)", "failed (the bot hit an internal
+    fault)" or "failed (Discord could not be reached or did not answer)", and carries neither the exception's type nor its message; so does the line of a
     Retry that fails again."""
     api = _api()
 
