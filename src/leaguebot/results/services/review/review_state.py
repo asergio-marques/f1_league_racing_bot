@@ -187,6 +187,15 @@ def _pen_label(sp: StagedPenalty) -> str:
     return f"+{sp.penalty_seconds}s" if sp.penalty_seconds > 0 else f"{sp.penalty_seconds}s"
 
 
+def _entries_named(staged: list[StagedPenalty], places: list[int]) -> str:
+    """The entries at *places* as a refusal names them, by the number on their Remove button and
+    their seconds, in the order given: "#3 (**-5s**) and #2 (**-10s**)"."""
+    named = [f"#{place + 1} (**{_pen_label(staged[place])}**)" for place in places]
+    if len(named) == 1:
+        return named[0]
+    return f"{', '.join(named[:-1])} and {named[-1]}"
+
+
 async def _shown(state: PenaltyReviewState, driver_user_id: int) -> int:
     """The account a message names *driver_user_id*'s driver by: the one they use now.
 
@@ -208,16 +217,26 @@ async def _named_drivers(
     a mention alone shows as an unknown user (#706). A real driver is named by mention alone.
     Every staged list a penalty or appeals review draws, the approval question's among them, and
     the reply to each press, a refusal among them, name their drivers through here; the attendee list
-    names its own the same way, and a log line keeps the mention alone. Read on one connection,
-    however many.
+    names its own the same way. A log line keeps the mention alone, save that of a refusal a
+    change's check gives (a removal's, or an amendment's approval's [RES-AMD-087]), which holds the
+    reply and so the test name, and those that name a queued Add Penalty or Add Correction request.
+    Read on one connection, however many.
     """
     ids = list(dict.fromkeys(driver_user_ids))
     if not ids:
         return {}
     async with get_connection(state.db_path) as db:
-        current_of = await current_account_map_for_division(db, state.division_id)
-        shown = {uid: int(current_of.get(uid, uid)) for uid in ids}
-        names = await driver_test_names_on(db, sorted(set(shown.values())))
+        return await _named_drivers_on(db, state.division_id, ids)
+
+
+async def _named_drivers_on(
+    db: aiosqlite.Connection, division_id: int, driver_user_ids: Iterable[int],
+) -> dict[int, str]:
+    """`_named_drivers` for a caller that holds no review, such as an amendment's approval check:
+    read on *db*, for the drivers of the division."""
+    current_of = await current_account_map_for_division(db, division_id)
+    shown = {uid: int(current_of.get(uid, uid)) for uid in driver_user_ids}
+    names = await driver_test_names_on(db, sorted(set(shown.values())))
     named = {}
     for uid, current in shown.items():
         name = names.get(current)

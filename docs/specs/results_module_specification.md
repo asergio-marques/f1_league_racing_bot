@@ -799,7 +799,7 @@
 ### The reports and the appeals
 - [RES-AMD-046] A verdict shall survive an amendment: each penalty and correction shall follow its driver onto the corrected results, with its justification, who gave it and when.
 - [RES-AMD-047] Approving a stage shall leave the round carrying exactly the reports, appeals and pardons that stage held, so that amending a round twice leaves it as the second amendment settled it, and adds nothing to the sanctions of the first.
-  - [RES-AMD-048] One approved without change leaves the decisions exactly as they stood.
+  - [RES-AMD-048] One approved without change leaves the decisions exactly as they stood, save as [RES-AMD-087] has it.
 - [RES-AMD-049] The attendance pardons of the round may be changed in the report stage, and there alone.
   - [RES-AMD-050] They are shown only while the attendance module is on.
 - [RES-AMD-051] The two stages are worked as the reviews of a round are, save that:
@@ -809,6 +809,7 @@
   - [RES-AMD-055] the channel is not locked, a message typed in it being left to stand; and
   - [RES-AMD-056] approving a stage moves nothing: the round stays final, its division is not finished again, and its season is not moved on again.
 - [RES-AMD-057] A stage shall be approved once. A second approval shall change nothing, and one pressed while the first is in hand shall be refused. So shall every other control of the stage while its approval is waiting, being carried out or stopped, saying that it is being approved.
+- [RES-AMD-087] Approving a stage shall be refused while a driver has more time taken back than penalties in a session, what the stage holds counted, saying which negative sanction to remove first. A penalty may be removed in the report stage though a correction kept for the appeals stage takes it back: it is the appeals stage that is then not approved.
 - [RES-AMD-058] Approving the reports shall save the reports and the points they move together, take down its prompt and approval message, and post the appeals' prompt. A control that would change a report or a pardon after that shall be refused, saying why.
 - [RES-AMD-059] Approving the appeals shall save the corrections, the points, the pardons, the standings, the attendance and the end of the amendment together, then rebuild the division's channels and delete the amendment's.
   - [RES-AMD-060] The outcome shall be told in the interaction channel, as one line naming the round, the division and who approved, mentioning nobody, followed by what could not be posted and the notices of the pictures.

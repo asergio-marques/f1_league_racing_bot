@@ -46,6 +46,13 @@ from leaguebot.attendance.services.hooks.attendance_after_review import sanction
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
 from tests.results.test_appeals_approval_change import _reply_errors, _told
+from tests.results.test_review_stage_change import (
+    LIAM_NOW,
+    TEST_LIAM,
+    _logged,
+    _name_liam,
+    _refusals,
+)
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
@@ -194,9 +201,10 @@ async def _approve_reports(league: ReviewLeague, *, staged: Any = None, appeals:
     return interaction
 
 
-async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = None) -> Any:
-    """Press Approve on the amendment's appeals stage as Alex, with no correction staged; the
-    queue is not yet run. Gives Alex's interaction, answered in the interaction channel, or in the
+async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = None,
+                           staged: Any = ()) -> Any:
+    """Press Approve on the amendment's appeals stage as Alex, with no correction staged, or
+    *staged*; the queue is not yet run. Gives Alex's interaction, answered in the interaction channel, or in the
     channel *pressed_in* where given (the amendment channel, as the stage's buttons stand there)."""
     interaction = _manager(league)
     if pressed_in is not None:
@@ -207,7 +215,7 @@ async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = Non
             "round_id": ROUND_ID,
             "division_id": DIVISION_ID,
             "session_types": ["FEATURE_RACE"],
-            "staged": [],
+            "staged": [correction.to_payload() for correction in staged],
             "pardons": [],
             "appeals_prompt_message_id": AMEND_APPEALS_PROMPT,
         },
@@ -1726,6 +1734,75 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     assert await changes_of(league.db_path, REPORTS) == []
     assert "still being shown" in acknowledgement(interaction) + updated_reply(interaction)
     assert (await _amend_row(league))["reports_approved_at"] is None
+
+
+@pytest.mark.parametrize("stage, seconds, round_format, session, liam_now", [
+    pytest.param("reports", -5, "NORMAL", "Race", f"<@{LIAM}>", id="report-stage"),
+    pytest.param("appeals", -10, "SPRINT", "Feature Race", f"<@{LIAM}>",
+                 id="appeals-stage-of-a-sprint-round"),
+    pytest.param("reports", -5, "NORMAL", "Race", TEST_LIAM, id="test-driver"),
+    pytest.param("appeals", -10, "NORMAL", "Race", f"<@{LIAM_NOW}>",
+                 id="driver-changed-account"),
+])
+async def test_a_stage_is_not_approved_while_a_driver_has_more_taken_back_than_penalties(
+    tmp_path, stage, seconds, round_format, session, liam_now,
+):
+    """[RES-AMD-087] Round 3 is under an amendment of its race, in which Liam carries no penalty.
+    At the report stage it keeps a -5s report of his, whose penalty in the game the corrected
+    classification dropped; at the appeals stage of a sprint round it keeps a -10s correction of
+    his, whose +10s report was removed in the report stage, which was approved without it. +5s for
+    Marco stands before it on the list. Alex presses Approve: he is refused, told to remove #2, and
+    the session as the round names it, and one line in the log channel records it, naming Liam.
+    Nothing is saved or posted and the stage stays open on the same deadline. With the entry gone,
+    Alex presses Approve again and the stage is approved. Where test mode created Liam, the reply
+    and the log line name him by his test name beside his mention ([COR-TST-051]); where he has
+    changed account since the round, by the account he uses now."""
+    league = await _amend_league(tmp_path)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
+        await db.commit()
+    marco, liam = penalty(MARCO), penalty(LIAM, seconds)
+    if stage == "appeals":
+        await _approve_reports(league, staged=[], appeals=[marco, liam])
+        await run_queue(league.bot)
+        assert (await _amend_row(league))["reports_approved_at"] is not None
+    await _name_liam(league, liam_now)
+    kind, approve = (REPORTS, _approve_reports) if stage == "reports" else (
+        APPEALS, _approve_appeals)
+    asked = len(await changes_of(league.db_path, kind))
+    row, results, records = (
+        await _amend_row(league), await race_rows(league.db_path), await _record_drivers(league),
+    )
+    events = list(league.events)
+
+    refused = await approve(league, staged=[marco, liam])
+    await run_queue(league.bot)
+
+    assert acknowledgement(refused) == (
+        f"❌ This stage cannot be approved: {liam_now} has more time taken back than penalties in "
+        f"the **{session}**. Remove #2 (**{seconds}s**) first."
+    )
+    [line] = _refusals(league)
+    for named in ("`Alex`", "✅ Approve", _logged(liam_now), "more time taken back than penalties"):
+        assert named in line, (named, line)
+    assert len(line.splitlines()) == 1
+    assert len(await changes_of(league.db_path, kind)) == asked
+    assert await _amend_row(league) == row
+    assert await race_rows(league.db_path) == results
+    assert await _record_drivers(league) == records
+    assert await _appeal_rows(league) == []
+    assert league.events == events
+
+    await approve(league, staged=[marco])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    column = "postrace_time_penalties_ms" if stage == "reports" else "appeal_time_penalties_ms"
+    assert (await race_rows(league.db_path))[MARCO][column] == 5000
+    if stage == "reports":
+        assert (await _amend_row(league))["reports_approved_at"] is not None
+    else:
+        assert "RESULT_AMENDED | Success" in league.log()
 
 
 #: The earlier part of the amendment's report-stage prompt and of its approval question, each

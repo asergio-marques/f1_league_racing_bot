@@ -22,6 +22,9 @@ message 8901 standing in submission channel 702, Liam (101) and Marco (102) in i
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -43,9 +46,11 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import (
     attendance_after_review_of,
+    AMEND_CHANNEL,
     APPROVAL,
     DIVISION_ID,
     LIAM,
+    LIAM_PROFILE,
     MARCO,
     MARCO_PROFILE,
     PROMPT,
@@ -55,6 +60,7 @@ from tests.support.review_league import (
     block_queue,
     changes_of,
     one,
+    pardon,
     penalty,
     review_league,
     WarningAttendance,
@@ -102,9 +108,9 @@ def _alex(league: ReviewLeague, *, message: int | None = None) -> Any:
 
 
 async def _add_penalty(state: Any, interaction: Any, *, driver: int = LIAM,
-                       appeals: bool = False) -> None:
+                       appeals: bool = False, seconds: int = 5) -> None:
     """Alex fills in Add Penalty (or Add Correction), choosing the race and *driver* from its
-    lists: +5s, and submits it."""
+    lists: +5s, or *seconds*, and submits it."""
     from leaguebot.results.services.review.penalty_review_views import AddPenaltyModal
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
@@ -114,7 +120,7 @@ async def _add_penalty(state: Any, interaction: Any, *, driver: int = LIAM,
     modal = AddPenaltyModal(state, drivers, use_appeals_staging=appeals)
     modal.session_input._values = [SessionType.FEATURE_RACE.value]
     modal.driver_input._values = [str(driver)]
-    modal.penalty_input._value = "+5s"
+    modal.penalty_input._value = f"{seconds:+d}s"
     modal.description_input._value = "Corner cutting"
     modal.justification_input._value = "Turn 4, lap 12"
     await modal.on_submit(interaction)
@@ -1016,3 +1022,363 @@ async def test_a_discarded_approval_question_that_was_not_recorded_has_each_mess
     [said] = [line for line in logged if f"| Discard job #{stopped['id']} |" in line]
     for part in parts:
         assert f"/{SUBMISSION_CHANNEL}/{part}" in said
+
+
+# ---------------------------------------------------------------------------
+# No more time taken back than penalties (#1032)
+# ---------------------------------------------------------------------------
+
+#: The account Liam uses now, where he has changed account since round 3.
+LIAM_NOW = 201
+#: How Liam is named where test mode created him: by his test name beside his mention.
+TEST_LIAM = f"<@{LIAM}> (Test Liam)"
+
+
+def _staged(driver: int, what: int | str,
+            session: SessionType = SessionType.FEATURE_RACE) -> Any:
+    """An entry staged for *driver* in *session*: seconds, or "DSQ" or "NFA"."""
+    if isinstance(what, int):
+        return replace(penalty(driver, what), session_type=session)
+    return replace(
+        penalty(driver), session_type=session, penalty_type=what, penalty_seconds=None,
+    )
+
+
+async def _review_holding(
+    tmp_path: Any, entries: Iterable[Any], *, appeals: bool = False, amendment: bool = False,
+    sprint: bool = False, kept: Iterable[Any] = (), pardons: Iterable[Any] = (),
+    in_game: Mapping[tuple[int, SessionType], int] | None = None,
+    from_reports: Mapping[int, int] | None = None,
+) -> tuple[ReviewLeague, Any]:
+    """Round 3 in its penalty review, or its appeals review (*appeals*), with *entries* staged in
+    that order and *pardons* beside them; or, with *amendment*, final and under an amendment at its
+    report stage or its appeals stage, in the amendment channel. *kept* are the corrections an
+    amendment's report stage keeps for its appeals stage. *in_game* gives a driver seconds of
+    penalties in the game in a session, by (driver, session): in the race, or in the Sprint Race,
+    which the round then has. *from_reports* gives a driver seconds of penalties from the approved
+    reports in the race, by driver. *sprint* makes it a sprint round. Gives the league and the
+    review's state."""
+    if amendment:
+        from tests.results.test_amendment_stage_changes import (
+            AMEND_APPEALS_PROMPT,
+            AMEND_PROMPT,
+            _amend_league,
+        )
+
+        league = await _amend_league(tmp_path, reports_approved=appeals)
+    elif appeals:
+        league = await review_league(tmp_path, round_status="AWAITING_APPEAL_VERDICTS",
+                                     appeals_prompt=APPEALS_PROMPT)
+        league.channel(SUBMISSION_CHANNEL).seed(APPEALS_PROMPT, "appeals review")
+    else:
+        league = await review_league(tmp_path)
+    state = _state(league, appeals=appeals)
+    if amendment:
+        state.is_amendment = True
+        state.submission_channel_id = AMEND_CHANNEL
+        state.prompt_message_id = AMEND_PROMPT
+        state.appeals_prompt_message_id = AMEND_APPEALS_PROMPT if appeals else None
+    (state.staged_appeals if appeals else state.staged).extend(entries)
+    state.staged_appeals.extend(kept)
+    state.staged_pardons.extend(pardons)
+    state.is_sprint = sprint
+    async with get_connection(league.db_path) as db:
+        if sprint:
+            await db.execute("UPDATE rounds SET format = 'SPRINT' WHERE id = ?", (ROUND_ID,))
+        for (driver, session_type), seconds in (in_game or {}).items():
+            if session_type is not SessionType.FEATURE_RACE:
+                state.session_types_present.append(session_type)
+                session = await db.execute(
+                    "INSERT INTO session_results (round_id, division_id, session_type, status) "
+                    "VALUES (?, ?, ?, 'ACTIVE')",
+                    (ROUND_ID, DIVISION_ID, session_type.value),
+                )
+                await db.execute(
+                    "INSERT INTO race_session_results (session_result_id, driver_user_id, "
+                    "team_instance_id, finishing_position, outcome, base_time_ms) "
+                    "VALUES (?, ?, 3001, 1, 'CLASSIFIED', 1800000)",
+                    (session.lastrowid, driver),
+                )
+            await db.execute(
+                "UPDATE race_session_results SET ingame_time_penalties_ms = ? "
+                "WHERE driver_user_id = ? AND session_result_id IN "
+                "(SELECT id FROM session_results WHERE session_type = ?)",
+                (seconds * 1000, driver, session_type.value),
+            )
+        for driver, seconds in (from_reports or {}).items():
+            carried = await db.execute(
+                "UPDATE race_session_results SET postrace_time_penalties_ms = ? "
+                "WHERE driver_user_id = ? AND session_result_id IN "
+                "(SELECT id FROM session_results WHERE session_type = ?)",
+                (seconds * 1000, driver, SessionType.FEATURE_RACE.value),
+            )
+            assert carried.rowcount == 1
+        await db.commit()
+    return league, state
+
+
+async def _press_remove(league: ReviewLeague, state: Any, label: str, *,
+                        appeals: bool = False) -> Any:
+    """Alex presses the Remove button *label* on the review's prompt as it now stands; the queue
+    is not run. Gives his interaction."""
+    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
+    from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
+
+    interaction = _alex(
+        league, message=state.appeals_prompt_message_id if appeals else state.prompt_message_id,
+    )
+    interaction.channel_id = state.submission_channel_id
+    view: Any = AppealsReviewView(state=state) if appeals else PenaltyReviewView(state)
+    await _press(view, label, interaction)
+    return interaction
+
+
+async def _name_liam(league: ReviewLeague, named: str) -> None:
+    """Make Liam the driver a refusal names as *named*: under his mention, as the league has him;
+    under `LIAM_NOW`'s, the account he has changed to since the round; or as `TEST_LIAM`, a driver
+    test mode created."""
+    async with get_connection(league.db_path) as db:
+        if named == f"<@{LIAM_NOW}>":
+            await db.execute("UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
+                             (str(LIAM_NOW), LIAM_PROFILE))
+        elif named == TEST_LIAM:
+            await db.execute(
+                "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Liam' "
+                "WHERE id = ?", (LIAM_PROFILE,),
+            )
+        else:
+            assert named == f"<@{LIAM}>"
+        await db.commit()
+
+
+def _logged(named: str) -> str:
+    """A driver's name as the log channel writes it: the mention in code."""
+    return re.sub(r"<@\d+>", r"`\g<0>`", named)
+
+
+def _refusals(league: ReviewLeague) -> list[str]:
+    """The log channel's entries recording a refusal, without the rule closing each."""
+    return [
+        "\n".join(part for part in sent.splitlines() if part.strip("―"))
+        for sent in league.bot.log_channel.sent if sent.startswith("⛔")
+    ]
+
+
+@pytest.mark.parametrize("review, seconds, first, session, liam", [
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
+                 id="penalty-review"),
+    pytest.param({"appeals": True}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
+                 id="appeals-review"),
+    pytest.param({"amendment": True}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM}>",
+                 id="amendment-report-stage"),
+    pytest.param({"amendment": True, "appeals": True}, (10, -10), "#2 (**-10s**)", "Race",
+                 f"<@{LIAM}>", id="amendment-appeals-stage"),
+    pytest.param({}, (10, -5, -5), "#3 (**-5s**) and #2 (**-5s**)", "Race", f"<@{LIAM}>",
+                 id="two-to-remove-first"),
+    pytest.param({}, (10, 5, -5, -5), "#4 (**-5s**)", "Race", f"<@{LIAM}>",
+                 id="no-more-named-than-needed"),
+    pytest.param({"sprint": True}, (10, -10), "#2 (**-10s**)", "Feature Race", f"<@{LIAM}>",
+                 id="sprint-round"),
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", f"<@{LIAM_NOW}>",
+                 id="driver-changed-account"),
+    pytest.param({}, (10, -10), "#2 (**-10s**)", "Race", TEST_LIAM, id="test-driver"),
+])
+async def test_a_removal_that_would_leave_more_taken_back_than_penalties_is_refused(
+    tmp_path, review, seconds, first, session, liam,
+):
+    """[RES-REV-047] Liam, given no penalty in the game, has +10s staged in round 3's race and then
+    -10s, or -5s twice. Alex presses Remove #1, on the +10s. He is refused at the press, told which
+    negative sanctions to remove first, the newest named first, by their numbers and seconds, and
+    the session as the round names it. Only as many are named as are needed: with a +5s staged as
+    well as the +10s, the later -5s alone. Nothing staged changes, the prompt is not redrawn and no
+    change is saved; one line in the log channel names Alex, the button, the reason and Liam. Once
+    Alex has removed the sanctions named, Remove #1 goes through. It is so in the penalty review,
+    in the appeals review and in both stages of an amendment. Where Liam has changed account since
+    the round, the reply and the log line name him by the account he uses now; where test mode
+    created him, by his test name beside his mention ([COR-TST-051])."""
+    league, state = await _review_holding(
+        tmp_path, [_staged(LIAM, each) for each in seconds], **review,
+    )
+    await _name_liam(league, liam)
+    appeals = bool(review.get("appeals"))
+    staged = state.staged_appeals if appeals else state.staged
+    before = list(staged)
+
+    refused = await _press_remove(league, state, "Remove #1", appeals=appeals)
+
+    assert acknowledgement(refused) == (
+        f"❌ Removing this **+10s** would leave {liam} with more time taken back than penalties "
+        f"in the **{session}**. Remove {first} first."
+    )
+    assert await changes_of(league.db_path, KIND) == []
+    await run_queue(league.bot)
+    assert staged == before
+    assert [event for event in league.events if event[0] == "edit"] == []
+    [line] = _refusals(league)
+    for named in ("`Alex`", "Remove #1", _logged(liam), "more time taken back than penalties", session):
+        assert named in line, (named, line)
+    assert len(line.splitlines()) == 1
+
+    for number in range(len(seconds), 0, -1):
+        removed = await _press_remove(league, state, f"Remove #{number}", appeals=appeals)
+        await run_queue(league.bot)
+        assert "Removed" in updated_reply(removed)
+        assert staged == before[:number - 1]
+    assert _refusals(league) == [line]
+
+
+@pytest.mark.parametrize("entries, review, label, left", [
+    pytest.param([_staged(LIAM, 10), _staged(LIAM, -10)],
+                 {"in_game": {(LIAM, SessionType.FEATURE_RACE): 10}},
+                 "Remove #1", [1], id="covered-by-a-penalty-given-in-the-game"),
+    pytest.param([_staged(LIAM, 10), _staged(LIAM, 10), _staged(LIAM, -10)], {},
+                 "Remove #1", [1, 2], id="covered-by-another-staged-penalty"),
+    pytest.param([_staged(LIAM, 5), _staged(LIAM, -10)],
+                 {"appeals": True, "from_reports": {LIAM: 10}},
+                 "Remove #1", [1], id="covered-by-a-penalty-from-the-approved-reports"),
+    pytest.param([_staged(LIAM, 10), _staged(MARCO, -10)],
+                 {"in_game": {(MARCO, SessionType.FEATURE_RACE): 10}},
+                 "Remove #1", [1], id="another-driver-s-sanction"),
+    pytest.param([_staged(LIAM, 10), _staged(LIAM, -10, SessionType.SPRINT_RACE)],
+                 {"sprint": True, "in_game": {(LIAM, SessionType.SPRINT_RACE): 10}},
+                 "Remove #1", [1], id="a-sanction-in-another-session"),
+    pytest.param([_staged(LIAM, -5), _staged(LIAM, -10)], {"amendment": True},
+                 "Remove #1", [1], id="a-negative-sanction-itself"),
+    pytest.param([_staged(LIAM, -10), _staged(LIAM, "DSQ")], {"amendment": True},
+                 "Remove #2", [0], id="a-disqualification"),
+    pytest.param([_staged(LIAM, -10), _staged(LIAM, "NFA")], {"amendment": True},
+                 "Remove #2", [0], id="no-further-action"),
+    pytest.param([_staged(MARCO, -10)], {"amendment": True, "pardons": [pardon()]},
+                 "Remove Pardon #1", [0], id="a-pardon"),
+    pytest.param([_staged(LIAM, 10)], {"amendment": True, "kept": [_staged(LIAM, -10)]},
+                 "Remove #1", [], id="taken-back-by-a-correction-kept-for-the-appeals-stage"),
+])
+async def test_a_removal_that_leaves_no_more_taken_back_than_penalties_is_carried_out(
+    tmp_path, entries, review, label, left,
+):
+    """[RES-REV-045], [RES-REV-046], [RES-REV-047] Alex presses Remove in round 3's review, and the
+    entry is taken off the list and the prompt redrawn, nothing refused. A +10s of Liam's goes
+    where his -10s is still covered by 10 seconds he was given in the game, or by a second +10s
+    staged; where the -10s is Marco's, or is Liam's in the Sprint Race. In the appeals review a +5s
+    of his goes where his -10s is still covered by 10 seconds from the approved reports. A negative sanction, a
+    disqualification, no further action or a pardon goes even where the driver already has more
+    taken back than penalties, as in an amendment whose corrected classification dropped the
+    penalty the sanction was measured against. In an amendment's report stage a +10s goes though a
+    -10s correction kept for the appeals stage takes it back: the appeals stage is measured when it
+    is approved."""
+    league, state = await _review_holding(tmp_path, entries, **review)
+    appeals = bool(review.get("appeals"))
+    remaining = [entries[place] for place in left]
+
+    press = await _press_remove(league, state, label, appeals=appeals)
+    assert acknowledgement(press).startswith("⏳")
+    await run_queue(league.bot)
+
+    [change] = await changes_of(league.db_path, KIND)
+    assert change["state"] == "DONE"
+    assert "Removed" in updated_reply(press)
+    assert state.staged == ([] if appeals else remaining)
+    assert state.staged_appeals == (remaining if appeals else list(review.get("kept", ())))
+    assert state.staged_pardons == []
+    prompt = state.appeals_prompt_message_id if appeals else state.prompt_message_id
+    assert ("edit", state.submission_channel_id, prompt) in league.events
+    assert _refusals(league) == []
+
+
+async def test_a_removal_is_measured_again_when_its_turn_comes(tmp_path):
+    """[COR-QUE-014], [RES-REV-047] Liam has +10s staged in round 3's penalty review, whose lane is
+    stopped at another job. Alex stages -10s for Liam against it, then presses Remove #1 on the
+    +10s, which passes at the press, the -10s not being staged yet, then stages +5s for Marco. Once
+    the lane clears, the -10s is staged, the removal is refused, its reply updated to name #2, and
+    Marco's +5s is staged all the same. One line in the log channel records the refusal, and
+    nothing is left stopped."""
+    league, state = await _review_holding(tmp_path, [_staged(LIAM, 10)])
+    holder = await block_queue(league, lane=LANE)
+    await _add_penalty(state, _alex(league), seconds=-10)
+    press = await _press_remove(league, state, "Remove #1")
+    assert acknowledgement(press).startswith("⏳")
+    await _add_penalty(state, _alex(league), driver=MARCO)
+
+    holder["fail"] = False
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert [change["state"] for change in await changes_of(league.db_path, KIND)] == [
+        "DONE", "REFUSED", "DONE",
+    ]
+    assert [(entry.driver_user_id, entry.penalty_seconds) for entry in state.staged] == [
+        (LIAM, 10), (LIAM, -10), (MARCO, 5),
+    ]
+    assert updated_reply(press) == (
+        f"❌ Removing this **+10s** would leave <@{LIAM}> with more time taken back than penalties "
+        "in the **Race**. Remove #2 (**-10s**) first."
+    )
+    [line] = _refusals(league)
+    for named in ("`Alex`", "Remove #1", f"<@{LIAM}>", "more time taken back than penalties"):
+        assert named in line, (named, line)
+
+
+async def test_a_removal_is_measured_on_the_list_as_it_stood_when_pressed(tmp_path, monkeypatch):
+    """[RES-REV-047] Liam has +10s then -10s staged. Alex presses Remove #1 while the queue takes
+    the -10s off, as a Remove #2 pressed just before it would: the press is still answered, on the
+    two entries it was pressed against, and Remove #1 pressed again goes through."""
+    from leaguebot.results.services.review import review_state
+
+    league, state = await _review_holding(tmp_path, [_staged(LIAM, 10), _staged(LIAM, -10)])
+    named_drivers = review_state._named_drivers
+
+    async def the_sanction_is_removed_meanwhile(review: Any, drivers: Any) -> Any:
+        del review.staged[1:]
+        return await named_drivers(review, drivers)
+
+    monkeypatch.setattr(review_state, "_named_drivers", the_sanction_is_removed_meanwhile)
+
+    refused = await _press_remove(league, state, "Remove #1")
+
+    assert acknowledgement(refused) == (
+        f"❌ Removing this **+10s** would leave <@{LIAM}> with more time taken back than penalties "
+        "in the **Race**. Remove #2 (**-10s**) first."
+    )
+    monkeypatch.setattr(review_state, "_named_drivers", named_drivers)
+    removed = await _press_remove(league, state, "Remove #1")
+    await run_queue(league.bot)
+    assert "Removed" in updated_reply(removed)
+    assert state.staged == []
+
+
+@pytest.mark.parametrize("liam", [
+    pytest.param(f"<@{LIAM}>", id="real-driver"),
+    pytest.param(TEST_LIAM, id="test-driver"),
+])
+async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_path, liam):
+    """[COR-QUE-014], [RES-REV-045] The other order: Liam has +10s staged in round 3's penalty
+    review, whose lane is stopped at another job. Alex presses Remove #1 on it, then stages -10s
+    for Liam, which the form accepts, the +10s being still staged. Once the lane clears, the +10s
+    is removed and the -10s is refused in the form's own words, its reply updated: nothing is left
+    staged and nothing is left stopped. One line in the log channel records the refusal, naming
+    Alex, the form, the reason, and Liam, whom the form's words leave as "the driver". Where test
+    mode created Liam, the line gives his test name beside his mention ([COR-TST-051])."""
+    league, state = await _review_holding(tmp_path, [_staged(LIAM, 10)])
+    await _name_liam(league, liam)
+    holder = await block_queue(league, lane=LANE)
+    await _press_remove(league, state, "Remove #1")
+    form = _alex(league)
+    await _add_penalty(state, form, seconds=-10)
+    assert acknowledgement(form).startswith("⏳")
+
+    holder["fail"] = False
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert [change["state"] for change in await changes_of(league.db_path, KIND)] == [
+        "DONE", "REFUSED",
+    ]
+    assert state.staged == []
+    assert updated_reply(form) == (
+        "❌ A -10s penalty cannot be applied — the driver only has 0s of time penalties in this "
+        "session."
+    )
+    [line] = _refusals(league)
+    for named in ("`Alex`", "Add Penalty", _logged(liam), "A -10s penalty cannot be applied"):
+        assert named in line, (named, line)
+    assert len(line.splitlines()) == 1

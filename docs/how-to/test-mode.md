@@ -172,7 +172,7 @@ The response includes a **synthetic mention string** (`<@…>` with the fake pro
 
 Fake drivers show up in `/season placements-review`'s lineup block with their display name beside the mention, which is the quickest way to confirm a division is fully seated — provided the lineup is being shown as text. With the `lineup` image output switched on, the review draws the picture instead, which carries the driver's display name and not the mention; switch that output off, or use `/test-mode roster list`, to read the mentions back.
 
-The penalty and appeals reviews name a fake driver the same way, its test name beside the mention, in every list, in the approval question, and in the reply to each press and each refusal; the log channel keeps the mention alone.
+The penalty and appeals reviews name a fake driver the same way, its test name beside the mention, in every list, in the approval question, and in the reply to each press and each refusal. The log channel keeps the mention alone, save in two places, where the test name stands beside it: the line of a removal, or of an amendment's stage approval, refused because more time would be taken back than penalties; and the line of an **Add Penalty** or **Add Correction** refused after the form passed its own checks, stopped, retried or discarded.
 
 ### Creating a whole roster at once
 

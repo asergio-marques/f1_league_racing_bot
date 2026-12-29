@@ -160,6 +160,77 @@ def validate_penalty_input(
     )
 
 
+def staged_seconds(
+    staged: list[StagedPenalty], driver_user_id: int, session_type: SessionType
+) -> int:
+    """The seconds *staged* puts on one driver in one session: the sum of their TIME entries,
+    the negative sanctions taken off it."""
+    return sum(
+        sp.penalty_seconds
+        for sp in staged
+        if sp.driver_user_id == driver_user_id
+        and sp.session_type == session_type
+        and sp.penalty_type == "TIME"
+        and sp.penalty_seconds is not None
+    )
+
+
+async def seconds_carried_on(
+    db: aiosqlite.Connection, round_id: int, session_type: SessionType, driver_user_id: int
+) -> int:
+    """The time penalties on the driver's race result, in whole seconds: those given in the game,
+    after the race and on appeal together [RES-REV-046]; 0 where they have no such row.
+
+    *driver_user_id* is the account the row stands under, which a staged penalty carries.
+    """
+    row = await (
+        await db.execute(
+            "SELECT rsr.ingame_time_penalties_ms, rsr.postrace_time_penalties_ms, "
+            "rsr.appeal_time_penalties_ms FROM session_results sr "
+            "JOIN race_session_results rsr ON rsr.session_result_id = sr.id "
+            "WHERE sr.round_id = ? AND sr.session_type = ? AND sr.status = 'ACTIVE' "
+            "AND rsr.driver_user_id = ?",
+            (round_id, session_type.value, driver_user_id),
+        )
+    ).fetchone()
+    if row is None:
+        return 0
+    return (
+        (row["ingame_time_penalties_ms"] or 0)
+        + (row["postrace_time_penalties_ms"] or 0)
+        + (row["appeal_time_penalties_ms"] or 0)
+    ) // 1000
+
+
+def to_remove_first(
+    carried_s: int, staged: list[StagedPenalty], driver_user_id: int, session_type: SessionType
+) -> list[int]:
+    """The places in *staged* of the negative sanctions to remove, newest first, so that the
+    driver has no more time taken back than penalties in the session [RES-REV-047]: none where
+    they have no more already.
+
+    *carried_s* is what their result carries (`seconds_carried_on`); a caller measuring the
+    removal of an entry of *staged* passes it less that entry's seconds, so that the places stay
+    those of the list as the review numbers it.
+    """
+    total = carried_s + staged_seconds(staged, driver_user_id, session_type)
+    places: list[int] = []
+    for place in reversed(range(len(staged))):
+        if total >= 0:
+            break
+        sp = staged[place]
+        if (
+            sp.driver_user_id == driver_user_id
+            and sp.session_type == session_type
+            and sp.penalty_type == "TIME"
+            and sp.penalty_seconds is not None
+            and sp.penalty_seconds < 0
+        ):
+            places.append(place)
+            total -= sp.penalty_seconds
+    return places
+
+
 # ---------------------------------------------------------------------------
 # Time helpers
 # ---------------------------------------------------------------------------
