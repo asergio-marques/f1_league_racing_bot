@@ -67,7 +67,7 @@ async def test_no_bot_and_no_guild_yield_no_attachment():
 
 
 @pytest.mark.asyncio
-async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
+async def test_the_picture_draws_each_row_s_sanction(tmp_path):
     """Division 7's sheet after round 1, the images module on. Its rows are three drivers: 111
     sacked, 222 moved to Reserve and 333 sanctioned by neither, as the sheet's rows say. The
     picture draws "Sacked" on the first row, "Moved to Reserve" on the second and nothing on the

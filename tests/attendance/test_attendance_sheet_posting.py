@@ -458,7 +458,7 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
 ])
 @pytest.mark.asyncio
 async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
-    sheet_db, monkeypatch, kind, seat, team
+    sheet_db, kind, seat, team
 ):
     """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2, and now sits in the
     reserve team, in no seat, or in Apex Racing on a placement not yet confirmed. Division 1's
