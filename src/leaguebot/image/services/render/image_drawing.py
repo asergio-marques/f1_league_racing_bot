@@ -564,7 +564,10 @@ class ImageDrawing:
             raise  # a module that never signed up is a fault in the bot's assembly, not a reading
         except Exception as exc:  # noqa: BLE001 — never break a posting on this reader
             log.error("weather: enablement check failed: %s", exc, exc_info=True)
-            return False, f"it could not be read whether a picture is due: {describe_fault(exc)}"
+            return False, FaultWords(
+                f"it could not be read whether a picture is due: {describe_fault(exc)}",
+                FaultSource.BOT,
+            )
 
     async def attach_forecast(
         self, round_id: int, phase: int, *, values: ForecastValues
@@ -907,6 +910,7 @@ class ImageDrawing:
 
         lines: list[str] = []
         files: dict[str, discord.File] = {}
+        undrawn: dict[str, int] = {}
         try:
             for championship in STANDINGS_TEMPLATE_KEYS:
                 drawing = drawings.get(championship)
@@ -916,7 +920,11 @@ class ImageDrawing:
                 decision = await image_standings_post.render_png(
                     self._config, self._renderer, drawing
                 )
-                lines.extend(image_standings_post.lines_of(what, decision))
+                made = image_standings_post.lines_of(what, decision)
+                if decision.problem is not None:
+                    # The problem's line is the last of them.
+                    undrawn[championship] = len(lines) + len(made) - 1
+                lines.extend(made)
                 if decision.posts_image:
                     png = decision.png_paths[0]
                     files[championship] = discord.File(str(png), filename=png.name)
@@ -926,7 +934,7 @@ class ImageDrawing:
             raise
         return StandingsDrawn(
             applicable=True, drivers=files.get("drivers"),
-            constructors=files.get("constructors"), lines=tuple(lines),
+            constructors=files.get("constructors"), lines=tuple(lines), undrawn=undrawn,
         )
 
     def discard_attachment(self, *attachments: discord.File | None) -> None:
@@ -1227,8 +1235,12 @@ class ImageDrawing:
         notices = tuple(grouped_notice_lines(outcome.notices))
         if outcome.problem is not None:
             return LineupPicture(
-                path=None, problem=f"❌ {outcome.problem.message('the lineup')}", notices=notices,
-                fault_source=outcome.problem.source,
+                path=None,
+                problem=FaultWords(
+                    f"❌ {outcome.problem.message('the lineup')}", outcome.problem.source,
+                    reason=outcome.problem.detail,
+                ),
+                notices=notices, fault_source=outcome.problem.source,
             )
         path = outcome.png_paths[0] if outcome.png_paths else None
         return LineupPicture(path=path, problem=None, notices=notices)

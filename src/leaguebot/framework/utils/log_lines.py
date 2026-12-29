@@ -43,7 +43,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import discord
@@ -53,10 +53,15 @@ from leaguebot.framework.models.change import (
     RESULT_DRAWN,
     RESULT_NOTICES,
     RESULT_PICTURES,
+    DrawnKept,
     DrawnNotices,
     NoticeBlock,
+    PictureMissed,
     StepFailedOnDiscord,
+    TextOutcome,
     drawn_kept,
+    reasons_of,
+    reasons_told,
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.member_names import interaction_member, member_named  # noqa: F401
@@ -189,7 +194,8 @@ def stop_line(
     *, admins: int | None = None, discard_warning: str | None = None,
 ) -> str:
     """The log channel's line for the queue stopping at job *job_id*, *job* being what it does,
-    *request* the change it belongs to, *asker* who asked and *fault* the kind of fault.
+    *request* the change it belongs to, *asker* who asked and *fault* the kind of fault and what
+    follows it (`stop_fault`).
     *discard_warning*, where the job has one (`Step.discard_warning`), is said after the Discard.
 
     *lane* is the lane it stopped: "The queue" for the league's, "The turns in <#channel>" for a
@@ -208,6 +214,51 @@ def stop_line(
     if discard_warning:
         line = f"{line} {discard_warning}"
     return line if admins is None else f"{line}\n<@&{admins}>"
+
+
+#: What a stop says became of a text sent in a picture's place, by what became of it.
+_TEXT_BECAME = {
+    TextOutcome.SENT: "and the text sent in its place could not be recorded",
+    TextOutcome.REFUSED: "and the text sent in its place was refused too",
+    TextOutcome.UNCONFIRMED: "and Discord did not confirm the text sent in its place",
+}
+
+
+def _picture_clause(picture: PictureMissed, named: str) -> str:
+    """What a stop says of *picture*, never posted, calling it *named*."""
+    if picture.why is not None:
+        said = f"{named} could not be drawn ({picture.why})"
+    elif picture.text is TextOutcome.NEXT:
+        return f"it was posting {named}, and a further try posts the text instead"
+    elif picture.text is TextOutcome.REDRAWN:
+        return f"it was posting {named}, and a further try draws it again"
+    else:
+        said = f"Discord did not take {named}"
+    became = _TEXT_BECAME.get(picture.text)
+    return said if became is None else f"{said}, {became}"
+
+
+def stop_fault(
+    kind: str, missed: Sequence[PictureMissed] = (), notice: str | None = None
+) -> str:
+    """The fault a stop notice, and the line of a Retry that fails, name in their brackets: the
+    *kind* of fault, then what the job's post says of each picture in *missed*, then the job's own
+    clause *notice* [COR-QUE-089].
+
+    A picture is "the picture", or by its label where the job missed several, so that two
+    standings pictures are told apart by their championship. After a *kind* that is a sentence of
+    its own (a reason ending in a full stop, such as one telling the reader to press Retry) each
+    clause follows as a sentence too; after any other each follows a semicolon.
+    """
+    clauses = [
+        _picture_clause(each, "the picture" if len(missed) == 1 else f"the {each.label} picture")
+        for each in missed
+    ]
+    if notice is not None:
+        clauses.append(notice)
+    if kind.endswith("."):
+        return " ".join((kind, *(f"{each[:1].upper()}{each[1:]}." for each in clauses)))
+    return "; ".join((kind, *clauses))
 
 
 def held_behind_text(job_id: int, lane: str = LEAGUE_LANE, *, overtaking: bool = False) -> str:
@@ -279,7 +330,8 @@ def retry_failed_line(
     named: str, job_id: int, job: str, fault: str, lane: str = LEAGUE_LANE
 ) -> str:
     """The log channel's line for the try *named* asked of job *job_id* failing, *fault* being the
-    kind of fault: the lane stays stopped, on the schedule it was on."""
+    kind of fault and what follows it (`stop_fault`): the lane stays stopped, on the schedule it
+    was on."""
     who = _Lane(lane)
     return (
         f"❌ Retry of job #{job_id} ({job}) by {named} failed ({fault}). {who.The} {who.stays} "
@@ -471,20 +523,58 @@ def notice_pictures(lines: Iterable[str], *, default: str) -> tuple[DrawnNotices
     return tuple(found)
 
 
+def text_outcome_of(error: BaseException) -> TextOutcome:
+    """What became of a text whose send failed with *error*: refused by Discord, or else not
+    confirmed, the connection having dropped or Discord not having answered."""
+    if isinstance(error, discord.HTTPException):
+        return TextOutcome.REFUSED
+    return TextOutcome.UNCONFIRMED
+
+
 @dataclass(frozen=True)
 class PictureLines:
     """The lines a job that drew pictures hands back (`framed_picture_lines`): *lines*, the
     pictures' notices among them framed and joined in one line; *pictures*, each picture's label
-    and notices, for the change's reply; and *linked*, the index in *lines* of the line holding
-    them, None where no picture had a notice."""
+    and notices, for the change's reply; *linked*, the index in *lines* of the line holding
+    them, None where no picture had a notice; and *missed*, the pictures never posted."""
 
     lines: tuple[str, ...]
     pictures: tuple[DrawnNotices, ...] = ()
     linked: int | None = None
+    missed: tuple[PictureMissed, ...] = ()
 
     def plus(self, *lines: str) -> "PictureLines":
-        """These lines with *lines* after them, the pictures and the link as they were."""
-        return PictureLines(self.lines + tuple(lines), self.pictures, self.linked)
+        """These lines with *lines* after them, all else as it was."""
+        return replace(self, lines=self.lines + tuple(lines))
+
+    def line_ending(self, words: str) -> int | None:
+        """The index of the line that ends with *words*, which were opened as a job's lines are
+        (`job_notice_lines`), None where none does."""
+        return next((n for n, line in enumerate(self.lines) if line.endswith(words)), None)
+
+    def missing(self, picture: PictureMissed) -> "PictureLines":
+        """These with *picture*, never posted, after those already missed."""
+        return replace(self, missed=(*self.missed, picture))
+
+    def missing_from(
+        self, pictures: Iterable[PictureMissed], lines: Sequence[str]
+    ) -> "PictureLines":
+        """These with *pictures* added (`missing`), each naming its line by its index in *lines*,
+        as they were handed to be framed."""
+        found = self
+        for each in pictures:
+            line = None if each.line is None else found.line_ending(lines[each.line])
+            found = found.missing(replace(each, line=line))
+        return found
+
+    def text_now(self, text: TextOutcome) -> "PictureLines":
+        """These with *text* as what has become of the text standing in for each picture never
+        posted."""
+        return replace(self, missed=tuple(replace(each, text=text) for each in self.missed))
+
+    def text_failed(self, error: BaseException) -> "PictureLines":
+        """These where sending the text failed with *error* (`text_outcome_of`)."""
+        return self.text_now(text_outcome_of(error))
 
     def result(self) -> dict[str, Any]:
         """What the job puts on its result for the reply to list its pictures (`RESULT_PICTURES`):
@@ -498,10 +588,39 @@ class PictureLines:
             ]
         }
 
+    def drawn(self) -> DrawnKept:
+        """These as the queue keeps what a job's pictures said (`StepResult.drawn`)."""
+        return DrawnKept(
+            self.lines, pictures=self.pictures, linked=self.linked, missed=self.missed
+        )
+
     def carried_by(self, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
-        """*stop*, keeping these lines, pictures and link on the stop it saves, for the try that
+        """*stop*, keeping all of these on the stop it saves, for the try that
         posts to hand back (`StepFailedOnDiscord.carrying`)."""
-        return stop.carrying(self.lines, pictures=self.pictures, linked=self.linked)
+        return self.drawn().carried_by(stop)
+
+
+def unposted_picture_lines(
+    named: str, what: str, kept: dict[str, Any] | None
+) -> PictureLines:
+    """What the log is still owed of the pictures of a job that will post nothing more, from what
+    it *kept*: each line, but for those on a picture never posted (`PictureMissed.line`), which
+    this says nothing was posted in place of, and why each was not drawn where nothing has told it
+    (`reasons_told`), in a line opened with *named* and *what* as the job's lines are."""
+    earlier = drawn_kept(kept)
+    left_out = {each.line for each in earlier.missed if each.line is not None}
+    linked = earlier.linked
+    if linked is not None:
+        linked -= sum(1 for index in left_out if index < linked)
+    lines = tuple(line for index, line in enumerate(earlier.lines) if index not in left_out)
+    told = reasons_told(kept)
+    untold = tuple(
+        f"The {label} picture could not be drawn ({why})"
+        for label, why in dict.fromkeys(reasons_of(kept)) if (label, why) not in told
+    )
+    return PictureLines(
+        lines + job_notice_lines(named, what, untold), earlier.pictures, linked
+    )
 
 
 def framed_picture_lines(
@@ -531,7 +650,7 @@ def framed_picture_lines(
     linked = earlier.linked
     if linked is None and blocks:
         linked = len(earlier.lines) + first
-    return PictureLines(earlier.lines + tuple(framed), pictures, linked)
+    return PictureLines(earlier.lines + tuple(framed), pictures, linked, earlier.missed)
 
 
 def log_link(url: str) -> str:

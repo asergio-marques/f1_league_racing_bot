@@ -543,6 +543,9 @@ notice's picture as phase 0, so its line names the notice without the round bein
 puts the lines on its `StepResult`, so they reach the log channel in the save that records the post.
 The render is given no bot, so a render's notices come back as those lines alone and are posted
 once. A graphic Discord refuses stops the queue for Retry.
+A post that stops, refused, unanswered or not recorded, keeps what the picture said (`DrawnKept`,
+the framework's): its notices, why it was not drawn and what became of its text, for the try that
+posts and for a Discard.
 
 ---
 

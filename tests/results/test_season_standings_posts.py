@@ -21,12 +21,20 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.results.services.publishing.results_post_service import get_standings_message_id
-from tests.support.change_queue import discard_job, in_a_job, retry_job, run_queue, stopped_job
+from tests.support.change_queue import (
+    discard_job,
+    in_a_job,
+    refuse_the_job,
+    retry_job,
+    run_queue,
+    stopped_job,
+)
 from tests.support.season_classification import (
     classification_posts,
     first_round_id,
@@ -710,10 +718,40 @@ _NOTICE_OCCASIONS = [
 ]
 
 
-@pytest.mark.parametrize("refused", [False, True], ids=["posted", "refused_then_retried"])
+#: The kinds of fault a stop names in the tests below, what it says of a picture Discord did not
+#: take and of its text, and the change that posts each occasion's classification.
+REFUSED = "Discord refused or failed a request from the bot"
+UNREACHED = "Discord could not be reached or did not answer"
+NOT_RECORDED = "the bot could not read or write its database"
+_STOPPED_AS = {
+    "refused": f"({REFUSED}; Discord did not take the picture, and the text sent in its place was "
+               "refused too)",
+    "dropped": f"({UNREACHED}; Discord did not take the picture, and Discord did not confirm the "
+               "text sent in its place)",
+    "not recorded": f"({NOT_RECORDED})",
+}
+_CHANGE = {
+    ClassificationOccasion.SEASON_OPENING: "season.approve",
+    ClassificationOccasion.SEASON_FINAL: "season.complete",
+}
+
+
+def _stop_notice(league: Any) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
+
+
+@pytest.mark.parametrize("stopped", [
+    pytest.param(None, id="posted"),
+    pytest.param("refused", id="refused_then_retried"),
+    pytest.param("dropped", id="connection_dropped_then_retried"),
+    pytest.param("not recorded", id="not_recorded_then_retried"),
+])
 @pytest.mark.parametrize("occasion, job, word", _NOTICE_OCCASIONS)
 async def test_a_classification_s_notices_open_with_member_and_change_and_are_kept_for_the_reply(
-    tmp_path, monkeypatch, occasion, job, word, refused,  # noqa: ARG001 — word is the other tests'
+    tmp_path, monkeypatch, occasion, job, word, stopped,  # noqa: ARG001 — word is the other tests'
 ):
     """Images and results on, the standings aspect on and its templates sound. Season 3 is
     approved (the opening classification) or completed (the final one), and every championship
@@ -723,11 +761,14 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
     |" or "| `/season complete` |"), then "Image render notices — <picture>:" naming the division and the championship, and
     beneath it the notice grouped under "Font substituted", naming its field, every font once.
     The job keeps each picture's name and its grouped notices on its result, for the change's
-    reply to list. Run twice: posted on the first try; and with Discord taking Pro's drivers'
-    table, then refusing its constructors' table and the text in its place (Missing Access), so
-    the queue stops at Pro's job, and a Retry posting Pro's classification as text, which draws
-    no picture. Either way the queue runs to the end, the log holds each block once, the job
-    keeps every picture, the refused try's included, and the change's reply ends in one "Image
+    reply to list. Run four times: posted on the first try; with Discord taking Pro's drivers'
+    table, then refusing its constructors' table and the text in its place (Missing Access); with
+    the connection dropping at those two instead; and with both tables posted and the bot unable to
+    record them. In the last three the queue stops at the job, its notice saying what became of the
+    constructors' picture and its text, and nothing of a picture that went out; and a Retry posts
+    the classification as text, which draws no picture. Every time the queue runs to the end, the
+    log holds each block once and no raw error of the connection's, the job
+    keeps every picture, the stopped try's included, and the change's reply ends in one "Image
     notices" section listing each of the four pictures once, linked to the log message holding
     its block, its notice beneath, once (issue #635; [IMG-PST-022, IMG-PST-025];
     code-1-1, owner decision 2026-11-25)."""
@@ -764,10 +805,14 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
     def _refuses_after_the_first_table(_content: Any, kwargs: dict[str, Any]) -> bool:
         if kwargs.get("file") or kwargs.get("files"):
             taken.append(True)
-            return len(taken) > 1
-        return bool(taken)
+        failing = len(taken) > 1 or not kwargs.get("file") and bool(taken)
+        if failing and stopped == "dropped":
+            raise aiohttp.ServerDisconnectedError()
+        return failing
 
-    if refused:
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, _CHANGE[occasion], job, True)
+    elif stopped is not None:
         standings.fail_when = _refuses_after_the_first_table
     if occasion is ClassificationOccasion.SEASON_OPENING:
         asked = await press_approve(league)
@@ -775,10 +820,14 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
         asked = await complete_season(league)
 
     await run_queue(league.bot)
-    if refused:
-        assert await stopped_job(league.db_path) is not None
-        assert taken == [True, True], taken
-        standings.fail_when = None
+    if stopped is not None:
+        assert (await stopped_job(league.db_path))["name"] == job
+        assert f" failed {_STOPPED_AS[stopped]}. The bot tries again" in _stop_notice(league)
+        if stopped == "not recorded":
+            await refuse_the_job(league.db_path, _CHANGE[occasion], job, False)
+        else:
+            assert taken == [True, True], taken
+            standings.fail_when = None
         await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
@@ -819,12 +868,63 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
         ), pictures
     every = "\n".join(league.bot.log_channel.sent)
     assert all(every.count(font + " ") == 1 for font in fonts), every
+    assert "Server disconnected" not in every, every
     told = _last_told(asked)
     assert told.count("⚠️ **Image notices**") == 1, told
     for label, n in linked.items():
         assert told.count(f"**{label.replace('**', '')}**") == 1, told
         assert f"**{label.replace('**', '')}** ([see them in the log](https://discord.test/{n}))" in told, told
     assert all(told.count(font + " ") == 1 for font in fonts), told
+
+
+@pytest.mark.parametrize(("kind", "detail", "why"), [
+    pytest.param("MISSING_MANDATORY_FIELD", "the template has no rows",
+                 "the template has no rows; correct the standings template",
+                 id="the league's fault"),
+    pytest.param("DRAWING_FAULT", "the bot hit an internal fault",
+                 "the bot hit an internal fault; the fault is in the bot, and its detail is in "
+                 "the host's log", id="the bot's fault"),
+])
+@pytest.mark.parametrize("occasion, job, word", _OCCASIONS)
+async def test_a_classification_neither_drawn_nor_posted_as_text_stops_saying_why(
+    tmp_path, monkeypatch, occasion, job, word, kind, detail, why,  # noqa: ARG001 — word is the other tests'
+):
+    """Images and results on, the standings aspect on. Season 3 is approved (the opening
+    classification) or completed (the final one), and no championship's picture can be drawn, for a
+    fault in the league's template or in the bot. Discord refuses every send in Pro's standings
+    channel, so the queue stops at Pro's job. The stop notice says why there is no picture, with
+    what puts it right by where the fault lies, and that the text was refused too. It names no
+    command, and does not say that the text stands."""
+    from types import SimpleNamespace
+
+    from leaguebot.image.models.image_module import Problem
+    from leaguebot.image.services.aspects import image_standings_post
+    from tests.support.season_league import standings_pictures_are_due
+
+    if occasion is ClassificationOccasion.SEASON_OPENING:
+        league = await season_league(tmp_path, monkeypatch=monkeypatch, results=True, images=True)
+    else:
+        league = await pending_completion_league(tmp_path, images=True)
+    league.bot.image_config_service.is_aspect_enabled = AsyncMock(return_value=True)
+    standings_pictures_are_due(monkeypatch)
+    monkeypatch.setattr(image_standings_post, "render_png", AsyncMock(
+        return_value=SimpleNamespace(
+            notices=(), problem=Problem(kind, detail), posts_image=False, png_paths=(),
+        )
+    ))
+    league.channel(DIVISIONS[PRO][3].standings).fail_when = lambda _content, _kwargs: True
+    if occasion is ClassificationOccasion.SEASON_OPENING:
+        await press_approve(league)
+    else:
+        await complete_season(league)
+
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == job
+    reason = _stop_notice(league).split(" failed (", 1)[1].split(". The bot tries again", 1)[0]
+    assert reason.startswith(f"{REFUSED}; "), reason
+    assert f"({why})" in reason and "the text sent in its place was refused too" in reason, reason
+    assert "no command" not in reason and "the text stands" not in reason, reason
 
 
 def _last_told(press: Any) -> str:

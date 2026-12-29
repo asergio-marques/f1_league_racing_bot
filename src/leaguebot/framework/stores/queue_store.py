@@ -203,6 +203,15 @@ async def record_stop_notice(
     )
 
 
+async def record_kept(db: aiosqlite.Connection, job_id: int, kept: Mapping[str, Any]) -> None:
+    """Replace what a job still to do keeps with *kept*: the queue's mark of the reasons the log
+    channel has been told."""
+    await db.execute(
+        "UPDATE queued_change_steps SET result = ? WHERE id = ? AND done_at IS NULL",
+        (json.dumps(kept), job_id),
+    )
+
+
 # ── Dropped, emptied and numbered ───────────────────────────────────────────────────────────────
 
 

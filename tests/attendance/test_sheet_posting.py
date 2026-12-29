@@ -14,6 +14,7 @@ import re
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -30,6 +31,7 @@ from tests.support.change_queue import (
     in_a_job,
     member_interaction,
     queued_log_lines,
+    refuse_the_job,
     retry_job,
     run_queue,
     step_rows,
@@ -42,6 +44,7 @@ from tests.support.season_league import (
     ECHO,
     LIAM,
     PRO,
+    SEASON_COMPLETE_KIND,
     ongoing_league,
     profile_id,
     round_id,
@@ -114,6 +117,32 @@ def _sheet_events(league: Any) -> list[tuple[str, int]]:
 
 def _sends(league: Any) -> int:
     return len([kind for kind, _ in _sheet_events(league) if kind == "send"])
+
+
+#: The kinds of fault a stop names in the tests below.
+REFUSED = "Discord refused or failed a request from the bot"
+NOT_RECORDED = "the bot could not read or write its database"
+UNREACHED = "Discord could not be reached or did not answer"
+
+
+async def _stop_the_sheet(league: Any, stopped: str, stopping: bool = True, *,
+                          kind: str = KIND, job: str = "post_sheet") -> None:
+    """While *stopping*, Discord refuses every send in Pro's attendance channel (*stopped*
+    "refused"), or the connection drops at each ("dropped"), or each lands and the bot cannot
+    save the job *job* of a change of *kind* ("not recorded"); otherwise the fault is lifted."""
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, kind, job, stopping)
+        return
+    fault = (aiohttp.ServerDisconnectedError() if stopped == "dropped"
+             else http_error(discord.Forbidden, status=403, text="Missing Access"))
+    league.channel(SHEET).send_fails = fault if stopping else None
+
+
+def _stop_notice(league: Any) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
 
 
 async def test_a_sheet_discord_refuses_stops_the_queue_and_queues_nothing_on_the_old_retry_queue(
@@ -444,17 +473,29 @@ CONVERTER_ABSENT_REMEDY = (
 #: How the sync's job lines open: Alex, as `_sync_pro` names him, and the command he ran.
 _SYNC_OPENING = "`Alex` (`<@4242>`) | `/attendance sync` | "
 
+_BOT_WORDS = "the bot hit an internal fault"
 
-@pytest.mark.parametrize("kind, detail", [
-    ("TEMPLATE_INVALID", SHEET_RENDER_FAULT),
-    pytest.param("CONVERTER_ABSENT", CONVERTER_ABSENT_WORDS),
-], ids=["template fault", "converter absent"])
+
+@pytest.mark.parametrize("kind, detail, stopped", [
+    pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, None, id="template fault"),
+    pytest.param("CONVERTER_ABSENT", CONVERTER_ABSENT_WORDS, None, id="converter absent"),
+    pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "refused",
+                 id="template fault, the text refused"),
+    pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "not recorded",
+                 id="template fault, the text not recorded"),
+    pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "dropped",
+                 id="template fault, the connection dropped on the text"),
+    pytest.param("DRAWING_FAULT", _BOT_WORDS, "refused",
+                 id="the bot's fault, the text refused"),
+])
 async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
-    tmp_path, kind, detail
+    tmp_path, kind, detail, stopped
 ):
     """The image module is on with the attendance graphic switched on and its template valid,
-    and the image module's render of Pro's sheet fails on a template fault, or for want of
-    Inkscape. Alex runs `/attendance sync` for Pro from round 1: the sheet posts once, as text
+    and the image module's render of Pro's sheet fails on a template fault, for want of
+    Inkscape, or inside the bot. Where *stopped*, the text is then refused, or sent and not
+    recorded, or the connection drops as it is sent: the queue stops, and its notice says why there is no picture, with what puts it
+    right, and what became of the text; the fault is lifted and Retry is pressed. Alex runs `/attendance sync` for Pro from round 1: the sheet stands once, as text
     with no picture, and the queue runs to the end; the log channel gives the fault on one line
     opening with Alex and the command he ran, then "⚠️ Attendance sheet image", the name
     `/images config toggle` offers, naming season 3, Pro and round 1, and nothing in the log calls
@@ -477,15 +518,32 @@ async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
     league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
         problem=Problem(kind=kind, detail=detail, template_key=ATTENDANCE_TEMPLATE_KEY),
     ))
+    if stopped:
+        await _stop_the_sheet(league, stopped)
 
     await _sync_pro(league)
     await run_queue(league.bot)
+    if stopped:
+        fault, became = {
+            "refused": (REFUSED, "the text sent in its place was refused too"),
+            "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+            "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+        }[stopped]
+        remedy = (r"correct the [^()`]*template" if kind == "TEMPLATE_INVALID"
+                  else "the fault is in the bot, and its detail is in the host's log")
+        assert re.search(
+            rf" failed \({fault}; the picture could not be drawn \({re.escape(detail)}; {remedy}\), "
+            rf"and {became}\)\. The bot tries again",
+            _stop_notice(league),
+        ), _stop_notice(league)
+        await _stop_the_sheet(league, stopped, False)
+        await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert _sends(league) == 1
+    assert len(league.channel(SHEET).messages) == 1
     assert league.channel(SHEET).files[-1] is None
     log = await _said(league)
-    [line] = [line for line in log.splitlines() if detail in line]
+    [line] = [line for line in log.splitlines() if detail in line and not line.startswith("❌")]
     assert line.startswith(
         f"{_SYNC_OPENING}⚠️ Attendance sheet image — Season 3 Pro — attendance after round 1"
     ), line
@@ -634,15 +692,27 @@ async def test_a_sheet_s_render_notices_reach_the_log_once_naming_the_round(tmp_
     assert "Season 3 Pro — attendance after round 1" in block.splitlines()[0], block
 
 
-async def test_a_refused_sheet_s_render_notices_reach_the_log_once_when_it_is_retried(tmp_path):
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
+                 "the text instead)", id="refused by Discord"),
+    pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
+                 "the text instead)", id="connection dropped"),
+    pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
+])
+async def test_a_stopped_sheet_s_render_notices_reach_the_log_once_when_it_is_retried(
+    tmp_path, stopped, failed,
+):
     """The image module is on with the attendance graphic switched on and its template valid,
     and the image module's render of Pro's sheet is drawn with one notice, a flag falling back.
-    Pro's attendance channel refuses every send. Alex runs `/attendance sync` for Pro from round 1
-    and the queue stops at the sheet; the channel is let accept and a Retry posts the sheet as
-    text. The queue runs to the end, and the log channel carries the notice once, in a line opening
+    Alex runs `/attendance sync` for Pro from round 1, and Pro's attendance channel refuses the
+    sheet, or the connection drops as it is sent, or it is sent and cannot be recorded: the queue
+    stops at the sheet, its notice naming the kind of fault and saying that a further try posts
+    the text only where the picture did not go out. The sync's own reply says no more than that
+    it is stopped at the job and will be tried again. The fault is lifted and a Retry posts the
+    sheet as text, the only one standing. The queue runs to the end, and the log channel carries the notice once, in a line opening
     with Alex and the command, then a heading naming Pro and round 1, and the notice grouped
     beneath; the sheet's job keeps the sheet's name and grouped notices across the stop, never
-    lost with the refused try, and the sync's reply lists the sheet under "Image notices" with a
+    lost with the stopped try, and the sync's reply lists the sheet under "Image notices" with a
     link to that log message and the notice beneath, once (issue #635; [IMG-PST-025],
     #550; owner decision 2026-11-24)."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
@@ -668,40 +738,54 @@ async def test_a_refused_sheet_s_render_notices_reach_the_log_once_when_it_is_re
         )])
 
     league.bot.image_render_service.render = AsyncMock(side_effect=_render)
-    league.channel(SHEET).send_fails = http_error(discord.Forbidden, status=403,
-                                                  text="Missing Access")
+    await _stop_the_sheet(league, stopped)
 
     interaction = await _sync_pro(league)
     await run_queue(league.bot)
-    assert await stopped_job(league.db_path) is not None
-    league.channel(SHEET).send_fails = None
+    job = await stopped_job(league.db_path)
+    assert job is not None
+    assert updated_reply(interaction) == (
+        f"❌ `/attendance sync` is stopped at job #{job['id']} and will be tried again.")
+    assert f" failed {failed}. The bot tries again" in _stop_notice(league)
+    await _stop_the_sheet(league, stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    assert len(league.channel(SHEET).messages) == 1
     assert league.channel(SHEET).files[-1] is None
     await _sheet_notice_is_framed_and_kept(league, interaction)
 
 
 #: What each season sheet's job lines name the change by: the approval's button, or the
-#: completion; and the job that posts the sheet.
+#: completion; the job that posts the sheet; and the kind of its change.
 _SEASON_SHEETS = {
-    "opening": ("the ✅ Approve button of `/season placements-review`", "opening_sheet"),
-    "final": ("`/season complete`", "final_sheet"),
+    "opening": ("the ✅ Approve button of `/season placements-review`", "opening_sheet",
+                "season.approve"),
+    "final": ("`/season complete`", "final_sheet", SEASON_COMPLETE_KIND),
 }
 
 
-@pytest.mark.parametrize("occasion", [
-    "opening",
-    "final",
+@pytest.mark.parametrize(("occasion", "stopped"), [
+    pytest.param("opening", "refused", id="opening, refused by Discord"),
+    pytest.param("final", "refused", id="final, refused by Discord"),
+    pytest.param("opening", "dropped", id="opening, connection dropped"),
+    pytest.param("final", "dropped", id="final, connection dropped"),
+    pytest.param("opening", "not recorded", id="opening, could not be recorded"),
+    pytest.param("final", "not recorded", id="final, could not be recorded"),
+    pytest.param("final", "not recorded, then not deleted",
+                 id="final, could not be recorded, its copy not deleted at first"),
 ])
 async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept_across_a_stop(
-    tmp_path, monkeypatch, occasion,
+    tmp_path, monkeypatch, occasion, stopped,
 ):
     """Images and attendance on, the attendance graphic asked for, and every sheet drawn as a PNG
     with one font substituted, a font of its own. Season 3 is approved (each division's opening
     sheet) or completed (each division's final sheet), and Pro's attendance channel refuses the
-    first send: the queue stops at Pro's sheet. The channel is let accept and a Retry posts Pro's
-    sheet as text, and Am's sheet is drawn and posted. Each sheet's notice reaches the log channel
+    first send, or the connection drops at it, or the sheet is sent and cannot be recorded: the
+    queue stops at Pro's sheet. The fault is lifted and a Retry posts Pro's
+    sheet as text, and Am's sheet is drawn and posted; the last time, a first Retry cannot delete
+    the copy sent before, and a second can. One opening or final sheet of Pro stands, the final
+    one beside the last round's, message 6200, which is untouched. Each sheet's notice reaches the log channel
     once, in a line opening with the member and the change ("| the ✅ Approve button of `/season
     placements-review` |" or "| `/season complete` |"), then "Image render notices — <sheet>:", and
     beneath it the notice grouped under "Font substituted", naming its field. Each division's job
@@ -718,13 +802,14 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
         season_league,
     )
 
-    asked, job = _SEASON_SHEETS[occasion]
+    asked, job, kind = _SEASON_SHEETS[occasion]
     if occasion == "opening":
         league = await season_league(
             tmp_path, monkeypatch=monkeypatch, attendance=True, images=True,
         )
     else:
         league = await pending_completion_league(tmp_path, attendance=True, images=True)
+        await _old_sheet_standing(league)
     monkeypatch.setattr(league.bot.image_drawing, "attendance_wanted",
                         AsyncMock(return_value=True))
     fonts: list[str] = []
@@ -740,8 +825,8 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
         )])
 
     monkeypatch.setattr(image_attendance_post, "render_sheet", _sheet)
-    pro_sheet = league.channel(DIVISIONS[PRO][3].attendance)
-    pro_sheet.send_fails = http_error(status=500, text="Internal Server Error")
+    stopped, _, not_deleted = stopped.partition(", ")
+    await _stop_the_sheet(league, stopped, kind=kind, job=job)
     if occasion == "opening":
         await press_approve(league)
     else:
@@ -749,10 +834,19 @@ async def test_a_season_sheet_s_notices_open_with_member_and_change_and_are_kept
 
     await run_queue(league.bot)
     assert await stopped_job(league.db_path) is not None
-    pro_sheet.send_fails = None
+    await _stop_the_sheet(league, stopped, False, kind=kind, job=job)
+    if not_deleted:
+        league.channel(SHEET).message_delete_fails = http_error(
+            discord.Forbidden, status=403, text="Missing Permissions")
+        await retry_job(league.bot)
+        assert await stopped_job(league.db_path) is not None
+        league.channel(SHEET).message_delete_fails = None
     await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
+    standing = set(league.channel(SHEET).messages)
+    assert len(standing - {OLD_SHEET}) == 1, standing
+    assert (OLD_SHEET in standing) == (occasion == "final"), standing
     assert len(fonts) == 2, fonts
     log = await _said(league)
     told = []

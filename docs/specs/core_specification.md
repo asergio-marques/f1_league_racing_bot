@@ -418,7 +418,8 @@
 
 #### The notice of a stop
 - [COR-QUE-072] A stop shall be recorded in one message in the log channel, with the Retry and Discard buttons, naming the job by its number, what it was, the request, who asked, the kind of fault, and the channel where the lane is a conversation's.
-  - [COR-QUE-073] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that the bot hit an internal fault, or the reason the job gave.
+  - [COR-QUE-073] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that Discord could not be reached or did not answer, that the bot hit an internal fault, or the reason the job gave.
+  - [COR-QUE-089] Where the job was to post a picture that could not be drawn, the notice, and the record of a Retry that fails, shall also say why in plain words, with what to correct or whose the fault is save where a season's cancellation posted it, and, where a text was sent in its place, whether that was refused too, was not confirmed by Discord or could not be recorded. Where it was the picture Discord did not take, they shall say so, and that a further try posts the text or, where none is to be tried, draws the picture again; or, once the text has been sent, what became of that.
 - [COR-QUE-074] The notice of a stop of the league's lane shall mention the league admin role. So shall a conversation's, where no other conversation's stands. The lines that follow it mention nobody.
 - [COR-QUE-075] A notice the log channel cannot take shall be kept and posted again, mentioning the role once, and the member warned as for any line.
 - [COR-QUE-076] A later try of the bot's own that fails shall write no line, save the last. A Retry that fails shall be recorded, naming who pressed it.

@@ -10,6 +10,7 @@ import logging
 import sqlite3
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 from discord import app_commands
@@ -438,6 +439,9 @@ async def test_report_failure_states_the_outcome_in_place_of_partly_done():
 
 # ── The plain kind of fault, for an amendment's reply (#442) ──────────────
 
+#: The kind of fault a dropped connection or a timeout is.
+UNREACHED = "Discord could not be reached or did not answer"
+
 
 @pytest.mark.parametrize(
     "error, kind",
@@ -447,9 +451,24 @@ async def test_report_failure_states_the_outcome_in_place_of_partly_done():
             discord.HTTPException(MagicMock(status=503, reason="Service Unavailable"), "busy"),
             "Discord refused or failed a request from the bot",
         ),
+        pytest.param(
+            aiohttp.ServerDisconnectedError(), UNREACHED, id="disconnected"
+        ),
+        pytest.param(
+            aiohttp.ClientConnectionError("Cannot connect to host"), UNREACHED,
+            id="not connected",
+        ),
+        pytest.param(
+            ConnectionResetError(104, "Connection reset by peer"), UNREACHED,
+            id="connection reset",
+        ),
+        pytest.param(TimeoutError(), UNREACHED, id="timed out"),
+        pytest.param(
+            FileNotFoundError(2, "No such file or directory", "calendar.png"),
+            "the bot hit an internal fault", id="a file of the host's",
+        ),
         (RuntimeError("no such thing"), "the bot hit an internal fault"),
     ],
-    ids=["database", "discord", "anything else"],
 )
 def test_describe_fault_names_the_kind_in_plain_words(error, kind):
     """Never the exception: a league manager is told what kind of fault it was, in words."""

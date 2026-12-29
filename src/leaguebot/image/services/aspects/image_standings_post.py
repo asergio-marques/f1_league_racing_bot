@@ -25,11 +25,12 @@ IMG-PST-007].
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 import discord
 
-from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.models.standings_drawing import (  # noqa: F401 — STANDINGS_ASPECT re-exported
     CONSTRUCTORS_TEMPLATE_KEY,
@@ -56,28 +57,34 @@ class StandingsDrawn:
     a championship whose file is None is one the caller posts as its text section, and
     that section alone. *lines* are what the drawing had to report (its render notices, and the
     faults of pictures that were due and not drawn), headed by the toggle's name, for the job that
-    posts the standings to write.
+    posts the standings to write. *undrawn* gives, by the championship whose picture was due and
+    not drawn, the index in *lines* of the one saying why.
     """
 
     applicable: bool = False
     drivers: discord.File | None = None
     constructors: discord.File | None = None
     lines: tuple[str, ...] = ()
+    undrawn: Mapping[str, int] = field(default_factory=dict)
 
     def file_of(self, championship: str) -> discord.File | None:
         """The picture of *championship* ("drivers" or "constructors"), or None."""
         return self.drivers if championship == "drivers" else self.constructors
 
 
-def fault(what: str, detail: str) -> str:
-    """The line saying why the picture of *what* was not drawn, headed by the toggle's name."""
-    return f"⚠️ {STANDINGS_TOGGLE_NAME} — {what}: {detail}"
+def fault(what: str, detail: str) -> FaultWords:
+    """The line saying why the picture of *what* was not drawn, headed by the toggle's name: it is
+    marked with where its fault lies and carries *detail* bare (`FaultWords`), for the posting
+    module that writes it."""
+    return FaultWords(
+        f"⚠️ {STANDINGS_TOGGLE_NAME} — {what}: {detail}", source_of(detail), reason=detail
+    )
 
 
 def lines_of(what: str, decision) -> tuple[str, ...]:
     """The lines a render's notices and problem make, naming *what* they pertain to.
 
-    The problem's line is marked with where its fault lies (`FaultWords`): the posting module that
+    The problem's line is `fault`'s, marked with where its fault lies: the posting module that
     writes the line adds what puts it right, as the picture's fault calls for.
     """
     from leaguebot.image.services.render.image_render_service import ImageRenderService
@@ -86,7 +93,7 @@ def lines_of(what: str, decision) -> tuple[str, ...]:
     if decision.notices:
         lines.append(ImageRenderService.format_notices(decision.notices, subject=what))
     if decision.problem is not None:
-        lines.append(FaultWords(fault(what, decision.problem.detail), decision.problem.source))
+        lines.append(fault(what, FaultWords(decision.problem.detail, decision.problem.source)))
     return tuple(lines)
 
 

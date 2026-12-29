@@ -54,11 +54,13 @@ runner `job_runner.py`), the helper that starts background work and holds it (`b
 standard log lines, the words a reply uses to link to a logged line and to list the notices of the
 pictures its work drew, the heading and body a job puts round those notices and the opening it puts
 on every line it writes (`notices_block`, `job_notice_lines`, `framed_picture_lines` and its
-`PictureLines`, all in `log_lines.py`), a member as the log channel names them (`member_names.py`),
-the log filters, `bounded_autocomplete` (`autocomplete.py`), the guard that refuses a post made
-outside a job (`in_a_job.py`), the answer to a press no view answers (`leftover_press.py`), the wait for the catch-up after a restart (`catch_up_gate.py`), the
-channel cast and the check for a deleted channel (`channels.py`) and the path resolution that keeps a
-path inside the project (`paths.py`).
+`PictureLines`, all in `log_lines.py`), what a stop says of a picture never posted and what the log
+is still owed of a job's pictures (`stop_fault`, `unposted_picture_lines`, beside them), a member as
+the log channel names them (`member_names.py`), the log filters, `bounded_autocomplete`
+(`autocomplete.py`), the guard that refuses a post made outside a job (`in_a_job.py`), the answer to
+a press no view answers (`leftover_press.py`), the wait for the catch-up after a restart
+(`catch_up_gate.py`), the channel cast and the check for a deleted channel (`channels.py`) and the
+path resolution that keeps a path inside the project (`paths.py`).
 
 **The retry loop's cog** (`framework/cogs/retry_cog.py`) holds no command.
 
@@ -143,26 +145,28 @@ docstring). What reads none of that state is out of the file.
 `ChangeType` with the contexts a check, a step, an outcome and the refusal and discard hooks are
 handed, `StepView` among them, and `drawn_notices_of` and `drawn_notices_in`, which gather the
 notices of the pictures a change's jobs drew, of the jobs of one name and of every job, for its
-outcome, and the decisions that govern them (a post's id saved with its mark, a step's four kinds, a
-job that ends on a fault); `framework/services/queue/queue_records.py` holds the bookkeeping over
-the queue's tables, what is in hand, what was ever asked, the stop notices still standing, the job numbering and the
-emptying of a restored database, which a check, a recovery, a restore, a factory reset and the
-test-mode purge (which spares the notices) call without a queue.
+outcome (a job discarded, dropped or whose message is gone is listed from what was kept, and from that
+alone, so that none is listed twice), and the decisions that govern them (a post's id saved with its mark, a step's four
+kinds, a job that ends on a fault); `framework/services/queue/queue_records.py` holds the
+bookkeeping over the queue's tables, what is in hand, what was ever asked, the stop notices still
+standing, the job numbering and the emptying of a restored database, which a check, a recovery, a
+restore, a factory reset and the test-mode purge (which spares the notices) call without a queue.
 The queue file keeps the constants the class reads: `RETRY_AFTER`, the bot's own tries;
 `CONVERSATION_LANES_AT_ONCE`; `UPDATABLE_FOR`, how long a reply may be updated;
 `WORKER_PAUSE_AFTER_FAULT`; and `NOTICE_REPOST_EVERY`; with `_confine` and `QUEUE_TABLES`. The plain
 data is in `framework/models/change.py`: `StepKind` (`SAVE`, `ACT`, `DELETE`, `EDIT`), `Verdict`,
 `StepResult`, `DrawnNotices` (one picture's notices, as a reply lists them), `NoticeBlock` (a
 picture's notices marked as such, so the job that drew it can open them), `DrawnKept` and
-`drawn_kept` (what a post job's earlier tries kept on their stops), `StepFailedOnDiscord`,
-`GuildUnavailable`, `note_left_standing` and `left_standing` (which note on a failure the messages
-its post left standing, and read them back), the lane names and the keys a job that drew puts on its
-result (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`, `DRAWN_NOTICES`,
-`DRAWN_LINKED`, `DRAWN_PICTURES`). The engineering decisions that govern the queue are in its module
-docstring, and those that govern a step's kinds, its record and a fault's ending in `change_types`',
-each pinned by a test in
-`tests/framework/test_change_queue.py`, `test_change_queue_lanes.py` or
-`test_change_queue_controls.py`. Among them:
+`drawn_kept` (what a post job's earlier tries kept on their stops), `PictureMissed` and
+`TextOutcome` (a picture never posted, and what became of the text standing in for it),
+`StepFailedOnDiscord`, `GuildUnavailable`, `note_left_standing` and `left_standing` (which note on a
+failure the messages its post left standing, and read them back), the lane names and the keys a job
+that drew puts on its result (`RESULT_NOTICES`, `RESULT_DRAWN`, `RESULT_PICTURES`, `DRAWN_LINES`,
+`DRAWN_LINKED`, `DRAWN_PICTURES`, `DRAWN_MISSED`, `DRAWN_TOLD`, gathered in `DRAWN_KEYS`). The
+engineering decisions that govern the queue are in its module docstring, and those that govern a
+step's kinds, its record and a fault's ending in `change_types`', each pinned by a test in
+`tests/framework/test_change_queue.py`, `test_change_queue_lanes.py`,
+`test_change_queue_controls.py` or `test_change_queue_drawn.py`. Among them:
 
 - **One save at a time across lanes**, under an in-process lock (`ChangeQueue._writing`) held for
   the save alone, with a fixed lock order. *Rejected:* one worker for every lane, which holds a
@@ -240,6 +244,16 @@ each pinned by a test in
   (`RESULT_PICTURES`, `DRAWN_PICTURES`), so a stop loses neither which picture a notice belongs to
   nor the block's opening
   (`test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label`).
+- **What a job's pictures said outlives its post** (`DrawnKept`). A job hands it over in finished
+  words, on its failure (`StepFailedOnDiscord.carrying`) or on its result (`StepResult.drawn`),
+  which the queue keeps where the save that marks the job fails; its keys are `DRAWN_KEYS`, so that
+  a job reading its kept result for a post half made does not take them for one. The queue words a
+  stop from it (`stop_fault`): after the kind of fault, each picture never posted, then the job's own
+  clause [COR-QUE-089]. A reason is marked as told in the save that keeps where the stop notice
+  landed, or in that of a failed Retry's line, so that a Discard, or a job ended with nothing more
+  to post, writes only what nothing has said (`unposted_picture_lines`)
+  (`test_a_stop_says_why_the_picture_failed_and_what_became_of_its_text`,
+  `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try`).
 
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue starts.
 A message typed into a conversation's channel is answered through `typed_turns`. A line told to a
@@ -738,11 +752,15 @@ worker's own line falls back to the host's log.
 
 **`describe_fault`** (`framework/utils/interaction_errors.py`) words the kind of a fault in plain
 words [ARC-ERR-007]: that the bot could not read or write its database, that Discord refused or
-failed a request, or that the bot hit an internal fault. `failure_line`, `event_failure_line`,
-`job_failure_line` and `start_up_failure_line` each print it in place of the exception, so that a
-command's, a button's, a form's, a setting's, a change's, an event's, a timed job's and a start-up
-step's lines read alike and no Python class reaches the log channel (core specification
-[COR-FLT-004]); the detail is the host's log's
+failed a request, that Discord could not be reached or did not answer (an `aiohttp.ClientError`, a
+`ConnectionError` or a `TimeoutError`, and no other `OSError`, which can be the host's own), or that
+the bot hit an internal fault. `UPLOAD_FAULTS` beside it names what sending a file can raise; a
+picture file that cannot be opened is kept out of the handlers that catch them, so that it is not
+blamed on Discord.
+`failure_line`, `event_failure_line`, `job_failure_line` and `start_up_failure_line` each print it
+in place of the exception, so that a command's, a button's, a form's, a setting's, a change's, an
+event's, a timed job's and a start-up step's lines read alike and no Python class reaches the log
+channel (core specification [COR-FLT-004]); the detail is the host's log's
 (`test_a_job_failure_line_names_the_job_and_the_kind_of_fault`). `BOT_FAULT` sits beside it: the
 words a line that sends a manager to the host uses for a fault in the bot, which a picture's remedy
 reuses (core's `picture_remedy`; the framework holds no rule of what a picture's fault asks, and so
@@ -771,5 +789,5 @@ own arguments, which can hold a member's message, and never raises
 |---|---|---|
 | `Refused` | `framework/models/refusal.py` | a refusal whose text the member reads; subclasses `ValueError` |
 | `SwitchNotSignedUp` | `framework/services/switches/module_service.py` | a fault in the bot's assembly [ARC-MOD-012] |
-| `StepFailedOnDiscord` | `framework/models/change.py` | a step's failure on Discord, carrying what the job keeps (the lines a picture was drawn with, its notices, or each picture's label and notices where it drew several, and the index of the line holding them, for the try that posts) and a clause for the stop notice |
+| `StepFailedOnDiscord` | `framework/models/change.py` | a step's failure on Discord, carrying what the job keeps (the lines a picture was drawn with, each picture's label and notices, the index of the line holding them, for the try that posts, and the pictures never posted) and a clause for the stop notice |
 | `GuildUnavailable` | `framework/models/change.py` | the league's server missing from the cache: a failure on Discord's side |

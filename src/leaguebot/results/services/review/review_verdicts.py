@@ -77,8 +77,15 @@ from typing import TYPE_CHECKING, Any
 
 import discord
 
+from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.services.modules.image_drawing import why_not_drawn
 from leaguebot.framework.utils.hooks import AwaitedHook
-from leaguebot.framework.utils.log_lines import PictureLines, framed_picture_lines
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    framed_picture_lines,
+    unposted_picture_lines,
+)
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     GuildUnavailable,
@@ -87,6 +94,9 @@ from leaguebot.framework.models.change import (
     StepKind,
     StepResult,
     drawn_kept,
+    DRAWN_KEYS,
+    PictureMissed,
+    TextOutcome,
 )
 from leaguebot.core.services.drivers import lineup_posting
 from leaguebot.framework.services.posting import standing_posts
@@ -511,15 +521,20 @@ async def _sync_hint(
 
 
 def _failure(error: Exception, hint: str) -> Exception:
-    """*error* as the failure a job stops the queue with, carrying *hint* on its kept result."""
+    """*error* as the failure a job stops the queue with, carrying *hint* on its kept result.
+
+    A failure already worded that was raised from a fault keeps that fault as its cause, so that
+    the stop notice names its kind and never the fault's own words."""
     if isinstance(error, GuildUnavailable):
         return error
     kept = {**(getattr(error, "result", None) or {}), "hint": hint}
     failure = StepFailedOnDiscord(str(error) or type(error).__name__, result=kept)
-    if not isinstance(error, StepFailedOnDiscord):
-        # An unexpected fault stays the cause, which the stop notice names by its type. A failure
-        # the hook already worded is not wrapped, so the notice carries its reason: what to repair.
-        failure.__cause__ = error
+    # An unexpected fault stays the cause, which the stop notice names by its type. A failure
+    # already worded is not wrapped, so the notice carries its reason, what to repair, unless it
+    # has a cause of its own.
+    cause = error.__cause__ if isinstance(error, StepFailedOnDiscord) else error
+    if cause is not None:
+        failure.__cause__ = cause
     return failure
 
 
@@ -542,7 +557,10 @@ async def _channel_of(ctx: StepContext, round_id: int) -> tuple[Any, dict[str, A
 async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
     """Remove the heading the job's last try sent and could not save the id of, so that a retry
     leaves no second copy. A heading is one message; a verdict's or a card's may be several
-    (`standing_posts.remove_kept`)."""
+    (`standing_posts.remove_kept`).
+
+    A removal Discord refuses stops the queue again, carrying on what the heading's picture said
+    when it was drawn, for the try that posts to hand back."""
     message_id = (ctx.kept or {}).get("message_id")
     if message_id is None:
         return
@@ -554,10 +572,10 @@ async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
         kind="notice", now=ctx.now, failures=[],
     )
     if left:
-        raise StepFailedOnDiscord(
+        raise drawn_kept(ctx.kept).carried_by(StepFailedOnDiscord(
             "the message the earlier try sent could not be removed",
             result={"message_id": int(message_id)},
-        )
+        ))
 
 
 # ---------------------------------------------------------------------------
@@ -698,8 +716,20 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
     attachment = None
     if ctx.tries == 0:
         attachment, banner = await drawing.draw_banner(heading)
+        said = vas.banner_lines(banner)
+        # A line marked with its fault (`FaultWords`) is why there is no picture.
         drawn = framed_picture_lines(
-            ctx.named, ctx.what, vas.banner_lines(banner), kept=ctx.kept, label="verdict banner"
+            ctx.named, ctx.what, said, kept=ctx.kept, label="verdict banner"
+        ).missing_from(
+            [
+                PictureMissed(
+                    "verdict banner",
+                    why_not_drawn(line.reason, line.source, template="verdict banner"),
+                    TextOutcome.NEXT, index,
+                )
+                for index, line in enumerate(banner) if isinstance(line, FaultWords)
+            ],
+            said,
         )
     try:
         if attachment is None:
@@ -709,15 +739,22 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
             text, parts = None, {"file": attachment}  # a drawn banner's message carries no text
         try:
             message = (await send_notice(channel, text, mentions=_NO_MENTIONS, **parts))[-1]
-        except discord.HTTPException as refused:
+        except UPLOAD_FAULTS as refused:
+            drawn = (
+                drawn.text_failed(refused) if attachment is None
+                else drawn.missing(PictureMissed("verdict banner", None, TextOutcome.NEXT))
+            )
             raise drawn.carried_by(StepFailedOnDiscord(
-                f"the heading over the verdicts could not be posted: {refused}"
+                "the heading over the verdicts could not be posted: "
+                f"{str(refused) or type(refused).__name__}"
             )) from refused
     finally:
         drawing.discard_attachment(attachment)
+    if attachment is None:
+        drawn = drawn.text_now(TextOutcome.SENT)
     return StepResult(
         result={"message_id": message.id, "channel_id": channel.id, **drawn.result()},
-        lines=drawn.lines, linked=drawn.linked,
+        lines=drawn.lines, linked=drawn.linked, drawn=drawn.drawn(),
     )
 
 
@@ -730,14 +767,17 @@ async def _describe_verdict(ctx: StepContext) -> str:
     return f"announcing the {kind} verdict for <@{payload['record']['driver_user_id']}>{where}"
 
 
-def _verdict_lines(ctx: StepContext, fallback: Any) -> PictureLines:
+def _verdict_lines(
+    ctx: StepContext, fallback: Any, missed: tuple[PictureMissed, ...] = ()
+) -> PictureLines:
     """What a verdict or sanction job writes: the lines its earlier tries kept, then what its
     picture said as *fallback* words it for the job's own member and change (`None` where there is
-    nothing to say), the notice block framed with them."""
+    nothing to say), the notice block framed with them, and *missed*, the picture never posted,
+    its line among those *fallback* words."""
+    said = () if fallback is None else fallback(ctx.named, ctx.what)
     return framed_picture_lines(
-        ctx.named, ctx.what, () if fallback is None else fallback(ctx.named, ctx.what),
-        kept=ctx.kept, label="verdict",
-    )
+        ctx.named, ctx.what, said, kept=ctx.kept, label="verdict",
+    ).missing_from(missed, said)
 
 
 def _carrying_verdict_lines(ctx: StepContext, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
@@ -745,7 +785,15 @@ def _carrying_verdict_lines(ctx: StepContext, stop: StepFailedOnDiscord) -> Step
     the lines of the tries before: a picture is drawn on the first try alone, so what it said, and
     why it went out as text where it was not drawn, must go with the stop for the try that posts
     to hand back, never lost with a post Discord refused."""
-    return _verdict_lines(ctx, getattr(stop, vas.FALLBACK_ATTRIBUTE, None)).carried_by(stop)
+    pictured = _verdict_lines(
+        ctx, getattr(stop, vas.FALLBACK_ATTRIBUTE, None),
+        getattr(stop, vas.MISSED_ATTRIBUTE, ()),
+    )
+    if getattr(stop, vas.TEXT_FAILED_ATTRIBUTE, False):
+        cause = stop.__cause__
+        assert cause is not None, "a refused send is raised from its fault"
+        pictured = pictured.text_failed(cause)
+    return pictured.carried_by(stop)
 
 
 async def _announce_verdict(
@@ -764,13 +812,13 @@ async def _announce_verdict(
         )
     except StepFailedOnDiscord as stop:
         raise _carrying_verdict_lines(ctx, stop) from stop.__cause__
-    drawn = _verdict_lines(ctx, announced.fallback)
+    drawn = _verdict_lines(ctx, announced.fallback, announced.missed).text_now(TextOutcome.SENT)
     return StepResult(
         result={
             "new": announced.message_ids, "channel_id": announced.channel_id,
             **drawn.result(),
         },
-        lines=drawn.lines, linked=drawn.linked,
+        lines=drawn.lines, linked=drawn.linked, drawn=drawn.drawn(),
     )
 
 
@@ -824,17 +872,40 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
         )
     except Exception as error:
         if isinstance(error, StepFailedOnDiscord):
-            error = _sheet_pictures(ctx, drawn_kept(error.result).lines).carried_by(error)
+            new = drawn_kept(error.result)
+            pictured = _sheet_pictures(ctx, new.lines)
+            # Where a send failed, what an earlier try kept of a picture never posted is told
+            # that its text did.
+            if isinstance(error.__cause__, UPLOAD_FAULTS):
+                pictured = pictured.text_failed(error.__cause__)
+            error = pictured.missing_from(new.missed, new.lines).carried_by(error)
         raise await _failed(
             hook, int(payload["division_id"]), int(payload["round_id"]), error, payload
         )
     # A sheet drawn without part of its graphic hands back each fault as a line of its job, for
     # the log channel, as the sheets attendance posts itself do.
     result = result or {}
-    drawn = _sheet_pictures(ctx, tuple(result.get("faults") or ()))
-    posted = {**{key: value for key, value in result.items() if key != "faults"}, **drawn.result()}
+    faults = tuple(result.get("faults") or ())
     if result.get("new") is None:
-        return StepResult(result=posted, lines=drawn.lines, linked=drawn.linked)
+        # Nothing was posted (a round since cancelled): the log is owed only what nothing has
+        # told of an earlier try's picture.
+        drawn = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
+    else:
+        # A picture never posted has had its text sent.
+        drawn = _sheet_pictures(ctx, faults).missing_from(
+            drawn_kept(result).missed, faults
+        ).text_now(TextOutcome.SENT)
+    posted = {
+        **{
+            key: value for key, value in result.items()
+            if key != "faults" and key not in DRAWN_KEYS
+        },
+        **drawn.result(),
+    }
+    if result.get("new") is None:
+        return StepResult(
+            result=posted, lines=drawn.lines, linked=drawn.linked, drawn=drawn.drawn()
+        )
     # A sheet too long for one message stands in several, and one job takes down every message
     # of the one replaced.
     gone = (
@@ -848,7 +919,9 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
         )
         if gone else ()
     )
-    return StepResult(result=posted, then=then, lines=drawn.lines, linked=drawn.linked)
+    return StepResult(
+        result=posted, then=then, lines=drawn.lines, linked=drawn.linked, drawn=drawn.drawn()
+    )
 
 
 def _sheet_pictures(ctx: StepContext, lines: tuple[str, ...] = ()) -> PictureLines:
@@ -1139,13 +1212,17 @@ async def _announce_sanction(ctx: StepContext, hook: AttendanceAfterReview) -> S
         )
     except StepFailedOnDiscord as stop:
         raise _carrying_verdict_lines(ctx, stop) from stop.__cause__
-    drawn = _verdict_lines(ctx, None if announced is None else announced.fallback)
+    drawn = (
+        unposted_picture_lines(ctx.named, ctx.what, ctx.kept) if announced is None
+        else _verdict_lines(ctx, announced.fallback, announced.missed).text_now(TextOutcome.SENT)
+    )
     posted = (
         {} if announced is None
         else {"new": announced.message_ids, "channel_id": announced.channel_id}
     )
     return StepResult(
         result={**posted, **drawn.result()}, lines=drawn.lines, linked=drawn.linked,
+        drawn=drawn.drawn(),
     )
 
 
@@ -1169,7 +1246,7 @@ async def _refresh_lineup(ctx: StepContext, hook: AttendanceAfterReview) -> Step
     except StepFailedOnDiscord as stop:
         raise lineup_posting.carry_lineup_lines(ctx, stop, kept) from stop.__cause__
     if not result or result.get("new") is None:
-        return StepResult(result=result or {}, lines=kept.lines)
+        return lineup_posting.lineup_step_result(ctx, kept, result or {}, then=())
     old = result.get("old")
     then = (
         _deletes(

@@ -23,14 +23,17 @@ from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, SCOP
 from leaguebot.framework.db.database import get_connection
 from tests.attendance.test_sheet_posting import (
     OLD_SHEET,
+    REFUSED,
     ROUND_1,
     SHEET,
     _old_sheet_standing,
     _scored_league,
     _sheet_events,
     _sheet_id,
+    _stop_notice,
+    _stop_the_sheet,
 )
-from tests.support.change_queue import http_error, in_a_job
+from tests.support.change_queue import http_error, in_a_job, run_queue, stopped_job
 from tests.support.season_league import (
     LIAM,
     PRO,
@@ -343,19 +346,24 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     pytest.param(False, id="the latest sheet"),
     pytest.param(True, id="the opening sheet"),
 ])
-@pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT", "DRAWING_FAULT"],
-                         ids=["template fault", "converter absent", "the bot's fault"])
+@pytest.mark.parametrize("kind", [
+    pytest.param("TEMPLATE_INVALID", id="template fault"),
+    pytest.param("CONVERTER_ABSENT", id="converter absent"),
+    pytest.param("DRAWING_FAULT", id="the bot's fault"),
+    pytest.param("raises", id="the bot's fault, met before the render"),
+])
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
     tmp_path, kind, opening,
 ):
     """Pictures are on and season 3 is being cancelled with `/season cancel`. Pro's sheet repost
     runs, of its latest sheet or, where no round is scored, of its opening sheet, and its picture
     cannot be drawn: the template is at fault, Inkscape is not installed, or the drawing fails
-    inside the bot. The sheet is posted as text, and the job's log line about
+    inside the bot, as the picture is rendered or before it is. The sheet is posted as text, and the job's log line about
     the picture says the same whatever the fault, with no word of where it lies: "To put it
     right: nothing does; no command posts the picture again now the season is cancelled, and the
     text attendance sheet stands". It names no sync command and no amendment, both of which a
-    cancelled season refuses."""
+    cancelled season refuses. Only where the drawing fails before the render may a full stop
+    come between the fault and those words."""
     from leaguebot.image.models.image_module import Problem, RenderOutcome
     from leaguebot.image.services.aspects.image_attendance_post import ATTENDANCE_TEMPLATE_KEY
 
@@ -363,6 +371,10 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     league = await _league_with_pictures(tmp_path, AsyncMock(return_value=RenderOutcome(
         problem=Problem(kind=kind, detail=detail, template_key=ATTENDANCE_TEMPLATE_KEY),
     )), opening=opening)
+    if kind == "raises":
+        detail = "the bot hit an internal fault"
+        league.bot.image_drawing.draw_attendance_sheet = AsyncMock(
+            side_effect=RuntimeError("KeyError: 7"))
     [planned] = await _planned(league, SCOPE_SEASON)
     step = _steps(league)[planned.name]
     ctx = dataclasses.replace(
@@ -374,10 +386,42 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
 
     assert league.channel(SHEET).files == [None]
     [line] = [line for line in result.lines if detail in line]
-    assert line.split(detail, 1)[1] == (
+    said = line.split(detail, 1)[1]
+    if kind == "raises":
+        said = said.removeprefix(".")
+    assert said == (
         " To put it right: nothing does; no command posts the picture again now the season is "
         "cancelled, and the text attendance sheet stands"
     ), line
+
+
+@pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "DRAWING_FAULT"],
+                         ids=["template fault", "the bot's fault"])
+async def test_a_cancelled_season_s_sheet_neither_drawn_nor_posted_stops_with_the_reason_alone(
+    tmp_path, kind,
+):
+    """Pictures are on, Pro's sheet stands, and season 3 is cancelled with `/season cancel`. The
+    picture of the sheet posted again cannot be drawn, for a fault in its template or in the bot,
+    and Discord refuses the text: the queue stops. The stop notice says why there is no picture and
+    that the text was refused, and nothing on what to correct, as nothing puts that picture right."""
+    from leaguebot.image.models.image_module import Problem, RenderOutcome
+    from leaguebot.image.services.aspects.image_attendance_post import ATTENDANCE_TEMPLATE_KEY
+    from tests.support.season_league import cancel_season
+
+    detail = "the sheet could not be drawn"
+    league = await _league_with_pictures(tmp_path, AsyncMock(return_value=RenderOutcome(
+        problem=Problem(kind=kind, detail=detail, template_key=ATTENDANCE_TEMPLATE_KEY),
+    )))
+    await _stop_the_sheet(league, "refused")
+
+    await cancel_season(league)
+    await run_queue(league.bot)
+
+    assert (await stopped_job(league.db_path))["name"] == "redraw_sheet"
+    assert (
+        f" failed ({REFUSED}; the picture could not be drawn ({detail}), and the text sent in its "
+        "place was refused too). The bot tries again"
+    ) in _stop_notice(league)
 
 
 @pytest.mark.parametrize("opening", [

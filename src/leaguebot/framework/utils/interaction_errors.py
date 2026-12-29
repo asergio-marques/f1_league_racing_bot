@@ -51,6 +51,7 @@ import logging
 import sqlite3
 from typing import Any, Protocol
 
+import aiohttp
 import discord
 from discord import app_commands
 
@@ -71,6 +72,12 @@ PARTLY_DONE = "It may have been partly done — check before running it again."
 #: The two places a fault is recorded, as a reply names them.
 IN_LOG_CHANNEL = "the log channel"
 IN_HOST_LOG = "the bot host's log"
+
+
+#: What an upload that fails at Discord's end raises: a refusal, or a fault on the connection (a
+#: timeout among them), which the post handles as a refusal. A picture file that cannot be opened
+#: is kept out of the handlers that catch them, so that it is not blamed on Discord.
+UPLOAD_FAULTS = (discord.HTTPException, aiohttp.ClientError, OSError)
 
 
 class _LogDestination(Protocol):
@@ -170,6 +177,9 @@ BOT_FAULT = "the fault is in the bot, and its detail is in the host's log"
 def describe_fault(error: BaseException) -> str:
     """The kind of fault *error* is, in plain words, never the exception itself.
 
+    A dropped connection or a timeout is Discord not being reached. No other `OSError` is, as it
+    can be a fault of the host's own files.
+
     It does not follow a cause, so an error that gathers several faults reads as an internal
     fault."""
     if isinstance(error, app_commands.CommandInvokeError):
@@ -178,6 +188,8 @@ def describe_fault(error: BaseException) -> str:
         return "the bot could not read or write its database"
     if isinstance(error, discord.HTTPException):
         return "Discord refused or failed a request from the bot"
+    if isinstance(error, (aiohttp.ClientError, ConnectionError, TimeoutError)):
+        return "Discord could not be reached or did not answer"
     return "the bot hit an internal fault"
 
 

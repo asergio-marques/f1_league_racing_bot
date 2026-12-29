@@ -19,10 +19,12 @@ asked as the review's controls ask them.
 from __future__ import annotations
 
 import json
+import re
 from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -38,6 +40,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    refuse_the_job,
     retry_job,
     run_queue,
     set_user,
@@ -126,11 +129,11 @@ async def _approve_appeals(league: ReviewLeague, staged: list[StagedPenalty]) ->
 
 
 def _verdicts(league: ReviewLeague) -> list[str]:
-    """What the verdicts channel was sent that names Liam, in order."""
+    """What the verdicts channel was sent that names Liam and still stands, in order."""
     channel = league.channel(VERDICTS_CHANNEL)
     return [
         channel.messages[mid].content for mid in league.sent_to(VERDICTS_CHANNEL)
-        if f"<@{LIAM}>" in (channel.messages[mid].content or "")
+        if mid in channel.messages and f"<@{LIAM}>" in (channel.messages[mid].content or "")
     ]
 
 
@@ -861,17 +864,67 @@ ATTENDANCE_CHANNEL = 707
 #: The notice the review's attendance sheet is drawn with, a flag falling back.
 REVIEW_SHEET_NOTICE = "no `flag` image for “Liam”"
 
+#: The change that approves a round's reports, whose jobs post the pictures below.
+APPROVAL = "results.reports.approve"
+#: The kinds of fault a stop names in the tests below, and what it says became of the text sent in
+#: a picture's place, by what stops the queue (`_stop_the_channel`).
+REFUSED = "Discord refused or failed a request from the bot"
+UNREACHED = "Discord could not be reached or did not answer"
+NOT_RECORDED = "the bot could not read or write its database"
+TEXT_BECAME = {
+    "refused": (REFUSED, "the text sent in its place was refused too"),
+    "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+    "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+}
+#: What a stop says, by what stops it, of a picture whose text the next try posts, and of one that
+#: went out and could not be recorded.
+TEXT_NEXT = "it was posting the picture, and a further try posts the text instead"
+PICTURE_STOPPED = {
+    "refused": f" failed ({REFUSED}; {TEXT_NEXT}). The bot tries again",
+    "dropped": f" failed ({UNREACHED}; {TEXT_NEXT}). The bot tries again",
+    "not recorded": f" failed ({NOT_RECORDED}). The bot tries again",
+}
 
-async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once_when_retried(
-    tmp_path, monkeypatch,
+
+async def _stop_the_channel(
+    league: ReviewLeague, channel_id: int, job: str, stopped: str, stopping: bool = True, *,
+    at: Any = None,
+) -> None:
+    """While *stopping*, Discord refuses every send in *channel_id* that *at*(content, kwargs)
+    picks, or all where it is not given (*stopped* "refused"), or the connection drops at each
+    ("dropped"), or each lands and the bot cannot save the approval's job *job* ("not recorded");
+    otherwise the fault is lifted."""
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, APPROVAL, job, stopping)
+        return
+
+    def _fails(content: Any, kwargs: dict[str, Any]) -> bool:
+        if at is not None and not at(content, kwargs):
+            return False
+        if stopped == "dropped":
+            raise aiohttp.ServerDisconnectedError()
+        return True
+
+    league.channel(channel_id).fail_when = _fails if stopping else None
+
+
+@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
+async def test_a_review_s_stopped_attendance_sheet_s_notice_reaches_the_log_once_when_retried(
+    tmp_path, monkeypatch, stopped,
 ):
     """Attendance is on, with its real hook, and Pro has an attendance channel and Liam seated in
     it. The image module is asked to draw the sheet, and draws it with one notice, a flag falling
-    back. Pro's attendance channel refuses every send (Missing Access). Alex approves round 3's
-    reports and the queue stops at the attendance sheet; the channel is let accept and a Retry
+    back. Pro's attendance channel refuses every send (Missing Access), or the connection drops at
+    each, or the sheet is sent and the bot cannot record it. Alex approves round 3's
+    reports and the queue stops at the attendance sheet, its notice naming the kind of fault and,
+    where the picture did not go out, saying that a further try posts the text; it shows no raw
+    error. The fault is lifted and a Retry
     posts the sheet as text. The queue runs to the end, and the log channel carries the notice
     once, in a line naming the sheet drawn (season 1, Pro, attendance after the round), never lost
-    with the refused try."""
+    with the stopped try; Alex's reply lists it once under "Image notices", linked to that
+    line."""
+    from leaguebot.framework.models.change import NoticeBlock
+    from leaguebot.framework.utils.log_lines import notices_block
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
     picture = tmp_path / "sheet.png"
@@ -884,7 +937,7 @@ async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once
     async def _draw(_self: Any, _sheet: Any, *, what: str) -> Any:
         asked.append(what)
         return (discord.File(str(picture), filename=picture.name),
-                (f"⚠️ {what} — {REVIEW_SHEET_NOTICE}",))
+                (NoticeBlock(notices_block(what, _GROUPED_NOTICE)),))
 
     monkeypatch.setattr(ImageDrawing, "attendance_wanted", _wanted)
     monkeypatch.setattr(ImageDrawing, "draw_attendance_sheet", _draw)
@@ -907,16 +960,17 @@ async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once
         )
         await db.commit()
     league.channels[ATTENDANCE_CHANNEL] = channel(ATTENDANCE_CHANNEL, league.events)
-    league.channel(ATTENDANCE_CHANNEL).send_fails = http_error(
-        discord.Forbidden, status=403, text="Missing Access"
-    )
+    await _stop_the_channel(league, ATTENDANCE_CHANNEL, "attendance_sheet", stopped)
 
-    await _approve_reports(league, [penalty(LIAM)])
+    interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
     assert await stopped_at(league) == "attendance_sheet"
+    notice = _sheet_stop(league)
+    assert PICTURE_STOPPED[stopped] in notice, notice
+    assert "Missing Access" not in notice and "Server disconnected" not in notice, notice
     [what] = asked
     assert what.startswith("Season 1 Pro — attendance after round "), what
-    league.channel(ATTENDANCE_CHANNEL).send_fails = None
+    await _stop_the_channel(league, ATTENDANCE_CHANNEL, "attendance_sheet", stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
@@ -924,6 +978,7 @@ async def test_a_review_s_refused_attendance_sheet_s_notice_reaches_the_log_once
     said = [line for line in league.bot.log_channel.sent if REVIEW_SHEET_NOTICE in line]
     assert len(said) == 1 and said[0].count(REVIEW_SHEET_NOTICE) == 1, league.log()
     assert what in said[0], said[0]
+    _told_once(interaction, what, _held(league)[0])
 
 
 async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_command(tmp_path):
@@ -1318,31 +1373,12 @@ async def test_a_verdict_picture_s_render_notices_reach_the_log_once_naming_the_
     await _notice_is_framed_and_kept(league, aspect, interaction)
 
 
-@pytest.mark.parametrize(
-    ("aspect", "template", "name"), _FAULTED_PICTURES,
-    ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
-)
-async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_is_retried(
-    tmp_path, aspect, template, name,
-):
-    """Image generation is on with the *aspect* picture alone switched on and its template valid,
-    and the verdicts channel refuses every post carrying a picture. Alex approves a five-second
-    penalty for Liam in round 3 of Pro; the picture is drawn with one notice, a flag falling back,
-    and Discord refuses its post, stopping the queue. A Retry posts it in words: the queue runs to
-    the end, Liam's verdict is announced, and the log channel carries the notice once, in a line
-    opening with Alex and the button he pressed, then a heading naming Pro and round 3, and the
-    notice grouped beneath; the job keeps the picture's name and grouped notices across the stop,
-    never lost with the refused try, and Alex's reply, after the Retry, lists the picture under
-    "Image notices" with its log link and its notice told once (issue #635; [IMG-PST-025],
-    #550)."""
+def _drawn_with_a_notice(league: ReviewLeague, aspect: str, template: str, tmp_path: Any) -> None:
+    """Image generation on with the *aspect* picture alone switched on, its *template* valid, and
+    each render of it drawn with one notice, a flag falling back."""
     from leaguebot.image.models.image_module import RenderNotice, RenderOutcome
 
-    league = await review_league(tmp_path)
-    answer_switch(league.bot.module_service, "images", True)
-    league.bot.image_config_service.get_toggles = AsyncMock(return_value={aspect: True})
-    league.bot.image_validity_service.template_reports = AsyncMock(
-        return_value={template: MagicMock(valid=True)}
-    )
+    _switched_on(league, aspect, template)
     picture = tmp_path / f"{aspect}.png"
 
     async def _render(*_args: Any, **_kwargs: Any) -> Any:
@@ -1353,13 +1389,51 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
         )])
 
     league.bot.image_render_service.render = AsyncMock(side_effect=_render)
-    league.channel(VERDICTS_CHANNEL).fail_when = (
-        lambda _content, kwargs: kwargs.get("file") is not None
+
+
+def _switched_on(league: ReviewLeague, aspect: str, template: str) -> None:
+    """Image generation on with the *aspect* picture alone switched on and its *template* valid."""
+    answer_switch(league.bot.module_service, "images", True)
+    league.bot.image_config_service.get_toggles = AsyncMock(return_value={aspect: True})
+    league.bot.image_validity_service.template_reports = AsyncMock(
+        return_value={template: MagicMock(valid=True)}
     )
+
+
+def _carries_a_picture(_content: Any, kwargs: dict[str, Any]) -> bool:
+    return kwargs.get("file") is not None
+
+
+@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
+@pytest.mark.parametrize(
+    ("aspect", "template", "name"), _FAULTED_PICTURES,
+    ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
+)
+async def test_a_stopped_verdict_picture_s_notice_reaches_the_log_once_when_it_is_retried(
+    tmp_path, aspect, template, name, stopped,
+):
+    """Image generation is on with the *aspect* picture alone switched on and its template valid.
+    Alex approves a five-second penalty for Liam in round 3 of Pro; the picture is drawn with one
+    notice, a flag falling back, and the verdicts channel refuses it, or the connection drops as it
+    is sent, or it is sent and the bot cannot record it, stopping the queue. The stop notice names
+    the kind of fault and, where the picture did not go out, says that a further try posts the
+    text. The fault is lifted and a Retry posts it in words: the queue runs to
+    the end, Liam's verdict is announced, and the log channel carries the notice once, in a line
+    opening with Alex and the button he pressed, then a heading naming Pro and round 3, and the
+    notice grouped beneath; the job keeps the picture's name and grouped notices across the stop,
+    never lost with the stopped try, and Alex's reply, after the Retry, lists the picture under
+    "Image notices" with its log link and its notice told once (issue #635; [IMG-PST-025],
+    #550)."""
+    league = await review_league(tmp_path)
+    _drawn_with_a_notice(league, aspect, template, tmp_path)
+    job = _POSTED_BY[aspect]
+    await _stop_the_channel(league, VERDICTS_CHANNEL, job, stopped, at=_carries_a_picture)
     interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
-    assert await stopped_at(league) is not None
+    assert await stopped_at(league) == job
+    assert PICTURE_STOPPED[stopped] in _sheet_stop(league)
+    await _stop_the_channel(league, VERDICTS_CHANNEL, job, stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
@@ -1367,41 +1441,92 @@ async def test_a_refused_verdict_picture_s_notice_reaches_the_log_once_when_it_i
     await _notice_is_framed_and_kept(league, aspect, interaction)
 
 
-async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_when_its_text_post_is_refused(
-    tmp_path,
+async def test_a_banner_s_notice_survives_a_retry_that_cannot_remove_the_earlier_copy(tmp_path):
+    """Image generation is on with the verdict banner alone switched on. Alex approves a
+    five-second penalty for Liam in round 3 of Pro; the banner is drawn with one notice, a flag
+    falling back, and sent, and the bot cannot record it, stopping the queue. On the first Retry
+    Discord refuses to delete that first banner, and the queue stops again; on the second it is
+    deleted and the heading posted in words. One heading stands over Liam's verdict, and the
+    notice is in the log channel once and in Alex's reply once."""
+    league = await review_league(tmp_path)
+    _drawn_with_a_notice(league, "verdict_banner", "verdict_banner_template", tmp_path)
+    verdicts = league.channel(VERDICTS_CHANNEL)
+    await _stop_the_channel(league, VERDICTS_CHANNEL, "announce_heading", "not recorded")
+    interaction = await _approve_reports(league, [penalty(LIAM)])
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "announce_heading"
+    [banner] = verdicts.messages
+    await _stop_the_channel(league, VERDICTS_CHANNEL, "announce_heading", "not recorded", False)
+
+    verdicts.message_delete_fails = http_error(status=403, text="Missing Access")
+    await retry_job(league.bot)
+    assert await stopped_at(league) == "announce_heading"
+    assert list(verdicts.messages) == [banner]
+
+    verdicts.message_delete_fails = None
+    await retry_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert banner not in verdicts.messages and len(verdict_headings(league)) == 1
+    await _notice_is_framed_and_kept(league, "verdict_banner", interaction)
+
+
+@pytest.mark.parametrize(("source", "stopped"), [
+    pytest.param("league", "refused", id="the league's fault, the text refused"),
+    pytest.param("league", "dropped", id="the league's fault, the connection dropped on the text"),
+    pytest.param("league", "not recorded", id="the league's fault, the text not recorded"),
+    pytest.param("bot", "refused", id="the bot's fault, the text refused"),
+])
+@pytest.mark.parametrize(
+    ("aspect", "template", "name"), _FAULTED_PICTURES,
+    ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
+)
+async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_when_its_text_post_stops(
+    tmp_path, aspect, template, name, source, stopped,
 ):
-    """Image generation is on with the verdict picture alone switched on and its template valid,
-    and its render fails on a template fault, so the verdict is to be announced as text. The
-    verdicts channel refuses every post on the first try, the text included, stopping the queue;
-    the channel is let accept and a Retry announces the verdict. The log channel carries the
-    picture's fault line, opening with Alex and the button he pressed, then "⚠️ Verdicts image",
-    once: it is not lost with the refused try."""
+    """Image generation is on with the *aspect* picture alone switched on and its template valid,
+    and its render fails on a fault in the template or in the bot, so the verdict, or the heading
+    over it, is to be posted as text. The verdicts channel refuses that text on the first try, or
+    the connection drops as it is sent, or it is sent and not recorded, stopping the queue. The
+    stop notice says why there is no picture, with what puts it right by where the fault lies, and
+    what became of the text; it names no command. The fault is lifted and a Retry announces the
+    verdict. The log channel carries the picture's fault line, opening with Alex and the button he
+    pressed, then "⚠️ <name> image", once: it is not lost with the stopped try."""
     from leaguebot.image.models.image_module import Problem, RenderOutcome
 
+    if source == "league":
+        kind, detail, remedy = "TEMPLATE_INVALID", RENDER_FAULT, r"correct the [^()`]*template"
+    else:
+        kind, detail = "DRAWING_FAULT", "the bot hit an internal fault"
+        remedy = "the fault is in the bot, and its detail is in the host's log"
     league = await review_league(tmp_path)
-    answer_switch(league.bot.module_service, "images", True)
-    league.bot.image_config_service.get_toggles = AsyncMock(return_value={"verdicts": True})
-    league.bot.image_validity_service.template_reports = AsyncMock(
-        return_value={"verdicts_template": MagicMock(valid=True)}
-    )
+    _switched_on(league, aspect, template)
     league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
-        problem=Problem(kind="TEMPLATE_INVALID", detail=RENDER_FAULT,
-                        template_key="verdicts_template"),
+        problem=Problem(kind=kind, detail=detail, template_key=template),
     ))
-    league.channel(VERDICTS_CHANNEL).fail_when = lambda _content, _kwargs: True
+    job = _POSTED_BY[aspect]
+    await _stop_the_channel(
+        league, VERDICTS_CHANNEL, job, stopped,
+        at=lambda content, _kwargs: aspect == "verdict_banner" or f"<@{LIAM}>" in (content or ""),
+    )
     await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
 
-    assert await stopped_at(league) is not None
-    league.channel(VERDICTS_CHANNEL).fail_when = None
+    assert await stopped_at(league) == job
+    fault, became = TEXT_BECAME[stopped]
+    assert re.search(
+        rf" failed \({fault}; the picture could not be drawn \({re.escape(detail)}; {remedy}\), "
+        rf"and {became}\)\. The bot tries again", _sheet_stop(league),
+    ), _sheet_stop(league)
+    await _stop_the_channel(league, VERDICTS_CHANNEL, job, stopped, False)
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
     assert any(f"<@{LIAM}>" in verdict for verdict in _verdicts(league))
     log = league.log()
-    lines = [line for line in log.splitlines() if RENDER_FAULT in line]
+    lines = [line for line in log.splitlines() if detail in line and not line.startswith("❌")]
     assert len(lines) == 1, log
-    assert lines[0].startswith(f"{_JOB_OPENING}⚠️ Verdicts image — "), lines[0]
+    assert lines[0].startswith(f"{_JOB_OPENING}⚠️ {name} image — "), lines[0]
 
 
 #: The notice the review's attendance sheet and its refreshed lineup are each drawn with, grouped
@@ -1504,67 +1629,108 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
     _told_once(interaction, _SHEET_DRAWN, held)
 
 
-@pytest.mark.parametrize("refused", [False, True], ids=["posted", "refused_then_retried"])
-async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_a_retry_and_links_them(
-    tmp_path, refused,
-):
-    """Attendance is on, and Marco is owed an autoreserve. Alex approves round 3's reports with a
-    five-second penalty for Liam, so the sanction applies and the review's refresh-lineup job
-    posts Pro's lineup afresh. The lineup is drawn with one notice, a flag falling back. Run
-    twice: posted as a picture on the first try; and on the first try Discord refusing the
-    picture and then the text (Missing Access), stopping the queue, and a Retry posting the
-    lineup as text, which draws no picture. Either way the queue runs to the end; the log
-    channel carries the notice once, in one message opening with Alex and the button he pressed,
-    then "Image render notices — lineup — Pro:" and the grouped notice beneath; the job keeps the
-    lineup's notice, the refused try's included; and Alex's reply ends in one "Image notices"
-    section listing "lineup — Pro" linked to that log message, its notice told once (issue #635;
-    owner decision 2026-11-25)."""
-    from leaguebot.core.services.drivers.lineup_posting import LINEUP_DRAWN_ATTRIBUTE
-    from leaguebot.framework.models.change import (
-        RESULT_DRAWN,
-        RESULT_NOTICES,
-        StepFailedOnDiscord,
-    )
-    from tests.support.change_queue import step_rows
+#: Pro's lineup channel, where the tests below give it one.
+LINEUP_CHANNEL = 708
 
-    league = await review_league(tmp_path, attendance=True)
+
+async def _lineup_drawn_with_a_notice(league: ReviewLeague, tmp_path: Any) -> list[bool]:
+    """Marco is owed an autoreserve, and Pro has a lineup channel, where the review's
+    refresh-lineup job posts its lineup afresh through the real lineup poster: drawn with one
+    notice, a flag falling back, unless it is asked as text. Gives whether each was, in order."""
+    from leaguebot.core.services.drivers.lineup_posting import LineupPoster, posted_result
+    from tests.support.lineup_drawing import LineupDrawingStub
+
+    picture = tmp_path / "lineup.png"
+    picture.write_bytes(b"\x89PNG\r\n\x1a\n")
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE divisions SET lineup_channel_id = ? WHERE id = ?",
+            (LINEUP_CHANNEL, DIVISION_ID),
+        )
+        await db.commit()
+    league.channels[LINEUP_CHANNEL] = channel(LINEUP_CHANNEL, league.events)
     league.attendance.candidates = [candidate(MARCO_PROFILE, MARCO)]
+    poster = LineupPoster(
+        league.db_path, drawing=LineupDrawingStub(picture=picture, notices=_GROUPED_NOTICE)
+    )
     asked: list[bool] = []
 
     async def _refresh(division_id: int, *, as_text: bool = False) -> dict[str, Any]:
         asked.append(as_text)
-        if refused and not as_text:
-            stop = StepFailedOnDiscord(
-                "the lineup could not be posted: 403 Forbidden: Missing Access"
-            )
-            setattr(stop, LINEUP_DRAWN_ATTRIBUTE, {
-                "division_name": "Pro", "notices": list(_GROUPED_NOTICE),
-                "problem": "Discord refused the picture (403 Forbidden: Missing Access)",
-                "refused": True, "fault_source": "league",
-            })
-            raise stop
-        return {
-            "new": 9101, "old": None, "old_channel_id": None, "channel_id": 4343,
-            "division_name": "Pro", "form": "text" if as_text else "image", "problem": None,
-            RESULT_NOTICES: [] if as_text else list(_GROUPED_NOTICE),
-            RESULT_DRAWN: "lineup — Pro", "refused": False, "fault_source": "league",
-        }
+        return posted_result(
+            await poster.refresh_lineup(league.guild, division_id, as_text=as_text)
+        )
 
     league.attendance.refresh_lineup = _refresh
+    return asked
+
+
+@pytest.mark.parametrize(("stopped", "failed"), [
+    pytest.param(None, None, id="posted"),
+    pytest.param("refused", f" failed ({REFUSED}; Discord did not take the picture, and the text "
+                 "sent in its place was refused too). The bot tries again",
+                 id="refused_then_retried"),
+    pytest.param("dropped", PICTURE_STOPPED["dropped"], id="connection_dropped_then_retried"),
+    pytest.param("not recorded", PICTURE_STOPPED["not recorded"], id="not_recorded_then_retried"),
+])
+async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_a_retry_and_links_them(
+    tmp_path, stopped, failed,
+):
+    """Attendance is on, and Marco is owed an autoreserve. Alex approves round 3's reports with a
+    five-second penalty for Liam, so the sanction applies and the review's refresh-lineup job
+    posts Pro's lineup afresh. The lineup is drawn with one notice, a flag falling back. Run
+    four times: posted as a picture on the first try; and on the first try Discord refusing the
+    picture and then the text (Missing Access), or the connection dropping as the picture is sent,
+    or the picture sent and the bot unable to record it, each stopping the queue with a notice
+    saying what became of the picture and its text, and nothing of a picture that went out; and a
+    Retry posting the
+    lineup as text, which draws no picture. Every time the queue runs to the end and one lineup
+    stands; the log
+    channel carries the notice once, in one message opening with Alex and the button he pressed,
+    then "Image render notices — lineup — Pro:" and the grouped notice beneath, the stopped try's
+    included; and Alex's reply ends in one "Image notices"
+    section listing "lineup — Pro" linked to that log message, its notice told once (issue #635;
+    owner decision 2026-11-25)."""
+    league = await review_league(tmp_path, attendance=True)
+    asked = await _lineup_drawn_with_a_notice(league, tmp_path)
+    if stopped is not None:
+        await _stop_the_channel(league, LINEUP_CHANNEL, "refresh_lineup", stopped)
     interaction = await _approve_reports(league, [penalty(LIAM)])
     await run_queue(league.bot)
-    if refused:
+    if stopped is not None:
         assert await stopped_at(league) == "refresh_lineup"
+        assert failed in _sheet_stop(league)
+        await _stop_the_channel(league, LINEUP_CHANNEL, "refresh_lineup", stopped, False)
         await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert asked == ([False, True] if refused else [False])
+    assert asked == ([False] if stopped is None else [False, True])
+    assert len(league.channel(LINEUP_CHANNEL).messages) == 1
     held, message = _held(league)
     assert message.count(NOTICE_DETAIL) == 1, league.log()
     assert unruled(message) == _NOTICE_OPENING + "\n".join(
         ["lineup — Pro:", *_GROUPED_NOTICE]
     ), message
-    [kept] = [row["result"] for row in await step_rows(league.db_path)
-              if row["name"] == "refresh_lineup"]
-    assert kept[RESULT_NOTICES] == list(_GROUPED_NOTICE), kept
     _told_once(interaction, "lineup — Pro", held)
+
+
+async def test_a_review_s_lineup_with_nothing_to_post_on_a_retry_hands_back_its_kept_notices(
+    tmp_path,
+):
+    """The review's refresh-lineup job draws Pro's lineup with one notice, a flag falling back, and
+    Discord refuses the picture and its text, so the queue stops. By the Retry there is no lineup
+    to post. The queue runs to the end, no lineup stands, and the notice is in the log channel once
+    and in Alex's reply once, linked to its line."""
+    league = await review_league(tmp_path, attendance=True)
+    await _lineup_drawn_with_a_notice(league, tmp_path)
+    await _stop_the_channel(league, LINEUP_CHANNEL, "refresh_lineup", "refused")
+    interaction = await _approve_reports(league, [penalty(LIAM)])
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "refresh_lineup"
+    await _stop_the_channel(league, LINEUP_CHANNEL, "refresh_lineup", "refused", False)
+    league.attendance.refresh_lineup = AsyncMock(return_value={})
+    await retry_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert league.channel(LINEUP_CHANNEL).messages == {}
+    _told_once(interaction, "lineup — Pro", _held(league)[0])

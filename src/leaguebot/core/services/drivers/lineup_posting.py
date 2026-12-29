@@ -19,6 +19,10 @@ same post through the attendance hook.
 drawing, handed by the builder, draws it, else the embed. The placement service keeps the seats
 and posts nothing; a change that moves a seat names the divisions whose lineup is
 owed, and the post job calls the poster.
+
+What a picture said (its notices, why it could not be drawn, what became of its text) goes with
+the job's result and with every stop of it (`DrawnKept`), a dropped connection included: a
+picture is drawn on the first try alone, so the try that posts hands it back.
 """
 
 from __future__ import annotations
@@ -45,6 +49,9 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
     DrawnKept,
+    DrawnNotices,
+    PictureMissed,
+    TextOutcome,
     drawn_kept,
 )
 from leaguebot.core.models.fault_source import FaultSource
@@ -63,20 +70,27 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.core.services.modules.image_drawing import ImageDrawing, picture_remedy
+from leaguebot.core.services.modules.image_drawing import (
+    ImageDrawing, picture_remedy, why_not_drawn,
+)
 from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.utils.interaction_errors import describe_fault
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.framework.utils.log_lines import drawn_notices_line
+from leaguebot.framework.utils.log_lines import (
+    PictureLines,
+    drawn_notices_line,
+    unposted_picture_lines,
+)
 
 log = logging.getLogger(__name__)
 
 POST_LINEUP = "post_lineup"
 
-#: The attribute under which a `StepFailedOnDiscord` the lineup's text post raises holds what the
-#: picture drawn before it came back with (the division's name, its render notices and the problem
-#: that put the text in place of a picture), for the job to keep on its stop (`carry_lineup_lines`).
+#: The attribute under which a `StepFailedOnDiscord` a lineup's send raises, the picture's or the
+#: text's, holds what the picture drawn before it came back with (the division's name, its render
+#: notices and the problem that put the text in place of a picture) and which send it was, for the
+#: job to keep on its stop (`carry_lineup_lines`). A stop before any send carries none.
 LINEUP_DRAWN_ATTRIBUTE = "lineup_drawn"
 LINEUP_POST = "lineup.post"
 
@@ -146,7 +160,8 @@ class LineupPoster:
 
         What the post job of a change on the change queue calls: a lineup channel the division was
         given and the guild no longer holds, or a send Discord refuses, raises
-        `StepFailedOnDiscord`, for the queue to stop on and try again; so does a division never
+        `StepFailedOnDiscord`, for the queue to stop on and try again, as does a send it does not
+        answer; so does a division never
         given a lineup channel, the message naming `/division lineup-channel`. A division no longer
         there posts nothing and gives None. The post is all it does: the job's `record` saves the
         new id and a job after it deletes the message replaced.
@@ -188,7 +203,10 @@ class LineupPoster:
         this method deletes nothing and saves nothing, and a refusal raises
         `StepFailedOnDiscord` for the queue to stop on. A picture Discord refuses stands aside, so
         the text is posted in the same try, carrying Discord's reason as its problem for the job's
-        line [COR-LIN-016]; only a refused text post stops the lane.
+        line [COR-LIN-016]; a refused text post stops the lane, and so does a connection that
+        drops on either send (`UPLOAD_FAULTS`), no text being tried after one on the picture. A
+        stop from a send carries what the try drew and which send it was
+        (`LINEUP_DRAWN_ATTRIBUTE`).
         """
         async with get_connection(self._db_path) as db:
             cur = await db.execute(
@@ -261,6 +279,18 @@ class LineupPoster:
         drawn_path = image_path
         send_as_image = image_path is not None
 
+        def stopped(exc: BaseException, *, sent_picture: bool) -> StepFailedOnDiscord:
+            """The stop for the send that failed with *exc*, carrying what this try drew."""
+            failure = StepFailedOnDiscord(
+                f"the lineup could not be posted: {str(exc) or type(exc).__name__}"
+            )
+            setattr(failure, LINEUP_DRAWN_ATTRIBUTE, {
+                "division_name": div_name, "notices": list(notices), "problem": problem,
+                "refused": refused, "fault_source": fault_source.value,
+                "sent_picture": sent_picture,
+            })
+            return failure
+
         try:
             if send_as_image:
                 assert image_path is not None  # true by construction: send_as_image says so
@@ -275,6 +305,9 @@ class LineupPoster:
                     send_as_image = False
                     problem = f"Discord refused the picture ({str(exc) or type(exc).__name__})"
                     refused = True
+                except UPLOAD_FAULTS as exc:
+                    log.error("_refresh_lineup_post: failed to post the picture: %s", exc)
+                    raise stopped(exc, sent_picture=True) from exc
                 else:
                     return LineupPosted(
                         new_msg_id, lineup_channel_id, lineup_message_id, div_name, "image",
@@ -288,14 +321,9 @@ class LineupPoster:
                 [new_msg_id] = await post_standing(
                     channel, mentions=discord.AllowedMentions.none(), embed=embed
                 )
-            except discord.HTTPException as exc:
+            except UPLOAD_FAULTS as exc:
                 log.error("_refresh_lineup_post: failed to post embed: %s", exc)
-                failure = StepFailedOnDiscord(f"the lineup could not be posted: {exc}")
-                setattr(failure, LINEUP_DRAWN_ATTRIBUTE, {
-                    "division_name": div_name, "notices": list(notices), "problem": problem,
-                    "refused": refused, "fault_source": fault_source.value,
-                })
-                raise failure from exc
+                raise stopped(exc, sent_picture=False) from exc
 
             return LineupPosted(
                 new_msg_id, lineup_channel_id, lineup_message_id, div_name, "text",
@@ -412,16 +440,56 @@ def fallen_back_to_text_line(ctx: StepContext, result: Mapping[str, Any]) -> tup
 def carry_lineup_lines(
     ctx: StepContext, stop: StepFailedOnDiscord, kept: DrawnKept
 ) -> StepFailedOnDiscord:
-    """*stop*, a refused lineup post, with the lines its picture was drawn with kept on it beside
-    *kept*, what the tries before kept (`drawn_kept`): a picture is drawn on the first try
-    alone, so what it said, its lines and its notices, must go with the stop for the try that
-    posts to hand back, never lost with a post Discord refused."""
-    drawn = getattr(stop, LINEUP_DRAWN_ATTRIBUTE, None)
-    notices = tuple(drawn.get(RESULT_NOTICES) or ()) if drawn else ()
-    return stop.carrying(
-        kept.lines + (fallen_back_to_text_line(ctx, drawn) if drawn else ()),
-        notices=kept.notices + notices,
-        linked=_notices_index(kept, notices),
+    """*stop*, a lineup job's failure, keeping what its picture said beside *kept*, what the tries
+    before kept (`drawn_kept`): a picture is drawn on the first try alone, so its lines, its
+    notices and what became of it must go with the stop for the try that posts to hand back.
+
+    A stop from a send (`LINEUP_DRAWN_ATTRIBUTE`) says what became of the picture: not taken,
+    with its text still to come, where the send was the picture's, else what became of the text.
+    A try that stopped before any send keeps *kept* as it was."""
+    drawn: Mapping[str, Any] | None = getattr(stop, LINEUP_DRAWN_ATTRIBUTE, None)
+    if drawn is None:
+        return kept.carried_by(stop)
+    pictured = _lineup_pictures(ctx, kept, drawn)
+    if drawn["sent_picture"]:
+        pictured = pictured.missing(PictureMissed(
+            label=_drawn_as(drawn["division_name"]), why=None, text=TextOutcome.NEXT,
+        ))
+    else:
+        cause = stop.__cause__
+        assert cause is not None, "a refused send is raised from its fault"
+        if drawn["problem"] is not None:
+            pictured = pictured.missing(_missed(drawn, line=len(pictured.lines) - 1))
+        pictured = pictured.text_failed(cause)
+    return pictured.carried_by(stop)
+
+
+def _lineup_pictures(
+    ctx: StepContext, kept: DrawnKept, drawn: Mapping[str, Any]
+) -> PictureLines:
+    """The lines and pictures *kept* from the tries before with those of this try, *drawn* being
+    what it drew (`posted_result`, or what a failed send carries)."""
+    notices = tuple(drawn.get(RESULT_NOTICES) or ())
+    own = (
+        (DrawnNotices(_drawn_as(drawn["division_name"]), notices),) if notices else ()
+    )
+    return PictureLines(
+        kept.lines + fallen_back_to_text_line(ctx, drawn),
+        kept.pictures + own,
+        _notices_index(kept, notices),
+        kept.missed,
+    )
+
+
+def _missed(drawn: Mapping[str, Any], *, line: int) -> PictureMissed:
+    """The lineup as a picture never posted whose text was tried in the same try, *line* being the
+    index of the line saying it was posted as text. Why it could not be drawn is worded only where
+    it could not: a picture Discord refused was drawn."""
+    why = None if drawn["refused"] else why_not_drawn(
+        str(drawn["problem"]), FaultSource(drawn["fault_source"]), template="lineup"
+    )
+    return PictureMissed(
+        label=_drawn_as(drawn["division_name"]), why=why, text=TextOutcome.SENT, line=line,
     )
 
 
@@ -430,7 +498,7 @@ def _notices_index(kept: DrawnKept, notices: tuple[str, ...]) -> int | None:
     earlier try kept where it kept notices (a picture is drawn on the first try alone), else this
     try's own, which comes first of its lines after those kept from before, and None where the
     picture had no notices."""
-    if kept.notices:
+    if kept.pictures:
         return kept.linked
     return len(kept.lines) if notices else None
 
@@ -438,15 +506,31 @@ def _notices_index(kept: DrawnKept, notices: tuple[str, ...]) -> int | None:
 def lineup_step_result(
     ctx: StepContext, kept: DrawnKept, result: dict[str, Any], *, then: tuple[PlannedStep, ...],
 ) -> StepResult:
-    """What a job that posted a lineup hands back for *result*, its post (`posted_result`): the
-    lines the tries before kept (*kept*, `drawn_kept`) and this one's (`fallen_back_to_text_line`),
-    the index of the one holding the picture's notices, and *then*, the jobs planned after the
-    post. The reply lists the notices of every try, while the log line holds this try's alone."""
-    lines = kept.lines + fallen_back_to_text_line(ctx, result)
+    """What a job that posted a lineup hands back for *result*, its post (`posted_result`, empty
+    where nothing was posted): the lines the tries before kept (*kept*, `drawn_kept`) and this
+    one's (`fallen_back_to_text_line`), the index of the one holding the picture's notices, what
+    the picture said for a save that fails (`StepResult.drawn`), and *then*, the jobs planned
+    after the post. The reply lists the notices of every try, while the log line holds this try's
+    alone. Where nothing was posted, the log is handed only what it is still owed of an earlier
+    try's picture (`unposted_picture_lines`)."""
+    if result.get("new") is None:
+        pictured = unposted_picture_lines(ctx.named, ctx.what, ctx.kept)
+    else:
+        pictured = _lineup_pictures(ctx, kept, result)
+        if result.get("problem") is not None:
+            pictured = pictured.missing(_missed(result, line=len(pictured.lines) - 1))
+        if result.get("form") == "text":
+            pictured = pictured.text_now(TextOutcome.SENT)
     drawn = tuple(result.get(RESULT_NOTICES) or ())
-    if result:
-        result = {**result, RESULT_NOTICES: [*kept.notices, *drawn]}
-    return StepResult(result=result, lines=lines, linked=_notices_index(kept, drawn), then=then)
+    earlier = [text for picture in kept.pictures for text in picture.notices]
+    if result or earlier:
+        if earlier:
+            result = {RESULT_DRAWN: kept.pictures[0].label, **result}
+        result = {**result, RESULT_NOTICES: [*earlier, *drawn]}
+    return StepResult(
+        result=result, lines=pictured.lines, linked=pictured.linked, drawn=pictured.drawn(),
+        then=then,
+    )
 
 
 def _then(result: Mapping[str, Any] | None) -> tuple[PlannedStep, ...]:
@@ -509,9 +593,7 @@ def lineup_step(
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
         except StepFailedOnDiscord as stop:
-            raise stop.carrying(
-                kept.lines, notices=kept.notices, linked=kept.linked
-            ) from stop.__cause__
+            raise kept.carried_by(stop) from stop.__cause__
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise GuildUnavailable("the league's server is not in the cache")

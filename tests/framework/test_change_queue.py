@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiohttp
 import discord
 import pytest
 
@@ -38,6 +39,7 @@ from tests.support.change_queue import (
     member,
     member_interaction,
     queued_log_lines,
+    refuse_the_job,
     refused_empty_replies,
     register,
     reply_lost,
@@ -1033,16 +1035,22 @@ async def test_an_outcome_links_to_the_line_its_job_named(env, case):
         assert seen["link"] is None
 
 
-async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label(env):
+@pytest.mark.parametrize("stopped", [
+    "refused",
+    pytest.param("not recorded"),
+])
+async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kept_each_label(
+    env, stopped,
+):
     """Two jobs draw pictures with notices. The first, Pro's calendar, hands back one picture and
     names its line. The second draws Pro's drivers' and teams' standings into one line holding
-    both notice blocks, and stops when Discord refuses the post, keeping that line and each
-    picture's label and notices; its Retry draws nothing and hands back what was kept. The outcome
+    both notice blocks, and stops when Discord refuses the post, or when the bot cannot record it,
+    keeping that line and each picture's label and notices; its Retry draws nothing and hands back what was kept. The outcome
     gathers, in the jobs' order, the calendar's notices linked to its line, then each standings
     picture under its own label, both linked to the one line their job named, every notice once
     (issue #635; [IMG-PST-025], #550)."""
     from leaguebot.framework.models.change import (
-        RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES, DrawnNotices, drawn_kept,
+        RESULT_DRAWN, RESULT_NOTICES, RESULT_PICTURES, DrawnKept, DrawnNotices, drawn_kept,
     )
     from leaguebot.framework.services.queue.change_types import drawn_notices_in
 
@@ -1061,18 +1069,20 @@ async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kep
 
     async def _standings(ctx):
         tries.append(ctx.kept)
-        if len(tries) == 1:
-            raise api.StepFailedOnDiscord("Discord refused").carrying(
-                ("`Admin` (<@4242>) | /dummy | the standings' notices",),
-                pictures=(drivers, teams), linked=0,
-            )
         kept = drawn_kept(ctx.kept)
+        said: dict[str, Any] = {}
+        if len(tries) == 1:
+            kept = DrawnKept(lines=("`Admin` (<@4242>) | /dummy | the standings' notices",),
+                             pictures=(drivers, teams), linked=0)
+            if stopped == "refused":
+                raise kept.carried_by(api.StepFailedOnDiscord("Discord refused"))
+            said["drawn"] = kept
         return api.StepResult(
             result={RESULT_PICTURES: [
                 {RESULT_DRAWN: each.label, RESULT_NOTICES: list(each.notices)}
                 for each in kept.pictures
             ]},
-            lines=kept.lines, linked=kept.linked,
+            lines=kept.lines, linked=kept.linked, **said,
         )
 
     def _outcome(ctx):
@@ -1085,12 +1095,17 @@ async def test_an_outcome_gathers_every_picture_s_notices_once_a_stopped_job_kep
         outcome=_outcome,
     ))
 
+    if stopped == "not recorded":
+        await refuse_the_job(env.db_path, "dummy", "standings", True)
     await _ask(env)
     await run_queue(env.bot)
+    if stopped == "not recorded":
+        await refuse_the_job(env.db_path, "dummy", "standings", False)
     await retry_job(env.bot)
 
     assert await _states(env) == ["DONE"]
     sent = env.bot.log_channel.sent
+    assert sum("| the standings" in line for line in sent) == 1
     held = {
         job: next(n for n, line in enumerate(sent, 1) if f"| the {job}" in line)
         for job in ("calendar", "standings")
@@ -3546,15 +3561,18 @@ async def test_a_discard_hook_that_raises_is_logged_and_the_discard_goes_ahead_w
                      id="a database fault"),
         pytest.param(RuntimeError("boom"), "the bot hit an internal fault", "RuntimeError",
                      id="an unexpected fault"),
+        pytest.param(aiohttp.ServerDisconnectedError("Server disconnected"),
+                     "Discord could not be reached or did not answer", "ServerDisconnectedError",
+                     id="a dropped connection"),
     ],
 )
 async def test_a_stop_notice_names_its_fault_in_plain_words_never_the_exception(
     env, error, words, kind,
 ):
-    """A job faults, once on the database ("database is locked") and once on something nobody
-    foresaw ("boom"). The stop notice in the log channel names the kind of fault in plain words,
-    "failed (the bot could not read or write its database)" or "failed (the bot hit an internal
-    fault)", and carries neither the exception's type nor its message; so does the line of a
+    """A job faults, once on the database ("database is locked"), once on something nobody foresaw
+    ("boom") and once on a connection to Discord that drops. The stop notice in the log channel names the kind of fault in plain words,
+    "failed (the bot could not read or write its database)", "failed (the bot hit an internal
+    fault)" or "failed (Discord could not be reached or did not answer)", and carries neither the exception's type nor its message; so does the line of a
     Retry that fails again."""
     api = _api()
 

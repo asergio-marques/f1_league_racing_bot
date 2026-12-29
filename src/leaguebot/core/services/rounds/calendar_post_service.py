@@ -36,14 +36,18 @@ from leaguebot.framework.models.change import (
     PlannedStep,
     StepKind,
     StepFailedOnDiscord,
+    DRAWN_KEYS,
     RESULT_DRAWN,
     RESULT_NOTICES,
     StepResult,
     Verdict,
     DrawnKept,
+    DrawnNotices,
+    PictureMissed,
+    TextOutcome,
     drawn_kept,
 )
-from leaguebot.core.models.fault_source import FaultSource
+from leaguebot.core.models.fault_source import FaultSource, FaultWords
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.models.season import ONGOING_STAGES, STAGES_OF_STATUS, SeasonStage, SeasonStatus
 from leaguebot.framework.services.posting import standing_posts
@@ -58,16 +62,16 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.stores import division_store
 from leaguebot.core.services.modules.image_drawing import (
-    CalendarPicture, ImageDrawing, picture_remedy,
+    CalendarPicture, ImageDrawing, picture_remedy, why_not_drawn,
 )
 from leaguebot.core.services.seasons.season_end_changes import SEASON_CANCEL
 from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.framework.utils.interaction_errors import describe_fault
+from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS, describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import (
-    drawn_notices_line, drawn_notices_section, refusal_line, reply_reason,
+    PictureLines, drawn_notices_line, drawn_notices_section, refusal_line, reply_reason,
 )
 from leaguebot.core.utils.season_gate import stage_label, stage_refusal
 
@@ -149,6 +153,10 @@ class CalendarPosting:
     problem: str | None = None
     fault_source: FaultSource = FaultSource.LEAGUE
     notices: list[str] = field(default_factory=list)
+    #: A graphic was wanted and could not be drawn, *problem* saying why.
+    not_drawn: bool = False
+    #: The send was of the graphic, not of the text.
+    sent_picture: bool = False
 
     @property
     def fell_back(self) -> bool:
@@ -222,7 +230,7 @@ async def render_for_command(
         log.exception("calendar: command render raised for division %s", division.id)
         return CalendarCommandOutcome(
             action=REJECTED,
-            message=f"\u274c The calendar image could not be drawn \u2014 {describe_fault(exc)}",
+            message=_not_drawn_words(describe_fault(exc), FaultSource.BOT),
             fault_source=FaultSource.BOT,
         )
 
@@ -230,7 +238,7 @@ async def render_for_command(
     if picture.problem is not None:
         return CalendarCommandOutcome(
             action=REJECTED,
-            message=f"\u274c The calendar image could not be drawn \u2014 {picture.problem}",
+            message=_not_drawn_words(picture.problem, picture.fault_source),
             notices=notices,
             fault_source=picture.fault_source,
         )
@@ -242,6 +250,14 @@ async def render_for_command(
         )
 
     return CalendarCommandOutcome(action=DREW, notices=notices, png_path=picture.path)
+
+
+def _not_drawn_words(reason: str, source: FaultSource) -> FaultWords:
+    """The command's words for a calendar that could not be drawn, carrying *reason* bare
+    (`FaultWords`) for what says why in words of its own."""
+    return FaultWords(
+        f"\u274c The calendar image could not be drawn \u2014 {reason}", source, reason=reason
+    )
 
 
 @posts_in_a_job
@@ -272,7 +288,12 @@ async def replace_calendar_message(
         # the caller's `finally` hands the path to `drawing.discard_picture` — the only
         # place the render itself is released, so core need not import the image
         # module's own discard, which knows its render directories as its private rule.
-        attachment = discord.File(str(image_path), filename=image_path.name)
+        try:
+            attachment = discord.File(str(image_path), filename=image_path.name)
+        except OSError as exc:
+            # A fault of the host's files, raised as one so that the post job, which takes an
+            # `OSError` from the send for Discord's, does not blame it on Discord.
+            raise RuntimeError(f"the calendar picture {image_path} could not be opened") from exc
         try:
             return await post_standing(
                 channel, content, mentions=discord.AllowedMentions.none(), file=attachment
@@ -302,10 +323,11 @@ async def post_division_calendar(
 
     A job on the change queue calls this, so a Discord fault raises `StepFailedOnDiscord` from
     the fault for the queue to stop on: a calendar channel that is set and no longer on the
-    server, or a send Discord refuses. Nothing goes to the old retry queue, the queue's own
-    stop and retry being the retry. The posting saves nothing and deletes nothing: the id is the
-    job's `record` and the old calendar the job's after it. A calendar channel never set still
-    returns the posting with its problem, there being nothing to retry.
+    server, or a send Discord refuses or does not answer (`UPLOAD_FAULTS`). Nothing goes to the
+    old retry queue, the queue's own stop and retry being the retry. The posting saves nothing and
+    deletes nothing: the id is the job's `record` and the old calendar the job's after it. A
+    calendar channel never set still returns the posting with its problem, there being nothing to
+    retry.
 
     *as_text* posts the textual calendar without drawing: the retry of a job whose picture
     could not be posted goes as text [COR-CAL-022, ARC-PST-013].
@@ -355,6 +377,7 @@ async def post_division_calendar(
                 elif picture.path is not None:
                     image_path = picture.path
 
+            result.not_drawn = result.problem is not None
             if result.problem is not None and commanded:
                 # Commanded: reject, post nothing, delete nothing.
                 return result
@@ -364,13 +387,15 @@ async def post_division_calendar(
             # could not be made and this posting is not one a user commanded.
             content = textual_calendar(division.name, rounds)
 
+        result.sent_picture = image_path is not None
         try:
             message_ids = await replace_calendar_message(
                 channel, content=content, image_path=image_path
             )
-        except discord.HTTPException as exc:
+        except UPLOAD_FAULTS as exc:
             failure = StepFailedOnDiscord(
-                f"the calendar of {division.name} could not be posted: {exc}"
+                f"the calendar of {division.name} could not be posted: "
+                f"{str(exc) or type(exc).__name__}"
             )
             setattr(failure, POSTING_ATTRIBUTE, result)
             raise failure from exc
@@ -458,7 +483,7 @@ def _notices_index(
     the one an earlier try kept where it kept notices (a picture is drawn on the first try alone),
     else this try's own, which comes first of its lines after those kept from before, and None
     where the picture had no notices."""
-    if kept.notices:
+    if kept.pictures:
         return kept.linked
     return len(earlier) if notices else None
 
@@ -487,6 +512,21 @@ def _posting_lines(
     return lines
 
 
+def _not_drawn(
+    ctx: StepContext, label: str, posting: CalendarPosting, *, text: TextOutcome,
+    line: int | None = None,
+) -> PictureMissed:
+    """The calendar as a picture that could not be drawn (`CalendarPosting.not_drawn`), *text*
+    being what became of the text sent in its place and *line* the index of the line saying it was
+    posted as text. Under a season's cancellation nothing puts it right, and the reason stands
+    alone."""
+    why = why_not_drawn(
+        str(posting.problem), posting.fault_source,
+        template=None if ctx.kind == SEASON_CANCEL else "calendar",
+    )
+    return PictureMissed(label=label, why=why, text=text, line=line)
+
+
 def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str, Step]:
     """The jobs that post a division's calendar, for a change type's `steps`: `post_calendar`
     and the `delete_replaced` it plans (`standing_posts`).
@@ -497,7 +537,9 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     already posted; `"commanded": True`, for a posting a member asked for [COR-CAL-017,
     IMG-PST-008]. The division, its rounds and the calendar it replaces are read as the job runs, a
     retry posts the text, and the new id is saved with the job's mark. A try after a save
-    that failed removes the copy it sent first.
+    that failed removes the copy it sent first. A commanded posting whose picture could not be
+    drawn posted nothing, so a try after its save failed gives that refusal again and posts
+    nothing either [COR-CAL-017, IMG-PST-008].
 
     *drawing* is the image module's answer to core's drawing protocol, the one the builder
     attaches to the bot and hands to every change that plans this job: `post_calendar`
@@ -525,15 +567,20 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
 
     async def post_calendar(ctx: StepContext) -> StepResult:
         # What the picture said when it was drawn, on the first try, is kept with every stop that
-        # follows, so that the try which posts hands it back, never lost with a refused post.
+        # follows, so that the try which posts hands it back, never lost with a stopped post.
         kept = drawn_kept(ctx.kept)
         earlier = kept.lines
+        # A picture no text ever stands for is a commanded posting's refusal, which only the save
+        # after it can have failed: given again as it was, never drawn again or posted as text.
+        if any(each.text is TextOutcome.NONE for each in kept.missed):
+            return StepResult(
+                result={k: v for k, v in (ctx.kept or {}).items() if k not in DRAWN_KEYS},
+                lines=earlier, linked=kept.linked, drawn=kept,
+            )
         try:
             await standing_posts.remove_kept(ctx.bot, ctx.kept)
         except StepFailedOnDiscord as stop:
-            raise stop.carrying(
-                earlier, notices=kept.notices, linked=kept.linked
-            ) from stop.__cause__
+            raise kept.carried_by(stop) from stop.__cause__
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise GuildUnavailable("the league's server is not in the cache")
@@ -555,6 +602,16 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                 if each.id in called_off else each
                 for each in rounds
             ]
+        label = _drawn_as(division.name, season_number)
+
+        def said(lines: tuple[str, ...], notices: tuple[str, ...]) -> PictureLines:
+            """The job's *lines*, with the pictures an earlier try kept and this try's, drawn
+            with *notices*."""
+            own = (DrawnNotices(label, notices),) if notices else ()
+            return PictureLines(
+                lines, kept.pictures + own, _notices_index(kept, earlier, notices), kept.missed
+            )
+
         try:
             posting = await post_division_calendar(
                 drawing,
@@ -567,27 +624,51 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                 as_text=ctx.tries > 0,
             )
         except StepFailedOnDiscord as stop:
-            refused = getattr(stop, POSTING_ATTRIBUTE, None)
-            drawn = () if refused is None else tuple(refused.notices)
-            raise stop.carrying(
-                earlier + (
-                    () if refused is None
-                    else _posting_lines(
-                        ctx, division.name, season_number, refused, text_stands=True
-                    )
-                ),
-                notices=kept.notices + drawn,
-                linked=_notices_index(kept, earlier, drawn),
-            ) from stop.__cause__
+            refused: CalendarPosting | None = getattr(stop, POSTING_ATTRIBUTE, None)
+            if refused is None:
+                # Stopped before the send: what became of an earlier picture's text stands.
+                raise said(earlier, ()).carried_by(stop) from stop.__cause__
+            lines = earlier + _posting_lines(
+                ctx, division.name, season_number, refused, text_stands=True
+            )
+            pictured = said(lines, tuple(refused.notices))
+            cause = stop.__cause__
+            assert cause is not None, "a refused send is raised from its fault"
+            if refused.sent_picture:
+                pictured = pictured.missing(
+                    PictureMissed(label=label, why=None, text=TextOutcome.NEXT)
+                )
+            else:
+                if refused.not_drawn:
+                    # The line saying it was posted as text is the last of this try's.
+                    pictured = pictured.missing(_not_drawn(
+                        ctx, label, refused, text=TextOutcome.NEXT, line=len(lines) - 1,
+                    ))
+                pictured = pictured.text_failed(cause)
+            raise pictured.carried_by(stop) from cause
         lines = earlier + _posting_lines(
             ctx, division.name, season_number, posting, text_stands=posting.fell_back
         )
+        pictured = said(lines, tuple(posting.notices))
+        if posting.message_ids and not posting.sent_picture:
+            pictured = pictured.text_now(TextOutcome.SENT)
+        if posting.not_drawn:
+            # A commanded posting posts nothing, so no text ever stands for the picture.
+            pictured = pictured.missing(
+                _not_drawn(
+                    ctx, label, posting, text=TextOutcome.SENT, line=len(lines) - 1,
+                ) if posting.message_ids
+                else _not_drawn(ctx, label, posting, text=TextOutcome.NONE)
+            )
         return StepResult(
             result={
                 "division": division.name,
                 "problem": posting.problem,
                 "fault_source": posting.fault_source.value,
-                RESULT_NOTICES: [*kept.notices, *posting.notices],
+                RESULT_NOTICES: [
+                    *(text for picture in kept.pictures for text in picture.notices),
+                    *posting.notices,
+                ],
                 RESULT_DRAWN: _drawn_as(division.name, season_number),
                 "rejected": posting.problem is not None and not posting.message_ids,
                 "posted_as_image": posting.posted_as_image,
@@ -597,7 +678,8 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
                 "channel_id": posting.channel_id,
             },
             lines=lines,
-            linked=_notices_index(kept, earlier, tuple(posting.notices)),
+            linked=pictured.linked,
+            drawn=pictured.drawn(),
             # A posting that put nothing up (a commanded render that failed) replaces nothing.
             then=standing_posts.replaced(
                 posting.channel_id, division.calendar_message_ids, posting.message_ids,
@@ -735,12 +817,13 @@ def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> Cha
     def outcome(ctx: OutcomeContext) -> str:
         name = ctx.payload["division_name"]
         posted = view(ctx, POST_CALENDAR)
+        section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
         if discarded(posted):
-            return (
+            told = (
                 f"⛔ The calendar for **{name}** was not posted: a league admin discarded it. "
                 f"The previous calendar still stands; run `/division calendar-sync` again."
             )
-        section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
+            return f"{told}\n\n{section}" if section else told
         rejected = rejection(ctx)
         if rejected is not None:
             # A refused render can still have noted things, which are in the log all the same.

@@ -4,6 +4,8 @@ the command's reply carry them as they came, and never bullet them a second time
 
 from __future__ import annotations
 
+from typing import Any
+
 #: The words of the one notice a picture is drawn with below, to find the log line holding it by.
 NOTICE = "round 12 did not fit"
 
@@ -35,3 +37,19 @@ def told_section(
     from leaguebot.framework.utils.log_lines import drawn_notices_section
 
     return drawn_notices_section([DrawnNotices(label=label, notices=notices, link=link)])
+
+
+def not_posted(label: str, *, why: str | None = None, text: str, line: int | None = None) -> Any:
+    """The picture *label*, never posted, as a job tells the queue of it beside what its other
+    pictures said (`DrawnKept.missed`).
+
+    *why* is why it could not be drawn, in finished words, or None where it was drawn and Discord
+    did not take it. *text* is what became of the text standing in for it: "sent", "refused",
+    "unconfirmed" (the connection dropped, or Discord did not answer, as it was sent), "next" (a
+    further try posts it), "redrawn" (none is to be tried, and a further try draws the picture
+    again) or "none" (no text ever stands for it). A text "sent" by a job whose save then fails
+    is the queue's to tell as one that could not be recorded. *line* is the index, among the
+    lines kept with it, of the one saying that it was posted as text."""
+    from leaguebot.framework.models.change import PictureMissed, TextOutcome
+
+    return PictureMissed(label=label, why=why, text=TextOutcome(text), line=line)

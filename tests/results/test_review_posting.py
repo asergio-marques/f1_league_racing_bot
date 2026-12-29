@@ -30,10 +30,12 @@ import itertools
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import discord
 import pytest
 
@@ -51,6 +53,7 @@ from tests.support.change_queue import (
     http_error,
     league_double,
     member_interaction,
+    refuse_the_job,
     register,
     restart_queue,
     retry_job,
@@ -2692,9 +2695,9 @@ async def test_a_picture_whose_upload_is_cut_off_is_posted_as_text_in_the_same_t
     coming back with one notice, a flag falling back; the picture's upload, the first send to its
     channel, is cut off by a connection error, not refused by Discord. The table goes out as text
     in the same try and the queue runs to the end, as at the base; the notice reaches the log
-    channel once, and a line there names round 3 and the *picture* picture gone out as text."""
-    import aiohttp
-
+    channel once, and one line there names round 3 and the *picture* picture gone out as text,
+    saying that Discord could not be reached or did not answer, never the raw error, nor that
+    Discord refused it."""
     league = await _built_league(tmp_path)
     if picture == "results":
         target = RESULTS_CHANNEL
@@ -2722,9 +2725,10 @@ async def test_a_picture_whose_upload_is_cut_off_is_posted_as_text_in_the_same_t
     assert texts and all("Round 3" in text for text in texts)
     log = "\n".join(league.bot.log_channel.sent)
     assert log.count(NOTICE_DETAIL) == 1, log
-    assert any(picture in message.lower() and "text" in message.lower()
-               and "round 3" in message.lower()
-               for message in league.bot.log_channel.sent), log
+    [line] = [each for each in league.bot.log_channel.sent if "posted as text" in each]
+    assert picture in line.lower() and "round 3" in line, line
+    assert UNREACHED in line and "Discord refused" not in line, line
+    assert "Connection reset by peer" not in log, log
 
 
 # ---------------------------------------------------------------------------
@@ -2735,18 +2739,66 @@ async def test_a_picture_whose_upload_is_cut_off_is_posted_as_text_in_the_same_t
 NOTICE_DETAIL = "no `flag` image for “Liam”"
 
 
+#: The kinds of fault a stop names in the tests below.
+DISCORD_REFUSED = "Discord refused or failed a request from the bot"
+UNREACHED = "Discord could not be reached or did not answer"
+NOT_RECORDED = "the bot could not read or write its database"
+#: The kind of fault a stop names, and what it says became of the text sent in a picture's place,
+#: by what stops the post (`_stop_the_post`).
+TEXT_BECAME = {
+    "refused": (DISCORD_REFUSED, "the text sent in its place was refused too"),
+    "dropped": (UNREACHED, "Discord did not confirm the text sent in its place"),
+    "not recorded": (NOT_RECORDED, "the text sent in its place could not be recorded"),
+}
+
+
+async def _stop_the_post(
+    league: _League, picture: str, stopped: str, stopping: bool = True
+) -> None:
+    """While *stopping*, Discord refuses every send to the channel of the *picture* ("results",
+    "standings") (*stopped* "refused"), or the connection drops at each ("dropped"), or each lands
+    and the bot cannot save the job that posts it ("not recorded"); otherwise the fault is
+    lifted."""
+    if stopped == "not recorded":
+        await refuse_the_job(league.db_path, KIND, _POSTED_BY[picture], stopping)
+        return
+    channel = league.channel(RESULTS_CHANNEL if picture == "results" else STANDINGS_CHANNEL)
+    fault = http_error(text=REFUSAL) if stopped == "refused" else aiohttp.ServerDisconnectedError()
+    channel.send_fails = fault if stopping else None
+
+
+def _stop_told(league: _League) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in league.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
+
+
+def _names_each_championship(notice: str, drivers: str, teams: str) -> bool:
+    """*notice* says *drivers* of the drivers' standings picture, then *teams* of the teams', each
+    after the championship it is of."""
+    return re.search(
+        rf"drivers.*{re.escape(drivers)}.*(constructors|teams).*{re.escape(teams)}", notice,
+        re.DOTALL | re.IGNORECASE,
+    ) is not None
+
+
 #: The job that posts each picture.
 _POSTED_BY = {"results": "post_session_results", "standings": "post_standings"}
 
 
-@pytest.mark.parametrize(("picture", "refused"), [
-    ("results", False),
-    ("standings", False),
-    pytest.param("results", True, id="results-refused-then-retried"),
-    pytest.param("standings", True, id="standings-refused-then-retried"),
+@pytest.mark.parametrize(("picture", "stopped"), [
+    ("results", None),
+    ("standings", None),
+    pytest.param("results", "refused", id="results-refused-then-retried"),
+    pytest.param("standings", "refused", id="standings-refused-then-retried"),
+    pytest.param("results", "dropped", id="results-connection-dropped-then-retried"),
+    pytest.param("standings", "dropped", id="standings-connection-dropped-then-retried"),
+    pytest.param("results", "not recorded", id="results-not-recorded-then-retried"),
+    pytest.param("standings", "not recorded", id="standings-not-recorded-then-retried"),
 ])
 async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_round(
-    tmp_path, picture, refused,
+    tmp_path, picture, stopped,
 ):
     """Round 3's results and standings in Pro are posted again with the *picture* picture drawn,
     its render coming back with one notice, a flag falling back. The picture is posted and the
@@ -2757,28 +2809,41 @@ async def test_a_drawn_picture_s_render_notices_reach_the_log_once_naming_the_ro
     job that posted the picture keeps the picture's name and its grouped notices on its result,
     for the change's reply to list.
 
-    Where *refused*, the picture's channel refuses every send on the first try, the picture and
-    then its text, so the queue stops at that post; the channel is let accept and a Retry posts
-    the table as text. The notice is still carried once, and still kept on the job's result,
-    never lost with the refused try (issue #635; [IMG-PST-022, IMG-PST-025],
-    #550)."""
+    Where *stopped*, the picture's channel refuses every send on the first try, the picture and
+    then its text, or the connection drops at each, or the picture is posted and the bot cannot
+    record it, so the queue stops at that post. The stop notice says what became of the picture
+    and its text, naming the drivers' and the teams' standings apart, and nothing of a picture
+    that went out. The fault is lifted and a Retry posts the table as text. The notice is still
+    carried once, and still kept on the job's result, never lost with the stopped try (issue #635;
+    [IMG-PST-022, IMG-PST-025], #550)."""
     league = await _built_league(tmp_path)
     target = RESULTS_CHANNEL if picture == "results" else STANDINGS_CHANNEL
     job_name = _POSTED_BY[picture]
-    channel = league.channel(target)
-    if refused:
-        channel.send_fails = http_error(text=REFUSAL)
     with await _drawn(league, tmp_path, picture, notice=NOTICE_DETAIL):
         await _ask(league)
+        if stopped is not None:
+            await _stop_the_post(league, picture, stopped)
         await run_queue(league.bot)
-        if refused:
+        if stopped is not None:
             job = await stopped_job(league.db_path)
             assert job is not None and job["name"] == job_name, job
-            channel.send_fails = None
+            notice = _stop_told(league)
+            fault, became = TEXT_BECAME[stopped]
+            if stopped == "not recorded":
+                assert f" failed ({fault}). The bot tries again" in notice
+            elif picture == "results":
+                assert (f" failed ({fault}; Discord did not take the picture, and {became}). "
+                        "The bot tries again") in notice
+            else:
+                # The first text fails, so the teams' is not sent.
+                assert f" failed ({fault}; " in notice, notice
+                assert _names_each_championship(
+                    notice, became, "a further try posts the text instead"), notice
+            await _stop_the_post(league, picture, stopped, False)
             await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    if not refused:
+    if stopped is None:
         assert any(kwargs.get("file") is not None
                    for _args, kwargs in league.channel(target).send.call_args_list)
     log = "\n".join(league.bot.log_channel.sent)
@@ -2832,22 +2897,38 @@ async def test_a_picture_whose_images_switch_nobody_signed_up_for_stops_its_job(
     assert league.sent_to(target) == []
 
 
+@pytest.mark.parametrize(("source", "stopped"), [
+    pytest.param("bot", "refused", id="the bot's fault, the text refused"),
+    pytest.param("league", "refused", id="the league's fault, the text refused"),
+    pytest.param("league", "dropped", id="the league's fault, the connection dropped on the text"),
+    pytest.param("league", "not recorded", id="the league's fault, the text not recorded"),
+])
 @pytest.mark.parametrize("picture", ["results", "standings"])
-async def test_a_picture_that_cannot_be_drawn_keeps_its_line_when_its_text_is_refused(
-    tmp_path, picture,
+async def test_a_picture_that_cannot_be_drawn_keeps_its_line_when_its_text_stops(
+    tmp_path, picture, source, stopped,
 ):
     """Round 3's results and standings are posted again with image generation on, and *picture*
-    cannot be drawn (the drawn file cannot be opened, a fault in the bot). Discord refuses every
-    send to its channel on the first try, so the text the picture fell back to is refused too and
-    the queue stops; the channel is let accept and a Retry posts the text. The log channel carries
-    the picture's line, naming the fault by its kind and never in its own words, once: it is not
-    lost with the refused try."""
+    cannot be drawn: the drawn file cannot be opened, a fault in the bot, or its drawing is
+    refused for want of a driver, the league's to put right. The text the picture fell back to is
+    refused, or the connection drops as it is sent, or it is sent and not recorded, and the queue
+    stops. The stop notice says why there is no picture, with what puts it right by where the
+    fault lies, and what became of the text, and shows no raw error. The fault is lifted and a
+    Retry posts the text. The log channel carries the line saying that the picture was posted as
+    text, naming the fault, once: it is not lost with the stopped try."""
+    from leaguebot.image.models.results_drawing import ResultsDataError
+    from leaguebot.image.models.standings_drawing import StandingsDataError
     from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn
 
     league = await _league(tmp_path)
     answer_switch(league.bot.module_service, "images", True)
-    target = RESULTS_CHANNEL if picture == "results" else STANDINGS_CHANNEL
-    failing = AsyncMock(side_effect=OSError(PICTURE_FILE_FAULT))
+    if source == "bot":
+        failing = AsyncMock(side_effect=OSError(PICTURE_FILE_FAULT))
+        words = FAULT_IN_THE_BOT
+        why = f"{words}; the fault is in the bot, and its detail is in the host's log"
+    else:
+        refused = ResultsDataError if picture == "results" else StandingsDataError
+        failing = AsyncMock(side_effect=refused(REFUSED))
+        words, why = REFUSED, f"{REFUSED}; correct the {picture} template"
     with _pictures_are_due("results", "standings"), patch(
         "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_results",
         new=failing if picture == "results" else AsyncMock(return_value=(None, ())),
@@ -2855,22 +2936,112 @@ async def test_a_picture_that_cannot_be_drawn_keeps_its_line_when_its_text_is_re
         "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_standings",
         new=failing if picture == "standings" else AsyncMock(return_value=StandingsDrawn()),
     ):
-        league.channel(target).send_fails = http_error(text=REFUSAL)
         # The standings' earlier table is gone, so their text is sent afresh rather than edited
-        # in place, and the refusal reaches it.
+        # in place, and the fault reaches it.
         league.channel(STANDINGS_CHANNEL).messages.pop(OLD_STANDINGS, None)
         await _ask(league)
+        await _stop_the_post(league, picture, stopped)
         await run_queue(league.bot)
-        assert await stopped_job(league.db_path) is not None
-        league.channel(target).send_fails = None
+        assert (await stopped_job(league.db_path))["name"] == _POSTED_BY[picture]
+        notice = _stop_told(league)
+        fault, became = TEXT_BECAME[stopped]
+        assert f" failed ({fault}; " in notice and f"({why})" in notice, notice
+        assert became in notice, notice
+        if picture == "results":
+            assert (f"({fault}; the picture could not be drawn ({why}), and {became}). "
+                    "The bot tries again") in notice, notice
+        await _stop_the_post(league, picture, stopped, False)
         await retry_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    lines = [line.lower() for line in league.bot.log_channel.sent
-             if FAULT_IN_THE_BOT in line.lower()]
-    assert len(lines) == 1, league.bot.log_channel.sent
-    assert picture in lines[0] and "text" in lines[0], lines[0]
-    assert all(PICTURE_FILE_FAULT not in line.lower() for line in league.bot.log_channel.sent)
+    told = [line for line in league.bot.log_channel.sent if "posted as text" in line]
+    assert len(told) == 1, league.bot.log_channel.sent
+    assert f"{picture} picture" in told[0] and words in told[0], told[0]
+    assert all(PICTURE_FILE_FAULT not in line for line in league.bot.log_channel.sent)
+
+
+async def test_a_stop_names_each_championship_whose_standings_picture_could_not_be_drawn(tmp_path):
+    """Round 3's standings are posted again with image generation on, and neither the drivers'
+    picture nor the teams' can be drawn, each for a fault of its own in its template. Discord
+    refuses the drivers' text, sent first, so the queue stops with the teams' unsent. The stop
+    notice names each picture by its championship, with why it could not be drawn, and that the
+    drivers' text was refused. The channel is let accept and a Retry posts the standings: each
+    reason has a line of its own in the log channel, once."""
+    from leaguebot.image.models.image_module import Problem
+    from leaguebot.image.services.render.image_render_service import (
+        POST_TEXT_FALLBACK,
+        PostingDecision,
+    )
+
+    reasons = ("the template has no rows", "the template has no title")
+    league = await _league(tmp_path)
+    answer_switch(league.bot.module_service, "images", True)
+    with _pictures_are_due("standings"), patch(
+        "leaguebot.image.services.aspects.image_standings_post.render_png",
+        new=AsyncMock(side_effect=[
+            PostingDecision(action=POST_TEXT_FALLBACK, problem=Problem(
+                kind="MISSING_MANDATORY_FIELD", detail=reason, template_key=template,
+            ))
+            for reason, template in zip(
+                reasons, ("standings_drivers_template", "standings_constructors_template"))
+        ]),
+    ):
+        await _ask(league)
+        await _stop_the_post(league, "standings", "refused")
+        await run_queue(league.bot)
+        assert (await stopped_job(league.db_path))["name"] == "post_standings"
+        notice = _stop_told(league)
+        fault, became = TEXT_BECAME["refused"]
+        drivers, teams = (f"({each}; correct the standings template)" for each in reasons)
+        assert f" failed ({fault}; " in notice, notice
+        assert _names_each_championship(notice, drivers, teams), notice
+        assert notice.index(drivers) < notice.index(became) < notice.index(teams), notice
+        await _stop_the_post(league, "standings", "refused", False)
+        await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    others = [line for line in league.bot.log_channel.sent if not line.startswith("❌")]
+    assert ["\n".join(others).count(reason) for reason in reasons] == [1, 1], others
+    drivers_line, teams_line = (
+        next(line for line in others if reason in line) for reason in reasons)
+    assert drivers_line != teams_line, others
+
+
+@pytest.mark.parametrize(("picture", "ending"), [
+    pytest.param("results", "UPDATE session_results SET status = 'CANCELLED'",
+                 id="the session cancelled"),
+    pytest.param("standings", "UPDATE division_results_config SET standings_channel_id = NULL",
+                 id="the standings channel gone"),
+])
+async def test_a_post_that_ends_early_on_a_retry_hands_back_its_kept_notices(
+    tmp_path, picture, ending,
+):
+    """Round 3's *picture* is drawn with one notice, a flag falling back, and Discord refuses it
+    and its text, so the queue stops at that post. By the Retry the session has been cancelled,
+    so its line is posted in the table's place, or the division has no standings channel any more,
+    so nothing is posted. The queue runs to the end, and the notice is in the log channel once and
+    kept on the job's result, for the change's reply to list."""
+    from leaguebot.framework.models.change import RESULT_NOTICES, RESULT_PICTURES
+
+    league = await _built_league(tmp_path)
+    with await _drawn(league, tmp_path, picture, notice=NOTICE_DETAIL):
+        await _ask(league)
+        await _stop_the_post(league, picture, "refused")
+        await run_queue(league.bot)
+        assert (await stopped_job(league.db_path))["name"] == _POSTED_BY[picture]
+        async with get_connection(league.db_path) as db:
+            await db.execute(ending)
+            await db.commit()
+        await _stop_the_post(league, picture, "refused", False)
+        await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    log = "\n".join(league.bot.log_channel.sent)
+    assert log.count(NOTICE_DETAIL) == 1, log
+    [kept] = [row["result"] for row in await step_rows(league.db_path)
+              if row["name"] == _POSTED_BY[picture]]
+    [listed] = kept[RESULT_PICTURES]
+    assert any(NOTICE_DETAIL in each for each in listed[RESULT_NOTICES]), kept
 
 
 class _SendsRefused:
