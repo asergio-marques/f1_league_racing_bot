@@ -81,16 +81,20 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
 from leaguebot.framework.models.change import (
     ChangeOrigin,
+    PictureMissed,
     PlannedStep,
     StepFailedOnDiscord,
     StepKind,
     StepResult,
+    TextOutcome,
     Verdict,
 )
 from leaguebot.core.models.cancellation import SCOPE_ROUND
+from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundFormat
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
+from leaguebot.core.services.modules.image_drawing import why_not_drawn
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -374,6 +378,7 @@ def check_in_steps(
             # What the picture said on the first try is handed back all the same: the try that
             # drew it was refused, and no other will [IMG-PST-028].
             kept = picture_lines.result()
+            drawn = picture_lines.drawn()
             reason = (
                 "a check-in call already stands for the round" if standing is not None
                 else round_not_owed(row)
@@ -381,11 +386,11 @@ def check_in_steps(
             if reason is not None:
                 log.info("check-in call give-up: round %d: %s — nothing given up", round_id, reason)
                 return StepResult(result={"left": True, **kept}, lines=picture_lines.lines,
-                                  linked=picture_lines.linked)
+                                  linked=picture_lines.linked, drawn=drawn)
             log.info("round %d's deadline has passed — its check-in call is given up", round_id)
             return StepResult(result={"given_up": True, **kept},
                               lines=picture_lines.plus(given_up_text(row)).lines,
-                              linked=picture_lines.linked)
+                              linked=picture_lines.linked, drawn=drawn)
         # An amendment's repost says in its job's payload whether the call it replaces still
         # stands (``replacing``: a discarded take-down left it), and a call it posts again carries
         # the answers given to the one it took down (``repost``).
@@ -448,6 +453,9 @@ def check_in_steps(
             teams=rsvp_service.roster_embed_teams(roster, answers),
         )
         role = row["mention_role_id"]
+        # Named by the season, the division and the round [ATT-CAL-024].
+        season = f"Season {row['season_number']} " if row["season_number"] is not None else ""
+        label = f"check-in call of round {row['round_number']} in {season}**{division}**"
         # The check-in graphic is drawn once, on the first try [ATT-CAL-025, ARC-PST-013]: a retry
         # posts the text. It is the one generation call of the module [IMG-PST-004].
         attachment = None
@@ -469,10 +477,6 @@ def check_in_steps(
                 country_name=row["track_country"],
                 faults=faults,
             )
-            # Named by the season, the division and the round [ATT-CAL-024].
-            season = (
-                f"Season {row['season_number']} " if row["season_number"] is not None else ""
-            )
             picture_lines = framed_picture_lines(
                 ctx.named, ctx.what,
                 tuple(
@@ -481,6 +485,18 @@ def check_in_steps(
                 ) + drawn_lines,
                 kept=ctx.kept, label="check-in call",
             )
+            missed_by = next(
+                (each for each in (*faults, *drawn_lines) if isinstance(each, FaultWords)), None
+            )
+            if missed_by is not None:
+                picture_lines = picture_lines.missing(PictureMissed(
+                    label=label,
+                    why=why_not_drawn(
+                        missed_by.reason, source_of(missed_by), template="check-in call"
+                    ),
+                    text=TextOutcome.NEXT,
+                    line=picture_lines.line_ending(missed_by),
+                ))
         try:
             parts: dict[str, Any] = {"embed": embed, "view": view_of(round_id)}
             if attachment is not None:
@@ -494,6 +510,14 @@ def check_in_steps(
             posted_id = message.id
         except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
             # A fault on the connection (a timeout among them) is handled as Discord refusing is.
+            if attachment is None:
+                picture_lines = picture_lines.text_failed(exc)
+            else:
+                picture_lines = picture_lines.missing(PictureMissed(
+                    label=label,
+                    why=None,
+                    text=TextOutcome.NEXT,
+                ))
             raise await stops(
                 f"the call could not be posted: {str(exc) or type(exc).__name__}",
                 timed_out=isinstance(exc, TimeoutError),
@@ -501,6 +525,7 @@ def check_in_steps(
             ) from exc
         finally:
             drawing.discard_attachment(attachment)
+        picture_lines = picture_lines.text_now(TextOutcome.SENT)
 
         # The messages of the call this one replaces come down by jobs of their own after it only
         # where the request said so. An amendment's repost, which replaces the call a discarded
@@ -553,6 +578,7 @@ def check_in_steps(
             then=then,
             lines=lines,
             linked=picture_lines.linked,
+            drawn=picture_lines.drawn(),
         )
 
     async def record_call(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:

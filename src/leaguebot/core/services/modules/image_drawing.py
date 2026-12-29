@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from leaguebot.core.models.fault_source import FaultSource, source_of
+from leaguebot.core.models.fault_source import FaultSource, FaultWords, source_of
 from leaguebot.framework.utils.interaction_errors import BOT_FAULT
 
 if TYPE_CHECKING:
@@ -103,11 +103,15 @@ def with_host_remedy(line: str, *, then: str | None = None, otherwise: str | Non
     that Inkscape is not installed (the line is marked `HOST`, as the image module hands it back):
     the host must install it, and *then* or *otherwise* says what posts the picture next, as
     `picture_remedy` words it. A line for any other reason stands as it is: the posting module's
-    own fault catches add the remedy for those."""
+    own fault catches add the remedy for those. A marked line keeps its mark and its bare
+    reason (`FaultWords`)."""
     if source_of(line) is not FaultSource.HOST:
         return line
     remedy = picture_remedy(FaultSource.HOST, template="", then=then, otherwise=otherwise)
-    return f"{line} To put it right: {remedy}"
+    remedied = f"{line} To put it right: {remedy}"
+    if isinstance(line, FaultWords):
+        return FaultWords(remedied, FaultSource.HOST, reason=line.reason)
+    return remedied
 
 
 @dataclass(frozen=True)

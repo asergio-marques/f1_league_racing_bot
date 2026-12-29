@@ -43,7 +43,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import discord
@@ -56,7 +56,9 @@ from leaguebot.framework.models.change import (
     DrawnKept,
     DrawnNotices,
     NoticeBlock,
+    PictureMissed,
     StepFailedOnDiscord,
+    TextOutcome,
     drawn_kept,
 )
 from leaguebot.framework.utils.league_server import league_guild
@@ -476,16 +478,37 @@ def notice_pictures(lines: Iterable[str], *, default: str) -> tuple[DrawnNotices
 class PictureLines:
     """The lines a job that drew pictures hands back (`framed_picture_lines`): *lines*, the
     pictures' notices among them framed and joined in one line; *pictures*, each picture's label
-    and notices, for the change's reply; and *linked*, the index in *lines* of the line holding
-    them, None where no picture had a notice."""
+    and notices, for the change's reply; *linked*, the index in *lines* of the line holding
+    them, None where no picture had a notice; and *missed*, the pictures never posted."""
 
     lines: tuple[str, ...]
     pictures: tuple[DrawnNotices, ...] = ()
     linked: int | None = None
+    missed: tuple[PictureMissed, ...] = ()
 
     def plus(self, *lines: str) -> "PictureLines":
-        """These lines with *lines* after them, the pictures and the link as they were."""
-        return PictureLines(self.lines + tuple(lines), self.pictures, self.linked)
+        """These lines with *lines* after them, all else as it was."""
+        return replace(self, lines=self.lines + tuple(lines))
+
+    def line_ending(self, words: str) -> int | None:
+        """The index of the line that ends with *words*, which were opened as a job's lines are
+        (`job_notice_lines`), None where none does."""
+        return next((n for n, line in enumerate(self.lines) if line.endswith(words)), None)
+
+    def missing(self, picture: PictureMissed) -> "PictureLines":
+        """These with *picture*, never posted, after those already missed."""
+        return replace(self, missed=(*self.missed, picture))
+
+    def text_now(self, text: TextOutcome) -> "PictureLines":
+        """These with *text* as what has become of the text standing in for each picture never
+        posted."""
+        return replace(self, missed=tuple(replace(each, text=text) for each in self.missed))
+
+    def text_failed(self, error: BaseException) -> "PictureLines":
+        """These where sending the text failed with *error*: refused by Discord, or else not
+        confirmed, the connection having dropped or Discord not having answered."""
+        refused = isinstance(error, discord.HTTPException)
+        return self.text_now(TextOutcome.REFUSED if refused else TextOutcome.UNCONFIRMED)
 
     def result(self) -> dict[str, Any]:
         """What the job puts on its result for the reply to list its pictures (`RESULT_PICTURES`):
@@ -501,10 +524,12 @@ class PictureLines:
 
     def drawn(self) -> DrawnKept:
         """These as the queue keeps what a job's pictures said (`StepResult.drawn`)."""
-        return DrawnKept(self.lines, pictures=self.pictures, linked=self.linked)
+        return DrawnKept(
+            self.lines, pictures=self.pictures, linked=self.linked, missed=self.missed
+        )
 
     def carried_by(self, stop: StepFailedOnDiscord) -> StepFailedOnDiscord:
-        """*stop*, keeping these lines, pictures and link on the stop it saves, for the try that
+        """*stop*, keeping all of these on the stop it saves, for the try that
         posts to hand back (`StepFailedOnDiscord.carrying`)."""
         return self.drawn().carried_by(stop)
 
@@ -536,7 +561,7 @@ def framed_picture_lines(
     linked = earlier.linked
     if linked is None and blocks:
         linked = len(earlier.lines) + first
-    return PictureLines(earlier.lines + tuple(framed), pictures, linked)
+    return PictureLines(earlier.lines + tuple(framed), pictures, linked, earlier.missed)
 
 
 def log_link(url: str) -> str:

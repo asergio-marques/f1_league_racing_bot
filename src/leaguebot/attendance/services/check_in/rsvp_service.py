@@ -30,6 +30,7 @@ from leaguebot.attendance.services.check_in.attendance_config_service import (
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.team_service import TeamService, team_order_key
+from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.core.services.seasons.season_service import division_round_states_on, round_facts_on
@@ -292,7 +293,9 @@ async def _checkin_attachment(
     to restore [IMG-CHK-002]. The round's attendance rows are opened afterwards either way.
 
     The full error of each fault goes to the host's log, and a clause saying what was left out is
-    added to *faults*, if given, for the call's job to write as a line [ARC-ERR-020]. The deadline
+    added to *faults*, if given, for the call's job to write as a line [ARC-ERR-020]; where it is
+    the picture that was left out, the clause carries why and whose fault it is (`FaultWords`), as
+    a line of the drawing's own does. The deadline
     the graphic draws is worked out here, from the division's configured hours, and handed to the
     drawing. *then* says what posts the picture next, for the line of a picture not drawn for want
     of Inkscape.
@@ -340,10 +343,11 @@ async def _checkin_attachment(
             division_id, exc, exc_info=True,
         )
         if faults is not None:
-            faults.append(
-                "the graphic could not be drawn, so the call is posted without it: "
-                f"{drawing.drawing_fault(exc)}"
-            )
+            words = drawing.drawing_fault(exc)
+            faults.append(FaultWords(
+                f"the graphic could not be drawn, so the call is posted without it: {words}",
+                source_of(words), reason=words,
+            ))
         return None, ()
 
 

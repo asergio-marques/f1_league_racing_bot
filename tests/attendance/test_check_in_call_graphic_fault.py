@@ -345,8 +345,7 @@ async def test_a_stopped_check_in_call_s_picture_line_reaches_the_log_once_when_
     pytest.param(None, id="first try"),
     pytest.param("refused", id="refused then retried"),
     pytest.param("dropped", id="connection dropped then retried"),
-    pytest.param("not recorded", id="not recorded then retried", marks=pytest.mark.xfail(
-        strict=True, reason="#1178: the notices of a call that cannot be recorded are lost")),
+    pytest.param("not recorded", id="not recorded then retried"),
 ])
 async def test_a_hand_posted_check_in_call_s_reply_names_its_picture_drawn_with_notices(
     tmp_path, stopped
