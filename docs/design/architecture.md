@@ -560,15 +560,15 @@ posts text instead, as the image module specification says [IMG-MOD-009, IMG-PST
 module hands back the picture, or none, and the lines saying what the drawing had to report, so the
 module that posts keeps the posting and chooses the kind of post (a standing post for a session's
 table and the standings, a notice for a verdict and the batch's heading), and the lines reach the
-log channel as lines of the job that posts. The two drawings that run in no job have no job to hand
-their notices to, so each writes them through the log writer it is handed
-(`ImageDrawing.draw_lineup_for_command`, and `preview_runner` for a preview). The one `ImageDrawing`
-the builder hands every other module carries each picture's gate, drawing and discard. The remedy
-for a fault names the posting part's own command, which image, only drawing, does not know. Image's
-render and its configuration are image's alone, so that the one gate and the fall back to text are
-the image module's to keep and no module reaches round them. The builder joins the parts of
-`PreviewSources` and hands them in. The image module implements the protocol core declares, and the
-builder hands it in, as results reaches attendance [ARC-MOD-019]. Core's own graphics (the calendar,
+log channel as lines of the job that posts. The two drawings that run in no job each write
+their notices through the log writer they are handed (`ImageDrawing.draw_lineup_for_command`,
+and `preview_runner` for a preview). The one `ImageDrawing` the builder hands every other
+module carries each picture's gate, drawing and discard. The remedy for a fault names the
+posting part's own command, which image, only drawing, does not know. Image's render and its
+configuration are image's alone, so that the one gate and the fall back to text are the image
+module's to keep and no module reaches round them. The builder joins the parts of `PreviewSources`
+and hands them in. The image module implements the protocol core declares, and the builder
+hands it in, as results reaches attendance [ARC-MOD-019]. Core's own graphics (the calendar,
 the lineup) are asked for through it, with the capacity guards, the artwork signature and the checks
 that a calendar or a lineup is wanted, and both season reviews' image section is asked for through
 it too, with the faults that refuse a confirmation or an approval (the rasteriser, the templates,
