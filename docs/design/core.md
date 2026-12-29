@@ -212,7 +212,7 @@ service by its file, not its folder.
 | Configuration | `config_service` (`ConfigService`) | `server_configs`, and the claim on the server; it also fulfils the framework's protocols, answering the league's settings (the claimed server, the settings row) and the authority tiers (who is a league admin, who a league manager) the change queue asks, each tier delegating to `channel_guard`, where the rule stays |
 | Seasons, divisions, rounds | `season_service` (`SeasonService`), `season_lifecycle_service`, `season_end_service`, `season_progress` (`build_season_status`, `/season status`'s text), `round_moments`, `active_rounds` (`ActiveRound` and `read_active_rounds`, the rounds the advance and the status both read), `track_service`, `round_context` (`round_context`, `division_context`, `division_rounds`), `calendar_restyled` (`calendars_restyled`) | seasons, divisions, rounds, sessions; reads `tracks`; `track_service.grand_prix_named` holds the rule for a circuit's grand prix, stated in its docstring; `grand_prix_on` reads the registry and applies it for results' results and standings pictures, and image's preview applies it to the registry it reads through the calendar's reader, while `round_context` answers a round's, and a division's, season, tier and grand prix for the module that heads a picture with them (image's pictures), and `division_rounds` a division's rounds in order, each with its status, for a picture that lists them and marks a cancelled one; nothing for `calendar_restyled`, which plans a calendar post for each division still racing whose calendar is posted, core's answer to `picture_dates_restyled` |
 | Teams and placements | `team_service` (`TeamService`), `placement_service` (`PlacementService`), `team_role_service` (`TeamRoleService`), `template_capacity_service` (`TemplateCapacityService`), `lineup_posting` (`LineupPoster`), `lineup_command` (`lineups_for_command`), `division_seating` (`division_seating`) | the list and the divisions' teams; a round's lineup, `round_lineups` and `rounds.lineup_recorded_for`, in `team_service`, save that a merge (`DriverService._merge`) moves a row of the table (`record_round_lineup_on`, `keep_in_lineup_on`, `restore_to_lineup_on`, `lineup_holds_on`, `lineup_owed_on`, `rounds_owed_a_lineup` for a restart, and `TeamService.get_round_lineup`; the posted lineup, `LineupPoster` and `division_seating`, reads the seats held now); the seats and placements (`PlacementService`, which posts nothing, reads a team's role through the team-role service it is handed, joins `team_role_configs` in its own queries for the roles a driver's placements carry, reads the driver role from the settings row, counting it for a driver with no confirmed placement only where the signup module is on (a caller that may meet such a driver reads that switch and hands it in; left out, it is taken as on), and gives and takes roles only through that service's helpers); `team_role_configs` and the helpers that give and take a team's Discord role (`TeamRoleService`); nothing for the capacity guards, which ask the image module's drawing whether its templates could draw a seat (`TemplateCapacityService`); nothing for the lineup's posting, the picture or its text (`LineupPoster`), nor for `/team lineup`'s pictures, which refuse rather than fall back to text (`lineups_for_command`); the seats and who sits in them, read as the lineup of record shows them, for every module that lists who races in a division (`division_seating`: the text lineup, image's lineup, standings and previews, each handing in its own filter on the state of the driver who sits); the portrait roster reads `active_season_driver_ids` beside it, which takes no filter: every driver assigned in the active season, a placement not yet confirmed included, test drivers left out |
-| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference` | profiles, accounts, memberships, and the state machine; the profile's nationality is set by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and filled by `_merge` (a merge); history is worked out by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names` |
+| Drivers | `driver_service` (`DriverService`), `driver_names`, `driver_reference`, `server_membership` | profiles, accounts, memberships, and the state machine; the profile's nationality is set by `set_nationality_on` (an approval, and `/driver nationality` through `driver_nationality_change`) and filled by `_merge` (a merge); history is worked out by `season_end_service.write_driver_history_entries_on`; nothing for `driver_names`, which reads a driver's nationality from the profile and its name and username from the accounts and signup's hook, and whether the league accepts a nationality from the image drawing it is handed (`ImageDrawing.nationality_accepted_on`, on a connection of its own); nothing for `driver_reference`, which resolves a driver named by a mention, finds the driver holding an account (`driver_of_account`, for signup's naming of a fake driver and the test-mode `/driver assign-bulk` paste) and lists drivers by name, fake drivers alone for the roster's removal, through `current_account_of` and `driver_names`, names the real driver a typed account stands for (`real_driver_named`, never a fake one) and holds the words that refuse an account not on the server; nothing for `server_membership`, which asks Discord whether an account has left the server (`has_left_server`), the one judge of it for every refusal, reply and review that says so |
 | A round's timed work | `round_jobs` (`RoundJobs`) | nothing: it is handed the rounds it arms, and reads the live seasons' rounds only to cancel their jobs (`cancel_live_rounds`) |
 | Channels | `channel_registry_service` | nothing: it reads core's channel columns, and the modules' through a hook, and asks Discord, through `judged_presence`, whether a channel being set can be used as its needs ask (`unusable_refusal`) |
 | The image module | `image_drawing` (the `ImageDrawing` protocol) | nothing: it declares what core asks |
@@ -482,18 +482,22 @@ its tier.
 | `/test-mode` | `test_mode_cog` | `toggle`, `advance`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
 
-Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
-fake driver, so the group exists twice, each in a cog of its own (a cog holds one group). The
-member's is global; the test-mode one is kept off the global tree as its cog loads (the cog's list
-of commands is cleared in place) and sits on the league's server only while test mode is on. Both
-cogs call the one body of each command (`core/cogs/driver_commands.py`, module-level functions
-taking a resolved driver, no base class), and differ in how the driver is named: the member's
-through `_current_member`, the test-mode one through `driver_reference`, which resolves a mention
-of any account the driver has held and offers drivers by name. The test-mode group
-re-reads the flag as it is given and refuses while it is off. *Rejected:* the variant cog
-subclassing `DriverCog`, which would inherit the member group into its own app commands, to be
-undone; the bodies moving into a core service, which would have services take the interaction and
-refuse through it, a wider refactor than the change needs; and the member group on the server
+Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a fake
+driver, so the group exists twice, each in a cog of its own (a cog holds one group). The member's is
+global; the test-mode one is kept off the global tree as its cog loads (the cog's list of commands
+is cleared in place) and sits on the league's server only while test mode is on. Both cogs call the
+one body of each command (`core/cogs/driver_commands.py`, module-level functions taking a resolved
+driver, no base class), and differ in how the driver is named: the member's through
+`_current_member`, which refuses a driver whose current account has left the server, or, for
+`reject`, `unassign`, `release` and `sack`, which act on one [COR-PLC-007], through `_settled`,
+which takes a member or a mention typed in `account` and refuses both or neither; the test-mode one
+through `driver_reference`, which resolves a mention of any account the driver has held and offers
+drivers by name. *Rejected:* `user` winning over `account` where both are given, as `/driver
+reassign` lets `old_user` win: sacking or turning down the wrong driver is worse than a second try.
+The test-mode group re-reads the flag as it is given and refuses while it is off. *Rejected:* the
+variant cog subclassing `DriverCog`, which would inherit the member group into its own app commands,
+to be undone; the bodies moving into a core service, which would have services take the interaction
+and refuse through it, a wider refactor than the change needs; and the member group on the server
 always, which would need a swap after `/bot init` and after a factory reset as well, a `/bot init`
 job that stops the lane and a reset clean-up run off the queue, two more moments to cover, whereas
 with the member group global a league that never uses test mode needs no swap at either moment.
@@ -605,8 +609,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing, the audit entries the modules' part hands back after its own, its details stated beneath the change's log line, the closing step (one holding no connection) naming each mention in them as the log channel names a member | roles, lineups |
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
-| `core.driver_*` (the other eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each; a save that commits a seat (`core.driver_assign` confirmed at once, `core.driver_assign_bulk`'s confirmed lines, `core.driver_move` into another division) also writes the audit entries the modules' part of `seats_committed` hands back, and states its details beneath the change's log line, the closing step (one holding no connection) naming each mention in them as the log channel names a member | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none; `core.driver_reject`: role moves only; `core.driver_reassign`: role moves, the modules' jobs and the portrait's discard, no lineup) |
-| `core.driver_nationality` | `/driver nationality` | the profile's nationality and the audit entry, judged again on the save's connection | — |
+| `core.driver_*` (the other eight) | `/driver …` | the seats or the state, and the audit entry (an assignment, a move and a pasted list refuse, as they are asked and as they start, a driver who has left the server [COR-PLC-007], and the reply to each change says of one who has that they have [COR-PLC-038]); `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each; a save that commits a seat (`core.driver_assign` confirmed at once, `core.driver_assign_bulk`'s confirmed lines, `core.driver_move` into another division) also writes the audit entries the modules' part of `seats_committed` hands back, and states its details beneath the change's log line, the closing step (one holding no connection) naming each mention in them as the log channel names a member | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none; `core.driver_reject`: role moves only; `core.driver_reassign`: role moves, the modules' jobs and the portrait's discard, no lineup) |
+| `core.driver_nationality` | `/driver nationality` | the profile's nationality and the audit entry, judged again on the save's connection, save the refusal of a driver who has left the server, which asks Discord and so is the check's alone | — |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`; `/team modify` on the Reserve team asks `core.team_reserve_role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_purge` | `/test-mode purge` | `close`, last: a save writing the line | before it: one `choose` for each channel previewed, then one `delete_message` for each message it chose |
@@ -1071,6 +1075,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| Only Discord's not-found says that a driver has left the server: any other failure to look them up answers that they have not, rather than tell a league that somebody has gone who may not have | `has_left_server`'s docstring | `test_only_a_member_discord_does_not_find_has_left_the_server`, `test_a_move_is_not_refused_where_discord_cannot_say_whether_the_driver_has_left` |
 | Teams are ordered in Python, never by SQL | `team_order_key`'s docstring | `test_a_division_s_teams_are_returned_by_full_name_ignoring_case` |
 | A later change of seat never alters a round's lineup | `record_round_lineup_on`'s docstring | `test_a_later_change_of_seat_leaves_the_round_s_lineup_as_it_was` |
 | A session entered keeps its drivers' places as judged, a new lineup taken since it was pasted or not | `restore_to_lineup_on`'s docstring | `test_a_session_saved_after_the_new_start_keeps_its_drivers_in_the_lineup` |
@@ -1091,7 +1096,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
 | The stores of league state in memory [ARC-MOD-030], and what clears each | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py`, for the stores its tests name |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
-| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the commands that name it are test-mode commands, each refused while test mode is off, and any driver autocomplete among them offering none | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`, `test_each_driver_field_offers_drivers_by_name` (the test-mode `/driver` and `/signup`), `test_the_user_field_offers_fake_drivers_by_name` (`/test-mode roster remove`) |
+| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the commands that name it are test-mode commands, each refused while test mode is off, and any driver autocomplete among them offering none; `account` on the member `/driver reject`, `unassign`, `release` and `sack` could name it by a typed mention, and refuses a fake driver by a check of its own | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`, `test_each_driver_field_offers_drivers_by_name` (the test-mode `/driver` and `/signup`), `test_the_user_field_offers_fake_drivers_by_name` (`/test-mode roster remove`), `test_a_command_that_settles_a_driver_refuses_what_names_none` (`account`) |
 | The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 | Staging waits for the job in hand a bounded time and never cuts it off: past the bound nothing is restored and the bot carries on | `restore_staging`'s docstring, `STANDSTILL_LIMIT_SECONDS` | `test_a_lapsed_wait_resumes_and_stages_nothing` |
@@ -1223,7 +1228,9 @@ former-driver flag (`test_a_merge_keeps_the_kept_driver_s_nationality_else_the_o
 
 `driver_nationality_change` judges its refusals in `_judge_on` at the ask, as the change starts and
 in the save, each on the connection it holds, in the order signup on, the nationality switch off, no
-profile: signup's switch through `ModuleService.is_enabled_on`, the nationality switch through
+profile; its check then asks, once that connection is closed, whether the driver has left the server
+(`left_refusal`), which the save cannot [ARC-DAT-006]. `_judge_on` reads signup's switch through
+`ModuleService.is_enabled_on`, the nationality switch through
 `ImageDrawing.nationality_accepted_on`, both handed in by the builder, and the profile by a read of
 its own. It never calls `profile_refusal`, which opens a connection of its own, and shares only its
 words (`NO_PROFILE_REFUSAL`). A value that the wizard would not read is refused at the command
@@ -1285,13 +1292,16 @@ and the templates are read far less. The test-mode guard (`guard_assign_paste_te
 before the seats are judged, so that a refused real driver takes no seat from the lines after it;
 the capacity guard runs after, on the lines judged sound. Neither can run in a save [ARC-DAT-006],
 so both run in the check alone: the capacity guard reads templates off the loop, and the test-mode
-guard opens a connection of its own. The save judges every line again on its own connection and then
-writes (`assign_on`, `profile_for_placement_on`), one `DRIVER_ASSIGN` audit entry per driver, as an
-audit entry carries one division. The confirmed lines' seats are handed to `seats_committed` once,
-after the last is written, and the entries the modules hand back follow the `DRIVER_ASSIGN` ones.
-*Rejected:* judging the list by writing it inside a SAVEPOINT and rolling back on a fault: a check
-is a read (`CheckContext`), and a save waits on nothing but its own connection [ARC-DAT-006], so a
-trial write inside the save could not ask the templates for the capacity refusals.
+guard opens a connection of its own. A line whose driver has left the server is judged in the check
+alone too, since it asks Discord, and before the seats, as a line refused for test mode is, so that
+it takes no seat from a later one; one who leaves after it is seated and named in the reply. The
+save judges every line again on its own connection and then writes (`assign_on`,
+`profile_for_placement_on`), one `DRIVER_ASSIGN` audit entry per driver, as an audit entry carries
+one division. The confirmed lines' seats are handed to `seats_committed` once, after the last is
+written, and the entries the modules hand back follow the `DRIVER_ASSIGN` ones. *Rejected:* judging
+the list by writing it inside a SAVEPOINT and rolling back on a fault: a check is a read
+(`CheckContext`), and a save waits on nothing but its own connection [ARC-DAT-006], so a trial write
+inside the save could not ask the templates for the capacity refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
 and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
@@ -1423,7 +1433,9 @@ driver is hidden from a real league by construction: the readers of a season and
 by, it holds no seat in the live season and sits at Not Signed Up; a reader keyed by a Discord
 account cannot reach it, no member holding its id; and the commands that name one are test-mode
 commands (the roster's, the test-mode `/signup` and `/driver`, and `/attendance test rsvp`), each
-refused while test mode is off, and any driver autocomplete among them offering none.
+refused while test mode is off, and any driver autocomplete among them offering none. The member
+`/driver reject`, `unassign`, `release` and `sack`, whose `account` takes a typed mention, refuse a
+fake driver by a check of their own (`real_driver_named`) [COR-TST-014].
 `switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's
 case included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a
 filter is a second place to forget, and a reader that lacked it would show a fake driver in a real
