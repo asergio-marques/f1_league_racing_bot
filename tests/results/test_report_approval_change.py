@@ -1653,10 +1653,13 @@ async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change
 
     assert await stopped_at(league) is None
     assert MARCO_PROFILE in league.attendance.applied
-    reply = updated_reply(interaction)
-    assert "lineup" in reply.lower()
-    assert "next change" in reply.lower()
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    told = (
+        "⚠️ The lineup of Pro was not posted. It is posted with the next change to that division's "
+        "drivers."
+    )
+    log = league.log()
+    assert told in updated_reply(interaction).splitlines()
+    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
 
 
 async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):

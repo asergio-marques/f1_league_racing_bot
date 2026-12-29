@@ -1267,14 +1267,21 @@ async def _verdict_discarded(league: ReviewLeague, approve: Any) -> Any:
 
 
 async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
+    """Nothing of the verdict reached the channel, so Alex's reply and the approval's `Incomplete`
+    line both say that it was not announced, and to post it."""
     league = await review_league(tmp_path)
 
     interaction = await _verdict_discarded(league, _approve_reports)
 
-    assert f"<@{LIAM}>" in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
-    said = updated_reply(interaction)
-    assert "⚠️" in said
-    assert "Liam" in said or f"<@{LIAM}>" in said
+    assert (
+        f"⚠️ The penalty verdict for <@{LIAM}> was not announced. Post it in the verdicts channel "
+        "yourself."
+    ) in updated_reply(interaction).splitlines()
+    # A log line wraps a mention in code, so that it notifies nobody.
+    assert (
+        f"⚠️ The penalty verdict for `<@{LIAM}>` was not announced. Post it in the verdicts channel "
+        "yourself."
+    ) in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
 
 
 async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
@@ -1303,11 +1310,19 @@ async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tm
 
 
 async def test_an_appeal_verdict_that_was_not_announced_is_reported(tmp_path):
+    """The same of an appeal's verdict, which the reply and the `Incomplete` line name as one."""
     league = await _appeals_league(tmp_path)
 
-    await _verdict_discarded(league, _approve_appeals)
+    interaction = await _verdict_discarded(league, _approve_appeals)
 
-    assert f"<@{LIAM}>" in _after(league.log(), "APPEALS_REVIEW_APPROVED | Incomplete")
+    assert (
+        f"⚠️ The appeal verdict for <@{LIAM}> was not announced. Post it in the verdicts channel "
+        "yourself."
+    ) in updated_reply(interaction).splitlines()
+    assert (
+        f"⚠️ The appeal verdict for `<@{LIAM}>` was not announced. Post it in the verdicts channel "
+        "yourself."
+    ) in _after(league.log(), "APPEALS_REVIEW_APPROVED | Incomplete")
 
 
 async def test_attendance_that_was_not_recorded_is_reported(tmp_path):
@@ -1361,16 +1376,24 @@ async def test_the_sanctions_are_not_run_on_a_record_known_to_be_wrong(tmp_path)
 
 async def test_the_sanctions_still_run_when_the_record_is_sound(tmp_path):
     """The counterpart: a sheet that could not be posted delays the sanctions behind it, never
-    skips them. Once a league admin discards the sheet, Marco's autoreserve is applied."""
+    skips them. Once a league admin discards the sheet, Marco's autoreserve is applied, and Alex's
+    reply and the approval's `Incomplete` line say that the sheet was not posted and name the
+    sync, for round 4, Pro's latest scored round."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     league.attendance.sheet_fails = [StepFailedOnDiscord("no attendance channel")]
 
-    await _approve_reports(league)
+    interaction = await _approve_reports(league)
     assert await stopped_at(league) == "attendance_sheet"
     await discard_job(league.bot)
 
     assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
+    told = (
+        "⚠️ The attendance sheet of Pro was not posted. Repair the cause, then run "
+        "`/attendance sync division:Pro round:4`."
+    )
+    assert told in updated_reply(interaction).splitlines()
+    assert told in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
 
 
 # ---------------------------------------------------------------------------
