@@ -155,8 +155,10 @@ def test_the_format_may_not_be_amended_once_phase_two_has_run():
 
 
 def test_the_format_may_still_be_amended_after_phase_one_alone():
-    """A round three days out, its Phase 1 alone drawn: its format change is refused nothing."""
+    """A round a day out, its Phase 1 alone drawn. Phase 2, due two days before it, counts as
+    having run but was never drawn, so no forecast rests on the format, and its change is refused
+    nothing."""
     part = _forecasts(
-        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=3), drawn={1: True},
+        {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=1), drawn={1: True},
     )
     assert not part.refusals
