@@ -147,7 +147,9 @@ async def _assign(cog, interaction, *, division: str = "Division 1", team: str =
 
 
 async def _unassign(cog, interaction, *, division: str = "Division 1"):
-    await undecorate(DriverCog.unassign)(cog, interaction, _member(1, "Driver"), division)
+    await undecorate(DriverCog.unassign)(
+        cog, interaction, user=_member(1, "Driver"), division=division
+    )
 
 
 async def _sack(cog, interaction):
@@ -384,3 +386,87 @@ async def test_a_sack_is_refused_outside_the_ongoing_stages(tmp_path, stage):
 
     assert "only while the season is ongoing" in _replied(interaction)
     assert cog.bot.change_queue.method_calls == []
+
+
+# ---------------------------------------------------------------------------
+# A driver who has left the server (#1110)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command, user_id, given, current, signed_up, on_the_server, named",
+    [
+        pytest.param(
+            "sack", 101, "typed", 101, True, False, "Liam", id="sack-the-account-typed",
+        ),
+        pytest.param(
+            "sack", 101, "typed", 9999, True, False, "Liam", id="sack-a-past-account-typed",
+        ),
+        pytest.param(
+            "sack", 101, "typed", 101, False, False, "101", id="sack-one-with-no-signup-typed",
+        ),
+        pytest.param(
+            "sack", 101, "typed", 101, True, True, "Server name",
+            id="sack-an-account-still-on-the-server-typed",
+        ),
+        pytest.param(
+            "sack", 101, "picked", 9999, True, False, "Liam", id="sack-a-past-account-picked",
+        ),
+        pytest.param(
+            "release", 101, "picked", 9999, True, False, "Liam", id="release-a-past-account-picked",
+        ),
+        pytest.param(
+            "unassign", 103, "picked", 9999, True, False, "Conor",
+            id="unassign-a-past-account-picked",
+        ),
+    ],
+)
+async def test_a_driver_who_has_left_the_server_is_settled_by_any_account(
+    tmp_path, monkeypatch, command, user_id, given, current, signed_up, on_the_server, named,
+):
+    """A manager can settle a driver who has left, by any account they have held [COR-ACC-003,
+    COR-ACC-005, COR-PLC-007]. On a real league, Liam (101) sits at Echo in Pro and at Golf in Am,
+    both confirmed, the season ongoing; or Conor (103) at Golf in Am, unconfirmed, in Placements.
+    The driver's current account is the one named, or 9999 with that one a past account of theirs,
+    and is not on the server; in one case it is. The account named goes by "Server name" on the
+    server, unlike the driver's signup; in one case the driver has no signup. The league admin runs
+    `/driver sack` typing the mention in `account`, or `/driver sack`, `release` or `unassign`, the
+    last two from Am, picking the past account in `user`. Nothing is refused: one change of the
+    command's kind is asked of the queue, for the driver's profile and current account, the driver
+    named as their signup names them, by their account ("101") where they have no signup, or as the
+    server does ("Server name") while they are on it. The same for `/driver reject`, and for
+    `release` and `unassign` by `account`, is pinned with the change's run in each command's own
+    file."""
+    import json
+
+    from tests.core.test_driver_release import _twice_seated
+    from tests.support.change_queue import change_rows
+    from tests.support.season_league import NAMES, _admin_interaction, profile_id, season_league
+    from tests.support.settings_league import log_lines
+
+    league = await (season_league if command == "unassign" else _twice_seated)(tmp_path)
+    await league.write(
+        "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?",
+        str(current), profile_id(user_id),
+    )
+    if not signed_up:
+        await league.write("DELETE FROM signup_records WHERE discord_user_id = ?", str(user_id))
+    if not on_the_server:
+        league.absent.add(current)
+    monkeypatch.setitem(NAMES, user_id, "Server name")
+    fields = (
+        {"account": f"<@{user_id}>"} if given == "typed" else {"user": league._member(user_id)}
+    )
+    if command != "sack":
+        fields["division"] = "Am"
+    asked = _admin_interaction(league, f"driver {command}")
+
+    await undecorate(getattr(DriverCog, command))(DriverCog(league.bot), asked, **fields)
+
+    assert await log_lines(league) == []
+    [change] = await change_rows(league.db_path)
+    assert change["kind"] == f"core.driver_{command}"
+    payload = json.loads(change["payload"])
+    assert payload["driver_profile_id"] == profile_id(user_id)
+    assert payload["discord_user_id"] == str(current)
+    assert payload["driver_name"] == named

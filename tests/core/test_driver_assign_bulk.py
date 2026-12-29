@@ -889,6 +889,110 @@ async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, refused
     assert await stopped_job(league.db_path) is None
 
 
+async def test_a_paste_with_drivers_who_left_before_it_runs_is_refused_naming_each(tmp_path):
+    """Nobody who has left the server is given a seat [COR-PLC-007], and one refused line refuses
+    the list, every refused line being named [COR-PLC-016, COR-PLC-019]. The season is in
+    Placements, the signup module off. The league admin pastes four lines: Marco into Golf in Am,
+    Victor and Olivier (a member holding no profile) into Kilo in Am's two free seats, and Conor
+    into Delta in Pro, and is acknowledged. Before the queue runs it, Victor and Conor leave the
+    server, and Liam takes one of Kilo's two seats. The paste is refused as it starts: the reply
+    names line 2, "**`Victor`** has left the server.", and line 4, the same of Conor, and neither
+    line 1 nor line 3, Victor's line taking no seat from Olivier's. The log channel's one line for
+    the paste names the same two. Nobody is placed, Olivier is given no profile, no audit entry is
+    written, and the queue is not stopped."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import CONOR, NEWCOMER
+    from tests.support.settings_league import last_said
+
+    league = await _placing_bulk(tmp_path)
+    asked = await _paste(
+        league, "<@102>, Am, Golf\n<@106>, Am, Kilo\n<@108>, Am, Kilo\n<@103>, Pro, Delta"
+    )
+    league.absent.update({106, CONOR})
+    await league.write(
+        "UPDATE team_seats SET driver_profile_id = 41 WHERE team_instance_id = 33 "
+        "AND seat_number = 1"
+    )
+    await league.write(
+        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+        "team_seat_id, committed) SELECT 41, 7, 22, id, 0 FROM team_seats "
+        "WHERE team_instance_id = 33 AND seat_number = 1"
+    )
+    placements = await _placements(league)
+    await run_queue(league.bot)
+
+    [line] = await _bulk_lines(league)
+    assert "refused" in line
+    for told in (last_said(asked), line):
+        assert _names_line(told, 2, "**`Victor`** has left the server.")
+        assert _names_line(told, 4, "**`Conor`** has left the server.")
+        assert "Line 1:" not in told and "Line 3:" not in told
+    assert await _placements(league) == placements
+    assert await league.rows(
+        "SELECT 1 FROM driver_profiles WHERE discord_user_id = ?", str(NEWCOMER)
+    ) == []
+    assert await _assign_entries(league) == []
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_driver_who_leaves_after_the_paste_is_judged_is_seated_and_named_as_having_left(
+    tmp_path,
+):
+    """A driver who leaves once the paste has been judged is seated all the same, and the reply
+    names them as having left [COR-PLC-038]. The season is ongoing: Liam confirmed at Echo in Pro,
+    Conor at Golf in Am. The league admin pastes Liam into Golf in Am and Conor into Delta in Pro.
+    The queue judges the paste while both are on the server, and its save fails on the database,
+    stopping the lane. Liam leaves the server, and a league manager presses Retry on the stopped
+    job. Both seats are given, confirmed; Conor is given Pro's role, Liam none and nothing is
+    reported of his; and the reply is the usual one, then "**`Liam`** has left the server." on a
+    line of its own, saying nothing of the kind of Conor. The lane is not stopped."""
+    from tests.support.change_queue import retry_job, run_queue, stopped_job
+    from tests.support.season_league import CONOR, LIAM, PRO_ROLE
+    from tests.support.settings_league import fault_in, last_said
+
+    league = await _ongoing_bulk(tmp_path)
+    before = await _placements(league)
+    asked = await _paste(league, "<@101>, Am, Golf\n<@103>, Pro, Delta")
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+    league.absent.add(LIAM)
+    await retry_job(league.bot)
+
+    assert await _placements(league) == before + [
+        ("101", "Am", "Golf", True), ("103", "Pro", "Delta", True),
+    ]
+    assert league.granted == {CONOR: [PRO_ROLE]}
+    assert await stopped_job(league.db_path) is None
+    assert last_said(asked).splitlines() == [
+        "✅ Assigned **2** driver(s), **2** confirmed at once.",
+        "**`Liam`** has left the server.",
+    ]
+
+
+async def test_a_line_whose_driver_discord_cannot_look_up_is_placed(tmp_path):
+    """Only Discord's answer that it knows no such member says that a driver has left. The season
+    is in Placements; Victor is approved and never placed, and Discord fails (a server error)
+    whenever it is asked for him. The league admin pastes Victor into Golf in Am, and the queue
+    runs it. The line is not refused as one of a driver off the server, when it is given or as it
+    runs: Victor sits at Golf in Am, named on the log channel's line as his signup names him, and
+    the reply says nothing of leaving."""
+    from tests.support.change_queue import http_error, run_queue
+    from tests.support.settings_league import last_said
+
+    league = await _placing_bulk(tmp_path)
+    league.fetch_fails[106] = http_error(status=500)
+
+    asked = await _paste(league, "<@106>, Am, Golf")
+    await run_queue(league.bot)
+
+    assert last_said(asked) == "✅ Assigned **1** driver(s)."
+    assert [p for p in await _placements(league) if p[0] == "106"] == [
+        ("106", "Am", "Golf", False)
+    ]
+    [line] = await _bulk_lines(league)
+    assert set(_placement_lines(line)) == {"`Victor`"}
+
+
 async def test_a_paste_is_judged_again_by_its_save(tmp_path, monkeypatch):
     """The season is in Placements. The league admin pastes Victor into Golf in Am and Olivier
     into Kilo in Am and is acknowledged. The queue runs it, and its check as it starts lets it

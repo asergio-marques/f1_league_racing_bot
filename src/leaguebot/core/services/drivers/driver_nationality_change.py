@@ -10,10 +10,12 @@ its own save).
 
 **The refusals are the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, in the order they come: the signup module on (the nationality is then the
-approved signup's), the image module's nationality switch off (naming it), and a driver with no
-profile (`NO_PROFILE_REFUSAL`). `_judge_on` reads all three on the connection it is handed, never
-opening a second one: the save judges on its own connection, so that a refusal that has come up
-since ends the change in the same words, changing nothing and not stopping the lane. It reads the
+approved signup's), the image module's nationality switch off (naming it), a driver with no
+profile (`NO_PROFILE_REFUSAL`), and a driver who has left the server (`left_refusal`). `_judge_on`
+reads the first three on the connection it is handed, never opening a second one: the save judges
+them on its own connection, so that a refusal that has come up since ends the change in the same
+words, changing nothing and not stopping the lane. The last asks Discord, so the check alone judges
+it, once that connection is closed, and the save never does. `_judge_on` reads the
 switch through `ImageDrawing.nationality_accepted_on` and signup's through
 `ModuleService.is_enabled_on`, which the builder hands in; the check never imports a module.
 
@@ -35,7 +37,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.core.services.drivers.driver_changes import NO_PROFILE_REFUSAL
+from leaguebot.core.services.drivers.driver_changes import NO_PROFILE_REFUSAL, left_refusal
 from leaguebot.core.services.drivers.driver_service import set_nationality_on
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.framework.services.switches.module_service import ModuleService
@@ -135,7 +137,9 @@ def driver_nationality_change(*, modules: ModuleService, drawing: ImageDrawing) 
         """The refusals, in the order they come, each read from the database."""
         async with get_connection(ctx.db_path) as db:
             found = await _judge_on(db, ctx.payload, modules, drawing)
-        return Verdict.refuse(found) if isinstance(found, str) else Verdict.go()
+        if isinstance(found, str):
+            return Verdict.refuse(found)
+        return await left_refusal(ctx) or Verdict.go()
 
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Set the nationality, and write the audit entry and the line."""

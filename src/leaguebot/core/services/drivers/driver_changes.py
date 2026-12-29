@@ -35,8 +35,8 @@ placed; with the signup module off it is for a driver holding only unconfirmed p
 each module signs up to (signup withdraws the approval of their signup), and writes the
 `DRIVER_REJECT` audit entry, shaped as a sack's and naming the driver in its values (the audit
 table has no subject column); the one job after it takes the driver role. It
-is judged again as it starts for the stage, a driver no longer Unassigned, and a driver whose
-current account is not the one asked for and has left the server.
+is judged again as it starts for the stage and a driver no longer Unassigned, never for having
+left the server, a rejection giving no seat.
 
 A reassignment makes another account the driver's current one, for a driver being placed, and is a
 change of its own shape (`driver_reassign_change`): the accounts are named at the ask, by id, and
@@ -67,15 +67,22 @@ kept. The roles and the lineups are planned by the save and so never follow a di
 change starts, in the league's log channel either time: the season no longer in the stage the
 command is made in, a division not in the season, the driver without a profile, and what the
 placement service refuses (`PlacementService.judge_move_on`, `guard_move`, `judge_sack_on`,
-`judge_release_on`, `guard_assign`, `judge_assign_on`, `judge_unassign_on`). The roles go to the
-account the save read from the driver's profile, so a driver given another account meanwhile is
-not left with the old one's.
+`judge_release_on`, `guard_assign`, `judge_assign_on`, `judge_unassign_on`). A move and an
+assignment give a seat, so both are refused, last, a driver whose current account has left the
+server (`left_refusal`): nobody who has left is given one. The roles go to the account the save
+read from the driver's profile, so a driver given another account meanwhile is not left with the
+old one's.
+
+**The reply says that a driver who has left the server has left it.** The save keeps the current
+account it reads from their profile, none for a fake driver, and the closing job asks Discord
+whether that account has left, its answer kept on the job for the reply to read. So a driver who
+leaves after the check is named too. The log line says nothing of it.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -106,8 +113,8 @@ from leaguebot.framework.services.queue.change_types import (
     StepView,
 )
 from leaguebot.core.services.drivers.driver_service import (
-    DriverService, existing_profile_for_placement_on, profile_for_placement_on,
-    write_transition,
+    DriverService, current_account_of, existing_profile_for_placement_on,
+    profile_for_placement_on, write_transition,
 )
 from leaguebot.core.services.drivers.lineup_posting import LineupPoster
 from leaguebot.core.services.drivers.placement_service import (
@@ -116,6 +123,7 @@ from leaguebot.core.services.drivers.placement_service import (
 )
 from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.services.drivers.seat_commits import seats_committed_on
+from leaguebot.core.services.drivers.server_membership import has_left_server
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON, role_move_step
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
 from leaguebot.core.services.seasons.season_lifecycle_service import (
@@ -196,11 +204,8 @@ NOT_UNASSIGNED_REFUSAL = (
     "signup still in review is rejected from its panel."
 )
 
-#: What a command answers for a past account of a driver whose current account has left the server.
-PAST_ACCOUNT_REFUSAL = (
-    "⛔ <@{account}> is a past account of a driver whose current account, <@{current}>, is not "
-    "in the server."
-)
+#: What is said of a driver whose current account has left the server.
+HAS_LEFT = "**{driver_name}** has left the server."
 
 #: `/driver assign` as the line names it.
 ASSIGN_COMMAND = "/driver assign"
@@ -241,7 +246,8 @@ class _Saved:
     """What a driver change's save wrote and what it leaves for the jobs after it.
 
     *result* is kept on the save's job for the reply and the line to read; *user_id* is the
-    driver's account as the save read it, *revoke* and *grant* the roles to take and give it
+    driver's account as the save read it, *profile_id* their profile, which an assignment may
+    itself have made, *revoke* and *grant* the roles to take and give it
     (none for a test driver) and *lineups* the divisions whose lineup is posted, in order.
     *more_audits* are the entries the modules' parts of the save wrote (`seats_committed`),
     written after *audit*, and *details* the lines they state, which the change's log line carries
@@ -251,6 +257,7 @@ class _Saved:
     result: dict[str, Any]
     audit: AuditRecord
     user_id: int
+    profile_id: int
     revoke: Sequence[int] = ()
     grant: Sequence[int] = ()
     lineups: Sequence[int] = ()
@@ -348,6 +355,57 @@ async def division_refusal(
     return None
 
 
+async def real_account_on(db: aiosqlite.Connection, profile_id: int) -> str | None:
+    """The current account of driver profile *profile_id*, as a change's save keeps it for the job
+    after to ask whether it has left: None for a fake driver, who has no account to leave with.
+    Read on *db*."""
+    cursor = await db.execute(
+        "SELECT discord_user_id, is_test_driver FROM driver_profiles WHERE id = ?", (profile_id,)
+    )
+    row = await cursor.fetchone()
+    if row is None or row["is_test_driver"]:
+        return None
+    return str(row["discord_user_id"])
+
+
+async def driver_has_left(
+    db_path: str, guild: discord.Guild | None, driver: Mapping[str, Any]
+) -> bool:
+    """Whether the real driver *driver* names (`driver_profile_id` and `discord_user_id`, as a
+    payload or a pasted line holds them) has a current account that has left *guild*. A fake
+    driver, who has no account to leave with, never has.
+
+    The account is the one the driver's profile holds now, never the one the change was asked for,
+    which they may have been moved off since; for a member holding no profile at the ask it is the
+    current account of the one named. The connection is closed before Discord is asked, so none is
+    to be open where this is awaited.
+    """
+    profile_id = driver["driver_profile_id"]
+    row = None
+    async with get_connection(db_path) as db:
+        if profile_id is not None:
+            cursor = await db.execute(
+                "SELECT discord_user_id, is_test_driver FROM driver_profiles WHERE id = ?",
+                (int(profile_id),),
+            )
+            row = await cursor.fetchone()
+        if row is None:
+            account = await current_account_of(db, driver["discord_user_id"])
+        elif row["is_test_driver"]:
+            return False
+        else:
+            account = str(row["discord_user_id"])
+    return await has_left_server(guild, int(account))
+
+
+async def left_refusal(ctx: CheckContext) -> Verdict | None:
+    """The refusal of a driver who has left the server (`driver_has_left`), else None."""
+    if not await driver_has_left(ctx.db_path, await league_guild(ctx.bot), ctx.payload):
+        return None
+    name = as_written(ctx.payload["driver_name"])
+    return Verdict.refuse(f"⛔ {HAS_LEFT.format(driver_name=name)}")
+
+
 def _view(ctx: OutcomeContext, name: str) -> StepView | None:
     """The last job named *name*."""
     return next((view for view in reversed(ctx.steps) if view.name == name), None)
@@ -419,6 +477,7 @@ def _change(
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """The one save; see the module."""
         saved = await kind.apply(db, ctx)
+        account = await real_account_on(db, saved.profile_id)
         names = await _division_names(db, saved.lineups)
         steps: list[PlannedStep] = []
         if saved.revoke or saved.grant:
@@ -440,6 +499,7 @@ def _change(
             result={
                 **saved.result,
                 "saved": True,
+                "account": account,
                 **({"details": list(saved.details)} if saved.details else {}),
             },
             audits=(saved.audit, *saved.more_audits),
@@ -447,10 +507,11 @@ def _change(
         )
 
     async def closing_line(ctx: StepContext) -> StepResult:
-        """Write the line that records the change, with what was not done.
+        """Write the line that records the change, with what was not done, and ask whether the
+        driver has left the server, for the reply.
 
         It is an ACT step, holding no connection, because it names the modules' lines as the log
-        channel names a member (`name_mentions`), which asks the guild."""
+        channel names a member (`name_mentions`) and asks after the driver, both of the guild."""
         result = _saved_result(ctx)
         if result is None:
             return StepResult(result={"closed": True})
@@ -462,7 +523,11 @@ def _change(
             )
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
-        return StepResult(result={"closed": True}, lines=(line,))
+        account = result.get("account")
+        left = account is not None and await has_left_server(
+            await league_guild(ctx.bot), int(account)
+        )
+        return StepResult(result={"closed": True, "left": left}, lines=(line,))
 
     async def describe_close(ctx: StepContext) -> str:
         return f"recording `{kind.command}` of **{as_written(ctx.payload['driver_name'])}**"
@@ -475,7 +540,11 @@ def _change(
                 return nothing_done(ctx.payload)
             return nothing_done.format(**_named_in_code(ctx.payload))
         problems = not_done(ctx)
-        reply = kind.done(ctx.payload, result, _roles_refused(ctx))
+        close = _view(ctx, CLOSE)
+        left = bool(close is not None and (close.result or {}).get("left"))
+        reply = kind.done(ctx.payload, {**result, "left": left}, _roles_refused(ctx))
+        if left:
+            reply += " They have left the server."
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
         return reply
@@ -551,7 +620,7 @@ def driver_move_change(
                 )
         except Refused as refusal:
             return Verdict.refuse(f"⛔ {refusal}")
-        return Verdict.go()
+        return await left_refusal(ctx) or Verdict.go()
 
     async def apply(db: aiosqlite.Connection, ctx: StepContext) -> _Saved:
         payload = ctx.payload
@@ -577,7 +646,8 @@ def driver_move_change(
             audit=AuditRecord(
                 "DRIVER_MOVE", audit["old_value"], audit["new_value"], audit["division_id"]
             ),
-            user_id=moved["user_id"], revoke=moved["revoke"], grant=moved["grant"],
+            user_id=moved["user_id"], profile_id=int(payload["driver_profile_id"]),
+            revoke=moved["revoke"], grant=moved["grant"],
             lineups=moved["lineups"], more_audits=more_audits, details=details,
         )
 
@@ -656,14 +726,17 @@ def driver_sack_change(
             audit=AuditRecord(
                 "DRIVER_SACK", sacked.audit["old_value"], sacked.audit["new_value"], None
             ),
-            user_id=sacked.user_id, revoke=sacked.revoke_role_ids, lineups=sacked.divisions,
+            user_id=sacked.user_id, profile_id=int(payload["driver_profile_id"]),
+            revoke=sacked.revoke_role_ids, lineups=sacked.divisions,
         )
 
     def doing(payload: dict[str, Any]) -> str:
         return f"Sacking **{as_written(payload['driver_name'])}**"
 
-    def done(payload: dict[str, Any], _saved: dict[str, Any], roles_refused: bool) -> str:
-        removed = "Season assignments" if roles_refused else "All roles and season assignments"
+    def done(payload: dict[str, Any], saved: dict[str, Any], roles_refused: bool) -> str:
+        # No role is taken from one who has left, so none is claimed removed.
+        kept = roles_refused or saved["left"]
+        removed = "Season assignments" if kept else "All roles and season assignments"
         return f"✅ **{as_written(payload['driver_name'])}** has been sacked. {removed} removed."
 
     def details(payload: dict[str, Any], _saved: dict[str, Any]) -> str:
@@ -731,7 +804,8 @@ def driver_release_change(
             audit=AuditRecord(
                 "DRIVER_UNASSIGN", audit["old_value"], audit["new_value"], audit["division_id"]
             ),
-            user_id=released["user_id"], revoke=released["revoke"], lineups=released["lineups"],
+            user_id=released["user_id"], profile_id=int(payload["driver_profile_id"]),
+            revoke=released["revoke"], lineups=released["lineups"],
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -835,7 +909,7 @@ def driver_assign_change(
                 )
         except Refused as refusal:
             return Verdict.refuse(f"⛔ {refusal}")
-        return Verdict.go()
+        return await left_refusal(ctx) or Verdict.go()
 
     async def apply(db: aiosqlite.Connection, ctx: StepContext) -> _Saved:
         payload = ctx.payload
@@ -869,13 +943,17 @@ def driver_assign_change(
         )
         result = {key: assigned[key] for key in ("team_name", "division_name")}
         if not seated:
-            return _Saved(result=result, audit=record, user_id=int(payload["discord_user_id"]))
+            return _Saved(
+                result=result, audit=record, user_id=int(payload["discord_user_id"]),
+                profile_id=driver_profile_id,
+            )
         more_audits, details = await seats_committed_on(
             seats_committed, db, season_id,
             [CommittedSeat(driver_profile_id, int(payload["division_id"]))], now=ctx.now,
         )
         return _Saved(
             result={**result, "confirmed": True}, audit=record, user_id=assigned["user_id"],
+            profile_id=driver_profile_id,
             grant=assigned["grant"], lineups=assigned["lineups"],
             more_audits=more_audits, details=details,
         )
@@ -965,7 +1043,7 @@ def driver_unassign_change(
             audit=AuditRecord(
                 "DRIVER_UNASSIGN", audit["old_value"], audit["new_value"], audit["division_id"]
             ),
-            user_id=removed["user_id"],
+            user_id=removed["user_id"], profile_id=int(payload["driver_profile_id"]),
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -996,32 +1074,6 @@ def driver_unassign_change(
 # ── /driver reject ────────────────────────────────────────────────────────────────────
 
 
-async def _account_gone_refusal(ctx: CheckContext) -> Verdict | None:
-    """The refusal of a driver whose current account is not the one the change was asked for and
-    is not in the server, else None: the driver role could not be taken from a member who is not
-    there, and the command names the account in use."""
-    payload = ctx.payload
-    async with get_connection(ctx.db_path) as db:
-        cursor = await db.execute(
-            "SELECT discord_user_id FROM driver_profiles WHERE id = ?",
-            (int(payload["driver_profile_id"]),),
-        )
-        row = await cursor.fetchone()
-    if row is None or str(row["discord_user_id"]) == str(payload["discord_user_id"]):
-        return None
-    current = int(row["discord_user_id"])
-    guild = await league_guild(ctx.bot)
-    if guild is None or guild.get_member(current) is not None:
-        return None
-    try:
-        await guild.fetch_member(current)
-    except discord.HTTPException:
-        return Verdict.refuse(
-            PAST_ACCOUNT_REFUSAL.format(account=payload["discord_user_id"], current=current)
-        )
-    return None
-
-
 def driver_reject_change(
     *, roles: TeamRoleService, lineups: LineupPoster, placement: PlacementService,
     modules: ModuleService, driver_turned_down: AwaitedHook, now: Callable[[], datetime],
@@ -1044,7 +1096,7 @@ def driver_reject_change(
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database."""
         payload = ctx.payload
-        refused = await profile_refusal(ctx.db_path, payload) or await _account_gone_refusal(ctx)
+        refused = await profile_refusal(ctx.db_path, payload)
         if refused is None:
             refused = await placing_refusal(
                 ctx.db_path, int(payload["season_id"]), REJECT_COMMAND
@@ -1103,7 +1155,7 @@ def driver_reject_change(
                 {"new_state": DriverState.NOT_SIGNED_UP.value},
                 None,
             ),
-            user_id=int(row["discord_user_id"]),
+            user_id=int(row["discord_user_id"]), profile_id=profile_id,
             revoke=[int(role_id)] if role_id and not row["is_test_driver"] else (),
         )
 
@@ -1331,9 +1383,10 @@ def _problems(ctx: OutcomeContext) -> list[str]:
 
 __all__ = [
     "DRIVER_ASSIGN", "DRIVER_MOVE", "DRIVER_REASSIGN", "DRIVER_REJECT", "DRIVER_RELEASE",
-    "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
+    "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "HAS_LEFT", "driver_has_left",
+    "left_refusal", "real_account_on", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
     "NOBODY_TURNED_DOWN_SIGNUP_OFF", "NO_UNCONFIRMED_REFUSAL", "NOT_PLACING_REFUSAL",
-    "NOT_UNASSIGNED_REFUSAL", "PAST_ACCOUNT_REFUSAL", "NOTHING_ASSIGNED",
+    "NOT_UNASSIGNED_REFUSAL", "NOTHING_ASSIGNED",
     "NOTHING_MOVED", "NOTHING_RELEASED", "NOTHING_UNASSIGNED", "driver_assign_change",
     "driver_move_change", "driver_reassign_change", "driver_reject_change", "not_done",
     "steps_after_save",

@@ -689,6 +689,7 @@
   - [COR-REV-017] the signup, attendance, points and weather configurations and the image outputs, in the same words as the configuration review;
   - [COR-REV-018] each division, highest tier first;
   - [COR-REV-019] every signup still unsettled, each named with where it stands; and
+    - [COR-REV-073] One who has left the server shall be said to have left it.
   - [COR-REV-020] the question.
 - [COR-REV-021] A division's block shall state its role, its lineup and calendar channels, and the channels of each module that is on, and show its calendar and its lineup as the league will receive them.
   - [COR-REV-022] A module that is off shall show no channel.
@@ -702,7 +703,7 @@
   - [COR-REV-030] A picture that would not draw is shown as text, the review going on, and is told with what puts it right [IMG-PST-014], and that the review is then to be run again.
 
 ### The placements review, mid-season
-- [COR-REV-031] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled, and the question.
+- [COR-REV-031] Run in Ongoing, placements, it shall begin with its title alone and show, in this order: every division's lineup as it will stand once placements are confirmed, the drivers whose placement confirming will commit, every signup still unsettled [COR-REV-073], and the question.
   - [COR-REV-032] Every division's lineup shall be shown the same way: all drawn, where lineups are posted as pictures, each under a heading naming its division, and all as text where they are not.
   - [COR-REV-033] One that will not draw shall be shown as text and its fault named, and the question asked all the same [COR-CNF-027].
   - [COR-REV-034] A cancelled division shall not be shown.

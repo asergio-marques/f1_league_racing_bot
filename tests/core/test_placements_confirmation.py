@@ -22,7 +22,7 @@ from tests.support.review_workflows import (
     sign_up_division_channel_faults_read,
     sign_up_driver_names_read,
 )
-from tests.support.channel_faults import answer_attachments, server_holding
+from tests.support.channel_faults import answer_attachments, server_holding, server_without
 from tests.support.setup_reads import hold_setup
 
 from tests.support.undecorate import undecorate
@@ -318,10 +318,20 @@ async def test_the_review_is_refused_outside_placements(db_path, stage):
     interaction.response.defer.assert_not_awaited()
 
 
-async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(db_path):
-    """Alice is approved and not yet placed. A manager presses ✅ Approve on the placements
-    review: the season is not started, and the refusal, seen by the manager alone, and its line in
-    the log channel name Alice in code."""
+@pytest.mark.parametrize("gone, said", [
+    pytest.param((), "**`Alice`** — not yet placed", id="on-the-server"),
+    pytest.param(
+        (1,), "**`Alice`** — not yet placed, and has left the server",
+        id="having-left",
+    ),
+])
+async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(
+    db_path, gone, said,
+):
+    """Alice is approved and not yet placed, and is on the server, or has left it. A manager presses
+    ✅ Approve on the placements review: the season is not started, and the refusal, seen by the
+    manager alone, and its line in the log channel name Alice in code, not yet placed, and say that
+    she has left the server where she has [COR-REV-073]."""
     await _driver(db_path, "1", "UNASSIGNED", "Alice")
     cog = _cog(db_path)
     pending = SimpleNamespace(season_id=SEASON_ID, season_number=1)
@@ -332,6 +342,7 @@ async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(
     )
     cog.bot.season_service.transition_to_active = AsyncMock()
     interaction = MagicMock()
+    interaction.guild = server_without(gone)
     interaction.guild_id = SERVER_ID
     interaction.user.id = USER_ID
     interaction.response.defer = AsyncMock()
@@ -341,9 +352,9 @@ async def test_the_confirmation_refuses_an_unsettled_signup_and_commits_nothing(
 
     await _approve(cog, interaction)
 
-    assert "**`Alice`** — not yet placed" in interaction.followup.send.await_args.args[0]
+    assert f"- {said}" in interaction.followup.send.await_args.args[0].splitlines()
     [line] = [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
-    assert "**`Alice`** — not yet placed" in line
+    assert said in line.splitlines()
     cog.bot.season_service.transition_to_active.assert_not_awaited()
 
 

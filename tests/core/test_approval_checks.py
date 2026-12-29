@@ -15,7 +15,7 @@ import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from tests.support.channel_faults import answer_attachments, server_holding
+from tests.support.channel_faults import answer_attachments, server_holding, server_without
 from tests.support.switches import answer_switch
 
 SERVER_ID = 22071
@@ -238,30 +238,50 @@ async def test_channel_presence_answers_only_what_discord_proves(found, denied, 
     assert (presence.state.name, tuple(presence.missing)) == answer
 
 
+#: A fake driver's account: an ID no Discord account holds.
+_GHOST = 9000000000000000001
+
 @pytest.mark.parametrize(
-    "asked, listed",
+    "asked, gone, listed",
     [
         pytest.param(
-            {},
+            {}, None,
             ["**Alice** — not yet placed", "**Bob** — awaiting approval",
-             "**3** — correcting their signup"],
+             "**3** — correcting their signup", "**Ghost** — not yet placed"],
             id="for the review",
         ),
         pytest.param(
-            {"in_code": True},
+            {"in_code": True}, None,
             ["**`Alice`** — not yet placed", "**`Bob`** — awaiting approval",
-             "**`3`** — correcting their signup"],
+             "**`3`** — correcting their signup", "**`Ghost`** — not yet placed"],
             id="for a refusal",
+        ),
+        pytest.param(
+            {}, {1, 2},
+            ["**Alice** — not yet placed, and has left the server",
+             "**Bob** — awaiting approval, and has left the server",
+             "**3** — correcting their signup", "**Ghost** — not yet placed"],
+            id="for the review, two having left",
+        ),
+        pytest.param(
+            {"in_code": True}, {1, 2},
+            ["**`Alice`** — not yet placed, and has left the server",
+             "**`Bob`** — awaiting approval, and has left the server",
+             "**`3`** — correcting their signup", "**`Ghost`** — not yet placed"],
+            id="for a refusal, two having left",
         ),
     ],
 )
-async def test_the_unsettled_signups_are_read_by_the_service(db_path, asked, listed):
+async def test_the_unsettled_signups_are_read_by_the_service(db_path, asked, gone, listed):
     """Alice is not yet placed, Bob awaits approval, driver 3 is correcting their signup, and
-    two others are placed or signed out. The service names the three unsettled, each by the name
-    signup holds for them, asked through the hook a driver's name is read by as the builder makes
-    it and signup's wiring signs signup up to it; driver 3, with no signup, by their user id. Each
-    is named plain for the placements review, which the league's members read, and in code where
-    the caller asks for it (`in_code`), as a private refusal to confirm does."""
+    two others are placed or signed out; Ghost, a fake driver, is not yet placed. The service names
+    the four unsettled, each by the name signup holds for them, asked through the hook a driver's
+    name is read by as the builder makes it and signup's wiring signs signup up to it; driver 3,
+    with no signup, by their user id; Ghost by its test name. Each is named plain for the
+    placements review, which the league's members read, and in code where the caller asks for it
+    (`in_code`), as a private refusal to confirm does. Handed no server, it marks nobody. Handed
+    the league's, which Alice and Bob have left, it says of each beside where they stand that they
+    have left it [COR-REV-073], and never of Ghost, whom Discord does not know either."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.seasons.approval_checks import unsettled_signups
@@ -287,8 +307,15 @@ async def test_the_unsettled_signups_are_read_by_the_service(db_path, asked, lis
                     "server_display_name) VALUES ('2026-01-01T00:00:00+00:00', ?, ?, ?)",
                     (SEASON_ID, user_id, name),
                 )
+        await db.execute(
+            "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+            "test_display_name) VALUES (?, 'UNASSIGNED', 1, 'Ghost')",
+            (str(_GHOST),),
+        )
         await db.commit()
 
+    if gone is not None:
+        asked = {**asked, "guild": server_without({*gone, _GHOST})}
     bot = SimpleNamespace(db_path=db_path, signup_module_service=SignupModuleService(db_path),
                           driver_names_read=AwaitedHook())
     sign_up_to_driver_names_read(bot)

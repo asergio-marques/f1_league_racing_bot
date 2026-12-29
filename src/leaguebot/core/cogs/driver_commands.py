@@ -2,11 +2,13 @@
 
 The commands are said twice: by the member group, whose driver field Discord fills with a member,
 and by the test-mode group, whose driver field takes text so that a fake driver, which has no
-account to pick, can be named. What the two share is here, each command's body as a function of the
-bot, the interaction and a `ResolvedDriver`, so that a command acts the same on whichever driver
-reaches it. Each cog resolves its own field to a driver and calls the body, which refuses, logs and
-asks the queue as the command always has. There is no base class: a Discord command group is one
-cog's, and the cogs differ in their fields, not in what they do.
+account to pick, can be named. The member group's `reject`, `unassign`, `release` and `sack` also
+take `account`, a typed mention, for a driver no longer on the server. What the two share is here,
+each command's body as a function of the bot, the interaction and a `ResolvedDriver`, so that a
+command acts the same on whichever driver reaches it. Each cog resolves its own field to a driver
+and calls the body, which refuses, logs and asks the queue as the command always has. There is no
+base class: a Discord command group is one cog's, and the cogs differ in their fields, not in what
+they do.
 
 Every body is called with the interaction deferred, but `reassign`'s, which answers a refusal of the
 stage before it has read its parameters.
@@ -25,7 +27,8 @@ the seats, the drivers' states, test mode and the templates allow, by the change
 nationality (`parse_nationality`), naming the text, and for a driver with no profile; it asks
 `core.driver_nationality` with the canonical adjective, or None where the value is left out. The
 signup module being on and the nationality switch being off are the change's to refuse
-(`driver_nationality_change`), on one connection, at the ask and as it starts.
+(`driver_nationality_change`), on one connection, at the ask and as it starts, as is a driver who
+has left the server, once that connection is closed.
 """
 from __future__ import annotations
 

@@ -17,6 +17,14 @@ into the templates' capacity. A real driver in test mode is refused first
 lines after it. The whole paste is refused once, not line by line, where the season is in no stage
 a driver is placed in (`PLACEMENT_STAGES` and `ONGOING_STAGES`) or a division has left it.
 
+**A driver who has left the server is given no seat.** The check refuses their line, naming every
+such line, in the same pass as the seats and the states, and drops it before those are judged, as
+it drops one refused for test mode, so that it takes no seat from a later line. Discord is asked
+this in the check alone, never in `_judged`, which the save shares: no connection is to be open
+while it is asked. A driver who leaves after that check is seated all the same, and the reply names
+them: the save keeps each driver's current account, none for a fake driver, and the closing job asks
+Discord which have left.
+
 **Seated or not, line by line.** A driver holding no confirmed seat is placed unconfirmed while
 drivers are being placed (`PLACEMENT_STAGES`); a line for one in any other ongoing stage is refused
 by its number (`_judged`, the third pass), as it is placed in none. A driver holding a confirmed
@@ -56,9 +64,12 @@ from leaguebot.core.models.placement import CommittedSeat
 from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.drivers.driver_changes import (
     ASSIGN_STAGE_REFUSAL,
+    HAS_LEFT,
     division_refusal,
+    driver_has_left,
     not_done,
     placing_refusal,
+    real_account_on,
     steps_after_save,
 )
 from leaguebot.core.services.drivers.driver_service import (
@@ -72,6 +83,7 @@ from leaguebot.core.services.drivers.placement_service import (
 )
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON
 from leaguebot.core.services.drivers.seat_commits import seats_committed_on
+from leaguebot.core.services.drivers.server_membership import has_left_server
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.utils.placement_paste import format_placement_errors
@@ -95,6 +107,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
+from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import name_mentions, refusal_line, reply_reason
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.utils.messages import as_written
@@ -216,11 +229,24 @@ def driver_assign_bulk_change(
         # takes no seat from the lines after.
         in_test_mode = await placement.guard_assign_paste_test_mode(payload["lines"])
         barred = {_line_number(fault) for fault in in_test_mode}
+        # A driver who has left the server next, for the same reason. Discord is asked here, with
+        # no connection open, and never by the save.
+        guild = await league_guild(ctx.bot)
+        departed: list[str] = []
+        for line in payload["lines"]:
+            if line["line"] in barred or not await driver_has_left(ctx.db_path, guild, line):
+                continue
+            name = as_written(line["driver_name"])
+            departed.append(f"Line {line['line']}: {HAS_LEFT.format(driver_name=name)}")
+        barred |= {_line_number(fault) for fault in departed}
         asked = {**payload, "lines": [each for each in payload["lines"] if each["line"] not in barred]}
         async with get_connection(ctx.db_path) as db:
             sound, faults, _signup_off = await _judged(db, placement, modules, asked)
         faults = sorted(
-            [*in_test_mode, *faults, *await placement.guard_assign_paste(season_id, sound)],
+            [
+                *in_test_mode, *departed, *faults,
+                *await placement.guard_assign_paste(season_id, sound),
+            ],
             key=_line_number,
         )
         if faults:
@@ -273,6 +299,7 @@ def driver_assign_bulk_change(
                 {
                     "line": line["line"], "driver_name": line["driver_name"],
                     "discord_user_id": line["discord_user_id"],
+                    "account": await real_account_on(db, int(profile_id)),
                     "team_full_name": line["team_full_name"],
                     "division_name": assigned["division_name"], "confirmed": confirmed,
                 }
@@ -295,10 +322,11 @@ def driver_assign_bulk_change(
         )
 
     async def close(ctx: StepContext) -> StepResult:
-        """Write the line that records the change: the count, and each placement in list order.
+        """Write the line that records the change: the count, and each placement in list order;
+        and ask which of the drivers placed have left the server, for the reply.
 
         An ACT step, holding no connection, because it names the modules' lines as the log channel
-        names a member (`name_mentions`), which asks the guild."""
+        names a member (`name_mentions`) and asks after the drivers, both of the guild."""
         saved = _saved(ctx)
         if saved is None:
             return StepResult(result={"closed": True})
@@ -316,7 +344,14 @@ def driver_assign_bulk_change(
             )
             + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
-        return StepResult(result={"closed": True}, lines=(line,))
+        guild = await league_guild(ctx.bot)
+        # By account, so that a driver on two lines is asked after and named once.
+        drivers = {each["account"]: each["driver_name"] for each in placed if each["account"]}
+        left = [
+            name for account, name in drivers.items()
+            if await has_left_server(guild, int(account))
+        ]
+        return StepResult(result={"closed": True, "left": left}, lines=(line,))
 
     async def describe_close(ctx: StepContext) -> str:
         return f"recording `{ASSIGN_BULK_COMMAND}` of {len(ctx.payload['lines'])} driver(s)"
@@ -337,6 +372,9 @@ def driver_assign_bulk_change(
         reply = f"✅ Assigned **{len(placed)}** driver(s)."
         if at_once:
             reply = f"✅ Assigned **{len(placed)}** driver(s), **{at_once}** confirmed at once."
+        close = next((view for view in ctx.steps if view.name == CLOSE), None)
+        left = (close.result or {}).get("left", ()) if close is not None else ()
+        reply += "".join(f"\n{HAS_LEFT.format(driver_name=as_written(name))}" for name in left)
         problems = not_done(ctx)
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)

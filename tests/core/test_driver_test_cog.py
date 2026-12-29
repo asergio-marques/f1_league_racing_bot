@@ -109,7 +109,7 @@ async def test_a_fake_driver_named_by_mention_is_asked_for_as_a_real_driver_is(
 
     await undecorate(getattr(DriverCog, name))(
         DriverCog(league.bot), _asked_by_admin(league, f"driver {name}"),
-        league._member(real), **params,
+        user=league._member(real), **params,
     )
     await _run_variant(league, name, user=f"<@{fake}>", **params)
 
@@ -124,6 +124,83 @@ async def test_a_fake_driver_named_by_mention_is_asked_for_as_a_real_driver_is(
         "discord_user_id": str(fake),
         "driver_name": test_name,
     }
+
+
+@pytest.mark.parametrize("name", [_case(name) for name in sorted(_COMMANDS)])
+async def test_a_fake_driver_is_acted_on_and_never_said_to_have_left(tmp_path, name):
+    """A fake driver's account is no member Discord knows, which is not their having left the
+    server [COR-TST-047]. Test mode is on. Admin runs one command of the test-mode group: Ghost,
+    not on the server as Discord has it, is assigned to Golf in Am, turned down, or made British;
+    or Tester, the same, is unassigned, moved to Kilo in Am, released from Am, or sacked. The queue
+    runs it: the change is done, the reply is its success, and neither the reply nor the log
+    channel says that anybody has left the server."""
+    from tests.support.change_queue import change_rows, run_queue
+    from tests.support.season_league import AM, ECHO, GOLF, PRO
+    from tests.support.settings_league import last_said, log_lines, said
+
+    ongoing, _real, fake, params = _COMMANDS[name]
+    league = await _league(tmp_path, ongoing=ongoing)
+    league.absent.update({GHOST, TESTER})
+    if name == "assign":
+        await league.write(
+            "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", GOLF
+        )
+    elif name == "reject":
+        await league.switch("signup", True)
+    elif name == "move":
+        await league.write(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (33, ?, 'Kilo', 'Kilo Racing', 1, 0)", AM,
+        )
+        await league.write("INSERT INTO team_seats (team_instance_id, seat_number) VALUES (33, 1)")
+        params = {**params, "team": "Kilo"}
+    elif name == "release":
+        # A driver is released from one division only while they keep a seat in another.
+        await league.write(
+            "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+            "VALUES (?, 3, ?)", ECHO, TESTER - 60,
+        )
+        await league.write(
+            "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+            "team_seat_id, committed) SELECT ?, 7, ?, id, 1 FROM team_seats "
+            "WHERE team_instance_id = ? AND seat_number = 3", TESTER - 60, PRO, ECHO,
+        )
+
+    asked = await _run_variant(league, name, user=f"<@{fake}>", **params)
+    await run_queue(league.bot)
+
+    [change] = [
+        row for row in await change_rows(league.db_path) if row["kind"].startswith("core.driver_")
+    ]
+    assert change["state"] == "DONE"
+    assert last_said(asked).startswith("✅")
+    assert not any("left the server" in each for each in [*said(asked), *await log_lines(league)])
+
+
+async def test_a_real_driver_who_has_left_is_refused_a_nationality(tmp_path):
+    """With test mode on a driver is typed, so one off the server can be named, and is refused all
+    the same [COR-PLC-007, COR-TST-018]. Victor, a real driver, has left the server. Admin runs the
+    test-mode `/driver nationality` of him by mention to British. The reply is "⛔ **`Victor`** has
+    left the server.", the log channel takes the refusal as its one line, Victor holds no
+    nationality still, and nothing is asked of the queue."""
+    from tests.core.test_driver_assign import _ADMIN
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _league(tmp_path)
+    league.absent.add(106)
+
+    asked = await _run_variant(league, "nationality", user="<@106>", nationality="British")
+
+    assert last_said(asked) == "⛔ **`Victor`** has left the server."
+    assert await log_lines(league) == [
+        f"⛔ `/driver nationality` refused for {_ADMIN} — **`Victor`** has left the server."
+    ]
+    [victor] = await league.rows(
+        "SELECT nationality FROM driver_profiles WHERE discord_user_id = '106'"
+    )
+    assert victor["nationality"] is None
+    assert await change_rows(league.db_path) == []
 
 
 async def test_a_seated_fake_driver_is_given_a_seat_in_a_second_division(tmp_path):
@@ -329,12 +406,14 @@ async def test_fake_drivers_pasted_by_mention_are_placed(tmp_path):
     naming a fake driver by mention: Ghost (Unassigned) into Golf in Am, and Tester (seated at
     Golf in Am) into Echo in Pro. One change of kind `core.driver_assign_bulk` is asked, and
     the queue runs it: Ghost sits at Golf in Am and Tester at Echo in Pro as well, neither
-    confirmed; no role is given; and the reply reads "✅ Assigned **2** driver(s).\""""
+    confirmed; no role is given; and the reply reads "✅ Assigned **2** driver(s)." Discord knows
+    neither account, and neither driver is said to have left the server [COR-TST-047]."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.season_league import ECHO, GOLF
     from tests.support.settings_league import last_said
 
     league = await _league(tmp_path)
+    league.absent.update({GHOST, TESTER})
     for team in (GOLF, ECHO):
         await league.write(
             "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", team

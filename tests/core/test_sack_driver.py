@@ -835,8 +835,10 @@ async def test_a_driver_who_left_the_server_before_the_sack_runs_is_still_sacked
     ongoing; Liam sits at Echo in Pro, holding Pro's role, Echo's and the driver role. The
     league admin runs `/driver sack` of Liam, and Liam leaves the server before the queue runs
     it. The sack is saved: Liam holds no seat and is at Not Signed Up, and the log channel holds
-    today's success line alone. No role is asked of Discord for him, and his reply is today's, word
-    for word. Pro's lineup is posted once, and the lane is not stopped."""
+    today's success line alone. No role is asked of Discord for him, so the reply claims none was
+    removed, and it says that he has left: "✅ **`Liam`** has been sacked. Season assignments
+    removed. They have left the server." Pro's lineup is posted once, and the lane is not
+    stopped."""
     from tests.core.test_driver_move import _seated
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.season_league import DIVISIONS, LIAM, PRO
@@ -851,6 +853,8 @@ async def test_a_driver_who_left_the_server_before_the_sack_runs_is_still_sacked
     assert await _state(league, LIAM) == DriverState.NOT_SIGNED_UP.value
     assert _sack_lines(await log_lines(league)) == [_sack_line("Liam", LIAM)]
     assert LIAM not in league.revoked
-    assert last_said(asked) == _sacked("Liam")
+    assert last_said(asked) == (
+        "✅ **`Liam`** has been sacked. Season assignments removed. They have left the server."
+    )
     assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
     assert await stopped_job(league.db_path) is None

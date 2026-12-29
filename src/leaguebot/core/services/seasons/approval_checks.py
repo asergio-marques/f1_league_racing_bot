@@ -37,6 +37,7 @@ from leaguebot.core.models.division import Division
 from leaguebot.core.models.round import Round, RoundLead, RoundStatus
 from leaguebot.core.services.seasons.approval_window_service import calendar_faults
 from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, read_refusals
+from leaguebot.core.services.drivers.server_membership import has_left_server
 from leaguebot.core.services.modules.image_drawing import DivisionTeams, ImageDrawing, TeamSeats
 from leaguebot.framework.services.switches.module_service import ModuleService, SwitchNotSignedUp
 from leaguebot.core.services.seasons.season_service import SeasonService, round_holding
@@ -365,7 +366,11 @@ def _named(row: Any, signup_names: Mapping[int, str]) -> str:
 
 
 async def unsettled_signups(
-    db_path: str, driver_names_read: AwaitedHook, *, in_code: bool = False
+    db_path: str,
+    driver_names_read: AwaitedHook,
+    *,
+    in_code: bool = False,
+    guild: discord.Guild | None = None,
 ) -> list[str]:
     """The signups not yet settled, named: what the review and the confirmation both list.
 
@@ -375,6 +380,10 @@ async def unsettled_signups(
 
     The name is plain, for the placements review, which the league's members read. *in_code* gives
     it in code, as written, for a private refusal to confirm.
+
+    A real driver who has left *guild* is said to have left it, whatever their state
+    [COR-REV-073], as `has_left_server` judges it; a fake driver never is, and with no *guild*
+    nobody is. Discord is asked with no connection open [ARC-DAT-006].
     """
     from leaguebot.core.services.seasons.season_lifecycle_service import UNSETTLED_STATES
 
@@ -402,11 +411,16 @@ async def unsettled_signups(
         "PENDING_DRIVER_CORRECTION": "correcting their signup",
     }
     shown = as_written if in_code else str
-    return [
-        f"**{shown(_named(row, names))}** — "
-        f"{state_labels.get(row['current_state'], row['current_state'])}"
-        for row in unsettled_rows
-    ]
+    lines: list[str] = []
+    for row in unsettled_rows:
+        line = (
+            f"**{shown(_named(row, names))}** — "
+            f"{state_labels.get(row['current_state'], row['current_state'])}"
+        )
+        if not row["is_test_driver"] and await has_left_server(guild, int(row["discord_user_id"])):
+            line += ", and has left the server"
+        lines.append(line)
+    return lines
 
 
 def divisions_without_rounds(
@@ -686,9 +700,9 @@ async def placement_confirmation_faults(
     withholds its button on either, and the confirmation refuses on either, from this one
     reading — mid-season as at the first confirmation. The unsettled are named through
     *driver_names_read*, and each module names its own channels through
-    *division_channel_faults_read*. *in_code* is `unsettled_signups`'.
+    *division_channel_faults_read*. *in_code* and *guild* are `unsettled_signups`'.
     """
-    unsettled = await unsettled_signups(db_path, driver_names_read, in_code=in_code)
+    unsettled = await unsettled_signups(db_path, driver_names_read, in_code=in_code, guild=guild)
     return unsettled, await division_channel_faults(
         db_path, season_id, guild, division_channel_faults_read=division_channel_faults_read
     )

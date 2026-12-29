@@ -39,9 +39,10 @@ async def _twice_seated(tmp_path):
     return league
 
 
-async def _ask_release(league, user_id, division="Am"):
+async def _ask_release(league, user_id, division="Am", *, by_account=False):
     """`/driver release` of the driver *user_id* from *division*, as the league admin Admin (77)
-    runs it: the interaction. The queue is not run."""
+    runs it, the driver picked in `user`, or, *by_account*, typed as `<@id>` in `account`: the
+    interaction. The queue is not run."""
     from leaguebot.core.cogs.driver_cog import DriverCog
     from tests.support.change_queue import tier_member
     from tests.support.season_league import ADMIN_ID
@@ -54,7 +55,8 @@ async def _ask_release(league, user_id, division="Am"):
     )
     asked.guild = league.guild
     await undecorate(DriverCog.release)(
-        DriverCog(league.bot), asked, league._member(user_id), division
+        DriverCog(league.bot), asked, division=division,
+        **({"account": f"<@{user_id}>"} if by_account else {"user": league._member(user_id)}),
     )
     return asked
 
@@ -322,6 +324,34 @@ async def test_a_driver_release_asked_again_while_it_waits_is_refused_as_a_repea
     ]
 
 
+async def test_a_driver_who_has_left_the_server_is_released(tmp_path):
+    """A manager can free one seat of a driver who has left [COR-ACC-005, COR-PLC-007]. The season
+    is ongoing; Liam sits at Echo in Pro and at Golf in Am, both confirmed, and has left the
+    server. The league admin runs `/driver release` typing `<@101>` in `account`, from Am, and the
+    queue runs it. Liam sits at Echo in Pro alone; one `DRIVER_UNASSIGN` audit entry is written; no
+    role is taken and nothing is reported of his roles; Am's lineup is posted once; the log channel
+    holds the usual success line, naming him as his signup does; the lane is not stopped; and the
+    reply is the usual one, then "They have left the server."."""
+    from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import AM, DIVISIONS, LIAM
+    from tests.support.settings_league import audit_rows, last_said, log_lines
+
+    league = await _twice_seated(tmp_path)
+    league.absent.add(LIAM)
+    asked = await _ask_release(league, LIAM, by_account=True)
+    await run_queue(league.bot)
+
+    assert await _liam_seats(league) == [("Pro", "Echo", True)]
+    assert [row["change_type"] for row in await audit_rows(league.db_path)].count(
+        "DRIVER_UNASSIGN"
+    ) == 1
+    assert league.revoked == {} and league.granted == {}
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    assert _release_lines(await log_lines(league)) == [_release_line("Liam", LIAM)]
+    assert await stopped_job(league.db_path) is None
+    assert last_said(asked) == "✅ Released **`Liam`** from **Am**. They have left the server."
+
+
 @pytest.mark.parametrize("stage_name", ["PLACEMENTS", "PENDING_COMPLETION"])
 async def test_the_command_is_refused_outside_the_ongoing_stages(stage_name):
     from leaguebot.core.cogs.driver_cog import DriverCog
@@ -339,7 +369,7 @@ async def test_the_command_is_refused_outside_the_ongoing_stages(stage_name):
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
 
-    await undecorate(DriverCog.release)(cog, interaction, MagicMock(), "Pro")
+    await undecorate(DriverCog.release)(cog, interaction, user=MagicMock(), division="Pro")
 
     assert "only while the season is ongoing" in interaction.followup.send.await_args.args[0]
     assert cog.bot.change_queue.method_calls == []
