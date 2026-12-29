@@ -93,7 +93,7 @@ def test_a_long_delay_puts_every_phase_back_in_question():
     moment is not judged): nothing is refused, every phase is withdrawn, and the note names Phase 1
     alone, the one drawn."""
     moment = NOW + timedelta(days=30)
-    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True}).part
+    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True})
     assert part.refusals == ()
     assert part.kept == {"withdrawn": [1, 2, 3]}
     assert part.notes == ("This will withdraw and redraw Phase 1 for this round.",)
@@ -108,7 +108,7 @@ def test_a_delay_can_leave_phase_one_standing_while_the_later_two_are_rearmed():
     moment, so they are withdrawn. Nothing is refused.
     """
     moment = NOW + timedelta(days=4)
-    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True}).part
+    part = _forecasts({"scheduled_at": moment}, moment=moment, drawn={1: True})
     assert part.refusals == ()
     assert part.kept == {"withdrawn": [2, 3]}
     assert part.notes == ("The forecasts already posted for this round will stand.",)
@@ -119,17 +119,17 @@ def test_a_phase_falling_exactly_now_counts_as_having_run():
     exactly now (the round's earlier moment is not judged): Phase 1 stands, as having run, and
     Phases 2 and 3 are withdrawn. No forecast being drawn, nothing is said of any."""
     moment = NOW + timedelta(days=5)
-    part = _forecasts({"scheduled_at": moment}, moment=moment).part
+    part = _forecasts({"scheduled_at": moment}, moment=moment)
     assert part.kept == {"withdrawn": [2, 3]}
     assert part.notes == ()
 
 
 def test_no_phases_are_judged_without_configured_horizons():
     """With no forecast horizons, a track change to a round 30 days out judges no phase."""
-    judgement = _forecasts(
+    part = _forecasts(
         {"track_name": "Silverstone Circuit"}, moment=NOW + timedelta(days=30), windows=None
     )
-    assert judgement.phases == {}
+    assert part.kept == {"withdrawn": []}
 
 
 # ---------------------------------------------------------------------------
@@ -140,28 +140,28 @@ def test_no_phases_are_judged_without_configured_horizons():
 def test_the_track_may_not_be_amended_once_phase_one_has_run():
     """A round three days out, its Phase 1 drawn, no horizons to put it back in question: its
     track change is refused for the first forecast."""
-    judgement = _forecasts(
+    part = _forecasts(
         {"track_name": "Silverstone Circuit"}, moment=NOW + timedelta(days=3), windows=None,
         drawn={1: True},
     )
-    assert any("first forecast" in r for r in judgement.part.refusals)
+    assert any("first forecast" in r for r in part.refusals)
 
 
 def test_the_format_may_not_be_amended_once_phase_two_has_run():
     """A round a day out, its Phases 1 and 2 drawn, no horizons: its format change is refused for
     the second forecast."""
-    judgement = _forecasts(
+    part = _forecasts(
         {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=1), windows=None,
         drawn={1: True, 2: True},
     )
-    assert any("second forecast" in r for r in judgement.part.refusals)
+    assert any("second forecast" in r for r in part.refusals)
 
 
 def test_the_format_may_still_be_amended_after_phase_one_alone():
     """A round three days out, its Phase 1 alone drawn, no horizons: its format change is refused
     nothing."""
-    judgement = _forecasts(
+    part = _forecasts(
         {"format": RoundFormat.SPRINT}, moment=NOW + timedelta(days=3), windows=None,
         drawn={1: True},
     )
-    assert not judgement.part.refusals
+    assert not part.refusals

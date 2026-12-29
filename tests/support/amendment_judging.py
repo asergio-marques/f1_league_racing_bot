@@ -40,6 +40,6 @@ def judged(
             moment=moment, now=now, windows=attendance, called=called, notified=notified,
             moved=moved,
         ),
-        judge_forecasts(changes, moment=moment, now=now, windows=weather, drawn=drawn or {}).part,
+        judge_forecasts(changes, moment=moment, now=now, windows=weather, drawn=drawn or {}),
     )
     return judge_amendment(rnd, changes, now=now, parts=parts)
