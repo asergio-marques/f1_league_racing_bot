@@ -506,6 +506,161 @@ async def test_a_drawn_lineup_s_notices_reach_the_log_once_in_its_posting_job(
     assert sum(notices[2] in each for each in logged) == 1, logged
 
 
+#: Why the tests below fail today: the change draws its lineups, and its reply never lists them.
+NOT_LISTED = "#572: the reply does not list the notices of the lineups its change drew"
+
+#: The one notice Am's lineup is drawn with where Pro's is drawn with `ZARA_FALLBACKS`.
+AM_NOTICES = ("Text set smaller", "- `team_name_2` — Golf GP did not fit")
+
+
+async def _liam_assigned_to_am(tmp_path: Any, _monkeypatch: Any) -> Any:
+    """Liam, confirmed at Echo in Pro, given a further seat at Golf in Am with `/driver assign`."""
+    from tests.core.test_driver_assign import _ask_assign
+    from tests.core.test_driver_move import _ongoing
+    from tests.support.season_league import LIAM
+
+    league = await _ongoing(tmp_path)
+    return league, lambda: _ask_assign(league, LIAM)
+
+
+async def _two_drivers_assigned(tmp_path: Any, _monkeypatch: Any) -> Any:
+    """Liam given a further seat at Golf in Am and Conor one at Delta in Pro, in one paste of
+    `/driver assign-bulk`."""
+    from tests.core.test_driver_assign_bulk import _ongoing_bulk, _paste
+
+    league = await _ongoing_bulk(tmp_path)
+    return league, lambda: _paste(league, "<@101>, Am, Golf\n<@103>, Pro, Delta")
+
+
+async def _liam_moved_to_am(tmp_path: Any, _monkeypatch: Any) -> Any:
+    """Liam moved from Echo in Pro to Golf in Am with `/driver move`."""
+    from tests.core.test_driver_move import _ask_move, _ongoing
+    from tests.support.season_league import LIAM
+
+    league = await _ongoing(tmp_path)
+    return league, lambda: _ask_move(league, LIAM)
+
+
+async def _liam_released_from_am(tmp_path: Any, _monkeypatch: Any) -> Any:
+    """Liam, seated at Echo in Pro and at Golf in Am, released from Am with `/driver release`."""
+    from tests.core.test_driver_release import _ask_release, _twice_seated
+    from tests.support.season_league import LIAM
+
+    league = await _twice_seated(tmp_path)
+    return league, lambda: _ask_release(league, LIAM)
+
+
+async def _liam_sacked(tmp_path: Any, _monkeypatch: Any) -> Any:
+    """Liam, seated at Echo in Pro alone, sacked with `/driver sack`."""
+    from tests.core.test_sack_driver import _ask_sack, _ongoing_sack
+    from tests.support.season_league import LIAM
+
+    league = await _ongoing_sack(tmp_path)
+    return league, lambda: _ask_sack(league, LIAM)
+
+
+async def _new_placements_confirmed(tmp_path: Any, monkeypatch: Any) -> Any:
+    """Marco (Pro) and Conor (Am), placed mid-season, confirmed with ✅ Confirm placements on
+    `/season placements-review`."""
+    from tests.support.season_league import placing_league, post_mid_season_review, press_approve
+
+    league = await placing_league(tmp_path, monkeypatch=monkeypatch)
+    review = await post_mid_season_review(league)
+    return league, lambda: press_approve(league, review)
+
+
+def _latest(asked: Any) -> str:
+    """What the reply to *asked* reads now, its last update."""
+    from tests.support.change_queue import followup_edits
+    from tests.support.settings_league import said
+
+    return (followup_edits(asked) or said(asked))[-1]
+
+
+@pytest.mark.parametrize(("start", "drawn"), [
+    pytest.param(_liam_assigned_to_am, (AM,), id="assign",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_two_drivers_assigned, (PRO, AM), id="assign-bulk",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_liam_moved_to_am, (PRO, AM), id="move across two divisions",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_liam_released_from_am, (AM,), id="release",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_liam_sacked, (PRO,), id="sack",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+    pytest.param(_new_placements_confirmed, (PRO, AM), id="mid-season confirmation",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_LISTED)),
+])
+async def test_a_driver_change_s_reply_names_the_lineups_drawn_with_notices(
+    tmp_path, monkeypatch, start, drawn,
+):
+    """The season is ongoing and lineups are drawn as pictures: Pro's with two notices, Zara's
+    flag and portrait each falling back, and Am's with one, a team's name set smaller. The admin
+    makes one change to the drivers and the queue runs it, posting the lineup of each division it
+    touches (*drawn*). Once done, the reply opens with the change's own words and ends, after a
+    blank line, in one "Image notices" section naming each lineup posted and no other, each linked
+    to the log message holding its notices and with them beneath ([IMG-PST-025, IMG-PST-027])."""
+    from tests.support.lineup_drawing import LineupDrawingStub, draw_lineups_with
+
+    png = tmp_path / "lineup.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    notices = {PRO: ZARA_FALLBACKS, AM: AM_NOTICES}
+    league, act = await start(tmp_path, monkeypatch)
+    draw_lineups_with(league.bot, monkeypatch, LineupDrawingStub(
+        picture=png, by_division={each: {"notices": told} for each, told in notices.items()}))
+
+    asked = await act()
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    listed: dict[int, str] = {}
+    for division in drawn:
+        label = f"lineup — {DIVISIONS[division][0]}"
+        [held] = [number for number, line in enumerate(league.bot.log_channel.sent, start=1)
+                  if logged_block(label, notices[division]) in line]
+        listed[held] = told_section(label, f"https://discord.test/{held}", notices[division])
+    heading = "⚠️ **Image notices**\n"
+    reply = _latest(asked)
+    words, _, section = reply.partition(f"\n\n{heading}")
+    assert words.startswith("✅ "), reply
+    assert heading not in section, reply
+    # In the order their jobs ran, which is the order their lines were logged in.
+    assert section == "\n".join(listed[held].removeprefix(heading) for held in sorted(listed)), reply
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_LISTED)
+async def test_a_discarded_lineup_s_notices_are_in_the_driver_change_s_reply(
+    tmp_path, monkeypatch,
+):
+    """Lineups are drawn as pictures and Am's is drawn with a notice, a team's name set smaller.
+    Discord refuses every post in Am's lineup channel, the picture and the text in its place. The
+    admin assigns Liam a further seat at Golf in Am with `/driver assign`: the seat is saved and
+    the queue stops at Am's lineup, which a league admin discards. The reply says that Am's lineup
+    could not be posted, and ends all the same in the "Image notices" section with the lineup's
+    notice, linked to the log message holding it ([IMG-PST-028])."""
+    from tests.support.lineup_drawing import LineupDrawingStub, draw_lineups_with
+
+    png = tmp_path / "lineup.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    league, act = await _liam_assigned_to_am(tmp_path, monkeypatch)
+    draw_lineups_with(league.bot, monkeypatch, LineupDrawingStub(picture=png, notices=AM_NOTICES))
+    _refusing(league, LINEUP[AM])
+
+    asked = await act()
+    await run_queue(league.bot)
+    assert (await stopped_job(league.db_path))["name"] == "post_lineup"
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [held] = [number for number, line in enumerate(league.bot.log_channel.sent, start=1)
+              if logged_block("lineup — Am", AM_NOTICES) in line]
+    reply = _latest(asked)
+    assert "**Am** — its lineup could not be posted" in reply
+    assert reply.endswith(
+        "\n\n" + told_section("lineup — Am", f"https://discord.test/{held}", AM_NOTICES)
+    ), reply
+
+
 #: The kinds of fault a stop names in the tests below, and what it says became of the text sent in
 #: a picture's place, by what stops the queue.
 REFUSED = "Discord refused or failed a request from the bot"
