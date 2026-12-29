@@ -431,10 +431,13 @@ async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions
 
     assert await stopped_at(league) is None
     assert ("apply_sanction", MARCO_PROFILE) in league.attendance.calls
-    reply = updated_reply(interaction)
-    assert "attendance sheet" in reply.lower()
-    assert "/attendance sync" in reply
-    assert "PENALTY_REVIEW_APPROVED | Incomplete" in league.log()
+    told = (
+        "⚠️ The attendance sheet of Pro was not posted. Repair the cause, then run "
+        "`/attendance sync division:Pro round:4`."
+    )
+    log = league.log()
+    assert told in updated_reply(interaction).splitlines()
+    assert told in log[log.index("PENALTY_REVIEW_APPROVED | Incomplete"):]
 
 
 async def test_the_sheet_is_not_put_on_the_old_retry_queue(tmp_path):

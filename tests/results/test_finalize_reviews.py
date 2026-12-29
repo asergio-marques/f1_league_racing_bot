@@ -1376,24 +1376,16 @@ async def test_the_sanctions_are_not_run_on_a_record_known_to_be_wrong(tmp_path)
 
 async def test_the_sanctions_still_run_when_the_record_is_sound(tmp_path):
     """The counterpart: a sheet that could not be posted delays the sanctions behind it, never
-    skips them. Once a league admin discards the sheet, Marco's autoreserve is applied, and Alex's
-    reply and the approval's `Incomplete` line say that the sheet was not posted and name the
-    sync, for round 4, Pro's latest scored round."""
+    skips them. Once a league admin discards the sheet, Marco's autoreserve is applied."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [league_candidate(MARCO_PROFILE, MARCO)]
     league.attendance.sheet_fails = [StepFailedOnDiscord("no attendance channel")]
 
-    interaction = await _approve_reports(league)
+    await _approve_reports(league)
     assert await stopped_at(league) == "attendance_sheet"
     await discard_job(league.bot)
 
     assert league.attendance._calls("apply_sanction") == [("apply_sanction", MARCO_PROFILE)]
-    told = (
-        "⚠️ The attendance sheet of Pro was not posted. Repair the cause, then run "
-        "`/attendance sync division:Pro round:4`."
-    )
-    assert told in updated_reply(interaction).splitlines()
-    assert told in _after(league.log(), "PENALTY_REVIEW_APPROVED | Incomplete")
 
 
 # ---------------------------------------------------------------------------
