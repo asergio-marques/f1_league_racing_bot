@@ -1069,7 +1069,7 @@ async def build_standings_preview(
             team.name for team in context.teams if getattr(team, "is_reserve", False)
         },
         names=names,
-        flags=flags,
+        flags={d.key: d.flag for d in drivers},
         team_key_of=team_key_of,
         reserve_driver=reserve_driver,
         unseated=unseated,
@@ -1085,7 +1085,6 @@ async def build_standings_preview(
             division_tier=context.division_tier,
             season_number=context.season_number,
             race_name=await _race_name(services, context),
-            nationality_collected=context.nationality_collected,
         ),
     )
 

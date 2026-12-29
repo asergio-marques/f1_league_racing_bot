@@ -197,7 +197,7 @@ class PreviewSources(Protocol):
         racing_teams: Sequence[Any],
         reserve_team_names: Collection[str],
         names: Mapping[int, str],
-        flags: Mapping[int, str | None],
+        flags: Mapping[int, DriverFlag],
         team_key_of: Mapping[str, int],
         reserve_driver: Any,
         unseated: int | None,
@@ -212,8 +212,7 @@ class PreviewSources(Protocol):
         ordered, gapped and moved by the module's own rules: the drivers', then the
         constructors'. *unseated* is the driver key drawn holding no seat, or none. *rounds*
         heads the grid and *shared* carries what both drawings share: the division's and the
-        round's names, the status, the tier and season, the race and whether nationality is
-        collected. *previous_positions* names a fictitious reference round for the movements,
+        round's names, the status, the tier and season, and the race. *previous_positions* names a fictitious reference round for the movements,
         given the keys in standing order and the keys new to the classification."""
         ...
 

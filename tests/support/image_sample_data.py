@@ -1298,7 +1298,7 @@ def build_standings_drawing(root, template_key: str, teams):
 
     display_names: dict[int, str] = {}
     team_names: dict[int, str] = {}
-    nationalities: dict[int, str | None] = {}
+    flags = {}
     reserve_user_ids: set[int] = set()
     snapshots: list = []
     current: list[tuple[int, int, int]] = []
@@ -1325,9 +1325,7 @@ def build_standings_drawing(root, template_key: str, teams):
             else:
                 record = configurable[(index - 1) % len(configurable)]
                 team_names[key] = getattr(record, "name", "") or f"Team {index}"
-            nationalities[key] = SAMPLE_LINEUP_NATIONALITIES[
-                (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-            ]
+            flags[key] = sample_flag(index - 1)
             snapshots.append(
                 DriverStandingsSnapshot(
                     id=0,
@@ -1377,7 +1375,7 @@ def build_standings_drawing(root, template_key: str, teams):
         team_names=team_names,
         movements=movements,
         gaps=gaps,
-        nationalities=nationalities if drivers else None,
+        flags=flags,
         reserve_user_ids=reserve_user_ids,
         show_reserves=True,
         division_tier=1,

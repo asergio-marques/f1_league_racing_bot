@@ -26,15 +26,12 @@ from typing import TYPE_CHECKING, Mapping, Protocol, Sequence
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import RoundStatus
-from leaguebot.core.services.drivers.driver_names import (
-    read_driver_names,
-    read_driver_nationalities,
-    read_nationality_collected,
-)
+from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.core.services.drivers.team_service import (
     team_artwork_keys_for_instances,
     team_names_for_instances,
 )
+from leaguebot.image.models.driver_flag import FLAG_MISSING, NO_FLAG, DriverFlag
 from leaguebot.image.models.standings_drawing import (
     CELL_SUFFIXES,
     CONSTRUCTORS_TEMPLATE_KEY,
@@ -166,13 +163,12 @@ def resolve_drawing(
     team_names: Mapping[int, str],
     movements: Mapping[int, PositionMovement | None],
     gaps: Mapping[int, int] | None = None,
-    nationalities: Mapping[int, str | None] | None = None,
+    flags: Mapping[int, DriverFlag] | None = None,
     reserve_user_ids: set[int] | None = None,
     show_reserves: bool = False,
     division_tier: str | int | None = None,
     season_number: str | int | None = None,
     race_name: str | None = None,
-    nationality_collected: bool = True,
     rounds: Sequence[RoundHeading] = (),
     round_session_results: Mapping[int, Mapping[str, Sequence]] | None = None,
     team_seat_assignments: Mapping[int, Mapping[int, int]] | None = None,
@@ -203,6 +199,9 @@ def resolve_drawing(
     ``driver_user_id``, unlike *display_names* itself, which on the constructors graphic names
     its rows (the teams) and cannot also name the drivers inside their cars.
 
+    *flags* holds what each driver is drawn with where their flag goes, by user id, as the image
+    module works it out (``ImageDrawing.driver_flags``); a driver absent from it is missing theirs.
+
     *team_keys* holds each row's team shorthand, keyed as *team_names* is, which the team's
     artwork is found by apart from the full name drawn (#381). A row absent from it is found by
     the name drawn.
@@ -213,7 +212,7 @@ def resolve_drawing(
     """
     drivers = template_key == DRIVERS_TEMPLATE_KEY
     reserves = reserve_user_ids or set()
-    nationality_map = nationalities or {}
+    flag_map = flags or {}
     gap_map = gaps or {}
     seat_assignments = team_seat_assignments or {}
 
@@ -247,7 +246,7 @@ def resolve_drawing(
                 seated=key in team_names if drivers else True,
                 points=str(snapshot.total_points),
                 driver_name=display_names.get(key) if drivers else None,
-                nationality=nationality_map.get(key) if drivers else None,
+                flag=flag_map.get(key, FLAG_MISSING) if drivers else NO_FLAG,
                 gap_to_leader=_gap_text(gap_map.get(key)),
                 movement=_movement_text(movements.get(key)),
                 cells=cells,
@@ -283,7 +282,6 @@ def resolve_drawing(
         division_tier=None if division_tier is None else str(division_tier),
         season_number=None if season_number is None else str(season_number),
         race_name=race_name,
-        nationality_collected=nationality_collected,
         entries=entries,
         rounds=list(rounds),
         team_seat_counts=seat_counts_by_name,
@@ -590,8 +588,7 @@ async def build_drawings(
     names = await read_driver_names(
         db_path, driver_names_read, guild, driver_keys, division_id=division_id
     )
-    nationalities = await read_driver_nationalities(db_path, driver_keys)
-    collected = await read_nationality_collected(db_path, drawing)
+    flags = await drawing.driver_flags(driver_keys)
 
     # A constructors row *is* a team, so that graphic's names are keyed by the team. A
     # drivers row names the team its own driver sits in, so that graphic's are keyed by driver.
@@ -635,7 +632,6 @@ async def build_drawings(
         season_number=season_number,
         race_name=race_name,
         mystery=mystery,
-        nationality_collected=collected,
         rounds=headings,
         round_session_results=session_results,
     )
@@ -648,7 +644,7 @@ async def build_drawings(
         team_keys=driver_team_keys,
         movements=standings_service.derive_movement(driver_current, driver_previous),
         gaps=standings_service.derive_gaps(driver_current),
-        nationalities=nationalities,
+        flags=flags,
         reserve_user_ids=reserve_user_ids,
         show_reserves=show_reserves,
         **shared,

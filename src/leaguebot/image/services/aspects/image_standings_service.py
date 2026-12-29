@@ -52,9 +52,9 @@ from leaguebot.image.models.standings_drawing import (  # noqa: F401 — the mod
     StandingsDrawing,
     StandingsEntry,
 )
+from leaguebot.image.services.aspects.driver_flags import place_driver_flag
 from leaguebot.image.utils.svg_document import FieldIndex, stylesheet
 from leaguebot.image.utils.svg_fill import FillSpec
-from leaguebot.core.utils.nationality_data import country_for_nationality
 
 _ROW_PREFIX = "row"
 _ROUND_PREFIX = "round"
@@ -351,22 +351,11 @@ def build_fill_spec(
                 (entry.team_key or entry.team_name) if entry.seated else "",
             )
 
-        # The flag, in its three states. A nationality the league collects but this driver
-        # did not state is an ordinary emptied optional and reports as one; a league that
-        # switched collection off at its source has configured a graphic with no flags at
-        # all, and that is a legitimate outcome raising nothing [IMG-ART-036, IMG-SET-060].
-        flag_id = f"{stem}_driver_flag"
-        if drawing.is_drivers and flag_id in declared:
-            # The switch is read **first**. A driver who stated a nationality before the
-            # league turned collection off still holds one, and testing the value first
-            # would draw their flag while their team-mates went without — the graphic
-            # disagreeing with itself, and with the preview, which blanks all of them.
-            if not drawing.nationality_collected:
-                empty_quietly.append(flag_id)
-            elif entry.nationality:
-                image_data[flag_id] = ("flag", country_for_nationality(entry.nationality) or "")
-            else:
-                empty.append(flag_id)
+        if drawing.is_drivers:
+            place_driver_flag(
+                f"{stem}_driver_flag", entry.flag, declared,
+                image_data=image_data, reported=empty, quietly=empty_quietly,
+            )
 
         _project_movement(
             entry,
@@ -397,8 +386,8 @@ def build_fill_spec(
 
     # The round headings actually drawn — a column heading, so it draws the round's
     # **country flag** and never a circuit map: no circuit outline survives this size
-    # [IMG-ART-038, IMG-STA-022]. The league's nationality-collection switch does not reach
-    # it — it stands for the round, not for a driver.
+    # [IMG-ART-038, IMG-STA-022]. The nationality switch does not reach it — it
+    # stands for the round, not for a driver.
     for heading in drawn_rounds:
         stem = f"{_ROUND_PREFIX}_{heading.ordinal}"
         put(f"{stem}_number", heading.number)
