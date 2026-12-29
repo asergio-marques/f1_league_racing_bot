@@ -607,8 +607,8 @@ async def test_a_called_off_round_s_stopped_notice_is_tried_again_only_until_its
     """Pro's round 4 is three hours off, its check-in deadline an hour away, and was called off
     before its call was posted. Its kept call timer fires, Discord refuses the notice and the
     queue stops. *minutes* on, Discord would take it and the job is tried again: before the
-    deadline the notice is posted; past it nothing is, and the log channel names no notice as not
-    posted. Either way the round's check-in is closed and the queue runs on [ATT-CAN-012]."""
+    deadline the notice is posted; past it nothing is, and the log channel says the job was no
+    longer due and was dropped, never that it went through. Either way the round's check-in is closed and the queue runs on [ATT-CAN-012]."""
     league = await _call_league(tmp_path)
     await _round_4_in(league, timedelta(hours=3))
     await _called_off(league)
@@ -630,6 +630,9 @@ async def test_a_called_off_round_s_stopped_notice_is_tried_again_only_until_its
     assert league.texts(CHECK_IN) == ([ROUND_4_NOTICE] if posted else [])
     assert await _checkin_cleared(league) == 1
     assert "cancellation notice | NOT POSTED" not in league.log()
+    line = "it is no longer due, so it was dropped"
+    assert (line in league.log()) is not posted
+    assert ("went through" in league.log()) is posted
     assert await stopped_job(league.db_path) is None
     assert [change["state"] for change in await _call_changes(league)] == ["DONE"]
 

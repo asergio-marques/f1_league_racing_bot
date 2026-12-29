@@ -167,8 +167,9 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
         return ctx.now >= deadline_of(row)
 
     async def notify_checkin(ctx: StepContext) -> StepResult:
-        """Post the notice, or nothing where it is too late, which its record then closes the
-        round's check-in on as on a notice given.
+        """Post the notice, or nothing where it is too late: the job is then `dropped`, by which the
+        queue says in the log channel that it was no longer due, never that it went through, and
+        its record closes the round's check-in as it does for a notice given.
 
         The deadline is judged here and never in the job's `still_due`, which the queue asks again
         before the record is saved: a deadline passing while the notice was being sent would drop
@@ -177,7 +178,7 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
         if await too_late(ctx):
             log.info("round %s's deadline has passed — its cancellation notice is not posted",
                      payload["round_id"])
-            return StepResult(result={"too_late": True})
+            return StepResult(result={"dropped": True})
         guild = await require_guild(ctx.bot)
         division = await require_division(seasons, payload["season_id"], payload["division_id"])
         problem = await post_notice(
@@ -190,8 +191,8 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
 
     async def close_check_in(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
         """Record the notice of a round called off as given, or as too late to give: its check-in
-        closed, so that no other notice is owed it. A round ended as not held is not closed, its call being taken
-        down by its next-day clean-up."""
+        closed, so that no other notice is owed it. A round ended as not held is not closed, its
+        call being taken down by its next-day clean-up."""
         if ctx.step_payload.get("called_off"):
             await check_in_call_store.close_check_in(db, int(ctx.step_payload["round_id"]))
 

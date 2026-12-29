@@ -30,10 +30,10 @@ fires at the moment the call would have posted, and `give_up` plans the check-in
 or the ask is advance's. Past the deadline nothing is posted and the round's check-in is closed
 without a word, the notice being owed to drivers who could still have answered. A notice Discord
 refuses can outlast the deadline as a call can, so the notice's own job judges it again on every
-try (`until_deadline`) [ATT-CAN-012]. The notice's
-record closes the check-in, which is what drops a second ask. A hand post of a call is refused as
-for any cancelled round. Where the notice found no channel set, or a league admin discarded it,
-the change's closing line names it in the log channel, there being no command to reply to.
+try (`until_deadline`) [ATT-CAN-012]. The notice's record closes the check-in, which is what drops
+a second ask. A hand post of a call is refused as for any cancelled round. Where the notice found no
+channel set, or a league admin discarded it, the change's closing line names it in the log channel,
+there being no command to reply to.
 
 A step that `/test-mode advance` asks carries `advanced` in its payload and is judged by no clock:
 a past-dated round's call is posted rather than given up. Under test mode a restart posts no call
