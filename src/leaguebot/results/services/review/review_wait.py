@@ -62,8 +62,8 @@ from leaguebot.results.services.submission.submission_steps import (
 from leaguebot.results.stores import submission_store
 
 __all__ = [
-    "KIND", "TAKE_DOWN_WAITING", "review_wait_change", "review_waits_on", "rounds_waited_for_on",
-    "take_down_waiting_step", "wait_follow_ons_on", "wait_request",
+    "KIND", "TAKE_DOWN_WAITING", "named_rounds", "review_wait_change", "review_waits_on",
+    "rounds_waited_for_on", "take_down_waiting_step", "wait_follow_ons_on", "wait_request",
 ]
 
 KIND = "results.review.wait"
@@ -123,16 +123,19 @@ def _as_kept(numbers: list[int]) -> str:
     return ",".join(str(number) for number in numbers)
 
 
-def _message(numbers: list[int]) -> str:
+def named_rounds(numbers: list[int]) -> str:
+    """The rounds *numbers* names, in words: "round 2", "rounds 2 and 3"."""
     named = [str(number) for number in numbers]
-    rounds = (
-        f"round {named[0]}" if len(named) == 1
-        else f"rounds {', '.join(named[:-1])} and {named[-1]}"
-    )
+    if len(named) == 1:
+        return f"round {named[0]}"
+    return f"rounds {', '.join(named[:-1])} and {named[-1]}"
+
+
+def _message(numbers: list[int]) -> str:
     return (
         "⏳ Every session of this round is in, but its initial results cannot be posted yet: "
-        f"they wait for **{rounds}** to be final or cancelled. The bot then posts them and opens "
-        "the penalty review by itself."
+        f"they wait for **{named_rounds(numbers)}** to be final or cancelled. The bot then posts "
+        "them and opens the penalty review by itself."
     )
 
 

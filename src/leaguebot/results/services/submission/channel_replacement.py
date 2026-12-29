@@ -34,6 +34,10 @@ round's amendment, the review is asked to post all afresh and its lines naming t
 here; a cancel's line and record are carried, with the name of the member who cancelled. A prompt
 asked without publishing says nothing of the tables: the round's row does.
 
+**A round still waiting for an earlier one is owed no review** (`review_wait`): ``ask_review``
+tells the log channel that its results are kept and which rounds it goes on waiting for, and asks
+`results.review.wait` in the new channel in its place [RES-REV-011].
+
 **A review is asked back with its tables as they are owed**, whether or not another round of the
 division is being amended: the opening's save holds them back while it is (`review_open_change`).
 ``ask_review`` reads the amendment only to word its lines, and **the log channel is told once that
@@ -77,7 +81,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.utils.log_lines import name_of_member
-from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.review import review_open_change, review_wait
 from leaguebot.results.services.round_amendment.amendment_writes import another_round_amended_on
 from leaguebot.results.services.submission import submission_changes
 from leaguebot.results.services.submission.result_submission_service import expected_session_on
@@ -255,6 +259,21 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
         row, facts = standing
         channel_id = int(row["channel_id"])
         number, division = facts.round_number, facts.division_name
+
+        if await review_wait.review_waits_on(db, round_id):
+            waited = await review_wait.rounds_waited_for_on(db, round_id)
+            return StepResult(
+                result={"asked": True},
+                lines=(
+                    f"⚠️ The submission channel of round {number} ({division}) was deleted.\n"
+                    f"  A new one was created: <#{channel_id}>. The round's results are kept, and "
+                    f"it goes on waiting for {review_wait.named_rounds(waited)} to be final or "
+                    "cancelled.",
+                ),
+                follow_ons=(review_wait.wait_request(
+                    round_id, channel_id, round_number=number, division_name=division,
+                ),),
+            )
 
         owed = [
             prompt
