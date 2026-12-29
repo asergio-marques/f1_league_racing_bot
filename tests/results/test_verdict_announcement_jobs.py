@@ -79,9 +79,6 @@ from tests.support.teams import reserve_team_has_a_role
 
 APPEALS_PROMPT = 8902
 
-_HEADED_BY_A_CODE_NAME = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a round's reports approved is not headed in words",
-)
 
 
 
@@ -555,7 +552,6 @@ async def _announced(league: ReviewLeague) -> int:
     )
 
 
-@_HEADED_BY_A_CODE_NAME
 async def test_a_heading_discord_refuses_stops_the_queue_before_the_verdicts(tmp_path):
     """The verdicts channel refuses the written heading alone. The heading is a job of its own,
     so the queue stops at it and no verdict goes out ahead of it (owner, Gate 2, 2026-10-05:
@@ -1808,7 +1804,7 @@ def _incomplete_line(league: ReviewLeague) -> str:
     several messages where it is long, its mentions as the reply writes them: a log line wraps
     each in code, so that it notifies nobody."""
     log = league.log()
-    return re.sub(r"`(<@\d+>)`", r"\1", log[log.index("_APPROVED | Incomplete"):])
+    return re.sub(r"`(<@\d+>)`", r"\1", log[re.search(r"(_APPROVED|review approved) \| Incomplete", log).start():])
 
 
 @pytest.mark.parametrize(("build", "appeals", "staged", "job", "channel_id", "told"), [

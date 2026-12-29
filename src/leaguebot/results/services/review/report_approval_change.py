@@ -27,8 +27,8 @@ saves and resumes:
    **after** the attendance work, so that a driver a sanction has just sacked or moved to Reserve
    is drawn in the seat he now holds, not the one he has left (#712).
 6. **`close`**, **an opening job**, so that it runs last whatever was discarded before it. It
-   writes `PENALTY_REVIEW_APPROVED | Success`, or `| Incomplete` naming every job a league admin
-   discarded. Where `names` or `apply` was discarded nothing was changed, and it asks for
+   writes `Penalty review approved | Success`, or `| Incomplete` naming every job a league admin
+   discarded, with what was applied and what it changed (`approval_record`). Where `names` or `apply` was discarded nothing was changed, and it asks for
    `results.review.open` as the bot, so that a fresh prompt replaces the dead one and the manager
    may press Approve again at once. Where the approval was made, it asks the round's lane for
    `results.review.prompt` (stage `appeals`): the submission channel is the conversation's, so the
@@ -53,7 +53,6 @@ clock, handed in, never `datetime.now`.
 """
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -68,7 +67,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -83,11 +82,17 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_service import round_called, set_round_status_on
 from leaguebot.results.services.review import review_posting, review_verdicts
+from leaguebot.results.services.review.approval_record import (
+    sanction_lines,
+    sanctioned,
+    sanctioned_lines,
+)
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty, apply_penalties_on
 from leaguebot.results.services.review.review_state import (
     _BEING_APPROVED,
     StagedPardon,
+    _named_drivers_on,
     latest_round_reached,
     review_stage_refusal,
 )
@@ -179,7 +184,7 @@ def report_approval_change(
             raise LookupError(f"round {round_id} has no submission channel to approve in")
         round_number, division_name = facts.round_number, facts.division_name
 
-        before = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
+        before = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
         records: list[dict[str, Any]] = []
         if staged:
             records = await apply_penalties_on(
@@ -197,28 +202,16 @@ def report_approval_change(
         # this save: a fault in them fails the approval whole ("Whole approval fails").
         await attendance.record_on(db, round_id, division_id, pardons, when)
         await cascade_recompute_from_round_on(db, division_id, round_id, display_names(ctx))
-        after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
+        after = await _snapshot_staged_drivers_on(db, round_id, division_id, sanctioned(staged))
         latest = await latest_round_reached(db, round_id, division_id)
 
-        penalty_log = [
-            {k: v for k, v in p.to_payload().items()
-             if k not in ("decided_by", "decided_at")}
-            for p in staged
-        ]
-        old_val = json.dumps(
-            {"status": RoundStatus.AWAITING_REPORT_VERDICTS.value, "affected_drivers": before}
-        )
-        new_val = json.dumps({
-            "status": RoundStatus.AWAITING_APPEAL_VERDICTS.value,
-            "affected_drivers": after,
-            "penalties": penalty_log,
-            "actor_id": ctx.actor_id,
-        })
-        body = (
-            f"  round: {round_number} ({division_name})\n"
-            + (f"  penalties: {len(staged)}\n" if staged else "  penalties: none\n")
-            + f"  old={old_val}\n  new={new_val}"
-        )
+        named = await _named_drivers_on(db, division_id, [p.driver_user_id for p in staged])
+        is_sprint = facts.format is RoundFormat.SPRINT
+        body = "\n".join([
+            f"  round: {round_number} ({division_name})",
+            *sanction_lines(staged, named, noun="penalties", is_sprint=is_sprint),
+            *sanctioned_lines(before, after, named, is_sprint=is_sprint),
+        ])
 
         then: list[PlannedStep] = []
         then.extend(
@@ -276,7 +269,7 @@ def report_approval_change(
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
         outcome = "Incomplete" if left else "Success"
         line = (
-            f"{ctx.named} | PENALTY_REVIEW_APPROVED | {outcome}\n"
+            f"{ctx.named} | Penalty review approved | {outcome}\n"
             + str((applied.result or {}).get("body", ""))
             + "".join(f"\n  {text}" for text in left)
         )

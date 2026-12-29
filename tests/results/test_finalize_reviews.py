@@ -409,7 +409,6 @@ async def test_the_results_are_reposted_as_post_race_penalty_results(tmp_path):
     assert OLD_RESULTS not in posted
 
 
-@_NOT_IN_WORDS
 async def test_the_approval_is_logged_with_its_penalty_count(tmp_path):
     league = await review_league(tmp_path)
 
@@ -419,7 +418,6 @@ async def test_the_approval_is_logged_with_its_penalty_count(tmp_path):
     assert "penalties applied: 2" in league.log()
 
 
-@_NOT_IN_WORDS
 async def test_a_review_with_no_penalties_says_none(tmp_path):
     league = await review_league(tmp_path)
 
@@ -487,7 +485,6 @@ async def test_without_a_guild_the_round_still_moves_on(tmp_path):
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
-@_NOT_IN_WORDS
 async def test_an_appeals_review_that_cannot_be_posted_is_reported(tmp_path):
     """The reports are approved, but Discord refuses the appeals prompt: it stops the round's lane
     like any job. Once a league admin discards it, Alex's reply, still open to update, says the
@@ -609,7 +606,6 @@ async def test_incomplete_sanctions_are_told_to_the_approving_manager(tmp_path):
     assert "/attendance sync" in told
 
 
-@_NOT_IN_WORDS
 async def test_a_sanction_run_that_raises_reaches_the_log_channel(tmp_path):
     """#239. A sanction run that failed outright never logged anything a league could read. A
     sanction that raises stops the queue, the stop notice reaching the log channel; once a league
@@ -1190,7 +1186,6 @@ async def _results_post_discarded(league: ReviewLeague, approve: Any) -> Any:
     return interaction
 
 
-@_NOT_IN_WORDS
 async def test_a_missing_guild_is_reported_rather_than_skipped(tmp_path):
     """`if guild:` used to skip both reposts without a word (#237). Without the server the posts
     stop the queue; once a league admin discards them, the approval's line is `| Incomplete`."""
@@ -1218,7 +1213,6 @@ async def test_the_appeals_approval_reports_an_unpostable_repost(tmp_path):
     assert "/results standings sync" in said
 
 
-@_NOT_IN_WORDS
 async def test_a_fault_both_reposts_found_is_reported_once(tmp_path):
     """The manager repairs what is named, so reading the same thing twice is a false count of the
     problems in front of them (#237 review). Round 3's results post is discarded while its
@@ -1250,7 +1244,6 @@ async def test_a_log_channel_that_refuses_still_tells_the_manager(tmp_path):
     assert "Round 3's reports are approved" in updated_reply(interaction)
 
 
-@_NOT_IN_WORDS
 async def test_a_reply_that_fails_does_not_stop_the_approval(tmp_path):
     """The manager may have dismissed the interaction; the approval still stands."""
     league = await review_league(tmp_path)
@@ -1282,7 +1275,6 @@ async def _verdict_discarded(league: ReviewLeague, approve: Any) -> Any:
     return interaction
 
 
-@_NOT_IN_WORDS
 async def test_an_unannounced_verdict_reaches_the_manager_and_the_log(tmp_path):
     """Nothing of the verdict reached the channel, so Alex's reply and the approval's `Incomplete`
     line both say that it was not announced, and to post it."""
@@ -1313,7 +1305,6 @@ async def test_the_verdict_report_says_it_cannot_be_announced_again(tmp_path):
     assert "/results rounds sync" not in said
 
 
-@_NOT_IN_WORDS
 async def test_an_approval_that_announced_everything_reports_no_verdict_fault(tmp_path):
     """The counterpart: every verdict announced leaves nothing to report, and the approval's line
     is `| Success`, so `| Incomplete` cannot be the answer to everything."""
@@ -2107,12 +2098,11 @@ def _line_of(league: ReviewLeague, heading: str) -> str:
     return lines[0]
 
 
-@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "stage, token",
     [
         pytest.param("reports", "Penalty review approved", id="reports"),
-        pytest.param("appeals", "Appeals review approved", id="appeals"),
+        pytest.param("appeals", "Appeals review approved", id="appeals", marks=_NOT_IN_WORDS),
     ],
 )
 async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token):
@@ -2128,7 +2118,6 @@ async def test_the_approval_names_the_member_who_approved(tmp_path, stage, token
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | Success")
 
 
-@_NOT_IN_WORDS
 @pytest.mark.parametrize(
     "discarded",
     [
@@ -2162,7 +2151,6 @@ async def test_what_the_approval_could_not_do_names_the_member_who_approved(tmp_
     )
 
 
-@_NOT_IN_WORDS
 async def test_an_approval_with_penalties_writes_one_line(tmp_path):
     """Alex approves round 3 (Pro)'s reports with Liam disqualified from the Feature Race, the
     penalty applied for real: the log channel gets the approval's one line, written as it

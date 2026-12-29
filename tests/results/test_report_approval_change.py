@@ -101,9 +101,6 @@ from tests.support.teams import reserve_team_has_a_role
 
 KIND = "results.reports.approve"
 
-_NOT_IN_WORDS = pytest.mark.xfail(
-    strict=True, reason="#1149: the log line of a round's reports approved is not in words",
-)
 _NOT_AUDITED = pytest.mark.xfail(
     strict=True, reason="#1149: the approval of a round's reports is not audited",
 )
@@ -434,7 +431,6 @@ async def test_an_attendance_sheet_discord_refuses_stops_the_queue_and_is_retrie
     assert "✅" in updated_reply(interaction)
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_sheet_is_named_with_attendance_sync_and_the_sanctions_still_run(
     tmp_path,
 ):
@@ -615,7 +611,6 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
 # ---------------------------------------------------------------------------
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_to_post_it(
     tmp_path,
 ):
@@ -700,7 +695,7 @@ async def test_a_discarded_appeals_prompt_is_posted_again_at_once(tmp_path):
 @pytest.mark.parametrize("case, follows", [
     pytest.param(
         "approved", "round 3 in **Pro** could be left waiting for its appeals with no prompt, "
-        "never final, until the bot restarts", id="approved", marks=_NOT_IN_WORDS,
+        "never final, until the bot restarts", id="approved",
     ),
     pytest.param(
         "apply discarded", "round 3 in **Pro** could be left in its penalty review with no "
@@ -752,7 +747,6 @@ async def test_the_approval_s_closing_job_cannot_be_discarded(tmp_path, case, fo
         assert len(await changes_of(league.db_path, "results.review.open")) == 1
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_batch_notice_is_named_and_the_republication_goes_ahead(tmp_path):
     league = await review_league(tmp_path)
     league.channel(SUBMISSION_CHANNEL).fail_when = (
@@ -937,7 +931,6 @@ def _cards_posted_for_real(league: ReviewLeague) -> None:
     league.attendance.announce_sanction = _announce
 
 
-@_NOT_IN_WORDS
 async def test_a_sanction_card_s_own_heading_discord_refuses_stops_the_queue_until_discarded(
     tmp_path,
 ):
@@ -1254,7 +1247,6 @@ async def test_a_failed_sanctions_plan_keeps_the_sync_hint_for_its_discard(tmp_p
     assert raised.value.__cause__ is fault
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_naming_attendance_sync(
     tmp_path,
 ):
@@ -1644,7 +1636,6 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
     assert (OTHER_DIVISION_ID, OTHER_ROUND_ID) in drawn
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but_not_announced(
     tmp_path,
 ):
@@ -1668,7 +1659,6 @@ async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but
     assert "Penalty review approved | Incomplete" in league.log()
 
 
-@_NOT_IN_WORDS
 async def test_a_discarded_lineup_refresh_says_it_is_posted_with_the_next_change_to_the_drivers(
     tmp_path,
 ):
@@ -1996,7 +1986,6 @@ async def test_an_approval_of_a_review_moved_on_is_refused_when_it_runs(tmp_path
     assert "replaced by a newer one" in updated_reply(interaction)
 
 
-@_NOT_IN_WORDS
 async def test_a_reply_with_only_pardons_names_them_and_one_with_nothing_staged_says_so(tmp_path):
     """Alex approves round 3's reports with one pardon staged and no penalty: the reply names the
     pardon and counts no penalty. In another league he approves them with nothing staged: the
@@ -2076,7 +2065,6 @@ def _the_line(league: ReviewLeague) -> str:
     return as_read(line)
 
 
-@_NOT_IN_WORDS
 async def test_the_approval_s_line_is_in_words(tmp_path):
     """Liam is on pole for round 3, on 3 points, and won its race, Marco second. Alex approves the
     round's reports with 5 seconds staged on Liam and 2 on Marco, which puts Marco first. The one
@@ -2117,7 +2105,6 @@ def _no_further_action(driver: int) -> StagedPenalty:
     )
 
 
-@_NOT_IN_WORDS
 async def test_a_finding_of_no_further_action_is_counted_apart_and_its_driver_not_listed_as_sanctioned(
     tmp_path,
 ):
@@ -2143,7 +2130,6 @@ async def test_a_finding_of_no_further_action_is_counted_apart_and_its_driver_no
     assert f"<@{LIAM}>" in sanctioned and f"<@{MARCO}>" not in sanctioned, sanctioned
 
 
-@_NOT_IN_WORDS
 async def test_an_approval_s_line_names_a_test_driver_by_test_name_beside_the_mention(tmp_path):
     """Liam is a driver test mode created, by the test name Liam Lavoie; Marco is a real one. Alex
     approves round 3's reports with a penalty staged on each. The log line gives Liam's test name
