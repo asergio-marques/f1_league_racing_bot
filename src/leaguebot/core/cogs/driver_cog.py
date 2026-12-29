@@ -238,8 +238,8 @@ class DriverCog(commands.Cog):
         self, interaction: discord.Interaction, account: int
     ) -> ResolvedDriver | str:
         """The driver a pasted mention names, as a command acts on them, or the words that say
-        why not: the account's driver is found by the current account they use now, which
-        must be in the server, whichever account was pasted."""
+        why not: the account's driver is found by the current account they use now, whichever
+        account was pasted, and is refused only where Discord knows no member by that one."""
         current = await self.bot.driver_service.current_account(account)
         return await self._driver_on_current_account(interaction.guild, account, current)
 
