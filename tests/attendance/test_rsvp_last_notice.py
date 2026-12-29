@@ -256,7 +256,7 @@ async def test_a_silent_full_time_driver_is_mentioned(tmp_path):
     await _ask(bot)
 
     body = _posted(bot)
-    assert "RSVP Reminder" in body
+    assert "**Last notice**" in body
     assert f"<@{FULL_TIME_A}>" in body
 
 

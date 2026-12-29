@@ -516,7 +516,7 @@ async def silent_full_time_drivers(
 
 
 def last_notice_content(silent: Sequence[Mapping[str, Any]], unix_ts: int) -> str:
-    """The last notice's text: the reminder naming each of the *silent* drivers, or, where
+    """The last notice's text: the message naming each of the *silent* drivers, or, where
     everyone has answered, the visibility notice. *unix_ts* is the race, as Discord renders it."""
     if not silent:
         return (
@@ -530,7 +530,7 @@ def last_notice_content(silent: Sequence[Mapping[str, Any]], unix_ts: int) -> st
         else:
             mentions.append(f"<@{r['discord_user_id']}>")
     return (
-        f"⏰ **RSVP Reminder** — the race is <t:{unix_ts}:R>. "
+        f"⏰ **Last notice** — the race is <t:{unix_ts}:R>. "
         f"Please confirm your attendance:\n" + " ".join(mentions)
     )
 
