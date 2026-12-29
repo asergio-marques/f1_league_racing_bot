@@ -46,6 +46,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import discord
 import pytest
 
@@ -65,6 +66,7 @@ from tests.support.change_queue import (
     league_double,
     member_interaction,
     post_in,
+    refuse_the_job,
     register,
     retry_job,
     run_queue,
@@ -1292,9 +1294,58 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
         assert raised.value.source is FaultSource.LEAGUE
 
 
+#: The kinds of fault a stop names in the tests below.
+_REFUSED = "Discord refused or failed a request from the bot"
+_NOT_RECORDED = "the bot could not read or write its database"
+_UNREACHED = "Discord could not be reached or did not answer"
+#: What the stop notice gives in its brackets, by how a review's picture was stopped.
+_FAILED = {
+    "refused": f"({_REFUSED}; Discord did not take the picture, and the text sent in its place "
+               "was refused too)",
+    "dropped": f"({_UNREACHED}; it was posting the picture, and a further try draws it again)",
+    "not recorded": f"({_NOT_RECORDED})",
+}
+_SAYS_WHAT_BECAME = pytest.mark.xfail(
+    strict=True, reason="#1178: a stop says nothing of the review's picture or its text")
+
+
+def _stop_notice(env: Any) -> str:
+    """The one stop notice in the log channel."""
+    [notice] = [line for line in env.bot.log_channel.sent
+                if line.startswith("❌ The queue is stopped at job #")]
+    return notice
+
+
+async def _stop_the_review(env: Any, stopped: str, stopping: bool = True) -> None:
+    """While *stopping*, review channel 700 refuses the first picture and every message after it
+    (*stopped* "refused"), or the connection drops at each ("dropped"), or each picture lands and
+    the bot cannot save the job that posted it ("not recorded"); otherwise the fault is lifted."""
+    if stopped == "not recorded":
+        await refuse_the_job(env.db_path, POST, "draw_and_post", stopping)
+        return
+    env.refusing = stopping
+    if not stopping:
+        return
+    fault = (aiohttp.ServerDisconnectedError() if stopped == "dropped"
+             else http_error(discord.Forbidden, status=403, text="Missing Permissions"))
+    send = env.channel.send.side_effect
+    from_here = False
+
+    async def _refuse_from_the_first_picture(content: str = "", **kwargs: Any) -> Any:
+        nonlocal from_here
+        if env.refusing and (from_here or kwargs.get("file")):
+            from_here = True
+            raise fault
+        return await send(content, **kwargs)
+
+    env.channel.send.side_effect = _refuse_from_the_first_picture
+
+
 @pytest.mark.parametrize("outcome", [
     "posted",
-    "refused-then-retried",
+    pytest.param("refused", marks=_SAYS_WHAT_BECAME, id="refused-then-retried"),
+    pytest.param("dropped", marks=_SAYS_WHAT_BECAME, id="connection-dropped-then-retried"),
+    pytest.param("not recorded", id="not-recorded-then-retried"),
     "lineup-not-drawn",
 ])
 async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_posting_job(
@@ -1308,10 +1359,13 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
     they came, never bulleted again, which the job that drew and posted it carries among its own
     lines ([IMG-PST-021]; the owner's decision on #288: code inside a job never calls `post_log`).
 
-    Where the post is refused, review channel 700 refuses the first picture and every message
-    after it, the text standing in for the picture too, so the queue stops at that picture's post;
-    the channel is let accept and a Retry carries the review on to its end. Each notice is still
-    held once, never lost with the failed post.
+    Where the post is stopped, review channel 700 refuses the first picture and every message
+    after it, the text standing in for the picture too, or the connection drops at that picture,
+    or it is posted and cannot be recorded, so the queue stops at that picture's post. The stop
+    notice says what became of the picture and its text, that a further try draws it again where
+    the connection dropped, and nothing of a picture that went out. The fault is lifted and a
+    Retry draws the picture again and carries the review on to its end. Each notice is still held
+    once, never lost with the stopped post.
 
     Where the lineup is not drawn, the image module draws it with its notice and then will not
     draw it (its template has no rows): the lineup's text goes out in its place and the queue does
@@ -1341,7 +1395,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
     grouped = {"Pro calendar": GROUPED_NOTICE, "Pro lineup": ZARA_FALLBACKS}
     draw_calendars_with(posting.bot, monkeypatch,
                         CalendarDrawingStub(picture=drawn["calendar"], notices=GROUPED_NOTICE))
-    refused, not_drawn = outcome == "refused-then-retried", outcome == "lineup-not-drawn"
+    stopped, not_drawn = outcome in _FAILED, outcome == "lineup-not-drawn"
     lineup = (LineupPicture(path=None, problem="the template has no rows", notices=ZARA_FALLBACKS)
               if not_drawn else
               LineupPicture(path=drawn["lineup"], problem=None, notices=ZARA_FALLBACKS))
@@ -1358,21 +1412,14 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
         POST, {**_payload(), "pictures": pictures, "question": None},
         interaction=interaction, what="posting the placements review",
     )
-    refusing = {"on": refused, "from_here": False}
-    send = posting.channel.send.side_effect
-
-    async def _refuse_from_the_first_picture(content: str = "", **kwargs: Any) -> Any:
-        if refusing["on"] and (refusing["from_here"] or kwargs.get("file")):
-            refusing["from_here"] = True
-            raise http_error(discord.Forbidden, status=403, text="Missing Permissions")
-        return await send(content, **kwargs)
-
-    posting.channel.send.side_effect = _refuse_from_the_first_picture
+    if stopped:
+        await _stop_the_review(posting, outcome)
 
     await run_queue(posting.bot)
-    if refused:
-        assert await stopped_job(posting.db_path) is not None
-        refusing["on"] = False
+    if stopped:
+        assert (await stopped_job(posting.db_path))["name"] == "draw_and_post"
+        assert f" failed {_FAILED[outcome]}. The bot tries again" in _stop_notice(posting)
+        await _stop_the_review(posting, outcome, False)
         for png in drawn.values():  # drawn afresh on the retry, as a render writes a new file
             png.parent.mkdir(exist_ok=True)
             png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -1380,7 +1427,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
         await run_queue(posting.bot)
 
     assert await stopped_job(posting.db_path) is None
-    if not refused:
+    if not stopped:
         assert len([m for m in _posts(posting.channel) if m.picture]) == (1 if not_drawn else 2)
     logged = [*posting.bot.log_channel.sent, *await queued_log_lines(posting.db_path)]
     for notice, name in ((calendar_notice, "Pro calendar"), (lineup_notice, "Pro lineup")):
@@ -1405,6 +1452,99 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
             "\n\n⚠️ **Image notices**\n"), told
     else:
         assert "✅ Placements review posted.\n\n⚠️ **Image notices**\n" in told, told
+
+
+@pytest.mark.parametrize("stopped", ["refused", "not recorded"])
+@pytest.mark.xfail(strict=True, reason="#1178: a discarded picture's notices are never told")
+async def test_a_discarded_review_picture_s_notices_are_told(posting, stopped):
+    """Alex's review draws Pro's calendar with one notice, round 12 not fitting. Channel 700
+    refuses it and then its text, and the queue stops; or the picture is posted and cannot be
+    recorded, and a Retry cannot delete that copy, so it stops there again. A league admin
+    discards the job. The rest of the review is posted, and the notice is in the log channel once
+    and in Alex's reply, under "Pro calendar" and linked to that message."""
+    from leaguebot.core.services.seasons.season_review_changes import DrawnPicture
+    from tests.support.drawn_notices import GROUPED_NOTICE, NOTICE, logged_block, told_section
+
+    draw = posting.drawing
+    posting.drawing = lambda picture: DrawnPicture(
+        draw(picture), GROUPED_NOTICE if picture["kind"] == "calendar" else ())
+    _attach(posting)
+    interaction = await _review(posting)
+    await _stop_the_review(posting, stopped)
+
+    await run_queue(posting.bot)
+    assert (await stopped_job(posting.db_path))["name"] == "draw_and_post"
+    await _stop_the_review(posting, stopped, False)
+    if stopped == "not recorded":
+        _posts(posting.channel)[-1].delete = AsyncMock(
+            side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions"))
+        await retry_job(posting.bot)
+        assert (await stopped_job(posting.db_path))["name"] == "draw_and_post"
+    await discard_job(posting.bot)
+    await run_queue(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    assert _question(posting.channel)
+    logged = posting.bot.log_channel.sent
+    [held] = [n for n, line in enumerate(logged, 1) if NOTICE in line]
+    assert logged_block("Pro calendar") in logged[held - 1], logged[held - 1]
+    told = updated_reply(interaction)
+    assert told_section("Pro calendar", f"https://discord.test/{held}") in told, told
+
+
+@pytest.mark.parametrize(("fault", "why"), [
+    pytest.param("league", "the template has no rows; correct the lineup template",
+                 id="the league's fault"),
+    pytest.param("bot", "the bot hit an internal fault; the fault is in the bot, and its detail "
+                 "is in the host's log", id="the bot's fault"),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#1178: a stop does not say why the review's picture could not be drawn")
+async def test_a_review_picture_neither_drawn_nor_posted_as_text_stops_saying_why(
+        posting, fault, why):
+    """Alex's review cannot draw Pro's lineup, for a fault in its template or in the bot, and
+    channel 700 refuses the text sent in its place: the queue stops. The stop notice says why
+    there is no picture, with what puts it right by where the fault lies, and that the text was
+    refused too; it shows no raw error and does not name the command. Once the channel accepts and
+    Retry is pressed, the text is posted and the log channel says once that the picture was not
+    drawn."""
+    from leaguebot.core.services.seasons.season_review_changes import PictureNotDrawn
+
+    draw = posting.drawing
+
+    def _no_lineup(picture: Any) -> Any:
+        if picture["kind"] == "lineup":
+            raise (PictureNotDrawn("the template has no rows") if fault == "league"
+                   else RuntimeError("KeyError: 7"))
+        return draw(picture)
+
+    posting.drawing = _no_lineup
+    _attach(posting)
+    await _review(posting)
+    send = posting.channel.send.side_effect
+
+    async def _refuse_the_text(content: str = "", **kwargs: Any) -> Any:
+        if content == PICTURES[1]["text"]:
+            raise http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        return await send(content, **kwargs)
+
+    posting.channel.send.side_effect = _refuse_the_text
+
+    await run_queue(posting.bot)
+
+    assert (await stopped_job(posting.db_path))["name"] == "draw_and_post"
+    notice = _stop_notice(posting)
+    assert (f" failed ({_REFUSED}; the picture could not be drawn ({why}), and the text sent in "
+            "its place was refused too). The bot tries again") in notice
+    assert "KeyError" not in notice
+
+    posting.channel.send.side_effect = send
+    await retry_job(posting.bot)
+    await run_queue(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    assert any(content == PICTURES[1]["text"] for content, _ in posting.channel.sent)
+    assert sum("Picture not drawn" in line for line in posting.bot.log_channel.sent) == 1
 
 
 async def test_a_review_picture_s_repeated_notice_is_counted_once_in_the_log_and_the_reply(
