@@ -35,6 +35,12 @@ and standings are being posted, the review following, with the number of its fir
 [RES-SUB-053]. Its ⏳ stays: the review's prompt change clears it once the prompt appears, the
 member seeing nothing else meanwhile.
 
+**A round that waits for an earlier one asks only that its channel say so** (`review_wait`). Where
+the save of the last session finds an earlier round of the division neither final nor cancelled, it
+asks `results.review.wait` in place of the opening, posts no line saying that the results are being
+posted, and the ⏳ comes off [RES-SUB-048, RES-SUB-049]. A message typed once every session is in,
+with no turn waiting, is left alone: nothing more is expected of the channel.
+
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
 `config_choices` row (`post_config_choice`'s record). The save that enters the session
 (`save_session`, `save_draft`, a pasted `CANCELLED` included) deletes the row of the picker whose
@@ -95,7 +101,7 @@ from leaguebot.results.services.points import scoring
 from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.services.points import season_points_service
-from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.review import review_open_change, review_wait
 from leaguebot.results.services.submission.submission_changes import (
     ALL_CANCELLED_KIND,
     LINEUP_KIND,
@@ -282,7 +288,8 @@ async def take_paste(
 ) -> None:
     """What the results cog does with a message typed in a channel: nothing, unless it is a league
     manager's in a round's open first submission; then it is turned away where a turn waits in the
-    channel (the refusal logged), else marked ⏳ and asked as a turn.
+    channel (the refusal logged), else, where a session is still expected, marked ⏳ and asked as
+    a turn.
 
     *config* is the server configuration, read by the cog, which holds the league managers' role;
     *router* is the output router the turn-away refusal is logged through, handed by the cog.
@@ -314,6 +321,9 @@ async def take_paste(
                 f"earlier paste for {waiting}",
             )
         )
+        return
+    if expected is None:
+        # Every session is in: the round waits, or its review is open. The channel takes no more.
         return
     await typed_turns.mark(message)
     await queue.ask(
@@ -691,6 +701,15 @@ def turn_steps(
                     },
                     f"posting round {payload['round_number']}'s cancelled sessions",
                 ),),
+            )
+        # Judged in the save, so that an earlier round ended just before it is not waited for.
+        if await review_wait.review_waits_on(db, round_id):
+            return StepResult(
+                result={"saved": True}, lines=lines, then=(*then, *taken),
+                follow_ons=(*kept, review_wait.wait_request(
+                    round_id, channel_id, round_number=int(payload["round_number"]),
+                    division_name=str(payload["division_name"]),
+                )),
             )
         then.append(PlannedStep(POST_OPENING_REVIEW, {"channel_id": channel_id, "round_id": round_id}))
         asked: dict[str, Any] = {

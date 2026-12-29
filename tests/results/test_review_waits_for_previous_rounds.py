@@ -249,7 +249,6 @@ async def _opened(
 # ---------------------------------------------------------------------------
 
 
-@NOT_WAITING
 @pytest.mark.parametrize("round_2", [
     "NOT_RUN", "AWAITING_RESULTS", "AWAITING_REPORT_VERDICTS", "AWAITING_APPEAL_VERDICTS",
 ])
@@ -284,7 +283,6 @@ async def test_a_round_with_nothing_to_wait_for_opens_at_once(tmp_path, monkeypa
     assert "cannot be posted yet" not in "\n".join(league.texts(SUBMISSION_CHANNEL))
 
 
-@NOT_WAITING
 async def test_a_message_typed_while_the_round_waits_is_left_alone(tmp_path, monkeypatch):
     """Round 3 waits for round 2 when the admin types "when does this go up?" in its channel. The
     message is not marked, answered or deleted, nothing is asked of the queue, and the message
