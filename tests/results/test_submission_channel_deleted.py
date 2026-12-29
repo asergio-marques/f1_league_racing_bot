@@ -34,6 +34,7 @@ from tests.results.test_review_open_change import (
     TABLES_POSTED,
     _amend_round_two,
     _channel_row,
+    _in_tables_channels,
     _fail_the_open_save,
     _league,
     _open,
@@ -1257,13 +1258,13 @@ async def test_a_review_replaced_while_another_round_is_amended_comes_back_publi
         payload = json.loads(asked["payload"])
         named_once = set(payload["left"]) - set(payload["left_reposted"])
         assert named_once
-    posted = (list(league.sent_to(RESULTS_CHANNEL)), list(league.sent_to(STANDINGS_CHANNEL)))
+    before = _in_tables_channels(league)
 
     await _delete_by_hand(league)
 
     assert await stopped_job(league.db_path, "league") is None
     [made] = league.created
     assert NOT_ALL_POSTED in _prompt_text_in(league, made)
-    assert (league.sent_to(RESULTS_CHANNEL), league.sent_to(STANDINGS_CHANNEL)) == posted
+    assert _in_tables_channels(league) == before
     assert (await _channel_row(league.db_path))["results_posted"] == 0
     assert all(league.log().count(line) == 1 for line in named_once)
