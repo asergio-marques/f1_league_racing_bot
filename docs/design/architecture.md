@@ -2114,8 +2114,8 @@ lane where it fails [ARC-CHG-023]. The rule has two halves:
   Two functions whose sends look like posts and are not are named in `NOT_A_POST` with their
   reasons. One is the owner's own `!sync` command (`guild_sync` in the entry point): it deletes the
   owner's message and posts a note that deletes itself, which is a prefix command's reply. The other
-  is the queue's edit of a member's own acknowledgement (`ChangeQueue._update_reply`), which answers
-  the member and posts in no channel.
+  is the queue's edit of a member's own acknowledgement, or of a command's reply lent to a change
+  (`ChangeQueue._update_reply`), which answers the member and posts in no channel.
 
 The four kinds excepted, each with its reason:
 

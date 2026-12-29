@@ -146,8 +146,10 @@ docstring). What reads none of that state is out of the file.
 handed, `StepView` among them, and `drawn_notices_of` and `drawn_notices_in`, which gather the
 notices of the pictures a change's jobs drew, of the jobs of one name and of every job, for its
 outcome (a job discarded, dropped or whose message is gone is listed from what was kept, and from that
-alone, so that none is listed twice), and the decisions that govern them (a post's id saved with its mark, a step's four
-kinds, a job that ends on a fault); `framework/services/queue/queue_records.py` holds the
+alone, so that none is listed twice), with `image_notices_section`, `with_image_notices` and
+`tell_image_notices`, which word those of every job as the section, at the end of a reply or as a
+note added to one; and the decisions that govern them (a post's id saved with its mark, a step's
+four kinds, a job that ends on a fault); `framework/services/queue/queue_records.py` holds the
 bookkeeping over the queue's tables, what is in hand, what was ever asked, the stop notices still
 standing, the job numbering and the emptying of a restored database, which a check, a recovery, a
 restore, a factory reset and the test-mode purge (which spares the notices) call without a queue.
@@ -228,9 +230,33 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   before the reply that points at it. A restart loses it with the reply it feeds, and a log channel
   that refuses costs the link alone. An outcome lists the notices through `drawn_notices_of` or
   `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike [ARC-ERR-012], in
-  one section, "Image notices", whichever change's reply it ends (the image specification's
-  [IMG-PST-025]). *Rejected:* saving the link with the job, a column for a reply that cannot outlive
+  a section headed "Image notices", whichever change's reply it ends (the image specification's
+  [IMG-PST-025]). `with_image_notices` puts it at the end of an outcome, and `tell_image_notices`
+  hands it to a `ChangeType.tell_origin`, for a change that draws after the reply of the change
+  that asked for it [IMG-PST-040]. *Rejected:* saving the link with the job, a column for a reply that cannot outlive
   the restart (`test_an_outcome_links_to_the_line_its_job_named`).
+- **A follow-on is lent the reply of the change that asked for it,** and what its
+  `ChangeType.tell_origin` words is added to that reply while it can be updated [COR-QUE-008]. Only
+  a kind with the hook is lent one. A follow-on of a change that was itself lent a reply is lent
+  that same one, as of the first acknowledgement (`ChangeQueue._reply_to_lend`), so a member's
+  reply reaches a change asked two changes on; the change between them declares the hook even
+  where it draws nothing
+  (`test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`).
+- **A reply that is not a change's can be lent to one** (`ChangeQueue.lend_reply`, `ask`'s
+  *lent*, `send_lent`). A command that words and sends its own reply after asking
+  (`/test-mode advance`) lends it with the ask, which registers it on the change under the save's
+  own lock, before the worker is woken, so the change cannot finish unnoted. A note that arrives
+  before the reply is sent goes with it, and one that arrives while it is being sent is added once
+  it is. A refused send raises to the command's own failure report, and a change refused or dropped
+  at the ask is lent nothing. *Rejected:* registering by the change's id after the ask, which
+  leaves a moment in which the change can finish; and making the command's reply the change's own,
+  which would change its words and its refusals
+  (`test_a_reply_lent_to_an_ask_is_noted_once_the_change_is_done`).
+- **A note the reply has no room for is sent on its own** (`ChangeQueue._add_note`), a private
+  follow-up to the same member, the reply left as it stands. *Rejected:* rewriting the reply with
+  the note: an update sends every part after the first as a new message, so a long reply noted
+  twice would repeat its tail
+  (`test_a_note_that_does_not_fit_the_reply_is_sent_on_its_own`).
 - **A picture's lines are opened by the job that drew it** [ARC-ERR-012], and image marks a post
   aspect's notice block. A drawing knows no member and no change, so image hands its notices back
   grouped by kind, and its line saying why a picture was not drawn, never opened. A post aspect's
@@ -717,7 +743,8 @@ through the real `parse_interaction_create`, so that a library whose dispatch mo
 not a league.
 
 **The framework's posts off the queue** are the exceptions of [ARC-PST-004], in `OutputRouter`,
-`ChangeQueue._update_reply` and `typed_turns`. A handler's post made outside a job is refused
+`ChangeQueue._update_reply`, which edits a member's acknowledgement or a command's reply lent to a
+change, and `typed_turns`. A handler's post made outside a job is refused
 (`posts_in_a_job`, raising `PostedOutsideAJob`, `framework/utils/in_a_job.py`).
 
 ---

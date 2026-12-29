@@ -77,8 +77,9 @@ NOT_A_POST = {
         "that deletes itself: a prefix command's reply"
     ),
     ("framework/services/queue/change_queue.py", "ChangeQueue._update_reply"): (
-        "edits the member's own ephemeral acknowledgement, a WebhookMessage the follow-up "
-        "returned, which answers a member and posts in no channel"
+        "edits the member's own ephemeral acknowledgement, or a command's reply lent to a "
+        "change, a WebhookMessage the follow-up returned, which answers a member and posts in "
+        "no channel"
     ),
 }
 

@@ -650,7 +650,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.test_roster_clear` | `/test-mode roster clear` | every fake driver of the division deleted, their history kept, and an audit entry for each | — |
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of every message of the calendar it replaced |
-| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of every message of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [COR-CAL-023] |
+| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found (each calendar post, then the deletion of every message of the calendar it replaced; each check-in picture swapped in place); on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log [COR-CAL-023]; the notices of the pictures drawn are added to the reply of the setting that asked for it (`tell_image_notices`) |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
 `module.off:<name>` (`module_on` and `module_off` in `framework/models/change.py`), which
@@ -798,7 +798,9 @@ they serve are [ARC-TIM-008] to [ARC-TIM-011]; what follows is core's own code.
   would otherwise fire beside the new one. `season.rounds.rearm` arms nothing: its one job asks a
   re-arming for each round owing work. A re-arming's judging and arming can each be discarded; a
   discarded judging arms nothing, a discard leaves the round as it stands, and `/round rearm` is the
-  remedy.
+  remedy. The pictures a re-arming drew are listed to whoever asked: a league manager's
+  `/round rearm` of one round ends its own reply with them, and each re-arming the bot asks adds
+  its round's to the reply that asked for it (`tell_image_notices`).
 - **`results_left_to_advance`** is core's one rule for whether test mode leaves the submission to
   the advance; where it does, the approval and the amendment drop the leads marked as left to it.
 - **`sign_up_kinds`** is where a module signs its round kinds up at build; `RoundJobs` knows a job
@@ -1488,7 +1490,10 @@ specification [COR-TST-016]).
 the steps passed over at one `now`, for the reason its docstring gives. Each module hands back its
 pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`. The step for each
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
-that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
+that kind down before it runs the step, so a step that raises leaves no job to ask it again. It
+hands the step the command's reply, lent (`framework.md`, "How a change is carried out"), which
+the step passes to the change it asks, so that a forecast or a check-in call posted adds its
+picture's notices to the reply, which stays the command's own. The
 status reads its rounds through the same reader, `read_active_rounds`, cancelled divisions
 included, and asks the modules nothing of a round called off (see "The season lifecycle"). The
 advance reads a round called off too, its division not cancelled: its clean-ups as for any ended

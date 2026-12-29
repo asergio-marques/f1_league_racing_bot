@@ -1064,7 +1064,13 @@ the heading's among them, keeps them on that stop.
 **A picture's notices are the job's to frame and keep** (`framework.md`, "How a change is carried
 out"). The jobs that draw a table, the standings, a verdict or a banner frame and keep theirs, and
 the reply of an approval, an amendment or a sync, `/results standings sync` among them, ends with
-the section that lists them (`review_posting.with_drawn_notices`).
+the section that lists them (`with_image_notices`, the framework's). The changes that draw after
+the reply that asked for them add the section to it (`tell_image_notices`):
+`results.standings.kept_apply` and `results.channel.carry` to their setting's, and
+`results.review.open` to the points button's, where a choice of configuration entered the round's
+last session. `results.resubmission.swap` draws nothing, and declares the hook only so that the
+queue lends it that reply to pass on to the review (`framework.md`, "How a change is carried
+out").
 
 **Three presses delete the channel they were answered in:** the appeals approval, an amendment's
 appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_down` hook, which
