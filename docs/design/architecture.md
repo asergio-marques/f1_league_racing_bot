@@ -465,9 +465,9 @@ way of signing fake drivers up read and the fake drivers signed up and approved,
 in a division read for the season's history, a season's fingerprint taken, a season's pending
 test-mode steps read, a round's progress read for the season's status, a season's confirmation
 judged, a division's final round read, a season ending, a season, division, round or driver deleted,
-a driver merged into another or turned down, a driver's account changed, a base role changed, the
-bot packed, test mode turned on, the bot's in-memory state cleared, the hub's panel gathering its
-options, a module's switch read), core declares a hook. The builder, or the module's wiring it
+a driver merged into another or turned down, a driver's account changed, a base role changed, a
+division's rounds changed, the bot packed, test mode turned on, the bot's in-memory state cleared,
+the hub's panel gathering its options, a module's switch read), core declares a hook. The builder, or the module's wiring it
 calls, signs each module up to it, and core calls whoever signed up. A module turned on or off is
 not a hook but a change of the module's own [ARC-MOD-022].
 

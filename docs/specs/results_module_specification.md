@@ -351,10 +351,11 @@
 
 ### Once every session is in
 - [RES-SUB-048] A round's initial results shall not be posted, nor its penalty review opened, until every previous round of its division is final or cancelled. Its sessions may be submitted meanwhile.
-  - [RES-SUB-049] Once they are all in, the submission channel shall say that the initial results cannot be posted yet, naming the round waited for.
+  - [RES-SUB-049] Once they are all in, the submission channel shall say that the initial results cannot be posted yet, naming every round waited for. The message shall be replaced as those rounds change.
   - [RES-SUB-050] Once the last round waited for is final or cancelled, the bot shall by itself post the initial results and the standings and open the review, after that round's own posts, and take that message down.
   - [RES-SUB-051] Where several rounds wait, they shall go in the order of the rounds, each once the one before it is final.
   - [RES-SUB-052] A round whose every session was entered as not held has no initial results, and does not wait.
+  - [RES-SUB-062] Nothing that posts a division's results or standings again shall post those of a round still awaiting results [COR-RND-009], and the latest raced round is judged without it. Its points are worked out again with the rest.
 - [RES-SUB-053] Where the round waits for no previous one, the channel shall be told after the last paste of a first submission or a resubmission that the provisional results and standings are being posted, the penalty review following, with the number of the job and, where the queue is stopped, that they are posted once the stopped job is cleared. In a resubmission the job is the one that replaces the round's results.
 - [RES-SUB-054] The round's results and standings shall be posted as Provisional Results, and its penalty review opened in the same channel, as set out under Reviewing a round's results.
 

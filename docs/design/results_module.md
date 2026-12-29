@@ -29,7 +29,7 @@ queue or a core hook hands in: nothing in `results/` commits.
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `round_submission_channels` | a round's results submission and its review: the channel, the flags of where it stands (`closed`, `in_penalty_review`, `results_posted`, `resubmitting`), who started a resubmission, and the ids of the review's prompt, the appeals prompt, the approval question and the resubmission's announcement | `UNIQUE (round_id)` |
+| `round_submission_channels` | a round's results submission and its review: the channel, the flags of where it stands (`closed`, `in_penalty_review`, `results_posted`, `resubmitting`), who started a resubmission, the ids of the review's prompt, the appeals prompt, the approval question, the resubmission's announcement and the message saying that the round waits (`waiting_message_id`), and the numbers of the rounds that message names (`waiting_for`) | `UNIQUE (round_id)` |
 | `round_amend_channels` | one amendment of a round's results: the channel, the sessions re-entered, the round as it stands before stage one, the deadline, `closed_at`, the announcements its report stage supersedes, who opened it, when its report stage is approved, when its latest prompt appeared | `UNIQUE (round_id)` |
 | `resubmission_drafts` | one session's paste in a resubmission, held until the swap | keyed by round and session |
 | `amend_drafts` | one session's paste in an amendment | keyed by amendment and session; goes with its amendment by cascade |
@@ -147,7 +147,7 @@ the code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `round_submission_channels` | `submission_store` | a submission opened, closed, forgotten and moved to another channel; its review opened and its results marked as posted; the messages of the review's and the appeals' prompts, of the approval question and of a resubmission's announcement; a resubmission begun and ended; a deleted round's row or an erased season's; and, by a pack, the messages of the review's prompt and of the resubmission's announcement cleared |
+| `round_submission_channels` | `submission_store` | a submission opened, closed, forgotten and moved to another channel; its review opened and its results marked as posted; the messages of the review's and the appeals' prompts, of the approval question and of a resubmission's announcement; the message saying that the round waits, with the rounds it names, recorded, forgotten, and cleared by a move to another channel and by a pack; a resubmission begun and ended; a deleted round's row or an erased season's; and, by a pack, the messages of the review's prompt and of the resubmission's announcement cleared |
 | `round_amend_channels` | `round_amendment_store` | an amendment opened with its channel, and when its latest prompt appeared; the round as it stood before, the deadline, and the claim on one being put back; the announcements superseded; its reports approved; closed; and deleted with its channel, its round or its season |
 | `resubmission_drafts` | `submission_store` | a session of a resubmission held, and a round's drafts dropped as one begins or ends, or as the round goes |
 | `amend_drafts` | `round_amendment_store` | a session's paste held, and an amendment's drafts deleted as it ends unfinished |
@@ -407,7 +407,8 @@ The code gives a results change one of three lanes:
   replacement of a deleted submission channel;
 - **the round's lane**, `channel:<submission channel>`, the conversation of a round's submission and
   its review: a paste's turn, the configuration's choice, a resubmission's start, a staging, the
-  approval question, the locked channel's warning and its clear, the review's prompt put up, and
+  approval question, the message saying that the round waits, the locked channel's warning and its
+  clear, the review's prompt put up, and
   the closing of a submission whose every session is cancelled;
 - **the amendment's lane**, `channel:<amendment channel>`: a paste's turn, the configuration's
   choice, a staging and the approval question of the amendment's review, a stage's prompt, and the
@@ -486,7 +487,7 @@ earlier turn waits [ARC-PST-004]; a message typed in a locked review channel is 
 
 | Kind | Lane | Jobs |
 |---|---|---|
-| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open` or `results.submission.all_cancelled` asked in the same save; where the season holds several configurations, the picker is posted instead [RES-SUB-029] |
+| `results.submission.turn` | the round's | `judge`; `settle`; **`save_session`**: the session's header, rows and points, `results.submission.lineup` asked where the lineup no longer holds its drivers as judged, and, on the last session, `results.review.open`, `results.review.wait` where the round waits, or `results.submission.all_cancelled`, asked in the same save; where the season holds several configurations, the picker is posted instead [RES-SUB-029] |
 | `results.resubmission.turn` | the round's | as above, with **`save_draft`** in place of the save; the last draft asks `results.resubmission.swap` |
 | `results.amend.turn` | the amendment's | `judge`; the paste deleted; **`save_draft`**; the next prompt and its lapse timer armed again [RES-AMD-038]. A refused paste's **`end_amendment`** drops the drafts and closes the row, asking `results.amend.close` |
 | `results.review.lock` | the round's | the message deleted; the warning posted, its row saved with its mark; `arm_clear`. Repeatable |
@@ -516,13 +517,14 @@ earlier turn waits [ARC-PST-004]; a message typed in a locked review channel is 
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `results.submission.replace_channel` | `ResultsCog.on_guild_channel_delete`; `recover_review`; the `close` of `results.review.open`, `results.review.prompt` or `results.appeals.open` whose prompt found the channel gone | **`settle`**†, which for a first submission clears it and asks `results.submission.open`, and for a round ending as not held does nothing; else `create_channel`†, the round's row pointed at the channel; **`ask_review`**†, the log line and the review asked back. On the league lane, as the bot |
+| `results.submission.replace_channel` | `ResultsCog.on_guild_channel_delete`; `recover_review`; the `close` of `results.review.open`, `results.review.prompt` or `results.appeals.open` whose prompt found the channel gone | **`settle`**†, which for a first submission clears it and asks `results.submission.open`, and for a round ending as not held does nothing; else `create_channel`†, the round's row pointed at the channel; **`ask_review`**†, the log line and the review asked back, or `results.review.wait` where the round waits. On the league lane, as the bot |
 
 **A follow-on**, asked in another change's save
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs (those and the snapshots left out where another round of the division is being amended as the save runs); the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
+| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, the end of a wait, or an approval whose `apply` a league admin discards | `names`; **`open`**, which opens nothing where the round waits, asking `results.review.wait`, and otherwise: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs (those and the snapshots left out where another round of the division is being amended as the save runs); the prompt, and the old prompt's deletion; the message saying that the round waited, deleted after the prompt; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
+| `results.review.wait` | the last paste, the review's opening, a replaced channel, a restart, or an ending of a round that changes what a waiting round waits for | **`post_waiting`**: the message naming the rounds waited for, saved on the submission row with its mark; `delete_message`, for the message it replaces. On the round's lane, as the bot |
 | `results.review.prompt` | the review's or the report approval's `close` | the prompt (the appeals prompt for stage two) put up on the round's lane, with its line; `close`† |
 | `results.resubmission.swap` | the last resubmission draft | **`swap`**: the round's results replaced by the drafts, the records of what the sessions posted left standing, the drafts deleted, the review asked again. Where every session is cancelled, the records of the sessions not entered again are removed and their messages handed to `results.submission.all_cancelled`, asked in place of the review |
 | `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings (where only the latest round's are kept, the latest raced round's alone, which puts the round before back); the notices, with the live attendance sheet posted again by attendance's own subscriber to the same hook, and the latest raced round's standings, or the opening classification where no round is raced, posted again, the former dropped where the later-rounds repost already posts that round; the calendar; `ask_close` |
@@ -660,6 +662,20 @@ round's lane and approved on the league lane:
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
 
+**A round waits before stage one while an earlier round of its division is unfinished**
+[RES-SUB-048] (`review_wait`'s docstring). Waiting is no status and no flag: it is read from an
+open submission with no review, every session in, one of them with results, and an earlier round
+neither final nor cancelled, so the round still awaits its results by status. Every ending that can
+free it asks in its own save what the waiting rounds are now owed (`wait_follow_ons_on`): the
+appeals approval, a round ended as not held, and, through `division_rounds_changed`, a round
+cancelled or renumbered. The opening judges the wait again in its save, since an amendment queued
+ahead of it may have put an unfinished round before it. Because status does not tell a waiting
+round apart, results refuses its amendment through `amendment_judged`, and no new lineup is taken
+once every session is in. *Rejected:* a status of its own, which every rule reading a round's
+status would have to learn. *Rejected:* keeping the ids of the rounds the message names, since a
+renumbering changes the message without changing them.
+
+
 ### A submission channel deleted by hand
 
 A round's submission and review can be worked only in its channel, so a deleted one is replaced
@@ -696,6 +712,8 @@ server missing from the cache, or marked unavailable, says nothing.
   carries over: whether the tables stand, the lines naming a discarded one or saying that they were
   held back, and a cancel's line and record. A prompt asked without publishing says nothing of the
   tables: the submission row does.
+- **A round that waits is owed no review.** `ask_review` says in the log that its results are kept
+  and asks `results.review.wait` in the new channel, the move having cleared the message recorded.
 - **The reopened first submission is the restart's**: both clear it by `clear_submission_on`, and
   the replacement's channel is created as an opening's is (`submission_channel_request`).
 
@@ -873,7 +891,9 @@ left to that opening (the comments in `start_up_steps`;
 itself; `recover_review` leaves a round whose review or submission a change is carrying out to it,
 save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
 else of it is in hand unless a replacement of that channel already is, and reads
-`queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring).
+`queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring). A
+round that waits is judged before that mark: it is left as it is, `results.review.wait` asked only
+where the row names no message [RES-RST-004].
 
 **A failed recovery reports once** [ARC-TIM-022]. The step raises one `RecoveryFailed` carrying
 `rounds_called`, each as core names it (`RoundsFailed`, `framework/models/recovery.py`), for the
@@ -1100,6 +1120,8 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `cancellation_notices` (twice) | `cancellation_notice.notices_on`, then `standings_redraw.redraw_on` | plans the called-off notes: a round's two at once only where its start has passed, otherwise its kept timer's change posts them; then the latest raced round's standings, or the opening classification where no round is raced, posted again, after the division's other modules' jobs and before its calendar |
 | `cancellation_steps` (three times) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps`, `standings_redraw.redraw_steps` | defines the deletion of a submission channel, the notes' jobs (`NOTIFY_RESULTS`, `NOTIFY_STANDINGS`), and the standings' redraws (`REDRAW_STANDINGS`, `REDRAW_OPENING_STANDINGS`) with the deletion of the old messages, one `DELETE_MESSAGE` for each channel |
 | `rounds_made_final` | `result_submission_service.rounds_made_final_on` | marks the drivers who raced as former drivers |
+| `amendment_judged` | `review_wait.amendment_judged` | refuses an amendment of a round whose every session is in and which core would still allow |
+| `division_rounds_changed` | `review_wait.wait_follow_ons_on` | hands back, inside the save that cancels a round or renumbers the division, the opening of the round now free and the messages now out of date |
 | `season_approved` | `season_points_service.snapshot_configs_to_season_on` | copies the attached configurations onto the season |
 | `placements_confirmed`, `placements_confirmed_steps` | `season_standings_posts.placements_confirmed_on`, `opening_steps` | plans and defines the opening classification |
 | `season_completed`, `season_completed_steps` | `season_standings_posts.season_completed_on`, `final_steps` | plans and defines the final classification |

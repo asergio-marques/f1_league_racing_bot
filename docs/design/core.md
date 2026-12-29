@@ -962,11 +962,12 @@ which each `_sign_up_to_*` docstring states where it matters.
 |---|---|---|---|
 | `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, weather, image | `start_up` |
 | `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the placements review's date faults, the status and a clean-ups-only re-arm; results answers whatever its switch |
-| `amendment_judged` | A | attendance, weather | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
+| `amendment_judged` | A | attendance, weather, results | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
 | `round_amended`, `round_clean_ups_due` | A | weather, attendance | `round_amend_change` |
 | `round_armed` | A | attendance, weather, results | `round_amend_change` |
 | `amendment_steps` | P | weather, attendance | `round_amend_change` |
 | `amendment_step_failure` | P | weather, attendance | `round_amend_change` |
+| `division_rounds_changed` | A | results | `cancellation_changes` (`/round cancel`, after the round is cancelled) and `round_amend_change` (after the renumbering, where the moment changed), each inside its save, which returns the follow-ons handed back |
 | `cancellation_refused` | A | results | `cancellation_changes` |
 | `rounds_called_off` | A | results, attendance | `cancellation_changes`, which hands it every round the cancellation concerns, each marked called off or not: the one round of `/round cancel`, every round of the division for a division's, and every round of each division not already cancelled for a season's (whose `with_division` steps core plans for the divisions still running alone), since what a round raced or ended as not held left posted has lost the timer that would have taken it down |
 | `cancellation_notices` | A | attendance (twice: its notice, its sheet's redraw), weather, results (twice: its notes, its standings' redraw) | `cancellation_changes`, and `season_service.end_round_not_held_on`, results' not-held round end's writer; each hands the hook the round, where one is cancelled, and the moment it judges at (`now`); the hook carries what each module posts for a division told of a cancellation, its notices and its reposts, in the order the subscribers sign up, and a module names a job it plans in its own payload (`notice_target`, `picture_target` with `redo`, and `earlier_post_stands` where no command redoes it, `deletion_target`), since core names a discarded job by what the payload says |
