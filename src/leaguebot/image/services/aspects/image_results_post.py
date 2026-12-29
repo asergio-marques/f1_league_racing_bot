@@ -20,7 +20,7 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING
 
-from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.models.results_drawing import RESULTS_ASPECT  # noqa: F401 — re-exported
 
@@ -86,15 +86,19 @@ async def render_png(
     )
 
 
-def fault(what: str, detail: str) -> str:
-    """The line saying why the picture of *what* was not drawn, headed by the toggle's name."""
-    return f"⚠️ {RESULTS_TOGGLE_NAME} — {what}: {detail}"
+def fault(what: str, detail: str) -> FaultWords:
+    """The line saying why the picture of *what* was not drawn, headed by the toggle's name: it is
+    marked with where its fault lies and carries *detail* bare (`FaultWords`), for the posting
+    module that writes it."""
+    return FaultWords(
+        f"⚠️ {RESULTS_TOGGLE_NAME} — {what}: {detail}", source_of(detail), reason=detail
+    )
 
 
 def lines_of(what: str, decision) -> tuple[str, ...]:
     """The lines a render's notices and problem make, naming *what* they pertain to.
 
-    The problem's line is marked with where its fault lies (`FaultWords`): the posting module that
+    The problem's line is `fault`'s, marked with where its fault lies: the posting module that
     writes the line adds what puts it right, as the picture's fault calls for.
     """
     from leaguebot.image.services.render.image_render_service import ImageRenderService
@@ -103,5 +107,5 @@ def lines_of(what: str, decision) -> tuple[str, ...]:
     if decision.notices:
         lines.append(ImageRenderService.format_notices(decision.notices, subject=what))
     if decision.problem is not None:
-        lines.append(FaultWords(fault(what, decision.problem.detail), decision.problem.source))
+        lines.append(fault(what, FaultWords(decision.problem.detail, decision.problem.source)))
     return tuple(lines)

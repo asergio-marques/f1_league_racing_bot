@@ -7,7 +7,9 @@ and the review's results carry the source as a field (job results are persisted)
 
 On the paths that carry only words, the words carry the source with them: `FaultWords` is a
 `str` marked with its `FaultSource`, so it reads, joins and compares as any problem does, and
-`source_of` reads the mark back, taking an unmarked string as the league's own refusal.
+`source_of` reads the mark back, taking an unmarked string as the league's own refusal. The words
+also keep in `reason` why the picture was not drawn, bare of whatever a line puts before it, for
+what says it again in words of its own.
 
 Plain data: it imports no Discord and no database.
 """
@@ -26,16 +28,21 @@ class FaultSource(str, Enum):
 
 
 class FaultWords(str):
-    """The words for a picture's fault, marked with where it lies in `source`.
+    """The words for a picture's fault, marked with where it lies in `source`, *reason* being why
+    the picture was not drawn: the words themselves where none is given.
 
     Formatting or joining one gives a plain string, with the mark gone, which `source_of` then
     reads as the league's: hand the words on whole, or keep the source beside what is built."""
 
     source: FaultSource
+    reason: str
 
-    def __new__(cls, words: str, source: FaultSource) -> FaultWords:
+    def __new__(
+        cls, words: str, source: FaultSource, *, reason: str | None = None
+    ) -> FaultWords:
         marked = super().__new__(cls, words)
         marked.source = source
+        marked.reason = str(words if reason is None else reason)
         return marked
 
 

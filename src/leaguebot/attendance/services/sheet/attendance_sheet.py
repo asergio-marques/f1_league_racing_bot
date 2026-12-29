@@ -753,10 +753,13 @@ async def _sheet_attachment(
             "post_attendance_sheet: the graphic could not be drawn for division %s: %s",
             division_id, exc, exc_info=True,
         )
+        # Under a season's cancellation nothing posts the picture again, whatever broke it
+        # [ATT-SHT-054]; otherwise the line stands as the drawing words the fault.
+        tail = f". To put it right: {_NOTHING_PUTS_IT_RIGHT}" if season_cancelled else ""
         _note(
             faults,
             "the graphic could not be drawn, so the sheet is posted as text: "
-            f"{drawing.drawing_fault(exc)}",
+            f"{drawing.drawing_fault(exc)}{tail}",
         )
         return None
 

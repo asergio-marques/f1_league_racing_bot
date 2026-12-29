@@ -350,9 +350,7 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     pytest.param("TEMPLATE_INVALID", id="template fault"),
     pytest.param("CONVERTER_ABSENT", id="converter absent"),
     pytest.param("DRAWING_FAULT", id="the bot's fault"),
-    pytest.param("raises", id="the bot's fault, met before the render", marks=pytest.mark.xfail(
-        strict=True, reason="#1178: a sheet the bot itself failed to draw does not say that "
-        "nothing puts it right")),
+    pytest.param("raises", id="the bot's fault, met before the render"),
 ])
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
     tmp_path, kind, opening,

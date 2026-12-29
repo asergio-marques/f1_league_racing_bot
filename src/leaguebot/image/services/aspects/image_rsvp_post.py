@@ -27,7 +27,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.models.fault_source import FaultWords, source_of
 
 if TYPE_CHECKING:
     import discord
@@ -51,9 +51,13 @@ def describe(*, season_number: Any, division_name: str, round_number: Any) -> st
     return f"check-in call of round {round_number} in {season}**{division_name}**"
 
 
-def fault(what: str, detail: str) -> str:
-    """The line saying why the picture of *what* was not drawn, headed by the toggle's name."""
-    return f"⚠️ {RSVP_TOGGLE_NAME} — {what}: {detail}"
+def fault(what: str, detail: str) -> FaultWords:
+    """The line saying why the picture of *what* was not drawn, headed by the toggle's name: it is
+    marked with where its fault lies and carries *detail* bare (`FaultWords`), for the posting
+    module that writes it."""
+    return FaultWords(
+        f"⚠️ {RSVP_TOGGLE_NAME} — {what}: {detail}", source_of(detail), reason=detail
+    )
 
 
 async def render_check_in(
@@ -124,7 +128,7 @@ async def render_check_in(
         lines.append(ImageRenderService.format_notices(decision.notices, subject=what))
     if not decision.posts_image:
         if decision.problem is not None:
-            lines.append(FaultWords(fault(what, decision.problem.detail), decision.problem.source))
+            lines.append(fault(what, FaultWords(decision.problem.detail, decision.problem.source)))
         return None, tuple(lines)
     png = decision.png_paths[0]
     return discord.File(str(png), filename=Path(png).name), tuple(lines)

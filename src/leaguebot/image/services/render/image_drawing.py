@@ -564,7 +564,10 @@ class ImageDrawing:
             raise  # a module that never signed up is a fault in the bot's assembly, not a reading
         except Exception as exc:  # noqa: BLE001 — never break a posting on this reader
             log.error("weather: enablement check failed: %s", exc, exc_info=True)
-            return False, f"it could not be read whether a picture is due: {describe_fault(exc)}"
+            return False, FaultWords(
+                f"it could not be read whether a picture is due: {describe_fault(exc)}",
+                FaultSource.BOT,
+            )
 
     async def attach_forecast(
         self, round_id: int, phase: int, *, values: ForecastValues

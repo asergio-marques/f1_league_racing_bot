@@ -88,15 +88,19 @@ class BannerRender:
         return self.png is not None
 
 
-def fault(what: str, detail: str) -> str:
-    """The line saying why the picture of *what* was not drawn, headed by the toggle's name."""
-    return f"⚠️ {BANNER_TOGGLE_NAME} — {what}: {detail}"
+def fault(what: str, detail: str) -> FaultWords:
+    """The line saying why the picture of *what* was not drawn, headed by the toggle's name: it is
+    marked with where its fault lies and carries *detail* bare (`FaultWords`), for the posting
+    module that writes it."""
+    return FaultWords(
+        f"⚠️ {BANNER_TOGGLE_NAME} — {what}: {detail}", source_of(detail), reason=detail
+    )
 
 
 def lines_of(what: str, render: BannerRender) -> tuple[str, ...]:
     """The lines a render's notices and problem make, naming *what* they pertain to.
 
-    The problem's line is marked with where its fault lies (`FaultWords`): the posting module that
+    The problem's line is `fault`'s, marked with where its fault lies: the posting module that
     writes the line adds what puts it right, as the picture's fault calls for.
     """
     from leaguebot.image.services.render.image_render_service import ImageRenderService
@@ -105,7 +109,7 @@ def lines_of(what: str, render: BannerRender) -> tuple[str, ...]:
     if render.notices:
         lines.append(ImageRenderService.format_notices(render.notices, subject=what))
     if render.problem:
-        lines.append(FaultWords(fault(what, render.problem), source_of(render.problem)))
+        lines.append(fault(what, render.problem))
     return tuple(lines)
 
 

@@ -398,8 +398,6 @@ _INTERNAL = "the bot hit an internal fault"
         f"it could not be read whether a picture is due: {_INTERNAL}", "BOT",
         id="forecast-switch_not_read"),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a picture's fault line does not carry its bare reason")
 async def test_a_picture_s_fault_line_carries_its_reason_and_whose_fault_it_is(
     monkeypatch, kind, met, reason, source,
 ):
