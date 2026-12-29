@@ -183,3 +183,26 @@ async def test_a_mid_season_review_names_every_private_fault_in_order_and_withho
         "⛔ **The image module is not correctly configured.**",
     ]
     assert (review.question, review.evidence) == (None, None)
+
+
+async def test_a_sound_configuration_review_carries_its_question_and_evidence(services):
+    """Season 3 is in Configuration with nothing at fault. The review hands back the question,
+    naming its reviewer, with the season's evidence, and tells the reviewer nothing privately."""
+    config = MagicMock()
+    config.get_server_config = AsyncMock(return_value=SimpleNamespace(
+        test_mode_active=False, base_role_id=901, driver_role_id=902
+    ))
+    services.pop("season_service")
+
+    review = await season_review_report.configuration_review(
+        _season(SeasonStage.CONFIGURATION), None, REVIEWER,
+        config_service=config,
+        review_sections_read=AwaitedHook(),
+        configuration_faults=AsyncMock(return_value=[]),
+        **services,
+    )
+
+    assert review.question is not None
+    assert f"Reviewed by <@{REVIEWER}>" in review.question
+    assert review.evidence == EVIDENCE
+    assert review.faults == []

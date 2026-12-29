@@ -8,6 +8,7 @@ the hooks it reads as keywords, named as the bot carries them [ARC-LAY-035].
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,6 +16,7 @@ from typing import Any
 import discord
 
 from leaguebot.core.models.season import Season
+from leaguebot.core.models.server_config import ServerConfig
 from leaguebot.core.services.drivers.placement_service import PlacementService
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.services.drivers.team_service import TeamService
@@ -32,6 +34,7 @@ from leaguebot.core.services.seasons.review_sections import (
 )
 from leaguebot.core.services.seasons.season_review_changes import REVIEW_WINDOW
 from leaguebot.core.services.seasons.season_service import SeasonCapacityCounts, SeasonService
+from leaguebot.core.services.settings.config_service import ConfigService
 from leaguebot.framework.services.switches.module_service import ModuleService, SwitchNotSignedUp
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.utils.messages import discord_ts
@@ -42,6 +45,7 @@ log = logging.getLogger(__name__)
 REVIEW_MINUTES = REVIEW_WINDOW // timedelta(minutes=1)
 
 PLACEMENTS_REVIEW = "/season placements-review"
+CONFIGURATION_REVIEW = "/season config-review"
 
 
 @dataclass(frozen=True)
@@ -222,16 +226,8 @@ async def placements_review(
     # ── One post per subsection ─────────────────────────────
     #
     # In the order a manager reads them: the season and what is switched on,
-    # then each module's own configuration, then the image outputs. A subsection
-    # holding nothing is not sent at all — a module that is off has no
-    # configuration to review, and an empty heading is only noise.
-    #
-    # Each is handed over whole: one past Discord's limit (the image subsection alone can
-    # be) is divided by the posting handler, an output staying with the reasons beneath it.
-    for block in (header_lines, *[section.lines for section in sections], image_lines):
-        body = "\n".join(block).strip()
-        if body:
-            report.append(body)
+    # then each module's own configuration, then the image outputs.
+    report += _posted(header_lines, *(section.lines for section in sections), image_lines)
 
     # ── Per-division blocks (4 messages each) ────────────────
     # The rounds are read once here, and the review's calendars are made from them.
@@ -614,6 +610,128 @@ async def mid_season_review(
             fingerprint_areas_read=fingerprint_areas_read,
         ) if offered else None,
     )
+
+
+async def configuration_review(
+    season: Season,
+    guild: discord.Guild | None,
+    reviewer_id: int,
+    *,
+    db_path: str,
+    config_service: ConfigService,
+    module_service: ModuleService,
+    team_service: TeamService,
+    image_drawing: ImageDrawing,
+    review_sections_read: AwaitedHook,
+    configuration_faults: Callable[[int, discord.Guild | None], Awaitable[list[str]]],
+    fingerprint_areas_read: AwaitedHook,
+) -> SeasonReview:
+    """The configuration of the season in Configuration, and the question that confirms it.
+
+    Every module's configuration is shown subsection by subsection, in the words and the order of
+    the placements review, save the divisions, which do not exist yet. **Every fault is named in
+    the report itself**, at its end, so the reviewer is told nothing privately.
+
+    *configuration_faults* is the reader the builder makes
+    (`approval_checks.configuration_faults`), which the confirmation refuses on too.
+    """
+    sections = await read_review_sections(
+        review_sections_read,
+        Review.CONFIGURATION,
+        season_id=season.id,
+        division_ids=[],
+    )
+    server_config = await config_service.get_server_config()
+    test_mode = bool(server_config is not None and server_config.test_mode_active)
+    lines = [
+        f"**Configuration Review (Season #{season.season_number} — F1 {season.game_edition})**",
+        "",
+        f"  Test mode: {'✅ On' if test_mode else '❌ Off'}",
+        "",
+        *module_review_lines(
+            await _module_states(module_service),
+            {section.module: section.modules_note for section in sections},
+        ),
+        *_league_roles_lines(server_config),
+        "**Teams**",
+    ]
+    for team in await team_service.get_teams_with_roles():
+        role = f"<@&{team['role_id']}>" if team["role_id"] else "no role"
+        lines.append(f"  {team['full_name']} — `{team['name']}` → {role}")
+    lines.append("")
+
+    images_on = await module_service.is_enabled("images")
+    report = _posted(
+        lines,
+        *(section.lines for section in sections),
+        await image_section(image_drawing, images_on),
+    )
+
+    faults = await configuration_faults(season.id, guild)
+    if faults:
+        body = "\n".join(f"- {fault}" for fault in faults)
+        report.append(
+            "⛔ **The configuration cannot be confirmed yet.**\n"
+            f"{body}\n"
+            "Put these right, then run `/season config-review` again."
+        )
+    offered = not faults
+    return SeasonReview(
+        command=CONFIGURATION_REVIEW,
+        season_id=season.id,
+        view="configuration",
+        report=report,
+        pictures=[],
+        faults=[],
+        question=(
+            "📋 **Do you confirm this season's configuration?**\n"
+            f"Reviewed by <@{reviewer_id}>. Confirmation is open to them or to a "
+            f"league admin for the next {REVIEW_MINUTES} minutes. Once "
+            "confirmed, the team list, the game edition, test mode and the signup module, "
+            "save its time slots, are fixed for this season."
+        ) if offered else None,
+        evidence=await _evidence(
+            season.id,
+            db_path=db_path,
+            module_service=module_service,
+            image_drawing=image_drawing,
+            fingerprint_areas_read=fingerprint_areas_read,
+        ) if offered else None,
+    )
+
+
+def _league_roles_lines(server_config: ServerConfig | None) -> list[str]:
+    """The league's base role and driver role, as the configuration review reports them.
+
+    Shown whatever modules are enabled, the roles being the league's rather than the
+    signup module's. Whether their absence is a fault is the signup module's to say; see
+    `approval_checks.configuration_faults`.
+
+    **The configuration review alone.** Confirming the configuration fixes both roles
+    until the season ends, so the placements review has nothing to say of them that the
+    confirmed configuration did not.
+    """
+
+    def _role(role_id: int | None) -> str:
+        return f"<@&{role_id}>" if role_id else "*(not configured)*"
+
+    return [
+        "**Roles**",
+        f"  Base role: {_role(server_config.base_role_id if server_config else None)}",
+        f"  Driver role: {_role(server_config.driver_role_id if server_config else None)}",
+        "",
+    ]
+
+
+def _posted(*blocks: list[str]) -> list[str]:
+    """The report's sections made of *blocks*, one post each. One holding nothing is left out: a
+    module that is off has no configuration to review, and an empty heading is only noise.
+
+    Each is handed over whole: one past Discord's limit (the image section alone can be) is
+    divided by the posting handler, an output staying with the reasons beneath it.
+    """
+    bodies = ("\n".join(block).strip() for block in blocks)
+    return [body for body in bodies if body]
 
 
 async def _module_states(module_service: ModuleService) -> list[tuple[str, bool]]:

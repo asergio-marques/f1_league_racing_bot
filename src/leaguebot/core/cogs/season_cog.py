@@ -14,7 +14,6 @@ Commands:
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Literal
 
 import discord
@@ -22,28 +21,19 @@ from discord import app_commands
 from discord.ext import commands
 
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.seasons import approval_checks, season_review_report
+from leaguebot.core.services.seasons import season_review_report
 from leaguebot.core.services.cancellations.cancellation_changes import (
     SEASON_CANCEL,
     SEASON_NO_SEASON,
 )
-from leaguebot.core.services.rounds.round_moments import read_round_leads
 from leaguebot.core.services.seasons.season_progress import build_season_status
-from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, read_refusals
-from leaguebot.core.services.seasons.review_sections import (
-    MODULE_ORDER,
-    Review,
-    module_review_lines,
-    read_division_lines,
-    read_review_sections,
-)
 from leaguebot.core.services.rounds.round_rearm_requests import (
     ROUNDS_REARM,
     SEASON_REARM_COMMAND,
     rearm_stage_refusal,
 )
 from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_SETUP
-from leaguebot.core.services.seasons.season_review_report import REVIEW_MINUTES, SeasonReview
+from leaguebot.core.services.seasons.season_review_report import SeasonReview
 from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST
 from leaguebot.core.services.seasons.season_end_changes import (
     ABORT_NO_SEASON,
@@ -65,12 +55,9 @@ from leaguebot.core.utils.channel_guard import (
     changes_nothing,
 )
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.utils.messages import chunk_message, discord_ts
+from leaguebot.utils.messages import chunk_message
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.log_lines import refuse
-
-log = logging.getLogger(__name__)
-
 
 # ---------------------------------------------------------------------------
 # Cog
@@ -132,13 +119,6 @@ class SeasonCog(commands.Cog):
             what=describe(interaction),
         )
 
-    async def _module_states(self) -> list[tuple[str, bool]]:
-        """Each module's switch by its key, in the reviews' one order (`MODULE_ORDER`), as both
-        reviews' Modules section is written from."""
-        return [
-            (key, await self.bot.module_service.is_enabled(key)) for key in MODULE_ORDER
-        ]
-
     async def _put_review(self, interaction: discord.Interaction, review: SeasonReview) -> None:
         """Tell the reviewer, privately, what withholds the button of *review*, then ask the
         change queue to post it (`season.review.post`).
@@ -164,68 +144,6 @@ class SeasonCog(commands.Cog):
                 "question": review.question,
                 "evidence": review.evidence,
                 "view": review.view,
-            },
-            interaction=interaction,
-            what=describe(interaction),
-        )
-
-    async def _ask_review(
-        self,
-        interaction: discord.Interaction,
-        command: str,
-        season_id: int,
-        report: list[str],
-        pictures: list[dict[str, Any]],
-        *,
-        offered: bool,
-        view: str,
-        question: str | None = None,
-    ) -> None:
-        """Ask the change queue to post the review the command has computed (`season.review.post`).
-
-        The command posts nothing public itself: the queue posts a notice that the pictures are
-        being drawn, then the *report*'s sections, each picture slotted in after the sections its
-        ``after_sections`` counts, then the question where the review *offered* it, in the
-        channel the command was run in. The reply is the queue's
-        acknowledgement, updated with the outcome, and a stopped queue holds the review whole.
-
-        *question* is the text of the question (the placements review's by default); *view*
-        names the button's family, as the builder's factory knows it. The evidence the report
-        was computed from is taken here, now that the report is complete, and kept with the
-        question for the press to compare the season against.
-        """
-        from leaguebot.core.services.seasons.season_fingerprint_service import take_fingerprint
-
-        evidence = None
-        if offered:
-            evidence = (
-                await take_fingerprint(
-                    self.bot.db_path,
-                    season_id,
-                    drawing=self.bot.image_drawing,
-                    module_service=self.bot.module_service,
-                    fingerprint_areas_read=self.bot.fingerprint_areas_read,
-                )
-            ).areas
-            if question is None:
-                question = (
-                    f"\U0001f4cb **Do you accept this season configuration?**\n"
-                    f"Reviewed by <@{interaction.user.id}>. Approval is open to them or to a "
-                    f"league admin for the next {REVIEW_MINUTES} minutes, "
-                    f"after which this review expires and must be run again."
-                )
-        await self.bot.change_queue.ask(
-            SEASON_REVIEW_POST,
-            {
-                "channel_id": interaction.channel_id,
-                "season_id": season_id,
-                "reviewer_id": interaction.user.id,
-                "review": command,
-                "pictures": pictures,
-                "report": report,
-                "question": question if offered else None,
-                "evidence": evidence,
-                "view": view,
             },
             interaction=interaction,
             what=describe(interaction),
@@ -318,29 +236,6 @@ class SeasonCog(commands.Cog):
     # /season config-review — confirming the configuration
     # ------------------------------------------------------------------
 
-    async def _league_roles_review_lines(self) -> list[str]:
-        """The league's base role and driver role, as the configuration review reports them.
-
-        Shown whatever modules are enabled, the roles being the league's rather than the
-        signup module's. Whether their absence is a fault is the signup module's to say; see
-        `approval_checks.configuration_faults`.
-
-        **The configuration review alone.** Confirming the configuration fixes both roles
-        until the season ends, so the placements review has nothing to say of them that the
-        confirmed configuration did not.
-        """
-        server_cfg = await self.bot.config_service.get_server_config()
-
-        def _role(role_id: int | None) -> str:
-            return f"<@&{role_id}>" if role_id else "*(not configured)*"
-
-        return [
-            "**Roles**",
-            f"  Base role: {_role(server_cfg.base_role_id if server_cfg else None)}",
-            f"  Driver role: {_role(server_cfg.driver_role_id if server_cfg else None)}",
-            "",
-        ]
-
     @season.command(
         name="config-review",
         description="Review the season's configuration and confirm it.",
@@ -367,65 +262,20 @@ class SeasonCog(commands.Cog):
             return
 
         await interaction.response.defer(ephemeral=True)
-        module = self.bot.module_service
-        # Every module's configuration, subsection by subsection, in the words and the
-        # order of the placements review — save the divisions, which do not exist yet.
-        sections = await read_review_sections(
-            self.bot.review_sections_read,
-            Review.CONFIGURATION,
-            season_id=season.id,
-            division_ids=[],
-        )
-        server_config = await self.bot.config_service.get_server_config()
-        test_mode = bool(server_config is not None and server_config.test_mode_active)
-        lines = [
-            f"**Configuration Review (Season #{season.season_number} — F1 {season.game_edition})**",
-            "",
-            f"  Test mode: {'✅ On' if test_mode else '❌ Off'}",
-            "",
-            *module_review_lines(
-                await self._module_states(),
-                {section.module: section.modules_note for section in sections},
-            ),
-        ]
-        lines += await self._league_roles_review_lines()
-        teams = await self.bot.team_service.get_teams_with_roles()
-        lines.append("**Teams**")
-        for team in teams:
-            role = f"<@&{team['role_id']}>" if team["role_id"] else "no role"
-            lines.append(f"  {team['full_name']} — `{team['name']}` → {role}")
-        lines.append("")
-
-        section_lines: list[list[str]] = [lines, *[section.lines for section in sections]]
-        images_on = await module.is_enabled("images")
-        section_lines.append(await season_review_report.image_section(
-            self.bot.image_drawing, images_on
+        bot = self.bot
+        await self._put_review(interaction, await season_review_report.configuration_review(
+            season,
+            interaction.guild,
+            interaction.user.id,
+            db_path=bot.db_path,
+            config_service=bot.config_service,
+            module_service=bot.module_service,
+            team_service=bot.team_service,
+            image_drawing=bot.image_drawing,
+            review_sections_read=bot.review_sections_read,
+            configuration_faults=bot.configuration_faults,
+            fingerprint_areas_read=bot.fingerprint_areas_read,
         ))
-        report: list[str] = []
-        for block in section_lines:
-            body = "\n".join(block).strip()
-            if body:
-                report.append(body)
-
-        faults = await self.bot.configuration_faults(season.id, interaction.guild)
-        if faults:
-            body = "\n".join(f"- {fault}" for fault in faults)
-            report.append(
-                "⛔ **The configuration cannot be confirmed yet.**\n"
-                f"{body}\n"
-                "Put these right, then run `/season config-review` again."
-            )
-        await self._ask_review(
-            interaction, "/season config-review", season.id, report, [],
-            offered=not faults, view="configuration",
-            question=(
-                "📋 **Do you confirm this season's configuration?**\n"
-                f"Reviewed by <@{interaction.user.id}>. Confirmation is open to them or to a "
-                f"league admin for the next {REVIEW_MINUTES} minutes. Once "
-                "confirmed, the team list, the game edition, test mode and the signup module, "
-                "save its time slots, are fixed for this season."
-            ),
-        )
 
     # No command confirms placements. They are confirmed from the button `/season placements-review`
     # posts and from nowhere else: the review is the evidence the confirmation rests on, and a
