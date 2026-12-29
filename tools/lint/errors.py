@@ -98,6 +98,8 @@ def a_catch_all_handler_keeps_the_error_details() -> list[str]:
 #: handler that re-raises, that calls `report_failure`, or that sits directly in the body of a loop
 #: needs no entry.
 CATCH_ALLS_ALLOWED = {
+    ("framework/utils/interaction_errors.py", "where_recorded"):
+        "place 3, around finding where a failure is recorded, for the reply that tells of it",
     ("framework/services/queue/change_queue.py", "ChangeQueue._work_lane"):
         "the lane's worker, a failure path: the error goes to the host's log and the worker pauses",
     ("framework/services/queue/change_queue.py", "ChangeQueue._work"):

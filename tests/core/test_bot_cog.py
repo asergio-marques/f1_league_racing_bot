@@ -2386,9 +2386,6 @@ def _logging_for_real(bot: MagicMock) -> Any:
             None,
             "the bot host's log",
             id="after its save",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#552: the reply names the log channel the pack has cleared"
-            ),
         ),
     ],
 )
@@ -2426,9 +2423,6 @@ async def test_a_bot_pack_that_fails_says_where_its_fault_is_recorded(
     )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#552: the reply is worded without reading where the log goes"
-)
 async def test_a_failure_reply_waits_a_second_at_most_for_the_database(tmp_path, monkeypatch):
     """A command fails on a configured server. The reply is worded by where the log goes, which the
     log writer reads from the settings in the database, and Discord gives an unanswered command
@@ -2881,13 +2875,7 @@ async def test_bot_factory_reset_refuses_an_administrator_who_is_not_the_owner(t
     "configured",
     [
         pytest.param(True, id="configured"),
-        pytest.param(
-            False,
-            id="never set up",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#552: the reply names a log channel that does not exist"
-            ),
-        ),
+        pytest.param(False, id="never set up"),
     ],
 )
 async def test_bot_factory_reset_erases_nothing_without_a_backup(

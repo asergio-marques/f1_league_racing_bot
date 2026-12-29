@@ -164,9 +164,6 @@ async def test_a_log_channel_that_cannot_be_written_still_replies():
     interaction.response.send_message.assert_awaited_once_with(COMMAND_REPLY, ephemeral=True)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#552: with no log writer the reply still names the log channel"
-)
 async def test_a_client_without_a_router_is_only_replied_to():
     """With nothing to write the log channel through, the host's log alone holds the fault, and
     the reply names it."""
@@ -180,9 +177,6 @@ async def test_a_client_without_a_router_is_only_replied_to():
     )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#552: the reply names the log channel where there is none to name"
-)
 @pytest.mark.parametrize(
     "destination",
     [
