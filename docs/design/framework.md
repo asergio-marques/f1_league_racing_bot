@@ -232,9 +232,9 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
   `drawn_notices_in` and `drawn_notices_section`, so every reply words them alike [ARC-ERR-012], in
   a section headed "Image notices", whichever change's reply it ends (the image specification's
   [IMG-PST-025]). `with_image_notices` puts it at the end of an outcome, and `tell_image_notices`
-  hands it to a `ChangeType.tell_origin`, for a change that draws after the reply of the change
-  that asked for it [IMG-PST-040]. *Rejected:* saving the link with the job, a column for a reply that cannot outlive
-  the restart (`test_an_outcome_links_to_the_line_its_job_named`).
+  is the `ChangeType.tell_origin` of a change that draws after the reply of the change that asked
+  for it [IMG-PST-040]. *Rejected:* saving the link with the job, a column for a reply that cannot
+  outlive the restart (`test_an_outcome_links_to_the_line_its_job_named`).
 - **A follow-on is lent the reply of the change that asked for it,** and what its
   `ChangeType.tell_origin` words is added to that reply while it can be updated [COR-QUE-008]. Only
   a kind with the hook is lent one. A follow-on of a change that was itself lent a reply is lent
