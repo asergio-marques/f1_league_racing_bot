@@ -1268,8 +1268,6 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     hub.edit.assert_not_awaited()
 
 
-_DIVISION_S_ROLE = "#1111: the league's roles are not kept apart from a division's"
-
 #: The roles a league may already have that neither the league admin nor the manager role may be:
 #: the statements that set role 903 as each, and how a refusal names it.
 _STANDING_HOLDERS = [
@@ -1293,7 +1291,6 @@ _STANDING_HOLDERS = [
          "INSERT INTO divisions (season_id, name, mention_role_id) "
          "VALUES ((SELECT id FROM seasons), 'Pro', 903)"),
         "the role of division **Pro**", id="division",
-        marks=pytest.mark.xfail(strict=True, reason=_DIVISION_S_ROLE),
     ),
 ]
 

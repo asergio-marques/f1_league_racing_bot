@@ -809,8 +809,6 @@ async def test_a_server_not_yet_set_up_is_refused(tmp_path, column, change_type)
     assert _lines(bot) == []
 
 
-_DIVISION_S_ROLE = "#1111: the league's roles are not kept apart from a division's"
-
 #: What may already have role 3002 that neither the base nor the driver role may be: the
 #: statements that give it, and how a refusal names it.
 _HOLDERS = [
@@ -838,7 +836,6 @@ _HOLDERS = [
          "INSERT INTO divisions (season_id, name, mention_role_id) "
          "VALUES ((SELECT id FROM seasons), 'Pro', 3002)"),
         "the role of division **Pro**", id="division",
-        marks=pytest.mark.xfail(strict=True, reason=_DIVISION_S_ROLE),
     ),
 ]
 
