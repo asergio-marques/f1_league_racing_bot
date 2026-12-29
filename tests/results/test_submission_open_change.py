@@ -32,6 +32,7 @@ from tests.support.change_queue import (
     change_rows,
     discard_job,
     http_error,
+    member_interaction,
     retry_job,
     run_queue,
     step_rows,
@@ -754,6 +755,7 @@ async def test_the_late_job_and_the_catch_up_both_firing_open_the_round_once(
 
 # ---------------------------------------------------------------------------
 # A called-off round's start posts its notes in place of the opening (#757)
+@pytest.mark.xfail(strict=True, reason="#572: a kind's step is not handed the command's reply")
 async def test_under_test_mode_with_results_off_advance_offers_a_round_s_start_and_closes_it_final(
     tmp_path,
 ):
@@ -788,7 +790,10 @@ async def test_under_test_mode_with_results_off_advance_offers_a_round_s_start_a
     assert entry is not None
     assert (entry["round_id"], entry["phase_number"], entry["kind"]) == (ROUND_3, 4, "results")
 
-    outcome = await run_advance_step(league.bot.round_jobs, entry, advance_steps=steps)
+    outcome = await run_advance_step(
+        league.bot.round_jobs, entry, advance_steps=steps,
+        lent=league.bot.change_queue.lend_reply(member_interaction(league.bot)),
+    )
     await run_queue(league.bot)
 
     assert outcome.status is AdvanceStatus.ASKED

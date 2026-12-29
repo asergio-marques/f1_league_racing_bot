@@ -146,6 +146,14 @@ def _make_cog(db_path: str, *, test_mode: bool = True) -> _Cog:
     bot.output_router.post_log = AsyncMock(return_value=None)
     bot.change_queue = MagicMock()
     bot.change_queue.ask = AsyncMock(return_value=1)
+    # A reply lent to the queue is sent through it, as the queue sends it: a private follow-up.
+    bot.change_queue.lend_reply = MagicMock(
+        side_effect=lambda interaction: SimpleNamespace(interaction=interaction))
+
+    async def _send_lent(reply, text):
+        await reply.interaction.followup.send(text, ephemeral=True)
+
+    bot.change_queue.send_lent = AsyncMock(side_effect=_send_lent)
     # The bot's own advance steps, made as the builder makes them, for `_advancing` to sign each
     # kind's step up on.
     from leaguebot.core.services.test_mode import test_mode_service
@@ -332,6 +340,7 @@ async def test_an_empty_queue_says_so_and_names_what_comes_next(tmp_path):
 # Each kind's own step
 # ---------------------------------------------------------------------------
 
+@pytest.mark.xfail(strict=True, reason="#572: a kind's step is not handed the command's reply")
 @pytest.mark.parametrize("job_id", ["queued_job", None], ids=["from-the-job-store", "from-state"])
 @pytest.mark.parametrize(
     "phase_number",
@@ -343,7 +352,8 @@ async def test_advance_runs_the_kinds_own_step(tmp_path, monkeypatch, phase_numb
     state), a mystery round's notice among them under the `weather_p1` it is armed as, and a
     stand-in step is signed up for that kind alone, on the bot's own advance steps. Advance takes
     the round's job of that kind
-    down, then runs that step once, handed the entry; it sends the step's reply to the
+    down, then runs that step once, handed the entry and the command's reply as lent to the change
+    queue, for the change the step asks to add its picture's notices to; it sends the step's reply to the
     maintainer and writes the step's fields to the log channel under the success line, and asks
     nothing of the change queue itself. A notice found from database state whose job is still
     queued is taken down so, and cannot post a second time (#426)."""
@@ -353,11 +363,13 @@ async def test_advance_runs_the_kinds_own_step(tmp_path, monkeypatch, phase_numb
     cog = _make_cog(await _make_db(tmp_path))
     interaction = _interaction()
     order: list[str] = []
+    handed: list[tuple] = []
     cog.bot.round_jobs.cancel_round = MagicMock(
         side_effect=lambda *_a, **_k: order.append("cancel")
     )
 
-    async def step(entry):
+    async def step(entry, lent):
+        handed.append((entry, lent.interaction))
         order.append("step")
         return AdvanceOutcome.asked(f"⏩ {kind} is on the change queue.", f"  phase: {kind}")
 
@@ -369,7 +381,7 @@ async def test_advance_runs_the_kinds_own_step(tmp_path, monkeypatch, phase_numb
     await _advance(cog, interaction, entry, sign_up=False)
 
     stand_in.assert_awaited_once()
-    assert stand_in.await_args.args[0] == entry
+    assert handed == [(entry, interaction)]
     cog.bot.round_jobs.cancel_round.assert_called_once_with(
         ROUND_ID, only=frozenset({kind})
     )
@@ -1373,10 +1385,13 @@ async def test_advance_asks_the_step_it_offers_and_those_it_passes_over_of_the_b
 # "Advancing the schedule").
 
 
-async def _ask_as_advance(league, phase_number: int, round_id: int, round_number: int) -> None:
+async def _ask_as_advance(
+    league, phase_number: int, round_id: int, round_number: int, interaction=None,
+) -> None:
     """Run `/test-mode advance`, with test mode on, while Pro's check-in step *phase_number* of
     *round_id* is next (found from database state), each kind's step signed up as the builder
-    signs it up (`_advancing`), with the league's real queue; the queue is not run."""
+    signs it up (`_advancing`), with the league's real queue; the queue is not run. The command is
+    given through *interaction*, one of its own where none is handed."""
     await league.set_test_mode(True)
     # The step's job is taken down by round and kind; the league's double records a round's jobs
     # taken down by round alone.
@@ -1387,7 +1402,61 @@ async def _ask_as_advance(league, phase_number: int, round_id: int, round_number
              "round_id": round_id, "round_number": round_number,
              "division_name": "Pro", "track_name": "Silverstone Circuit", "job_id": None}
     with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, _interaction())
+        await undecorate(_Cog.advance)(cog, interaction or _interaction())
+
+
+@pytest.mark.parametrize("phase", [
+    pytest.param(1, id="phase 1"),
+    pytest.param(0, id="mystery notice"),
+    pytest.param(5, id="check-in call"),
+])
+@pytest.mark.xfail(strict=True, reason="#572: the change advance asks has no reply to note")
+async def test_advance_s_reply_gains_the_notices_of_the_picture_its_step_drew(
+    tmp_path, monkeypatch, phase,
+):
+    """Season 3 is being raced in test mode; the next step of Pro's round 4 (Silverstone Circuit)
+    is its Phase 1 forecast, its mystery round notice, or its check-in call, whose picture is
+    drawn with a notice, the track's name set smaller. The maintainer runs `/test-mode advance`,
+    is told that the step is on the change queue, and the queue then runs and posts it. The reply
+    keeps its words and gains, after a blank line, the "Image notices" section naming the picture,
+    linked to the log message holding its notice and with it beneath. Everything told is for the
+    maintainer alone ([IMG-PST-025], [COR-TST-029])."""
+    from tests.attendance.test_check_in_call_change import ROUND_4, _call_league
+    from tests.support.change_queue import (
+        followup_edits,
+        member_interaction,
+        run_queue,
+        stopped_job,
+    )
+    from tests.support.drawn_notices import (
+        TRACK_NOTICE,
+        call_picture,
+        drawn_with_a_notice,
+        forecast_picture,
+        linked_section,
+    )
+    from tests.support.season_league import ongoing_league
+
+    league = await (_call_league(tmp_path) if phase == 5
+                    else ongoing_league(tmp_path, weather=True))
+    drawn_with_a_notice(league, monkeypatch)
+    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", ROUND_4)
+    if phase == 0:
+        await league.write("UPDATE rounds SET format = 'MYSTERY' WHERE id = ?", ROUND_4)
+    interaction = member_interaction(league.bot)
+
+    await _ask_as_advance(league, phase, ROUND_4, 4, interaction)
+    words = _replied(interaction)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert "is on the change queue" in words
+    picture = call_picture(4) if phase == 5 else forecast_picture(4, phase)
+    section = linked_section(league.bot.log_channel, {picture: TRACK_NOTICE})
+    assert _replied(interaction) == words
+    assert followup_edits(interaction) == [f"{words}\n\n{section}"]
+    assert all(call.kwargs["ephemeral"] is True
+               for call in interaction.followup.send.await_args_list)
 
 
 @pytest.mark.parametrize("refused_first", [False, True])
