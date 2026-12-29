@@ -1028,6 +1028,7 @@ async def test_an_ended_resubmission_s_stopped_prompt_is_carried_to_the_fresh_ch
     assert await stopped_job(league.db_path) is None
     [entry] = [line for line in league.bot.log_channel.sent if recorded in line]
     assert recorded in entry.split("\n", 1)[0]
+    assert "failed before the earlier results" not in league.log()
 
 
 async def test_a_cancelled_resubmission_s_prompt_never_marks_a_discarded_table_as_posted(tmp_path):

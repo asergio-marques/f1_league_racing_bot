@@ -1077,7 +1077,8 @@ async def test_a_cancelled_resubmission_is_recorded_once_the_review_is_back(tmp_
 @pytest.mark.parametrize("returning, said, recorded", [
     pytest.param("cancelled", CANCELLED_LINE, f"cancelled by {ALEX}", id="cancelled"),
     pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed", marks=pytest.mark.xfail(
-        strict=True, reason="#792: a failed return posts no line, and is not carried on",
+        strict=True, reason="#792: a failed return is logged before its prompt stands, and is not "
+                            "carried on",
     )),
 ])
 async def test_a_resubmission_s_return_whose_prompt_was_discarded_is_told_once_it_is_back(
@@ -1087,7 +1088,8 @@ async def test_a_resubmission_s_return_whose_prompt_was_discarded_is_told_once_i
     resubmission that failed as its first session was asked for. The line in the channel and in the
     log still wait for a prompt to stand: the first change posts neither, and the review it asks
     for again carries the return on, posting both once its own prompt is up, naming the manager who
-    cancelled, or who pressed Resubmit, and taking the Cancel button off."""
+    cancelled, or who pressed Resubmit, and taking the Cancel button off. The log is told of the end
+    in no other words, before or after."""
     league = await _league(tmp_path, name="open_returned_discarded", in_review=True,
                            results_posted=True, resubmitting=True,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
@@ -1114,11 +1116,13 @@ async def test_a_resubmission_s_return_whose_prompt_was_discarded_is_told_once_i
     assert _prompts(league) == []
     assert said not in _contents(league, SUBMISSION_CHANNEL)
     assert not any(recorded in line for line in league.bot.log_channel.sent)
+    assert "failed before the earlier results" not in league.log()
 
     submission.fail_when = None
     await retry_job(league.bot)
 
     assert await stopped_at(league) is None
+    assert "failed before the earlier results" not in league.log()
     [prompt] = _prompts(league)
     [line] = [mid for mid in league.sent_to(SUBMISSION_CHANNEL)
               if "**Resubmission " in submission.messages[mid].content]
