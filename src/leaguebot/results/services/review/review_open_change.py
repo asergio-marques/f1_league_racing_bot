@@ -369,12 +369,7 @@ async def _record_prompt(
         # Asked of the round's lane: the opening on the league lane said what it posted.
         posted = bool(ctx.payload["results_posted"])
     else:
-        discarded = any(
-            "discarded" in (view.result or {})
-            for view in ctx.steps
-            if view.name in (POST_SESSION_RESULTS, POST_STANDINGS)
-        )
-        posted = bool(ctx.payload.get("publish", True)) and not discarded
+        posted = _posted(ctx)
     if result.result.get("channel_deleted"):
         # No prompt stands, but the tables do: the review asked for again posts none twice.
         await submission_store.record_review_prompt(
@@ -480,12 +475,18 @@ async def _describe_take_down(ctx: StepContext) -> str:
 async def _describe_cancel_line(ctx: StepContext) -> str:
     return f"posting that the resubmission was cancelled in <#{ctx.step_payload['channel_id']}>"
 
-def _tables_discarded(ctx: OutcomeContext) -> bool:
+def _tables_discarded(ctx: StepContext | OutcomeContext) -> bool:
     """Whether a league admin discarded a job that posts the interim results."""
     return any(
         _discarded(view.result) for view in ctx.steps
         if view.name in (POST_SESSION_RESULTS, POST_STANDINGS)
     )
+
+
+def _posted(ctx: StepContext | OutcomeContext) -> bool:
+    """Whether the interim results went out in this opening: asked for, and no job posting them
+    discarded."""
+    return bool(ctx.payload.get("publish", True)) and not _tables_discarded(ctx)
 
 
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
@@ -591,13 +592,13 @@ def _closing_lines(
 
 async def _reopening(
     db: aiosqlite.Connection, payload: dict[str, Any], number: Any, *, prompt_lost: bool,
-    tables_discarded: bool, carry_return: bool,
+    tables_stand: bool, carry_return: bool,
 ) -> FollowOn:
     """The request for the review again that follows a Discard ("Discard reopens the review"):
     a fresh prompt replaces the dead one, and the interim results are not posted twice where they
     already stand."""
     round_id = int(payload["round_id"])
-    if prompt_lost and bool(payload.get("publish", True)) and not tables_discarded:
+    if prompt_lost and tables_stand:
         await submission_store.mark_results_posted(db, round_id)
     stored = await (
         await db.execute(
@@ -646,7 +647,6 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
     stood and for one that is posted again.
     """
     payload = ctx.payload
-    tables_discarded = _tables_discarded(ctx)
     asked = {
         "round_id": int(payload["round_id"]),
         "channel_id": channel_id,
@@ -661,8 +661,8 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "cancel_message_id": payload.get("cancel_message_id"),
         "pickers": (_open_result(ctx) or {}).get("pickers", []),
         "returning": payload.get("returning"),
-        "tables_discarded": tables_discarded,
-        "results_posted": bool(payload.get("publish", True)) and not tables_discarded,
+        "tables_discarded": _tables_discarded(ctx),
+        "results_posted": _posted(ctx),
         "left": review_posting.not_done(ctx, reposted=False),
         "left_reposted": review_posting.not_done(ctx, reposted=True),
         "mark": payload.get("mark"),
@@ -847,7 +847,7 @@ def review_open_change(
             lines=lines,
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=prompt_lost,
-                tables_discarded=_tables_discarded(ctx),
+                tables_stand=_posted(ctx),
                 carry_return=open_lost or returning == "cancelled",
             ),),
         )
@@ -1061,7 +1061,7 @@ def review_prompt_change(
             lines=lines,
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=True,
-                tables_discarded=bool(payload["tables_discarded"]),
+                tables_stand=bool(payload["results_posted"]),
                 carry_return=payload.get("returning") == "cancelled",
             ),),
         )
