@@ -48,7 +48,7 @@ words, changing nothing and planning nothing, and does not stop the lane. One re
 check's alone, and its last: that of a new account that has left the server, which asks Discord and
 so cannot be judged while the save holds its connection. An account that leaves once the change has
 been judged, as where its save stopped the lane and is tried again, is made current all the same,
-and the reply does not say that it has left. After the save come the
+and the reply says so, as below. After the save come the
 roles, given to the new account and taken from the replaced one, the jobs each module plans for
 a driver's account changed (signup's held channel), and the replaced account's portrait, discarded.
 The roles and the modules' jobs end on a fault as a role does for a move, and are reported with the
@@ -1319,8 +1319,10 @@ def driver_reassign_change(
             then=tuple(steps),
         )
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Write the line that records the change, with what was not done."""
+    async def close(ctx: StepContext) -> StepResult:
+        """Write the line that records the change, with what was not done, and ask whether the new
+        account has left the server, for the reply. It is an ACT step, holding no connection,
+        because it asks Discord."""
         saved = _saved_result(ctx)
         if saved is None:
             return StepResult(result={"closed": True})
@@ -1331,7 +1333,8 @@ def driver_reassign_change(
             f"  accounts: {', '.join(saved['accounts'])}"
             + "".join(f"\n  not done: {each}" for each in _problems(ctx))
         )
-        return StepResult(result={"closed": True}, lines=(line,))
+        left = await has_left_server(await league_guild(ctx.bot), int(saved["current"]))
+        return StepResult(result={"closed": True, "left": left}, lines=(line,))
 
     async def discard_portrait(ctx: StepContext) -> StepResult:
         await drawing.discard_portraits([str(ctx.step_payload["user_id"])])
@@ -1358,6 +1361,9 @@ def driver_reassign_change(
         if saved is None:
             return NO_ACCOUNT_CHANGED.format(**ctx.payload)
         reply = _reassign_reply(saved)
+        closed = _view(ctx, CLOSE)
+        if closed is not None and (closed.result or {}).get("left"):
+            reply += "\nThey have left the server."
         problems = _problems(ctx)
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"- {each}" for each in problems)
@@ -1365,7 +1371,7 @@ def driver_reassign_change(
 
     steps = {
         SAVE: Step(SAVE, StepKind.SAVE, save),
-        CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+        CLOSE: Step(CLOSE, StepKind.ACT, close, describe=describe_close),
         MOVE_ROLES: role_move_step(roles, reason=REASSIGN_REASON, give_what_remains=True),
         DISCARD_PORTRAIT: Step(
             DISCARD_PORTRAIT, StepKind.ACT, discard_portrait, describe=describe_discard

@@ -686,6 +686,38 @@ async def test_a_driver_reassign_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
+async def test_a_new_account_that_leaves_after_the_reassign_is_judged_is_said_to_have_left(
+    tmp_path, monkeypatch,
+):
+    """A new account that leaves once the reassign has been judged is made current all the same, and
+    the reply says that they have left [COR-PLC-038]. The season is in Placements; Victor (106) is
+    Unassigned, holding the driver role. The league manager runs `/driver reassign` of Victor onto
+    9001; the queue judges it while 9001 is on the server, and its save fails on the database,
+    stopping the lane. 9001 leaves the server, and a league manager presses Retry on the stopped
+    job. Victor's current account is 9001; the driver role is taken from 106 and given to nobody,
+    and nothing is reported of it; the log channel's success line is the usual one; the reply is the
+    usual one, then "They have left the server."; and the lane is clear."""
+    from tests.support.change_queue import retry_job, run_queue, stopped_job
+    from tests.support.season_league import DRIVER_ROLE, UNASSIGNED, profile_id
+    from tests.support.settings_league import fault_in, last_said, log_lines
+
+    league = await _queue_league(tmp_path)
+    _portraits_discarded(league, monkeypatch)
+    asked = await _ask_reassign(league, UNASSIGNED, _NEW)
+    with fault_in("leaguebot.framework.services.queue.change_queue.record_change_on"):
+        await run_queue(league.bot)
+    league.absent.add(_NEW)
+    await retry_job(league.bot)
+
+    assert (await _accounts(league))[profile_id(UNASSIGNED)][0] == str(_NEW)
+    assert league.revoked == {UNASSIGNED: [DRIVER_ROLE]} and league.granted == {}
+    assert _reassign_line(UNASSIGNED, _NEW, f"106, {_NEW}") in await log_lines(league)
+    assert last_said(asked) == (
+        f"{_reassigned('given a new account', _NEW, '<@106>')}\nThey have left the server."
+    )
+    assert await stopped_job(league.db_path) is None
+
+
 async def _kevin_approved_too(league):
     """Kevin (105) is approved for the season and never placed, as Victor is: Unassigned."""
     from tests.support.season_league import SIGNING_UP, approved_unplaced
