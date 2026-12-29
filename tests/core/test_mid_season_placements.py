@@ -876,12 +876,11 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
     tmp_path, monkeypatch,
 ):
     """On `placing_league`, Am's lineup channel refuses every post. Admin confirms the placements
-    mid-season and the queue runs: it stops at the confirmation's own job posting Am's lineup, no
-    separate lineup change asked, with Conor's placement committed and the season ongoing
-    again. With the channel posting again, Retry posts Am's lineup once and the queue runs on."""
+    mid-season and the queue runs: it stops at the confirmation's own job posting Am's lineup, with
+    Conor's placement committed and the season ongoing again. With the channel posting again, Retry
+    posts Am's lineup once and the queue runs on."""
     import discord
 
-    from leaguebot.core.services.drivers.lineup_posting import LINEUP_POST
     from tests.support.change_queue import change_rows, http_error, retry_job, run_queue, \
         stopped_job
     from tests.support.season_league import AM, CONOR, DIVISIONS, profile_id
@@ -897,7 +896,6 @@ async def test_a_lineup_discord_refuses_after_a_confirmation_stops_the_queue_and
     assert stopped is not None and stopped["name"] == "post_lineup"
     changes = {row["id"]: row["kind"] for row in await change_rows(league.db_path)}
     assert changes[stopped["change_id"]] == KIND
-    assert LINEUP_POST not in changes.values()
     [row] = await league.rows("SELECT committed FROM driver_season_assignments "
                               "WHERE driver_profile_id = ?", profile_id(CONOR))
     assert row["committed"] == 1

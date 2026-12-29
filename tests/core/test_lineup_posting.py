@@ -1,11 +1,9 @@
-"""A lineup asked of the change queue (#439, slice 6): a command that changes the drivers makes
-its own change, then asks the queue, as the bot's and repeatably, to post each lineup it touched
-(`lineup.post`); its reply is unchanged and the post follows on the queue. `/driver move`,
-`release` and `sack` ask no lineup: each is a change on the queue that posts its lineups as steps
-of its own (#283), pinned in `test_driver_move.py`, `test_driver_release.py` and
-`test_sack_driver.py`. `/driver assign` and `unassign` ask none either: each is a change on the
-queue whose placement is never confirmed, so no lineup is owed (`test_driver_assign.py`,
-`test_driver_unassign.py`).
+"""A division's lineup, posted by a job of the change queue (`lineup_step`, #439): the post, the
+deletion of the lineup it replaces, the text a picture falls back to, and what its picture said,
+told in the log channel and in the reply. A command that changes the drivers plans the job in its
+own change (`test_driver_move.py`, `test_driver_release.py`, `test_sack_driver.py`,
+`test_driver_assign.py`); most tests here run it in a change of their own, which holds the lineup's
+two jobs and nothing else (`_ask`).
 
 The league is `ongoing_league`'s: season 3 being raced, Pro (21) with its lineup channel 600 and Am
 (22) with 700, images off.
@@ -46,7 +44,8 @@ from tests.support.season_league import (
 )
 
 
-KIND = "lineup.post"
+#: The kind of the tests' own change, which posts one lineup by the bot's own jobs (`_ask`).
+KIND = "lineup"
 LINEUP = {PRO: DIVISIONS[PRO][3].lineup, AM: DIVISIONS[AM][3].lineup}
 
 
@@ -55,10 +54,37 @@ async def _said(league: Any) -> str:
     return "\n".join([league.log(), *await queued_log_lines(league.db_path)])
 
 
-async def _ask(league: Any, *divisions: int) -> None:
-    from leaguebot.core.services.drivers.lineup_posting import ask_lineup_posts
+def _lineup_change(league: Any) -> Any:
+    """A change of the tests' own around the bot's own jobs: Pro's or Am's lineup posted by
+    `lineup_step`, through the league's real lineup poster, then the lineup it replaced deleted."""
+    from leaguebot.core.services.drivers.lineup_posting import POST_LINEUP, lineup_step
+    from leaguebot.framework.models.change import PlannedStep, Verdict
+    from leaguebot.framework.services.posting import standing_posts
+    from leaguebot.framework.services.queue.change_types import ChangeType
 
-    await ask_lineup_posts(league.bot.change_queue, league.db_path, list(divisions))
+    async def _go(_ctx: Any) -> Any:
+        return Verdict.go()
+
+    return ChangeType(
+        kind=KIND, opening=(PlannedStep(POST_LINEUP),),
+        steps={
+            POST_LINEUP: lineup_step(league.bot.lineup_poster, now=lambda: league.clock.now),
+            standing_posts.DELETE_REPLACED: standing_posts.delete_replaced_step(),
+        },
+        check=_go, key=lambda payload: f"{KIND}:{payload['division_id']}",
+        doing=lambda payload: f"posting the lineup of **{payload['division_name']}**",
+        outcome=lambda _ctx: "",
+    )
+
+
+async def _ask(league: Any, division: int) -> None:
+    """*division*'s lineup asked of the queue, as a change of the bot's (`_lineup_change`)."""
+    register(league.bot, _lineup_change(league))
+    name = DIVISIONS[division][0]
+    await league.bot.change_queue.ask(
+        KIND, {"division_id": division, "division_name": name},
+        what=f"posting the lineup of **{name}**", origin=ChangeOrigin.BOT,
+    )
 
 
 def _refusing(league: Any, channel_id: int) -> Any:
@@ -68,29 +94,6 @@ def _refusing(league: Any, channel_id: int) -> Any:
     channel.send = AsyncMock(side_effect=http_error(discord.Forbidden, status=403,
                                                     text="Missing Access"))
     return own
-
-
-async def _stop_the_queue(league: Any) -> None:
-    """A change of the bot's, asked before anything else, whose job Discord refuses: the queue
-    stops at it, and whatever is asked after it waits."""
-    from leaguebot.framework.models.change import PlannedStep, StepFailedOnDiscord, StepKind, Verdict
-    from leaguebot.framework.services.queue.change_types import ChangeType, Step
-
-    async def _refused(_ctx: Any) -> Any:
-        raise StepFailedOnDiscord("Missing Access")
-
-    async def _go(_ctx: Any) -> Any:
-        return Verdict.go()
-
-    register(league.bot, ChangeType(
-        kind="blocker", opening=(PlannedStep("block", {}),),
-        steps={"block": Step("block", StepKind.ACT, _refused)}, check=_go,
-        key=lambda _payload: "blocker", doing=lambda _payload: "Blocking",
-        outcome=lambda _ctx: "",
-    ))
-    await league.bot.change_queue.ask("blocker", {}, what="the blocker", origin=ChangeOrigin.BOT)
-    await run_queue(league.bot)
-    assert (await stopped_job(league.db_path))["name"] == "block"
 
 
 # ── What the queue does with the ask ───────────────────────────────────────────────
@@ -114,22 +117,11 @@ async def test_a_lineup_a_command_asked_for_that_discord_refuses_stops_the_queue
     assert len(league.texts(LINEUP[PRO])) == before + 1
 
 
-async def test_two_commands_in_a_row_each_ask_for_the_lineup(tmp_path):
-    league = await ongoing_league(tmp_path)
-    await _stop_the_queue(league)
-
-    await _ask(league, PRO)
-    await _ask(league, PRO)
-
-    rows = [row for row in await change_rows(league.db_path) if row["kind"] == KIND]
-    assert [row["state"] for row in rows] == ["QUEUED", "QUEUED"]
-
-
 async def test_a_stopped_lineup_lands_once_the_lineup_channel_is_set_and_retried(tmp_path):
     """Set the channel, then Retry: the remedy the stop notice leads a manager to, end to end.
 
     Pro's lineup channel is unset, and Pro's lineup stops the queue at its post, its notice
-    naming `/division lineup-channel`. Alex runs `/division lineup-channel` for Pro with channel
+    naming /division lineup-channel. Alex runs `/division lineup-channel` for Pro with channel
     600 and is acknowledged; the queue runs. The setting does not wait behind the stopped
     lineup: it runs past it, saves 600 as Pro's lineup channel and tells Alex the channel was
     set, while the lineup still stops the league's lane. Alex presses Retry: the lineup lands
@@ -142,7 +134,8 @@ async def test_a_stopped_lineup_lands_once_the_lineup_channel_is_set_and_retried
     await _ask(league, PRO)
     await run_queue(league.bot)
     assert (await stopped_job(league.db_path))["name"] == "post_lineup"
-    assert "`/division lineup-channel`" in await _said(league)
+    assert ("Pro has no lineup channel set: set one with /division lineup-channel, "
+            "then press Retry") in await _said(league)
 
     manager = await run_division_channel_command(
         league, DivisionCog, DivisionCog.division_lineup_channel, "division lineup-channel",
@@ -163,39 +156,6 @@ async def test_a_stopped_lineup_lands_once_the_lineup_channel_is_set_and_retried
     assert await stopped_job(league.db_path) is None
 
 
-async def test_a_lineup_for_a_division_with_no_lineup_channel_stops_the_queue_naming_the_command(
-    tmp_path,
-):
-    league = await ongoing_league(tmp_path)
-    await league.write("UPDATE divisions SET lineup_channel_id = NULL WHERE id = ?", PRO)
-    before = len(league.texts(LINEUP[PRO]))
-
-    await _ask(league, PRO)
-    await run_queue(league.bot)
-
-    assert (await stopped_job(league.db_path))["name"] == "post_lineup"
-    assert ("**Pro** has no lineup channel set: set one with `/division lineup-channel`, "
-            "then press Retry.") in await _said(league)
-
-    await league.write("UPDATE divisions SET lineup_channel_id = ? WHERE id = ?",
-                       LINEUP[PRO], PRO)
-    await retry_job(league.bot)
-
-    assert await stopped_job(league.db_path) is None
-    assert len(league.texts(LINEUP[PRO])) == before + 1
-
-    # A division no longer of the season by the time its lineup is asked for: dropped.
-    await league.bot.change_queue.ask(KIND, {"division_id": 999, "division_name": "Gone"},
-                                      what="posting the lineup of **Gone**",
-                                      origin=ChangeOrigin.BOT)
-    await run_queue(league.bot)
-
-    assert await stopped_job(league.db_path) is None
-    gone = [row["state"] for row in await change_rows(league.db_path)
-            if row["kind"] == KIND and json.loads(row["payload"])["division_id"] == 999]
-    assert gone in ([], ["DROPPED"])
-
-
 # ── The post and the deletion of the lineup it replaces, as two jobs ─────────────────
 
 #: Pro's lineup standing in its lineup channel before the ask.
@@ -211,7 +171,7 @@ async def _old_lineup_standing(league: Any) -> None:
 
 
 async def _lineup_jobs(league: Any) -> list[dict[str, Any]]:
-    """The jobs of the one `lineup.post` asked, in order, each with its payload read back."""
+    """The jobs of the one lineup asked (`_ask`), in order, each with its payload read back."""
     [change] = [row for row in await change_rows(league.db_path) if row["kind"] == KIND]
     jobs = await step_rows(league.db_path, change["id"])
     for job in jobs:
@@ -408,8 +368,8 @@ POSTED_AS_TEXT = (
 
 
 async def _lineup_asked(tmp_path: Any, monkeypatch: Any, drawing: Any) -> tuple[Any, None]:
-    """Pro's lineup asked of the queue, as a driver command asks it, with *drawing* the one the
-    builder handed placement. Returns the league, and no reply, the bot's change having none."""
+    """Pro's lineup asked of the queue (`_ask`), with *drawing* the one the builder handed
+    placement. Returns the league, and no reply, the bot's change having none."""
     from tests.support.lineup_drawing import draw_lineups_with
 
     league = await ongoing_league(tmp_path)
