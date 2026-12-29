@@ -408,8 +408,8 @@ The code gives a results change one of three lanes:
 - **the round's lane**, `channel:<submission channel>`, the conversation of a round's submission and
   its review: a paste's turn, the configuration's choice, a resubmission's start, a staging, the
   approval question, the message saying that the round waits, the locked channel's warning and its
-  clear, the review's prompt put up, and
-  the closing of a submission whose every session is cancelled;
+  clear, the review's prompt put up, and the closing of a submission whose every session is
+  cancelled;
 - **the amendment's lane**, `channel:<amendment channel>`: a paste's turn, the configuration's
   choice, a staging and the approval question of the amendment's review, a stage's prompt, and the
   closing of an amendment that ends itself.
@@ -675,7 +675,6 @@ round apart, results refuses its amendment through `amendment_judged`, and no ne
 once every session is in. *Rejected:* a status of its own, which every rule reading a round's
 status would have to learn. *Rejected:* keeping the ids of the rounds the message names, since a
 renumbering changes the message without changing them.
-
 
 ### A submission channel deleted by hand
 
