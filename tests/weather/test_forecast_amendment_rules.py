@@ -106,7 +106,7 @@ def test_a_long_delay_puts_every_phase_back_in_question():
     assert part.notes == ("This will withdraw and redraw Phase 1 for this round.",)
 
 
-def test_a_delay_can_leave_phase_one_standing_while_the_later_two_are_rearmed():
+def test_a_delay_can_leave_phase_one_standing_while_the_later_two_are_withdrawn():
     """The middle case the rule exists for: one phase keeps, two go back.
 
     The amended moment four days out, the default horizons, Phase 1 drawn; the round's earlier
