@@ -35,7 +35,7 @@ appeals stage's asks it through `approval_wait_refusal`, as the round's own appe
 
 **A stage is not approved while a driver has more time taken back than penalties** in a session
 [RES-AMD-087]: each driver and session with a negative sanction in what the stage holds is measured
-against the corrected result, so that a correction classification which dropped the penalty given in
+against the corrected result, so that a corrected classification which dropped the penalty given in
 the game is caught, and a correction kept for the appeals stage is measured once the reports it was
 made against are approved. Nothing is saved and the stage stays open for the sanction to be removed.
 A round's own review needs no such check: its classification cannot change under it, and a removal
