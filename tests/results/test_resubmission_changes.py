@@ -87,9 +87,6 @@ QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
     for session in (QUALIFYING_TYPE, RACE_TYPE)
 )
-_NOT_AUDITED = pytest.mark.xfail(
-    strict=True, reason="#1149: a resubmission replacing a round's results is not audited",
-)
 RACE_PASTE = "1, <@102>, ECH, 1:30:00.000, 1:20.000, N/A\n2, <@101>, ECH, +5.000, 1:21.000, N/A"
 
 _SEATED = DivisionValidationData(
@@ -558,7 +555,6 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
                 > league.events.index(("send", RESULTS_CHANNEL, amended)))
 
 
-@_NOT_AUDITED
 @pytest.mark.parametrize("race, held", [
     pytest.param(RACE_PASTE, True, id="the-race-entered-again"),
     pytest.param("CANCELLED", False, id="every-session-not-held"),
