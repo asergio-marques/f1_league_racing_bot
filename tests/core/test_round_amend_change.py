@@ -3115,6 +3115,28 @@ async def test_a_call_whose_send_times_out_stops_the_queue_saying_it_will_be_pos
         assert f"{ANSWERS_KEPT}{MAY_HAVE_LANDED}{POST_BY_HAND}" in line
 
 
+async def test_a_refused_first_call_whose_round_keeps_answers_gives_the_command_once(
+    tmp_path, monkeypatch,
+):
+    """Attendance on. Pro's round 3 has no call standing but holds the answers given to an earlier
+    one, and an amendment is to post its call at once (`_call_to_post_at_once`). Discord refuses
+    it: the stop notice says the answers are kept and gives `/attendance post-check-in` for Pro and
+    round 3, once ([ATT-CAL-038], [ATT-CAL-041])."""
+    league = await ongoing_league(tmp_path, attendance=True)
+    _real_call(league, monkeypatch)
+    await _call_to_post_at_once(league)
+    league.channel(PRO_CH.checkin).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Permissions"
+    )
+
+    await run_queue(league.bot)
+
+    assert await _stopped_at(league) == "post_call"
+    notice = _stop_notices(league)[-1]
+    assert "answers given to an earlier call of this round are kept, and count" in notice
+    assert notice.count("`/attendance post-check-in division: Pro round: 3`") == 1
+
+
 async def test_a_refused_call_of_a_round_renumbered_gives_the_command_for_its_new_number(
     tmp_path, monkeypatch,
 ):
