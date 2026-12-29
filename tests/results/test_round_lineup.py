@@ -249,8 +249,8 @@ async def _entered(league: SeasonLeague, session: str) -> dict[int, int]:
 
 
 async def _both_sessions_in(league: SeasonLeague, *raced: int) -> None:
-    """Round 3's qualifying and race entered with *raced*, all at Echo, and its penalty review
-    opened by the last paste."""
+    """Round 3's qualifying and race entered with *raced*, all at Echo. The last paste opens its
+    penalty review, unless an earlier round is unfinished: round 3 then waits for it."""
     entries = [(user, "Echo") for user in raced]
     await _type(league, league.submission, _qualifying(*entries))
     await _type(league, league.submission, _race(*entries))
@@ -822,9 +822,9 @@ async def test_a_round_owed_no_new_lineup_keeps_the_one_it_started_with(
     `/test-mode advance` opens one; or opened so and its track alone then changed with
     `/round amend`, which arms its `results` job again; or moved a week on and its last session
     entered before then; or the same with round 2 still awaiting its results, so that round 3
-    waits, still awaiting its own results, with every session in. Marco is then sacked and Olivier seated at IND, the week passes, and the
-    round's `results` job fires. No lineup is asked of the queue, and the round keeps the one it
-    started with."""
+    waits, still awaiting its own results, with every session in. Marco is then sacked and Olivier
+    seated at IND, the week passes, and the round's `results` job fires. No lineup is asked of the
+    queue, and the round keeps the one it started with."""
     league = await before(tmp_path, monkeypatch)
     await _olivier_for_marco(league)
 
