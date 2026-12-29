@@ -36,7 +36,7 @@ async def recorded_pardons(db_path: str, round_id: int) -> list[dict[str, Any]]:
     """The round's recorded pardons, oldest first: each with its attendance row
     (``attendance_id``), ``pardon_type``, ``justification``, ``granted_by``, ``granted_at``, the
     driver's profile (``driver_profile_id``) and their current Discord account
-    (``discord_user_id``), which core names (`driver_names_for_profiles`).
+    (``discord_user_id``), which core names (`driver_identities_on`).
 
     What the review's staged pardons are rebuilt from (`AttendanceAfterReview.recorded_pardons`).
     Reads only.
