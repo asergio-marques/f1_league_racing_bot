@@ -64,25 +64,6 @@ from leaguebot.framework.utils.log_lines import refuse
 # ---------------------------------------------------------------------------
 
 
-class _ReviewPoster:
-    """Sends a season review's private messages: the faults a manager has to put right.
-
-    A review's public messages are not sent from the command at all: the change queue posts them
-    (`season.review.post`), so a refused post stops the queue and the review comes down by
-    its take-down. What the command still says itself is said to the reviewer alone, an ephemeral
-    followup that cannot be deleted by id, and the fault reports among them are the reason a
-    manager knows what to fix. Every one is handed this rather than the interaction, so the type
-    check sees every send, and nothing in a review sends around it.
-    """
-
-    def __init__(self, interaction: discord.Interaction) -> None:
-        self.interaction = interaction
-
-    async def reply(self, content: str, *, ephemeral: Literal[True]) -> None:
-        """Tell the reviewer *content*, privately."""
-        await self.interaction.followup.send(content, ephemeral=True)
-
-
 class SeasonCog(commands.Cog):
     def __init__(self, bot: LeagueBot) -> None:
         self.bot = bot

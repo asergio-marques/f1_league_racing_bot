@@ -6,8 +6,8 @@ it [IMG-MOD-009] — now lives where the drawing went. Since #439 (slice 6b,
 C93, C94) the command asks the queue to post the review, a picture in place of each switched-on
 section's text: `test_season_review_report.py` pins what the command asks, and
 `test_season_review_changes.py` pins the change drawing and posting it, a picture that will
-not draw withholding the button. What is left here is the image section of both reviews, the
-button, and the poster the command's private replies go through.
+not draw withholding the button. What is left here is the image section of both reviews and the
+button.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from leaguebot.core.cogs.season_cog import _ReviewPoster
 from leaguebot.core.services.seasons.season_review_report import image_section
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.change_queue import REPLACED_PANEL, settle_background
@@ -713,24 +712,6 @@ async def test_a_press_asked_of_the_queue_takes_the_review_down(tmp_path, monkey
 
 
 # ── The question the button is attached to ────────────────────────────────
-
-
-# ── The private faults ────────────────────────────────────────────────────
-
-
-async def test_the_poster_leaves_ephemeral_messages_alone():
-    """The poster sends only the reviewer's private messages: an ephemeral followup, which cannot be
-    deleted by id and which is how a manager knows what to fix. The review's public messages are
-    posted by the change queue (#439)."""
-    interaction = MagicMock()
-    original = AsyncMock(return_value=MagicMock())
-    interaction.followup.send = original
-    poster = _ReviewPoster(interaction)
-
-    assert await poster.reply("a fault", ephemeral=True) is None
-
-    assert original.await_args.kwargs["ephemeral"] is True
-    assert "wait" not in original.await_args.kwargs
 
 
 async def test_the_review_offers_only_the_approve_button():
