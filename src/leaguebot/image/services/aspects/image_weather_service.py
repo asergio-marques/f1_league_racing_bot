@@ -64,9 +64,8 @@ MYSTERY_TEMPLATE_KEY = "weather_mystery_template"
 class WeatherDataError(DrawingRefused):
     """A fatal disagreement between a round and what a weather graphic needs.
 
-    Raised before anything is drawn. A posting no command triggered falls back to the textual
-    forecast; a commanded one is rejected and nothing is posted (`docs/design/image_module.md`, "A
-    command whose picture cannot be drawn").
+    Raised before anything is drawn. The posting falls back to the textual forecast
+    [IMG-PST-007].
     """
 
 

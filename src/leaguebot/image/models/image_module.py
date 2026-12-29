@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
 from pathlib import Path
 
 from leaguebot.core.models.fault_source import FaultSource, FaultWords
@@ -307,20 +306,3 @@ class RenderOutcome:
     @property
     def ok(self) -> bool:
         return self.problem is None
-
-
-class PostingOrigin(Enum):
-    """Who asked for a posting — `docs/design/image_module.md`, "A command whose
-    picture cannot be drawn".
-
-    Never inferred. The obvious inference, "is there an Interaction in scope?", is wrong
-    for a command that schedules later work and for the retry queue re-posting something
-    a command originated. Every call site states which it is, and there is no default, so
-    a new one cannot fall into the wrong behaviour by omission.
-    """
-
-    #: A user ran a command that posts. On a problem: reject, post nothing, tell them.
-    COMMANDED = "COMMANDED"
-
-    #: A horizon, the scheduler, startup, the retry queue. On a problem: text fallback.
-    SCHEDULED = "SCHEDULED"

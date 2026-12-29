@@ -22,7 +22,7 @@ class ResultsDataError(DrawingRefused):
     """A fatal disagreement between a session and what a results graphic needs.
 
     Raised before anything is drawn. The caller turns it into a Problem, which aborts the
-    render and — for an uncommanded posting — falls back to the textual table.
+    render, and the posting falls back to the textual table.
     """
 
 

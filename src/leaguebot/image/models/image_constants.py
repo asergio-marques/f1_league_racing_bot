@@ -94,7 +94,7 @@ def template_words(template_key: str) -> str:
 
 # ── Aspects ───────────────────────────────────────────────────────────────
 
-#: The eight toggleable aspects, in report order.
+#: The nine toggleable aspects, in report order.
 ASPECTS: tuple[str, ...] = (
     "calendar",
     "lineup",
@@ -271,28 +271,6 @@ ASSET_LABELS: dict[str, str] = {
     "weather_icon_directory": "Weather icons",
     "tyre_directory": "Tyre compounds",
     "division_logo_directory": "Division logos",
-}
-
-
-# ── Test kinds ────────────────────────────────────────────────────────────
-
-#: The eleven `/images test` kinds -> the templates each renders.
-#: The eight aspects with weather split into its four phases: 8 - 1 + 4 = 11.
-#: Four kinds cover more than one template. The preview of the results or the standings draws
-#: from both, and that of a forecast from the one a posting for its round would [IMG-WEA-028].
-TEST_KIND_TEMPLATES: dict[str, tuple[str, ...]] = {
-    "calendar": ("calendar_template",),
-    "lineup": ("lineup_template",),
-    "results": ("results_qualifying_template", "results_race_template"),
-    "standings": ("standings_drivers_template", "standings_constructors_template"),
-    "attendance": ("attendance_template",),
-    "rsvp": ("rsvp_template",),
-    "weather-p1": ("weather_p1_template",),
-    "weather-p2": ("weather_p2_template", "weather_p2_sprint_template"),
-    "weather-p3": ("weather_p3_template", "weather_p3_sprint_template"),
-    "weather-mystery": ("weather_mystery_template",),
-    "verdicts": ("verdicts_template",),
-    "verdict-banner": ("verdict_banner_template",),
 }
 
 
@@ -617,20 +595,20 @@ class PreviewKind(TypedDict):
 
 
 #: One entry per `/images test` subcommand, describing what that kind needs and what it
-#: draws, so that three separate rules — which parameters a command requires, whether a bare
-#: server may draw it, and what format its round must carry — are read from one table rather
-#: than restated in twelve commands.
+#: draws, so that three separate rules — which parameters a command requires, whether its
+#: division must hold a team [IMG-PRE-024], and what format its round must carry — are read
+#: from one table rather than restated in twelve commands.
 #:
 #: ``draws_roster`` is the load-bearing column and is settled by reading each builder, not
-#: by reading a specification. Two entries mislead anyone who assumes otherwise:
+#: by reading a specification. Three entries mislead anyone who assumes otherwise:
 #:
 #:   * ``rsvp`` draws division, round, format, track, schedule and deadline, and touches
-#:     neither ``context.teams`` nor ``context.drivers`` — so it draws on a server that has
-#:     configured no team at all.
+#:     neither ``context.teams`` nor ``context.drivers`` — so it draws for a division that
+#:     holds no team at all.
 #:   * ``verdict`` opens on ``context.drivers[0]`` and reads that driver's ``team_name``
-#:     for the badge — so it does not.
+#:     for the badge — so it is refused there.
 #:   * ``verdict-banner`` draws the same round as ``verdict`` and names nobody at all — so
-#:     it draws on a server with no driver signed up, where the card beside it cannot.
+#:     it draws for a division that holds no team, where the card beside it cannot.
 #:
 #: ``format_demanded`` is ``None`` where the kind accepts any round, ``False`` where a
 #: mystery round must be refused, and ``True`` where anything but one must be. The same

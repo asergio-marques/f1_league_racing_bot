@@ -1729,8 +1729,6 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
 
     def _hook(bot: Any, db_path: str) -> Any:
         roles = TeamRoleService(db_path)
-        roles._grant_roles = AsyncMock()
-        roles._revoke_roles = AsyncMock()
         roles.grant_roles = AsyncMock()
         roles.revoke_roles = AsyncMock()
         poster = LineupPoster(db_path)
@@ -1797,8 +1795,6 @@ async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_to
 
     def _hook(bot: Any, db_path: str) -> Any:
         roles = TeamRoleService(db_path)
-        roles._grant_roles = AsyncMock()
-        roles._revoke_roles = AsyncMock()
         roles.grant_roles = AsyncMock()
         roles.revoke_roles = AsyncMock()
         poster = LineupPoster(db_path)

@@ -4,8 +4,8 @@ Two things distinguish it from every other preview and are pinned here:
 
 * it **fabricates nothing** — a banner draws the season, the division and the round, and
   the server already holds all three;
-* it **names nobody**, so it draws on a server that has signed up not one driver, where the
-  verdict card beside it opens on ``context.drivers[0]`` and returns nothing at all.
+* it **names nobody**, so it draws for a division that holds no team, where the preview of the
+  verdict card beside it is refused [IMG-PRE-024].
 
 The grand prix and the country are read through the shared helpers, so a preview cannot
 disagree with what the bot will post.

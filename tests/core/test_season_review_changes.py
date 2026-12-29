@@ -1231,13 +1231,12 @@ async def test_the_builder_s_drawing_of_a_review_lineup_obtains_missing_portrait
     assert bool(render.await_args.kwargs.get("include_uncommitted")) is uncommitted
 
 
-def _lineup_will_not_post() -> Any:
-    """The image module's decision not to post Pro's lineup: its template has no rows."""
+def _lineup_problem() -> Any:
+    """Why the image module will not draw Pro's lineup: its template has no rows."""
     from leaguebot.image.models.image_module import PROBLEM_MISSING_MANDATORY_FIELD, Problem
-    from leaguebot.image.services.render.image_render_service import REJECT_COMMAND, PostingDecision
 
-    return PostingDecision(action=REJECT_COMMAND, problem=Problem(
-        kind=PROBLEM_MISSING_MANDATORY_FIELD, detail="the template has no rows"))
+    return Problem(
+        kind=PROBLEM_MISSING_MANDATORY_FIELD, detail="the template has no rows")
 
 
 @pytest.mark.parametrize(("failing", "fault"), [
@@ -1271,7 +1270,7 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
 
     monkeypatch.setattr(season_review_changes, "season_review_post_change", _capture)
     render = AsyncMock(return_value=({}, SimpleNamespace(
-        problem=_lineup_will_not_post().problem, png_paths=[], notices=[])))
+        problem=_lineup_problem(), png_paths=[], notices=[])))
     if failing == "render_raises":
         render = AsyncMock(side_effect=RuntimeError("the template's font could not be loaded"))
     monkeypatch.setattr(ImageDrawing, "_render_lineup", render)

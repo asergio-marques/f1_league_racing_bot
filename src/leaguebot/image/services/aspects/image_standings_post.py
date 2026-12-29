@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 import discord
 
 from leaguebot.core.models.fault_source import FaultWords, source_of
-from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.models.standings_drawing import (  # noqa: F401 — STANDINGS_ASPECT re-exported
     CONSTRUCTORS_TEMPLATE_KEY,
     DRIVERS_TEMPLATE_KEY,
@@ -133,7 +132,6 @@ async def render_png(config_service, renderer, drawing):
         spec_builder_with_faults(
             build_fill_spec, drawing, directories, directory_faults
         ),
-        posting_origin=PostingOrigin.SCHEDULED,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing),
     )

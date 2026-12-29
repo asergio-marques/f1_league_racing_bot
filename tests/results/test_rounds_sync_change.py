@@ -166,7 +166,7 @@ def _results_drawn(league: ReviewLeague, tmp_path: Any) -> tuple[ExitStack, Asyn
     league.bot.image_validity_service.template_reports = AsyncMock(
         return_value={"results_race_template": MagicMock(valid=True)}
     )
-    decision = MagicMock(posts_image=True, rejects=False, png_paths=[png], notices=[],
+    decision = MagicMock(posts_image=True, png_paths=[png], notices=[],
                          problem=None)
     drawing = MagicMock(template_key="results_race_template", session_name="Race")
     render = AsyncMock(return_value=decision)

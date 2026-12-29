@@ -1,7 +1,7 @@
 """The `/images test` kind classification.
 
 `PREVIEW_KINDS` is the one table three separate rules are read from — which parameters a
-command requires, whether a bare server may draw the kind, and what format its round must
+command requires, whether its division must hold a team, and what format its round must
 carry. A wrong entry is not a visible bug: it is a preview quietly refusing where it should
 draw, or drawing where it should refuse. These tests pin every column.
 """
@@ -62,11 +62,11 @@ def test_exactly_five_kinds_draw_a_roster():
     assert "rsvp" not in ROSTER_DRAWING_KINDS
 
 
-def test_the_seven_roster_free_kinds_are_the_ones_a_bare_server_draws():
+def test_the_seven_roster_free_kinds_are_the_ones_drawn_for_a_division_with_no_team():
     """`verdict-banner` is roster-free where `verdict` is not.
 
     They draw the same round, but the banner names nobody — no driver, no team and no
-    badge — so it draws on a server that has signed up not one driver.
+    badge — so it draws for a division that holds no team [IMG-PRE-024].
     """
     roster_free = set(PREVIEW_KINDS) - ROSTER_DRAWING_KINDS
     assert roster_free == {

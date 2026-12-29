@@ -84,7 +84,6 @@ async def render_check_in(
     """
     import discord
 
-    from leaguebot.image.models.image_module import PostingOrigin
     from leaguebot.image.services.aspects.image_rsvp_service import build_fill_spec, resolve_drawing
     from leaguebot.image.services.render.image_render_service import (
         ImageRenderService,
@@ -119,7 +118,6 @@ async def render_check_in(
     decision = await renderer.render_for_posting(
         RSVP_TEMPLATE_KEY,
         spec_builder_with_faults(build_fill_spec, drawing, directories, directory_faults),
-        posting_origin=PostingOrigin.SCHEDULED,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing, RSVP_TEMPLATE_KEY),
     )

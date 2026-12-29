@@ -1,6 +1,6 @@
 """image_verdict_banner_service.py — resolve a verdict banner and project it onto its template.
 
-The eighth image type, and the smallest of them. A banner heads the run of verdict cards one
+The ninth image output, and the smallest of them. A banner heads the run of verdict cards one
 stewards' review produced: it names the round the decisions below it were taken upon and
 nothing else. It draws no verdict, knows of no driver and declares no collection.
 

@@ -651,10 +651,10 @@ async def test_season_review_and_config_view_agree(
     review_lines = await drawing.review_section()
 
     def aspect_lines(lines):
-        """The eight aspect lines, and the reasons hanging off them.
+        """The nine aspect lines, and the reasons hanging off them.
 
         Named by label rather than by marker: the review also states the driver-portrait
-        settings, which are configuration rather than one of the eight aspects, and a
+        settings, which are configuration rather than one of the nine aspects, and a
         marker-only filter swept those in and made the two surfaces look divergent when
         they are not.
         """
@@ -693,7 +693,7 @@ async def test_season_review_and_config_view_agree(
 # than its present membership, so wiring standings up does not falsify them.
 
 
-def test_live_and_pending_aspects_partition_the_eight():
+def test_live_and_pending_aspects_partition_the_aspects():
     """Every aspect is one or the other, and neither set is invented."""
     from leaguebot.image.models.image_constants import LIVE_POSTING_ASPECTS, PENDING_POSTING_ASPECTS
 
@@ -2309,17 +2309,14 @@ async def test_missing_template_directory_reports_once_not_sixteen_times(
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# The same fault, opposite behaviour [IMG-PST-007, IMG-PST-008]
+# A posting whose picture cannot be drawn is posted as text [IMG-PST-007]
 #
-# If both origins fall back to text, a command whose purpose is the picture is answered with a
-# post nobody asked for, instead of being refused with the reason. That is the whole test.
+# The commands refused instead [IMG-PST-008] do not draw through `render_for_posting`.
 # ══════════════════════════════════════════════════════════════════════════
 
-from leaguebot.image.models.image_module import PostingOrigin  # noqa: E402
 from leaguebot.image.services.render.image_render_service import (  # noqa: E402
     POST_IMAGE,
     POST_TEXT_FALLBACK,
-    REJECT_COMMAND,
     ImageRenderService,
 )
 
@@ -2345,59 +2342,15 @@ def failing_render_service(db_path, config_service, module_service, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_commanded_posting_rejects_and_posts_nothing(failing_render_service):
+async def test_a_picture_that_cannot_be_drawn_falls_back_to_text(failing_render_service):
     decision = await failing_render_service.render_for_posting(
         "calendar_template", lambda root: None,
-        posting_origin=PostingOrigin.COMMANDED,
-    )
-
-    assert decision.action == REJECT_COMMAND
-    assert decision.rejects
-    assert decision.png_paths == []
-    assert "file not found" in decision.caller_message()
-
-
-@pytest.mark.asyncio
-async def test_scheduled_posting_falls_back_to_text(failing_render_service):
-    decision = await failing_render_service.render_for_posting(
-        "calendar_template", lambda root: None,
-        posting_origin=PostingOrigin.SCHEDULED,
     )
 
     assert decision.action == POST_TEXT_FALLBACK
-    assert decision.falls_back_to_text
+    assert not decision.posts_image
     assert decision.png_paths == []
-
-
-@pytest.mark.asyncio
-async def test_the_two_origins_differ_on_the_identical_fault(failing_render_service):
-    """One fault, told the same to both, is refused to one and posted as text by the other."""
-    commanded = await failing_render_service.render_for_posting(
-        "calendar_template", lambda root: None,
-        posting_origin=PostingOrigin.COMMANDED,
-    )
-    scheduled = await failing_render_service.render_for_posting(
-        "calendar_template", lambda root: None,
-        posting_origin=PostingOrigin.SCHEDULED,
-    )
-
-    assert commanded.action != scheduled.action
-    assert commanded.problem.detail == scheduled.problem.detail
-
-
-@pytest.mark.asyncio
-async def test_posting_origin_is_required_and_never_inferred(failing_render_service):
-    """A new call site must state which it is; there is no default to fall into."""
-    with pytest.raises(TypeError):
-        await failing_render_service.render_for_posting(
-            "calendar_template", lambda root: None,
-        )
-
-    with pytest.raises(TypeError):
-        await failing_render_service.render_for_posting(
-            "calendar_template", lambda root: None,
-            posting_origin="COMMANDED",  # a string is not the enum
-        )
+    assert "file not found" in decision.problem.detail
 
 
 @pytest.mark.asyncio
@@ -2416,12 +2369,11 @@ async def test_an_internal_problem_tells_the_user_nothing_to_act_on(
 
     decision = await service.render_for_posting(
         "no_such_template", lambda root: None,
-        posting_origin=PostingOrigin.COMMANDED,
     )
 
-    assert decision.rejects
+    assert decision.action == POST_TEXT_FALLBACK
     assert decision.problem.is_internal
-    message = decision.caller_message()
+    message = decision.problem.message()
     assert "no_such_template" not in message
     assert "operator" in message
 
@@ -2444,7 +2396,6 @@ async def test_a_clean_render_posts_the_image(
     decision = await service.render_for_posting(
         "calendar_template",
         lambda root: build_spec("calendar_template", root),
-        posting_origin=PostingOrigin.SCHEDULED,
         output_dir=tmp_path,
     )
 

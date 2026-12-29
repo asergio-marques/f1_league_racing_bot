@@ -40,7 +40,6 @@ from leaguebot.image.models.image_module import (
     PROBLEM_UNKNOWN_IMAGE_TYPE,
     PROBLEM_UNRESOLVED_VALUE,
     DrawingRefused,
-    PostingOrigin,
     Problem,
     RenderNotice,
     RenderOutcome,
@@ -50,17 +49,14 @@ from leaguebot.image.utils.svg_document import off_the_loop
 #: What a caller should do with the result of ``render_for_posting``.
 POST_IMAGE = "POST_IMAGE"
 POST_TEXT_FALLBACK = "POST_TEXT_FALLBACK"
-REJECT_COMMAND = "REJECT_COMMAND"
 
 
 @dataclass
 class PostingDecision:
-    """The render's outcome, resolved against who asked for the posting
+    """What a caller does with a render: post the picture, or the text it stands for
     (`docs/design/image_module.md`, "A command whose picture cannot be drawn").
 
-    A caller reads ``action`` and does exactly one thing. It never has to re-derive the
-    commanded/uncommanded rule for itself, which is what keeps the two behaviours from
-    drifting apart across the call sites the image types will add.
+    A caller reads ``action`` and does exactly one thing.
     """
 
     action: str
@@ -72,19 +68,6 @@ class PostingDecision:
     def posts_image(self) -> bool:
         return self.action == POST_IMAGE
 
-    @property
-    def falls_back_to_text(self) -> bool:
-        return self.action == POST_TEXT_FALLBACK
-
-    @property
-    def rejects(self) -> bool:
-        return self.action == REJECT_COMMAND
-
-    def caller_message(self, label: str | None = None) -> str:
-        """What to tell the person who ran the command."""
-        if self.problem is None:
-            return ""
-        return f"❌ {self.problem.message(label)}"
 
 log = logging.getLogger(__name__)
 
@@ -979,43 +962,26 @@ class ImageRenderService:
         """
         return NoticeBlock(notices_block(subject, grouped_notice_lines(notices)))
 
-    # ── Posting: the commanded / uncommanded split ─────────────────────────
+    # ── Posting ───────────────────────────────────────────────────────────
 
     async def render_for_posting(
         self,
         image_type: str,
         spec_builder,
         *,
-        posting_origin: PostingOrigin,
         output_dir: Path | None = None,
         filename_stem: str | None = None,
         division_name: str | None = None,
     ) -> PostingDecision:
-        """Render, and decide what the caller should do with a failure.
+        """Render, and decide what the caller posts: the picture, or its text where it could not be
+        drawn, whatever caused the posting [IMG-PST-007].
 
-        ``posting_origin`` is **required** and is never inferred. The tempting inference —
-        "is there an Interaction in scope?" — is wrong for a command that schedules later
-        work, and wrong for the retry queue re-posting something a command originated.
-        Making every call site state which it is means a new one cannot fall into the
-        wrong behaviour by omission.
-
-        The two behaviours are deliberately opposite on the same fault:
-
-        * **COMMANDED** — reject. Post nothing anywhere; hand the fault back so the caller
-          can tell the person who asked. They are the one person able to fix the template,
-          and silently posting text would deny them the chance and hide the defect until
-          it next fires unattended.
-        * **SCHEDULED** — fall back to the traditional text output. There is nobody to
-          tell, and the league still needs its information.
+        A command refused for its picture [IMG-PST-008] does not draw through here: it calls
+        `render` and words the problem itself.
 
         The render's notices ride on the decision and are written by nobody here: the job that
         posts the picture writes them as its own lines.
         """
-        if not isinstance(posting_origin, PostingOrigin):
-            raise TypeError(
-                "posting_origin must be a PostingOrigin; it is never inferred."
-            )
-
         outcome = await self.render(
             image_type,
             spec_builder,
@@ -1037,13 +1003,6 @@ class ImageRenderService:
                 "render_for_posting: internal problem for %s — %s",
                 image_type,
                 problem.detail,
-            )
-
-        if posting_origin is PostingOrigin.COMMANDED:
-            return PostingDecision(
-                action=REJECT_COMMAND,
-                problem=problem,
-                notices=outcome.notices,
             )
 
         return PostingDecision(

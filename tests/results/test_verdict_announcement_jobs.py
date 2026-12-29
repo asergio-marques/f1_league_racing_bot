@@ -997,8 +997,6 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
 
     def _hook(bot: Any, db_path: str) -> Any:
         roles = TeamRoleService(db_path)
-        roles._grant_roles = AsyncMock()
-        roles._revoke_roles = AsyncMock()
         roles.grant_roles = AsyncMock()
         roles.revoke_roles = AsyncMock()
         placement = PlacementService(db_path, roles=roles)

@@ -34,7 +34,6 @@ from leaguebot.core.services.drivers.driver_names import (
 )
 from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
-from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.services.aspects.image_verdict_service import VerdictDrawing, VerdictKind
 
 if TYPE_CHECKING:
@@ -65,7 +64,6 @@ class VerdictRender:
     png: Path | None = None
     notices: list = field(default_factory=list)
     problem: str | None = None
-    rejects: bool = False
 
     @property
     def draws(self) -> bool:
@@ -291,8 +289,6 @@ async def render_verdict(
     config_service: ImageConfigService,
     renderer: ImageRenderService,
     drawing: VerdictDrawing,
-    *,
-    origin: PostingOrigin = PostingOrigin.SCHEDULED,
 ) -> VerdictRender:
     """Render *drawing* to a PNG, or report why the textual announcement should stand.
 
@@ -319,17 +315,9 @@ async def render_verdict(
     decision = await renderer.render_for_posting(
         VERDICTS_TEMPLATE_KEY,
         spec_builder_with_faults(build_fill_spec, drawing, directories, directory_faults),
-        posting_origin=origin,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing, VERDICTS_TEMPLATE_KEY),
     )
-
-    if decision.rejects:
-        return VerdictRender(
-            problem=(decision.problem.words if decision.problem else None),
-            rejects=True,
-            notices=decision.notices,
-        )
 
     if not decision.posts_image:
         return VerdictRender(

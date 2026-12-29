@@ -1426,7 +1426,7 @@ class ImageDrawing:
             unresolved = sum(1 for r in directories.values() if not r.valid)
             if unresolved:
                 # Deliberately not the "↳" the aspect reasons use: that marker belongs to
-                # a reason hanging off one of the eight aspects, and `/images config view`
+                # a reason hanging off one of the nine aspects, and `/images config view`
                 # is compared against this report line for line by
                 # `test_season_review_and_config_view_agree`. Borrowing it here would make
                 # the two surfaces look divergent when they are not.

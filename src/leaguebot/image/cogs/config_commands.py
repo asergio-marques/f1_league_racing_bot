@@ -192,8 +192,10 @@ class ConfigCommands(ImageSubgroup):
 
         This is the one directory with no packaged second tier. Every asset class falls
         back to what the bot ships, so an empty artwork folder still draws; the template
-        directory is the only place templates are searched, so a folder that does not hold
-        all sixteen, valid, is a configuration that cannot produce a single graphic.
+        directory is the only place templates are searched, so an output that is on cannot
+        be drawn from a folder that lacks its templates. Each template of an output that is
+        on must be there and be valid [IMG-SET-027]; one that only outputs switched off draw
+        does not count until its output is switched on [IMG-SET-028].
 
         Refusing it here refuses it at the one moment the manager is present, holding the
         files, and able to fix it — rather than letting it surface as a render failure at

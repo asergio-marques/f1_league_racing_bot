@@ -2,8 +2,8 @@
 
 Approving a season grants each placed driver their division's and team's roles as a job of its
 own, and posts each division's lineup as another. A job stops the queue where it fails, so the
-grant raises where today's `_grant_roles` logs and carries on: a role no longer on the server, or
-Discord refusing it. Only a member Discord reports absent is passed over ("A driver who has
+grant raises where it could not be done: a role no longer on the server, or Discord refusing it.
+Only a member Discord reports absent is passed over ("A driver who has
 left the server is simply passed over", in the core guide's step 12). A lineup tried again after a failure goes as text
 [ARC-PST-013], drawing nothing.
 """

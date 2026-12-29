@@ -11,8 +11,6 @@ they surface, and each is pinned here:
   differs among nineteen that do not.
 * **What is kept.** A notice standing alone still names its field id; the block still names
   the subject a posting path was drawing. Grouping is presentation and must cost neither.
-
-`_persist` is unaffected throughout: the audit trail keeps one row per notice.
 """
 from __future__ import annotations
 

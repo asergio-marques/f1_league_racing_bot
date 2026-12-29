@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING
 
 from leaguebot.core.models.fault_source import FaultWords, source_of
 from leaguebot.image.models.forecast_values import ForecastValues
-from leaguebot.image.models.image_module import PostingOrigin
 
 if TYPE_CHECKING:
     from leaguebot.image.services.aspects.image_weather_service import WeatherDrawing
@@ -50,7 +49,6 @@ class ForecastRender:
     png: Path | None = None
     notices: list = field(default_factory=list)
     problem: str | None = None
-    rejects: bool = False
 
     @property
     def draws(self) -> bool:
@@ -98,8 +96,6 @@ async def render_forecast(
     config_service: ImageConfigService,
     renderer: ImageRenderService,
     drawing,
-    *,
-    origin: PostingOrigin = PostingOrigin.SCHEDULED,
 ) -> ForecastRender:
     """Render *drawing* to a PNG, or report why the textual forecast should stand instead.
 
@@ -130,17 +126,9 @@ async def render_forecast(
         spec_builder_with_faults(
             build_fill_spec, drawing, directories, directory_faults
         ),
-        posting_origin=origin,
         division_name=drawing.division_name,
         filename_stem=stem_for_drawing(drawing),
     )
-
-    if decision.rejects:
-        return ForecastRender(
-            problem=_fault_words(decision.problem),
-            rejects=True,
-            notices=decision.notices,
-        )
 
     if not decision.posts_image:
         return ForecastRender(

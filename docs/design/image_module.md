@@ -542,16 +542,14 @@ time its picture is drawn, and holding a league's results up over artwork would 
 
 The seven aspects drawn through an `image_<aspect>_post` resolve a failure in
 `ImageRenderService.render_for_posting`, which hands back a `PostingDecision` the caller reads and
-does exactly one thing with: post the picture, or fall back to text. It can also answer that the
-command be rejected, for a posting whose `posting_origin` is commanded; every aspect passes the
-scheduled origin, so no posting reaches that answer today. The three commands that refuse make the
-split elsewhere: the calendar and the lineup in their own drawing methods (`draw_lineup`,
-`draw_lineup_for_command`, `draw_review_lineup`) and in core's `render_for_command`, and the previews
-in their runner. `posting_origin` is required, and anything but a `PostingOrigin` raises.
+does exactly one thing with: post the picture, or fall back to text. The three commands that refuse
+do not draw through it. They make the split elsewhere: the calendar and the lineup in their own
+drawing methods (`draw_lineup`, `draw_lineup_for_command`, `draw_review_lineup`) and in core's
+`render_for_command`, and the previews in their runner.
 
-*Rejected:* inferring the origin from whether an interaction is in scope, which is wrong for a
-command that schedules later work and for a retry re-posting what a command originated
-(`render_for_posting`'s docstring).
+*Rejected:* having `render_for_posting` also answer that a command be refused, by an origin each
+caller states. Every posting drawn through it is a job of a change already saved, so all of them
+would state the same one.
 
 ### The previews' sources
 
@@ -754,7 +752,6 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **A picture's channels are judged as if the output were a picture**, Attach Files among the needs
   whatever the output's switch holds: the step runs while the output is still text, and the drawing
   is not asked, the step's connection being held (`picture_channels`, `core.md`).
-- **`posting_origin` is required and never inferred** (`render_for_posting`).
 - **A row holding no seat is said, never spelled, by its builder.** `StandingsEntry` and
   `SheetEntry` carry `seated`, and spell `UNSEATED_TEAM_NAME` (core's, which `/team add` and `/team
   modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery datum, so

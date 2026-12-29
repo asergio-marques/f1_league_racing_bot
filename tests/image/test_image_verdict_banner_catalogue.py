@@ -33,7 +33,6 @@ from leaguebot.image.models.image_constants import (
     TEMPLATE_COLUMNS,
     TEMPLATE_COMMAND_NAMES,
     TEMPLATE_LABELS,
-    TEST_KIND_TEMPLATES,
 )
 from leaguebot.image.utils.image_naming import IMAGE_SUBJECTS, subject_for_template
 from leaguebot.image.utils.svg_document import FieldIndex, parse_svg_bytes
@@ -119,7 +118,6 @@ def test_the_banner_is_wired_into_every_registry_the_module_reads():
     assert ASPECT_LABELS[ASPECT] == "Verdict banner"
     assert ASPECT_SOURCE_MODULE[ASPECT] == "results"
     assert ASPECT in LIVE_POSTING_ASPECTS
-    assert TEST_KIND_TEMPLATES["verdict-banner"] == (KEY,)
     assert PREVIEW_KINDS["verdict-banner"]["needs_round"] is True
     assert PREVIEW_KINDS["verdict-banner"]["draws_roster"] is False
 

@@ -22,7 +22,6 @@ from leaguebot.image.services.preview.image_preview_service import (
     REASON_NO_DIVISION,
     REASON_NO_ROUND,
     REASON_NO_ROUNDS,
-    REASON_NO_SEASON,
     REASON_NO_TEAMS,
     REASON_NOT_MYSTERY_ROUND,
     DirectoryFault,

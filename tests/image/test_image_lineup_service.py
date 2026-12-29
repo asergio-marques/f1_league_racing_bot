@@ -4,7 +4,7 @@ Covers:
   1. The five-link driver-name chain, in order, and its refusal to emit a mention.
   2. Seats drawn in ascending seat number, not joining order.
   3. An unoccupied seat resolved as unoccupied rather than omitted.
-  4. Two teams normalising to one key — fatal, before any template is touched.
+  4. Two teams normalising to one key — both drawn, each in its own block.
   5. The reserve block present only where the division fields a reserve driver.
   6. The nationality suppression flag.
 """
@@ -140,7 +140,8 @@ def test_the_name_is_carried_for_the_badge_and_not_for_a_field():
 
 
 def test_two_teams_normalising_alike_are_no_longer_fatal():
-    """They draw the same badge, which is a naming fault reported at `season review`.
+    """They draw the same badge, each in its own block. The clash is refused where a team's
+    shorthand is set [COR-TEA-021].
 
     It was fatal while the normalised name *was* the template field and the two would
     have collided on it. A render is not the moment to discover a naming problem, and

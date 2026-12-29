@@ -133,10 +133,10 @@ def role_grant_refusal(
 ) -> str | None:
     """Why the bot could not grant *role* to a driver, or None where it can.
 
-    A team's role is granted to every driver placed in it and revoked when they leave, and
-    `team_role_service._grant_roles` only logs a failure — so a role the bot cannot grant costs
-    a whole team their role with nobody told. The four cases are refused where the role is set,
-    which is the one moment a league is there to choose another:
+    A team's role is granted to every driver placed in it and revoked when they leave. One the bot
+    cannot grant would stop the change queue at each of them when the season's placements are
+    confirmed, and leave the driver a later command places without it [COR-QUE-048]. The four cases
+    are refused where the role is set, which is the one moment a league is there to choose another:
 
     * **@everyone**, which is everybody on the server and is granted to nobody;
     * a role **managed by Discord or a bot** — a bot's own, Server Booster, a linked role — which
@@ -196,8 +196,8 @@ def league_role_faults(
     Opening signups and confirming a season's configuration both ask this. A role that
     is only *stored* is not enough: the base role is who can see the signup channel and who is
     pinged when it opens, and the driver role is granted at every approval by
-    `signup.approve`, which passes over a role that has gone and only logs one
-    Discord refuses. Either fault would otherwise cost every signup of the window in silence.
+    `signup.approve`, whose approval stands without it where it cannot be granted [SGN-REV-018].
+    Either fault would otherwise be met at every signup of the window.
 
     Three faults: the base role no longer on the server, the driver role no longer on the
     server, and a driver role the bot cannot grant (`role_grant_refusal`). The base role is not
