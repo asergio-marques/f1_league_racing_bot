@@ -651,10 +651,10 @@ async def test_season_review_and_config_view_agree(
     review_lines = await drawing.review_section()
 
     def aspect_lines(lines):
-        """The eight aspect lines, and the reasons hanging off them.
+        """The nine aspect lines, and the reasons hanging off them.
 
         Named by label rather than by marker: the review also states the driver-portrait
-        settings, which are configuration rather than one of the eight aspects, and a
+        settings, which are configuration rather than one of the nine aspects, and a
         marker-only filter swept those in and made the two surfaces look divergent when
         they are not.
         """
@@ -693,7 +693,7 @@ async def test_season_review_and_config_view_agree(
 # than its present membership, so wiring standings up does not falsify them.
 
 
-def test_live_and_pending_aspects_partition_the_eight():
+def test_live_and_pending_aspects_partition_the_aspects():
     """Every aspect is one or the other, and neither set is invented."""
     from leaguebot.image.models.image_constants import LIVE_POSTING_ASPECTS, PENDING_POSTING_ASPECTS
 

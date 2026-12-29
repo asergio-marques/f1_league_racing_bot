@@ -220,7 +220,7 @@ class TestPriorityOrdering:
 
 
 # ---------------------------------------------------------------------------
-# 2b. Priority ordering: tier 3 (partial) fills before tier 5 (TENTATIVE)
+# 2b. Priority ordering: tier 4 (partial) fills before tier 6 (TENTATIVE)
 # ---------------------------------------------------------------------------
 
 
@@ -241,8 +241,8 @@ class TestPriorityPartialAllocation:
             # Reserve
             await _insert_driver(db, 4, "ReserveDriver")
 
-            await _insert_team(db, 101, 10, "TeamPartial")   # tier 3: 1 accepted, 1 empty seat
-            await _insert_team(db, 102, 10, "TeamTentative") # tier 5: 2 tentative, full
+            await _insert_team(db, 101, 10, "TeamPartial")   # tier 4: 1 accepted, 1 empty seat
+            await _insert_team(db, 102, 10, "TeamTentative") # tier 6: 2 tentative, full
             await _insert_team(db, 103, 10, "Reserve", is_reserve=1)
 
             await _add_driver_to_team(db, 101, 1)   # one FT driver in a 2-seat team
@@ -262,21 +262,21 @@ class TestPriorityPartialAllocation:
         async with get_connection(db_path) as db:
             reserve_row = await _get_dra(db, reserve_dra)
 
-        # Reserve should go to the partially-staffed team (tier 3), not the tentative team (tier 5)
+        # Reserve should go to the partially-staffed team (tier 4), not the tentative team (tier 6)
         assert reserve_row["assigned_team_id"] == 101
         assert reserve_row["is_standby"] == 0
 
 
 # ---------------------------------------------------------------------------
-# 2c. Priority ordering: tier 4 (no FT drivers) fills before tier 5 (TENTATIVE)
+# 2c. Priority ordering: tier 1 (no FT drivers) fills before tier 6 (TENTATIVE)
 # ---------------------------------------------------------------------------
 
 
 class TestPriorityNoFtDrivers:
     @pytest.mark.asyncio
     async def test_unstaffed_team_gets_reserve_before_tentative_team(self, tmp_path):
-        """Team with no full-time drivers assigned at all (tier 4) receives a reserve before
-        a fully-staffed team where all drivers are TENTATIVE (tier 5)."""
+        """Team with no full-time drivers assigned at all (tier 1) receives a reserve before
+        a fully-staffed team where all drivers are TENTATIVE (tier 6)."""
         db_path = await _make_db(tmp_path)
         await _seed_base(db_path)
 
@@ -288,8 +288,8 @@ class TestPriorityNoFtDrivers:
             await _insert_driver(db, 3, "ReserveDriver")
 
             # Unstaffed team: no FT drivers at all (no team_seats rows for FT drivers)
-            await _insert_team(db, 101, 10, "TeamEmpty")     # tier 4: 0 FT drivers
-            await _insert_team(db, 102, 10, "TeamTentative") # tier 5: 2 tentative FT drivers
+            await _insert_team(db, 101, 10, "TeamEmpty")     # tier 1: 0 FT drivers
+            await _insert_team(db, 102, 10, "TeamTentative") # tier 6: 2 tentative FT drivers
             await _insert_team(db, 103, 10, "Reserve", is_reserve=1)
 
             # No FT seats in TeamEmpty — intentionally not calling _add_driver_to_team for it
@@ -308,7 +308,7 @@ class TestPriorityNoFtDrivers:
         async with get_connection(db_path) as db:
             reserve_row = await _get_dra(db, reserve_dra)
 
-        # Reserve should go to the fully-empty team (tier 4), not the tentative team (tier 5)
+        # Reserve should go to the fully-empty team (tier 1), not the tentative team (tier 6)
         assert reserve_row["assigned_team_id"] == 101
         assert reserve_row["is_standby"] == 0
 

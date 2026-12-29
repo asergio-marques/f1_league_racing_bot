@@ -155,7 +155,8 @@ class TestPreviewableDivisions:
     """
 
     async def test_no_season_at_all_offers_nothing(self, service):
-        """Empty rather than an error — a season-less server draws a fabricated league."""
+        """Empty rather than an error — a preview is refused on a server with no season
+        [IMG-PRE-020], so there is nothing to offer."""
         assert await service.get_previewable_divisions() == []
 
     async def test_it_returns_the_active_seasons_divisions(self, service, db_path):

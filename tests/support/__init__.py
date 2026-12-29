@@ -1,13 +1,9 @@
 """Shared fixtures for the test suite."""
 
-#: Each `/images test` kind -> the templates it renders.
+#: Each `/images test` kind but the verdict banner -> the templates it renders, for the tests
+#: that want every kind and its templates. The banner is drawn in tests of its own.
 #:
-#: Lived in `image/models/image_constants.py` until 2026-08-18, when the withdrawn
-#: `/images test <kind>` command was replaced by eleven subcommands and nothing in `src/`
-#: read it any longer. It is still a convenient enumeration for tests that want every kind
-#: and its templates, so it is kept here rather than deleted.
-#:
-#: The eight aspects, with weather split into its four phases: 8 - 1 + 4 = 11. Four kinds
+#: The other eight aspects, with weather split into its four kinds: 8 - 1 + 4 = 11. Four kinds
 #: cover more than one template.
 KIND_TEMPLATES: dict[str, tuple[str, ...]] = {
     "calendar": ("calendar_template",),
