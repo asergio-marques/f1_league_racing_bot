@@ -30,6 +30,9 @@ cancelled sessions posted and the channel closed instead. **Cancel** asks the re
 cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on the resubmission
 they were asked for, never on a later one of the round (`resubmission_failure`).
 
+**The swap's Discard fails the resubmission** [RES-REV-069]: its change's last job asks the review
+back as failed (`resubmission_failure`).
+
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
 with nowhere to collect in, the review is all the round has. The press clears the review's staged
@@ -320,7 +323,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     The payload is ``round_id``, ``channel_id``, ``division_id``, ``season_id``, ``round_number``,
     ``division_name``, ``cancel_message_id`` (the announcement, None where unrecorded),
     ``resubmission_change`` (the resubmission it belongs to, `resubmission_failure`),
-    ``all_cancelled`` and the last paste's ``mark``. Its one job, ``swap``, is one save: the
+    ``all_cancelled`` and the last paste's ``mark``. Its first job, ``swap``, is one save: the
     round's results replaced by the drafts (`replace_round_results_on`, which clears the
     resubmission's flag), the drafts deleted, and the next request asked in the same save. *now* is
     the queue's clock, which dates the sessions it saves (`ChangeQueue.now`). With a
@@ -333,9 +336,23 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     It draws nothing itself. Its `tell_origin` is what has the queue lend it the points button's
     reply, which it passes on to the review it asks (`ChangeQueue._ask_on`).
+
+    **A Discard of ``swap`` fails the resubmission** [RES-REV-069]: ``close``, the second job,
+    asks for the review again as failed (`resubmission_failure.close_step`).
+
+    **Its check always goes**, and ``swap``'s `still_due` judges whether its own resubmission
+    stands, finding the row by the round and not the channel, since a finished resubmission
+    outlives a replaced channel. A check that raised would stop the change before it starts, and a
+    Discard then drops the change whole, ``close`` included [COR-QUE-062], leaving the round being
+    resubmitted with no prompt [ARC-CHG-006]; `ChangeType.on_discarded` serves members' changes
+    only. Pinned by
+    `test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded`.
     """
 
-    async def check(ctx: CheckContext) -> Verdict:
+    async def check(_ctx: CheckContext) -> Verdict:
+        return Verdict.go()
+
+    async def still_due(ctx: StepContext) -> bool:
         async with get_connection(ctx.db_path) as db:
             row = await (
                 await db.execute(
@@ -344,11 +361,9 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
                     (int(ctx.payload["round_id"]),),
                 )
             ).fetchone()
-        if row is None or not resubmission_failure.in_hand(
+        return row is not None and resubmission_failure.in_hand(
             ctx.payload, row["resubmitting"], row["resubmission_change"]
-        ):
-            return Verdict.not_due("the resubmission has ended")
-        return Verdict.go()
+        )
 
     async def swap(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.payload
@@ -424,8 +439,11 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     return ChangeType(
         kind=SWAP_KIND,
-        opening=(PlannedStep(SWAP),),
-        steps={SWAP: Step(SWAP, StepKind.SAVE, swap, describe=describe_swap)},
+        opening=(PlannedStep(SWAP), PlannedStep(resubmission_failure.CLOSE)),
+        steps={
+            SWAP: Step(SWAP, StepKind.SAVE, swap, still_due=still_due, describe=describe_swap),
+            resubmission_failure.CLOSE: resubmission_failure.close_step((SWAP,)),
+        },
         check=check,
         key=lambda payload: f"{SWAP_KIND}:{payload['round_id']}",
         doing=lambda payload: f"Replacing round {payload['round_number']}'s results",

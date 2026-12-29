@@ -1,4 +1,10 @@
-"""Which resubmission of a round a request left on the queue belongs to (#792).
+"""How a resubmission that fails brings the penalty review back (#792), and which resubmission a
+request left on the queue belongs to.
+
+**A resubmission fails** where a league admin discards the job that replaces the round's results,
+or one that asks for a session [RES-REV-069]. The change that carried the job ends with
+`close_step`, which asks for the review again as failed (`failed_return`,
+`review_open_change`), in its own save.
 
 A request can wait behind a stopped job while its resubmission ends and another starts on the same
 round. The round's submission row names the change that started the resubmission in hand
@@ -11,7 +17,17 @@ from __future__ import annotations
 
 from typing import Any
 
-__all__ = ["in_hand"]
+import aiosqlite
+
+from leaguebot.core.services.seasons import season_service
+from leaguebot.framework.models.change import FollowOn, StepKind, StepResult
+from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.results.services.submission.submission_steps import REVIEW_OPEN_KIND
+
+__all__ = ["CLOSE", "close_step", "failed_return", "in_hand"]
+
+#: The last job of a change of a resubmission that can fail.
+CLOSE = "close"
 
 
 def in_hand(payload: dict[str, Any], resubmitting: int | None, change: int | None) -> bool:
@@ -19,3 +35,79 @@ def in_hand(payload: dict[str, Any], resubmitting: int | None, change: int | Non
     *change* being the round's row's flag and ``resubmission_change``."""
     asked = payload.get("resubmission_change")
     return bool(resubmitting) and (asked is None or asked == change)
+
+
+async def failed_return(
+    db: aiosqlite.Connection, round_id: int, resubmission_change: int | None,
+) -> FollowOn:
+    """The request for round *round_id*'s penalty review back, its resubmission
+    (*resubmission_change*) failed: nothing is published, the announcement's Cancel button comes
+    down, and the request is due only while that resubmission is still in hand."""
+    facts = await season_service.round_facts_on(db, round_id)
+    row = await (
+        await db.execute(
+            "SELECT resubmit_prompt_message_id FROM round_submission_channels WHERE round_id = ?",
+            (round_id,),
+        )
+    ).fetchone()
+    if facts is None or row is None:
+        raise LookupError(f"round {round_id} has no resubmission to end")
+    return FollowOn(
+        REVIEW_OPEN_KIND,
+        {
+            "round_id": round_id,
+            "round_number": facts.round_number,
+            "division_name": facts.division_name,
+            "publish": False,
+            "returning": "failed",
+            "cancel_message_id": row["resubmit_prompt_message_id"],
+            "while_resubmitting": True,
+            "resubmission_change": resubmission_change,
+        },
+        f"the penalty review of round {facts.round_number}, its resubmission having failed",
+    )
+
+
+def close_step(ending_jobs: tuple[str, ...]) -> Step:
+    """The `close` job of a change of a resubmission, its last, so that it runs whatever a league
+    admin discarded before it. *ending_jobs* are the jobs of the change whose Discard ends the
+    resubmission.
+
+    Where one of them was discarded and the resubmission is still in hand, it asks for the review
+    back as failed, and its result says ``failed``; where the resubmission is no longer in hand,
+    its result says ``ended``; else it does nothing, as where the change carried none of them.
+
+    **It cannot be discarded** [RES-REV-022]: dropped, the round would be left being resubmitted
+    with no prompt until the bot restarts."""
+
+    async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+        watched = [view for view in ctx.steps if view.name in ending_jobs]
+        if not watched:
+            return StepResult()
+        round_id = int(ctx.payload["round_id"])
+        row = await (
+            await db.execute(
+                "SELECT resubmitting, resubmission_change FROM round_submission_channels "
+                "WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+        if row is None or not in_hand(
+            ctx.payload, row["resubmitting"], row["resubmission_change"]
+        ):
+            return StepResult(result={"ended": True})
+        if not any("discarded" in (view.result or {}) for view in watched):
+            return StepResult()
+        return StepResult(
+            result={"failed": True},
+            follow_ons=(await failed_return(db, round_id, row["resubmission_change"]),),
+        )
+
+    async def describe(_ctx: StepContext) -> str:
+        return "checking whether the resubmission has failed"
+
+    async def would_be_left(ctx: StepContext) -> str:
+        called = await season_service.round_called(ctx.db_path, int(ctx.payload["round_id"]))
+        return f"{called} could be left with no penalty review prompt until the bot restarts"
+
+    return Step(CLOSE, StepKind.SAVE, close, describe=describe, undiscardable=would_be_left)
