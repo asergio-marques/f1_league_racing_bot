@@ -753,7 +753,7 @@ _UNSAID = pytest.mark.xfail(
     pytest.param(None, id="posted"),
     pytest.param("refused", id="refused_then_retried", marks=_UNSAID),
     pytest.param("dropped", id="connection_dropped_then_retried", marks=_UNSAID),
-    pytest.param("not recorded", id="not_recorded_then_retried", marks=_UNSAID),
+    pytest.param("not recorded", id="not_recorded_then_retried"),
 ])
 @pytest.mark.parametrize("occasion, job, word", _NOTICE_OCCASIONS)
 async def test_a_classification_s_notices_open_with_member_and_change_and_are_kept_for_the_reply(
