@@ -413,12 +413,12 @@ carries).
 (`team_autocomplete.py`, `nationality_autocomplete.py`, the latter reading `nationality_data.py` and
 no database), core's own listings (`formatting.py`), readers of what a league types
 (`input_validator.py`, `round_import.py`, `roster_import.py`, `placement_paste.py`), the asset slug
-(`asset_slug.py`) and the nationalities a driver may give, each with its country (`nationality_data.py`). The bot's type,
-the one-league claim and the base classes, the hook types, the failure paths, the standard log
-lines, `bounded_autocomplete` and the posting guard are the framework's helpers (`framework/utils/`,
-`framework.md`). The helpers that know nothing of the bot, reading a typed time, the time zones, the
-version and the fitting of text to Discord's limits, are the `utils` layer's [ARC-LAY-002], and the
-rendering of a date for a graphic is the image module's.
+(`asset_slug.py`) and the nationalities a driver may give, each with its country
+(`nationality_data.py`). The bot's type, the one-league claim and the base classes, the hook types,
+the failure paths, the standard log lines, `bounded_autocomplete` and the posting guard are the
+framework's helpers (`framework/utils/`, `framework.md`). The helpers that know nothing of the bot,
+reading a typed time, the time zones, the version and the fitting of text to Discord's limits, are
+the `utils` layer's [ARC-LAY-002], and the rendering of a date for a graphic is the image module's.
 
 **The database code** is the framework's (`framework.md`, "The database").
 
@@ -1075,9 +1075,10 @@ attaches it as `bot.image_drawing`. Its methods fall in six groups:
   `/test-mode roster sign-up-bulk`'s check and by `/driver nationality`'s, at the ask, as the change
   starts and in the save. `nationality_accepted()` reads it on a connection of its own, and is asked
   by signup, which is handed the drawing as this protocol. No picture asks either: each is given its
-  drivers' flags by the image module (`image_module.md`, "The flag of a driver"). The answer stays the image module's alone: a nationality is a picture's matter, and a
-  league without the signup module has the same switch. *Rejected:* a hook the modules answer,
-  since there is one answer and one owner.
+  drivers' flags by the image module (`image_module.md`, "The flag of a driver"). The answer stays
+  the image module's alone: a nationality is a picture's matter, and a league without the signup
+  module has the same switch. *Rejected:* a hook the modules answer, since there is one answer and
+  one owner.
 - **Portraits**: `discard_portraits`, for a reassign. A season's driver pass discards through the
   `drivers_deleted` hook instead.
 

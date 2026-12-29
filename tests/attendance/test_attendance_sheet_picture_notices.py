@@ -1,7 +1,7 @@
 """What the sheet's picture reports when it is drawn short of something, and what it does not.
 
 Covers a driver's flag in its three states: drawn, missing for a driver who gave no nationality,
-and left out for a league that collects none; and the artwork that falls back.
+and left out for a league that accepts none; and the artwork that falls back.
 
 The distinction this file exists to hold is this one: a **configured** absence has not degraded
 and raises nothing. A league that turned the nationality switch off has already been told, by

@@ -229,13 +229,14 @@ class ImageDrawing:
         self._post_log = post_log
         #: The database the lineup's, the verdict's, the results' and the standings' drawings
         #: read: the division, its committed seats, the names, the drivers' flags and whether a
-        #: nationality is accepted. Required like `renderer` and `post_log`, even though the calendar and the
-        #: capacity questions read none of it, so that a drawing is never built unable to do
-        #: what it is asked.
+        #: nationality is accepted. Required like `renderer` and `post_log`, even though the
+        #: calendar and the capacity questions read none of it, so that a drawing is never built
+        #: unable to do what it is asked.
         self._db_path = db_path
-        #: The hook signup answers how each driver is named (core's `driver_names_read`), which the verdict, results, standings and lineup pictures
-        #: read their drivers through. Optional, as the capacity and calendar questions use none:
-        #: an empty one names every driver by their account alone.
+        #: The hook signup answers how each driver is named (core's `driver_names_read`), which the
+        #: verdict, results, standings and lineup pictures read their drivers' names through.
+        #: Optional, as the capacity and calendar questions use none: an empty one names every
+        #: driver by their account alone.
         self._driver_names_read = (
             driver_names_read if driver_names_read is not None else AwaitedHook()
         )

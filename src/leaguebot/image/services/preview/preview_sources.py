@@ -212,8 +212,9 @@ class PreviewSources(Protocol):
         ordered, gapped and moved by the module's own rules: the drivers', then the
         constructors'. *unseated* is the driver key drawn holding no seat, or none. *rounds*
         heads the grid and *shared* carries what both drawings share: the division's and the
-        round's names, the status, the tier and season, and the race. *previous_positions* names a fictitious reference round for the movements,
-        given the keys in standing order and the keys new to the classification."""
+        round's names, the status, the tier and season, and the race. *previous_positions* names a
+        fictitious reference round for the movements, given the keys in standing order and the keys
+        new to the classification."""
         ...
 
     def sanction_text(self, penalty_type: str | None, time_seconds: int | None) -> str:

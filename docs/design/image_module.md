@@ -80,13 +80,14 @@ exception to the module-off rule that the image specification makes [IMG-MOD-024
 cog's gate on the module is likewise made only then.
 
 The nationality switch (`image_config.nationality_accepted`, `/images config nationality-toggle`) is
-the second exception, and is neither refused nor gated by the module's switch in either direction: it
-is the league's whether the module is on or off (`image_settings`, `_nationality`; the cog makes no
-`_module_gate` call for it). Its value is read the same way, by `ImageDrawing.nationality_accepted_on` (and by
-`nationality_accepted`, for a caller holding no connection) whatever the module's switch says, and kept on re-enabling like the rest of the configuration. It is
-not the module's to gate because it governs what the other modules record and ask, the signup
-wizard's first question, the bulk sign-up's refusal and `/driver nationality`'s among them, and those
-run in a league whose image module is off.
+the second exception, and is neither refused nor gated by the module's switch in either direction:
+it is the league's whether the module is on or off (`image_settings`, `_nationality`; the cog makes
+no `_module_gate` call for it). Its value is read the same way, by
+`ImageDrawing.nationality_accepted_on` (and by `nationality_accepted`, for a caller holding no
+connection) whatever the module's switch says, and kept on re-enabling like the rest of the
+configuration. It is not the module's to gate because it governs what the other modules record and
+ask, the signup wizard's first question, the bulk sign-up's refusal and `/driver nationality`'s
+among them, and those run in a league whose image module is off.
 
 It is also stated while the module is off, in two more places, so that a league can see what it
 sets. `/images config view` answers the gate's refusal and, beneath it, the switch's state
@@ -509,23 +510,24 @@ object through the protocol it declares (`core/services/modules/image_drawing.py
 
 The drawing also answers whether a nationality is accepted: the nationality switch, whatever the
 module's switch says, and on where no row exists. `nationality_accepted()` reads it on a connection
-of its own, for signup, which holds the drawing and imports nothing of image; a switch that cannot be
-read answers its default, a broken read being no reason to fail a picture or a signup.
+of its own, for signup, which holds the drawing and imports nothing of image; a switch that cannot
+be read answers its default, a broken read being no reason to fail a picture or a signup.
 `nationality_accepted_on(db)` reads it on the caller's connection, for the refusals of core's bulk
 sign-up and `/driver nationality`: it reads through `read_config_on(db)` and never `get_config`,
-which opens a second connection that a save already holding one must not wait on [ARC-DAT-006]. The drawing also answers `nationality_review_lines`, the switch's line both season
-reviews state while the module is off, worded as `review_section` words its own through one
-`_nationality_review_line`; it reads `get_config`, being asked by a cog and not by a save.
+which opens a second connection that a save already holding one must not wait on [ARC-DAT-006]. The
+drawing also answers `nationality_review_lines`, the switch's line both season reviews state while
+the module is off, worded as `review_section` words its own through one `_nationality_review_line`;
+it reads `get_config`, being asked by a cog and not by a save.
 
 ### The flag of a driver
 
-Six kinds of picture draw drivers, and none of them works out a flag. `driver_flags`
-(`image/services/aspects/driver_flags.py`) is the one place that brings together the nationality a
-driver holds, the nationality switch and the country a nationality belongs to, and answers a
-`DriverFlag` (`image/models/driver_flag.py`) in one of three states: a country to draw, missing and
-so reported, or none and nothing said. `read_driver_flags` is given the drivers and answers every one
-of them, a driver with no profile included. The lineup, the verdict and the previews call it; results
-and attendance, which may not import image's services [ARC-MOD-016], ask
+Five kinds of picture draw drivers, as do the previews of each, and none of them works out a flag.
+`driver_flags` (`image/services/aspects/driver_flags.py`) is the one place that brings together the
+nationality a driver holds, the nationality switch and the country a nationality belongs to, and
+answers a `DriverFlag` (`image/models/driver_flag.py`) in one of three states: a country to draw,
+missing and so reported, or none and nothing said. `read_driver_flags` is given the drivers and
+answers every one of them, a driver with no profile included. The lineup, the verdict and the
+previews call it; results and attendance, which may not import image's services [ARC-MOD-016], ask
 `ImageDrawing.driver_flags`, which calls it for them. A drawing's model carries each driver's
 `DriverFlag`, and `place_driver_flag` puts it on the template. The rules it keeps are the
 specification's [IMG-ART-031, IMG-ART-035, IMG-ART-036].
@@ -536,8 +538,8 @@ them all; and the drawing resolving the flags itself from the drivers' ids, sinc
 invented drivers have a flag and no profile to read it from [IMG-PRE-014].
 
 Each picture says how it takes away a flag nobody is told of, by the list it hands
-`place_driver_flag`: removed on the lineup, the sheet and the verdict, emptied quietly on the results
-and the standings.
+`place_driver_flag`: removed on the lineup, the sheet and the verdict, emptied quietly on the
+results and the standings.
 
 ### The gate
 
@@ -761,12 +763,13 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **A portrait is an SVG wrapping the PNG**, so that asset resolution keeps one extension
   (`driver_portrait_service`'s module docstring).
 - **The nationality switch is read and set, and the season's record written, whatever the module's
-  switch** (`nationality_accepted`, `nationality_accepted_on`, `_nationality`, `season_config`): gating any of them on the
-  module would stop a league without the module from stating what its seasons accept, and the
-  record of a season confirmed while the module was off would be missing. Pinned by
-  `tests/image/test_image_drawing_nationality.py`, `test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off`
-  in `tests/image/test_image_settings.py` and `tests/image/test_image_season_config.py`. So is
-  stating it while the module is off, in the view (`test_the_view_states_the_nationality_switch`,
+  switch** (`nationality_accepted`, `nationality_accepted_on`, `_nationality`, `season_config`):
+  gating any of them on the module would stop a league without the module from stating what its
+  seasons accept, and the record of a season confirmed while the module was off would be missing.
+  Pinned by `tests/image/test_image_drawing_nationality.py`,
+  `test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off` in
+  `tests/image/test_image_settings.py` and `tests/image/test_image_season_config.py`. So is stating
+  it while the module is off, in the view (`test_the_view_states_the_nationality_switch`,
   `tests/image/test_image_cog_log_lines.py`) and in both reviews
   (`test_the_nationality_review_lines_state_the_switch_whatever_the_module_s_switch`,
   `tests/image/test_image_drawing_review.py`).
