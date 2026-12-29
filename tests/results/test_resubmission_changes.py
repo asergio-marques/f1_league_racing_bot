@@ -361,9 +361,6 @@ async def test_a_resubmitted_paste_while_its_turn_waits_is_turned_away_and_logge
     assert await _drafts(league) == [(QUALIFYING_TYPE.value, "CANCELLED")]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1070: a resubmission does not say that its results are being posted"
-)
 async def test_the_last_resubmitted_paste_swaps_the_results_takes_cancel_down_and_opens_the_review(
     tmp_path, monkeypatch,
 ):
@@ -489,9 +486,6 @@ async def test_a_restart_notice_whose_channel_is_gone_stands_in_the_fresh_one(
     assert "the sessions entered so far were lost" in notice
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1070: a resubmission does not say that its results are being posted"
-)
 async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path, monkeypatch):
     """The league lane is stopped at another job when the manager types the last paste. The
     paste's turn still runs on the round's lane, but the swap waits on the league: the round is
