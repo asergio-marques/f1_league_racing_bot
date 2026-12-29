@@ -1032,6 +1032,9 @@ fault on what it hands back (`PostedTable.fault`, `SentVerdict`)
 (`test_a_results_picture_that_fails_posts_the_table_as_text_and_says_why_in_the_log`,
 `test_a_standings_picture_that_fails_posts_the_standings_as_text_and_says_why_in_the_log`,
 `test_a_sync_s_sanction_card_whose_picture_fails_is_posted_as_text_and_says_why`).
+Every job that drew a picture keeps what it said across a stop (`DrawnKept`, the framework's): its
+notices, why it was not drawn and what became of its text. A job that ends with nothing to post
+hands them back, as does the heading's where the earlier try's copy cannot be removed.
 
 **A picture's notices are the job's to frame and keep** (`framework.md`, "How a change is carried
 out"). The jobs that draw a table, the standings, a verdict or a banner frame and keep theirs, and

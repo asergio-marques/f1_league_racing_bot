@@ -891,7 +891,15 @@ join `report_message_ids`, so that the take-down deletes them all.
 `LineupPoster._refresh_lineup_post`, the review's in `season_review_changes`' `draw_and_post`,
 and the calendar's in `post_division_calendar`, whose `commanded` parameter tells a posting a member
 asked for from one that was not (`test_an_uncommanded_posting_falls_back_to_the_text`). The lineup's
-and the calendar's post job ask for text on every try after the first (`as_text`).
+and the calendar's post job ask for text on every try after the first (`as_text`); the review's
+draws its picture again on every try.
+
+**A stopped picture is kept under its label** (`DrawnKept`, the framework's): the calendar's, the
+lineup's and the review's jobs hand back its lines, its notices, why it was not drawn and what
+became of its text, with a failure or with the result. A commanded calendar that could not be drawn
+has no text standing for it, so a try after its save failed gives the refusal kept and posts nothing
+[COR-CAL-017, IMG-PST-008]; a picture Discord refused is still tried again as text
+(`test_a_calendar_sync_whose_refusal_was_not_saved_posts_nothing_on_the_retry`).
 
 **A fallback line says what puts the picture right by where its fault lies.** There are three
 places, which `FaultSource` names (`core/models/fault_source.py`, plain data with no Discord and no
@@ -901,7 +909,9 @@ result and the review's result carry it as a field because a job's result is per
 that carries only words carries it in them (`FaultWords`, a `str` marked with its source, which
 `source_of` reads back and takes a plain string as the league's). The wording of each is one place,
 `picture_remedy` in `image_drawing.py`, beside the protocol, since core owns it and no module may
-own another's; what each says is the image specification's [IMG-PST-014], `CONVERTER_ABSENT` naming
+own another's; a stop notice says the same in a short form naming no command, `why_not_drawn` beside
+it [COR-QUE-089], which each posting job words itself, as the framework may not import core. What
+each says is the image specification's [IMG-PST-014], `CONVERTER_ABSENT` naming
 the converter as the image module's `CONVERTER_NAME` does, which a test holds it to, as core cannot
 import it. Each posting module's remedy [ARC-MOD-018] names its own step (`picture_remedy`, or
 `with_host_remedy` for a line the image module marked as the converter's absence); a line where

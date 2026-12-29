@@ -430,7 +430,9 @@ fallback and the bot's own artwork alike, which would state a fallback where the
 was drawn [IMG-ART-013].
 
 As the new picture is posted before the old is deleted [ARC-CHG-020], a refused post leaves the
-league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014].
+league the old one. A retry posts the text [ARC-PST-013, ARC-PST-014], save where the picture is
+drawn again on every try, as a season review's is and a standing check-in call's after a restyle of
+the dates.
 
 Whether a graphic is static, drawn once and never again as the data changes, is declared by its
 author, and nothing can check the declaration. There are two grounds for it [IMG-PST-004]: the
@@ -664,10 +666,12 @@ source, rather than raised.
 `ImageDrawing.attach_forecast`, `attach_check_in_call`, `draw_attendance_sheet` and `draw_banner`.
 Each words what it catches through `ImageDrawing.drawing_fault`: a `DrawingRefused` in its own
 words, any other exception as `describe_fault`'s kind of fault, with its detail in the host's log;
-the forecast's `_weather_gate` words its fault by `describe_fault` directly. The line these build is
-a plain string: a `FaultWords` loses its mark as it is formatted or joined (its docstring). So a
-line made at these catches carries the kind of fault and no remedy, and the posting modules on these
-paths add one only for the converter's absence, which they know by the mark the render's own problem
+the forecast's `_weather_gate` words its fault by `describe_fault` directly. A `FaultWords` loses its
+mark as it is formatted or joined (its docstring), so each aspect's line is marked anew, with where
+the fault lies and with the reason bare (`FaultWords.reason`), which the posting module words again
+for its stop notice [COR-QUE-089]. A line made at these catches carries the kind of fault and no
+remedy, and the posting modules on these paths add one only for the converter's absence, which they
+know by the mark the render's own problem
 line carries (`FaultWords`). Where another module posts the picture, the catch is the caller's, of
 the fifth place, the post itself falling back to text: results' `produce_session_results`,
 `produce_standings` and `_send_verdict` read the fault through the drawing they already hold

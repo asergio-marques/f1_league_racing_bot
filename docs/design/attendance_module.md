@@ -713,7 +713,12 @@ only once the new one has landed and is recorded. Pinned by
 The call and the sheet may carry a picture the image module draws. A call's or a
 sheet's graphic is tried on the first try alone and text on every later one [ATT-CAL-025,
 ATT-SHT-056], so
-a stop on a post Discord refused is retried as text.
+a stop on a post Discord refused is retried as text. A call's picture drawn again after a restyle of
+the dates is the exception: no text ever stands for it, and every try draws it again. Each job keeps
+what its picture said across a stop (`DrawnKept`, the framework's), and one that ends with nothing to
+post hands back what the log is still owed. The final sheet's job first deletes the copy an earlier
+try of it sent and could not record (`standing_posts.remove_kept`), so that one final sheet stands
+[ATT-SHT-043].
 
 A graphic that cannot be drawn is not a failure of the post: the call goes out without it and the
 sheet as text, and **the fault is returned as a line of the job**, naming the division and what was

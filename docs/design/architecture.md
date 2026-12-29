@@ -1286,6 +1286,24 @@ job's change, its check included, is refused, to be made again once the try has 
 taken under the lock the workers hold as they choose a change, and a press saved during a try could
 outlive the stop that try clears, so that a later failure of the job would be read as the press's.
 
+A Discard that is not refused at once is acknowledged, then waits for the stopped lane's own lock as
+well, which a setting running past the stop may hold, reads the job again under both and saves. It
+lets the asking lock go and delivers its lines under the lane's alone, so that the lane's worker
+cannot write the change's reply before them and no other lane's request waits for the log channel.
+*Rejected:* delivering under the asking lock, which holds every lane's requests behind a slow log
+channel; and under no lock, where the reply can be written before the lines it links to.
+
+**A stopped job keeps what its pictures said** on its result, beside what else a failure kept: the
+lines and notices of each picture drawn, each picture never posted with why and what became of the
+text standing in for it, and which of those reasons the log channel has been told. The job words
+them, as the framework may not import core [ARC-LAY-004], and hands them over with its failure or,
+where the save that marks it fails, with its result, so that the try that posts tells them. Each
+failed try forms the stop's words afresh from what is kept, as each failure overwrites the last
+[COR-QUE-089]. A job that will post nothing more (discarded, found no longer due, or the message it
+edits gone) writes what nothing has told in the save that ends it [ARC-CHG-037]. *Rejected:* keeping
+every line of a job whose save fails, which the try that posts would write twice; and dropping what
+was kept with the job, which loses the notices.
+
 After a restart a stopped job stays stopped, as "When the bot stops" in the core specification has
 it: the bot makes no try of its own, whatever the schedule had left, and only Retry or Discard moves
 the lane (Retry alone where the job may not be discarded). A change a stop cut off with no job
@@ -2327,8 +2345,9 @@ if the request itself fails, and the queue once the change is under way.
 - **The start-up sweep** goes through the job runner, one step at a time, like a scheduled job.
 
 The kinds of fault are `describe_fault`'s to word (`framework/utils/interaction_errors.py`): that
-the bot could not read or write its database, that Discord refused or failed a request, or that the
-bot hit an internal fault.
+the bot could not read or write its database, that Discord refused or failed a request, that Discord
+could not be reached or did not answer, or that the bot hit an internal fault. A dropped connection
+or a timeout is the third; no other fault of the operating system is, as it can be the host's own.
 
 ### Refusals, and the lines they leave
 
