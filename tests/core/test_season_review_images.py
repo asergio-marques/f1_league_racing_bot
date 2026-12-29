@@ -6,8 +6,8 @@ it [IMG-MOD-009] — now lives where the drawing went. Since #439 (slice 6b,
 C93, C94) the command asks the queue to post the review, a picture in place of each switched-on
 section's text: `test_season_review_report.py` pins what the command asks, and
 `test_season_review_changes.py` pins the change drawing and posting it, a picture that will
-not draw withholding the button. What is left here is the image section of both reviews, the
-button, and the poster the command's private replies go through.
+not draw withholding the button. What is left here is the image section of both reviews and the
+button.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from leaguebot.core.cogs.season_cog import _ReviewPoster
+from leaguebot.core.services.seasons.season_review_report import image_section
 from leaguebot.framework.utils.hooks import AwaitedHook
 from tests.support.change_queue import REPLACED_PANEL, settle_background
 from tests.support.review_workflows import placement_faults, run_workflow
@@ -33,21 +33,17 @@ _SECTIONS = [
 ]
 
 
-def _section_cog(section, method="review_section"):
-    """A cog whose drawing answers *method* with *section*, or raises it where it is an
-    exception; the drawing's other answer is a line the section must not carry."""
-    from leaguebot.core.cogs.season_cog import SeasonCog
-
-    bot = MagicMock()
+def _section_drawing(section, method="review_section"):
+    """A drawing answering *method* with *section*, or raising it where it is an exception; its
+    other answer is a line the section must not carry."""
+    drawing = MagicMock()
     for name in ("review_section", "nationality_review_lines"):
-        setattr(bot.image_drawing, name, AsyncMock(return_value=["  not this section"]))
+        setattr(drawing, name, AsyncMock(return_value=["  not this section"]))
     if isinstance(section, Exception):
-        setattr(bot.image_drawing, method, AsyncMock(side_effect=section))
+        setattr(drawing, method, AsyncMock(side_effect=section))
     else:
-        setattr(bot.image_drawing, method, AsyncMock(return_value=list(section)))
-    cog = SeasonCog.__new__(SeasonCog)
-    cog.bot = bot
-    return cog
+        setattr(drawing, method, AsyncMock(return_value=list(section)))
+    return drawing
 
 
 @pytest.mark.parametrize("images_on, method", _SECTIONS)
@@ -56,25 +52,25 @@ async def test_the_image_section_is_the_drawings_lines_beneath_cores_heading(ima
     unchanged, and close it with a blank line: the drawing's review while images is on, and the
     nationality switch's line alone while it is off, the other never asked. What the lines say
     is the image module's (`tests/image/test_image_drawing_review.py`)."""
-    cog = _section_cog(["  Templates: 0/0 resolve", "  _No templates were checked._"], method)
+    drawing = _section_drawing(["  Templates: 0/0 resolve", "  _No templates were checked._"], method)
 
-    assert await cog._build_image_review_section(images_on) == [
+    assert await image_section(drawing, images_on) == [
         "**Image output**",
         "  Templates: 0/0 resolve",
         "  _No templates were checked._",
         "",
     ]
     other = "nationality_review_lines" if images_on else "review_section"
-    getattr(cog.bot.image_drawing, other).assert_not_awaited()
+    getattr(drawing, other).assert_not_awaited()
 
 
 @pytest.mark.parametrize("images_on, method", _SECTIONS)
 async def test_the_review_section_survives_a_configuration_it_cannot_read(images_on, method):
     """A review must never fail because of this section: where the image module cannot read its
     configuration, whether images is on or off, the section says so and the review goes on."""
-    cog = _section_cog(RuntimeError("gone"), method)
+    drawing = _section_drawing(RuntimeError("gone"), method)
 
-    assert await cog._build_image_review_section(images_on) == [
+    assert await image_section(drawing, images_on) == [
         "**Image output**",
         "  ⚠️ Could not be read.",
         "",
@@ -88,10 +84,10 @@ async def test_the_review_section_raises_a_switch_nobody_signed_up_for(images_on
     section raises rather than stating as a configuration it cannot read."""
     from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 
-    cog = _section_cog(SwitchNotSignedUp("results"), method)
+    drawing = _section_drawing(SwitchNotSignedUp("results"), method)
 
     with pytest.raises(SwitchNotSignedUp, match="results"):
-        await cog._build_image_review_section(images_on)
+        await image_section(drawing, images_on)
 
 
 # ── The approval window, and who may answer it ────────────────────────────
@@ -716,24 +712,6 @@ async def test_a_press_asked_of_the_queue_takes_the_review_down(tmp_path, monkey
 
 
 # ── The question the button is attached to ────────────────────────────────
-
-
-# ── The private faults ────────────────────────────────────────────────────
-
-
-async def test_the_poster_leaves_ephemeral_messages_alone():
-    """The poster sends only the reviewer's private messages: an ephemeral followup, which cannot be
-    deleted by id and which is how a manager knows what to fix. The review's public messages are
-    posted by the change queue (#439)."""
-    interaction = MagicMock()
-    original = AsyncMock(return_value=MagicMock())
-    interaction.followup.send = original
-    poster = _ReviewPoster(interaction)
-
-    assert await poster.reply("a fault", ephemeral=True) is None
-
-    assert original.await_args.kwargs["ephemeral"] is True
-    assert "wait" not in original.await_args.kwargs
 
 
 async def test_the_review_offers_only_the_approve_button():

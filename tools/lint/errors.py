@@ -211,7 +211,7 @@ CATCH_ALLS_ALLOWED = {
     ("core/services/seasons/approval_checks.py", "image_configuration_faults"):
         "a stated exception: templates that cannot be read refuse the season, and a per-tier "
         "colour or portrait check that cannot be read stands aside",
-    ("core/cogs/season_cog.py", "SeasonCog._build_image_review_section"):
+    ("core/services/seasons/season_review_report.py", "image_section"):
         "a stated exception: an image section that cannot be read is stated as such, and the "
         "review goes on",
     ("core/services/rounds/calendar_post_service.py", "post_division_calendar"):

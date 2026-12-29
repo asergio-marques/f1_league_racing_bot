@@ -1795,26 +1795,6 @@ def _expiry_callback(env: Any) -> Any:
     return callback
 
 
-async def test_the_private_faults_stay_a_reply(standing):
-    """Alex's placements review finds that Pro has no lineup channel. The fault is told to Alex
-    alone, as a private follow-up of his command: nothing is posted in channel 700, nothing is
-    kept as part of the review, and nothing is asked of the queue for it."""
-    from leaguebot.core.cogs.season_cog import SeasonCog, _ReviewPoster
-
-    interaction = member_interaction(standing.bot, user=_alex())
-    poster = _ReviewPoster(interaction)
-
-    await SeasonCog._send_channel_faults(
-        poster, ["Pro has no lineup channel: set one with `/division lineup-channel`"]
-    )
-
-    calls = interaction.followup.send.await_args_list
-    assert calls and all(call.kwargs.get("ephemeral") is True for call in calls)
-    assert "Pro has no lineup channel" in calls[0].args[0]
-    assert standing.channel.sent == []
-    assert await change_rows(standing.db_path) == []
-
-
 async def test_a_confirmation_asks_the_take_down_before_the_approval_and_the_review_is_gone_before_its_first_job(
         tmp_path, monkeypatch):
     """Season 3 is in placements, ready to approve, and the league admin's placements review of it

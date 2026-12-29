@@ -43,16 +43,23 @@ _POINTS_GATES = (
     "missing_points_config_problems", "no_points_config_attached", "points_ordering_problems",
 )
 
+#: The review's sections a test stands in, each a function of `season_review_report`.
+_SECTIONS = ("image_section",)
+
 
 @contextmanager
 def _gates_of(cog):
-    """Each gate *cog* stands in for, patched on `approval_checks`, or on results' service for a
-    points gate, for as long as it is held."""
-    from leaguebot.core.services.seasons import approval_checks
+    """Each gate *cog* stands in for, patched on `approval_checks`, on results' service for a
+    points gate, or on `season_review_report` for a section, for as long as it is held."""
+    from leaguebot.core.services.seasons import approval_checks, season_review_report
     from leaguebot.results.services.points import season_points_service
 
     with ExitStack() as stack:
-        for module, gates in ((approval_checks, _GATES), (season_points_service, _POINTS_GATES)):
+        for module, gates in (
+            (approval_checks, _GATES),
+            (season_points_service, _POINTS_GATES),
+            (season_review_report, _SECTIONS),
+        ):
             for gate in gates:
                 if gate in vars(cog):
                     stack.enter_context(patch.object(module, gate, vars(cog)[gate]))
@@ -822,7 +829,7 @@ async def test_every_enabled_modules_configuration_is_reported(monkeypatch):
         AsyncMock(return_value=SimpleNamespace(phase_1_days=5, phase_2_days=2, phase_3_hours=2)),
     )
     cog = _cog(bot)
-    cog._build_image_review_section = AsyncMock(return_value=["**Image outputs**", "  lineup: on"])
+    cog.image_section = AsyncMock(return_value=["**Image outputs**", "  lineup: on"])
     # The faults are pinned above; here only what is reported.
     cog.configuration_faults = AsyncMock(return_value=[])
 
@@ -877,7 +884,7 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
         for line in (f"  ❌ Output {n:02}",
                      *(f"      ↳ Reason {r} for output {n:02}: " + "x" * 40 for r in "ab"))
     ]
-    cog._build_image_review_section = AsyncMock(return_value=["**Image output**", *image_lines])
+    cog.image_section = AsyncMock(return_value=["**Image output**", *image_lines])
     cog.image_configuration_faults = AsyncMock(return_value=[])
 
     messages = await _report(cog, _interaction(), monkeypatch)
@@ -885,8 +892,8 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
     [section] = [m for m in messages if any(line in m.split("\n") for line in image_lines)]
     assert len(section) > 2000
     assert section == "\n".join(["**Image output**", *image_lines])
-    [built] = cog._build_image_review_section.await_args_list
-    assert [*built.args, *built.kwargs.values()] == [True]
+    [built] = cog.image_section.await_args_list
+    assert [*built.args, *built.kwargs.values()] == [bot.image_drawing, True]
     bot.image_drawing.nationality_review_lines.assert_not_awaited()
 
 

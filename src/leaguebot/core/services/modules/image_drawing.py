@@ -3,9 +3,9 @@
 `ImageDrawing` is the protocol the builder hands `TemplateCapacityService`, `LineupPoster`, the
 calendar's posting, and the season approval and mid-season confirmation, so that core imports
 nothing of the image module.
-The season fingerprint (`take_fingerprint`) is handed it by its callers: the cogs hand it
-`bot.image_drawing`, and the approval and the confirmation the drawing the builder gave them. Core
-calls these methods and the image module implements them
+The season fingerprint (`take_fingerprint`) is handed it by its callers: the season reviews'
+service, handed `bot.image_drawing` by the review command, and the approval and the confirmation,
+handed the drawing by the builder. Core calls these methods and the image module implements them
 (`leaguebot.image.services.render.image_drawing.ImageDrawing`). It is attached to the bot as
 `bot.image_drawing` and declared on `LeagueBot`, as results declares `AttendanceAfterReview` for
 attendance [ARC-MOD-003].

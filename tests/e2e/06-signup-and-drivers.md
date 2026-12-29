@@ -657,7 +657,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 33. **Do:** `/season placements-review`
 
-    **Expect:** the mid-season review, of the placements alone (`SeasonCog._review_mid_season_placements`).
+    **Expect:** the mid-season review, of the placements alone (`season_review_report.mid_season_review`).
     - **Reply:** as `00-base.md` step 31: `✅ Placements review posted.`, with an image notices section beneath where a lineup drew
       with notices.
     - **Posts** (`#bot-commands`, public), in this order:

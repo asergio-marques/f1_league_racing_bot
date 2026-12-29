@@ -80,16 +80,23 @@ _POINTS_GATES = (
     "missing_points_config_problems", "no_points_config_attached", "points_ordering_problems",
 )
 
+#: The review's sections a test stands in, each a function of `season_review_report`.
+_SECTIONS = ("image_section", "calendar_capacity_warning", "attendance_capacity_warning")
+
 
 @contextmanager
 def _gates_of(cog):
-    """Each gate *cog* stands in for, patched on `approval_checks`, or on results' service for a
-    points gate, for as long as it is held."""
-    from leaguebot.core.services.seasons import approval_checks
+    """Each gate *cog* stands in for, patched on `approval_checks`, on results' service for a
+    points gate, or on `season_review_report` for a section, for as long as it is held."""
+    from leaguebot.core.services.seasons import approval_checks, season_review_report
     from leaguebot.results.services.points import season_points_service
 
     with ExitStack() as stack:
-        for module, gates in ((approval_checks, _GATES), (season_points_service, _POINTS_GATES)):
+        for module, gates in (
+            (approval_checks, _GATES),
+            (season_points_service, _POINTS_GATES),
+            (season_review_report, _SECTIONS),
+        ):
             for gate in gates:
                 if gate in vars(cog):
                     stack.enter_context(patch.object(module, gate, vars(cog)[gate]))
@@ -207,8 +214,8 @@ def _cog(
     bot = MagicMock()
     bot.db_path = db_path
     bot.output_router.post_log = AsyncMock()
-    # The windows hook as the builder signs attendance and weather up to it, which the cog's
-    # `_approval_windows` reads through; and the review sections hook as the builder signs
+    # The windows hook as the builder signs attendance and weather up to it, which the review
+    # reads the modules' leads through; and the review sections hook as the builder signs
     # signup, attendance, results and weather up to it, each section read through the module
     # stubs below.
     from leaguebot.__main__ import _sign_up_to_review_sections, _sign_up_to_round_windows
@@ -304,9 +311,9 @@ def _cog(
     # image module's drawing answers "nothing wrong" to each question of the configuration, and
     # neither picture is wanted: a mock's answer read as a fault would withhold the button on the
     # harness.
-    cog._build_image_review_section = AsyncMock(return_value=[])
-    cog._calendar_capacity_warning = AsyncMock(return_value=[])
-    cog._attendance_capacity_warning = AsyncMock(return_value=[])
+    cog.image_section = AsyncMock(return_value=[])
+    cog.calendar_capacity_warning = AsyncMock(return_value=[])
+    cog.attendance_capacity_warning = AsyncMock(return_value=[])
     cog.lineup_problems = AsyncMock(return_value=lineup_problems or [])
     bot.image_drawing.rasteriser_fault = MagicMock(return_value=None)
     bot.image_drawing.template_faults = AsyncMock(return_value=[])
@@ -505,7 +512,7 @@ async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     alone, as the drawing words it, and nothing of the image configuration."""
     cog = _cog(db_path)
     # The image section is built for real here, on the harness's drawing.
-    del cog._build_image_review_section
+    del cog.image_section
     messages = await _review(cog, _interaction())
 
     public = _public(messages)
@@ -529,7 +536,7 @@ async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_t
         for line in (f"  ❌ Output {n:02}",
                      *(f"      ↳ Reason {r} for output {n:02}: " + "x" * 40 for r in "ab"))
     ]
-    cog._build_image_review_section = AsyncMock(
+    cog.image_section = AsyncMock(
         return_value=["**Image output**", *image_lines, ""]
     )
 
