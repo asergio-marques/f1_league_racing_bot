@@ -302,7 +302,8 @@ async def test_a_stopped_check_in_call_s_picture_line_reaches_the_log_once_when_
     "notice"), or its render fails on a template fault ("fault"), or on a fault in the bot
     ("raises"); and Discord refuses the post, or the connection drops, or the call lands and
     cannot be recorded: the queue stops at the call. The stop notice names the kind of fault, then
-    why there is no picture and what became of the text, then what the call leaves for the round.
+    why there is no picture and what became of the text, then, where Discord refused the call or
+    the connection dropped, what the call leaves for the round.
     The fault is lifted, Retry is pressed and the call goes out as text, the only one standing.
     The notice, or the line saying why the call was posted without its picture, opening with the
     bot and the change, reaches the log channel once: never lost with the stopped post, and never
