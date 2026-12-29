@@ -1,11 +1,13 @@
 """A division's lineup, posted by the changes on the queue.
 
 A change that moves or sacks a driver plans the post as a job of its own (`lineup_step`), as
-`/driver move`, `release` and `sack` and the season's approval and the mid-season confirmation of
-placements do; `/driver assign` and `unassign` plan none, the placement they write or remove never
-being confirmed. A lineup Discord refuses stops the queue at the `post_lineup` job, to be tried
-again as text [ARC-PST-013] or discarded, instead of being lost. A division with no lineup channel
-set stops it too, naming the command that sets one.
+`/driver move`, `release` and `sack`, `/attendance sync`, the season's approval and the mid-season
+confirmation of placements do. `/driver assign` and `assign-bulk` plan it where the seat is
+confirmed at once, the driver already holding a confirmed one, and none otherwise; `/driver
+unassign` plans none, the placement it removes never having been confirmed. A lineup Discord
+refuses stops the queue at the `post_lineup` job, to be tried again as text [ARC-PST-013] or
+discarded, instead of being lost. A division with no lineup channel set stops it too, naming the
+command that sets one.
 
 The post and the deletion of the lineup it replaces are two jobs (`standing_posts`): the post job
 saves the new id and the audit with its mark, and plans the deletion after it. The same job
