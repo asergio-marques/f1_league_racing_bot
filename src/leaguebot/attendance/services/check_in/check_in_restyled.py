@@ -33,7 +33,9 @@ where the message is not found).
 **What the picture had to say is kept with a stop** (`StepResult.drawn`, or the stop's own
 result), for a Discard to tell. A try draws the picture again, so a retry tells the new picture's
 notices alone and keeps nothing of the earlier one; a try that ends with nothing to draw, the call
-or its channel gone, its season over or its picture missing, hands back what was kept.
+or its channel gone, its season over or its picture missing, hands back what was kept, less any
+reason a stop has given. That the old picture stands is never kept: only the try that finds it
+standing and cannot draw another says so.
 
 The jobs are `swap_check_in_picture`, asked by core's change (`dated_pictures`) on the league's
 lane; this module plans them, and defines the step handed back through
@@ -73,6 +75,7 @@ from leaguebot.framework.utils.interaction_errors import UPLOAD_FAULTS
 from leaguebot.framework.utils.log_lines import (
     PictureLines,
     framed_picture_lines,
+    job_notice_lines,
     unposted_picture_lines,
 )
 
@@ -165,8 +168,16 @@ def check_in_restyled_steps(
         )
         try:
             if attachment is None:
-                kept = _kept(ctx, what, faults, drawn)
-                return StepResult(result={"kept": True}, lines=kept.lines, drawn=kept.drawn())
+                missed = _not_redrawn(ctx, what, faults, drawn)
+                # That the old picture stands is written by this try alone and never kept: by
+                # the time of a later one the call or its picture may be gone.
+                stands = job_notice_lines(ctx.named, ctx.what, (
+                    f"⚠️ Check-in call image — {what}: the picture could not be drawn. The old "
+                    "picture stands.",
+                ))
+                return StepResult(
+                    result={"kept": True}, lines=(*stands, *missed.lines), drawn=missed.drawn()
+                )
             pictured = framed_picture_lines(ctx.named, ctx.what, drawn, label="check-in call")
             try:
                 await edit_notice(
@@ -208,26 +219,23 @@ def _ended(ctx: StepContext, outcome: str) -> StepResult:
     )
 
 
-def _kept(
+def _not_redrawn(
     ctx: StepContext, what: str, faults: list[str], drawn: tuple[str, ...]
 ) -> PictureLines:
-    """The line saying the picture of *what* could not be drawn again and the old one stands, and
-    what the drawing noticed. Why it could not be drawn, which *faults* or a line of *drawn*
-    carries (`FaultWords`), goes with it for a stop notice, no text ever standing for it."""
-    kept = framed_picture_lines(ctx.named, ctx.what, (
-        f"⚠️ Check-in call image — {what}: the picture could not be drawn. The old picture stands.",
-        *drawn,
-    ), label="check-in call")
+    """What the drawing noticed where the picture of *what* could not be drawn again, this try's
+    alone. Why it could not be drawn, which *faults* or a line of *drawn* carries (`FaultWords`),
+    goes with it for a stop notice, no text ever standing for it."""
+    pictured = framed_picture_lines(ctx.named, ctx.what, drawn, label="check-in call")
     missed_by = next(
         (each for each in (*faults, *drawn) if isinstance(each, FaultWords)), None
     )
     if missed_by is None:
-        return kept
-    return kept.missing(PictureMissed(
+        return pictured
+    return pictured.missing(PictureMissed(
         label=what,
         why=why_not_drawn(missed_by.reason, source_of(missed_by), template="check-in call"),
         text=TextOutcome.NONE,
-        line=kept.line_ending(missed_by),
+        line=pictured.line_ending(missed_by),
     ))
 
 

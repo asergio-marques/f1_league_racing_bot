@@ -684,6 +684,36 @@ async def test_an_unsaved_failed_redraw_whose_season_then_ends_gives_its_reason_
     assert logged.count("the bot hit an internal fault") == 1, logged
 
 
+@pytest.mark.parametrize("gone", ["its call is gone", "its picture is gone"])
+async def test_an_unsaved_failed_redraw_whose_picture_then_goes_is_not_said_to_stand(
+    tmp_path, monkeypatch, gone,
+):
+    """Pro's round 3 call standing with its picture, and `/images config time-zone Europe/Lisbon`
+    run. The picture cannot be drawn again and the bot cannot save that: the queue stops. The
+    call is deleted, or its picture removed, and Retry pressed. The queue goes on, and no line in
+    the log channel says that the old picture stands."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    drawing.side_effect = RuntimeError("KeyError: 7")
+    await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                         "swap_check_in_picture", True)
+    await _restyle(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path, "league") is not None
+
+    if gone == "its call is gone":
+        league.channel(CHECK_IN).fetch_message.side_effect = http_error(
+            discord.NotFound, status=404, text="Unknown Message")
+    else:
+        call.attachments = []
+    await refuse_the_job(league.db_path, "core.pictures.dates_restyled",
+                         "swap_check_in_picture", False)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    logged = await _logged(league)
+    assert "The old picture stands" not in logged, logged
+
+
 @pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
 async def test_a_stopped_redraw_is_drawn_again_by_a_retry_which_tells_the_new_picture_s_notice(
     tmp_path, monkeypatch, stopped,
