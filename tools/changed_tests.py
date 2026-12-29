@@ -36,10 +36,13 @@ changed at once is reported as deleted and added.
 the one test change the build makes by design. A reason may be written as the string itself or as
 a module-level constant bound to it (`reason=_NOT_YET_BUILT`): a tests stage writing many markers
 in one file names the reason once, and a marker read only in its literal form was reported as a
-modification the build had no leave to make (#483). Such a constant, deleted with the last marker
-that used it, is part of the markers, and is not reported as support. So is a marker on a case a
-helper builds, `return pytest.param(..., marks=...)`: a helper whose only change is the loss of the
-issue's markers is listed under `markersRemoved` by its `file::name`, as a test is by its node id.
+modification the build had no leave to make (#483). The marker itself may be held in such a constant
+too (`_LEFT_UNSAID = pytest.mark.xfail(...)`), on a test, on a case or in a list of marks: unread, it
+left a build with nothing to fix unable to pass (#1190). Either constant, deleted with the last marker
+that used it, is part of the markers, and is not reported as support. It is read only where the file
+that uses it binds it, once, and to the string or the marker itself. A marker on a case a helper
+builds, `return pytest.param(..., marks=...)`, is read as well: a helper whose only change is the loss
+of the issue's markers is listed under `markersRemoved` by its `file::name`, as a test is by its node id.
 
 Run it as:
 
@@ -265,8 +268,10 @@ def _is_issue_reason(value: ast.expr | None, issue: str, constants: dict[str, as
     return isinstance(text, ast.Constant) and isinstance(text.value, str) and text.value.startswith(f"#{issue}:")
 
 
-def _is_issue_marker(mark: ast.expr | None, issue: str, constants: dict[str, ast.expr]) -> bool:
-    """`pytest.mark.xfail(..., reason="#<issue>: ...")`, the tests stage's marker."""
+def _is_issue_marker(value: ast.expr | None, issue: str, constants: dict[str, ast.expr]) -> bool:
+    """`pytest.mark.xfail(..., reason="#<issue>: ...")`, the tests stage's marker, or a module-level
+    constant bound to it."""
+    mark = _resolved(value, constants)
     if not isinstance(mark, ast.Call) or not ast.unparse(mark.func).endswith("xfail"):
         return False
     return any(k.arg == "reason" and _is_issue_reason(k.value, issue, constants) for k in mark.keywords)
@@ -363,7 +368,11 @@ def changed_tests(repo: str, base: str, head: str = "HEAD", issue: str | None = 
             if before is None and after is not None:
                 added_support[(path, name)] = after
             elif after is None and before is not None:
-                if issue and _is_issue_reason(constants_before.get(name), issue, constants_before):
+                bound_to = constants_before.get(name)
+                if issue and (
+                    _is_issue_reason(bound_to, issue, constants_before)
+                    or _is_issue_marker(bound_to, issue, constants_before)
+                ):
                     continue
                 deleted_support[(path, name)] = before
             elif before is not None and after is not None and before.shape != after.shape:
