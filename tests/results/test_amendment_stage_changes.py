@@ -2189,8 +2189,10 @@ async def test_an_approved_amendment_is_audited_with_the_results_before_and_afte
     amendment, by Sam, in Pro. Before and after alike it gives the race whole: its state, its points
     configuration, who entered it, every driver's row as the database held it, enough to enter the
     race again, and its reports and appeals, each with its driver, text and author; and the round's
-    pardons, Marco's before and none after. It says who opened the amendment, who approved its
-    reports and when, and who approved its appeals [RES-LOG-012, RES-LOG-014]."""
+    pardons, Marco's before and none after. The penalties are Marco's report alone before; after,
+    his is gone and they are Liam's 5 seconds, by Alex, and the 5 taken back, by Sam, which stand
+    under the appeals too. It says who opened the amendment, who approved its reports and when, and
+    who approved its appeals [RES-LOG-012, RES-LOG-014]."""
     league = await _amend_league(tmp_path, attendance=True, attendance_hook=_real_attendance)
     await points_for_the_places(league.db_path)
     await _marco_never_answered(league)
@@ -2232,10 +2234,15 @@ async def test_an_approved_amendment_is_audited_with_the_results_before_and_afte
                   description="Corner cutting", justification="Turn 4, lap 12",
                   applied_by=77, applied_at=NOW.isoformat()), report
     assert before["appeals"] == []
-    given = after["penalties"][0]
+    # Marco's report is gone, and the correction is among the penalties as among the appeals: the
+    # database records an appeal's correction in both tables.
+    [given, corrected] = after["penalties"]
     assert _holds(given, driver_user_id=LIAM, penalty_type="TIME", time_seconds=5,
                   description="Corner cutting", justification="Turn 4, lap 12",
                   applied_by=MEMBER_ID, applied_at=NOW.isoformat()), given
+    assert _holds(corrected, driver_user_id=LIAM, penalty_type="TIME", time_seconds=-5,
+                  description="Corner cutting", justification="Turn 4, lap 12",
+                  applied_by=78, applied_at=NOW.isoformat()), corrected
     [upheld] = after["appeals"]
     assert _holds(upheld, driver_user_id=LIAM, penalty_type="TIME", time_seconds=-5,
                   description="Corner cutting", justification="Turn 4, lap 12",
