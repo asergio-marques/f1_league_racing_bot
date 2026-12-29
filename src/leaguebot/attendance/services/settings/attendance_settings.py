@@ -150,8 +150,8 @@ def _not_with_autosack(value: int | None, cfg: AttendanceConfig) -> str | None:
 
 def _last_notice_reply(value: int | None) -> str:
     if not value:
-        return "✅ Last RSVP reminder **disabled** (set to 0)."
-    return f"✅ Last RSVP reminder set to **{value}** hour(s) before the race."
+        return "✅ Last notice **disabled** (set to 0)."
+    return f"✅ Last notice set to **{value}** hour(s) before the race."
 
 
 def _autosack_reply(value: int | None) -> str:
@@ -185,7 +185,7 @@ SPECS: tuple[_Spec, ...] = (
         _invariant("notice"),
     ),
     _Spec(
-        "rsvp-last-notice", "rsvp_last_notice_hours", "last RSVP reminder", _hours_or_disabled,
+        "rsvp-last-notice", "rsvp_last_notice_hours", "last notice", _hours_or_disabled,
         _last_notice_reply, True, 0, "❌ The hours of the last notice cannot be negative.",
         _invariant("last"),
     ),

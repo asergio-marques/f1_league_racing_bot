@@ -391,7 +391,7 @@ is still on the server and no other setting took it, so it is not named either.
     - **Reply**, with two buttons, **🔌 Disable both** and **Keep it**:
       ```
       ⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and cannot run alone. If you continue:
-      - every check-in call, reminder and deadline still to come will stop;
+      - every check-in call, last notice and deadline still to come will stop;
       - every check-in call still posted is replaced by a note that it is no longer valid;
       - Attendance cannot be switched back on once a season's placements are confirmed.
       Its settings and every division's check-in and attendance channels are kept for when it is switched back on; any channel deleted or put to another use meanwhile will be named, for you to set again.

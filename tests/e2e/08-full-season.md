@@ -425,7 +425,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
       ```
     - **Posts** (`#d1-rsvp`), a new message naming the one driver still silent:
       ```
-      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
+      ⏰ **Last notice** — the race is <t:<the race>:R>. Please confirm your attendance:
       <@9000000000000000022> (Victor Vance)
       ```
       No reserve is named: a reserve is asked, not required.
@@ -1282,7 +1282,7 @@ ahead of the two teams with an empty seat.
     - `#d1-rsvp`, naming the two full-time drivers still silent, in seat order, on one line; no
       reserve is named:
       ```
-      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
+      ⏰ **Last notice** — the race is <t:<the race>:R>. Please confirm your attendance:
       <@9000000000000000016> (Pim Prasert) <@9000000000000000022> (Victor Vance)
       ```
     - `#d2-rsvp`: the same, naming `<@9000000000000000037> (Kai Kimura)`.
