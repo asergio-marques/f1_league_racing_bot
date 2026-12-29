@@ -74,13 +74,8 @@ async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
     third, in the order the rows are handed."""
     from types import SimpleNamespace
 
-    from leaguebot.core.services.drivers import driver_names
     from leaguebot.framework.db.database import get_connection, run_migrations
 
-    async def _empty(*_args, **_kwargs):
-        return {}
-
-    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     db_path = str(tmp_path / "picture.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -99,7 +94,7 @@ async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
         await db.commit()
     drawing = SimpleNamespace(
         attendance_wanted=AsyncMock(return_value=True),
-        nationality_accepted_on=AsyncMock(return_value=True),
+        driver_flags=AsyncMock(return_value={}),
         draw_attendance_sheet=AsyncMock(return_value=(None, ())),
         drawing_fault=str,
     )

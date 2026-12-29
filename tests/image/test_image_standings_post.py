@@ -520,9 +520,18 @@ def _hook(db_path):
 
 
 async def test_build_drawings_resolves_both_championships_against_real_tables(tmp_path):
+    """The first driver alone holds a nationality, British, and flies its flag; the other two are
+    missing theirs."""
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.image.models.driver_flag import FLAG_MISSING, DriverFlag
     from leaguebot.results.services.publishing.standings_drawing_composer import build_drawings
 
     db_path, division_id, round_ids = await _seed_league(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET nationality = 'British' WHERE discord_user_id = '11'"
+        )
+        await db.commit()
     driver_snaps, team_snaps = _snapshots(round_ids[0], division_id)
 
     bot = _bot(db_path)
@@ -549,6 +558,9 @@ async def test_build_drawings_resolves_both_championships_against_real_tables(tm
     assert constructors.template_key == CONSTRUCTORS
     assert drivers.entry_count == 3
     assert constructors.entry_count == 2
+    assert [entry.flag for entry in drivers.entries] == [
+        DriverFlag(country="United Kingdom"), FLAG_MISSING, FLAG_MISSING,
+    ]
 
     # The grid is the division's own calendar, both rounds, run or not.
     assert [heading.number for heading in drivers.rounds] == ["1", "2"]

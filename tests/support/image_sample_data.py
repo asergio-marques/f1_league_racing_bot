@@ -542,7 +542,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
     display_names = {}
     team_names = {}
     seats = {}
-    nationalities = {}
+    flags = {}
     records = []
 
     # The reserve driver distributed into a seat for one of the rounds run.
@@ -557,9 +557,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
             else configurable[(index - 1) % len(configurable)].name
         )
         seats[key] = (1 if index == reserve_index else 0, team_names[key])
-        nationalities[key] = SAMPLE_LINEUP_NATIONALITIES[
-            (index - 1) % len(SAMPLE_LINEUP_NATIONALITIES)
-        ]
+        flags[key] = sample_flag(index - 1)
 
         # The totals are pitched at the marks as well as at the ordering: driver 3 stands on
         # the limit and carries the sanction with it, driver 2 one point short of it, and
@@ -602,14 +600,13 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
         records=records,
         display_names=display_names,
         team_names=team_names,
-        nationalities=nationalities,
+        flags=flags,
         rounds=headings,
         autoreserve_threshold=None,
         autosack_threshold=10 if limits else None,
         division_tier=1,
         season_number=1,
         race_name=(headings[finalised - 1].track if finalised and headings else None),
-        nationality_collected=True,
     )
 
 

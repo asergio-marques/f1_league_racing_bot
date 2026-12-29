@@ -1278,7 +1278,7 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         display_names=names,
         team_names={d.key: d.team_name for d in seated},
         team_keys={d.key: (d.team_key or d.team_name) for d in seated},
-        nationalities=flags,
+        flags={d.key: d.flag for d in context.drivers},
         rounds=headings,
         # One threshold, because a league can only have one: the two config commands refuse
         # each other, and a preview seeding both would draw a plate and a set of marks no
@@ -1288,7 +1288,6 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         division_tier=context.division_tier,
         season_number=context.season_number,
         race_name=await _race_name(services, context),
-        nationality_collected=context.nationality_collected,
     )
 
     return [

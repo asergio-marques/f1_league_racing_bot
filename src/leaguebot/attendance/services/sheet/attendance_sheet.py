@@ -712,7 +712,7 @@ async def _sheet_attachment(
     is drawn under, read by the caller, which ordered *sorted_drivers* by it; none, or a driver it
     lacks, names the driver by their account alone. *seat_holders* are the division's seats, as
     the sheet's rows were read from them; none, they not having been read, draws no team named and
-    none keyed. A driver's flag is drawn from the nationality their profile holds.
+    none keyed. A driver's flag is asked of *drawing*.
     """
     if bot is None or guild is None or drawing is None:
         return None
@@ -724,11 +724,6 @@ async def _sheet_attachment(
 
     try:
         from leaguebot.image.models.attendance_drawing import DriverRecord, resolve_drawing
-
-        from leaguebot.core.services.drivers.driver_names import (
-            read_driver_nationalities,
-            read_nationality_collected,
-        )
 
         records: list[DriverRecord] = []
         user_ids = [int(row["discord_user_id"]) for row in sorted_drivers]
@@ -746,11 +741,9 @@ async def _sheet_attachment(
         }
 
         # The name each driver is drawn under was read by the caller, which ordered the rows by it;
-        # their flag is read here, through the convention every graphic shares, called rather than
-        # restated [IMG-SHW-005].
+        # their flag is the image module's to work out, as every picture's is.
         display_names = dict(display_names or {})
-        nationalities = await read_driver_nationalities(db_path, user_ids)
-        collected = await read_nationality_collected(db_path, drawing)
+        flags = await drawing.driver_flags(user_ids)
 
         # The team of a row is the team of the division seating the driver **at the moment of
         # generation** — the reserve team for a reserve — and never the team whose car they
@@ -799,15 +792,10 @@ async def _sheet_attachment(
             display_names=display_names,
             team_names=team_names,
             team_keys=team_keys,
-            nationalities=nationalities,
+            flags=flags,
             rounds=headings,
             autoreserve_threshold=(cfg_row["autoreserve_threshold"] if cfg_row else None),
             autosack_threshold=(cfg_row["autosack_threshold"] if cfg_row else None),
-            # Where the league switched nationality collection off at its source, a sheet with
-            # no flags at all is exactly what was configured and raises nothing — rather than
-            # one notice per driver, on every render, reporting a setting back to whoever
-            # chose it [IMG-ART-036, IMG-SET-060].
-            nationality_collected=collected,
         )
 
         label = _sheet_label(division_name, facts, occasion, round_id)
