@@ -380,22 +380,16 @@ async def _stop_the_forecast(league: Any, stopped: str, stopping: bool = True) -
         league.channel(FORECAST).send_fails = aiohttp.ServerDisconnectedError()
 
 
-#: What a case below fails for until a stop speaks of its picture.
-_UNKEPT = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose line only a refusal keeps")
-
-
 @pytest.mark.parametrize("stopped", [
-    pytest.param("refused", id="refused by Discord", marks=_UNKEPT),
-    pytest.param("dropped", id="connection dropped", marks=_UNKEPT),
+    pytest.param("refused", id="refused by Discord"),
+    pytest.param("dropped", id="connection dropped"),
     pytest.param("not recorded", id="could not be recorded"),
 ])
 @pytest.mark.parametrize(("outcome", "mystery"), [
     pytest.param("notice", False, id="notice"),
     pytest.param("notice", True, id="notice, a mystery round's"),
-    pytest.param("league's fault", False, id="the league's fault", marks=_UNKEPT),
-    pytest.param("bot's fault", False, id="the bot's fault", marks=_UNKEPT),
+    pytest.param("league's fault", False, id="the league's fault"),
+    pytest.param("bot's fault", False, id="the bot's fault"),
 ])
 async def test_a_stopped_forecast_s_picture_line_reaches_the_log_once_when_it_is_retried(
     tmp_path, monkeypatch, outcome, mystery, stopped,

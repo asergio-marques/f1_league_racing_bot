@@ -412,8 +412,6 @@ async def test_a_discarded_calendar_sync_lists_its_picture_s_notices(tmp_path, m
     assert await _calendar_id(league) == json.dumps([CALENDAR_MESSAGE])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1178: the retry posts the calendar as text, replacing the picture")
 async def test_a_calendar_sync_whose_refusal_was_not_saved_posts_nothing_on_the_retry(
     tmp_path, monkeypatch,
 ):

@@ -397,8 +397,6 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
 
 @pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "DRAWING_FAULT"],
                          ids=["template fault", "the bot's fault"])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: the stop does not say why the sheet's picture could not be drawn")
 async def test_a_cancelled_season_s_sheet_neither_drawn_nor_posted_stops_with_the_reason_alone(
     tmp_path, kind,
 ):

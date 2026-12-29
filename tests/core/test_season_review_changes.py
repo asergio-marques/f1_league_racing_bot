@@ -1305,10 +1305,6 @@ _FAILED = {
     "dropped": f"({_UNREACHED}; it was posting the picture, and a further try draws it again)",
     "not recorded": f"({_NOT_RECORDED})",
 }
-_SAYS_WHAT_BECAME = pytest.mark.xfail(
-    strict=True, reason="#1178: a stop says nothing of the review's picture or its text")
-
-
 def _stop_notice(env: Any) -> str:
     """The one stop notice in the log channel."""
     [notice] = [line for line in env.bot.log_channel.sent
@@ -1343,8 +1339,8 @@ async def _stop_the_review(env: Any, stopped: str, stopping: bool = True) -> Non
 
 @pytest.mark.parametrize("outcome", [
     "posted",
-    pytest.param("refused", marks=_SAYS_WHAT_BECAME, id="refused-then-retried"),
-    pytest.param("dropped", marks=_SAYS_WHAT_BECAME, id="connection-dropped-then-retried"),
+    pytest.param("refused", id="refused-then-retried"),
+    pytest.param("dropped", id="connection-dropped-then-retried"),
     pytest.param("not recorded", id="not-recorded-then-retried"),
     "lineup-not-drawn",
 ])
@@ -1500,8 +1496,6 @@ async def test_a_discarded_review_picture_s_notices_are_told(posting, stopped):
     pytest.param("bot", "refused", "the bot hit an internal fault; the fault is in the bot, and its detail "
                  "is in the host's log", id="the bot's fault"),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the review's picture could not be drawn")
 async def test_a_review_picture_neither_drawn_nor_posted_as_text_stops_saying_why(
         posting, fault, stopped, why):
     """Alex's review cannot draw Pro's lineup, for a fault in its template or in the bot, and

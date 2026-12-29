@@ -541,16 +541,15 @@ async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_p
 
 #: What a stop says of a redrawn picture that Discord did not take.
 _DRAWN_AGAIN = "it was posting the picture, and a further try draws it again"
-_UNSAID = "#1178: the stop does not say that a further try draws the picture again"
 
 
 @pytest.mark.parametrize(("refused", "failed"), [
     pytest.param(
         "the edit", f"Discord refused or failed a request from the bot; {_DRAWN_AGAIN}",
-        marks=pytest.mark.xfail(strict=True, reason=_UNSAID), id="the edit"),
+        id="the edit"),
     pytest.param(
         "the connection", f"Discord could not be reached or did not answer; {_DRAWN_AGAIN}",
-        marks=pytest.mark.xfail(strict=True, reason=_UNSAID), id="the connection"),
+        id="the connection"),
     pytest.param("the fetch", "Discord refused or failed a request from the bot", id="the fetch"),
 ])
 async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
@@ -625,8 +624,6 @@ def _drawn_by_the_image_module(league: SeasonLeague, tmp_path: Any, drawing: Asy
     ("the bot's", ("(the bot hit an internal fault; ",
                    "the fault is in the bot, and its detail is in the host's log)")),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: the stop does not say why the picture could not be drawn again")
 async def test_a_failed_redraw_that_is_not_saved_stops_saying_why_with_no_word_of_a_text(
     tmp_path, monkeypatch, fault, why,
 ):

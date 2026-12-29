@@ -595,12 +595,6 @@ async def _stop_the_lineup(league: Any, stopped: str, stopping: bool = True, *,
         channel.fail_when = _picture_refused_text_dropped
 
 
-#: What a case below fails for until a stop speaks of its picture.
-_UNKEPT = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize(("start", "kind", "job"), [
     pytest.param(_lineup_asked, KIND, "post_lineup", id="a lineup asked"),
     pytest.param(_placements_approved, "season.approve", "refresh_lineup",
@@ -608,12 +602,12 @@ _UNKEPT = pytest.mark.xfail(
 ])
 @pytest.mark.parametrize(("stopped", "failed"), [
     pytest.param("refused", f"({REFUSED}; Discord did not take the picture, and the text sent in "
-                 "its place was refused too)", id="refused by Discord", marks=_UNKEPT),
+                 "its place was refused too)", id="refused by Discord"),
     pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
-                 "the text instead)", id="connection dropped", marks=_UNKEPT),
+                 "the text instead)", id="connection dropped"),
     pytest.param("text dropped", f"({UNREACHED}; Discord did not take the picture, and Discord "
                  "did not confirm the text sent in its place)",
-                 id="the picture refused, connection dropped on its text", marks=_UNKEPT),
+                 id="the picture refused, connection dropped on its text"),
     pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
 ])
 async def test_a_stopped_lineup_s_notices_reach_the_log_once_when_it_is_retried(
@@ -681,8 +675,6 @@ async def test_a_stopped_lineup_s_notices_reach_the_log_once_when_it_is_retried(
                  "the bot hit an internal fault; the fault is in the bot, and its detail is in "
                  "the host's log", id="the bot's fault, the text refused"),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the lineup could not be drawn")
 async def test_a_lineup_neither_drawn_nor_posted_as_text_stops_saying_why(
     tmp_path, monkeypatch, answers, stopped, why,
 ):

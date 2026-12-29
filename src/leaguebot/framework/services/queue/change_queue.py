@@ -200,10 +200,12 @@ from leaguebot.framework.models.change import (
     ChangeOrigin,
     ChangeState,
     DRAWN_KEYS,
+    PictureMissed,
     FollowOn,
     LEAGUE_LANE,
     PlannedStep,
     StepFailedOnDiscord,
+    drawn_kept,
     StepKind,
     StepResult,
     Verdict,
@@ -241,6 +243,7 @@ from leaguebot.framework.utils.log_lines import (
     restart_line,
     retried_line,
     retry_failed_line,
+    stop_fault,
     stop_line,
     went_through_line,
 )
@@ -2240,7 +2243,7 @@ class ChangeQueue:
         return logging.ERROR if row is None or row["failing_since"] is None else logging.WARNING
 
     @staticmethod
-    def _fault_kind(error: BaseException) -> str:
+    def _fault_kind(error: BaseException, missed: tuple[PictureMissed, ...] = ()) -> str:
         """The kind of fault *error* is, as a stop line names it: in plain words
         (`describe_fault`: that the bot could not read or write its database, that Discord refused
         or failed a request, that Discord could not be reached or did not answer, or an internal
@@ -2248,23 +2251,17 @@ class ChangeQueue:
         refused; for a failure a job gave Discord, the plain words for the failure that caused it
         where it names one, else its reason.
 
-        A job may add what its failure leaves (`StepFailedOnDiscord.notice`), which the stop
-        notice and a failed Retry's line then carry after the kind: the amendment's check-in call
-        says what is left for the round. After a kind that is a sentence of its own (a reason
-        ending in a full stop, such as one telling the reader to press Retry) the notice follows
-        as a sentence too; after any other it follows a semicolon."""
+        After the kind, the stop notice and a failed Retry's line say why each picture the job
+        keeps as *missed* was not posted and what became of its text, then what a job adds of what
+        its failure leaves (`StepFailedOnDiscord.notice`): the amendment's check-in call says what
+        is left for the round (`log_lines.stop_fault`)."""
         if isinstance(error, ChangeRefused):
             return str(error)
         if isinstance(error, StepFailedOnDiscord):
             cause = error.__cause__
             kind = error.reason if cause is None else describe_fault(cause)
-            notice = error.notice
-            if notice is None:
-                return kind
-            if kind.endswith("."):
-                return f"{kind} {notice[:1].upper()}{notice[1:]}."
-            return f"{kind}; {notice}"
-        return describe_fault(error)
+            return stop_fault(kind, missed, error.notice)
+        return stop_fault(describe_fault(error), missed)
 
     async def _stop(
         self,
@@ -2307,9 +2304,12 @@ class ChangeQueue:
         since = now if first else datetime.fromisoformat(row["failing_since"])
         marks = (since + timedelta(minutes=minutes) for minutes in RETRY_AFTER)
         next_try = next((mark for mark in marks if mark > now), None)
-        kind = self._fault_kind(error)
         if partial is None and isinstance(error, StepFailedOnDiscord):
             partial = error.result
+        # What the job keeps once this try is recorded (`queue_store.record_failed_try`): formed
+        # afresh at each try, as each failure overwrites the last [COR-QUE-089].
+        held = partial or (json.loads(row["result"]) if row["result"] else None)
+        kind = self._fault_kind(error, drawn_kept(held).missed)
         named = job if job is not None else what
         line = hour_line(row["id"], named) if not first and next_try is None else None
         # Read, not popped: the entry goes once the save has committed, so a save that raises

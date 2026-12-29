@@ -743,16 +743,10 @@ def _stop_notice(league: Any) -> str:
     return notice
 
 
-#: What a case below fails for until a stop keeps its pictures' notices and speaks of the pictures.
-_UNSAID = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize("stopped", [
     pytest.param(None, id="posted"),
-    pytest.param("refused", id="refused_then_retried", marks=_UNSAID),
-    pytest.param("dropped", id="connection_dropped_then_retried", marks=_UNSAID),
+    pytest.param("refused", id="refused_then_retried"),
+    pytest.param("dropped", id="connection_dropped_then_retried"),
     pytest.param("not recorded", id="not_recorded_then_retried"),
 ])
 @pytest.mark.parametrize("occasion, job, word", _NOTICE_OCCASIONS)
@@ -892,8 +886,6 @@ async def test_a_classification_s_notices_open_with_member_and_change_and_are_ke
                  "the host's log", id="the bot's fault"),
 ])
 @pytest.mark.parametrize("occasion, job, word", _OCCASIONS)
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the classification could not be drawn")
 async def test_a_classification_neither_drawn_nor_posted_as_text_stops_saying_why(
     tmp_path, monkeypatch, occasion, job, word, kind, detail, why,  # noqa: ARG001 — word is the other tests'
 ):

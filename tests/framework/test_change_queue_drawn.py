@@ -285,9 +285,15 @@ async def test_a_stopped_post_no_longer_due_still_tells_its_picture_s_notices(en
     await _assert_told_once(env)
 
 
-@pytest.mark.parametrize("told_by", ["the Discard", "a Retry", "the Discard, once it changed"])
-@pytest.mark.xfail(
+_UNTOLD = pytest.mark.xfail(
     strict=True, reason="#1178: a reason no stop notice gave is not told by the Discard")
+
+
+@pytest.mark.parametrize("told_by", [
+    pytest.param("the Discard", marks=_UNTOLD, id="the Discard"),
+    "a Retry",
+    pytest.param("the Discard, once it changed", marks=_UNTOLD, id="the Discard, once it changed"),
+])
 async def test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try(env, told_by):
     """A job draws its picture on every try. Discord does not take the first; the picture cannot
     be drawn on a later try, the bot's own, which writes nothing, and the job is discarded. The
@@ -363,14 +369,7 @@ _STOPS: dict[str, list[tuple[str | None, str, str, str]]] = {
 }
 
 
-_UNWORDED = pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the picture failed or what its text became")
-
-
-@pytest.mark.parametrize("case", [
-    case if case == "posted, not recorded" else pytest.param(case, marks=_UNWORDED, id=case)
-    for case in _STOPS
-])
+@pytest.mark.parametrize("case", _STOPS)
 async def test_a_stop_says_why_the_picture_failed_and_what_became_of_its_text(env, case):
     """A job posting one picture stops the queue, and a Retry of it fails too."""
     tries = _STOPS[case]
@@ -413,7 +412,6 @@ async def test_a_stop_says_why_the_picture_failed_and_what_became_of_its_text(en
         "The old one stands.)",
         id="after a sentence"),
 ])
-@pytest.mark.xfail(strict=True, reason="#1178: a stop does not say why the picture failed")
 async def test_a_stop_s_words_on_its_picture_come_before_the_job_s_own_clause(env, cause, stop):
     """A picture cannot be drawn and its text is refused, by a job that adds a clause of its own,
     "the old one stands", after a kind of fault or after a reason that is a sentence."""
@@ -430,7 +428,6 @@ async def test_a_stop_s_words_on_its_picture_come_before_the_job_s_own_clause(en
     assert stop in await _stop_told(env, job["id"])
 
 
-@pytest.mark.xfail(strict=True, reason="#1178: a stop does not say why the pictures failed")
 async def test_a_stop_names_each_of_two_pictures_that_could_not_be_drawn(env):
     """One job can draw neither the drivers' standings nor the teams', each for its own reason.
     Discord does not confirm the drivers' text, and refuses the teams'. The stop notice names each
@@ -453,7 +450,6 @@ async def test_a_stop_names_each_of_two_pictures_that_could_not_be_drawn(env):
     pytest.param("the next try", f"{NOT_TAKEN}, {TEXT_REFUSED}", id="at a later try"),
     pytest.param("a restart", TEXT_NEXT, id="as the bot starts again"),
 ])
-@pytest.mark.xfail(strict=True, reason="#1178: a stop does not say what became of the text")
 async def test_a_stop_notice_posted_late_says_what_is_true_by_then(env, posted_at, added):
     """Discord takes neither a job's picture nor its stop notice. The notice is posted at the bot's
     next try, on which the text is refused too, or as the bot starts again, the text untried."""

@@ -658,16 +658,11 @@ NOT_RECORDED = "the bot could not read or write its database"
 UNREACHED = "Discord could not be reached or did not answer"
 
 
-_UNKEPT = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize(("stopped", "failed"), [
     pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
-                 "the text instead)", marks=_UNKEPT, id="refused by Discord"),
+                 "the text instead)", id="refused by Discord"),
     pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
-                 "the text instead)", marks=_UNKEPT, id="connection dropped"),
+                 "the text instead)", id="connection dropped"),
     pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
 ])
 async def test_a_stopped_calendar_s_notices_reach_the_log_once_when_it_is_retried(
@@ -740,8 +735,6 @@ async def test_a_stopped_calendar_s_notices_reach_the_log_once_when_it_is_retrie
     pytest.param(cancel_season, dict(problem=PROBLEM), "refused", (f"({PROBLEM})",),
                  POSTED_AS_TEXT_IN_A_CANCELLED_SEASON, id="the season cancelled"),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the calendar could not be drawn")
 async def test_a_calendar_neither_drawn_nor_posted_as_text_stops_saying_why(
     tmp_path, monkeypatch, cancel, answers, stopped, why, posted,
 ):

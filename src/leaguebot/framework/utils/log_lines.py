@@ -192,7 +192,8 @@ def stop_line(
     *, admins: int | None = None, discard_warning: str | None = None,
 ) -> str:
     """The log channel's line for the queue stopping at job *job_id*, *job* being what it does,
-    *request* the change it belongs to, *asker* who asked and *fault* the kind of fault.
+    *request* the change it belongs to, *asker* who asked and *fault* the kind of fault and what
+    follows it (`stop_fault`).
     *discard_warning*, where the job has one (`Step.discard_warning`), is said after the Discard.
 
     *lane* is the lane it stopped: "The queue" for the league's, "The turns in <#channel>" for a
@@ -211,6 +212,51 @@ def stop_line(
     if discard_warning:
         line = f"{line} {discard_warning}"
     return line if admins is None else f"{line}\n<@&{admins}>"
+
+
+#: What a stop says became of a text sent in a picture's place, by what became of it.
+_TEXT_BECAME = {
+    TextOutcome.SENT: "and the text sent in its place could not be recorded",
+    TextOutcome.REFUSED: "and the text sent in its place was refused too",
+    TextOutcome.UNCONFIRMED: "and Discord did not confirm the text sent in its place",
+}
+
+
+def _picture_clause(picture: PictureMissed, named: str) -> str:
+    """What a stop says of *picture*, never posted, calling it *named*."""
+    if picture.why is not None:
+        said = f"{named} could not be drawn ({picture.why})"
+    elif picture.text is TextOutcome.NEXT:
+        return f"it was posting {named}, and a further try posts the text instead"
+    elif picture.text is TextOutcome.REDRAWN:
+        return f"it was posting {named}, and a further try draws it again"
+    else:
+        said = f"Discord did not take {named}"
+    became = _TEXT_BECAME.get(picture.text)
+    return said if became is None else f"{said}, {became}"
+
+
+def stop_fault(
+    kind: str, missed: Sequence[PictureMissed] = (), notice: str | None = None
+) -> str:
+    """The fault a stop notice, and the line of a Retry that fails, name in their brackets: the
+    *kind* of fault, then what the job's post says of each picture in *missed*, then the job's own
+    clause *notice* [COR-QUE-089].
+
+    A picture is "the picture", or by its label where the job missed several, so that two
+    standings pictures are told apart by their championship. After a *kind* that is a sentence of
+    its own (a reason ending in a full stop, such as one telling the reader to press Retry) each
+    clause follows as a sentence too; after any other each follows a semicolon.
+    """
+    clauses = [
+        _picture_clause(each, "the picture" if len(missed) == 1 else f"the {each.label} picture")
+        for each in missed
+    ]
+    if notice is not None:
+        clauses.append(notice)
+    if kind.endswith("."):
+        return " ".join((kind, *(f"{each[:1].upper()}{each[1:]}." for each in clauses)))
+    return "; ".join((kind, *clauses))
 
 
 def held_behind_text(job_id: int, lane: str = LEAGUE_LANE, *, overtaking: bool = False) -> str:
@@ -282,7 +328,8 @@ def retry_failed_line(
     named: str, job_id: int, job: str, fault: str, lane: str = LEAGUE_LANE
 ) -> str:
     """The log channel's line for the try *named* asked of job *job_id* failing, *fault* being the
-    kind of fault: the lane stays stopped, on the schedule it was on."""
+    kind of fault and what follows it (`stop_fault`): the lane stays stopped, on the schedule it
+    was on."""
     who = _Lane(lane)
     return (
         f"❌ Retry of job #{job_id} ({job}) by {named} failed ({fault}). {who.The} {who.stays} "

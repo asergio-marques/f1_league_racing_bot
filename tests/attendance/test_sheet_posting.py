@@ -473,8 +473,6 @@ CONVERTER_ABSENT_REMEDY = (
 #: How the sync's job lines open: Alex, as `_sync_pro` names him, and the command he ran.
 _SYNC_OPENING = "`Alex` (`<@4242>`) | `/attendance sync` | "
 
-
-_SAYS_WHY = "#1178: the stop does not say why the sheet's picture could not be drawn"
 _BOT_WORDS = "the bot hit an internal fault"
 
 
@@ -482,16 +480,12 @@ _BOT_WORDS = "the bot hit an internal fault"
     pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, None, id="template fault"),
     pytest.param("CONVERTER_ABSENT", CONVERTER_ABSENT_WORDS, None, id="converter absent"),
     pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "refused",
-                 marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="template fault, the text refused"),
     pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "not recorded",
-                 marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="template fault, the text not recorded"),
     pytest.param("TEMPLATE_INVALID", SHEET_RENDER_FAULT, "dropped",
-                 marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="template fault, the connection dropped on the text"),
     pytest.param("DRAWING_FAULT", _BOT_WORDS, "refused",
-                 marks=pytest.mark.xfail(strict=True, reason=_SAYS_WHY),
                  id="the bot's fault, the text refused"),
 ])
 async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
@@ -698,18 +692,11 @@ async def test_a_sheet_s_render_notices_reach_the_log_once_naming_the_round(tmp_
     assert "Season 3 Pro — attendance after round 1" in block.splitlines()[0], block
 
 
-_UNKEPT = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize(("stopped", "failed"), [
     pytest.param("refused", f"({REFUSED}; it was posting the picture, and a further try posts "
-                 "the text instead)", marks=_UNKEPT,
-                 id="refused by Discord"),
+                 "the text instead)", id="refused by Discord"),
     pytest.param("dropped", f"({UNREACHED}; it was posting the picture, and a further try posts "
-                 "the text instead)", marks=_UNKEPT,
-                 id="connection dropped"),
+                 "the text instead)", id="connection dropped"),
     pytest.param("not recorded", f"({NOT_RECORDED})", id="could not be recorded"),
 ])
 async def test_a_stopped_sheet_s_render_notices_reach_the_log_once_when_it_is_retried(

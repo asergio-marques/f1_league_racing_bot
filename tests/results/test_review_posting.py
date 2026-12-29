@@ -2787,20 +2787,13 @@ def _names_each_championship(notice: str, drivers: str, teams: str) -> bool:
 _POSTED_BY = {"results": "post_session_results", "standings": "post_standings"}
 
 
-#: What a case below fails for until a stop keeps its picture's notices and speaks of the picture.
-_UNSAID = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize(("picture", "stopped"), [
     ("results", None),
     ("standings", None),
-    pytest.param("results", "refused", id="results-refused-then-retried", marks=_UNSAID),
-    pytest.param("standings", "refused", id="standings-refused-then-retried", marks=_UNSAID),
-    pytest.param("results", "dropped", id="results-connection-dropped-then-retried", marks=_UNSAID),
-    pytest.param("standings", "dropped", id="standings-connection-dropped-then-retried",
-                 marks=_UNSAID),
+    pytest.param("results", "refused", id="results-refused-then-retried"),
+    pytest.param("standings", "refused", id="standings-refused-then-retried"),
+    pytest.param("results", "dropped", id="results-connection-dropped-then-retried"),
+    pytest.param("standings", "dropped", id="standings-connection-dropped-then-retried"),
     pytest.param("results", "not recorded", id="results-not-recorded-then-retried"),
     pytest.param("standings", "not recorded", id="standings-not-recorded-then-retried"),
 ])
@@ -2911,8 +2904,6 @@ async def test_a_picture_whose_images_switch_nobody_signed_up_for_stops_its_job(
     pytest.param("league", "not recorded", id="the league's fault, the text not recorded"),
 ])
 @pytest.mark.parametrize("picture", ["results", "standings"])
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the picture could not be drawn")
 async def test_a_picture_that_cannot_be_drawn_keeps_its_line_when_its_text_stops(
     tmp_path, picture, source, stopped,
 ):
@@ -2969,8 +2960,6 @@ async def test_a_picture_that_cannot_be_drawn_keeps_its_line_when_its_text_stops
     assert all(PICTURE_FILE_FAULT not in line for line in league.bot.log_channel.sent)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why each standings picture could not be drawn")
 async def test_a_stop_names_each_championship_whose_standings_picture_could_not_be_drawn(tmp_path):
     """Round 3's standings are posted again with image generation on, and neither the drivers'
     picture nor the teams' can be drawn, each for a fault of its own in its template. Discord

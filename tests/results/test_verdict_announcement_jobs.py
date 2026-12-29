@@ -908,16 +908,7 @@ async def _stop_the_channel(
     league.channel(channel_id).fail_when = _fails if stopping else None
 
 
-#: What a case below fails for until a stop speaks of its picture.
-_UNWORDED = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
-@pytest.mark.parametrize("stopped", [
-    pytest.param("refused", marks=_UNWORDED), pytest.param("dropped", marks=_UNWORDED),
-    "not recorded",
-])
+@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
 async def test_a_review_s_stopped_attendance_sheet_s_notice_reaches_the_log_once_when_retried(
     tmp_path, monkeypatch, stopped,
 ):
@@ -1413,10 +1404,7 @@ def _carries_a_picture(_content: Any, kwargs: dict[str, Any]) -> bool:
     return kwargs.get("file") is not None
 
 
-@pytest.mark.parametrize("stopped", [
-    pytest.param("refused", marks=_UNWORDED), pytest.param("dropped", marks=_UNWORDED),
-    "not recorded",
-])
+@pytest.mark.parametrize("stopped", ["refused", "dropped", "not recorded"])
 @pytest.mark.parametrize(
     ("aspect", "template", "name"), _FAULTED_PICTURES,
     ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
@@ -1493,8 +1481,6 @@ async def test_a_banner_s_notice_survives_a_retry_that_cannot_remove_the_earlier
     ("aspect", "template", "name"), _FAULTED_PICTURES,
     ids=[aspect for aspect, _t, _n in _FAULTED_PICTURES],
 )
-@pytest.mark.xfail(
-    strict=True, reason="#1178: a stop does not say why the verdict's picture could not be drawn")
 async def test_a_verdict_picture_that_could_not_be_drawn_keeps_its_fault_line_when_its_text_post_stops(
     tmp_path, aspect, template, name, source, stopped,
 ):
@@ -1679,19 +1665,12 @@ async def _lineup_drawn_with_a_notice(league: ReviewLeague, tmp_path: Any) -> li
     return asked
 
 
-#: What a case below fails for until a stop keeps its picture's notices and speaks of the picture.
-_UNSAID = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stop says nothing of its picture, whose notices only a refusal keeps")
-
-
 @pytest.mark.parametrize(("stopped", "failed"), [
     pytest.param(None, None, id="posted"),
     pytest.param("refused", f" failed ({REFUSED}; Discord did not take the picture, and the text "
                  "sent in its place was refused too). The bot tries again",
-                 id="refused_then_retried", marks=_UNSAID),
-    pytest.param("dropped", PICTURE_STOPPED["dropped"], id="connection_dropped_then_retried",
-                 marks=_UNSAID),
+                 id="refused_then_retried"),
+    pytest.param("dropped", PICTURE_STOPPED["dropped"], id="connection_dropped_then_retried"),
     pytest.param("not recorded", PICTURE_STOPPED["not recorded"], id="not_recorded_then_retried"),
 ])
 async def test_a_review_s_refreshed_lineup_drawn_with_notices_keeps_them_across_a_retry_and_links_them(

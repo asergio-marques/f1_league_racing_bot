@@ -276,30 +276,24 @@ OF_THE_BOT = (
 LEFT = "no call stands, and no attendance rows are open for this round until this call is posted"
 
 
-_UNSAID = pytest.mark.xfail(
-    strict=True,
-    reason="#1178: a stopped call says nothing of its picture, whose line a failed save loses")
-
-
 @pytest.mark.parametrize(("outcome", "stopped", "added"), [
-    pytest.param("notice", "refused", rf"{REFUSED}; {TEXT_NEXT}; {LEFT}.*", marks=_UNSAID,
+    pytest.param("notice", "refused", rf"{REFUSED}; {TEXT_NEXT}; {LEFT}.*",
                  id="a notice, refused by Discord"),
     pytest.param("notice", "dropped", rf"{UNREACHED}; {TEXT_NEXT}; {LEFT}.*",
-                 marks=_UNSAID, id="a notice, connection dropped"),
+                 id="a notice, connection dropped"),
     pytest.param("notice", "not recorded", NOT_RECORDED, id="a notice, could not be recorded"),
     pytest.param("fault", "refused",
                  rf"{REFUSED}; {OF_THE_TEMPLATE}, and the text sent in its place was refused too; "
-                 rf"{LEFT}.*", marks=_UNSAID, id="the league's fault, refused by Discord"),
+                 rf"{LEFT}.*", id="the league's fault, refused by Discord"),
     pytest.param("fault", "dropped",
                  rf"{UNREACHED}; {OF_THE_TEMPLATE}, and Discord did not confirm the text sent in "
-                 rf"its place; {LEFT}.*", marks=_UNSAID,
-                 id="the league's fault, connection dropped"),
+                 rf"its place; {LEFT}.*", id="the league's fault, connection dropped"),
     pytest.param("fault", "not recorded",
                  rf"{NOT_RECORDED}; {OF_THE_TEMPLATE}, and the text sent in its place could not be "
-                 "recorded", marks=_UNSAID, id="the league's fault, could not be recorded"),
+                 "recorded", id="the league's fault, could not be recorded"),
     pytest.param("raises", "refused",
                  rf"{REFUSED}; {OF_THE_BOT}, and the text sent in its place was refused too; "
-                 rf"{LEFT}.*", marks=_UNSAID, id="the bot's fault, refused by Discord"),
+                 rf"{LEFT}.*", id="the bot's fault, refused by Discord"),
 ])
 async def test_a_stopped_check_in_call_s_picture_line_reaches_the_log_once_when_it_is_retried(
     tmp_path, outcome, stopped, added,
