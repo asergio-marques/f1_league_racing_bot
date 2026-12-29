@@ -1246,13 +1246,15 @@ prompt change's `close`, `results.appeals.open`'s
 dropping it would leave). The results specification says what each discard leaves a league
 [RES-REV-022].
 
-**A discarded post that left a message standing is told as posted.** `review_verdicts.not_done`
-words each line from what the job left (`StepView.left_standing`) as well as from its name, so that
-"not posted" and "not announced" are said only where nothing stands [RES-VER-030]. So every job of
+**A discarded heading, verdict, sanction card, sheet or lineup that left a message standing is
+told as posted.** `review_verdicts.not_done` words those lines from what the job left
+(`StepView.left_standing`) as well as from its name, so that "not posted" and "not announced" are
+said in them only where nothing stands [RES-VER-030, ATT-SHT-035, ATT-SAN-047]. So every job of
 the announcements keeps its messages under `new`, the heading's included, and a try that removes an
 earlier one's copy takes it out of there (`standing_posts.remove_kept`)
 (`test_a_review_post_sent_but_not_recorded_is_named_as_standing_once_discarded`,
-`test_a_heading_a_retry_took_down_is_named_as_not_posted_once_discarded`).
+`test_a_heading_a_retry_took_down_is_named_as_not_posted_once_discarded`). The tables keep their
+own wording (`review_posting.not_done`).
 
 **Refusals by name.** A change's refusals are its check's, worded where the check is written. Two
 are raised inside a save and caught by name there: `StagedPointsNotApprovable`, which refuses a
