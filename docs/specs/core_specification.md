@@ -307,6 +307,8 @@
   - [COR-FLT-002] One that undoes itself on failure shall say, in place of "may have been partly done", what became of the change and what to do next.
   - [COR-FLT-003] The reply shall not name the exception.
 - [COR-FLT-004] The failure shall be recorded in the log channel, naming the member, the command, button or form, and the kind of fault. The full detail shall go to the host's log alone.
+  - [COR-FLT-013] While the bot serves no server there is no log channel, and every failure, of its own work included, shall be recorded in the host's log alone, [COR-LOG-004], [COR-FLT-011] and [COR-RST-023] notwithstanding. The closing line of a factory reset [COR-FAC-013] is still posted.
+  - [COR-FLT-014] The reply shall say where the failure is recorded: in the log channel or, where there is none or the bot cannot read which it is, in the host's log. So shall the answer that Discord refused a `!sync`.
 - [COR-FLT-005] The reply and the record shall each be made though the other cannot be.
 - [COR-FLT-006] A fault met while a results amendment is carried out is a stopped job, not a reply of its own [RES-AMD-073].
 - [COR-FLT-007] Where the bot's handling of something that happens on Discord fails, such as a message typed, a member leaving or the bot connecting, one line shall name the event and the kind of fault, and say that the detail is in the host's log.
@@ -541,7 +543,7 @@
 
 ### What it does
 - [COR-FAC-004] It shall first back up both the bot's databases on the host, never replacing an earlier backup.
-  - [COR-FAC-005] Where the backup cannot be taken it shall go no further, and nothing is erased. That shall be recorded in the log channel as a failure, and the reply shall say that nothing was erased.
+  - [COR-FAC-005] Where the backup cannot be taken it shall go no further, and nothing is erased. That shall be recorded as a failure, as [COR-FLT-004] has it, and the reply shall say that nothing was erased.
   - [COR-FAC-006] Restoring one is the host's task and not a command's.
 - [COR-FAC-007] It shall then erase the league. The bot shall hold only the packaged circuits and the Reserve team, no timed work, nothing in memory, and no claim upon any server.
 - [COR-FAC-008] The reply shall name the backups and say that the clean-up is under way. Where test mode was on, it shall say that the bot is to be restarted before the "driver" and "signup" commands show correctly.
