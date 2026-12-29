@@ -2258,7 +2258,9 @@ message of the part that posts it.
 
 - [ARC-ERR-001] Whatever fails in the end shall be logged in full on the host and, an autocomplete
   excepted, reported in one line to the log channel, save while the bot serves no server, when there
-  is no log channel and the host's log holds it alone [COR-FLT-013]. Reporting it shall never raise.
+  is no log channel and the host's log holds it alone [COR-FLT-013], the factory reset's closing
+  line, posted in the log channel found before the wipe, excepted [COR-FAC-013]. Reporting it shall
+  never raise.
   *Held by:* the tests of the rules beneath, [ARC-ERR-002] to [ARC-ERR-006].
   - [ARC-ERR-002] A change shall be reported by the queue.
     *Held by:*
