@@ -21,6 +21,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -81,13 +82,8 @@ class RunFolder:
         return self.path / "base"
 
     def contents(self) -> str:
-        """What tells the copy of the bot from any other: a hash of every file in it, by name."""
-        found = hashlib.sha256()
-        for path in sorted(path for part in COPIED for path in (self.bot / part).rglob("*")):
-            if path.is_file() and "__pycache__" not in path.parts:
-                found.update(f"{path.relative_to(self.bot)}\0{path.stat().st_size}\0".encode())
-                found.update(path.read_bytes())
-        return found.hexdigest()
+        """What tells the copy of the bot from any other: a hash of its files."""
+        return _hash_of(self.bot, (path for part in COPIED for path in (self.bot / part).rglob("*")))
 
     def within(self, name: str) -> RunFolder:
         """A folder called *name* inside this one, with a copy of the same bot and none of its data."""
@@ -129,7 +125,20 @@ def make_run_folder(name: str, *, runs: Path, root: Path = ROOT) -> RunFolder:
 def tested(root: Path = ROOT) -> dict[str, object]:
     """What a run made now tests: the commit, and the changes to it."""
     changed = _git(root, "status", "--porcelain", "--", *COPIED).splitlines()
-    return {"commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed]}
+    return {
+        "commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed],
+        "tool": _hash_of(Path(__file__).parent, Path(__file__).parent.rglob("*")),
+    }
+
+
+def _hash_of(root: Path, paths: Iterable[Path]) -> str:
+    """What tells the files among *paths*, all beneath *root*, from any others: a hash of each, by its name."""
+    found = hashlib.sha256()
+    for path in sorted(paths):
+        if path.is_file() and "__pycache__" not in path.parts:
+            found.update(f"{path.relative_to(root)}\0{path.stat().st_size}\0".encode())
+            found.update(path.read_bytes())
+    return found.hexdigest()
 
 
 def past_runs(name: str, *, runs: Path) -> list[Path]:

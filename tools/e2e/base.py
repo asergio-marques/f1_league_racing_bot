@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import json
 import shutil
+import sqlite3
+from collections import Counter
+from contextlib import closing
 from pathlib import Path
 
 from .fake_discord import state
@@ -34,6 +37,11 @@ def save(run: Run) -> list[str]:
     wrong += [f"The bot left {name} behind as it stopped" for name in _SIDE_FILES if (folder.bot / name).exists()]
     if wrong:
         return wrong
+    # The backup is what a later spec restores. It was saved with the season approved, and the previews after it
+    # change nothing, so it holds all that the bot's own database holds.
+    wrong = _differences(folder.bot / "bot.db", folder.bot / "bot.bkup.db")
+    if wrong:
+        return wrong
     folder.base.mkdir()
     for name in FILES:
         shutil.copy2(folder.bot / name, folder.base / name)
@@ -42,13 +50,30 @@ def save(run: Run) -> list[str]:
     return []
 
 
+def _differences(database: Path, backup: Path) -> list[str]:
+    """The tables that *backup* does not hold as *database* does. Neither is written, nor given any file beside it."""
+    held = []
+    for path in (database, backup):
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+            tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+            held.append({name: Counter(db.execute(f'SELECT * FROM "{name}"')) for name in tables})  # noqa: S608
+    ours, theirs = held
+    wrong = [
+        f"The backup does not hold the table {name} as the bot's database does"
+        for name in sorted(ours.keys() | theirs.keys()) if ours.get(name) != theirs.get(name)
+    ]
+    return wrong if ours.get("seasons") else [*wrong, "The bot's database holds no season"]
+
+
 def open_copy(base: Path, folder: RunFolder, testing: dict[str, object]) -> State:
     """Copy the files of *base* into the bot host folder of *folder*, and give the server that goes with them.
 
     Raises `BaseRefused` where it was not made with what this run is *testing*.
     """
     about = json.loads((base / _ABOUT).read_text(encoding="utf-8"))
-    for what, called in (("commit", "commit"), ("contents", "uncommitted changes")):
+    for what, called in (
+        ("commit", "commit"), ("contents", "uncommitted changes"), ("tool", "version of this tool"),
+    ):
         if about["tested"][what] != testing[what]:
             raise BaseRefused(
                 f"The base in {base} was made with another {called}: {about['tested'][what]}, not {testing[what]}"
