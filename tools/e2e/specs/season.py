@@ -1043,7 +1043,8 @@ class Season(League):
 
         def check(drawing: Drawing) -> list[str]:
             came = [drawing.images.get(f"row_{number}_points_background") for number in range(1, len(marks) + 1)]
-            return [] if came == marks else [f"marks the totals {came}, not {marks}"]
+            wrong = [] if came == marks else [f"marks the totals {came}, not {marks}"]
+            return wrong + _badges_of_the_unseated(drawing, lines)
 
         return Said("", pictures=(self.picture_of("attendance", round_, {
             "classification_label": "Final Classification" if final else f"After Round {round_.number}",
@@ -1101,6 +1102,15 @@ class Season(League):
 
 #: What stands in a submission channel while the pictures are being drawn.
 DRAWING = "🎨 Updating results and standings — one moment."
+
+
+def _badges_of_the_unseated(drawing: Drawing, lines: Sequence[Mapping[str, str]]) -> list[str]:
+    """Who of the *lines* of a table is unseated and has another badge than the one that stands for none. No notice
+    tells of it."""
+    return [
+        f"has {came!r} for the badge of {line['driver_name']}, who is unseated" for at, line in enumerate(lines, start=1)
+        if line["team_name"] == "Unseated" and (came := drawing.images.get(f"row_{at}_team_image")) != "fallback"
+    ]
 
 
 def _without_a_team(drawing: Drawing) -> list[str]:
@@ -1260,7 +1270,7 @@ def _standings_of(
         lines.append(cells)
 
     def check(drawing: Drawing) -> list[str]:
-        wrong = has_rows(lines)(drawing)
+        wrong = has_rows(lines)(drawing) + _badges_of_the_unseated(drawing, lines)
         for at, row in enumerate(rows, start=1):
             for number in range(1, 4):
                 of, stem = (round_.division, number), f"row_{at}_round_{number}"
