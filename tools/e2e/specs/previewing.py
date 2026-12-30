@@ -85,9 +85,8 @@ class Previewing(League):
         supplied: Collection[tuple[str, str]] = (), beneath: Sequence[str] = (), looks: Mapping[str, Looks] | None = None,
     ) -> Seen:
         """Preview *kind* and hold the answer against what the Fixture's league has drawn: each picture *looks* right, by its
-        label, and the notices leave out the artwork *supplied*, each by its class and name,
-        and count what the pictures have of the bot's own. The lines *beneath* stand under
-        the pictures' names."""
+        label, and the notices leave out the artwork *supplied*, each by its class and name, and count what the pictures
+        have of the bot's own. The lines *beneath* stand under the pictures' names."""
         held = previewed(kind, division, round_)
         at = "" if round_ is None else f", round {round_}"
         await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"),
