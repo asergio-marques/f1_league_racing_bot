@@ -8,8 +8,8 @@ Four guards are set before it too:
 
 - **The bot under test is the run's copy.** Where `leaguebot` would load from anywhere else, nothing starts.
 - **Nothing leaves this machine.** A connection to anywhere else is refused, and said on a line that starts
-  with `GUARD`, which fails the run. It is an audit hook, which nothing the bot does can take off. It does not reach into the
-  programs the bot starts, git and Inkscape, which have no business with the network.
+  with `GUARD`, which fails the run. It is an audit hook, which nothing the bot does can take off. It does not
+  reach into the programs the bot starts, git and Inkscape, which have no business with the network.
 - **Ctrl-C works.** A program started from a background shell is told to ignore it, and so is every program
   it starts in turn: the bot could then be stopped only by killing it.
 - **The bot does not outlive its run.** Its standard input is a pipe from the run, which closes when the run
