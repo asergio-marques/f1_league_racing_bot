@@ -447,6 +447,121 @@ class FullSeason(Season):
         async with self.spec.step(71) as step:
             await self.close_appeals(step, D1R3)
 
+    async def part_e2(self) -> None:
+        async with self.spec.step(72) as step:
+            await self.set_the_sack(step, 5, "3 point(s)")
+            await self.recalculate(step)
+        async with self.spec.step(73) as step:
+            await self.forecast(step, D2R3, 3)
+            await self.deadline(step, D2R3, *placed(
+                ("Rory Reid", "Bravo Motorsport"), ("Stefan Sommer", "Hotel Racing"),
+                short=("Bravo Motorsport", "Charlie GP"),
+            ))
+        async with self.spec.step(74) as step:
+            await self.clean_up_forecast(step, D1R3)
+            await self.clean_up_check_in(step, D1R3)
+        async with self.spec.step(75) as step:
+            await self.open_submission(step, D2R3)
+            await self.enter(step, D2R3, "Qualifying", PASTES[75])
+        async with self.spec.step(76) as step:
+            await step.command("/season complete")
+            why = (
+                "Cannot complete season — the following rounds are not yet finalised:\n"
+                "- Division 2 — Round 3 (Circuit Zandvoort)"
+            )
+            await step.expect(
+                replies=[f"❌ {why}"], log=[f"⛔ `/season complete` refused for {self.you} — {why}"],
+            )
+        async with self.spec.step(77) as step:
+            channel = D2R3.results_channel()
+            typed = await step.send(channel, PASTES[77])
+            await step.expect(
+                posts={channel: [
+                    "❌ Validation failed:\n"
+                    f"- Row 20: driver <@{driver('Rory Reid').id}> has a lap gap (+x Laps) but appears after a DNF entry. "
+                    "Finishing order must be: lead-lap finishers first, then lapped drivers (+x Laps), then DNS/DNF/DSQ.\n"
+                    "Please correct and resubmit.",
+                    prompt("Race"),
+                ]},
+                marked=[typed], unmarked=[typed],
+                log=[
+                    f"{self.you} | Results submitted | Refused\n  season: 1, division: Division 2\n"
+                    f"  round: 3, session: Race\n  input:\n```\n{PASTES[77][:500]}\n```",
+                ],
+            )
+        async with self.spec.step(78) as step:
+            await self.enter_last(step, D2R3, PASTES[78])
+        async with self.spec.step(79) as step:
+            question = await self.confirm(step, D2R3)
+            await self.approve_reports(step, D2R3, pressed=question)
+        async with self.spec.step(80) as step:
+            await self.close_appeals(step, D2R3)
+        async with self.spec.step(81) as step:
+            self.check_final_tables(step)
+            await step.expect()
+        async with self.spec.step(82) as step:
+            await self.clean_up_forecast(step, D2R3)
+            await self.clean_up_check_in(step, D2R3)
+
+    async def recalculate(self, step: Step) -> None:
+        """Run `/attendance sync` from Division 1's first round on, which sacks Pim Prasert."""
+        round_, name = D1R3, "Pim Prasert"
+        sanction = Sanction(
+            name, "Sacked", "Sacked due to accumulation of attendance points.",
+            "Pim Prasert has reached the 5 attendance point limit in order to be removed from all driving seats. "
+            "Therefore, they have been removed from all driving seats effective immediately.",
+            self.sanctioned("ATTENDANCE_AUTOSACK", name, "total=5 >= threshold=5"),
+        )
+        old = [*self.standing(round_.here("lineup")), *self.standing(round_.here("attendance"))]
+        cards, card_jobs = self.cards_as(round_, sanction, with_banner=True)
+        (sheet,), sheet_jobs = self.sheets_as(round_, step.number)
+        jobs = [*card_jobs, self.lineup_notices("Division 1", step.number), *sheet_jobs]
+        command = "/attendance sync"
+        await step.command(f"{command} division:Division 1 round:1")
+        seen = await step.expect(
+            replies=[Said(all_of(jobs).after(
+                "✅ Attendance of **Division 1** recalculated from round 1 on.\nSanctions applied:\n"
+                f"- {named(name)} — autosack\nTheir announcements follow on the change queue.",
+            ), goes_on=True)],
+            posts={
+                round_.here("verdicts"): cards, round_.here("lineup"): [self.lineup("Division 1", step.number)],
+                round_.here("attendance"): [sheet],
+            },
+            deleted=old,
+            log=[
+                sanction.logged,
+                self.success(command, "division: Division 1", "from round: 1", "sanctions applied: 1"),
+                *(job.entry(f"{self.you} | `{command}`") for job in jobs),
+            ],
+            log_in_any_order=True,
+        )
+        step.check_order(*(posted(seen.posts.get(round_.here(what), [])) for what in ("verdicts", "lineup", "attendance")))
+        self.check_replaced(step, round_, old, seen)
+        step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+
+    def check_final_tables(self, step: Step) -> None:
+        """Hold the standings and the attendance sheets that stand, which no step has changed since, against the final
+        tables the spec gives: `faults_of_the_tables` has held those against what each picture was checked for."""
+        # Each with the step its standings were posted at, whose seats they show.
+        for round_, at in ((D1R3, 71), (D2R3, 80)):
+            totals = {name: attendance_of(round_.division, name, 80) for name in self.seats(round_.division, 80)}
+            step.check(
+                {name: total for name, total in totals.items() if total} == FINAL_ATTENDANCE[round_.division],
+                f"The spec's attendance of {round_.division} is not what its own steps come to: {totals}",
+            )
+            pictures = [
+                *zip(self.standing(round_.here("standings"))[-2:], self.standings_as(round_, FINAL, at)[1], strict=True),
+                *zip(self.standing(round_.here("attendance")), [self.sheet_as(round_, 80)], strict=True),
+            ]
+            for message, said in pictures:
+                drawing, picture = self.drawing(message), said.pictures[0]
+                name = message.attachments[0].filename
+                step.check(name == picture.filename, f"#{round_.here('standings')} holds {name}")
+                if drawing is None:
+                    step.wrong.append(f"{name} has no drawing to be read from")
+                elif picture.shows is not None:
+                    step.wrong += [f"{name} {fault}" for fault in picture.shows(drawing)]
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -606,7 +721,7 @@ def decided_at(step: int) -> list[Decided]:
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
     (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
-    (61, FullSeason.part_d2), (71, FullSeason.part_e1), 
+    (61, FullSeason.part_d2), (71, FullSeason.part_e1), (82, FullSeason.part_e2),
 )
 
 
