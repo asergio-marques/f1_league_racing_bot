@@ -1326,7 +1326,7 @@ change that carried the job ends with a `close` that asks the review back as fai
 (`resubmission_failure`). The swap's change has a check that always goes, the swap's `still_due`
 judging whether its resubmission stands: a check that raises stops a change before it starts, and a
 Discard then drops it whole, `close` included [COR-QUE-062], leaving the round being resubmitted
-with no prompt [ARC-CHG-006]. *Rejected:* judging it in the check; asking the return from
+with no prompt. *Rejected:* judging it in the check; asking the return from
 `ChangeType.on_discarded`, which serves members' changes only; and handing the last paste's mark to
 the return, which a Cancel ahead of it drops, mark and all.
 

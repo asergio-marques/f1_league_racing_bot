@@ -379,8 +379,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     stands, finding the row by the round and not the channel, since a finished resubmission
     outlives a replaced channel. A check that raised would stop the change before it starts, and a
     Discard then drops the change whole, ``close`` included [COR-QUE-062], leaving the round being
-    resubmitted with no prompt [ARC-CHG-006]; `ChangeType.on_discarded` serves members' changes
-    only. Pinned by
+    resubmitted with no prompt; `ChangeType.on_discarded` serves members' changes only. Pinned by
     `test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded`.
     """
 
