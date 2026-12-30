@@ -28,7 +28,7 @@ from . import pictures
 from .fake_discord import permissions
 from .fake_discord.interactions import THINK, Interaction
 from .fake_discord.messages import Message
-from .fake_discord.state import DELETED, EDITED, POSTED
+from .fake_discord.state import DELETED, EDITED, PERMITTED, POSTED
 from .run import Run
 from .tester import CannotDo, Tester, buttons_of
 
@@ -157,7 +157,6 @@ class Step:
         self.wrong += wrong
         self._keep_pictures(replies, posts, changed, seen)
         self.spec.judged = len(self.spec.run.discord.state.happenings)
-        self.spec.judged_channels = len(self.spec.run.discord.state.channel_changes)
         return seen
 
     def _judge(
@@ -168,7 +167,7 @@ class Step:
         new = state.happenings[self.spec.judged:]
         names = {channel.id: channel.name for channel in state.server.channels.values()}
         answers = {id(message) for each in state.interactions.values() for message in each.replies}
-        posted = [each.message for each in new if each.kind == POSTED]
+        posted = [each.subject for each in new if each.kind == POSTED]
         here = {id(message) for message in posted}
 
         seen = Seen([message for message in posted if id(message) in answers], {}, [])
@@ -184,17 +183,17 @@ class Step:
         for channel in dict.fromkeys([*posts, *seen.posts]):
             wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
         wrong += self._compare_log(log, seen.log)
-        reached = state.channel_changes[self.spec.judged_channels:]
+        reached = [each.content for each in new if each.kind == PERMITTED]
         if sorted(set(reached)) != sorted(channels):
             wrong.append(f"The bot changed the permissions of the channels {sorted(set(reached))}, not {list(channels)}")
 
-        now = {id(each.message): each.message for each in new if each.kind == EDITED and id(each.message) not in here}
+        now = {id(each.subject): each.subject for each in new if each.kind == EDITED and id(each.subject) not in here}
         for message, expected in changed:
             if now.pop(id(message), None) is None:
                 wrong.append(f"This message was to be changed, and was not:\n{_block(message.content)}")
             else:
                 wrong += self._compare("changed message", [expected], [message])
-        gone = {id(each.message): each.message for each in new if each.kind == DELETED and id(each.message) not in here}
+        gone = {id(each.subject): each.subject for each in new if each.kind == DELETED and id(each.subject) not in here}
         for message in deleted:
             if gone.pop(id(message), None) is None:
                 wrong.append(f"This message was to be deleted, and stands:\n{_block(message.content)}")
@@ -262,7 +261,7 @@ class Step:
 
     def check_deleted_after(self, notices: Sequence[Message], posts: Sequence[Message]) -> None:
         """Check that each of the *notices*, all deleted by now, stood until every one of the *posts* was up."""
-        order = [(each.kind, id(each.message)) for each in self.spec.run.discord.state.happenings]
+        order = [(each.kind, id(each.subject)) for each in self.spec.run.discord.state.happenings]
         up = max((order.index((POSTED, id(post))) for post in posts), default=-1)
         for notice in notices:
             gone = (DELETED, id(notice))
@@ -319,8 +318,6 @@ class Spec:
     last: int
     #: How much of what happened on the server has been held against a step.
     judged: int = 0
-    #: And of the changes to its channels.
-    judged_channels: int = 0
     kept: int = 0
     done: list[int] = field(default_factory=list)
 
@@ -332,12 +329,9 @@ class Spec:
         """Hold against the spec whatever the bot did since its last step was judged."""
         state = self.run.discord.state
         for late in state.happenings[self.judged:]:
-            self.run.wrong.append(
-                f"{self.name}: after its last step, a message was {late.kind}:\n{_block(late.content)}"
-            )
-        for channel in state.channel_changes[self.judged_channels:]:
-            self.run.wrong.append(f"{self.name}: after its last step, the permissions of #{channel} were changed")
-        self.judged, self.judged_channels = len(state.happenings), len(state.channel_changes)
+            what = f"the channel #{late.content} was" if late.of_a_channel else "a message was"
+            self.run.wrong.append(f"{self.name}: after its last step, {what} {late.kind}:\n{_block(late.content)}")
+        self.judged = len(state.happenings)
 
     @property
     def reached_its_end(self) -> bool:

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 #: The first millisecond of 2015, from which Discord counts the time an ID holds.
 DISCORD_EPOCH_MS = 1420070400000
 
-TEXT_CHANNEL = 0
+TEXT_CHANNEL, CATEGORY = 0, 4
 
 #: What @everyone may do: see, write, react, speak and use commands, and manage nothing, as on a new server.
 EVERYONE_PERMISSIONS = 2222085186637376
@@ -120,11 +120,13 @@ class Channel:
     position: int
     type: int = TEXT_CHANNEL
     overwrites: list[Overwrite] = field(default_factory=list)
+    #: The category it is in.
+    parent_id: str | None = None
 
     def payload(self) -> dict[str, Any]:
         return {
             "id": self.id, "type": self.type, "name": self.name, "position": self.position,
-            "permission_overwrites": [each.payload() for each in self.overwrites], "parent_id": None,
+            "permission_overwrites": [each.payload() for each in self.overwrites], "parent_id": self.parent_id,
             "topic": None, "nsfw": False, "last_message_id": None, "rate_limit_per_user": 0, "flags": 0,
         }
 
@@ -170,15 +172,23 @@ class Server:
 POSTED, EDITED, DELETED, TYPED = "posted", "edited", "deleted", "typed"
 #: And what the bot can do to it by a reaction.
 MARKED, UNMARKED = "marked", "unmarked"
+#: What the bot can do with a channel.
+MADE, PERMITTED, REMOVED = "made", "permitted", "removed"
 
 
 @dataclass(frozen=True)
 class Happening:
-    """One thing that became of a message, and what the message said once it had, or the emoji it was marked with."""
+    """One thing that became of a message, and what the message said once it had, or the emoji it was marked with. Or
+    one that became of a channel, and the channel's name."""
 
     kind: str
-    message: Message
+    #: The message or the channel.
+    subject: Message | Channel
     content: str
+
+    @property
+    def of_a_channel(self) -> bool:
+        return isinstance(self.subject, Channel)
 
 
 @dataclass
@@ -193,10 +203,11 @@ class State:
     commands: dict[str | None, list[dict[str, Any]]] = field(default_factory=dict)
     #: Every message that stands, by its ID, those only the tester sees among them.
     messages: dict[str, Message] = field(default_factory=dict)
-    #: Everything that became of any message while this server ran, in order.
+    #: Everything that became of any message, or that the bot did with a channel, while this server ran, in order.
     happenings: list[Happening] = field(default_factory=list)
-    #: The name of each channel whose permissions the bot changed while this server ran, in order.
-    channel_changes: list[str] = field(default_factory=list)
+    #: The channels deleted while this server ran, by ID, and the messages that stood in them and went with them.
+    removed: dict[str, Channel] = field(default_factory=dict)
+    went_along: dict[str, Message] = field(default_factory=dict)
     #: What the tester did with the bot while this server ran, by each one's token.
     interactions: dict[str, Interaction] = field(default_factory=dict)
 
@@ -210,6 +221,13 @@ class State:
 
     def happened(self, kind: str, message: Message, emoji: str | None = None) -> None:
         self.happenings.append(Happening(kind, message, message.content if emoji is None else emoji))
+
+    def happened_to_channel(self, kind: str, channel: Channel) -> None:
+        self.happenings.append(Happening(kind, channel, channel.name))
+
+    def deleted(self, message: Message) -> bool:
+        """Whether *message* has been deleted by itself, and not with its channel."""
+        return message.id not in self.messages and message.id not in self.went_along
 
     def sync_commands(self, commands: list[dict[str, Any]], *, server_id: str | None) -> list[dict[str, Any]]:
         """Make *commands* the whole of what shows everywhere, or on the server *server_id* alone, and give

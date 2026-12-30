@@ -7,6 +7,9 @@ the member would have been told that the bot did not respond. So is a second one
 
 **What only the tester sees is a message like any other**, with a flag that says so. It is kept, and every
 change to it, as the posts in the channels are.
+
+**A channel that is deleted takes every reply in it along.** Discord does not document what it then answers to a
+change of one. This server says that there is no such message, which is what the bot's change queue is written for.
 """
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ from .channel_routes import told
 from .forms import checked
 from .messages import EPHEMERAL, LOADING, Message, write
 from .permissions import in_channel
-from .refusals import Errors, Refusal, Unknown, only, unknown_message
+from .refusals import Errors, Refusal, Unknown, only, unknown_channel, unknown_message
 from .routes import GUILD_MESSAGES, NO_CONTENT, Asked, Route
 from .state import EDITED, POSTED, Channel, State
 
@@ -56,6 +59,8 @@ class Interaction:
     form: dict[str, Any] | None = None
     fields: list[dict[str, Any]] = field(default_factory=list)
     choices: list[dict[str, Any]] = field(default_factory=list)
+    #: Whether its channel has been deleted, and every reply in it, which nobody can then wait for.
+    gone: bool = False
 
     @property
     def original(self) -> Message | None:
@@ -67,7 +72,7 @@ class Interaction:
     @property
     def waiting(self) -> bool:
         """Whether the member still waits: for an answer, or for what the bot said it was thinking of."""
-        return self.answered is None or (self.answered == THINK and self.replies[0].loading)
+        return self.answered is None or (self.answered == THINK and self.replies[0].loading and not self.gone)
 
 
 def make(
@@ -197,6 +202,8 @@ def _change_reply(asked: Asked) -> Any:
 
 def _think(asked: Asked, interaction: Interaction, data: dict[str, Any]) -> None:
     state = asked.state
+    if interaction.channel_id not in state.server.channels:
+        raise unknown_channel()
     message = Message(
         state.ids.next(), interaction.channel_id, state.bot.id, flags=LOADING | (data.get("flags") or 0),
         created_at=datetime.now(UTC).isoformat(),
@@ -210,7 +217,9 @@ def _reply(asked: Asked, interaction: Interaction, body: dict[str, Any]) -> Mess
         state.ids.next(), interaction.channel_id, state.bot.id, flags=(body.get("flags") or 0) & EPHEMERAL,
         created_at=datetime.now(UTC).isoformat(),
     )
-    channel = state.server.channels[interaction.channel_id]
+    channel = state.server.channels.get(interaction.channel_id)
+    if channel is None:
+        raise unknown_channel()
     write(state, message, channel, body, asked.files, webhook=True, new=True)
     _put_up(asked, interaction, message)
     return message

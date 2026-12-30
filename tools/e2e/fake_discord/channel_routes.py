@@ -1,6 +1,7 @@
-"""The requests about a channel, its messages and the server's members."""
+"""The requests about the server's channels, their messages and the server's members."""
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,12 +12,17 @@ from .refusals import (
     Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
 )
 from .routes import GUILD_MESSAGE_REACTIONS, GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
-from .state import DELETED, EDITED, MARKED, POSTED, TYPED, UNMARKED, Channel, Overwrite, State, made_at
+from .state import (
+    CATEGORY, DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, TEXT_CHANNEL, TYPED, UNMARKED, Channel, Overwrite,
+    State, made_at,
+)
 
 #: Discord deletes no message older than this in bulk.
 TOO_OLD = timedelta(days=14)
 #: The emoji the bot reacts with. Discord knows many more, and refuses a text that is none.
 EMOJI = ("⏳",)
+#: On a server, its categories counted, and in one category.
+MOST_CHANNELS, MOST_IN_A_CATEGORY = 500, 50
 
 
 def _channel(asked: Asked) -> tuple[Channel, int]:
@@ -35,6 +41,13 @@ def _message(asked: Asked, channel: Channel) -> Message:
     if message is None or message.channel_id != channel.id or message.private:
         raise unknown_message()
     return message
+
+
+def _read(asked: Asked) -> Any:
+    channel, may = _channel(asked)
+    if not may & permissions.READ_MESSAGE_HISTORY:
+        raise missing_permissions()
+    return _message(asked, channel).payload(asked.state)
 
 
 def told(state: State, message: Message) -> dict[str, Any]:
@@ -187,14 +200,7 @@ def _change(asked: Asked) -> Any:
     if not may & permissions.MANAGE_CHANNELS or not may & permissions.MANAGE_ROLES:
         raise missing_permissions()
     state, me = asked.state, asked.state.bot.id
-    overwrites = []
-    for each in asked.body["permission_overwrites"] or []:
-        only(each, {"id", "type", "allow", "deny"}, "an overwrite")
-        overwrite = Overwrite(str(each["id"]), each["type"], int(each["allow"]), int(each["deny"]))
-        known = state.server.roles if overwrite.type == permissions.ROLE else state.server.members
-        if overwrite.id not in known:
-            raise Unknown(f"it sets the permissions of {overwrite.id}, which is no role and no member of the server")
-        overwrites.append(overwrite)
+    overwrites = _overwrites(state, asked.body["permission_overwrites"] or [])
     # The bot can hand out only what it has on the server, unless the channel itself lets it manage permissions.
     mine = {me, *state.server.members[me].roles}
     if not any(each.id in mine and each.allow & permissions.MANAGE_ROLES for each in channel.overwrites):
@@ -202,9 +208,86 @@ def _change(asked: Asked) -> Any:
         if any((each.allow | each.deny) & ~has for each in overwrites):
             raise missing_permissions()
     channel.overwrites = overwrites
-    state.channel_changes.append(channel.name)
+    state.happened_to_channel(PERMITTED, channel)
     payload = {**channel.payload(), "guild_id": state.server.id}
     asked.tell("CHANNEL_UPDATE", payload, GUILDS)
+    return payload
+
+
+def _overwrites(state: State, given: list[dict[str, Any]]) -> list[Overwrite]:
+    overwrites = []
+    for each in given:
+        only(each, {"id", "type", "allow", "deny"}, "an overwrite")
+        overwrite = Overwrite(str(each["id"]), each["type"], int(each["allow"]), int(each["deny"]))
+        known = state.server.roles if overwrite.type == permissions.ROLE else state.server.members
+        if overwrite.id not in known:
+            raise Unknown(f"it sets the permissions of {overwrite.id}, which is no role and no member of the server")
+        overwrites.append(overwrite)
+    return overwrites
+
+
+def _make(asked: Asked) -> Any:
+    """Make a text channel, in a category or in none."""
+    state = asked.state
+    if asked.path["server_id"] != state.server.id:
+        raise missing_access()
+    only(asked.body, {"type", "name", "parent_id", "permission_overwrites"}, "the new channel")
+    has = on_server(state.server, state.bot.id)
+    if not has & permissions.MANAGE_CHANNELS:
+        raise missing_permissions()
+    if asked.body["type"] != TEXT_CHANNEL:
+        raise Unknown(f"it makes a channel of the kind {asked.body['type']}")
+    name, parent_id = asked.body["name"], asked.body.get("parent_id")
+    errors = Errors()
+    errors.length(("name",), name, 1, 100)
+    errors.raise_any()
+    if not re.fullmatch(r"[a-z0-9_-]+", name.lower()):
+        raise Unknown(f"it calls a channel {name!r}, and this server does not know what Discord makes of that")
+    channels = state.server.channels
+    if len(channels) >= MOST_CHANNELS:
+        raise Refusal(400, 30013, f"Maximum number of guild channels reached ({MOST_CHANNELS})")
+    if parent_id is not None:
+        parent_id = str(parent_id)
+        if parent_id not in channels or channels[parent_id].type != CATEGORY:
+            errors.add(("parent_id",), "CHANNEL_PARENT_INVALID", "Category does not exist")
+        elif sum(each.parent_id == parent_id for each in channels.values()) >= MOST_IN_A_CATEGORY:
+            errors.add(("parent_id",), "CHANNEL_PARENT_MAX_CHANNELS",
+                       f"Maximum number of channels in category reached ({MOST_IN_A_CATEGORY})")
+        errors.raise_any()
+    overwrites = _overwrites(state, asked.body.get("permission_overwrites") or [])
+    # The bot can hand out only what it has on the server, and the right to manage permissions only as administrator.
+    if any(
+        (each.allow | each.deny) & ~has or ((each.allow | each.deny) & permissions.MANAGE_ROLES and has != permissions.EVERYTHING)
+        for each in overwrites
+    ):
+        raise missing_permissions()
+    # Discord writes the name of a text channel in small letters.
+    channel = Channel(state.ids.next(), name.lower(), len(channels), overwrites=overwrites, parent_id=parent_id)
+    channels[channel.id] = channel
+    state.happened_to_channel(MADE, channel)
+    payload = {**channel.payload(), "guild_id": state.server.id}
+    if in_channel(state.server, state.bot.id, channel):
+        asked.tell("CHANNEL_CREATE", payload, GUILDS)
+    return payload
+
+
+def _remove(asked: Asked) -> Any:
+    """Delete a channel, and with it every message that stands in it."""
+    channel, may = _channel(asked)
+    if not may & permissions.MANAGE_CHANNELS:
+        raise missing_permissions()
+    if channel.type != TEXT_CHANNEL:
+        raise Unknown(f"it deletes a channel of the kind {channel.type}")
+    state = asked.state
+    del state.server.channels[channel.id]
+    state.removed[channel.id] = channel
+    for message in [each for each in state.messages.values() if each.channel_id == channel.id]:
+        state.went_along[message.id] = state.messages.pop(message.id)
+    for interaction in state.interactions.values():
+        interaction.gone = interaction.gone or interaction.channel_id == channel.id
+    state.happened_to_channel(REMOVED, channel)
+    payload = {**channel.payload(), "guild_id": state.server.id}
+    asked.tell("CHANNEL_DELETE", payload, GUILDS)
     return payload
 
 
@@ -221,6 +304,9 @@ def _member(asked: Asked) -> Any:
 ROUTES = (
     Route("GET", "/channels/{channel_id}", _look_up),
     Route("PATCH", "/channels/{channel_id}", _change, takes_body=True),
+    Route("DELETE", "/channels/{channel_id}", _remove),
+    Route("POST", "/guilds/{server_id}/channels", _make, takes_body=True),
+    Route("GET", "/channels/{channel_id}/messages/{message_id}", _read),
     Route("POST", "/channels/{channel_id}/messages", _post, takes_body=True),
     Route("PATCH", "/channels/{channel_id}/messages/{message_id}", _edit, takes_body=True),
     Route("DELETE", "/channels/{channel_id}/messages/{message_id}", _delete),
