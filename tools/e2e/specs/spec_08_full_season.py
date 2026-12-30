@@ -562,6 +562,141 @@ class FullSeason(Season):
                 elif picture.shows is not None:
                     step.wrong += [f"{name} {fault}" for fault in picture.shows(drawing)]
 
+    # ── Part F — An amendment ─────────────────────────────────────────────
+
+    async def part_f(self) -> None:
+        here, corrected = "amend-s1-division-1-r1", PASTES[84]
+        async with self.spec.step(83) as step:
+            await step.command(
+                "/results rounds amend division_name:Division 1 round_number:1 session:Race", picks=("session",),
+            )
+
+            def tells(text: str) -> list[str]:
+                want = f"✅ Amendment channel created: {self.channel(here)}"
+                return [] if text == want else [f"is not {want!r}"]
+
+            await step.expect(
+                replies=[tells], made=[here],
+                posts={here: [
+                    Said(
+                        "📋 **Amend Results — Round 1 (Division 1)**\nSessions: Race.\n"
+                        "**Stage 1 of 3.** Paste each session's corrected results when asked, in the same format as a "
+                        "first submission — the two sanction columns amendments used to take have been withdrawn. The "
+                        "reports and appeals of these sessions are reviewed together in the two stages that follow.\n"
+                        "Click **❌ Cancel Amendment** to abort and delete this channel.",
+                        buttons=("❌ Cancel Amendment",),
+                    ),
+                    prompt("Race"),
+                ]},
+            )
+            self.check_category(step, here)
+            step.check_permissions(here, {
+                "@everyone": ((), ("view",)),
+                self.run.discord.state.bot.username: (("view", "send", "manage messages"), ()),
+                "League Manager": (("view", "send"), ()), "League Admin": (("view", "send"), ()),
+            })
+        async with self.spec.step(84) as step:
+            typed = await step.send(here, corrected)
+            # The bot takes its ⏳ off once the message is gone, and minds no answer that it is.
+            step.allow_refusal(
+                f"DELETE /api/v10/channels/{typed.channel_id}/messages/{typed.id}/reactions/⏳/@me: 404, "
+                "{'message': 'Unknown Message', 'code': 10008}",
+            )
+            await step.expect(
+                marked=[typed], deleted=[typed],
+                posts={here: [self.review_as(D1R1, step.number, staged=decided_at(20), amended=True)]},
+                log=[
+                    f"{self.you} | Amended results entered | Recorded\n  season: 1, division: Division 1\n"
+                    "  round: 1, sessions: Race (Standard)\n"
+                    "  Corrected classification recorded. Nothing is published until the report and appeal stages are "
+                    "approved.",
+                ],
+            )
+        async with self.spec.step(85) as step:
+            review = self.review(D1R1, here)
+            await step.press(review, "✅ Approve")
+            await step.expect(
+                replies=[
+                    "✅ Round 1's amendment reports are approved (Division 1): 1 report kept. Its appeals stage is posted "
+                    "below.",
+                ],
+                deleted=[review], posts={here: [self.appeals_as(D1R1, staged=decided_at(21), amended=True)]},
+                log=["\n".join([
+                    f"{self.you} | Amendment's reports approved | Recorded", "  round: 1 (Division 1), sessions: Race",
+                    "  penalties applied: 1", f"    {named('Rafael Rossi')} — Race: 5 seconds added",
+                    "      description: Gained an advantage leaving the track at Copse",
+                    "      justification: Track limits, lap 12",
+                    "  Nothing is published until the appeal stage is approved.",
+                ])],
+            )
+        async with self.spec.step(86) as step:
+            await self.rebuild(step, here)
+
+    async def rebuild(self, step: Step, here: str) -> None:
+        """Approve the appeals of the amendment in the channel *here*, upon which the whole of Division 1 is posted
+        again, and the channel goes."""
+        rounds = (D1R1, D1R2, D1R3)
+        old = {what: self.standing(f"d1-{what}") for what in ("verdicts", "attendance", "results", "standings")}
+        # Round 2's first banner and the card of the sanction under it, and Round 3's banner and card.
+        kept = [old["verdicts"][at] for at in (4, 6, 9, 10)] if len(old["verdicts"]) == 11 else []
+        step.check(bool(kept), f"#d1-verdicts holds {len(old['verdicts'])} messages before the rebuild, not 11")
+        old["verdicts"] = [each for each in old["verdicts"] if each not in kept]
+        jobs: list[Notices] = []
+        posts: dict[str, list[Expected]] = {f"d1-{what}": [] for what in old}
+        for round_, steps in ((D1R1, (20, 21)), (D1R2, (44, 46))):
+            cards, notices = self.verdicts_as(round_, [each for at in steps for each in decided_at(at)])
+            posts["d1-verdicts"] += cards
+            jobs += notices
+        sheets, notices = self.sheets_as(D1R3, step.number)
+        posts["d1-attendance"] += sheets
+        jobs += notices
+        for round_ in rounds:
+            lacking, tables = self.results_as(round_, FINAL, step.number)
+            posts["d1-results"] += tables
+            jobs += [Notices({name: held}) for name, held in lacking.items()]
+        for round_ in rounds:
+            lacking, tables = self.standings_as(round_, FINAL, step.number)
+            posts["d1-standings"] += tables
+            jobs.append(Notices(lacking))
+        notice = "🎨 Rebuilding the division's results, standings and verdicts — one moment."
+        await step.press(self.review(D1R1, here), "✅ Approve")
+        seen = await step.expect(
+            posts={
+                **posts, here: [Said(notice, gone=True)],
+                "bot-commands": [Said(all_of(jobs).after(
+                    f"✅ Round 1 (Division 1) is amended: its appeals stage was approved by {self.me}, and the division's "
+                    "channels are rebuilt in round order.",
+                ), goes_on=True)],
+            },
+            deleted=[each for messages in old.values() for each in messages], removed=[here],
+            log=[
+                *(job.entry(f"{self.you} | the “✅ Approve” button of the appeals review of round 1 (Division 1)") for job in jobs),
+                "\n".join([
+                    f"{self.you} | Round amended | Success", "  season: 1, division: Division 1",
+                    "  round: 1, sessions: Race", "  corrections applied: 1",
+                    f"    {named('Rafael Rossi')} — Race: 2 seconds removed",
+                    "      description: Appeal upheld in part: only the last lap counted",
+                    "      justification: Onboard footage of laps 10 to 12", "  results changed, before → after:", "    Race",
+                    f"      {named('Kevin Keller')}: P1, 1:25:12.345, 32 points, fastest lap 1:29.100 → "
+                    "P2, 1:25:14.445, 27 points, fastest lap 1:29.450",
+                    f"      {named('Hiro Hayashi')}: P2, 1:25:14.445, 27 points, fastest lap 1:29.450 → "
+                    "P1, 1:25:12.345, 32 points, fastest lap 1:29.100",
+                ]),
+            ],
+        )
+        up = {what: seen.posts.get(f"d1-{what}", []) for what in old}
+        everything = [each for messages in up.values() for each in messages]
+        drawing = seen.posts.get(here, [])[:1]
+        step.check_order(posted(drawing), *(posted(messages) for messages in up.values()))
+        step.check_deleted_after(drawing, everything)
+        step.check_deleted_after(old["verdicts"], up["verdicts"])
+        for what in ("attendance", "results", "standings"):
+            for before, after in zip(old[what], up[what], strict=False):
+                step.check_deleted_after([before], [after])
+        for channel in seen.removed:
+            step.check_order(posted(everything), removed(channel))
+        step.wrong += not_as_logged(self.run.discord.state, seen.posts.get("bot-commands", []), seen.log)
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -722,6 +857,7 @@ def decided_at(step: int) -> list[Decided]:
 PARTS = (
     (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
     (61, FullSeason.part_d2), (71, FullSeason.part_e1), (82, FullSeason.part_e2),
+    (86, FullSeason.part_f), 
 )
 
 
