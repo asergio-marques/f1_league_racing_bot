@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from . import permissions
-from .messages import SILENT, Message, write
+from .messages import SILENT, Message, Upload, write
 from .permissions import IN_DIRECT, in_channel, on_server
 from .refusals import (
     Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
@@ -122,14 +122,16 @@ def _post(asked: Asked) -> Any:
     return message.payload(state)
 
 
-def type_message(state: State, channel: Channel, text: str) -> tuple[Message, dict[str, Any]]:
-    """A message the tester types in *channel*, and the event that tells the bot of it. Raises a refusal of
-    Discord's, and types nothing, where it takes no such message."""
+def type_message(
+    state: State, channel: Channel, text: str, files: list[Upload],
+) -> tuple[Message, dict[str, Any]]:
+    """A message the tester types in *channel*, with *files* attached, and the event that tells the bot of it. Raises a
+    refusal of Discord's, and types nothing, where it takes no such message."""
     may = in_channel(state.server, state.tester.id, channel)
     if not may & permissions.VIEW_CHANNEL or not may & permissions.SEND_MESSAGES:
         raise missing_permissions()
     message = Message(state.ids.next(), channel.id, state.tester.id, created_at=datetime.now(UTC).isoformat())
-    write(state, message, channel, {"content": text}, [], new=True)
+    write(state, message, channel, {"content": text}, files, new=True)
     state.messages[message.id] = message
     state.happened(TYPED, message)
     return message, told(state, message)

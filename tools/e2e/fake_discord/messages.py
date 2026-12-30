@@ -26,6 +26,8 @@ MOST_FILES = 10
 MOST_FILE_BYTES = 20 * 1024 * 1024
 MOST_REQUEST_BYTES = 25 * 1024 * 1024
 MOST_ROWS = MOST_BUTTONS = 5
+#: In a menu to choose from.
+MOST_OPTIONS = 25
 MOST_EMBEDS = 10
 MOST_EMBED_FIELDS = 25
 MOST_EMBED_TITLE = MOST_EMBED_NAME = 256
@@ -37,7 +39,7 @@ EPHEMERAL, LOADING = 1 << 6, 1 << 7
 #: The flag of a message that sets off no notification on anybody's device. A bot may give it to a new message.
 SILENT = 1 << 12
 
-ROW, BUTTON = 1, 2
+ROW, BUTTON, MENU = 1, 2, 3
 LINK = 5
 
 _FIELDS = {
@@ -264,7 +266,8 @@ def png_size(data: bytes) -> tuple[int, int] | tuple[None, None]:
 
 
 def _components(rows: list[dict[str, Any]], errors: Errors) -> list[dict[str, Any]]:
-    """The buttons of a message, as Discord gives them back: each with a number of its own."""
+    """The buttons and the menus of a message, as Discord gives them back: each with a number of its own. A menu stands in
+    a row by itself."""
     if len(rows) > MOST_ROWS:
         errors.add(("components",), "BASE_TYPE_BAD_LENGTH", f"Must be between 1 and {MOST_ROWS} in length.")
     made: list[dict[str, Any]] = []
@@ -280,6 +283,10 @@ def _components(rows: list[dict[str, Any]], errors: Errors) -> list[dict[str, An
         if not 1 <= len(row["components"]) <= MOST_BUTTONS:
             errors.add(("components", at, "components"), "BASE_TYPE_BAD_LENGTH",
                        f"Must be between 1 and {MOST_BUTTONS} in length.")
+        if [each.get("type") for each in row["components"]] == [MENU]:
+            number += 1
+            held.append({**_menu(row["components"][0], ("components", at, "components", 0), taken, errors), "id": number})
+            continue
         for index, button in enumerate(row["components"]):
             where = ("components", at, "components", index)
             if button.get("type") != BUTTON or button.get("style") == LINK or button.get("emoji"):
@@ -297,6 +304,44 @@ def _components(rows: list[dict[str, Any]], errors: Errors) -> list[dict[str, An
                 "custom_id": button.get("custom_id"), "disabled": bool(button.get("disabled")),
             })
     return made
+
+
+def _menu(menu: dict[str, Any], where: tuple[str | int, ...], taken: set[str], errors: Errors) -> dict[str, Any]:
+    """The *menu* of a message, whose custom ID is none of those *taken*."""
+    only(menu, {
+        "type", "id", "custom_id", "placeholder", "min_values", "max_values", "required", "disabled", "options",
+    }, "a menu")
+    errors.length((*where, "custom_id"), menu.get("custom_id"), 1, 100)
+    if menu.get("custom_id") in taken:
+        errors.add((*where, "custom_id"), "COMPONENT_CUSTOM_ID_DUPLICATED", "Component custom id cannot be duplicated")
+    taken.add(menu.get("custom_id"))
+    if menu.get("placeholder"):
+        errors.length((*where, "placeholder"), menu["placeholder"], 1, 150)
+    options = menu.get("options") or []
+    check_options(options, (*where, "options"), errors)
+    least, most = menu.get("min_values", 1), menu.get("max_values", 1)
+    if not 0 <= least <= MOST_OPTIONS:
+        errors.add((*where, "min_values"), "NUMBER_TYPE_MAX", f"Must be between 0 and {MOST_OPTIONS}.")
+    if not max(least, 1) <= most <= max(len(options), 1):
+        errors.add((*where, "max_values"), "NUMBER_TYPE_MAX", f"Must be between {max(least, 1)} and {len(options)}.")
+    return {
+        "type": MENU, "custom_id": menu.get("custom_id"), "placeholder": menu.get("placeholder"), "min_values": least,
+        "max_values": most, "disabled": bool(menu.get("disabled")), "options": options,
+    }
+
+
+def check_options(options: list[dict[str, Any]], where: tuple[str | int, ...], errors: Errors) -> None:
+    """Hold the *options* of something to choose from against what Discord takes."""
+    if not 1 <= len(options) <= MOST_OPTIONS:
+        errors.add(where, "BASE_TYPE_BAD_LENGTH", f"Must be between 1 and {MOST_OPTIONS} in length.")
+    for at, option in enumerate(options):
+        only(option, {"label", "value", "description", "default"}, "a choice of the field")
+        for name in ("label", "value"):
+            errors.length((*where, at, name), option.get(name), 1, 100)
+        if option.get("description") is not None:
+            errors.length((*where, at, "description"), option["description"], 1, 100)
+    if len({option.get("value") for option in options}) != len(options):
+        errors.add(where, "SELECT_COMPONENT_OPTION_VALUE_DUPLICATED", "The specified option value is already used")
 
 
 def saved(message: Message) -> dict[str, Any]:

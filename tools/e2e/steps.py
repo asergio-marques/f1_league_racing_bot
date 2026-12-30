@@ -31,12 +31,12 @@ from typing import Any
 from . import pictures
 from .fake_discord import permissions
 from .fake_discord.interactions import THINK, Interaction
-from .fake_discord.messages import Message
+from .fake_discord.messages import Message, Upload
 from .fake_discord.state import (
     DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, UNMARKED, Channel, Happening, direct_channel,
 )
 from .run import COMPLAINED, REFUSED, Run
-from .tester import CannotDo, Tester, buttons_of
+from .tester import CannotDo, Tester, buttons_of, menus_of
 
 #: How long the bot may do nothing at all with work left. It gives one picture two minutes itself.
 SECONDS_STILL = 180.0
@@ -92,6 +92,8 @@ class Said:
 
     text: Text
     buttons: tuple[str, ...] = ()
+    #: The menus to pick from: what each reads while it is shut, and its choices.
+    menus: tuple[tuple[str, tuple[str, ...]], ...] = ()
     pictures: tuple[Picture, ...] = ()
     #: The roles and members notified of it, by name, or by ID where one is on no account and is only to be.
     pings: tuple[str, ...] = ()
@@ -175,9 +177,14 @@ class Step:
         self.spec.run.record.write("tester", step=self.number, does=line)
         return await self.spec.tester.command(line, picks=picks, typed_out=typed_out)
 
-    async def send(self, channel: str, text: str) -> Message:
-        self.spec.run.record.write("tester", step=self.number, does=f"send in #{channel}", text=text)
-        return await self.spec.tester.send(channel, text)
+    async def send(self, channel: str, text: str, *files: Upload) -> Message:
+        attached = {"files": [each.filename for each in files]} if files else {}
+        self.spec.run.record.write("tester", step=self.number, does=f"send in #{channel}", text=text, **attached)
+        return await self.spec.tester.send(channel, text, *files)
+
+    async def pick(self, message: Message, menu: str, *labels: str) -> Interaction:
+        self.spec.run.record.write("tester", step=self.number, does=f"pick {', '.join(labels)} from {menu}")
+        return await self.spec.tester.pick(message, menu, *labels)
 
     async def press(self, message: Message, label: str) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=f"press {label}")
@@ -378,6 +385,11 @@ class Step:
             )
             if buttons != said.buttons:
                 wrong.append(f"{where} has the buttons {list(buttons)}, not {list(said.buttons)}")
+            menus = tuple(
+                (menu["placeholder"], tuple(option["label"] for option in menu["options"])) for menu in menus_of(message)
+            )
+            if menus != said.menus:
+                wrong.append(f"{where} has the menus {list(menus)}, not {list(said.menus)}")
             files = [attachment.filename for attachment in message.attachments]
             if files != [picture.filename for picture in said.pictures]:
                 wrong.append(f"{where} carries {files}, not {[picture.filename for picture in said.pictures]}")

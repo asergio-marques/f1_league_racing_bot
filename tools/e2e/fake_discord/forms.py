@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from .messages import MOST_OPTIONS, check_options
 from .refusals import Errors, Unknown, only
 
 ROW, SELECT, TEXT, ROLE_SELECT, LABEL = 1, 3, 4, 6, 18
 
 MOST_FIELDS = 5
 MOST_TEXT = 4000
-MOST_OPTIONS = 25
 
 _TEXT_FIELDS = {
     "type", "id", "custom_id", "style", "label", "min_length", "max_length", "required", "value", "placeholder",
@@ -79,19 +79,6 @@ def _check(field: dict[str, Any], where: tuple[str | int, ...], errors: Errors) 
         if not max(least, 1) <= most <= MOST_OPTIONS:
             errors.add((*where, "max_values"), "NUMBER_TYPE_MAX", f"Must be between {max(least, 1)} and {MOST_OPTIONS}.")
         if field["type"] == SELECT:
-            _check_options(field.get("options") or [], (*where, "options"), errors)
+            check_options(field.get("options") or [], (*where, "options"), errors)
     else:
         raise Unknown(f"the form has a field of the kind {field['type']}, which this server does not know")
-
-
-def _check_options(options: list[dict[str, Any]], where: tuple[str | int, ...], errors: Errors) -> None:
-    if not 1 <= len(options) <= MOST_OPTIONS:
-        errors.add(where, "BASE_TYPE_BAD_LENGTH", f"Must be between 1 and {MOST_OPTIONS} in length.")
-    for at, option in enumerate(options):
-        only(option, {"label", "value", "description", "default"}, "a choice of the field")
-        for name in ("label", "value"):
-            errors.length((*where, at, name), option.get(name), 1, 100)
-        if option.get("description") is not None:
-            errors.length((*where, at, "description"), option["description"], 1, 100)
-    if len({option.get("value") for option in options}) != len(options):
-        errors.add(where, "SELECT_COMPONENT_OPTION_VALUE_DUPLICATED", "The specified option value is already used")

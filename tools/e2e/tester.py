@@ -17,7 +17,7 @@ from typing import Any
 from .fake_discord import forms, interactions, permissions
 from .fake_discord.channel_routes import type_message
 from .fake_discord.interactions import Interaction
-from .fake_discord.messages import Message
+from .fake_discord.messages import BUTTON, MENU, Message, Upload
 from .fake_discord.refusals import Refusal
 from .fake_discord.routes import GUILD_MEMBERS, GUILD_MESSAGES, GUILDS
 from .fake_discord.server import FakeDiscord
@@ -97,13 +97,13 @@ class Tester:
         done.offered = asked
         return done
 
-    async def send(self, channel: str, text: str) -> Message:
-        """Type *text* as a message in *channel*, by its name, and send it. The bot owes it no answer."""
+    async def send(self, channel: str, text: str, *files: Upload) -> Message:
+        """Type *text* as a message in *channel*, by its name, attach the *files*, and send it. The bot owes it no answer."""
         if not self._discord.gateway.connected:
             raise CannotDo("The bot is not connected")
         where = self.find_channel(channel)
         try:
-            message, event = type_message(self._state, where, text)
+            message, event = type_message(self._state, where, text, list(files))
         except Refusal as refusal:
             raise CannotDo(f"Discord does not take the message in #{where.name}: {refusal.payload}") from None
         await self._discord.gateway.dispatch("MESSAGE_CREATE", event, intent=GUILD_MESSAGES)
@@ -121,6 +121,22 @@ class Tester:
         button = buttons[label]
         return await self._do(interactions.PRESS, {
             "id": button["id"], "component_type": button["type"], "custom_id": button["custom_id"],
+        }, message)
+
+    async def pick(self, message: Message, menu: str, *labels: str) -> Interaction:
+        """Open the menu under *message* that reads *menu*, pick the *labels* in it and close it."""
+        if message.id not in self._state.messages:
+            raise CannotDo(f"The message with the menu {menu} is gone")
+        held = {each["placeholder"]: each for each in menus_of(message)}
+        if menu not in held or held[menu]["disabled"]:
+            raise CannotDo(f"There is no menu {menu} to open: the message has {list(held) or 'none'}")
+        found = held[menu]
+        if not found["min_values"] <= len(labels) <= found["max_values"]:
+            raise CannotDo(f"The menu {menu} takes {found['min_values']} to {found['max_values']} choices")
+        shown = [{"name": option["label"], "value": option["value"]} for option in found["options"]]
+        return await self._do(interactions.PRESS, {
+            "id": found["id"], "component_type": found["type"], "custom_id": found["custom_id"],
+            "values": [_picked(shown, label, f"The menu {menu}") for label in labels],
         }, message)
 
     async def fill_in(self, asked: Interaction, title: str, answers: dict[str, str]) -> Interaction:
@@ -289,7 +305,11 @@ class Tester:
 
 
 def buttons_of(message: Message) -> list[dict[str, Any]]:
-    return [button for row in message.components for button in row["components"]]
+    return [each for row in message.components for each in row["components"] if each["type"] == BUTTON]
+
+
+def menus_of(message: Message) -> list[dict[str, Any]]:
+    return [each for row in message.components for each in row["components"] if each["type"] == MENU]
 
 
 def _untyped(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
