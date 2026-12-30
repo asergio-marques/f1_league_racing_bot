@@ -25,7 +25,7 @@ from ..pictures import Drawing, drawing_of
 from ..run import Run
 from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, edited, entries_of, in_code, posted, removed
 from ..tester import CannotDo
-from .fixture import DIVISIONS, DRIVERS, RESERVE, TEAMS, Driver, Team, badges, flags, full_name
+from .fixture import DIVISIONS, DRIVERS, NEWCOMERS, RESERVE, TEAMS, Driver, Team, badges, flags, full_name
 from .league import League, last_of, picture
 from .season_results import (
     NONE, OUT, Classified, Standing, championship, holder_of_the_fastest_lap, is_race, results,
@@ -45,7 +45,7 @@ UPDATING = "🎨 Updating results and standings — one moment."
 
 
 def driver(name: str) -> Driver:
-    return next(each for each in DRIVERS if each.name == name)
+    return next(each for each in (*DRIVERS, *NEWCOMERS) if each.name == name)
 
 
 def _ids(names: Iterable[str]) -> tuple[str, ...]:
@@ -171,6 +171,10 @@ class Season(League):
             ] or ["  *(no drivers)*"]
         return lines
 
+    def in_seats(self, team: Team, division: str, step: int) -> list[str]:
+        """Who is in each seat of *team* in *division* once *step* is over, with "" for a seat left free before a taken one."""
+        return [name for name, seat in self.seats(division, step).items() if seat == team.shorthand]
+
     def lineup(self, division: str, step: int) -> Said:
         """The lineup of *division* once *step* is over, as a picture."""
         seats = self.seats(division, step)
@@ -181,7 +185,7 @@ class Season(League):
             if team is RESERVE:
                 words["reserve_name"] = team.name
                 continue
-            held = [name for name, seat in seats.items() if seat == team.shorthand]
+            held = self.in_seats(team, division, step)
             words[f"team_{number}_name"] = team.name
             words |= {f"team_{number}_driver_{at + 1}_name": held[at] if at < len(held) else "" for at in range(2)}
         reserves = [name for name, seat in seats.items() if seat == RESERVE.shorthand]

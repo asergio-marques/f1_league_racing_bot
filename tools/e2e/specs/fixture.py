@@ -89,7 +89,13 @@ DRIVERS = tuple(
     Driver(9000000000000000001 + at, name, team, f"Division {division}", nationality)
     for at, (name, team, division, nationality) in enumerate(line.split("|") for line in _DRIVERS.split("\n")[1:-1])
 )
-
+#: Those `06-signup-and-drivers` signs up, who come with no seat.
+NEWCOMERS = tuple(
+    Driver(DRIVERS[-1].id + at, name, "", "", nationality) for at, (name, nationality) in enumerate((
+        ("Wade Walsh", "British"), ("Xavi Ximenez", "Spanish"), ("Yuri Yashin", "Japanese"), ("Zeno Zappa", "Italian"),
+        ("Vito Vargas", "Brazilian"),
+    ), start=1)
+)
 
 
 @dataclass(frozen=True)

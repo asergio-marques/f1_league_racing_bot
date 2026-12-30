@@ -60,6 +60,7 @@ WHAT = {
     "02-points-and-syncs": "run tests/e2e/02-points-and-syncs.md",
     "03-modules-off-and-on": "run tests/e2e/03-modules-off-and-on.md",
     "04-settings-and-teams": "run tests/e2e/04-settings-and-teams.md",
+    "06-signup-and-drivers": "run tests/e2e/06-signup-and-drivers.md",
     "07-endings-and-a-new-league": "run tests/e2e/07-endings-and-a-new-league.md",
     "08-full-season": "run tests/e2e/08-full-season.md",
 }
@@ -73,7 +74,7 @@ WITHOUT_BASE = ("start", "00-base")
 #: What saves checkpoints on its way.
 LONG = (
     "01-calendar-changes", "02-points-and-syncs", "03-modules-off-and-on", "04-settings-and-teams",
-    "07-endings-and-a-new-league", "08-full-season",
+    "06-signup-and-drivers", "07-endings-and-a-new-league", "08-full-season",
 )
 #: What a partial run ends with, whatever came of it: neither a pass nor a failure of the spec.
 PARTIAL = 3
@@ -209,7 +210,7 @@ def _play(what: str, folder: RunFolder, state: State | None, *, after: int | Non
     from e2e.run import run_script
     from e2e.specs import (
         spec_00_base, spec_01_calendar_changes, spec_02_points_and_syncs, spec_03_modules_off_and_on,
-        spec_04_settings_and_teams, spec_07_endings_and_a_new_league, spec_08_full_season,
+        spec_04_settings_and_teams, spec_06_signup_and_drivers, spec_07_endings_and_a_new_league, spec_08_full_season,
     )
 
     scripts = {
@@ -217,6 +218,7 @@ def _play(what: str, folder: RunFolder, state: State | None, *, after: int | Non
         "02-points-and-syncs": spec_02_points_and_syncs.script,
         "03-modules-off-and-on": spec_03_modules_off_and_on.script,
         "04-settings-and-teams": spec_04_settings_and_teams.script,
+        "06-signup-and-drivers": spec_06_signup_and_drivers.script,
         "07-endings-and-a-new-league": spec_07_endings_and_a_new_league.script, "08-full-season": spec_08_full_season.script,
     }
     print(f"Run: {folder.path}")

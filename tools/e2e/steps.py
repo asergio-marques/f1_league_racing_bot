@@ -671,11 +671,13 @@ class Spec:
 
 
 def _faults(expected: Text, came: str) -> list[str]:
-    """What is wrong with the text that *came*, each fault to follow the name of the message."""
+    """What is wrong with the text that *came*, each fault to follow the name of the message. The empty lines one ends
+    with show nowhere, and are not looked at."""
+    came = came.rstrip("\n")
     if callable(expected):
         found = expected(came)
         return [f"{fault}, in:\n{_block(came)}" for fault in found]
-    right = expected.fullmatch(came) if isinstance(expected, re.Pattern) else came == expected
+    right = expected.fullmatch(came) if isinstance(expected, re.Pattern) else came == expected.rstrip("\n")
     return [] if right else [f"reads:\n{_block(came)}\n  and not:\n{_block(_shown(expected))}"]
 
 

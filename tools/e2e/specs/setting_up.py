@@ -239,20 +239,21 @@ class SettingUp(League):
             deleted=report,
         )
 
-    async def open_signups(self, step: Step, *closed: Message) -> list[Message]:
-        """Open signups, where the notice *closed* stood, if there was any. Gives the message with the button to sign up."""
-        await step.command("/signup open")
+    async def open_signups(self, step: Step, *closed: Message, track: tuple[int, str] | None = None) -> list[Message]:
+        """Open signups, where the notice *closed* stood, if there was any, with a time asked for on *track*, by its number
+        and its name, or on none. Gives the message with the button to sign up."""
+        await step.command("/signup open" + (f" track_ids:{track[0]}" if track else ""))
         opened = await step.expect(
             replies=[f"✅ Signups opened. Button posted in {self.channel('signup')}."],
             posts={"signup": [Said(
                 "**🏁 Driver Signups Are Open!**\n\n"
                 "**Available time slots:**\n- Monday 20:00 UTC\n\n"
-                "**Tracks:**\nNo tracks specified\n\n"
+                f"**Tracks:**\n{f'- {track[1]}' if track else 'No tracks specified'}\n\n"
                 "**Time type:** Time Trial\n**Time image proof:** Required\n**Nationality:** Required\n\n"
                 f"{self.role('Members')} — click below to sign up!",
                 buttons=("Sign Up",), pings=("Members",),
             )]},
-            log=[self.success("/signup open")], deleted=closed,
+            log=[self.success("/signup open", *([f"tracks: {track[1]}"] if track else []))], deleted=closed,
         )
         return opened.posts.get("signup", [])
 
