@@ -91,7 +91,8 @@ def _made_with_another(tested: dict[str, object], testing: dict[str, object]) ->
     """What a base made while *tested* was tested has otherwise than a run *testing* something needs."""
     return [
         called for what, called in (
-            ("contents", "version of the bot"), ("requirements", "list of packages"), ("tool", "version of this tool"),
+            ("contents", "version of the bot"), ("requirements", "list of packages"),
+            ("packages", "versions of the packages"), ("tool", "version of this tool"),
         ) if what not in tested or tested[what] != testing[what]
     ]
 

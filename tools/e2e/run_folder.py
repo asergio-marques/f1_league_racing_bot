@@ -24,6 +24,7 @@ import subprocess
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import IO
 
@@ -146,10 +147,23 @@ def tested(root: Path = ROOT) -> dict[str, object]:
     return {
         "commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed],
         "requirements": hashlib.sha256((root / "requirements.txt").read_bytes()).hexdigest(),
+        "packages": _packages(root),
         "tool": _hash_of(tool, (
             path for path in tool.rglob("*") if not LATER.fullmatch(path.relative_to(tool).as_posix())
         )),
     }
+
+
+def _packages(root: Path) -> dict[str, str | None]:
+    """The version this machine has of each package in `requirements.txt`, which may be another than it asks for."""
+    held: dict[str, str | None] = {}
+    for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        if name := re.match(r"[A-Za-z0-9._-]+", line):
+            try:
+                held[name[0]] = version(name[0])
+            except PackageNotFoundError:
+                held[name[0]] = None
+    return held
 
 
 def _hash_of(root: Path, paths: Iterable[Path]) -> str:
