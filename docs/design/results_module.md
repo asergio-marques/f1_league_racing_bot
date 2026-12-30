@@ -1401,7 +1401,7 @@ take-down a league admin discarded, which keeps the record of the resubmission i
 A resubmission ends by its swap, a Cancel, a failure or a restart, and the swap, a Cancel's request
 and a failure's each name the resubmission they were asked for, so that one left waiting never acts
 on a later one of the round (`resubmission_failure`). A request for the review carries that name in
-its key too, so that one left waiting refuses no Cancel on the next as a repeat of itself. Each job is due only while its row stands, so no picker is edited twice, a picker or channel already
+its key too, so that one left waiting refuses no Cancel on the next as a repeat of itself. Each take-down is due only while its row stands, so no picker is edited twice, a picker or channel already
 gone completes it, and an edit Discord refuses stops the lane. A press on a picker whose session is
 entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
 "Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
