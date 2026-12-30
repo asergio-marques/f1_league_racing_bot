@@ -255,8 +255,8 @@ class ImageConfig(Changing, Previewing):
             ["bash"], input=blocks[0], cwd=self.run.folder.bot, env={"PATH": "/usr/bin:/bin", "HOME": str(home)},
             capture_output=True, text=True, check=False,
         )
-        if done.stderr:
-            raise ValueError(f"The commands of step {number} for the host went wrong: {done.stderr}")
+        if done.returncode or done.stderr:
+            raise ValueError(f"The commands of step {number} for the host ended with {done.returncode}: {done.stderr}")
 
     async def by_the_host(self, step: Step) -> None:
         async def run() -> None:

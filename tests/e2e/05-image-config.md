@@ -911,9 +911,9 @@ The configuration is the next restore's to put back. The files are not.
     (
     set -e
     cd resources/league
-    cmp -s e2e/teams/alp.svg teams/alp.svg && rm teams/alp.svg
+    if cmp -s e2e/teams/alp.svg teams/alp.svg; then rm teams/alp.svg; fi
     rm -r e2e
-    [ -e ~/alp.svg.league-backup ] && mv ~/alp.svg.league-backup teams/alp.svg
+    if [ -e ~/alp.svg.league-backup ]; then mv ~/alp.svg.league-backup teams/alp.svg; fi
     )
     ```
 
