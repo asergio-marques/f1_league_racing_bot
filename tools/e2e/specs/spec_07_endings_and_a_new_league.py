@@ -238,6 +238,9 @@ class EndingsAndANewLeague(Changing):
                     f"  Discord: 0 channel(s) and {len(mine)} message(s) deleted.",
                 ],
             )
+            answer = "\n".join(each.content for each in seen.replies)
+            for each in (self.factory_backup("bot"), self.factory_backup("scheduler")):
+                step.check(f"`{each}`" in answer, f"The reply does not name the backup {each}")
             told = seen.posts.get(DIRECT, [])
             if told:
                 said = [each.content for each in state.happenings if each.subject is told[0] and each.kind in (POSTED, EDITED)]
