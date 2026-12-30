@@ -634,8 +634,8 @@
 - [RES-REV-066] It shall carry a button "Cancel", a league manager's, which ends it at any step, the choice of a points configuration included, and posts the penalty review's prompt again. The earlier results are kept, and the penalties and pardons discarded are not restored.
   - [RES-REV-067] Once the prompt is back, "Resubmission cancelled. The earlier results stand." shall be posted in the channel, and the log channel shall record the cancellation, naming who cancelled, and saying that the earlier results stand and that the button is pressed again to start over.
 - [RES-REV-068] However it ends, every message still offering its points configurations shall close in place, with no buttons: "ℹ️ This choice is closed: the resubmission ended." A press on one still standing shall be refused, and shall not enter its session in a later resubmission.
-- [RES-REV-069] One that fails before its results are saved shall end as a cancelled one does, and say so in the channel.
-  - [RES-REV-070] One that fails before any session is pasted, the round being gone or the division's data unreadable, shall be recorded as the button's failure, naming who pressed it and saying that the earlier results stand.
+- [RES-REV-069] One fails where a league admin discards the job that replaces the round's results, or one that asks for a session. It shall end as a cancelled one does. Once the prompt is back, "Resubmission failed. The earlier results stand, and any session entered again was not kept. Press 🔄 Resubmit Initial Results to start over." shall be posted in the channel, and the log channel shall record it.
+  - [RES-REV-070] Where it was the request the press itself makes, for the first session, the record shall be the button's failure, naming who pressed it and saying that the earlier results stand, and the reply to the press shall say that it failed.
 
 #### Approving with no penalties
 - [RES-REV-071] "No Penalties / Confirm" goes on with no penalty applied. It shall not approve, but post the approval message set out below.

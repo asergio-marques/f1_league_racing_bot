@@ -1258,7 +1258,7 @@ is still due. A change that had not yet begun, because its check failed, is drop
 its first job cannot be discarded. Where a discarded job leaves a review without what it stands on,
 the change's closing job asks, as a bot's request in a save of its own, for the review to open again
 (core specification [COR-QUE-064]; the results specification says which jobs [RES-REV-019,
-RES-REV-093, RES-REV-123, RES-REV-130]).
+RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130]).
 
 Which jobs cannot be discarded, and what the member and the log channel are told when Discard is
 pressed on one, the core specification's [COR-QUE-067, COR-QUE-068] holds; what follows is the

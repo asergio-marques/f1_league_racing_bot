@@ -43,6 +43,7 @@ from tests.support.change_queue import (
     MANAGER_ROLE_ID,
     MARK,
     change_rows,
+    discard_job,
     followup_edits,
     held_on,
     http_error,
@@ -352,7 +353,10 @@ async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_num
 
 async def test_a_refused_prompt_stops_the_queue_with_the_session_saved(tmp_path, monkeypatch):
     """Discord refuses the race's prompt in the submission channel. The qualifying's turn stops
-    at `post_prompt`, on the round's lane, with the qualifying already saved."""
+    at `post_prompt`, on the round's lane, with the qualifying already saved. A league admin
+    discards it, and that ends nothing: the qualifying stays saved, no lane is stopped, no review
+    is asked for, the channel is told nothing more and the log speaks of no resubmission. The race
+    can still be pasted, and is saved (#792)."""
     league = await _league(tmp_path, monkeypatch)
     league.channel(SUBMISSION_CHANNEL).fail_when = (
         lambda content, _kwargs: "📋 Submit" in str(content)
@@ -365,6 +369,22 @@ async def test_a_refused_prompt_stops_the_queue_with_the_session_saved(tmp_path,
     assert job is not None and job["name"] == "post_prompt"
     assert await _sessions(league) == [("FEATURE_QUALIFYING", "ACTIVE")]
     assert await stopped_job(league.db_path, "league") is None
+    told = league.texts(SUBMISSION_CHANNEL)
+
+    await discard_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _sessions(league) == [("FEATURE_QUALIFYING", "ACTIVE")]
+    assert REVIEW_OPEN not in [row["kind"] for row in await change_rows(league.db_path)]
+    assert league.texts(SUBMISSION_CHANNEL) == told
+    assert "resubmission" not in league.log().lower()
+
+    await _type(league, RACE_PASTE)
+    await run_queue(league.bot)
+
+    assert await _sessions(league) == [
+        ("FEATURE_QUALIFYING", "ACTIVE"), ("FEATURE_RACE", "ACTIVE"),
+    ]
 
 
 @pytest.mark.parametrize("why", ["closed by a cancellation", "held by an amendment"])

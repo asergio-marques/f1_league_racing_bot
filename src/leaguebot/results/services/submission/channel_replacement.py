@@ -31,8 +31,9 @@ last paste may be ahead of it on the queue. Its first job, ``settle``, is one sa
 `results.review.prompt` is dropped once the row names another channel, so ``ask_review`` reads it
 first: tables it says stand are not posted again; where one was discarded, or held back by another
 round's amendment, the review is asked to post all afresh and its lines naming them are written
-here; a cancel's line and record are carried, with the name of the member who cancelled. A prompt
-asked without publishing says nothing of the tables: the round's row does.
+here; a cancel's or a failure's line and record are carried, with the name of the member who
+cancelled, or who pressed Resubmit. A prompt asked without publishing says nothing of the tables:
+the round's row does.
 
 **A round still waiting for an earlier one is owed no review** (`review_wait`): ``ask_review``
 tells the log channel that its results are kept and which rounds it goes on waiting for, and asks
@@ -47,8 +48,8 @@ back and that approving the reports posts them all, whether or not the prompt ha
 nothing where a stopped prompt's held-back line is carried over, where the opening that follows
 records it as Incomplete, or for an appeals review, the reports' approval having posted the tables.
 Only an opening asked for a member and returning from no resubmission records it, whether
-``ask_review`` asks for it or finds it already in hand: the bot's writes no line, and a cancel's the
-cancel's alone.
+``ask_review`` asks for it or finds it already in hand: the bot's writes no line, and a cancel's or
+a failure's its own alone.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
@@ -83,7 +84,7 @@ from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change, review_wait
 from leaguebot.results.services.round_amendment.amendment_writes import another_round_amended_on
-from leaguebot.results.services.submission import submission_changes
+from leaguebot.results.services.submission import resubmission_failure, submission_changes
 from leaguebot.results.services.submission.result_submission_service import expected_session_on
 from leaguebot.results.services.submission.submission_steps import (
     CREATE_CHANNEL,
@@ -326,10 +327,10 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             f"amended. Approving round {number}'s reports posts them all."
         )
 
-        openings = await unfinished_on(
-            db, (review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND)
-        )
-        if any(opening.get("round_id") == round_id for opening in openings):
+        # A failure's request left behind by an ended resubmission opens nothing.
+        openings = await resubmission_failure.review_openings_on(db, round_id)
+        appeals = await unfinished_on(db, (review_open_change.APPEALS_OPEN_KIND,))
+        if openings or any(opening.get("round_id") == round_id for opening in appeals):
             recorded = any(
                 opening.get("round_id") == round_id and not opening.get("returning")
                 for opening in await unfinished_on(
@@ -353,8 +354,10 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                 "round_id": round_id, "label": "Provisional Results", "publish": publish,
                 "round_number": number, "division_name": division,
             }
-            cancelled = next(
-                (prompt for prompt in owed if prompt.get("returning") == "cancelled"), None
+            # A cancel or a failure whose line a stopped prompt still owes.
+            ended = next(
+                (prompt for prompt in owed if prompt.get("returning") in ("cancelled", "failed")),
+                None,
             )
             if row["resubmitting"]:
                 # The resubmission's collection is in the deleted channel: it ends, as at a
@@ -365,11 +368,11 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
                     started_by_named=made.get("started_by_named"),
                     round_label=f"round {number} ({division})",
                 )
-            elif cancelled is not None:
-                asked.update(
-                    returning="cancelled",
-                    cancelled_by_named=cancelled.get("cancelled_by_named"),
-                )
+            elif ended is not None:
+                asked["returning"] = ended["returning"]
+                for key in ("cancelled_by_named", "started_by_named", "round_label"):
+                    if ended.get(key) is not None:
+                        asked[key] = ended[key]
             if ctx.actor_id is None or asked.get("returning"):
                 line += held_back
             follow_on = FollowOn(

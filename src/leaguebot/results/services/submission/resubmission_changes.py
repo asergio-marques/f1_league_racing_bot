@@ -18,7 +18,10 @@ own lane (``channel:<submission channel>``), the conversation it begins. Its job
 3. **`post_announcement`** posts the announcement with its Cancel button and saves its id with the
    job's mark (a restart takes the button down by it).
 4. **`first_prompt`** reads the first session the resubmission expects and plans the
-   **`post_prompt`** that asks for it.
+   **`post_prompt`** that asks for it. Both are due only while the round is still being
+   resubmitted.
+5. **`close`**, where either of those was discarded, ends the resubmission as failed
+   [RES-REV-069, RES-REV-070]. It cannot be discarded, and the press's reply is read from it.
 
 **The pastes that follow** are `results.resubmission.turn`s on the same lane
 (`submission_turn_change`), each held as a draft. The last hands **`results.resubmission.swap`**
@@ -27,7 +30,13 @@ audit, in that same save, who started the resubmission and each session's full r
 after [RES-LOG-012, RES-LOG-015], and asks the review again, naming the announcement so that its
 Cancel button comes down with the prompt's posting; with every session cancelled it asks the round's
 cancelled sessions posted and the channel closed instead. **Cancel** asks the review back as
-cancelled (`ask_resubmission_cancel`).
+cancelled (`ask_resubmission_cancel`). The swap and Cancel's request act only on the resubmission
+they were asked for, never on a later one of the round (`resubmission_failure`).
+
+**The swap's Discard fails the resubmission** [RES-REV-069], as that of any request for a session
+does, the start's or a paste's: the change's last job asks the review back as failed
+(`resubmission_failure`).
+Wherever the swap replaced nothing, its last job also asks the last paste's ⏳ taken off.
 
 The round's results stand meanwhile: nothing is deleted or replaced until every session has been
 entered again. **A channel that cannot be found refuses the press** before anything is discarded:
@@ -66,6 +75,7 @@ from leaguebot.framework.services.queue.change_types import (
     tell_image_notices,
 )
 from leaguebot.core.services.seasons import season_service
+from leaguebot.results.services.submission import resubmission_failure
 from leaguebot.results.services.submission import result_submission_service as submissions
 from leaguebot.results.services.submission.results_record import round_record_on
 from leaguebot.results.models.points_config import SessionType
@@ -179,6 +189,7 @@ def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
     steps.append(PlannedStep(FIRST_PROMPT, {
         "channel_id": channel_id, "round_id": int(payload["round_id"]),
     }))
+    steps.append(PlannedStep(resubmission_failure.CLOSE))
     return tuple(steps)
 
 
@@ -220,6 +231,11 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
     The payload is ``round_id``, ``division_id``, ``round_number``, ``division_name``,
     ``channel_id`` (the submission channel), ``started_by``, ``prompt_message_id`` and
     ``approval_message_id`` (each None where none stands) and what the press discards, ``discarded`` penalties and ``discarded_pardons``.
+
+    **A Discard of ``first_prompt`` or ``post_prompt`` fails the resubmission** [RES-REV-069]:
+    ``close``, the last job, asks for the review again as failed, naming who pressed
+    [RES-REV-070] (`resubmission_failure.close_step`). The press's reply says that it failed, or,
+    where the resubmission had ended before those jobs ran, that it had already ended.
     """
 
     async def mark(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -283,7 +299,19 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
         record=record_announcement,
     )
 
-    def outcome(_ctx: OutcomeContext) -> str:
+    def outcome(ctx: OutcomeContext) -> str:
+        closed = next(
+            (view.result or {} for view in ctx.steps if view.name == resubmission_failure.CLOSE),
+            {},
+        )
+        which = f"round {ctx.payload['round_number']} ({ctx.payload['division_name']})"
+        if closed.get("failed"):
+            return (
+                f"❌ The resubmission of {which} failed: its first session could not be asked "
+                "for. The earlier results stand, and the penalty review is being opened again."
+            )
+        if closed.get("ended"):
+            return f"ℹ️ The resubmission of {which} had already ended. The earlier results stand."
         return "🔄 Resubmission started. Please re-enter the session results in the submission channel."
 
     return ChangeType(
@@ -298,8 +326,16 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
             DELETE_PROMPT: dataclasses.replace(deletion, name=DELETE_PROMPT),
             DELETE_APPROVAL: dataclasses.replace(deletion, name=DELETE_APPROVAL),
             POST_ANNOUNCEMENT: announcement,
-            FIRST_PROMPT: Step(FIRST_PROMPT, StepKind.SAVE, first_prompt, describe=describe_first_prompt),
-            POST_PROMPT: post_prompt_step(),
+            FIRST_PROMPT: Step(
+                FIRST_PROMPT, StepKind.SAVE, first_prompt, describe=describe_first_prompt,
+                still_due=resubmission_failure.still_resubmitting,
+            ),
+            POST_PROMPT: dataclasses.replace(
+                post_prompt_step(), still_due=resubmission_failure.still_resubmitting
+            ),
+            resubmission_failure.CLOSE: resubmission_failure.close_step(
+                (FIRST_PROMPT, POST_PROMPT), starting=True
+            ),
         },
         check=_check,
         key=lambda payload: f"{KIND}:{payload['round_id']}",
@@ -317,7 +353,8 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     The payload is ``round_id``, ``channel_id``, ``division_id``, ``season_id``, ``round_number``,
     ``division_name``, ``cancel_message_id`` (the announcement, None where unrecorded),
-    ``all_cancelled`` and the last paste's ``mark``. Its one job, ``swap``, is one save: the
+    ``resubmission_change`` (the resubmission it belongs to, `resubmission_failure`),
+    ``all_cancelled`` and the last paste's ``mark``. Its first job, ``swap``, is one save: the
     round's results replaced by the drafts (`replace_round_results_on`, which clears the
     resubmission's flag), the drafts deleted, and the next request asked in the same save. *now* is
     the queue's clock, which dates the sessions it saves (`ChangeQueue.now`). With a
@@ -330,19 +367,55 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     It draws nothing itself. Its `tell_origin` is what has the queue lend it the points button's
     reply, which it passes on to the review it asks (`ChangeQueue._ask_on`).
+
+    **A Discard of ``swap`` fails the resubmission** [RES-REV-069]: ``close``, the second job,
+    asks for the review again as failed (`resubmission_failure.close_step`). Wherever ``swap``
+    replaced nothing, discarded or dropped as its resubmission had ended, ``close`` also asks the
+    last paste's ⏳ taken off, on the round's lane (`resubmission_failure.clear_mark_change`). The
+    mark is not handed to the review's request, which a Cancel ahead of it would drop, mark and
+    all.
+
+    **Its check always goes**, and ``swap``'s `still_due` judges whether its own resubmission
+    stands, finding the row by the round and not the channel, since a finished resubmission
+    outlives a replaced channel. A check that raised would stop the change before it starts, and a
+    Discard then drops the change whole, ``close`` included [COR-QUE-062], leaving the round being
+    resubmitted with no prompt; `ChangeType.on_discarded` serves members' changes only. Pinned by
+    `test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_discarded`.
     """
 
-    async def check(ctx: CheckContext) -> Verdict:
+    ending = resubmission_failure.close_step((SWAP,))
+
+    async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+        result: StepResult = await ending.run(db, ctx)
+        mark = ctx.payload.get("mark")
+        replaced = any(
+            view.name == SWAP and "swapped" in (view.result or {}) for view in ctx.steps
+        )
+        if mark is None or replaced:
+            return result
+        number = ctx.payload["round_number"]
+        clear = FollowOn(
+            resubmission_failure.CLEAR_MARK_KIND,
+            {"round_id": int(ctx.payload["round_id"]), "round_number": number, **mark},
+            f"taking the ⏳ off the last paste of round {number}'s resubmission",
+        )
+        return dataclasses.replace(result, follow_ons=(*result.follow_ons, clear))
+
+    async def check(_ctx: CheckContext) -> Verdict:
+        return Verdict.go()
+
+    async def still_due(ctx: StepContext) -> bool:
         async with get_connection(ctx.db_path) as db:
             row = await (
                 await db.execute(
-                    "SELECT resubmitting FROM round_submission_channels WHERE round_id = ?",
+                    "SELECT resubmitting, resubmission_change FROM round_submission_channels "
+                    "WHERE round_id = ?",
                     (int(ctx.payload["round_id"]),),
                 )
             ).fetchone()
-        if row is None or not row["resubmitting"]:
-            return Verdict.not_due("the resubmission has ended")
-        return Verdict.go()
+        return row is not None and resubmission_failure.in_hand(
+            ctx.payload, row["resubmitting"], row["resubmission_change"]
+        )
 
     async def swap(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.payload
@@ -418,8 +491,11 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
 
     return ChangeType(
         kind=SWAP_KIND,
-        opening=(PlannedStep(SWAP),),
-        steps={SWAP: Step(SWAP, StepKind.SAVE, swap, describe=describe_swap)},
+        opening=(PlannedStep(SWAP), PlannedStep(resubmission_failure.CLOSE)),
+        steps={
+            SWAP: Step(SWAP, StepKind.SAVE, swap, still_due=still_due, describe=describe_swap),
+            resubmission_failure.CLOSE: dataclasses.replace(ending, run=close),
+        },
         check=check,
         key=lambda payload: f"{SWAP_KIND}:{payload['round_id']}",
         doing=lambda payload: f"Replacing round {payload['round_number']}'s results",
@@ -499,8 +575,8 @@ async def ask_resubmission_cancel(
     async with get_connection(ref.db_path) as db:
         row = await (
             await db.execute(
-                "SELECT resubmit_prompt_message_id FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT resubmit_prompt_message_id, resubmission_change "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (ref.round_id,),
             )
         ).fetchone()
@@ -517,6 +593,7 @@ async def ask_resubmission_cancel(
             "returning": "cancelled",
             "cancel_message_id": announcement,
             "while_resubmitting": True,
+            "resubmission_change": None if row is None else row["resubmission_change"],
         },
         interaction=interaction,
         what=f"cancelling round {ref.round_number}'s resubmission",

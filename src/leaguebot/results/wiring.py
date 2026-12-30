@@ -431,6 +431,7 @@ def register_change_types(
         resubmission_start_change,
         resubmission_swap_change,
     )
+    from leaguebot.results.services.submission.resubmission_failure import clear_mark_change
     from leaguebot.results.services.review.review_confirm_change import review_confirm_change
     from leaguebot.results.services.review.review_lock_change import (
         TIMER,
@@ -506,6 +507,7 @@ def register_change_types(
         )
     )
     bot.change_queue.register(resubmission_swap_change(now=lambda: bot.change_queue.now()))
+    bot.change_queue.register(clear_mark_change())
     bot.change_queue.register(
         submission_turn_change(
             queue=bot.change_queue, server_config=bot.config_service.get_server_config,

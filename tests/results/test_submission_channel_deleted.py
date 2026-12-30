@@ -27,7 +27,11 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection
 from tests.results.test_review_open_change import (
+    ALEX,
     CANCEL_MESSAGE,
+    CANCELLED_LINE,
+    FAILED_LINE,
+    FAILED_PRESS,
     HELD_BACK,
     NOT_ALL_POSTED,
     OLD_APPEALS_PROMPT,
@@ -982,32 +986,47 @@ async def test_a_prompt_stopped_in_the_deleted_channel_is_carried_to_the_fresh_o
     assert all(league.log().count(line) == 1 for line in left)
 
 
-async def test_a_cancelled_resubmission_s_stopped_prompt_is_carried_to_the_fresh_channel(tmp_path):
-    """Alex cancels the resubmission of round 3 and Discord refuses the review's prompt in channel
-    702, stopping the round's lane, so that neither the cancel's line nor its record is written.
-    The channel is then deleted by hand. One prompt stands in the fresh channel, followed by the
-    cancel's line, the tables are not posted again, and the log channel records the cancel once,
-    as Alex's and not the bot's. A Retry of the old prompt records it no second time."""
+@pytest.mark.parametrize("returning, said, recorded", [
+    pytest.param("cancelled", CANCELLED_LINE, f"cancelled by {ALEX}", id="cancelled"),
+    pytest.param("failed", FAILED_LINE, FAILED_PRESS, id="failed"),
+])
+async def test_an_ended_resubmission_s_stopped_prompt_is_carried_to_the_fresh_channel(
+    tmp_path, returning, said, recorded,
+):
+    """Alex cancels the resubmission of round 3, or it failed as its first session was asked for,
+    and Discord refuses the review's prompt in channel 702, stopping the round's lane, so that
+    neither the ending's line nor its record is written. The channel is then deleted by hand. One
+    prompt stands in the fresh channel, followed by the line telling of the cancel, or of the
+    failure, the tables are not posted again, and the log channel records the ending once, naming
+    Alex, who cancelled or who pressed Resubmit, and not the bot. A Retry of the old prompt records
+    it no second time."""
     league = await _cancelled_resubmission(tmp_path)
     league.channel(SUBMISSION_CHANNEL).fail_when = _refuses_prompts
-    await _open(league, publish=False, returning="cancelled", cancel_message_id=CANCEL_MESSAGE)
+    failed = returning == "failed"
+    await _open(
+        league, for_alex=failed, publish=False, returning=returning,
+        cancel_message_id=CANCEL_MESSAGE, started_by_named=ALEX if failed else None,
+        round_label="round 3 (Pro)" if failed else None,
+    )
     assert (await stopped_job(league.db_path, LANE))["name"] == "post_review_prompt"
-    assert _cancelled_by(league) == []
+    assert not any(recorded in line for line in league.bot.log_channel.sent)
 
     await _delete_by_hand(league)
 
     [made] = league.created
     [prompt] = _prompts_in(league, made)
-    [said] = [mid for mid, message in league.channel(made).messages.items()
-              if "Resubmission cancelled" in str(message.content)]
-    assert league.sent_to(made).index(prompt) < league.sent_to(made).index(said)
+    [line] = [mid for mid, message in league.channel(made).messages.items()
+              if "**Resubmission " in str(message.content)]
+    assert league.channel(made).messages[line].content == said
+    assert league.sent_to(made).index(prompt) < league.sent_to(made).index(line)
     assert league.sent_to(RESULTS_CHANNEL) == []
 
     await retry_job(league.bot, lane=LANE)
 
     assert await stopped_job(league.db_path) is None
-    [cancel] = _cancelled_by(league)
-    assert "Alex" in cancel.split("\n", 1)[0]
+    [entry] = [line for line in league.bot.log_channel.sent if recorded in line]
+    assert recorded in entry.split("\n", 1)[0]
+    assert "failed before the earlier results" not in league.log()
 
 
 async def test_a_cancelled_resubmission_s_prompt_never_marks_a_discarded_table_as_posted(tmp_path):
@@ -1423,3 +1442,29 @@ async def test_an_appeals_review_replaced_while_another_round_is_amended_says_no
     assert _in_tables_channels(league) == []
     assert "held back" not in _replacement_entry(league)
     assert STILL_HELD_BACK not in league.log() and HELD_BACK not in league.log()
+
+
+async def test_a_channel_deleted_ahead_of_an_ended_resubmission_s_failed_return_gets_its_review(
+    tmp_path, monkeypatch,
+):
+    """The replacement of round 3's results is stopped, Alex has pressed Cancel, which waits behind
+    it, and the submission channel is deleted by hand. A league admin then discards the stopped
+    job: the Cancel ends the resubmission, and the review asked for as failed waits behind the
+    channel's replacement, where it will do nothing. The replacement does not count it as the
+    review in hand: it asks for one itself, and one review prompt stands in the fresh channel."""
+    from tests.results.test_resubmission_changes import (
+        RACE_PASTE, SWAP_KIND, _press_cancel, _row, _type,
+    )
+
+    league = await _resubmitting(tmp_path, monkeypatch)
+    await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+    await _type(league, RACE_PASTE)
+    await _press_cancel(league)
+    await _delete_by_hand(league)
+
+    await discard_job(league.bot, lane="league")
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    [made] = league.created
+    assert len(_prompts_in(league, made)) == 1

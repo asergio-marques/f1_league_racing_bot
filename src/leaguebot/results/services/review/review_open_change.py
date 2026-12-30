@@ -38,8 +38,9 @@ what it waits for, handing it the last paste's ⏳ to take off on the round's la
    announcement, and **`take_down_choice`** (an `EDIT`, `submission_steps`) closing each
    points-configuration picker the resubmission left standing, as "the resubmission ended" (`open`
    reads them from `config_choices` and returns them, and the member's return hands them to the
-   round's lane in the payload's ``pickers``); and for a cancel, **`post_cancel_line`**, no longer due where the prompt's post
-   was discarded: the cancel's line follows a prompt that stands.
+   round's lane in the payload's ``pickers``); and for a cancel, **`post_cancel_line`**, or for a
+   failure, **`post_failed_line`**, neither due where the prompt's post was discarded: the line
+   follows a prompt that stands.
 6. **`close`**, one save, **an opening job** so that it runs last whatever was discarded before
    it, writing the log line: for a paste, that the review is open, `| Incomplete` where a
    league admin discarded a posting job or the prompt's post, naming each table not posted with
@@ -48,9 +49,10 @@ what it waits for, handing it the last paste's ⏳ to take off on the round's la
    `| Incomplete` too where `open` held the tables back, saying which round is being amended and
    that approving the reports posts them, a line left out where the review is asked for again, as
    its own `open` judges the hold afresh; for a
-   cancel, the cancel's line, now after the prompt is back, and none where the prompt was discarded, the review asked for
-   again writing it once its own prompt stands; for a lapse or a failure, the line of the
-   resubmission that ended. **It cannot be discarded**, nor can the prompt change's: dropping it
+   cancel or a failure, its line, now after the prompt is back, and none where the prompt was
+   discarded, the review asked for again writing it once its own prompt stands (a failure whose
+   request carries ``started_by_named``, the first session's, is recorded as that press's failure
+   [RES-REV-070]); for a lapse, the line of the resubmission that ended. **It cannot be discarded**, nor can the prompt change's: dropping it
    could leave the round in its penalty review with no prompt, never final, until the bot restarts.
    **A Discard reopens the review** ("Discard reopens the review"):
    where `open` or the prompt's post was discarded, `close` asks, in its own save, as the bot,
@@ -59,7 +61,11 @@ what it waits for, handing it the last paste's ⏳ to take off on the round's la
    every part of a message posted in several), so that a fresh prompt replaces it. Where the interim results already stand it asks with ``publish`` unset,
    as recovery does, and records them as posted in the same save. A discarded `open` wrote
    nothing, so the request it asks for carries the return (``returning`` and
-   ``cancel_message_id``) on; so does a cancel whose prompt was discarded, its line still owed.
+   ``cancel_message_id``) on; so does a cancel or a failure whose prompt was discarded, its line
+   still owed. The one asked after a cancel's or a failure's discarded `open` also carries
+   ``while_resubmitting`` and ``resubmission_change``, as that resubmission is still to be ended:
+   it stays tied to it, and is dropped where a Cancel is ahead of it or a later resubmission has
+   begun.
 
 **Where a conversation handed the review over, the round's lane puts the prompt up.** A request made
 for a member (a last paste, a resubmission's swap or Cancel) opens the review on the league lane
@@ -94,7 +100,8 @@ prompt's post, until it is set right and someone presses Retry.
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
 heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
 go out as ever, the prompt's job completes with ``channel_deleted``, saving no message id, the
-cancel's line completes too, and `close` asks for `results.submission.replace_channel`
+cancel's line, or the failure's, completes too, and `close` asks for
+`results.submission.replace_channel`
 (`channel_replacement`), which posts the review in a fresh channel. Gone is the channel's absence
 from a cached server that is available (`channel_gone`).
 
@@ -103,7 +110,8 @@ out; `open` holds them back while another round is being amended), ``returning``
 ``"failed"`` for a resubmission's return, ``"restart"`` for one a restart cut short),
 ``while_resubmitting`` (set on those first requests: the check finds the request no longer due, or
 refuses it, where the round is no longer resubmitting, as its swap may have replaced the results
-while it waited), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
+while it waited, or is being resubmitted under another change than the ``resubmission_change`` the
+request names, a later resubmission it must leave alone), ``cancel_message_id``, ``old_prompt_id`` and ``old_approval_id`` (the approval
 message a restart left on the row, deleted once the new prompt stands, after the old prompt, and the
 row cleared). ``old_prompt_ids`` and ``old_approval_ids`` name every part of a prompt or approval
 question posted in several messages (#722), in the order posted, the one carrying the buttons last;
@@ -112,6 +120,13 @@ part is deleted by a job of its own, earlier parts first, and the row is cleared
 ``cancelled_by_named`` names who cancelled, for a request that is not that member's own: the one
 asked after a deleted channel was replaced (`channel_replacement`). ``channel_deleted`` marks a
 resubmission ended because its channel was deleted, which the notice then says.
+
+**A resubmission that failed comes back as a cancelled one does** (``returning`` = ``"failed"``,
+the bot's request) [RES-REV-069]: it publishes nothing, takes the Cancel button down, and tells
+the channel, once the prompt stands, that the resubmission failed. The changes of a resubmission
+ask it where a league admin discarded the job that replaces the round's results, or one that asks
+for a session. The one asked for the first session names who pressed Resubmit
+(``started_by_named``) and the round (``round_label``).
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -181,7 +196,13 @@ from leaguebot.framework.services.queue import typed_turns
 from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review import review_posting, review_verdicts, review_wait
-from leaguebot.results.services.submission.result_submission_service import send_cancelled_line, take_down_cancel_message
+from leaguebot.results.services.submission import resubmission_failure
+from leaguebot.results.services.submission.result_submission_service import (
+    CANCELLED_LINE,
+    FAILED_LINE,
+    send_resubmission_end_line,
+    take_down_cancel_message,
+)
 from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.review.review_message_parts import (
     ids_as_text, ids_from_text, parts_of, standing_parts,
@@ -241,6 +262,7 @@ _TAKE_DOWN_CANCEL = "take_down_cancel"
 _ABANDON = "abandon_resubmission"
 _POST_RESTART_NOTICE = "post_restart_notice"
 _POST_CANCEL_LINE = "post_cancel_line"
+_POST_FAILED_LINE = "post_failed_line"
 _CLOSE = "close"
 
 #: What a resubmission's points-configuration picker is edited to where the resubmission ends.
@@ -259,6 +281,9 @@ DELETED_NOTICE = (
     "entered so far were lost. The earlier results still stand. Press "
     "**🔄 Resubmit Initial Results** again to re-enter them."
 )
+
+#: The returns whose line follows a prompt that stands, carried on where that prompt is discarded.
+_ENDED_BY_ITSELF = ("cancelled", "failed")
 
 #: Where a round may stand for its review to open: before it, or in the report stage already.
 _OPENABLE = ROUND_CANCELLABLE | {RoundStatus.AWAITING_REPORT_VERDICTS.value}
@@ -343,6 +368,7 @@ class _RoundAndChannel(TypedDict):
     channel_id: int | None
     closed: int | None
     resubmitting: int | None
+    resubmission_change: int | None
     results_posted: int | None
 
 
@@ -353,7 +379,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
             return None
         channel = await (
             await db.execute(
-                "SELECT channel_id, closed, resubmitting, results_posted "
+                "SELECT channel_id, closed, resubmitting, resubmission_change, results_posted "
                 "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
@@ -364,6 +390,7 @@ async def _round_and_channel(db_path: str, round_id: int) -> _RoundAndChannel | 
         "channel_id": None if channel is None else channel["channel_id"],
         "closed": None if channel is None else channel["closed"],
         "resubmitting": None if channel is None else channel["resubmitting"],
+        "resubmission_change": None if channel is None else channel["resubmission_change"],
         "results_posted": None if channel is None else channel["results_posted"],
     }
 
@@ -446,8 +473,9 @@ async def _take_down_cancel_job(ctx: StepContext) -> StepResult:
 
 
 async def _prompt_not_discarded(ctx: StepContext) -> bool:
-    """The cancel's line follows the prompt: where a league admin discarded the prompt's post,
-    the review asked for again carries the cancel on and posts it once its own prompt stands."""
+    """The cancel's line, and the failure's, follow the prompt: where a league admin discarded the
+    prompt's post, the review asked for again carries the return on and posts its line once its
+    own prompt stands."""
     return not any(
         view.name == _POST_REVIEW_PROMPT and _discarded(view.result) for view in ctx.steps
     )
@@ -504,15 +532,19 @@ async def _replacement_owed(
     ),)
 
 
-async def _post_cancel_line_job(ctx: StepContext) -> StepResult:
-    """Post the cancel's line, completing where the channel is gone, so that `close` is
-    reached."""
-    guild = await _league_guild(ctx.bot)
-    if channel_gone(guild, int(ctx.step_payload["channel_id"])):
-        return StepResult(result={"gone": True})
-    channel = _channel(guild, int(ctx.step_payload["channel_id"]), "submission")
-    await send_cancelled_line(channel)
-    return StepResult()
+def _end_line_job(line: str) -> Callable[[StepContext], Awaitable[StepResult]]:
+    """The job that posts *line*, telling how a resubmission ended, completing where the channel
+    is gone, so that `close` is reached."""
+
+    async def post(ctx: StepContext) -> StepResult:
+        guild = await _league_guild(ctx.bot)
+        if channel_gone(guild, int(ctx.step_payload["channel_id"])):
+            return StepResult(result={"gone": True})
+        channel = _channel(guild, int(ctx.step_payload["channel_id"]), "submission")
+        await send_resubmission_end_line(channel, line)
+        return StepResult()
+
+    return post
 
 
 async def _describe_prompt(ctx: StepContext) -> str:
@@ -527,6 +559,10 @@ async def _describe_take_down(ctx: StepContext) -> str:
 
 async def _describe_cancel_line(ctx: StepContext) -> str:
     return f"posting that the resubmission was cancelled in <#{ctx.step_payload['channel_id']}>"
+
+
+async def _describe_failed_line(ctx: StepContext) -> str:
+    return f"posting that the resubmission failed in <#{ctx.step_payload['channel_id']}>"
 
 def _tables_discarded(ctx: StepContext | OutcomeContext) -> bool:
     """Whether a league admin discarded a job that posts the interim results."""
@@ -563,7 +599,7 @@ def _posted_by_this_opening(ctx: StepContext) -> bool:
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     """The jobs that put the review's prompt up, in order: the prompt, the old prompt's deletion
     once the new one stands, the old approval message's, the resubmission's Cancel button taken
-    down, and for a cancel its line. Beside the Cancel button come the resubmission's pickers, those the payload names in
+    down, and for a cancel or a failure its line. Beside the Cancel button come the resubmission's pickers, those the payload names in
     ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
     ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
@@ -596,6 +632,8 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
         steps.append(PlannedStep(_POST_RESTART_NOTICE, {"channel_id": channel_id}))
     if payload.get("returning") == "cancelled":
         steps.append(PlannedStep(_POST_CANCEL_LINE, {"channel_id": channel_id}))
+    if payload.get("returning") == "failed":
+        steps.append(PlannedStep(_POST_FAILED_LINE, {"channel_id": channel_id}))
     return steps
 
 
@@ -620,8 +658,9 @@ def _closing_lines(
     left: list[str] | None, channel_deleted: bool = False,
 ) -> tuple[str, ...]:
     """The line the log carries once the review is open (or back): none where the opening was
-    discarded, none for a cancel whose prompt was discarded (the review asked for again records
-    it once its own prompt stands), the cancel's or the failure's line for a return, else the
+    discarded, none for a cancel or a failure whose prompt was discarded (the review asked for
+    again records it once its own prompt stands), the cancel's or the failure's line for a return
+    (a failure at the start, whose payload names who pressed, as that press's failure), else the
     manager's line, `Incomplete` where a table or the prompt was discarded, naming each (*left*,
     as `_not_done` gives it). Where the prompt found its channel gone (*channel_deleted*) no
     prompt stands, so the manager's line does not say the review opened: it names what was
@@ -636,7 +675,7 @@ def _closing_lines(
             detail="The sessions entered were lost. The earlier results stand. "
                    "Press Resubmit again to re-enter them.",
         ),)
-    if open_lost or (returning == "cancelled" and prompt_lost):
+    if open_lost or (returning in _ENDED_BY_ITSELF and prompt_lost):
         return ()
     if returning == "cancelled":
         # The review a replaced channel asks again is the bot's: the cancel is still the member's.
@@ -644,6 +683,14 @@ def _closing_lines(
             ctx.payload.get("cancelled_by_named") or ctx.named, resubmission, lapsed=False,
             detail="The earlier results stand.\nPress 🔄 Resubmit Initial Results to start again.",
         ),)
+    if returning == "failed" and ctx.payload.get("started_by_named") is not None:
+        # The request for the first session, the one the press itself makes [RES-REV-070].
+        return (
+            f"❌ {ctx.payload['started_by_named']} | the “Resubmit Initial Results” button of "
+            f"{ctx.payload['round_label']} | Failed\n"
+            "  The first session could not be asked for. The earlier results stand.\n"
+            "  Press 🔄 Resubmit Initial Results to start again.",
+        )
     if returning == "failed":
         return (
             f"❌ {resubmission} failed before the earlier results were replaced\n"
@@ -667,11 +714,14 @@ def _closing_lines(
 
 async def _reopening(
     db: aiosqlite.Connection, payload: dict[str, Any], number: Any, *, prompt_lost: bool,
-    tables_stand: bool, carry_return: bool,
+    tables_stand: bool, carry_return: bool, still_to_end: bool = False,
 ) -> FollowOn:
     """The request for the review again that follows a Discard ("Discard reopens the review"):
     a fresh prompt replaces the dead one, and the interim results are not posted twice where they
-    already stand."""
+    already stand. *still_to_end* says that the request discarded would have ended a resubmission
+    and wrote nothing, so the one asked again stays tied to that resubmission
+    (`resubmission_failure.in_hand`): with a Cancel ahead of it, or a later resubmission begun,
+    it is then dropped."""
     round_id = int(payload["round_id"])
     if prompt_lost and tables_stand:
         await submission_store.mark_results_posted(db, round_id)
@@ -697,6 +747,10 @@ async def _reopening(
             "returning", "cancel_message_id", "started_by_named", "cancelled_by_named",
             "round_label", "channel_deleted",
         ):
+            if payload.get(key) is not None:
+                again[key] = payload[key]
+    if still_to_end:
+        for key in ("while_resubmitting", "resubmission_change"):
             if payload.get(key) is not None:
                 again[key] = payload[key]
     if payload.get("mark") is not None:
@@ -749,6 +803,11 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
     if payload.get("returning") == "cancelled":
         # Who cancelled, for whatever writes the cancel's record in this prompt's place.
         asked["cancelled_by_named"] = payload.get("cancelled_by_named") or ctx.named
+    if payload.get("returning") == "failed":
+        # Who pressed, and on which round, for a failure's record written there likewise.
+        for key in ("started_by_named", "round_label"):
+            if payload.get(key) is not None:
+                asked[key] = payload[key]
     return StepResult(
         result={"closed": True},
         follow_ons=(FollowOn(
@@ -765,6 +824,15 @@ def _marked_channel(payload: dict[str, Any]) -> int | None:
     asked by no message (a round's start, a restart)."""
     mark = payload.get("mark")
     return int(mark["channel_id"]) if mark else None
+
+
+def _opening_key(payload: dict[str, Any]) -> str:
+    """The key of a request to open a round's review: the round's, and, where the request is tied
+    to a resubmission, that resubmission's too. One left waiting by an ended resubmission then does
+    nothing to refuse, as a repeat of itself, the Cancel press on the next."""
+    key = f"{KIND}:{payload['round_id']}"
+    change = payload.get("resubmission_change")
+    return key if change is None else f"{key}:{change}"
 
 
 def review_open_change(
@@ -794,11 +862,14 @@ def review_open_change(
                       f"penalty review cannot be opened.")
         if row["channel_id"] is None or row["closed"]:
             return no("The round's submission channel is closed.")
-        if ctx.payload.get("while_resubmitting") and not row["resubmitting"]:
+        if ctx.payload.get("while_resubmitting") and not resubmission_failure.in_hand(
+            ctx.payload, row["resubmitting"], row["resubmission_change"]
+        ):
             # The resubmission this would end has ended already: its swap replaced the results
             # (or another return ended it) while this waited. Ending it again would say the earlier
-            # results stand over the replaced ones. A request a Discard asks again does not carry
-            # the mark, as the flag it waits on is cleared by then.
+            # results stand over the replaced ones. A request asked again after its prompt was
+            # discarded does not carry the mark, as the flag it waits on is cleared by then; one
+            # asked again after its `open` was discarded, which ended nothing, carries it.
             return no("The resubmission has already ended.")
         approving = await unfinished(ctx.db_path, [REPORTS_APPROVE], excluding=ctx.change_id)
         if any(p.get("round_id") == round_id for p in approving):
@@ -956,7 +1027,9 @@ def review_open_change(
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=prompt_lost,
                 tables_stand=_posted(ctx),
-                carry_return=open_lost or returning == "cancelled",
+                carry_return=open_lost or returning in _ENDED_BY_ITSELF,
+                # A restart's own `abandon` has ended its resubmission already.
+                still_to_end=open_lost and returning in _ENDED_BY_ITSELF,
             ),),
         )
 
@@ -1043,8 +1116,13 @@ def review_open_change(
         review_wait.TAKE_DOWN_WAITING: review_wait.take_down_waiting_step(),
         review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
-            _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job, still_due=_prompt_not_discarded,
+            _POST_CANCEL_LINE, StepKind.ACT, _end_line_job(CANCELLED_LINE),
+            still_due=_prompt_not_discarded,
             describe=_describe_cancel_line,
+        ),
+        _POST_FAILED_LINE: Step(
+            _POST_FAILED_LINE, StepKind.ACT, _end_line_job(FAILED_LINE),
+            still_due=_prompt_not_discarded, describe=_describe_failed_line,
         ),
         _CLOSE: Step(
             _CLOSE, StepKind.SAVE, close, describe=describe_close,
@@ -1057,7 +1135,7 @@ def review_open_change(
         plan=plan,
         steps=steps,
         check=check,
-        key=lambda payload: f"{KIND}:{payload['round_id']}",
+        key=_opening_key,
         doing=lambda payload: _naming("Opening the penalty review", payload),
         outcome=outcome,
         turn_channel=_marked_channel,
@@ -1176,7 +1254,7 @@ def review_prompt_change(
             follow_ons=(await _reopening(
                 db, payload, number, prompt_lost=True,
                 tables_stand=bool(payload["results_posted"]),
-                carry_return=payload.get("returning") == "cancelled",
+                carry_return=payload.get("returning") in _ENDED_BY_ITSELF,
             ),),
         )
 
@@ -1250,8 +1328,12 @@ def review_prompt_change(
         review_wait.TAKE_DOWN_WAITING: review_wait.take_down_waiting_step(),
         review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
-            _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job,
+            _POST_CANCEL_LINE, StepKind.ACT, _end_line_job(CANCELLED_LINE),
             still_due=_prompt_not_discarded, describe=_describe_cancel_line,
+        ),
+        _POST_FAILED_LINE: Step(
+            _POST_FAILED_LINE, StepKind.ACT, _end_line_job(FAILED_LINE),
+            still_due=_prompt_not_discarded, describe=_describe_failed_line,
         ),
         _CLOSE: Step(
             _CLOSE, StepKind.SAVE, close, describe=describe_close,

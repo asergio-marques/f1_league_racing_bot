@@ -4,7 +4,9 @@
 `.config`, built by `resubmission_changes`, which share these jobs): a paste is judged against the
 session the resubmission then expects, and an accepted one is held as a draft (`save_draft`, in
 place of `save_session`) while the round's own results stand. The last draft hands the swap to the
-league (see `resubmission_changes`).
+league (see `resubmission_changes`). Their request for a session is posted only while the round is
+still being resubmitted, and each ends with `close`: that request discarded, the resubmission
+fails and the review is asked for again [RES-REV-069] (`resubmission_failure`).
 
 A league manager's message in a round's open submission channel is marked ⏳ at once (`take_paste`)
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
@@ -102,6 +104,7 @@ from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service as submissions, paste_reading
 from leaguebot.results.services.points import season_points_service
 from leaguebot.results.services.review import review_open_change, review_wait
+from leaguebot.results.services.submission import resubmission_failure
 from leaguebot.results.services.submission.submission_changes import (
     ALL_CANCELLED_KIND,
     LINEUP_KIND,
@@ -156,6 +159,7 @@ class _Held:
     division_name: str
     season_id: int
     season_number: int
+    resubmission_change: int | None
 
 
 async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | None:
@@ -164,8 +168,8 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
     gone."""
     held = await (
         await db.execute(
-            "SELECT round_id, closed, resubmitting FROM round_submission_channels "
-            "WHERE channel_id = ?",
+            "SELECT round_id, closed, resubmitting, resubmission_change "
+            "FROM round_submission_channels WHERE channel_id = ?",
             (channel_id,),
         )
     ).fetchone()
@@ -179,6 +183,7 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
         resubmitting=bool(held["resubmitting"]), division_id=facts.division_id,
         round_number=facts.round_number, format=facts.format, division_name=facts.division_name,
         season_id=facts.season_id, season_number=facts.season_number,
+        resubmission_change=held["resubmission_change"],
     )
 
 #: The tables a turn's saves may write.
@@ -444,6 +449,11 @@ def turn_steps(
             "submitted_by": int(payload["author_id"]),
             "mark": mark,
         }
+        # The resubmission the paste belongs to, which its request for a session names.
+        belongs = (
+            {"resubmission_change": row.resubmission_change} if resubmission else {}
+        )
+        base.update(belongs)
         if content.upper() == "CANCELLED":
             settle_cancelled = {
                 **base, "status": "CANCELLED", "rows": [], "fl_override": None,
@@ -482,7 +492,10 @@ def turn_steps(
         )
         again = PlannedStep(
             POST_PROMPT,
-            {"channel_id": channel_id, "round_id": round_id, "session_type": expected.value},
+            {
+                "channel_id": channel_id, "round_id": round_id, "session_type": expected.value,
+                **belongs,
+            },
         )
         if fl_refusal is not None:
             errors.insert(0, fl_refusal)
@@ -765,14 +778,15 @@ def turn_steps(
                 {
                     "channel_id": channel_id, "round_id": round_id,
                     "session_type": upcoming.value,
+                    "resubmission_change": payload.get("resubmission_change"),
                 },
             ))
             return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
         drafted = await submissions.resubmission_drafts_on(db, round_id)
         announcement = await (
             await db.execute(
-                "SELECT resubmit_prompt_message_id FROM round_submission_channels "
-                "WHERE round_id = ?",
+                "SELECT resubmit_prompt_message_id, resubmission_change "
+                "FROM round_submission_channels WHERE round_id = ?",
                 (round_id,),
             )
         ).fetchone()
@@ -790,6 +804,9 @@ def turn_steps(
             "division_name": payload["division_name"],
             "cancel_message_id": (
                 None if announcement is None else announcement["resubmit_prompt_message_id"]
+            ),
+            "resubmission_change": (
+                None if announcement is None else announcement["resubmission_change"]
             ),
             "all_cancelled": everything_cancelled,
         }
@@ -816,7 +833,11 @@ def turn_steps(
 
         One case is accepted. With the league's queue stopped, a manager who presses Cancel and
         then still pastes the last session is told that the results will be posted, though the
-        cancel, ahead in the queue, ends the resubmission first."""
+        cancel, ahead in the queue, ends the resubmission first.
+
+        A resubmission that fails is the same: with the league's queue stopped, the review asked
+        for as failed waits behind it, comes back once that clears, and a session pasted meanwhile
+        is lost, as after a Cancel."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, SWAP_KIND if resubmission else review_open_change.KIND,
@@ -889,39 +910,22 @@ def turn_steps(
             for view in ctx.steps
         )
 
-    async def still_resubmitting(ctx: StepContext) -> bool:
-        """A resubmission's picker is posted only while the round is still being resubmitted: one
-        that Cancel or a restart ended while this job waited would stand with live buttons, after
-        the opening that closes a resubmission's pickers had read its rows.
-
-        A post already under way when that opening reads the rows is not caught: it lands after
-        the read, and its record is dropped as this is asked again at the save, so the picker
-        stands untracked with live buttons. A press on it is refused by the choice's check, which
-        refuses a resubmission's picker that is not recorded, so it cannot enter its paste into a
-        later resubmission (`_picker_recorded`). Pinned, for the waiting post, by
-        `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`."""
-        async with get_connection(ctx.db_path) as db:
-            row = await (
-                await db.execute(
-                    "SELECT resubmitting FROM round_submission_channels WHERE channel_id = ?",
-                    (int(ctx.step_payload["channel_id"]),),
-                )
-            ).fetchone()
-        return row is not None and bool(row["resubmitting"])
-
     return {
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         SETTLE: Step(SETTLE, StepKind.ACT, settle, describe=describe_settle),
         SAVE_SESSION: Step(SAVE_SESSION, StepKind.SAVE, save_session, describe=describe_save),
         SAVE_DRAFT: Step(SAVE_DRAFT, StepKind.SAVE, save_draft, describe=describe_draft),
         POST: post_step(describing="posting a line in the submission channel"),
-        POST_PROMPT: post_prompt_step(),
+        POST_PROMPT: dataclasses.replace(
+            post_prompt_step(),
+            still_due=resubmission_failure.still_resubmitting if resubmission else None,
+        ),
         POST_CONFIG_CHOICE: dataclasses.replace(
             post_choice_step(
                 POST_CONFIG_CHOICE, choice_view,
                 describing="posting the points configuration choice", record=record_choice,
             ),
-            still_due=still_resubmitting if resubmission else None,
+            still_due=resubmission_failure.still_resubmitting if resubmission else None,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
         POST_OPENING_REVIEW: Step(
@@ -930,6 +934,10 @@ def turn_steps(
         ),
         typed_turns.CLEAR_MARK: dataclasses.replace(
             typed_turns.clear_mark_step(), still_due=still_marked
+        ),
+        **(
+            {resubmission_failure.CLOSE: resubmission_failure.close_step((POST_PROMPT,))}
+            if resubmission else {}
         ),
     }
 
@@ -998,15 +1006,20 @@ def submission_turn_change(
     round's lineup from; *now* is the queue's clock, which dates the session saved. The payload
     is ``channel_id``, ``message_id``, ``author_id``, ``content``, ``attachments`` and
     ``typed_at`` of the pasted message.
+
+    A resubmission's asks for a session only while the round is still being resubmitted, and ends
+    with ``close``: a Discard of that request fails the resubmission [RES-REV-069]
+    (`resubmission_failure.close_step`).
     """
 
     def outcome(_ctx: OutcomeContext) -> str:
         return ""
 
     kind = RESUBMISSION_KIND if resubmission else KIND
+    closing = (PlannedStep(resubmission_failure.CLOSE),) if resubmission else ()
     return ChangeType(
         kind=kind,
-        opening=(PlannedStep(JUDGE),),
+        opening=(PlannedStep(JUDGE), *closing),
         steps=turn_steps(queue, server_config, teams, router, now=now, resubmission=resubmission),
         check=_checking(resubmission, turn=True),
         key=lambda payload: f"{kind}:{payload['message_id']}",
@@ -1035,13 +1048,16 @@ def submission_config_change(
     `results.resubmission.config`, held as a draft.
 
     The payload is the session's (`judge`'s ``settle``) with ``config_name`` and the press's
-    ``choice_line``. *now* is the queue's clock, which dates the session saved.
+    ``choice_line``. *now* is the queue's clock, which dates the session saved. A resubmission's
+    ends with ``close``, as its turn does, and its reply also says where the resubmission then
+    failed, or had already ended.
     """
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
-        return (PlannedStep(SETTLE, dict(payload)),)
+        closing = (PlannedStep(resubmission_failure.CLOSE),) if resubmission else ()
+        return (PlannedStep(SETTLE, dict(payload)), *closing)
 
-    def outcome(ctx: OutcomeContext) -> str:
+    def saved_or_not(ctx: OutcomeContext) -> str:
         payload = ctx.payload
         if any(
             view.name in (SAVE_SESSION, SAVE_DRAFT) and view.done
@@ -1060,6 +1076,21 @@ def submission_config_change(
             None,
         )
         return held or "ℹ️ Nothing was saved."
+
+    def outcome(ctx: OutcomeContext) -> str:
+        said = saved_or_not(ctx)
+        closed = next(
+            (view.result or {} for view in ctx.steps if view.name == resubmission_failure.CLOSE),
+            {},
+        )
+        if closed.get("failed"):
+            return (
+                f"{said}\n❌ The resubmission then failed: the next session could not be asked "
+                "for. The earlier results stand, and the penalty review is being opened again."
+            )
+        if closed.get("ended"):
+            return f"{said}\nℹ️ The resubmission had already ended. The earlier results stand."
+        return said
 
     kind = RESUBMISSION_CONFIG_KIND if resubmission else CONFIG_KIND
     return ChangeType(

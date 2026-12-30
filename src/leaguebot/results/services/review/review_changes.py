@@ -35,6 +35,7 @@ from leaguebot.core.services.seasons.season_service import division_on, division
 from leaguebot.results.services.points import points_amendment_change
 from leaguebot.results.services.round_amendment import amendment_stage_changes
 from leaguebot.results.services.review import appeals_approval_change, report_approval_change, review_open_change
+from leaguebot.results.services.submission import resubmission_failure
 
 __all__ = ["REVIEW_KINDS", "division_job_in_hand", "round_in_hand"]
 
@@ -58,9 +59,15 @@ async def round_in_hand(db_path: str, round_id: int, *, channel_id: int) -> bool
     A `results.review.prompt` counts only where it names *channel_id*, the submission channel the
     round's row names: one naming another waits on the lane of a channel deleted and replaced
     since (#1023), and is not counted here, though `division_job_in_hand` still counts it. An
-    amendment's prompt is in its own channel and counts whatever that is.
+    amendment's prompt is in its own channel and counts whatever that is. A request for the
+    review that an ended resubmission left behind is not counted
+    (`resubmission_failure.review_openings_on`).
     """
-    elsewhere = [kind for kind in REVIEW_KINDS if kind != review_open_change.PROMPT_KIND]
+    async with get_connection(db_path) as db:
+        if await resubmission_failure.review_openings_on(db, round_id):
+            return True
+    apart = (review_open_change.KIND, review_open_change.PROMPT_KIND)
+    elsewhere = [kind for kind in REVIEW_KINDS if kind not in apart]
     if any(p.get("round_id") == round_id for p in await unfinished(db_path, elsewhere)):
         return True
     return any(
