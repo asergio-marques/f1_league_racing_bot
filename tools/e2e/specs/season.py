@@ -21,7 +21,7 @@ from ..fake_discord.messages import Message
 from ..notices import Lacking, Notices, all_of, not_as_logged
 from ..pictures import Drawing, drawing_of
 from ..run import Run
-from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, in_code, posted, removed
+from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, entries_of, in_code, posted, removed
 from ..tester import CannotDo
 from .fixture import DIVISIONS, DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
 from .full_season_tables import ANSWERS, CHARGED, LIMITS, PLACED, RACED, SANCTIONS, SEAT_CHANGES, Decided
@@ -315,7 +315,7 @@ class Season(League):
         )
         if not log:
             # What a forecast was worked out from comes before the advance's own entry or after it.
-            first = seen.log[0].content if seen.log else ""
+            first = entries_of(seen.log)[0][1] if seen.log else ""
             step.check(" | /test-mode advance | " in first, "The first entry of the log is not the advance's own")
         if drawn is not None:
             step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)

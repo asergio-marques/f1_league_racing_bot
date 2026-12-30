@@ -365,7 +365,12 @@ class Step:
     def _compare_log(self, expected: Sequence[Text], came: Sequence[Message], *, in_any_order: bool) -> list[str]:
         """What is wrong with the log: with its entries, and with any that is more than a text that stands."""
         wrong = _compare_entries(expected, came, in_any_order=in_any_order)
+        ended = True
         for message in came:
+            parts = LOG_RULE.split(message.content)
+            if ended and not any(parts):
+                wrong.append("A message in the log is nothing but the rule an entry ends with")
+            ended = len(parts) > 1 and not parts[-1]
             more = [
                 what for what, there in (
                     ("has files", message.attachments), ("has buttons", message.components),
