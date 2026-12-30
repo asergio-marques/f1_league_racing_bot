@@ -218,6 +218,10 @@ class EndingsAndANewLeague(Changing):
                 "If this message stops changing, the clean-up stopped there; every channel before it was finished."
                 for at, name in enumerate(cleared)
             ]
+            cleaned = (
+                f"✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and {len(mine)} of the bot's message(s) "
+                f"deleted, across {len(cleared)} channel(s)."
+            )
             seen = await self.confirm_it(
                 step, question, "💥 Erase everything", re.compile(
                     r"✅ The bot is back to a fresh install, and serves no server\.\n"
@@ -226,11 +230,7 @@ class EndingsAndANewLeague(Changing):
                     r"The bot's channels and messages on this server are being deleted now\. That can take a long while, and "
                     r"progress is reported in a direct message to you\."
                 ),
-                posts={DIRECT: [
-                    Said(progress[-1], gone=True),
-                    f"✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and {len(mine)} of the bot's message(s) "
-                    f"deleted, across {len(cleared)} channel(s).",
-                ]},
+                posts={DIRECT: [Said(progress[-1], gone=True), cleaned]},
                 deleted=mine,
                 log=[
                     f"{self.you} | /bot factory-reset | Clean-up finished\n"
@@ -246,6 +246,10 @@ class EndingsAndANewLeague(Changing):
                 said = [each.content for each in state.happenings if each.subject is told[0] and each.kind in (POSTED, EDITED)]
                 wanted = ["🧹 Factory reset: starting the Discord clean-up.", *progress]
                 step.check(said == wanted, f"The progress said {said}, not {wanted}")
+            opened = "leaguebot.core.cogs.bot_cog: factory reset: "
+            in_the_log = [each.partition(opened)[2] for each in run.bot.log_since_start() if opened in each]
+            wanted = [each.partition("\n")[0] for each in (*progress, cleaned)]
+            step.check(in_the_log == wanted, f"The host log records {in_the_log} of the progress, not {wanted}")
             me = state.tester
             step.expect_warning(
                 f"leaguebot.core.cogs.bot_cog: /bot factory-reset by {me.username} (id={me.id}): the league was erased; "
