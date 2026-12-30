@@ -89,6 +89,7 @@ def write(folder: Path) -> str:
 def _spec(named: dict[str, Any], folder: Path) -> _Spec:
     """The spec *named* in what the run in *folder* is about, with what came of it."""
     spec = _Spec(named["name"], named["asked"], named["script"])
+    commit = _read(folder / ABOUT)["commit"]
     if not spec.asked:
         return spec
     if not spec.script:
@@ -102,6 +103,8 @@ def _spec(named: dict[str, Any], folder: Path) -> _Spec:
         return spec
     spec.folder = runs[0]
     judged = spec.judged = to_judge.of(runs[0])
+    if judged["commit"] != commit:
+        spec.lacking.append(f"Its run tested another commit, {str(judged['commit'])[:12]}")
     if not to_judge.reached_its_end(judged):
         spec.lacking.append(f"Its run stopped after step {judged['steps_done']} of {judged['last_step'] or 'an unknown number'}")
     verified = _read(folder / VERIFIED)["specs"].get(spec.name) if (folder / VERIFIED).is_file() else None

@@ -32,12 +32,15 @@ A spec with no script yet is not run, and is `incomplete` in the report.
 
 1. **The checkout** is the one the session is in. The virtualenv is the main checkout's `.venv`, the first
    path that `git worktree list` prints. For a candidate that is not checked out here, fetch the tags and
-   make a worktree for it, and never move the main checkout:
+   make a worktree for it, and never move the main checkout. The checkout is then that worktree:
 
    ```bash
    git fetch origin --tags
    git worktree add --detach .claude/worktrees/e2e-<tag> <tag>
    ```
+
+   **Give every `<python> tools/e2e` command below from the checkout under test:** the tool tests, and
+   describes, the one it lies in.
 
    Where git says that it would replace a tag you already hold, the tag was made again: show the user both
    commits and ask before you replace yours.
