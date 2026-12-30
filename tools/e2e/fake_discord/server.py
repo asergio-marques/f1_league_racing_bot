@@ -6,6 +6,7 @@ import secrets
 from aiohttp import web
 
 from .gateway import Gateway
+from .messages import MOST_REQUEST_BYTES
 from .record import Record
 from .rest import Rest
 from .state import State, new_state
@@ -25,13 +26,13 @@ class FakeDiscord:
         self.gateway = Gateway(
             self.state, record, token=self.token, url=lambda: f"ws://{self.address}/gateway",
         )
-        self._rest = Rest(self.state, record, token=self.token)
+        self.rest = Rest(self.state, record, token=self.token, dispatch=self.gateway.dispatch)
         self._runner: web.AppRunner | None = None
 
     async def start(self) -> None:
-        application = web.Application(client_max_size=100 * 1024 * 1024)
+        application = web.Application(client_max_size=4 * MOST_REQUEST_BYTES)
         application.router.add_get("/gateway", self.gateway.connect)
-        application.router.add_route("*", "/{path:.*}", self._rest.handle)
+        application.router.add_route("*", "/{path:.*}", self.rest.handle)
         self._runner = web.AppRunner(application, access_log=None)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", 0)

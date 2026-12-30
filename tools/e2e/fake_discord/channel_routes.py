@@ -1,0 +1,164 @@
+"""The requests about a channel, its messages and the server's members."""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from . import permissions
+from .messages import Message, write
+from .permissions import in_channel, on_server
+from .refusals import (
+    Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
+)
+from .routes import GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
+from .state import DELETED, EDITED, POSTED, Channel, Overwrite, State, made_at
+
+#: Discord deletes no message older than this in bulk.
+TOO_OLD = timedelta(days=14)
+
+
+def _channel(asked: Asked) -> tuple[Channel, int]:
+    """The channel asked for, and what the bot may do in it: at the least, see it."""
+    channel = asked.state.server.channels.get(asked.path["channel_id"])
+    if channel is None:
+        raise unknown_channel()
+    may = in_channel(asked.state.server, asked.state.bot.id, channel)
+    if not may & permissions.VIEW_CHANNEL:
+        raise missing_access()
+    return channel, may
+
+
+def _message(asked: Asked, channel: Channel) -> Message:
+    message = asked.state.messages.get(asked.path["message_id"])
+    if message is None or message.channel_id != channel.id or message.private:
+        raise unknown_message()
+    return message
+
+
+def told(state: State, message: Message) -> dict[str, Any]:
+    """*message* as an event tells of it: with its server, and its author as a member there."""
+    member = state.server.members[message.author_id].payload()
+    del member["user"]
+    return {**message.payload(state), "guild_id": state.server.id, "member": member}
+
+
+def _post(asked: Asked) -> Any:
+    channel, may = _channel(asked)
+    if not may & permissions.SEND_MESSAGES or (asked.files and not may & permissions.ATTACH_FILES):
+        raise missing_permissions()
+    if (asked.body.get("flags") or 0) != 0:
+        raise Unknown("a post in a channel has flags, which this server does not know")
+    state = asked.state
+    message = Message(state.ids.next(), channel.id, state.bot.id, created_at=datetime.now(UTC).isoformat())
+    write(state, message, channel, asked.body, asked.files)
+    state.messages[message.id] = message
+    state.happened(POSTED, message)
+    asked.tell("MESSAGE_CREATE", told(state, message), GUILD_MESSAGES)
+    return message.payload(state)
+
+
+def _edit(asked: Asked) -> Any:
+    channel, _may = _channel(asked)
+    message = _message(asked, channel)
+    if message.author_id != asked.state.bot.id:
+        raise Refusal(403, 50005, "Cannot edit a message authored by another user")
+    write(asked.state, message, channel, asked.body, asked.files)
+    message.edited_at = datetime.now(UTC).isoformat()
+    asked.state.happened(EDITED, message)
+    asked.tell("MESSAGE_UPDATE", told(asked.state, message), GUILD_MESSAGES)
+    return message.payload(asked.state)
+
+
+def _delete(asked: Asked) -> Any:
+    channel, may = _channel(asked)
+    message = _message(asked, channel)
+    if message.author_id != asked.state.bot.id and not may & permissions.MANAGE_MESSAGES:
+        raise missing_permissions()
+    _take_down(asked.state, message)
+    asked.tell("MESSAGE_DELETE", {
+        "id": message.id, "channel_id": channel.id, "guild_id": asked.state.server.id,
+    }, GUILD_MESSAGES)
+    return NO_CONTENT
+
+
+def _delete_several(asked: Asked) -> Any:
+    channel, may = _channel(asked)
+    if not may & permissions.MANAGE_MESSAGES:
+        raise missing_permissions()
+    only(asked.body, {"messages"}, "the deletion")
+    ids = [str(each) for each in asked.body["messages"]]
+    if not 2 <= len(ids) <= 100:
+        raise Refusal(400, 50016, "Provided too few or too many messages to delete.")
+    if len(set(ids)) != len(ids):
+        errors = Errors()
+        errors.add(("messages",), "SET_TYPE_ALREADY_CONTAINS_VALUE", "The set already contains this value")
+        errors.raise_any()
+    if any(datetime.now(UTC) - made_at(each) > TOO_OLD for each in ids):
+        raise Refusal(400, 50034, "A message provided was too old to bulk delete")
+    standing = (asked.state.messages.get(each) for each in ids)
+    found = [each for each in standing if each is not None and each.channel_id == channel.id and not each.private]
+    for message in found:
+        _take_down(asked.state, message)
+    if found:
+        asked.tell("MESSAGE_DELETE_BULK", {
+            "ids": [each.id for each in found], "channel_id": channel.id, "guild_id": asked.state.server.id,
+        }, GUILD_MESSAGES)
+    return NO_CONTENT
+
+
+def _take_down(state: State, message: Message) -> None:
+    del state.messages[message.id]
+    state.happened(DELETED, message)
+
+
+def _look_up(asked: Asked) -> Any:
+    channel, _may = _channel(asked)
+    return {**channel.payload(), "guild_id": asked.state.server.id}
+
+
+def _change(asked: Asked) -> Any:
+    """Replace who may do what in a channel, the one change to a channel known here."""
+    channel, may = _channel(asked)
+    only(asked.body, {"permission_overwrites"}, "the change to the channel")
+    if not may & permissions.MANAGE_CHANNELS or not may & permissions.MANAGE_ROLES:
+        raise missing_permissions()
+    state, me = asked.state, asked.state.bot.id
+    overwrites = []
+    for each in asked.body["permission_overwrites"] or []:
+        only(each, {"id", "type", "allow", "deny"}, "an overwrite")
+        overwrite = Overwrite(str(each["id"]), each["type"], int(each["allow"]), int(each["deny"]))
+        known = state.server.roles if overwrite.type == permissions.ROLE else state.server.members
+        if overwrite.id not in known:
+            raise Unknown(f"it sets the permissions of {overwrite.id}, which is no role and no member of the server")
+        overwrites.append(overwrite)
+    # The bot can hand out only what it has on the server, unless the channel itself lets it manage permissions.
+    mine = {me, *state.server.members[me].roles}
+    if not any(each.id in mine and each.allow & permissions.MANAGE_ROLES for each in channel.overwrites):
+        has = on_server(state.server, me)
+        if any((each.allow | each.deny) & ~has for each in overwrites):
+            raise missing_permissions()
+    channel.overwrites = overwrites
+    payload = {**channel.payload(), "guild_id": state.server.id}
+    asked.tell("CHANNEL_UPDATE", payload, GUILDS)
+    return payload
+
+
+def _member(asked: Asked) -> Any:
+    if asked.path["server_id"] != asked.state.server.id:
+        raise missing_access()
+    member = asked.state.server.members.get(asked.path["user_id"])
+    if member is None:
+        # The one account outside the server that this one knows of is none: a fake driver's.
+        raise Refusal(404, 10013, "Unknown User")
+    return member.payload()
+
+
+ROUTES = (
+    Route("GET", "/channels/{channel_id}", _look_up),
+    Route("PATCH", "/channels/{channel_id}", _change, takes_body=True),
+    Route("POST", "/channels/{channel_id}/messages", _post, takes_body=True),
+    Route("PATCH", "/channels/{channel_id}/messages/{message_id}", _edit, takes_body=True),
+    Route("DELETE", "/channels/{channel_id}/messages/{message_id}", _delete),
+    Route("POST", "/channels/{channel_id}/messages/bulk-delete", _delete_several, takes_body=True),
+    Route("GET", "/guilds/{server_id}/members/{user_id}", _member),
+)

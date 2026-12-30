@@ -1,64 +1,29 @@
 """The requests the fake Discord answers, and the refusal of every other.
 
-`ROUTES` is the whole of what it knows: each request, with the function that answers it. A request that is
-not there, or that carries a query or a field its route does not name, is a fault of the run. It is answered
-501, which discord.py neither retries nor takes for a thing that is gone.
+`ROUTES`, here and in `channel_routes.py`, is the whole of what it knows: each request,
+with the function that answers it. A request that is not there, or that carries a query or a field its route
+does not name, is a fault of the run. It is answered 501, which discord.py neither retries nor takes for a
+thing that is gone.
 """
 from __future__ import annotations
 
 import json
 import re
 import traceback
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiohttp import web
 
+from . import channel_routes
 from .commands import errors_in, unknown_in
+from .messages import Upload
 from .record import Record
+from .refusals import Refusal, Unknown
+from .routes import NO_CONTENT, Asked, Route
 from .state import State
 
 PREFIX = "/api/v10"
-
-
-class Refusal(Exception):
-    """Discord's own refusal of a request: its HTTP *status*, its *code* and *message*, and, for a form
-    it finds wrong, what is wrong in it."""
-
-    def __init__(self, status: int, code: int, message: str, errors: dict[str, Any] | None = None) -> None:
-        super().__init__(message)
-        self.status = status
-        self.payload = {"message": message, "code": code, **({"errors": errors} if errors else {})}
-
-
-class Unknown(Exception):
-    """The request holds something this server has no answer for."""
-
-
-@dataclass(frozen=True)
-class Asked:
-    """A request that has been let in: what it was sent to, by the names its route gives, and its body."""
-
-    state: State
-    path: dict[str, str]
-    body: Any
-
-
-@dataclass(frozen=True)
-class Route:
-    method: str
-    #: The path, an ID in it written `{name}`.
-    path: str
-    answer: Callable[[Asked], Any]
-    #: Whether it takes a body, which the answer then checks field by field, raising `Unknown`.
-    takes_body: bool = False
-
-    def match(self, method: str, path: str) -> dict[str, str] | None:
-        if method != self.method:
-            return None
-        found = re.fullmatch(re.sub(r"\{(\w+)\}", r"(?P<\1>\\d+)", self.path), path)
-        return None if found is None else found.groupdict()
 
 
 def _me(asked: Asked) -> Any:
@@ -89,56 +54,104 @@ def _sync_commands(asked: Asked) -> Any:
     return state.sync_commands(asked.body, server_id=server_id)
 
 
-ROUTES = (
+ROUTES: tuple[Route, ...] = (
     Route("GET", "/users/@me", _me),
     Route("GET", "/oauth2/applications/@me", _application),
     Route("PUT", "/applications/{application_id}/commands", _sync_commands, takes_body=True),
     Route("PUT", "/applications/{application_id}/guilds/{server_id}/commands", _sync_commands, takes_body=True),
+    *channel_routes.ROUTES,
 )
 
 
 class Rest:
-    """Answers the requests of one fake Discord."""
+    """Answers the requests of one fake Discord, and tells the bot of what each changed through *dispatch*."""
 
-    def __init__(self, state: State, record: Record, *, token: str) -> None:
+    def __init__(
+        self, state: State, record: Record, *, token: str, dispatch: Callable[..., Awaitable[None]],
+    ) -> None:
         self._state = state
         self._record = record
         self._token = token
+        self._dispatch = dispatch
+        #: How many requests are being answered now.
+        self.busy = 0
 
     async def handle(self, request: web.Request) -> web.Response:
         """Answer *request*, and record it with its answer."""
-        raw = await request.read()
-        body: Any = None
+        self.busy += 1
         try:
-            body = self._body(request, raw)
-            status, payload = 200, self._answer(request, body)
+            return await self._handle(request)
+        finally:
+            self.busy -= 1
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        body: Any = None
+        files: list[Upload] = []
+        asked: Asked | None = None
+        payload: Any
+        try:
+            body, files = await self._read(request)
+            asked = self._let_in(request, body, files)
+            status, payload = 200, asked.route.answer(asked)
         except Refusal as refusal:
             status, payload = refusal.status, refusal.payload
         except Unknown as unknown:
-            status, payload = self._fault(f"{request.method} {request.path}: {unknown}", request, raw)
+            status, payload = self._fault(f"{request.method} {request.path}: {unknown}", request, body)
         except Exception as error:  # noqa: BLE001 - a defect of this server fails the run, never the bot
             status, payload = self._fault(
-                f"{request.method} {request.path}: the fake server itself failed: {error!r}", request, raw,
+                f"{request.method} {request.path}: the fake server itself failed: {error!r}", request, body,
                 traceback=traceback.format_exc(),
             )
+        if payload is NO_CONTENT:
+            status, payload = 204, None
         self._record.write(
             "request", method=request.method, path=request.path, query=dict(request.query), body=body,
             status=status, answer=payload,
+            **({"files": [{"filename": each.filename, "size": len(each.data)} for each in files]} if files else {}),
         )
+        if asked is not None and status < 300:
+            for event, data, intent in asked.events:
+                await self._dispatch(event, data, intent=intent)
+        if status == 204:
+            return web.Response(status=204)
         # discord.py reads an answer only where its type is exactly this, with no charset after it.
         return web.Response(body=json.dumps(payload).encode(), status=status, content_type="application/json")
 
-    def _body(self, request: web.Request, raw: bytes) -> Any:
+    async def _read(self, request: web.Request) -> tuple[Any, list[Upload]]:
+        """The body of *request*, and the files that came with it."""
+        if request.content_type == "multipart/form-data":
+            return await self._read_form(request)
+        raw = await request.read()
         if not raw:
-            return None
+            return None, []
         if request.content_type != "application/json":
             raise Unknown(f"it carries a body of the type {request.content_type}, which this server does not read")
+        return self._json(raw), []
+
+    async def _read_form(self, request: web.Request) -> tuple[Any, list[Upload]]:
+        body: Any = None
+        files: list[Upload] = []
+        async for part in await request.multipart():
+            if not hasattr(part, "filename"):
+                raise Unknown("it carries a form within a form")
+            data = bytes(await part.read())
+            if part.name == "payload_json":
+                body = self._json(data)
+            elif re.fullmatch(r"files\[\d+\]", part.name or "") and part.filename:
+                kind = part.headers.get("Content-Type", "application/octet-stream")
+                files.append(Upload(part.filename, kind, data))
+            else:
+                raise Unknown(f"it carries a form with a field this server does not know: {part.name}")
+        return body, files
+
+    @staticmethod
+    def _json(raw: bytes) -> Any:
         try:
             return json.loads(raw)
         except ValueError:
             raise Refusal(400, 50109, "The request body contains invalid JSON.") from None
 
-    def _answer(self, request: web.Request, body: Any) -> Any:
+    def _let_in(self, request: web.Request, body: Any, files: list[Upload]) -> Asked:
         path = request.path.removeprefix(PREFIX)
         found = [
             (route, names) for route in ROUTES
@@ -147,15 +160,18 @@ class Rest:
         if not found:
             raise Unknown("this server does not know the request")
         route, names = found[0]
-        if request.headers.get("Authorization") != f"Bot {self._token}":
+        if not route.by_token and request.headers.get("Authorization") != f"Bot {self._token}":
             self._record.fault(f"{request.method} {request.path}: it came with a token that is not the run's own")
             raise Refusal(401, 0, "401: Unauthorized")
-        if request.query:
-            raise Unknown(f"it asks for {sorted(request.query)}, which this server does not know")
-        if body is not None and not route.takes_body:
+        unknown = set(request.query) - route.query
+        if unknown:
+            raise Unknown(f"it asks for {sorted(unknown)}, which this server does not know")
+        if (body is not None or files) and not route.takes_body:
             raise Unknown("it carries a body, which this server does not expect")
-        return route.answer(Asked(self._state, names, body))
+        if route.takes_body and body is None:
+            raise Unknown("it carries no body")
+        return Asked(self._state, self._record, route, names, dict(request.query), body, files)
 
-    def _fault(self, fault: str, request: web.Request, raw: bytes, **detail: Any) -> tuple[int, Any]:
-        self._record.fault(fault, query=dict(request.query), body=raw[:20000].decode(errors="replace"), **detail)
+    def _fault(self, fault: str, request: web.Request, body: Any, **detail: Any) -> tuple[int, Any]:
+        self._record.fault(fault, query=dict(request.query), body=body, **detail)
         return 501, {"message": f"The fake Discord does not know this: {fault}", "code": 0}
