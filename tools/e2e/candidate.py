@@ -62,7 +62,7 @@ def _candidate(root: Path) -> dict[str, Any] | None:
         changed = _git(root, "diff", "--name-only", "--no-renames", near, "HEAD").splitlines()
         if not all(path.startswith(ONLY_TESTS) for path in changed):
             return None
-        here = [near]
+        here = [tag for tag in _git(root, "tag", "--points-at", f"{near}^{{commit}}").splitlines() if _TAG.fullmatch(tag)]
     # A commit can be tagged again as the next candidate, and is then that one.
     tag = max(here, key=_order)
     release, stage = _TAG.fullmatch(tag).groups()  # type: ignore[union-attr]
