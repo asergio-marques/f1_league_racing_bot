@@ -441,11 +441,11 @@ class Step:
                     self.spec.kept += 1
                     name = f"{self.number:02d}-{self.spec.kept:03d}-{where}-{attachment.filename}"
                     path = self.spec.run.folder.pictures / name
-                    self.wrong += pictures.keep(attachment, path, pictures.canvas(self.spec.templates, picture.template))
-                    if picture.shows is not None:
-                        drawing = pictures.drawing_of(attachment.data, self.spec.run.folder.drawings)
-                        faults = ["has no drawing to be read from"] if drawing is None else picture.shows(drawing)
-                        self.wrong += [f"The picture {name} {fault}" for fault in faults]
+                    drawing = pictures.drawing_of(attachment.data, self.spec.run.folder.drawings)
+                    canvas = pictures.canvas(self.spec.templates, picture.template)
+                    self.wrong += pictures.keep(attachment, path, canvas, drawing)
+                    if picture.shows is not None and drawing is not None:
+                        self.wrong += [f"The picture {name} {fault}" for fault in picture.shows(drawing)]
                     self.to_look_at.append(name)
 
 
