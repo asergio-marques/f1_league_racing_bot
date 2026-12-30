@@ -858,7 +858,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, 1 correction applied.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33. Nothing is logged as an error.
     - **Posts**, in this order:
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
-        posts are up;
+        results and the standings are up;
       - `#d1-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted.
         In the race Rafael Rossi, now `+7.000`, is still fourth behind Emil Engel's `+6.500`;
       - `#d1-standings`: drivers and teams again, labelled `Final Results`, as in step

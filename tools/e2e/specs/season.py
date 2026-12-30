@@ -870,11 +870,10 @@ class Season(League):
 
     async def approve_appeals(
         self, step: Step, round_: Round, *, decisions: Sequence[Decided] = (), pressed: Message | None = None,
-        notice_outlasts_verdicts: bool = False,
     ) -> None:
         """Press **✅ Approve** on the review of the appeals, or on the question *pressed*, which makes the round final
         and deletes its channel. The notice that the pictures are being drawn stands until the results and the
-        standings are up, and *outlasts* the verdicts as well only where the step says so."""
+        standings are up."""
         review, here = self.review(round_), round_.results_channel()
         old = [*self.results_up(round_), *self.standings_up(round_, step.number - 1)]
         jobs, posts = self.published(round_, FINAL, step.number)
@@ -905,9 +904,7 @@ class Season(League):
         up = {what: seen.posts.get(round_.here(what), []) for what in ("results", "standings", "verdicts")}
         drawing = seen.posts.get(here, [])[:1]
         step.check_order(posted(drawing), posted(up["results"]), posted(up["standings"]), posted(up["verdicts"]))
-        step.check_deleted_after(drawing, [
-            *up["results"], *up["standings"], *(up["verdicts"] if notice_outlasts_verdicts else []),
-        ])
+        step.check_deleted_after(drawing, [*up["results"], *up["standings"]])
         self.check_replaced(step, round_, old, seen)
         for channel in seen.removed:
             step.check_order(posted([each for messages in up.values() for each in messages]), removed(channel))

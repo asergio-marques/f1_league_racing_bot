@@ -125,7 +125,7 @@ class FullSeason(Season):
             await self.approve_reports(step, D1R1, decisions=decided_at(20))
         async with self.spec.step(21) as step:
             await self.stage(step, D1R1, *decided_at(21))
-            await self.approve_appeals(step, D1R1, decisions=decided_at(21), notice_outlasts_verdicts=True)
+            await self.approve_appeals(step, D1R1, decisions=decided_at(21))
 
     # ── Part C — Round 1, Division 2's results ────────────────────────────
 
