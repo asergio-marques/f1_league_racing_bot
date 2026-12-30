@@ -64,6 +64,16 @@ class RunFolder:
         """What the fake Discord recorded."""
         return self.path / RECORD
 
+    @property
+    def inkscape_times(self) -> Path:
+        """When Inkscape was run, a line each time: when it began and ended, and what it ended with."""
+        return self.path / "inkscape.times"
+
+    @property
+    def pictures(self) -> Path:
+        """Every picture the bot posted, by the step that brought it."""
+        return self.path / "pictures"
+
     def trim(self) -> None:
         """Delete the copy of the bot, once the run has passed."""
         for part in COPIED:

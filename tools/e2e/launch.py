@@ -2,7 +2,8 @@
 
 `bot_process.py` runs this, in the bot host folder of a run, with the address of the fake Discord in
 `E2E_DISCORD`. The bot and discord.py are not changed: discord.py keeps Discord's three addresses in three
-class attributes, and they are set here before the bot is loaded.
+class attributes, and they are set here before the bot is loaded. Its pictures are drawn by the Inkscape it
+finds, through a script that writes down how long each took.
 
 Four guards are set before it too:
 
@@ -65,6 +66,17 @@ def _stop_with_the_run() -> None:
     os.killpg(0, signal.SIGKILL)
 
 
+def _time_inkscape() -> None:
+    """Have the bot draw through `inkscape_timer.sh`, which runs the Inkscape the bot itself finds."""
+    from leaguebot.image.services.render import image_render_service
+
+    found = image_render_service.find_converter()
+    if found is not None:
+        os.environ["E2E_INKSCAPE"] = found
+        os.environ[image_render_service.INKSCAPE_ENV_VAR] = str(Path(__file__).with_name("inkscape_timer.sh"))
+    image_render_service.reset_converter_cache()
+
+
 def main() -> None:
     signal.signal(signal.SIGINT, signal.default_int_handler)
 
@@ -85,6 +97,7 @@ def main() -> None:
     discord.asset.Asset.BASE = f"http://{address}/cdn"
 
     sys.addaudithook(_refuse_other_machines)
+    _time_inkscape()
     threading.Thread(target=_stop_with_the_run, daemon=True).start()
     runpy.run_module("leaguebot", run_name="__main__", alter_sys=True)
 

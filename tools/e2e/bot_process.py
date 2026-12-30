@@ -142,7 +142,8 @@ class BotProcess:
         that say nothing is wrong: discord.py's two warnings about voice, and the traceback a stop leaves."""
         found: list[str] = []
         ends = [start.begins for start in self._starts[1:]]
-        for start, end in zip(self._starts, [*ends, None], strict=True):
+        # Nothing has been printed by a bot that has not been started.
+        for start, end in zip(self._starts, [*ends, None], strict=False):
             stop = start.told_to_stop
             found += _problems(self._log(start.begins, end if stop is None else stop), stopping=False)
             if stop is not None:
@@ -161,6 +162,7 @@ class BotProcess:
             "PYTHONPATH": str(self._folder.bot / "src"),
             "TMPDIR": str(self._folder.temporary),
             "E2E_DISCORD": self._discord.address,
+            "E2E_TIMES": str(self._folder.inkscape_times),
         }
 
     def _log_size(self) -> int:
