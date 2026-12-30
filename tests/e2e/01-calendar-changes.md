@@ -7,6 +7,9 @@ what it did to the round's scheduled work. Read [the README](README.md) first fo
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout, every name, value and driver, and its conventions.
 
+Its script, `tools/e2e/specs/spec_01_calendar_changes.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 **It leaves the season running**, so the base's backup survives it.
 
 ## Conventions in this spec
