@@ -254,8 +254,8 @@ def add_role(state: State, name: str, *, mentionable: bool = False) -> Role:
     return role
 
 
-def add_channel(state: State, name: str) -> Channel:
-    channel = Channel(state.ids.next(), name, len(state.server.channels))
+def add_channel(state: State, name: str, *, type_: int = TEXT_CHANNEL) -> Channel:
+    channel = Channel(state.ids.next(), name, len(state.server.channels), type_)
     state.server.channels[channel.id] = channel
     return channel
 

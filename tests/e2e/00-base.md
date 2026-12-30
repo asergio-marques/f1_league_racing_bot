@@ -118,8 +118,9 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 ### Before the bot starts
 
 1. **Prepare the server by hand.** In Discord, outside the bot:
-   - create every role and channel in the Fixture; on a re-run, clear the Fixture's posting
-     channels first, since a previous run's posts remain in them;
+   - create every role and channel in the Fixture, with `#bot-commands` in a category, so that
+     the channels the bot makes beside it can be seen to be in that category too; on a re-run,
+     clear the Fixture's posting channels first, since a previous run's posts remain in them;
    - give yourself `@League Admin`;
    - in `@Members`' settings, switch on **Allow anyone to @mention this role**: steps 12 and 22
      refuse a base role the bot cannot ping (`signup/services/channel_uses.py`, `ping_needs`);

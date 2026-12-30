@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..fake_discord import permissions
-from ..fake_discord.state import Overwrite, State, add_channel, add_role
+from ..fake_discord.state import CATEGORY, Overwrite, State, add_channel, add_role
 from ..notices import Lacking
 
 
@@ -106,6 +106,9 @@ TRACKS = {
 }
 MYSTERY = Track("Mystery", "Mystery")
 
+#: The category `#bot-commands` is in.
+LEAGUE_CATEGORY = "League"
+
 #: The tracks of each division's rounds, in order.
 ROUNDS = {
     "Division 1": (TRACKS[12], TRACKS[14], MYSTERY), "Division 2": (TRACKS[16], TRACKS[13], TRACKS[15]),
@@ -142,7 +145,10 @@ def prepare_server(state: State) -> None:
     add_role(state, "Members", mentionable=True)
     own = next(role for role in state.server.roles.values() if role.managed)
     for name in ("bot-commands", "bot-log", "signup", *(f"d{tier}-{each}" for tier in (1, 2) for each in CHANNELS)):
-        add_channel(state, name).overwrites = [Overwrite(own.id, permissions.ROLE, allow=_GRANTED)]
+        channel = add_channel(state, name)
+        channel.overwrites = [Overwrite(own.id, permissions.ROLE, allow=_GRANTED)]
+        if name == "bot-commands":
+            channel.parent_id = add_channel(state, LEAGUE_CATEGORY, type_=CATEGORY).id
 
 
 # ── What each picture has no artwork for ──────────────────────────────────
