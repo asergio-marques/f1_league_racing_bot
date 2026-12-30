@@ -140,6 +140,16 @@ class EndingsAndANewLeague(Changing):
                 step, f"{NEW_DRIVER},Bruno Bianchi,", f"{driver('Carlos Cortes').id},Carlos Cortes,Spanish", number=2,
             )
             await self.close_signups(step, opened)
+            who = driver("Carlos Cortes").id
+            self.check_answer(
+                step, "bot.db",
+                "SELECT discord_user_id, test_display_name, COALESCE(nationality, '') FROM driver_profiles "
+                f"WHERE discord_user_id IN ('{NEW_DRIVER}', '{who}') ORDER BY test_display_name",
+                (str(NEW_DRIVER), "Bruno Bianchi", ""), (str(who), "Carlos Cortes", "Spanish"),
+            )
+            self.check_answer(
+                step, "bot.db", f"SELECT season_number FROM driver_history_entries WHERE discord_user_id = '{who}'", (1,),
+            )
         async with self.spec.step(6) as step:
             question = await self.ask(step, "/season cancel", asks_about("**season 2**"), "🗑️ Cancel the season")
             await self.confirm_it(
