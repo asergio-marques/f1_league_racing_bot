@@ -2,7 +2,7 @@
 
     ~/e2e-tests/reports/<date and time>-<tag or commit>/
         about.json      what was tested, by `python tools/e2e about`
-        runs/           the folders of the runs
+        runs/           the folders of the runs, of which the newest of each spec counts
         verified.json   what the verifiers found, spec by spec
         changes.json    what the owner has changed of it since, where they have
         report.md, comment.md, drafts/, pictures.md     written here, from those
@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from . import to_judge
-from .run_folder import past_runs
+from .run_folder import past_runs, still_going
 
 ABOUT, VERIFIED, CHANGES = "about.json", "verified.json", "changes.json"
 
@@ -95,6 +95,8 @@ def _spec(named: dict[str, Any], folder: Path) -> _Spec:
         spec.lacking.append("It has no script yet")
         return spec
     runs = past_runs(spec.name, runs=folder / "runs")
+    if still_going(spec.name, runs=folder / "runs"):
+        spec.lacking.append("A run of it is still going")
     if not runs:
         spec.lacking.append("It was not run")
         return spec
@@ -105,6 +107,9 @@ def _spec(named: dict[str, Any], folder: Path) -> _Spec:
     verified = _read(folder / VERIFIED)["specs"].get(spec.name) if (folder / VERIFIED).is_file() else None
     if verified is None:
         spec.lacking.append("Nobody has judged it")
+        return spec
+    if Path(verified["folder"]).name != runs[0].name:
+        spec.lacking.append(f"Its newest run has not been judged, but another: {Path(verified['folder']).name}")
         return spec
 
     spec.findings = [{**each, "id": f"{spec.name[:2]}-{each['id']}", "spec": spec.name} for each in verified["findings"]]

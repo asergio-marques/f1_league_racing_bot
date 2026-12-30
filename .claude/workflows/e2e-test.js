@@ -128,7 +128,8 @@ const judged = await parallel(runs.map(r => () =>
   agent(verifierPrompt(r), { ...VERIFIER, label: `verify:${r.spec}`, phase: 'Verify', agentType: 'e2e-verifier', schema: VERIFIED_SCHEMA })))
 
 const specs = {}
-runs.forEach((r, i) => { specs[r.spec] = judged[i] || null })
+// The report holds each verifier's word against the folder it judged, and no other.
+runs.forEach((r, i) => { specs[r.spec] = judged[i] ? { ...judged[i], folder: r.folder } : null })
 const failed = runs.filter(r => !specs[r.spec]).map(r => r.spec)
 if (failed.length) log(`No verifier's word on: ${failed.join(', ')}. Resume this run, or judge them again with verify.`)
 return { runs: executor ? executor.runs : null, specs, failed }

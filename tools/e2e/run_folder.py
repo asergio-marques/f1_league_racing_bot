@@ -180,11 +180,20 @@ def _hash_of(root: Path, paths: Iterable[Path]) -> str:
 
 def past_runs(name: str, *, runs: Path) -> list[Path]:
     """The folders under *runs* of the runs of *name* that are over, the newest first."""
+    return [path for path in _runs_of(name, runs) if not _is_going(path)]
+
+
+def still_going(name: str, *, runs: Path) -> bool:
+    """Whether a run of *name* under *runs* is not over yet."""
+    return any(_is_going(path) for path in _runs_of(name, runs))
+
+
+def _runs_of(name: str, runs: Path) -> list[Path]:
     pattern = re.compile(rf"{re.escape(name)}-\d{{4}}-\d\d-\d\d-\d{{4}}(-\d+)?")
     found = [
         (line["at"], path) for path in (runs.iterdir() if runs.is_dir() else ())
         if pattern.fullmatch(path.name) and not path.is_symlink()
-        and (line := _line_of(path, 0)) is not None and line.get("kind") == "run" and not _is_going(path)
+        and (line := _line_of(path, 0)) is not None and line.get("kind") == "run"
     ]
     return [path for _at, path in sorted(found, reverse=True)]
 
