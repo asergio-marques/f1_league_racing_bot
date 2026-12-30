@@ -59,6 +59,8 @@ class Interaction:
     form: dict[str, Any] | None = None
     fields: list[dict[str, Any]] = field(default_factory=list)
     choices: list[dict[str, Any]] = field(default_factory=list)
+    #: Of a command, what the bot offered for an option of it before anything was typed there, where that was asked.
+    offered: dict[str, list[str]] = field(default_factory=dict)
     #: Whether its channel has been deleted, and every reply in it, which nobody can then wait for.
     gone: bool = False
 

@@ -56,11 +56,12 @@ class Tester:
 
     async def command(self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = ()) -> Interaction:
         """Run the command *line* and wait for the bot's first answer. Each option among *picks* must be one the bot
-        offers choices for. Where it does, what the line gives is picked from them, save for the options *typed_out*,
+        offers choices for, and what it offers before anything is typed is kept (`Interaction.offered`). Where it does, what the line gives is picked from them, save for the options *typed_out*,
         whose text is sent as it is typed, whatever is offered."""
         command, path, options, typed = self._read(line)
         resolved: dict[str, dict[str, Any]] = {}
         given: list[dict[str, Any]] = []
+        asked: dict[str, list[str]] = {}
 
         def data() -> dict[str, Any]:
             nested = given
@@ -83,13 +84,18 @@ class Tester:
                 raise CannotDo(f"`{line}`: nothing is offered for {option['name']}")
             if option.get("autocomplete"):
                 entry["focused"] = True
+                if option["name"] in picks:
+                    untyped = await self._do(interactions.AUTOCOMPLETE, {**data(), "options": _untyped(data()["options"])})
+                    asked[option["name"]] = [str(each["name"]) for each in untyped.choices]
                 offered = await self._do(interactions.AUTOCOMPLETE, data())
                 del entry["focused"]
                 if option["name"] not in typed_out:
                     entry["value"] = _picked(offered.choices, value, f"`{line}`: {option['name']}")
             else:
                 entry["value"] = self._value(option, value, resolved, line)
-        return await self._do(interactions.COMMAND, data())
+        done = await self._do(interactions.COMMAND, data())
+        done.offered = asked
+        return done
 
     async def send(self, channel: str, text: str) -> Message:
         """Type *text* as a message in *channel*, by its name, and send it. The bot owes it no answer."""
@@ -236,6 +242,14 @@ class Tester:
 
 def buttons_of(message: Message) -> list[dict[str, Any]]:
     return [button for row in message.components for button in row["components"]]
+
+
+def _untyped(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The *options* of a command with nothing typed yet in the one being filled in."""
+    return [
+        {**each, "value": ""} if each.get("focused") else
+        {**each, "options": _untyped(each["options"])} if "options" in each else each for each in options
+    ]
 
 
 def _one(things: Any, name: str, what: str) -> Any:

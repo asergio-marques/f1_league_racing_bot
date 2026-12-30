@@ -568,9 +568,11 @@ class FullSeason(Season):
     async def part_f(self) -> None:
         here, corrected = "amend-s1-division-1-r1", PASTES[84]
         async with self.spec.step(83) as step:
-            await step.command(
+            asked = await step.command(
                 "/results rounds amend division_name:Division 1 round_number:1 session:Race", picks=("session",),
             )
+            offered = asked.offered.get("session")
+            step.check(offered == ["Qualifying", "Race"], f"The sessions offered are {offered}")
 
             def tells(text: str) -> list[str]:
                 want = f"✅ Amendment channel created: {self.channel(here)}"
