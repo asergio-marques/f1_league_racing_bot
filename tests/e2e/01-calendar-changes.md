@@ -7,6 +7,9 @@ what it did to the round's scheduled work. Read [the README](README.md) first fo
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout, every name, value and driver, and its conventions.
 
+Its script, `tools/e2e/specs/spec_01_calendar_changes.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 **It leaves the season running**, so the base's backup survives it.
 
 ## Conventions in this spec
@@ -92,6 +95,8 @@ round anything it has already been given.
      once (`check_in_amendment.amendment_posts`, `_call_fell_due`).
    - **Log:** nothing yet.
 
+   Then press **Keep it**, so that this question does not lapse while step 4 waits for its own.
+
 4. **Do:** `/round amend division_name:Division 1 round_number:2 scheduled_at:2035-03-22T20:00:00`
 
    **Expect:**
@@ -106,6 +111,9 @@ round anything it has already been given.
    Then press neither button, and wait **more than two minutes**.
 
    **Expect:**
+   - **The question** is replaced by
+     ``⏱️ This confirmation lapsed. Nothing was done from it. Run `/round amend` again if it is still needed.``,
+     with no buttons left.
    - **Log**, once the two minutes are up:
      ```
      ⌛ `/round amend` of round 2 lapsed unconfirmed (started by <you>)

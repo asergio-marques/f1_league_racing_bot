@@ -130,8 +130,8 @@ has the columns and none of the constraints, defaults or triggers, so a test on 
 the bot refuses. The few exceptions are tests of a database from before the baseline, and of the
 backup, which copies a database whole and reads nothing inside it.
 
-No test may require a live Discord bot. Anything needing a running bot, a real gateway connection
-or a real server belongs to full system testing, done by hand outside this repo.
+No test may require a live Discord bot. Anything needing a running bot or a gateway connection belongs
+to the end-to-end specs, below.
 
 Tests that rasterise SVG carry the `rasteriser` marker and need Inkscape, so CI deselects them
 with `-m "not rasteriser"`. Run them by hand on a host with Inkscape before reporting image work
@@ -191,6 +191,19 @@ attribute there before the entry point, `src/leaguebot/__main__.py`, attaches it
 parameter as it, and reach an interaction's bot through `bot_of(interaction)`. A library that ships
 no types is described in `stubs/`; using more of one means extending its stub, which `stubtest` then
 holds to the installed version.
+
+**The end-to-end specs** in `tests/e2e/` walk the whole bot through a league's life. A script plays each
+without a person, against a fake Discord server on the same machine:
+
+```
+python tools/e2e check-host
+python tools/e2e 00-base
+```
+
+The first says what the machine lacks for a run, which is Linux, Inkscape and the pinned requirements at
+most. They are no part of `pytest tests/ -q` or of CI. [tests/e2e/README.md](tests/e2e/README.md) says how they
+work, and how to have a run judged. A change to a command, a reply or a post that a spec quotes corrects
+the step and its script with it.
 
 ## Pull requests
 
@@ -278,8 +291,9 @@ new tags. A clone still holding the old tags drops them with `git fetch --prune 
 
 ### Release candidates
 
-**Every release, patch, minor or major,** is tested by hand before it is cut, against the
-end-to-end specs in `tests/e2e/`, in a series of **release candidates**. That includes a patch: a
+**Every release, patch, minor or major,** is tested before it is cut, by the end-to-end specs in
+`tests/e2e/`, in a series of **release candidates**. The `e2e-tester` skill runs them, on a fake Discord
+server, and has each run judged. No run on real Discord is owed beside it. That includes a patch: a
 fix can break something elsewhere. The one exception is a Critical fix released on its own: it is
 tested by the spec of the thing it fixes and by the base spec, `tests/e2e/00-base.md`, and the next
 release's candidates cover it in full.
@@ -321,6 +335,24 @@ release is cut from it. A run that shows only what its milestone refuses accepts
 and sends those findings to the next release. RC1 and RC2 admit every defect, so they are
 accepted only by a run that shows none (at RC1, nor a feature request that is fit); from RC3 on the series ends at the first candidate whose
 run shows no Critical defect.
+
+**The run gives a verdict,** which opens its report:
+
+| Verdict | When |
+|---|---|
+| **FAIL** | The run shows something the candidate's milestone admits |
+| **PASS** | Every spec ran to its end, and nothing of the kind was found |
+| **NO VERDICT** | Nothing of the kind was found, but a spec is missing or stopped early, or a step could not be judged |
+
+A fault of a spec or of the tool that runs them is no defect of the bot, and does not fail a candidate
+where the record shows that the bot was right. The maintainer can overrule a finding, and has the last word
+on the verdict. The outcome is posted as a short comment on the tagged commit, where the next run looks for
+what an earlier one found.
+
+**A fault of the tool that leaves a candidate without a verdict** needs no new candidate. It is put right on
+a branch from the tag, and the specs are run again from there: while nothing but `tools/e2e/`, `tests/e2e/`
+and `.claude/` differs from the tag, the bot tested is still the candidate's. The branch is merged once the
+release is cut, so that `main` stays at the tag.
 
 **Cutting the release** is the Release workflow above, on the commit of the accepted candidate.
 `main` has held still, so that is its head; check that the accepted tag points at it before

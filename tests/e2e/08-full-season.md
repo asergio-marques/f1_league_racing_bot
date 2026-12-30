@@ -11,6 +11,9 @@ name, value and driver, and its conventions.
 **Run it once per base.** Completing the season deletes the saved backup (Part G), so this spec
 cannot be restored once it is done: run `00-base.md` again before the next run.
 
+Its script, `tools/e2e/specs/spec_08_full_season.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 ## Conventions in this spec
 
 As in `00-base.md`: every command is run in `#bot-commands`, as you, unless the step says
@@ -636,7 +639,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     **Expect:**
     - **Posts** (submission channel): your message marked ⏳, then the choice, with two buttons,
       **Half Points** and **Standard**: `🔧 Select the points configuration for this session:`.
-      Two configurations are attached to the season, so the bot asks.
+      Two configurations are attached to the season, so the bot asks. The ⏳ on your message comes
+      off.
 
     **Then do:** press **Standard**.
 
@@ -650,7 +654,6 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       Team: its shorthand.
       Where drivers share the fastest lap, add `FL: @Driver` as the first or last line, saying whose it is.
       ```
-      The ⏳ on your message comes off.
     - **Log**, two messages:
       ```
       <you> | Results submitted | Success
@@ -789,7 +792,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         a reserve placed into a seat being scored (0, since he raced). Xavier Xu, on standby, is
         not scored and has no row. Rows run by total, highest first;
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
-        posts below are up;
+        results and the standings are up;
       - `#d1-results`: the two pictures posted again, labelled `Post-Race Penalty Results`, the
         Provisional ones deleted. In the race Rafael Rossi drops from third to fourth on his five
         seconds (+9.000 against Emil Engel's +6.500);
@@ -855,7 +858,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Reply:** none where you pressed: that channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, 1 correction applied.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 33. Nothing is logged as an error.
     - **Posts**, in this order:
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
-        posts are up;
+        results and the standings are up;
       - `#d1-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted.
         In the race Rafael Rossi, now `+7.000`, is still fourth behind Emil Engel's `+6.500`;
       - `#d1-standings`: drivers and teams again, labelled `Final Results`, as in step
@@ -989,7 +992,7 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     Twenty-two drivers: every Division 2 racing driver, and the two reserves in their places.
 
     **Expect:** the choice as in step 17; on **Standard**, as step
-    17, with `(Division 2)` and `division: 'Division 2'`, and the Race prompt.
+    17, with `(Division 2)` and `division: Division 2`, and the Race prompt.
 
 26. **Do:** in the submission channel, send the following, then press **Standard**:
 
@@ -1378,7 +1381,7 @@ ahead of the two teams with an empty seat.
     - **Posts:** `✅ **Sprint Qualifying** results saved.`, then
       ``📋 Submit **Sprint Race** results (one driver per line), or type `CANCELLED`.`` with the
       race format lines of step 17.
-    - **Log:** as step 17, with `round: 2, session: SPRINT_QUALIFYING` and
+    - **Log:** as step 17, with `round: 2, session: Sprint Qualifying` and
       `the Sprint Qualifying of round 2 (Division 1)`.
 
 39. **Do:** send the following, and press **Standard**:
@@ -1408,7 +1411,7 @@ ahead of the two teams with an empty seat.
 
     Kevin Keller wins and holds the fastest lap; Niels Nygaard is a lap down; Victor Vance retires.
 
-    **Expect:** as the qualifying, for `Sprint Race` (`session: SPRINT_RACE`), the next
+    **Expect:** as the qualifying, for `Sprint Race` (`session: Sprint Race`), the next
     prompt being `Feature Qualifying`'s, with the qualifying format lines. The lap scores nothing
     (a sprint carries no bonus), yet Kevin Keller's fastest-lap time is drawn in the fastest-lap
     colour in the picture, with the fastest-lap block naming him, and his points column shows no
@@ -1557,14 +1560,14 @@ ahead of the two teams with an empty seat.
         Samuel Shaw 36, the rest as step 40; teams: Alpha Racing 50, Juliett GP 36, the rest
         unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 1**`.
-    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 1)` and
+    - **Log:** the sanction's line,
+      `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5 → moved to Reserve`;
+      then `<you> | Penalty review approved | Success` with `round: 2 (Division 1)` and
       `penalties applied: 1`, Bruno Bianchi's `5 seconds added` in the Sprint Race with its
       description and justification; then, under `drivers sanctioned, before → after:`, his
       `42 → 41 points in the championship` and his four sessions, the Sprint Race
       `P5, 6 points → P6, 5 points` and the others as they were. The pardon is not listed there;
-      its staging line (step 43) records it. Then the sanction's line,
-      `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5 → moved to Reserve`;
-      and any notice blocks.
+      its staging line (step 43) records it. And any notice blocks.
 
 45. **An appeal upheld.** **Do:** press **➕ Add Correction** on the appeals
     review.
@@ -1834,7 +1837,8 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       Foxtrot Motorsport 76, Charlie GP 61, …, **Bravo Motorsport 0** last.
       The pictures of step 53 are deleted, these standing in their place.
     - A fresh penalty review, `🏁 **Penalty Review — Round 2 | Division 2**`,
-      `**Preliminary Attendees (20):**`, nothing staged, and the warning of step 53.
+      `**Preliminary Attendees (20):**`, nothing staged, and the warning of step 53. Once it is up, the
+      **Cancel** button comes off the message above, whose words stay as they are.
 
 55. **A no-RSVP and an absence pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
     `Kai Kimura`, pardon `No-RSVP`, justification `His message to the league was missed`;
@@ -1914,10 +1918,10 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
         `Post-Race Penalty Results`, unchanged, after the sanction, so that they show the seats as
         it leaves them;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 2**`.
-    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 2)` and
-      `penalties applied: none`; the sanction's line,
+    - **Log:** the sanction's line,
       `ATTENDANCE_AUTOSACK | <@9000000000000000037> (Kai Kimura) | driver_profile_id=<id: Kai Kimura's profile> | total=3 >= threshold=3`;
-      and any notice blocks.
+      then `<you> | Penalty review approved | Success` with `round: 2 (Division 2)` and
+      `penalties applied: none`; and any notice blocks.
 
 57. **Do:** press **No Changes / Confirm** on the appeals review.
 

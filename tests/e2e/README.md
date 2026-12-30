@@ -1,24 +1,40 @@
-# Manual end-to-end specs
+# End-to-end specs
 
-These are **manual** specs. A maintainer runs them by hand, against a live test Discord server
-with the bot running and test mode on, and reads what the bot posts. They are **not** part of
-the pytest suite: pytest collects only `.py` files, and nothing in this folder is one. Keep it
-that way — no Python, no `conftest.py`.
+Each spec walks the whole bot through a part of a league's life, step by step, in test mode, and says
+what it answers and posts at each. They are written for a person at a Discord server. Each has a script
+that plays it without one, against a fake Discord server, and that is how a release is tested. They
+are **not** part of the pytest suite: pytest collects only `.py` files, and nothing in this folder is
+one. Keep it that way — no Python, no `conftest.py`.
 
 They check what the unit tests cannot: that a message really posts, that a role is really
 granted, that a picture really draws. The logic itself is the suite's to check.
 
-## Who they are for
+## Running them
 
-Maintainers, before a release or after a change that touches what a league sees. They assume
-you can stop and start the bot on its host and delete files beside it, and that on the test server you
-are the owner or hold Discord's Administrator permission, which `/bot init` needs, and hold the
-league admin role.
+They are for maintainers, before a release or after a change that touches what a league sees.
 
-A Claude Code session can assist a run through the `e2e-assist` skill. You still type every
-command. The skill starts the bot, restarts it when you ask, keeps the run's log and report,
-and checks what the bot posted and logged at each step against the spec. It depends on a
-read-only helper bot, the logs and the reports kept on the host in `~/e2e-tests/`, outside the repo.
+**By themselves.** The `e2e-tester` skill of a Claude Code session runs one spec, or all of them, has each
+run judged, and brings back a report: each spec's result, and each finding with what is to blame and a
+draft. On a release candidate it opens with the verdict (`CONTRIBUTING.md`, "Release candidates"). A
+script alone is run with `python tools/e2e 00-base`, and says which steps did not go as expected.
+`tools/e2e/__main__.py` says what it needs and what it leaves behind.
+
+- The bot is the real one, unmodified, and its pictures are drawn by Inkscape. Only Discord's servers are
+  faked, on the same machine: a run needs no token, reaches nothing outside, and touches no database of
+  the checkout.
+- **A script does what its spec says, by the same step numbers.** Each spec names its script. The two
+  are always changed together, and a new spec comes with one.
+- It passes over what only a person needs, such as reloading Discord, and compares every reply, post and
+  log line word for word.
+- It cannot show how Discord's own app displays a message, or an outage of Discord's.
+
+**By hand,** for whoever wants to, on a live test server; no release waits for it. You need to be able to
+stop and start the bot on its host and delete files beside it. On the test server you are the owner or
+hold Discord's Administrator permission, which `/bot init` needs, and hold the league admin role. The
+`e2e-assist-live` skill can assist: you still type every command, and it starts and restarts the bot,
+keeps the run's log and report, and checks what the bot posted and logged at each step against the spec.
+It depends on a read-only helper bot, the logs and the reports kept on the host in `~/e2e-tests/`, outside
+the repo.
 
 ## The specs, and the order to run them in
 
@@ -101,7 +117,7 @@ asking for the same one again before the first has started is refused as a repea
 
 ### Writing or changing one
 
-A live run is slow, so a step has to earn its place:
+A run is slow, by hand above all, so a step has to earn its place:
 
 1. **One step owns a behaviour, across all the specs.** Before adding one, look for a step in any
    spec that already tests the principle, and extend that instead. Where another spec needs the same
@@ -114,6 +130,9 @@ A live run is slow, so a step has to earn its place:
 4. **A step holds only what can be verified.** What neither `src/` nor a live run settles is left
    out: the part in doubt, or the whole step where nothing else is left to check. No step asks the
    tester to record what appears.
+5. **A change to a step is a change to its script,** in the same commit, and neither is loosened to let a
+   run pass. Where the spec and the bot disagree and nothing written settles it, neither is changed until
+   the maintainer has decided.
 
 ## Dates
 
@@ -124,9 +143,9 @@ Europe/London is also UTC.
 
 ## Reporting a failure
 
-Give three things: the **spec file**, the **step number**, and **what appeared instead**,
-pasted whole — the reply, the post or the log line, not a summary of it. A screenshot helps for
-a picture.
+After a run by hand, give three things: the **spec file**, the **step number**, and **what appeared
+instead**, pasted whole — the reply, the post or the log line, not a summary of it. A screenshot helps
+for a picture.
 
 ## What is in scope
 
@@ -151,5 +170,5 @@ the unit tests cover it, and `/round rearm` and `/season rearm` with it.
 ## Keeping them true
 
 When a command, an option or a message a spec quotes changes in `src/`, **correct the step in
-the same change**. A spec quoting a string the bot no longer says is a spec that fails for the
+the same change**, and its script with it. A spec quoting a string the bot no longer says is a spec that fails for the
 wrong reason. A step the change makes redundant is removed.

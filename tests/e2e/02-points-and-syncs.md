@@ -11,6 +11,9 @@ and a standings channel moved, with standings up. The syncs are
 spec reuses its **Fixture** throughout, and the results paste of
 [`08-full-season.md`](08-full-season.md) for Division 1's round 1.
 
+Its script, `tools/e2e/specs/spec_02_points_and_syncs.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 **The base survives it.** This spec ends with the season still ongoing and test mode on, and never
 touches the saved backup: run the next spec by restoring it again.
 
@@ -532,8 +535,9 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ⛔ `/results amend review` refused for <you> — Amendment not approved — the points would be out of order:
       Config 'Standard', Feature Race: position 1 (35 pts) < position 2 (40 pts)
       ```
-    - Nothing posted; the standings stand as step 19 left them. The panel's buttons no longer
-      answer: run the review again.
+    - **The panel** closes reading `✅ Confirmed. The outcome follows.`, with no buttons left, as it
+      does whatever the outcome: run the review again.
+    - Nothing posted; the standings stand as step 19 left them.
 
 28. **The table repaired.** **Do:**
     `/results amend session name:Standard session:Feature Race position:2 points:27`

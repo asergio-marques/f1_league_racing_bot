@@ -14,6 +14,9 @@ and line of the signup names a fake driver by its test name, never by a mention.
 [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every name, value and
 driver, and its conventions.
 
+Its script, `tools/e2e/specs/spec_06_signup_and_drivers.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 The base's one availability slot is `Monday 20:00 UTC` (its Fixture), and it leaves the signup
 settings at their defaults, Time Trial and time image required, and the nationality switch on. All
 of them are fixed until Season #1 ends.
@@ -28,7 +31,8 @@ name alone.
 **A refusal** is answered to you alone and writes one line to `#bot-log`:
 ``⛔ <what> refused for <you> — <the reply's first line, without its mark>``. `<what>` is the
 command in backticks, a form by its title in curly quotes, a button as the step gives it. A step
-writes **Reply:** and **Log:** for it. A refusal changes nothing and posts nothing.
+writes **Reply:** and **Log:** for it. A refusal changes nothing and posts nothing. A list pasted into
+a form and refused is logged by its command, and names each of its faults on a line of its own beneath.
 
 **Edits:** is a message the bot posted earlier, which it changes by taking its buttons off.
 
@@ -752,6 +756,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
       ⛔ The list was not placed — 1 problem(s). **No drivers were placed.**
       - Line 2: Driver is already assigned to a team in **Division 2**.
+      ```
+    - **Log:**
+      ```
+      ⛔ `/driver assign-bulk` refused for <you> — The list was not placed — 1 problem(s). **No drivers were placed.**
+      Line 2: Driver is already assigned to a team in **Division 2**.
       ```
     - **Posts:** nothing: Yuri Yashin is not placed either.
 

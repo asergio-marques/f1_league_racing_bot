@@ -8,6 +8,9 @@ league's base and driver roles. Read [the README](README.md) first for the step 
 report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture**
 throughout, every name, value and driver, and its conventions.
 
+Its script, `tools/e2e/specs/spec_04_settings_and_teams.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 **Why it ends the season.** The signup module's settings, the league's base and driver roles and
 the team list are fixed from the moment a season's configuration is confirmed until that season
 ends, the time slots from when its signups first open. To show them

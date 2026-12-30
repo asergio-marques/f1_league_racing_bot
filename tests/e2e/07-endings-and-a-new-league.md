@@ -11,6 +11,9 @@ driver's nationality. Read [the README](README.md) first for the step format and
 failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, and
 its conventions.
 
+Its script, `tools/e2e/specs/spec_07_endings_and_a_new_league.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 > **It erases everything but the saved backup.** Part E is a factory reset, which replaces
 > the bot's database with a fresh one and deletes the bot's messages from the test server. The spec
 > ends in a season of its own, from which the backup is restored as after any other spec.
@@ -335,8 +338,9 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       `<moment>` is the moment of the reset in UTC, written `YYYYMMDDTHHMMSSZ`
       (`factory_reset_service.take_backup`), the same in both names. Where the bot could not send
       you a direct message, the last words read `in the host's log` instead. Either way the host's
-      log records each stage of the progress below, as `factory reset: <its first line>`
-      (`BotCog._factory_reset`, `report`, and `_close_progress` for the closing report).
+      log records the progress below, each channel as it is worked and the closing report, as
+      `factory reset: <its first line>` (`BotCog._factory_reset`, `report`, and `_close_progress` for
+      the closing report). The opening message is not recorded there.
     - **Direct message** from the bot, a progress message edited as the clean-up goes:
       - first `🧹 Factory reset: starting the Discord clean-up.`;
       - then, before each channel it works,
