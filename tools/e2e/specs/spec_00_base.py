@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 
-from ..base import WRONG, save
+from ..base import mark_proved, save
 from ..check_start import check_up
 from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
@@ -623,4 +623,7 @@ async def script(run: Run) -> None:
     if base.spec.reached_its_end and run.bot.running:
         await run.bot.stop()
         base.spec.nothing_more()
-        run.wrong += [f"{WRONG}{each}" for each in save(run) or await prove(run)]
+        if wrong := save(run) or await prove(run):
+            run.wrong += [f"The saved base: {each}" for each in wrong]
+        else:
+            mark_proved(run)

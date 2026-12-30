@@ -70,8 +70,10 @@ async def opened(folder: RunFolder, state: State | None = None, *, after: int | 
     discord = FakeDiscord(record, state)
     run = Run(folder, record, discord, BotProcess(folder, discord), testing, after=after)
     await discord.start()
+    finished = False
     try:
         yield run
+        finished = True
     except BotFailed as failed:
         run.wrong.append(str(failed))
     except BaseException as error:
@@ -81,7 +83,7 @@ async def opened(folder: RunFolder, state: State | None = None, *, after: int | 
         await run.bot.stop()
         await discord.stop()
         run.wrong += run.news()
-        record.write("result", wrong=run.wrong, partial=after is not None)
+        record.write("result", wrong=run.wrong, partial=after is not None, finished=finished)
         record.close()
 
 

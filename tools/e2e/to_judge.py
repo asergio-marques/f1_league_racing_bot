@@ -71,6 +71,7 @@ def write(run: Path) -> dict[str, Any]:
     chosen, left = _choose(run, done, {each["step"] for each in wrong})
     judged = {
         "spec": spec, "began": record[0]["at"] if record else None, "ended": record[-1]["at"] if result else None,
+        "finished": bool(result and result["finished"]),
         "commit": about.get("commit"), "uncommitted": about.get("uncommitted", []), "partial": "partial" in about,
         "steps_done": len(done), "last_step": begun[0].get("last") if begun else None,
         "wrong": wrong, "pictures": chosen, "pictures_left_out": left,
@@ -82,7 +83,7 @@ def write(run: Path) -> dict[str, Any]:
 
 def reached_its_end(judged: dict[str, Any]) -> bool:
     """Whether the run whose lists are *judged* went from its first step to its last, whatever was wrong on the way."""
-    return bool(judged["ended"] and not judged["partial"] and judged["steps_done"] == judged["last_step"])
+    return bool(judged["finished"] and not judged["partial"] and judged["steps_done"] == judged["last_step"])
 
 
 def _record(run: Path) -> list[dict[str, Any]]:
