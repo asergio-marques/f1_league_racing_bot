@@ -186,8 +186,9 @@ When the maintainer says a step is done:
   traceback a stop you asked for leaves behind. List them in the report once, as expected.
 - Look at every downloaded image as a PNG and check it against what the step describes. Send it
   to the maintainer only where it fails or needs their eye.
-- Where something does not match, read `src/` to decide which is wrong. Under `CLAUDE.md`, `src/`
-  wins over an end-to-end spec: one quoting out-of-date wording needs correcting. Where the bot is at
+- Where something does not match, read `src/`, and what the specifications, the guides and the unit tests
+  say of it, to tell whether the bot is wrong or the step out of date, and put it to the maintainer:
+  neither is changed without their word. Where the bot is at
   odds with a rule of the specifications in `docs/specs/`, neither wins by default: `CLAUDE.md`,
   "Specification rules", says how that is settled. A fault on Discord's side (permissions, rate
   limits, an outage) is not a bot failure. A known defect met again is reported as "already #N", not
