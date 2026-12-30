@@ -1,12 +1,14 @@
 """A spec's steps: what each does, what it expects, and what came instead.
 
 **Everything a step brings about is judged:** each reply only the tester sees, each post, each line of the log,
-each message changed or deleted, word for word and in order. Whatever comes that the step did not expect is
-wrong as well, and so is anything the server or the bot's own log complains of meanwhile.
+each message changed, marked or deleted, each channel made or deleted, word for word and in order. Whatever comes
+that the step did not expect is wrong as well, and so is anything the server or the bot's own log complains of
+meanwhile. What came in different channels is in no order of itself: a step whose spec gives one says so
+(`Step.check_order`).
 
 **A step is over when the bot is done,** and no clock says when that is: nobody waits for an answer, no request
-is being answered, the bot's change queue holds nothing more to do and its process sleeps. The queue is read
-from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot
+is being answered, the bot's change queue holds nothing more to do, no line of its log is still to be sent and
+its process sleeps. The queue and the lines are read from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot
 that does nothing at all for `SECONDS_STILL` while there is work left is given up on.
 
 **A wrong text does not end a spec:** it is recorded, and the next step runs. What cannot be done ends it
@@ -23,12 +25,15 @@ from collections.abc import AsyncIterator, Callable, Collection, Iterable, Mappi
 from contextlib import asynccontextmanager, closing
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from . import pictures
 from .fake_discord import permissions
 from .fake_discord.interactions import THINK, Interaction
 from .fake_discord.messages import Message
-from .fake_discord.state import DELETED, EDITED, PERMITTED, POSTED
+from .fake_discord.state import (
+    DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, UNMARKED, Channel, Happening,
+)
 from .run import Run
 from .tester import CannotDo, Tester, buttons_of
 
@@ -52,8 +57,11 @@ LOG_RULE = re.compile(r"\n―+$")
 #: The permissions a spec speaks of.
 _PERMISSIONS = {
     "view": permissions.VIEW_CHANNEL, "send": permissions.SEND_MESSAGES,
-    "use commands": permissions.USE_APPLICATION_COMMANDS,
+    "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
 }
+
+#: What the bot marks a typed message with while it is at work on it.
+MARK = "⏳"
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,14 @@ class Picture:
 
 
 @dataclass(frozen=True)
+class Embed:
+    """An embed as a step expects it: its title, and each field's name, value and whether it stands beside others."""
+
+    title: str
+    fields: tuple[tuple[str, str, bool], ...]
+
+
+@dataclass(frozen=True)
 class Said:
     """A message as a step expects it. A text alone stands for one with nothing else to it."""
 
@@ -74,6 +90,7 @@ class Said:
     pictures: tuple[Picture, ...] = ()
     #: The roles and members it notifies, by name.
     pings: tuple[str, ...] = ()
+    embed: Embed | None = None
     #: Whether it has been deleted again by the end of the step.
     gone: bool = False
     #: Whether it may be too long for one message, and go on in every one after it. It must be the last expected.
@@ -91,6 +108,28 @@ class Seen:
     #: By the channel's name, the log channel's apart.
     posts: dict[str, list[Message]]
     log: list[Message]
+    #: The channels made, in order.
+    channels: list[Channel] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Moment:
+    """One thing that became of a message or a channel, to say what it came before or after."""
+
+    kind: str
+    subject: Message | Channel
+
+
+def posted(messages: Iterable[Message]) -> list[Moment]:
+    return [Moment(POSTED, message) for message in messages]
+
+
+def deleted(messages: Iterable[Message]) -> list[Moment]:
+    return [Moment(DELETED, message) for message in messages]
+
+
+def removed(channel: Channel) -> list[Moment]:
+    return [Moment(REMOVED, channel)]
 
 
 @dataclass
@@ -109,6 +148,10 @@ class Step:
     async def command(self, line: str, *, picks: Collection[str] = ()) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=line)
         return await self.spec.tester.command(line, picks=picks)
+
+    async def send(self, channel: str, text: str) -> Message:
+        self.spec.run.record.write("tester", step=self.number, does=f"send in #{channel}", text=text)
+        return await self.spec.tester.send(channel, text)
 
     async def press(self, message: Message, label: str) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=f"press {label}")
@@ -132,14 +175,17 @@ class Step:
     async def expect(
         self, *, replies: Sequence[Expected] = (), posts: Mapping[str, Sequence[Expected]] | None = None,
         log: Sequence[Text] = (), changed: Sequence[tuple[Message, Expected]] = (), deleted: Sequence[Message] = (),
-        channels: Sequence[str] = (),
+        channels: Sequence[str] = (), marked: Sequence[Message] = (), unmarked: Sequence[Message] = (),
+        made: Sequence[str] = (), removed: Sequence[str] = (),
     ) -> Seen:
         """Wait until the bot is done, and hold what came since the step last looked against what it expects.
 
         *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name;
         *log* the entries of the log channel, a long one put together again. *changed* are messages that were
         there before, and what each says now, and *deleted* those that are gone. *channels* are those whose
-        permissions the bot changed, by name.
+        permissions the bot changed, by name, *made* those it made and *removed* those it deleted, with whatever
+        stood in them. *marked* are the messages it put its ⏳ on, and *unmarked* those it took it off, which may be
+        the same ones.
         """
         posts = posts or {}
         wrong: list[str] = []
@@ -148,7 +194,9 @@ class Step:
         moved_at = 0.0
         while True:
             worked = await self.spec.settled()
-            seen, wrong = self._judge(replies, posts, log, changed, deleted, channels)
+            seen, wrong = self._judge(replies, posts, log, changed, deleted)
+            wrong += self._judge_channels({PERMITTED: channels, MADE: made, REMOVED: removed})
+            wrong += self._judge_marks(marked, unmarked)
             if (at := self.spec.progress()) != before or worked:
                 before, moved_at = at, time.monotonic()
             if not wrong or time.monotonic() - moved_at > SECONDS_OF_GRACE:
@@ -161,16 +209,17 @@ class Step:
 
     def _judge(
         self, replies: Sequence[Expected], posts: Mapping[str, Sequence[Expected]], log: Sequence[Text],
-        changed: Sequence[tuple[Message, Expected]], deleted: Sequence[Message], channels: Sequence[str],
+        changed: Sequence[tuple[Message, Expected]], deleted: Sequence[Message],
     ) -> tuple[Seen, list[str]]:
         state = self.spec.run.discord.state
-        new = state.happenings[self.spec.judged:]
-        names = {channel.id: channel.name for channel in state.server.channels.values()}
+        new = self._new()
+        names = {channel.id: channel.name for channel in (*state.removed.values(), *state.server.channels.values())}
         answers = {id(message) for each in state.interactions.values() for message in each.replies}
         posted = [each.subject for each in new if each.kind == POSTED]
         here = {id(message) for message in posted}
 
         seen = Seen([message for message in posted if id(message) in answers], {}, [])
+        seen.channels = [each.subject for each in new if each.kind == MADE]
         for message in posted:
             if id(message) not in answers:
                 seen.posts.setdefault(names[message.channel_id], []).append(message)
@@ -183,9 +232,6 @@ class Step:
         for channel in dict.fromkeys([*posts, *seen.posts]):
             wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
         wrong += self._compare_log(log, seen.log)
-        reached = [each.content for each in new if each.kind == PERMITTED]
-        if sorted(set(reached)) != sorted(channels):
-            wrong.append(f"The bot changed the permissions of the channels {sorted(set(reached))}, not {list(channels)}")
 
         now = {id(each.subject): each.subject for each in new if each.kind == EDITED and id(each.subject) not in here}
         for message, expected in changed:
@@ -198,11 +244,47 @@ class Step:
             if gone.pop(id(message), None) is None:
                 wrong.append(f"This message was to be deleted, and stands:\n{_block(message.content)}")
         for message in now.values():
-            if message.id in state.messages:
+            if not state.deleted(message):
                 wrong.append(f"A message was changed, which the step does not say, to:\n{_block(message.content)}")
         for message in gone.values():
             wrong.append(f"A message was deleted, which the step does not say:\n{_block(message.content)}")
         return seen, wrong
+
+    def _new(self) -> list[Happening]:
+        """What has happened since the step last looked."""
+        return self.spec.run.discord.state.happenings[self.spec.judged:]
+
+    def _judge_channels(self, expected: Mapping[str, Sequence[str]]) -> list[str]:
+        wrong = []
+        for kind, names in expected.items():
+            came = [each.content for each in self._new() if each.kind == kind]
+            # One may be given its permissions in several goes.
+            came = list(dict.fromkeys(came)) if kind == PERMITTED else came
+            if sorted(came) != sorted(names):
+                what = "given other permissions" if kind == PERMITTED else kind
+                wrong.append(f"The channels {came} were {what}, not {list(names)}")
+        return wrong
+
+    def _judge_marks(self, marked: Sequence[Message], unmarked: Sequence[Message]) -> list[str]:
+        """Whether each message was marked, and its mark taken off, once and in that order."""
+        came: dict[int, list[tuple[str, str]]] = {}
+        subjects = {}
+        for each in self._new():
+            if each.kind in (MARKED, UNMARKED):
+                came.setdefault(id(each.subject), []).append((each.kind, each.content))
+                subjects[id(each.subject)] = each.subject
+        for message in (*marked, *unmarked):
+            came.setdefault(id(message), [])
+            subjects[id(message)] = message
+        wrong = []
+        for key, marks in came.items():
+            wanted = [
+                (kind, MARK) for kind, messages in ((MARKED, marked), (UNMARKED, unmarked))
+                if any(message is subjects[key] for message in messages)
+            ]
+            if marks != wanted:
+                wrong.append(f"This message was {marks or 'left alone'}, not {wanted}:\n{_block(subjects[key].content)}")
+        return wrong
 
     def _compare(self, what: str, expected: Sequence[Expected], came: Sequence[Message]) -> list[str]:
         """What is wrong with the messages that *came*, each being a *what*, against those *expected*."""
@@ -218,7 +300,7 @@ class Step:
                 rest, came = came[number:], came[:number]
                 text = "\n".join([text, *(each.content for each in rest)])
                 for each in rest:
-                    if each.attachments or each.components or each.pings or each.id not in state.messages:
+                    if each.attachments or each.components or each.embeds or each.pings or state.deleted(each):
                         wrong.append(f"{where} goes on in a message that is more than text, or is gone")
             wrong += [f"{where} {fault}" for fault in _faults(said.text, text)]
             buttons = tuple(
@@ -232,7 +314,8 @@ class Step:
             pings = self._names_of(message.pings)
             if pings != said.pings:
                 wrong.append(f"{where} notifies {list(pings)}, not {list(said.pings)}")
-            if (message.id not in state.messages) != said.gone:
+            wrong += [f"{where} {fault}" for fault in _embed_faults(said.embed, message.embeds)]
+            if state.deleted(message) != said.gone:
                 wrong.append(f"{where} {'still stands' if said.gone else 'has been deleted'}")
         for each in expected[len(came):]:
             said = each if isinstance(each, Said) else Said(each)
@@ -252,8 +335,9 @@ class Step:
             more = [
                 what for what, there in (
                     ("has files", message.attachments), ("has buttons", message.components),
+                    ("has an embed", message.embeds),
                     (f"notifies {list(self._names_of(message.pings))}", message.pings),
-                    ("has been deleted", message.id not in self.spec.run.discord.state.messages),
+                    ("has been deleted", self.spec.run.discord.state.deleted(message)),
                 ) if there
             ]
             wrong += [f"A message in the log {each}:\n{_block(message.content)}" for each in more]
@@ -261,20 +345,39 @@ class Step:
 
     def check_deleted_after(self, notices: Sequence[Message], posts: Sequence[Message]) -> None:
         """Check that each of the *notices*, all deleted by now, stood until every one of the *posts* was up."""
-        order = [(each.kind, id(each.subject)) for each in self.spec.run.discord.state.happenings]
-        up = max((order.index((POSTED, id(post))) for post in posts), default=-1)
-        for notice in notices:
-            gone = (DELETED, id(notice))
-            self.check(
-                gone not in order or order.index(gone) > up,
-                f"This was deleted before all it announced was up:\n{_block(notice.content)}",
-            )
+        self.check_order(posted(posts), deleted(notices))
+
+    def check_order(self, *groups: Sequence[Moment]) -> None:
+        """Check that everything in each of the *groups* came before anything in the next. What never came at all is
+        for `expect` to tell."""
+        order: dict[tuple[str, int], int] = {}
+        for at, each in enumerate(self.spec.run.discord.state.happenings):
+            order.setdefault((each.kind, id(each.subject)), at)
+        last: tuple[int, Moment] | None = None
+        for group in groups:
+            came = [(order[key], each) for each in group if (key := (each.kind, id(each.subject))) in order]
+            if not came:
+                continue
+            first = min(came, key=lambda each: each[0])
+            if last is not None and first[0] < last[0]:
+                self.wrong.append(f"{self._named(first[1])} came before {self._named(last[1])}, and was to come after")
+            latest = max(came, key=lambda each: each[0])
+            last = latest if last is None or latest[0] > last[0] else last
+
+    def _named(self, moment: Moment) -> str:
+        """*moment* in words."""
+        subject, state = moment.subject, self.spec.run.discord.state
+        if isinstance(subject, Channel):
+            return f"The channel #{subject.name}, {moment.kind},"
+        where = (state.server.channels.get(subject.channel_id) or state.removed[subject.channel_id]).name
+        what = subject.content.split("\n")[0] or ", ".join(each.filename for each in subject.attachments)
+        return f"In #{where} {what!r}, {moment.kind},"
 
     def check_permissions(self, channel: str, expected: Mapping[str, tuple[Sequence[str], Sequence[str]]]) -> None:
         """Check that *channel* sets the permissions *expected* and no other: by the name of a role or a member, what
         each is allowed and what each is denied."""
         server = self.spec.run.discord.state.server
-        found = next(each for each in server.channels.values() if each.name == channel)
+        found = self.spec.tester.find_channel(channel)
         wanted = {
             name: tuple(sum(_PERMISSIONS[each] for each in side) for side in sides) for name, sides in expected.items()
         }
@@ -421,12 +524,18 @@ class Spec:
                     "SELECT name, last_failure FROM queued_change_steps "
                     "WHERE done_at IS NULL AND failing_since IS NOT NULL"
                 ).fetchall()
+                lines = db.execute("SELECT failure_reason FROM pending_messages").fetchall()
         except sqlite3.OperationalError as error:
             return f"its database cannot be read: {error}"
         if stopped:
             raise CannotDo(f"The bot's change queue has stopped: {stopped}")
         if changes:
             return f"its change queue holds {changes}"
+        # A line that could not be sent is tried again every five minutes, and nothing in a run may stop one.
+        if any(reason for (reason,) in lines):
+            raise CannotDo(f"The bot could not write to its log channel: {lines}")
+        if lines:
+            return f"{len(lines)} lines of its log are still to be sent"
         # It may have taken a press or a form without a word, and be at work on it with nothing to show yet.
         return "its process is still at work" if self.run.bot.working else None
 
@@ -438,6 +547,23 @@ def _faults(expected: Text, came: str) -> list[str]:
         return [f"{fault}, in:\n{_block(came)}" for fault in found]
     right = expected.fullmatch(came) if isinstance(expected, re.Pattern) else came == expected
     return [] if right else [f"reads:\n{_block(came)}\n  and not:\n{_block(_shown(expected))}"]
+
+
+def _embed_faults(expected: Embed | None, came: Sequence[dict[str, Any]]) -> list[str]:
+    """What is wrong with the embeds that *came* with a message, where it was to have the one *expected*, or none."""
+    if expected is None:
+        return ["has an embed"] if came else []
+    if len(came) != 1:
+        return [f"has {len(came)} embeds, not one"]
+    held = came[0]
+    wrong = [] if held["title"] == expected.title else [f"has an embed titled {held['title']!r}, not {expected.title!r}"]
+    fields = [(each["name"], each["value"], each["inline"]) for each in held["fields"]]
+    if len(fields) != len(expected.fields):
+        wrong.append(f"has an embed of {len(fields)} fields, not {len(expected.fields)}")
+    for number, (each, wanted) in enumerate(zip(fields, expected.fields, strict=False), start=1):
+        if each != wanted:
+            wrong.append(f"has an embed whose field {number} is\n{_block(str(each))}\n  and not:\n{_block(str(wanted))}")
+    return wrong
 
 
 def _shown(expected: Text) -> str:
