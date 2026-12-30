@@ -705,8 +705,8 @@ server missing from the cache, or marked unavailable, says nothing.
   nothing where a stopped prompt's held-back line is carried over, where the opening that follows,
   asked now or already in hand, records it itself, or for an appeals review, the reports' approval
   having posted the tables. Only an opening asked for a member and returning from no resubmission
-  records it, so the entry says it for the bot's and for a cancel's. *Rejected:* leaving it to the
-  fresh prompt, which the log channel does not show.
+  records it, so the entry says it for the bot's and for a cancel's or a failure's. *Rejected:*
+  leaving it to the fresh prompt, which the log channel does not show.
 - **What waits on the deleted channel's lane refuses no Approve and no restart's put-back, and is
   not discarded.** A review's prompt there is still counted by `division_job_in_hand` ("The
   lanes"). The queue discards nothing by itself; a conversation's job is dropped on its Retry, the
