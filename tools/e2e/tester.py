@@ -1,0 +1,230 @@
+"""The tester, as a script acts for them: typing commands, picking what is offered, pressing buttons and filling
+in forms.
+
+**A command is written as the spec writes it,** `/bot base-role role:@Members`, and read as Discord's app
+reads what is typed. **The tester can do only what the app would let them do:** run a command that is synced,
+give it an option it has, choose what is offered, press a button that is there and can be pressed, and send a
+form whose fields hold what they may. Anything else is `CannotDo`, and the spec cannot go on.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+from collections.abc import Callable
+from typing import Any
+
+from .fake_discord import forms, interactions
+from .fake_discord.interactions import Interaction
+from .fake_discord.messages import Message
+from .fake_discord.server import FakeDiscord
+from .fake_discord.state import Channel, Role
+
+SUB_COMMAND, GROUP, STRING, INTEGER, BOOLEAN, USER, CHANNEL, ROLE, NUMBER = 1, 2, 3, 4, 5, 6, 7, 8, 10
+
+#: How long the tester waits for the bot to answer at all. Discord gives up after three seconds, which the fake
+#: Discord holds the bot to: this only says when to stop waiting for an answer that never comes.
+SECONDS_TO_WAIT = 15.0
+
+
+class CannotDo(Exception):
+    """The tester cannot do what the step says, and what follows from it cannot be done either."""
+
+
+class Tester:
+    """The tester on *discord*, typing in the channel *channel*."""
+
+    def __init__(self, discord: FakeDiscord, channel: str) -> None:
+        self._discord = discord
+        self._state = discord.state
+        self.channel = self.find_channel(channel)
+
+    # ── What there is on the server ───────────────────────────────────────
+
+    def find_role(self, name: str) -> Role:
+        """The role called *name*, with or without its `@`."""
+        return _one(self._state.server.roles.values(), name.removeprefix("@"), "role")
+
+    def find_channel(self, name: str) -> Channel:
+        """The channel called *name*, with or without its `#`."""
+        return _one(self._state.server.channels.values(), name.removeprefix("#"), "channel")
+
+    # ── What the tester does ──────────────────────────────────────────────
+
+    async def command(self, line: str) -> Interaction:
+        """Run the command *line* and wait for the bot's first answer."""
+        command, path, options, typed = self._read(line)
+        resolved: dict[str, dict[str, Any]] = {}
+        given: list[dict[str, Any]] = []
+
+        def data() -> dict[str, Any]:
+            nested = given
+            for kind, name in reversed(path):
+                nested = [{"type": kind, "name": name, "options": nested}]
+            held = {"id": command["id"], "name": command["name"], "type": 1, "options": nested}
+            if command.get("guild_id"):
+                held["guild_id"] = command["guild_id"]
+            return {**held, **({"resolved": resolved} if resolved else {})}
+
+        for option in options:
+            if option["name"] not in typed:
+                if option.get("required"):
+                    raise CannotDo(f"`{line}` leaves out {option['name']}, which the command needs")
+                continue
+            value = typed[option["name"]]
+            entry: dict[str, Any] = {"type": option["type"], "name": option["name"], "value": value}
+            given.append(entry)
+            if option.get("autocomplete"):
+                entry["focused"] = True
+                offered = await self._do(interactions.AUTOCOMPLETE, data())
+                del entry["focused"]
+                entry["value"] = _picked(offered.choices, value, f"`{line}`: {option['name']}")
+            else:
+                entry["value"] = self._value(option, value, resolved, line)
+        return await self._do(interactions.COMMAND, data())
+
+    async def press(self, message: Message, label: str) -> Interaction:
+        """Press the button *label* under *message*."""
+        if message.id not in self._state.messages:
+            raise CannotDo(f"The message with the button {label} is gone")
+        buttons = {button["label"]: button for button in buttons_of(message)}
+        if label not in buttons:
+            raise CannotDo(f"There is no button {label}: the message has {list(buttons) or 'none'}")
+        if buttons[label]["disabled"]:
+            raise CannotDo(f"The button {label} cannot be pressed")
+        button = buttons[label]
+        return await self._do(interactions.PRESS, {
+            "id": button["id"], "component_type": button["type"], "custom_id": button["custom_id"],
+        }, message)
+
+    async def fill_in(self, asked: Interaction, title: str, answers: dict[str, str]) -> Interaction:
+        """Send the form called *title* that the bot showed for *asked*, each of *answers* under its field's label.
+        A field that is not named is left as the form showed it."""
+        if asked.form is None:
+            raise CannotDo(f"The bot showed no form {title}")
+        if asked.form["title"] != title:
+            raise CannotDo(f"The form is called {asked.form['title']}, not {title}")
+        labels = [field["label"] for field in asked.fields]
+        if set(answers) - set(labels):
+            raise CannotDo(f"The form {title} has the fields {labels}, not {sorted(set(answers) - set(labels))}")
+        resolved: dict[str, dict[str, Any]] = {}
+        components = []
+        for number, field in enumerate(asked.fields, start=1):
+            sent = {"type": field["type"], "id": 2 * number, "custom_id": field["custom_id"]}
+            sent |= self._filled(field, answers.get(field["label"]), resolved, title)
+            holder = {"id": 2 * number - 1}
+            components.append(
+                {"type": forms.LABEL, **holder, "component": sent} if field["in_a_label"]
+                else {"type": forms.ROW, **holder, "components": [sent]}
+            )
+        return await self._do(interactions.FORM, {
+            "custom_id": asked.form["custom_id"], "components": components,
+            **({"resolved": resolved} if resolved else {}),
+        }, asked.message)
+
+    # ── How ───────────────────────────────────────────────────────────────
+
+    async def _do(self, kind: int, data: dict[str, Any], message: Message | None = None) -> Interaction:
+        if not self._discord.gateway.connected:
+            raise CannotDo("The bot is not connected")
+        interaction, event = interactions.make(self._state, kind, self.channel, data, message)
+        await self._discord.gateway.dispatch("INTERACTION_CREATE", event, intent=None)
+        until = time.monotonic() + SECONDS_TO_WAIT
+        while interaction.answered is None:
+            if time.monotonic() > until or self._discord.record.faulted.is_set():
+                raise CannotDo("The bot did not respond")
+            await asyncio.sleep(0.005)
+        return interaction
+
+    def _read(self, line: str) -> tuple[dict[str, Any], list[tuple[int, str]], list[dict[str, Any]], dict[str, str]]:
+        """The command that *line* names, the way down to its subcommand, the options that has, and what the line
+        gives for each."""
+        name, _space, rest = line.removeprefix("/").partition(" ")
+        found = [each for place in self._state.commands.values() for each in place if each["name"] == name]
+        if len(found) != 1:
+            raise CannotDo(f"Discord shows {len(found) or 'no'} commands called /{name}")
+        command, options, path = found[0], found[0]["options"], []
+        while options and options[0]["type"] in (SUB_COMMAND, GROUP):
+            name, _space, rest = rest.partition(" ")
+            below = [each for each in options if each["name"] == name]
+            if not below:
+                raise CannotDo(f"There is no `{name}` in `{line}`")
+            path.append((below[0]["type"], name))
+            options = below[0].get("options") or []
+        if not rest:
+            return command, path, options, {}
+        names = "|".join(re.escape(each["name"]) for each in options)
+        parts = re.split(rf"(?:^| )({names}):", rest) if names else [rest]
+        if parts[0]:
+            raise CannotDo(f"`{line}` gives {parts[0]!r}, which the command has no option for")
+        return command, path, options, dict(zip(parts[1::2], parts[2::2], strict=True))
+
+    def _value(self, option: dict[str, Any], typed: str, resolved: dict[str, dict[str, Any]], line: str) -> Any:
+        """What Discord sends for the *option* the tester *typed*, adding whom or what it names to *resolved*."""
+        kind = option["type"]
+        if option.get("choices"):
+            return _picked(option["choices"], typed, f"`{line}`: {option['name']}")
+        if kind == STRING:
+            return typed
+        if kind == ROLE:
+            role = self.find_role(typed)
+            resolved.setdefault("roles", {})[role.id] = role.payload()
+            return role.id
+        if kind == CHANNEL:
+            channel = self.find_channel(typed)
+            if option.get("channel_types") and channel.type not in option["channel_types"]:
+                raise CannotDo(f"`{line}`: {option['name']} does not take a channel like {typed}")
+            resolved.setdefault("channels", {})[channel.id] = {**channel.payload(), "permissions": "0"}
+            return channel.id
+        if kind == INTEGER:
+            if not re.fullmatch(r"-?\d+", typed) or not (
+                option.get("min_value", int(typed)) <= int(typed) <= option.get("max_value", int(typed))
+            ):
+                raise CannotDo(f"`{line}`: {option['name']} does not take {typed}")
+            return int(typed)
+        raise CannotDo(f"`{line}`: the tester does not know yet how to give an option of the kind {kind}")
+
+    def _filled(
+        self, field: dict[str, Any], answer: str | None, resolved: dict[str, dict[str, Any]], title: str,
+    ) -> dict[str, Any]:
+        """What Discord sends for one *field* of the form *title* that was given *answer*."""
+        needed = field.get("required", True)
+        what = f"The field {field['label']} of the form {title}"
+        if field["type"] == forms.TEXT:
+            text = (field.get("value") or "") if answer is None else answer
+            least, most = field.get("min_length") or 0, field.get("max_length") or forms.MOST_TEXT
+            if (needed and not text) or (text and not least <= len(text) <= most):
+                raise CannotDo(f"{what} takes {max(least, 1 if needed else 0)} to {most} characters, not {len(text)}")
+            return {"value": text}
+        if answer is None:
+            chosen = [str(each["id"]) for each in field.get("default_values") or []]
+        else:
+            chosen = [self.find_role(answer).id]
+        if needed and not chosen:
+            raise CannotDo(f"{what} needs a role")
+        for each in chosen:
+            resolved.setdefault("roles", {})[each] = self._state.server.roles[each].payload()
+        return {"values": chosen}
+
+
+def buttons_of(message: Message) -> list[dict[str, Any]]:
+    return [button for row in message.components for button in row["components"]]
+
+
+def _one(things: Any, name: str, what: str) -> Any:
+    found = [thing for thing in things if thing.name == name]
+    if len(found) != 1:
+        raise CannotDo(f"The server has {len(found) or 'no'} {what}s called {name}")
+    return found[0]
+
+
+def _picked(choices: list[dict[str, Any]], typed: str, where: str) -> Any:
+    """The value of the one of *choices* that the tester *typed*, by what it is shown as or by what it stands for."""
+    matches: tuple[Callable[[dict[str, Any]], bool], ...] = (
+        lambda choice: choice["name"] == typed, lambda choice: str(choice["value"]) == typed,
+    )
+    for match in matches:
+        found = [choice["value"] for choice in choices if match(choice)]
+        if len(found) == 1:
+            return found[0]
+    raise CannotDo(f"{where} does not offer {typed}, only {[choice['name'] for choice in choices]}")
