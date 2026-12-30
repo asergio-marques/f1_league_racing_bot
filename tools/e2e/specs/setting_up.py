@@ -191,17 +191,27 @@ class SettingUp(League):
         )
         step.passed_over.append(RELOADING)
 
-    def module_lines(self, *, signup: bool = True) -> list[str]:
+    def module_lines(self, *, signup: bool = True, images: bool = True) -> list[str]:
         """The five modules as a review lists them, each with its note on whether it can still be switched. All are on, but
-        for *signup* where it is not."""
+        for *signup* and *images* where they are not."""
         others = "can be switched off later, but not back on once placements are confirmed"
         fixed = "fixed for the season once the configuration is confirmed"
         return [
             "**Modules**", f"  Weather: ✅ Enabled — {others}",
             f"  Signup: ✅ Enabled — {fixed} | Channel: {self.channel('signup')}" if signup else
             f"  Signup: ❌ Disabled — {fixed}",
-            *(f"  {module}: ✅ Enabled — {others}" for module in ("Results", "Attendance", "Images")),
+            *(f"  {module}: ✅ Enabled — {others}" for module in ("Results", "Attendance")),
+            f"  Images: ✅ Enabled — {others}" if images else
+            "  Images: ❌ Disabled — can be switched on only until placements are confirmed",
         ]
+
+    def configuration(self, number: int, *, signup: bool = True, images: bool = True, teams: Sequence[str] = ()) -> str:
+        """The first message of a review of the configuration of season *number*, with the *teams* as they are listed."""
+        return "\n".join([
+            f"**Configuration Review (Season #{number} — F1 25)**", "", "  Test mode: ✅ On", "",
+            *self.module_lines(signup=signup, images=images), "", "**Roles**", f"  Base role: {self.role('Members')}",
+            f"  Driver role: {self.role('Driver')}", "", "**Teams**", *(teams or self.team_lines()),
+        ])
 
     async def review_configuration(
         self, step: Step, number: int, *, signup: bool = True, teams: Sequence[str] = (), points: str = BOTH,
@@ -209,15 +219,10 @@ class SettingUp(League):
         """Have the configuration of season *number* reviewed, with the *teams* as they are listed and the configurations
         *points* attached. Gives the review, its question last."""
         await step.command("/season config-review")
-        first = "\n".join([
-            f"**Configuration Review (Season #{number} — F1 25)**", "", "  Test mode: ✅ On", "",
-            *self.module_lines(signup=signup), "", "**Roles**", f"  Base role: {self.role('Members')}",
-            f"  Driver role: {self.role('Driver')}", "", "**Teams**", *(teams or self.team_lines()),
-        ])
         review = await step.expect(
             replies=["✅ Configuration review posted."],
             posts={"bot-commands": [
-                first, *settings_of(signup=signup, points=points),
+                self.configuration(number, signup=signup, teams=teams), *settings_of(signup=signup, points=points),
                 Said(
                     "📋 **Do you confirm this season's configuration?**\n"
                     f"Reviewed by {self.me}. Confirmation is open to them or to a league admin for the next 5 "

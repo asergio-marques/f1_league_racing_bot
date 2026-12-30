@@ -300,33 +300,19 @@ class ModulesOffAndOn(Changing):
             )
 
         async with self.spec.step(25) as step:
-            later = "can be switched off later, but not back on once placements are confirmed"
             await step.command("/season config-review")
             await step.expect(
                 replies=["✅ Configuration review posted."],
                 posts={"bot-commands": [
-                    opens_with("**Configuration Review (Season #2 — F1 25)**", holds(
-                        f"  Weather: ✅ Enabled — {later}",
-                        "  Signup: ✅ Enabled — fixed for the season once the configuration is confirmed "
-                        f"| Channel: {self.channel('signup')}",
-                        f"  Results: ✅ Enabled — {later}", f"  Attendance: ✅ Enabled — {later}",
-                        "  Images: ❌ Disabled — can be switched on only until placements are confirmed",
-                    )),
-                    opening("**Signup Config**\n"), opening("**Attendance Config**\n"), opening("**Points Configs:** "),
+                    self.configuration(2, images=False),
+                    opening("**Signup Config**\n"), opening("**Attendance Config**\n"),
+                    "**Points Configs:** *(none attached)*",
                     opening("**Weather Config**\n"), "**Image output**\n  ✅ Nationality switch: on",
                     "⛔ **The configuration cannot be confirmed yet.**\n"
                     "- No points configuration is attached to this season — `/results config append`.\n"
                     "Put these right, then run `/season config-review` again.",
                 ]},
             )
-
-
-def opens_with(line: str, more: Text) -> Text:
-    """A check of a text whose first line is *line*, and that passes the check *more*."""
-    def check(text: str) -> list[str]:
-        wrong = [] if text.startswith(f"{line}\n") else [f"does not open with {line!r}"]
-        return wrong + (more(text) if callable(more) else [])
-    return check
 
 
 #: The spec's parts, in order, by the step each ends with.
