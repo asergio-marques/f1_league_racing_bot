@@ -1560,14 +1560,14 @@ ahead of the two teams with an empty seat.
         Samuel Shaw 36, the rest as step 40; teams: Alpha Racing 50, Juliett GP 36, the rest
         unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 1**`.
-    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 1)` and
+    - **Log:** the sanction's line,
+      `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5 → moved to Reserve`;
+      then `<you> | Penalty review approved | Success` with `round: 2 (Division 1)` and
       `penalties applied: 1`, Bruno Bianchi's `5 seconds added` in the Sprint Race with its
       description and justification; then, under `drivers sanctioned, before → after:`, his
       `42 → 41 points in the championship` and his four sessions, the Sprint Race
       `P5, 6 points → P6, 5 points` and the others as they were. The pardon is not listed there;
-      its staging line (step 43) records it. Then the sanction's line,
-      `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5 → moved to Reserve`;
-      and any notice blocks.
+      its staging line (step 43) records it. And any notice blocks.
 
 45. **An appeal upheld.** **Do:** press **➕ Add Correction** on the appeals
     review.
