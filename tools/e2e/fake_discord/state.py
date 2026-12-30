@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 #: The first millisecond of 2015, from which Discord counts the time an ID holds.
 DISCORD_EPOCH_MS = 1420070400000
 
-TEXT_CHANNEL, CATEGORY = 0, 4
+TEXT_CHANNEL, DIRECT, CATEGORY = 0, 1, 4
 
 #: What @everyone may do: see, write, react, speak and use commands, and manage nothing, as on a new server.
 EVERYONE_PERMISSIONS = 2222085186637376
@@ -203,6 +203,8 @@ class State:
     commands: dict[str | None, list[dict[str, Any]]] = field(default_factory=dict)
     #: Every message that stands, by its ID, those only the tester sees among them.
     messages: dict[str, Message] = field(default_factory=dict)
+    #: Where the bot writes to the tester alone, once it has: a channel of no server's.
+    direct: Channel | None = None
     #: Everything that became of any message, or that the bot did with a channel, while this server ran, in order.
     happenings: list[Happening] = field(default_factory=list)
     #: The channels deleted while this server ran, by ID, and the messages that stood in them and went with them.
@@ -215,6 +217,10 @@ class State:
     def application_id(self) -> str:
         """The bot's application, which has the bot user's ID, as every new one has."""
         return self.bot.id
+
+    def channel(self, id_: str) -> Channel | None:
+        """The channel *id_* that stands, one of the server's or the direct one."""
+        return self.direct if self.direct is not None and self.direct.id == id_ else self.server.channels.get(id_)
 
     def user(self, id_: str) -> User:
         return self.server.members[id_].user
@@ -260,6 +266,11 @@ def add_channel(state: State, name: str, *, type_: int = TEXT_CHANNEL) -> Channe
     return channel
 
 
+def direct_channel(id_: str) -> Channel:
+    """The channel in which the bot and the tester write to each other alone."""
+    return Channel(id_, "direct messages", 0, DIRECT)
+
+
 def remove_channel(state: State, channel: Channel) -> None:
     """Delete *channel*, and with it every message that stands in it."""
     del state.server.channels[channel.id]
@@ -293,6 +304,7 @@ def saved(state: State) -> dict[str, Any]:
     return {
         "last_id": state.ids.last, "tester": state.tester.id, "bot": state.bot.id, "server": asdict(state.server),
         "commands": [[place, commands] for place, commands in state.commands.items()],
+        "direct": None if state.direct is None else state.direct.id,
         "messages": [messages.saved(each) for each in state.messages.values() if not each.private],
     }
 
@@ -312,4 +324,5 @@ def opened(held: dict[str, Any]) -> State:
         Snowflakes(held["last_id"]), server.members[held["tester"]].user, server.members[held["bot"]].user, server,
         commands=dict(held["commands"]),
         messages={each["id"]: messages.opened(each) for each in held["messages"]},
+        direct=None if held["direct"] is None else direct_channel(held["direct"]),
     )

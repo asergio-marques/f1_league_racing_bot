@@ -15,6 +15,7 @@ NO_CONTENT = object()
 
 # The bot's intents that cover the events told of here.
 GUILDS, GUILD_MEMBERS, GUILD_MESSAGES, GUILD_MESSAGE_REACTIONS = 1 << 0, 1 << 1, 1 << 9, 1 << 10
+DIRECT_MESSAGES = 1 << 12
 
 
 @dataclass(frozen=True)

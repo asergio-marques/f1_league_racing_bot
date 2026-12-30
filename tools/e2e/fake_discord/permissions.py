@@ -23,6 +23,9 @@ USE_APPLICATION_COMMANDS = 1 << 31
 
 EVERYTHING = (1 << 53) - 1
 
+#: What a bot may do where it writes to one member alone.
+IN_DIRECT = VIEW_CHANNEL | SEND_MESSAGES | EMBED_LINKS | ATTACH_FILES | READ_MESSAGE_HISTORY | ADD_REACTIONS
+
 ROLE, MEMBER = 0, 1
 
 
@@ -38,7 +41,9 @@ def on_server(server: Server, member_id: str) -> int:
 
 def in_channel(server: Server, member_id: str, channel: Channel) -> int:
     """What the member may do in *channel*. Who cannot see it can do nothing there, and who cannot write
-    there cannot mention everyone, attach files or embed links."""
+    there cannot mention everyone, attach files or embed links. No role counts where two write to each other alone."""
+    if channel.id not in server.channels:
+        return IN_DIRECT
     held = on_server(server, member_id)
     if held == EVERYTHING:
         return held

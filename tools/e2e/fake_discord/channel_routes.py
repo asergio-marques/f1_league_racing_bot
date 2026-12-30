@@ -7,14 +7,14 @@ from typing import Any
 
 from . import permissions
 from .messages import SILENT, Message, write
-from .permissions import in_channel, on_server
+from .permissions import IN_DIRECT, in_channel, on_server
 from .refusals import (
     Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
 )
-from .routes import GUILD_MESSAGE_REACTIONS, GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
+from .routes import DIRECT_MESSAGES, GUILD_MESSAGE_REACTIONS, GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
 from .state import (
     CATEGORY, DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, TEXT_CHANNEL, TYPED, UNMARKED, Channel, Overwrite,
-    State, made_at, remove_channel,
+    State, direct_channel, made_at, remove_channel,
 )
 
 #: Discord deletes no message older than this in bulk.
@@ -27,9 +27,11 @@ MOST_CHANNELS, MOST_IN_A_CATEGORY = 500, 50
 
 def _channel(asked: Asked) -> tuple[Channel, int]:
     """The channel asked for, and what the bot may do in it: at the least, see it."""
-    channel = asked.state.server.channels.get(asked.path["channel_id"])
+    channel = asked.state.channel(asked.path["channel_id"])
     if channel is None:
         raise unknown_channel()
+    if channel is asked.state.direct:
+        return channel, IN_DIRECT
     may = in_channel(asked.state.server, asked.state.bot.id, channel)
     if not may & permissions.VIEW_CHANNEL:
         raise missing_access()
@@ -53,8 +55,52 @@ def _read(asked: Asked) -> Any:
     return message.payload(asked.state)
 
 
+def _history(asked: Asked) -> Any:
+    """The messages that stand in a channel, the newest first, no more than asked for, and all of them older than the
+    one named where one is. A bot that may not read the history is given none, and is not refused."""
+    channel, may = _channel(asked)
+    try:
+        most = int(asked.query.get("limit", "50"))
+    except ValueError:
+        most = 0
+    if not 1 <= most <= 100:
+        errors = Errors()
+        errors.add(("limit",), "NUMBER_TYPE_MAX", "int value should be between 1 and 100.")
+        errors.raise_any()
+    if not may & permissions.READ_MESSAGE_HISTORY:
+        return []
+    before = asked.query.get("before")
+    held = [
+        each for each in asked.state.messages.values()
+        if each.channel_id == channel.id and not each.private and (before is None or int(each.id) < int(before))
+    ]
+    held.sort(key=lambda each: int(each.id), reverse=True)
+    return [each.payload(asked.state) for each in held[:most]]
+
+
+def _open_direct(asked: Asked) -> Any:
+    """Open the channel in which the bot writes to one user alone: the same one each time."""
+    only(asked.body, {"recipient_id"}, "the direct channel")
+    state = asked.state
+    if str(asked.body["recipient_id"]) != state.tester.id:
+        raise Unknown(f"it writes to {asked.body['recipient_id']} alone, who is not the tester")
+    if state.direct is None:
+        state.direct = direct_channel(state.ids.next())
+    return {
+        "id": state.direct.id, "type": state.direct.type, "last_message_id": None, "flags": 0,
+        "recipients": [state.tester.payload()],
+    }
+
+
+def _where(state: State, channel: Channel) -> tuple[dict[str, Any], int]:
+    """What an event about a message in *channel* says of its server, and the intent that covers it."""
+    return ({}, DIRECT_MESSAGES) if channel is state.direct else ({"guild_id": state.server.id}, GUILD_MESSAGES)
+
+
 def told(state: State, message: Message) -> dict[str, Any]:
-    """*message* as an event tells of it: with its server, and its author as a member there."""
+    """*message* as an event tells of it: with its server, and its author as a member there, where it is on one."""
+    if state.direct is not None and message.channel_id == state.direct.id:
+        return message.payload(state)
     member = state.server.members[message.author_id].payload()
     del member["user"]
     return {**message.payload(state), "guild_id": state.server.id, "member": member}
@@ -72,7 +118,7 @@ def _post(asked: Asked) -> Any:
     write(state, message, channel, asked.body, asked.files, new=True)
     state.messages[message.id] = message
     state.happened(POSTED, message)
-    asked.tell("MESSAGE_CREATE", told(state, message), GUILD_MESSAGES)
+    asked.tell("MESSAGE_CREATE", told(state, message), _where(state, channel)[1])
     return message.payload(state)
 
 
@@ -97,7 +143,7 @@ def _edit(asked: Asked) -> Any:
     write(asked.state, message, channel, asked.body, asked.files)
     message.edited_at = datetime.now(UTC).isoformat()
     asked.state.happened(EDITED, message)
-    asked.tell("MESSAGE_UPDATE", told(asked.state, message), GUILD_MESSAGES)
+    asked.tell("MESSAGE_UPDATE", told(asked.state, message), _where(asked.state, channel)[1])
     return message.payload(asked.state)
 
 
@@ -107,9 +153,8 @@ def _delete(asked: Asked) -> Any:
     if message.author_id != asked.state.bot.id and not may & permissions.MANAGE_MESSAGES:
         raise missing_permissions()
     _take_down(asked.state, message)
-    asked.tell("MESSAGE_DELETE", {
-        "id": message.id, "channel_id": channel.id, "guild_id": asked.state.server.id,
-    }, GUILD_MESSAGES)
+    server, intent = _where(asked.state, channel)
+    asked.tell("MESSAGE_DELETE", {"id": message.id, "channel_id": channel.id, **server}, intent)
     return NO_CONTENT
 
 
@@ -341,6 +386,8 @@ ROUTES = (
     Route("PUT", "/channels/{channel_id}/permissions/{target_id}", _permit_one, takes_body=True),
     Route("DELETE", "/channels/{channel_id}/permissions/{target_id}", _permit_no_more),
     Route("POST", "/guilds/{server_id}/channels", _make, takes_body=True),
+    Route("POST", "/users/@me/channels", _open_direct, takes_body=True),
+    Route("GET", "/channels/{channel_id}/messages", _history, query=frozenset({"limit", "before"})),
     Route("GET", "/channels/{channel_id}/messages/{message_id}", _read),
     Route("POST", "/channels/{channel_id}/messages", _post, takes_body=True),
     Route("PATCH", "/channels/{channel_id}/messages/{message_id}", _edit, takes_body=True),

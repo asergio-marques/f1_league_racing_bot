@@ -33,7 +33,7 @@ from .fake_discord import permissions
 from .fake_discord.interactions import THINK, Interaction
 from .fake_discord.messages import Message
 from .fake_discord.state import (
-    DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, UNMARKED, Channel, Happening,
+    DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, UNMARKED, Channel, Happening, direct_channel,
 )
 from .run import COMPLAINED, REFUSED, Run
 from .tester import CannotDo, Tester, buttons_of
@@ -68,6 +68,9 @@ _PERMISSIONS = {
 
 #: The part of a picture a line of the log's notices is about, where it names one.
 _FIELD = re.compile(r"^- `([^`]+)` — ", re.MULTILINE)
+
+#: The name of the channel in which the bot writes to the tester alone.
+DIRECT = direct_channel("").name
 
 #: What the bot marks a typed message with while it is at work on it.
 MARK = "⏳"
@@ -218,8 +221,8 @@ class Step:
     ) -> Seen:
         """Wait until the bot is done, and hold what came since the step last looked against what it expects.
 
-        *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name;
-        *log* the entries of the log channel, a long one put together again, which come *in any order* only where the
+        *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name,
+        those only the tester is written among them (`DIRECT`); *log* the entries of the log channel, a long one put together again, which come *in any order* only where the
         step says so. *changed* are messages that were there before, and what each says now, and *deleted* those that
         are gone. *channels* are those whose permissions the bot changed, by name, *made* those it made and *removed*
         those it deleted, with whatever stood in them. *marked* are the messages it put its ⏳ on, and *unmarked* those it took it off, which may be
@@ -261,7 +264,9 @@ class Step:
     ) -> tuple[Seen, list[str]]:
         state = self.spec.run.discord.state
         new = self._new()
-        names = {channel.id: channel.name for channel in (*state.removed.values(), *state.server.channels.values())}
+        names = {channel.id: channel.name for channel in (
+            *state.removed.values(), *state.server.channels.values(), *([state.direct] if state.direct else []),
+        )}
         answers = {id(message) for each in state.interactions.values() for message in each.replies}
         # A reply goes with the channel it was in: whoever pressed there is left with nothing to read.
         vanished = {
@@ -451,7 +456,7 @@ class Step:
         subject, state = moment.subject, self.spec.run.discord.state
         if isinstance(subject, Channel):
             return f"The channel #{subject.name}, {moment.kind},"
-        where = (state.server.channels.get(subject.channel_id) or state.removed[subject.channel_id]).name
+        where = (state.channel(subject.channel_id) or state.removed[subject.channel_id]).name
         what = subject.content.split("\n")[0] or ", ".join(each.filename for each in subject.attachments)
         return f"In #{where} {what!r}, {moment.kind},"
 
