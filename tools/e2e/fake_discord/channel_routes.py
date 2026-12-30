@@ -203,19 +203,53 @@ def _change(asked: Asked) -> Any:
     only(asked.body, {"permission_overwrites"}, "the change to the channel")
     if not may & permissions.MANAGE_CHANNELS or not may & permissions.MANAGE_ROLES:
         raise missing_permissions()
-    state, me = asked.state, asked.state.bot.id
-    overwrites = _overwrites(state, asked.body["permission_overwrites"] or [])
-    # The bot can hand out only what it has on the server, unless the channel itself lets it manage permissions.
+    overwrites = _overwrites(asked.state, asked.body["permission_overwrites"] or [])
+    _check_handed_out(asked.state, channel, overwrites)
+    return _permit(asked, channel, overwrites)
+
+
+def _check_handed_out(state: State, channel: Channel, overwrites: list[Overwrite]) -> None:
+    """The bot can hand out only what it has on the server, unless the channel itself lets it manage permissions."""
+    me = state.bot.id
     mine = {me, *state.server.members[me].roles}
     if not any(each.id in mine and each.allow & permissions.MANAGE_ROLES for each in channel.overwrites):
         has = on_server(state.server, me)
         if any((each.allow | each.deny) & ~has for each in overwrites):
             raise missing_permissions()
+
+
+def _permit(asked: Asked, channel: Channel, overwrites: list[Overwrite]) -> dict[str, Any]:
+    state = asked.state
     channel.overwrites = overwrites
     state.happened_to_channel(PERMITTED, channel)
     payload = {**channel.payload(), "guild_id": state.server.id}
     asked.tell("CHANNEL_UPDATE", payload, GUILDS)
     return payload
+
+
+def _permit_one(asked: Asked) -> Any:
+    """Set what a channel allows and denies one role or one member, in place of what it did."""
+    channel, may = _channel(asked)
+    only(asked.body, {"id", "type", "allow", "deny"}, "the permissions of one role or member")
+    if not may & permissions.MANAGE_ROLES:
+        raise missing_permissions()
+    (one,) = _overwrites(asked.state, [{**asked.body, "id": asked.path["target_id"]}])
+    _check_handed_out(asked.state, channel, [one])
+    at = next((at for at, each in enumerate(channel.overwrites) if each.id == one.id), len(channel.overwrites))
+    _permit(asked, channel, [*channel.overwrites[:at], one, *channel.overwrites[at + 1:]])
+    return NO_CONTENT
+
+
+def _permit_no_more(asked: Asked) -> Any:
+    """Take away what a channel allows and denies one role or one member."""
+    channel, may = _channel(asked)
+    if not may & permissions.MANAGE_ROLES:
+        raise missing_permissions()
+    left = [each for each in channel.overwrites if each.id != asked.path["target_id"]]
+    if len(left) == len(channel.overwrites):
+        raise Unknown(f"it takes away permissions that #{channel.name} does not set")
+    _permit(asked, channel, left)
+    return NO_CONTENT
 
 
 def _overwrites(state: State, given: list[dict[str, Any]]) -> list[Overwrite]:
@@ -304,6 +338,8 @@ ROUTES = (
     Route("GET", "/channels/{channel_id}", _look_up),
     Route("PATCH", "/channels/{channel_id}", _change, takes_body=True),
     Route("DELETE", "/channels/{channel_id}", _remove),
+    Route("PUT", "/channels/{channel_id}/permissions/{target_id}", _permit_one, takes_body=True),
+    Route("DELETE", "/channels/{channel_id}/permissions/{target_id}", _permit_no_more),
     Route("POST", "/guilds/{server_id}/channels", _make, takes_body=True),
     Route("GET", "/channels/{channel_id}/messages/{message_id}", _read),
     Route("POST", "/channels/{channel_id}/messages", _post, takes_body=True),
