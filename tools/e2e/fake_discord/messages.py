@@ -215,7 +215,9 @@ def _embeds(given: list[dict[str, Any]], errors: Errors) -> list[dict[str, Any]]
     made = []
     characters = 0
     for at, embed in enumerate(given):
-        only(embed, {"type", "title", "color", "fields"}, "an embed")
+        only(embed, {"type", "title", "color", "fields", "flags"}, "an embed")
+        if embed.get("flags"):
+            raise Unknown(f"the message has an embed with the flags {embed['flags']}")
         if embed.get("type", "rich") != "rich":
             raise Unknown(f"the message has an embed of the type {embed['type']}")
         fields = []

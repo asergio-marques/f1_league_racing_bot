@@ -13,6 +13,8 @@ from .fake_discord.state import State
 from .run_folder import RunFolder, tested
 
 
+#: How the news opens that tells of a request refused.
+REFUSED = "Discord refused a request: "
 _LOOK_UP = re.compile(r"GET /api/v10/guilds/\d+/members/(\d+): 404,")
 
 
@@ -40,7 +42,7 @@ class Run:
         found = [
             [f"Fault: {each}" for each in self.record.faults],
             [
-                f"Discord refused a request: {each}" for each in self.discord.rest.refused
+                f"{REFUSED}{each}" for each in self.discord.rest.refused
                 if (looked_up := _LOOK_UP.match(each)) is None or looked_up[1] not in self.nobody
             ],
             [f"In the host log: {each}" for each in self.bot.problems()],
