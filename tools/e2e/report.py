@@ -241,7 +241,8 @@ def _is_put_off(milestone: str | None, release: str) -> bool:
 # ── What is written ───────────────────────────────────────────────────────
 
 def _report(about: dict[str, Any], specs: list[_Spec], verdict: tuple[str, list[str]] | None) -> str:
-    candidate, machine = about["candidate"], about["machine"]
+    candidate = about["candidate"]
+    machines = [spec.judged["machine"] for spec in specs if spec.judged and spec.judged["machine"]]
     lines = [f"# End-to-end run: {candidate['tag'] if candidate else about['described']}", ""]
     if verdict:
         lines += [f"## {verdict[0]}", "", *(f"- {each}" for each in verdict[1]), ""]
@@ -257,8 +258,9 @@ def _report(about: dict[str, Any], specs: list[_Spec], verdict: tuple[str, list[
     if began:
         lines.append(f"- **Run:** {began[:10]}, {began[11:16]} UTC")
     lines += [
-        f"- **Machine:** {machine['system']}, {machine['processor']}, {machine['memory']}; Python {machine['python']}, "
-        f"discord.py {machine['discord.py']}, Inkscape {machine['inkscape']}", "",
+        *(f"- **Machine:** {each['system']}, {each['processor']}, {each['memory']}; Python {each['python']}, "
+          f"discord.py {each['discord.py']}, Inkscape {each['inkscape']}"
+          for at, each in enumerate(machines) if each not in machines[:at]), "",
         "## Results", "", "| Spec | Result | Steps | Findings | Pictures looked at |", "|---|---|---|---|---|",
     ]
     for spec in specs:

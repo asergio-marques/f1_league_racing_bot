@@ -1,4 +1,4 @@
-"""What a run tests: the commit, the release candidate it is where it is one, the machine, and the specs (#1224).
+"""What a run tests, the commit, the release candidate it is where it is one, and the specs, and on what machine (#1224).
 
 **A release candidate** is a commit tagged `0.5.1-RC1` (`CONTRIBUTING.md`, "Release candidates"). GitHub must have the
 same tag on the same commit: a clone keeps a tag that was deleted there and made again elsewhere. Nothing in the
@@ -46,7 +46,6 @@ def about(scripts: set[str], asked: list[str], critical_fix: str | None, root: P
         "described": _git(root, "describe", "--tags", "--always", "--match", "v[0-9]*"),
         "candidate": _candidate(root), "critical_fix": critical_fix,
         "specs": [{"name": name, "asked": name in wanted, "script": name in scripts} for name in specs],
-        "machine": _machine(),
     }
 
 
@@ -99,7 +98,7 @@ def _doubt(root: Path, tag: str, commit: str) -> str | None:
     return None
 
 
-def _machine() -> dict[str, str]:
+def machine() -> dict[str, str]:
     """What the machine is, without anything that names it or whoever uses it."""
     try:
         system = platform.freedesktop_os_release()["PRETTY_NAME"]

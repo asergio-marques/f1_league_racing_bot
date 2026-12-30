@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from .bot_process import BotFailed, BotProcess
+from .candidate import machine
 from .fake_discord.record import Record
 from .fake_discord.server import FakeDiscord
 from .fake_discord.state import State
@@ -66,7 +67,7 @@ async def opened(folder: RunFolder, state: State | None = None, *, after: int | 
     """
     record = Record(folder.record)
     testing = what_is_tested(folder)
-    record.write("run", **testing, **({} if after is None else {"partial": f"after step {after}"}))
+    record.write("run", **testing, machine=machine(), **({} if after is None else {"partial": f"after step {after}"}))
     discord = FakeDiscord(record, state)
     run = Run(folder, record, discord, BotProcess(folder, discord), testing, after=after)
     await discord.start()

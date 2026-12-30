@@ -72,7 +72,8 @@ def write(run: Path) -> dict[str, Any]:
     judged = {
         "spec": spec, "began": record[0]["at"] if record else None, "ended": record[-1]["at"] if result else None,
         "finished": bool(result and result["finished"]),
-        "commit": about.get("commit"), "uncommitted": about.get("uncommitted", []), "partial": "partial" in about,
+        "commit": about.get("commit"), "uncommitted": about.get("uncommitted", []),
+        "machine": about.get("machine"), "partial": "partial" in about,
         "steps_done": len(done), "last_step": begun[0].get("last") if begun else None,
         "wrong": wrong, "pictures": chosen, "pictures_left_out": left,
         "passed_over": [{"step": line["step"], "what": each} for line in done for each in line["passed_over"]],
