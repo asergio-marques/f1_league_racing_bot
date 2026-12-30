@@ -563,17 +563,14 @@ class Season(League):
         beside, made = self.tester.find_channel("bot-commands").parent_id, self.tester.find_channel(channel).parent_id
         step.check(made is not None and made == beside, f"#{channel} is in the category {made}, not {beside}")
 
-    async def paste(
-        self, step: Step, round_: Round, session: str, text: str, *, marked_until_scored: bool = False,
-    ) -> tuple[Message, Message]:
+    async def paste(self, step: Step, round_: Round, session: str, text: str) -> tuple[Message, Message]:
         """Send *text* for *session* and wait to be asked which points it is scored by. Gives the message typed and
-        the question. The ⏳ comes off once the paste is judged, as the spec says above its step 15, or only when the
-        question has been answered, as its step 17 has it."""
+        the question. The ⏳ comes off once the paste is judged."""
         channel = round_.results_channel()
         typed = await step.send(channel, text)
         seen = await step.expect(
             posts={channel: [Said(CONFIGURATION_QUESTION, buttons=CONFIGURATIONS)]}, marked=[typed],
-            unmarked=[] if marked_until_scored else [typed],
+            unmarked=[typed],
         )
         return typed, last_of(seen.posts.get(channel, []))
 
@@ -588,13 +585,13 @@ class Season(League):
 
     async def enter(
         self, step: Step, round_: Round, session: str, text: str, *, again: bool = False,
-        marked_until_scored: bool = False, logged: Sequence[Text] | None = None,
+        logged: Sequence[Text] | None = None,
     ) -> None:
         """Enter the results *text* of *session*, which is not the round's last, scored by Standard. Results entered
         *again* are held until all are in. *logged* is what the log says where the spec has it otherwise than for any
         other session."""
         channel = round_.results_channel()
-        typed, question = await self.paste(step, round_, session, text, marked_until_scored=marked_until_scored)
+        _typed, question = await self.paste(step, round_, session, text)
         await step.press(question, "Standard")
         await step.expect(
             replies=[f"✅ The {session} of round {round_.number} is {'held' if again else 'saved'}, scored by **Standard**."],
@@ -604,7 +601,6 @@ class Season(League):
                 prompt(round_.sessions[round_.sessions.index(session) + 1]),
             ]},
             log=self.accepted(round_, session, text) if logged is None else logged,
-            unmarked=[typed] if marked_until_scored else [],
         )
 
     async def enter_last(

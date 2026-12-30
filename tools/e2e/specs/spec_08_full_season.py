@@ -114,7 +114,7 @@ class FullSeason(Season):
         async with self.spec.step(16) as step:
             await self.check_status(step)
         async with self.spec.step(17) as step:
-            await self.enter(step, D1R1, "Qualifying", PASTES[17], marked_until_scored=True)
+            await self.enter(step, D1R1, "Qualifying", PASTES[17])
         async with self.spec.step(18) as step:
             await self.enter_last(step, D1R1, PASTES[18])
             rows = [[button["label"] for button in row["components"]] for row in self.review(D1R1).components]

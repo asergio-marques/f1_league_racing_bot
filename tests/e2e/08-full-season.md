@@ -639,7 +639,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     **Expect:**
     - **Posts** (submission channel): your message marked ⏳, then the choice, with two buttons,
       **Half Points** and **Standard**: `🔧 Select the points configuration for this session:`.
-      Two configurations are attached to the season, so the bot asks.
+      Two configurations are attached to the season, so the bot asks. The ⏳ on your message comes
+      off.
 
     **Then do:** press **Standard**.
 
@@ -653,7 +654,6 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       Team: its shorthand.
       Where drivers share the fastest lap, add `FL: @Driver` as the first or last line, saying whose it is.
       ```
-      The ⏳ on your message comes off.
     - **Log**, two messages:
       ```
       <you> | Results submitted | Success
