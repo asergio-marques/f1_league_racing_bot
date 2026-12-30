@@ -74,6 +74,10 @@ class Drawing:
     colours: dict[str, str]
     #: The numbers of the rounds that are covered as called off.
     called_off: frozenset[int]
+    #: Where the middle of each image is, by ID.
+    middles: dict[str, tuple[float, float]]
+    #: The picture itself.
+    picture: Image.Image = field(repr=False)
     #: Whether any check has asked for them.
     _asked: set[str] = field(default_factory=set)
 
@@ -86,6 +90,14 @@ class Drawing:
         """Whether the round of that number is covered as called off."""
         self._asked.add("called off")
         return round_ in self.called_off
+
+    def colour_at(self, x: float, y: float) -> str:
+        """The colour of the picture at that point, `#00C853` for one, as whoever looks at it sees it."""
+        return "#{:02X}{:02X}{:02X}".format(*self.picture.getpixel((int(x), int(y))))
+
+    def images_in(self, *colours: str) -> set[str]:
+        """The IDs of the images whose middle is in one of *colours*."""
+        return {id_ for id_, middle in self.middles.items() if self.colour_at(*middle) in colours}
 
     def unasked(self) -> list[str]:
         """What the picture shows that no check has asked for: its words, and the images that are artwork the bot
@@ -107,7 +119,9 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
     path = drawings / f"{hashlib.sha256(picture).hexdigest()}.svg"
     if not path.is_file():
         return None
-    words, images, missing, colours, called_off = {}, {}, {}, {}, set()
+    words, images, missing, colours, middles, called_off = {}, {}, {}, {}, {}, set()
+    with Image.open(io.BytesIO(picture)) as opened:
+        looks = opened.convert("RGB")
     # The drawing comes from this run's own bot, and is read all the same without anything from outside it.
     root = etree.parse(path, etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)).getroot()
     size = float(root.get("width", "inf").removesuffix("px")), float(root.get("height", "inf").removesuffix("px"))
@@ -123,6 +137,12 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
         elif kind == "image":
             href = next((found for each in _HREFS if (found := element.get(each))), "")
             images[id_] = Path(href).stem
+            if href:
+                x, y, width, height = (float(element.get(each, "0")) for each in ("x", "y", "width", "height"))
+                along, down = _moved(element)
+                middle = x + along + width / 2, y + down + height / 2
+                if middle[0] < looks.width and middle[1] < looks.height:
+                    middles[id_] = middle
             link = urlsplit(href)
             if href and link.scheme != "data" and not (link.scheme == "file" and Path(unquote(link.path)).is_file()):
                 missing[id_] = href
@@ -131,7 +151,7 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
     # The rounds a calendar has not are cut off, covers and all, and only their words tell it.
     return Drawing(Read(words), Read(images), missing, colours, frozenset(
         each for each in called_off if f"round_{each}_number" in words
-    ))
+    ), middles, looks)
 
 
 def _words(element: etree._Element) -> str:
@@ -147,12 +167,18 @@ def _style(element: etree._Element) -> dict[str, str]:
     return {name.strip(): value.strip() for name, _colon, value in parts if name.strip()}
 
 
-def _is_cut_off(element: etree._Element, width: float, height: float) -> bool:
-    """Whether *element* begins beyond the edge the drawing was cut to, where a calendar leaves the rounds it has not."""
-    moved = [0.0, 0.0]
+def _moved(element: etree._Element) -> tuple[float, float]:
+    """How far *element* is moved across and down from where it says it is."""
+    moved = 0.0, 0.0
     for each in (element, *element.iterancestors()):
         if by := re.fullmatch(r"translate\((-?[\d.]+),(-?[\d.]+)\)", each.get("transform", "")):
-            moved = [moved[0] + float(by[1]), moved[1] + float(by[2])]
+            moved = moved[0] + float(by[1]), moved[1] + float(by[2])
+    return moved
+
+
+def _is_cut_off(element: etree._Element, width: float, height: float) -> bool:
+    """Whether *element* begins beyond the edge the drawing was cut to, where a calendar leaves the rounds it has not."""
+    moved = _moved(element)
     return any(
         (at := element.get(name)) is not None and re.fullmatch(r"-?[\d.]+", at) is not None and float(at) + by >= edge
         for name, by, edge in (("x", moved[0], width), ("y", moved[1], height))

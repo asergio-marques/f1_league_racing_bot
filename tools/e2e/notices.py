@@ -37,7 +37,7 @@ _NOTICE = re.compile(
 )
 
 #: The artwork the bot has a file of its own for, by class: what a tyre, a weather or a marker can be called.
-_OWN = {
+OWN = {
     "tyre": ("Soft", "Medium", "Hard", "Intermediate", "Wet"),
     "weather": ("Clear", "Light Cloud", "Mixed", "Overcast", "Rain", "Sunny", "Very Wet", "Wet"),
     "marker": (
@@ -62,6 +62,8 @@ class Notices:
     lacking: Mapping[str, Lacking] | Sequence[tuple[str, Lacking]]
     #: What else a picture reports beneath its artwork, line by line, by the picture's name.
     besides: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    #: The artwork the league does supply, by class and name, on which no notice may come.
+    supplied: frozenset[tuple[str, str]] = frozenset()
 
     @property
     def blocks(self) -> tuple[tuple[str, Lacking], ...]:
@@ -138,9 +140,11 @@ class Notices:
                 found.append(f"names neither a field nor a count, or both: {line!r}")
             kind, name = notice["class"] or notice["own_class"], notice["named"] or notice["own_named"]
             if notice["own_class"] and (
-                name not in _OWN.get(kind, ()) or notice["file"] != name.lower().replace(" ", "_")
+                name not in OWN.get(kind, ()) or notice["file"] != name.lower().replace(" ", "_")
             ):
                 found.append(f"reports artwork of the bot's own that it does not have: {line!r}")
+            if (kind, name) in self.supplied:
+                found.append(f"says that there is no {kind} for {name!r}, which the league supplies")
             if notice["class"] or kind in ("flag", "track"):
                 reported[kind, name] += times
         if total != int(heading[1] or 1) or heading[1] in ("0", "1") or total == 0:

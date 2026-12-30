@@ -77,14 +77,20 @@ DIRECT = direct_channel("").name
 MARK = "⏳"
 
 
+#: A check that says what is wrong with a picture.
+type Looks = Callable[[pictures.Drawing], list[str]]
+
+
 @dataclass(frozen=True)
 class Picture:
     """A picture as a step expects it: the shipped template it is drawn from, by name, the name of its file, which
-    says whose it is, and a check that says what is wrong with what it shows."""
+    says whose it is, and a check that says what is wrong with what it shows, every word of it, or one of how it *looks*
+    alone, which leaves its words to whoever looks at it afterwards."""
 
     template: str
     filename: str
-    shows: Callable[[pictures.Drawing], list[str]] | None = None
+    shows: Looks | None = None
+    looks: Looks | None = None
 
 
 @dataclass(frozen=True)
@@ -526,6 +532,8 @@ class Step:
                     if picture.shows is not None and drawing is not None:
                         self.wrong += [f"The picture {name} {fault}" for fault in picture.shows(drawing)]
                         self.words_checked.append(name)
+                    if picture.looks is not None and drawing is not None:
+                        self.wrong += [f"The picture {name} {fault}" for fault in picture.looks(drawing)]
                     self.to_look_at.append(name)
 
 
