@@ -1506,3 +1506,30 @@ async def test_a_swap_that_cannot_read_its_round_brings_the_review_back_once_dis
     [entry] = _logged(league, "failed before the earlier results")
     assert entry.startswith(FAILED_ENTRY)
     assert MARK not in last.marks
+
+
+async def test_a_failed_return_asked_again_after_its_open_is_discarded_yields_to_a_cancel(
+    tmp_path, monkeypatch,
+):
+    """Round 3's replacement has been discarded, and the review asked for as failed stops at the
+    job that opens it, so the resubmission has not ended yet. Alex presses Cancel, which waits
+    behind it, and a league admin discards the stopped job. The review is asked for again as
+    failed, still tied to that resubmission: the Cancel runs first and ends it, and the request
+    behind it does nothing. One prompt stands, and the channel and the log hear of the cancel
+    alone."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+    await _type(league, RACE_PASTE)
+    await refuse_the_job(league.db_path, REVIEW_OPEN, "open", True)
+    await discard_job(league.bot, lane="league")
+    stopped = await stopped_job(league.db_path, "league")
+    assert stopped is not None and stopped["name"] == "open"
+    await _press_cancel(league)
+    await refuse_the_job(league.db_path, REVIEW_OPEN, "open", False)
+
+    await discard_job(league.bot, lane="league")
+
+    await _assert_the_review_is_back(league, CANCELLED_LINE)
+    assert len(_logged(league, "cancelled by")) == 1

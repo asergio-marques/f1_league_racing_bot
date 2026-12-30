@@ -711,11 +711,14 @@ def _closing_lines(
 
 async def _reopening(
     db: aiosqlite.Connection, payload: dict[str, Any], number: Any, *, prompt_lost: bool,
-    tables_stand: bool, carry_return: bool,
+    tables_stand: bool, carry_return: bool, still_to_end: bool = False,
 ) -> FollowOn:
     """The request for the review again that follows a Discard ("Discard reopens the review"):
     a fresh prompt replaces the dead one, and the interim results are not posted twice where they
-    already stand."""
+    already stand. *still_to_end* says that the request discarded would have ended a resubmission
+    and wrote nothing, so the one asked again stays tied to that resubmission
+    (`resubmission_failure.in_hand`): with a Cancel ahead of it, or a later resubmission begun,
+    it is then dropped."""
     round_id = int(payload["round_id"])
     if prompt_lost and tables_stand:
         await submission_store.mark_results_posted(db, round_id)
@@ -741,6 +744,10 @@ async def _reopening(
             "returning", "cancel_message_id", "started_by_named", "cancelled_by_named",
             "round_label", "channel_deleted",
         ):
+            if payload.get(key) is not None:
+                again[key] = payload[key]
+    if still_to_end:
+        for key in ("while_resubmitting", "resubmission_change"):
             if payload.get(key) is not None:
                 again[key] = payload[key]
     if payload.get("mark") is not None:
@@ -848,8 +855,9 @@ def review_open_change(
         ):
             # The resubmission this would end has ended already: its swap replaced the results
             # (or another return ended it) while this waited. Ending it again would say the earlier
-            # results stand over the replaced ones. A request a Discard asks again does not carry
-            # the mark, as the flag it waits on is cleared by then.
+            # results stand over the replaced ones. A request asked again after its prompt was
+            # discarded does not carry the mark, as the flag it waits on is cleared by then; one
+            # asked again after its `open` was discarded, which ended nothing, carries it.
             return no("The resubmission has already ended.")
         approving = await unfinished(ctx.db_path, [REPORTS_APPROVE], excluding=ctx.change_id)
         if any(p.get("round_id") == round_id for p in approving):
@@ -1008,6 +1016,8 @@ def review_open_change(
                 db, payload, number, prompt_lost=prompt_lost,
                 tables_stand=_posted(ctx),
                 carry_return=open_lost or returning in _ENDED_BY_ITSELF,
+                # A restart's own `abandon` has ended its resubmission already.
+                still_to_end=open_lost and returning in _ENDED_BY_ITSELF,
             ),),
         )
 
