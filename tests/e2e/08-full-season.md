@@ -1918,10 +1918,10 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
         `Post-Race Penalty Results`, unchanged, after the sanction, so that they show the seats as
         it leaves them;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 2**`.
-    - **Log:** `<you> | Penalty review approved | Success` with `round: 2 (Division 2)` and
-      `penalties applied: none`; the sanction's line,
+    - **Log:** the sanction's line,
       `ATTENDANCE_AUTOSACK | <@9000000000000000037> (Kai Kimura) | driver_profile_id=<id: Kai Kimura's profile> | total=3 >= threshold=3`;
-      and any notice blocks.
+      then `<you> | Penalty review approved | Success` with `round: 2 (Division 2)` and
+      `penalties applied: none`; and any notice blocks.
 
 57. **Do:** press **No Changes / Confirm** on the appeals review.
 

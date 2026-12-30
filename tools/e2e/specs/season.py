@@ -804,11 +804,11 @@ class Season(League):
 
     async def approve_reports(
         self, step: Step, round_: Round, *, decisions: Sequence[Decided] = (), pardons: int = 0,
-        pressed: Message | None = None, sanction: Sanction | None = None, sanction_logged_first: bool = False,
+        pressed: Message | None = None, sanction: Sanction | None = None,
     ) -> None:
         """Press **✅ Approve** on the review of the reports, or on the question *pressed*, which grants the *pardons*
-        and announces the *decisions*, and carries out the *sanction* where a limit was reached. The log tells of that
-        before the approval where the step says so."""
+        and announces the *decisions*, and carries out the *sanction* where a limit was reached, which the log tells
+        of before the approval."""
         review, here = self.review(round_), round_.results_channel()
         division, step_ = round_.division, step.number
         cards, card_jobs = self.cards_as(round_, sanction, with_banner=not decisions) if sanction else ([], [])
@@ -845,7 +845,7 @@ class Season(League):
             ],
             log_in_any_order=True,
         )
-        if sanction and sanction_logged_first:
+        if sanction:
             step.check_logged_in_order(seen.log, sanction.logged, f"{self.you} | Penalty review approved | ")
         self.check_approval_order(step, round_, seen, [*old, *sheet, *lineup], verdicts=len(verdicts))
         if sanction:

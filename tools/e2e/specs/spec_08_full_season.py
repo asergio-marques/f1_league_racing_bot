@@ -221,7 +221,7 @@ class FullSeason(Season):
                 staged=penalties, warnings=warned,
             )
         async with self.spec.step(44) as step:
-            await self.approve_reports(step, D1R2, decisions=penalties, pardons=1, sanction_logged_first=True, sanction=Sanction(
+            await self.approve_reports(step, D1R2, decisions=penalties, pardons=1, sanction=Sanction(
                 "Pim Prasert", "Moved to Reserve", "Moved to Reserve due to accumulation of attendance points.",
                 "Pim Prasert has reached the 5 attendance point limit in order to be removed from their full-time seat. "
                 "Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time "
