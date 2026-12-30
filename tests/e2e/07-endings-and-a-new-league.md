@@ -338,8 +338,9 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       `<moment>` is the moment of the reset in UTC, written `YYYYMMDDTHHMMSSZ`
       (`factory_reset_service.take_backup`), the same in both names. Where the bot could not send
       you a direct message, the last words read `in the host's log` instead. Either way the host's
-      log records each stage of the progress below, as `factory reset: <its first line>`
-      (`BotCog._factory_reset`, `report`, and `_close_progress` for the closing report).
+      log records the progress below, each channel as it is worked and the closing report, as
+      `factory reset: <its first line>` (`BotCog._factory_reset`, `report`, and `_close_progress` for
+      the closing report). The opening message is not recorded there.
     - **Direct message** from the bot, a progress message edited as the clean-up goes:
       - first `🧹 Factory reset: starting the Discord clean-up.`;
       - then, before each channel it works,
