@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 
 from .fake_discord.messages import Message
 from .fake_discord.state import State
+from .steps import NOTICES as SECTION
 from .steps import entries_of, in_code
 
-SECTION = "⚠️ **Image notices**"
 #: The one kind of notice a run may bring: its other kinds say that a picture was not drawn as it should be.
 HEADING = "Artwork not supplied by the league"
 
@@ -54,28 +54,33 @@ class Notices:
     exactly what the picture is *lacking*. The bot's own tyres, weather and markers may be reported besides: how
     many there are follows from what a preview makes up, not from the Fixture."""
 
-    lacking: Mapping[str, Lacking]
+    lacking: Mapping[str, Lacking] | Sequence[tuple[str, Lacking]]
     #: What else a picture reports beneath its artwork, line by line, by the picture's name.
     besides: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     @property
+    def blocks(self) -> tuple[tuple[str, Lacking], ...]:
+        """Each picture's name and what it lacks. A picture drawn again in the same step is there again."""
+        return tuple(self.lacking.items() if isinstance(self.lacking, Mapping) else self.lacking)
+
+    @property
     def pictures(self) -> tuple[str, ...]:
-        return tuple(self.lacking)
+        return tuple(name for name, _lacking in self.blocks)
 
     def entry(self, opening: str) -> Callable[[str], list[str]]:
         """A check of a log entry that opens with *opening* and holds every block."""
-        return self._logged(opening, self.pictures)
+        return self._logged(opening, self.blocks)
 
     def entries(self, opening: str) -> list[Callable[[str], list[str]]]:
         """A check of a log entry for each picture, opening alike."""
-        return [self._logged(opening, (picture,)) for picture in self.pictures]
+        return [self._logged(opening, (block,)) for block in self.blocks]
 
-    def _logged(self, opening: str, pictures: Sequence[str]) -> Callable[[str], list[str]]:
+    def _logged(self, opening: str, expected: Sequence[tuple[str, Lacking]]) -> Callable[[str], list[str]]:
         def check(entry: str) -> list[str]:
             opens = f"{in_code(opening)} | "
             if not entry.startswith(opens):
                 return [f"does not open with {opens!r}"]
-            return self._faults(_blocks(entry.removeprefix(opens), _LOGGED), pictures)
+            return self._faults(_blocks(entry.removeprefix(opens), _LOGGED), expected, [name for name, _lacking in expected])
         return check
 
     def after(self, reply: str) -> Callable[[str], list[str]]:
@@ -84,21 +89,27 @@ class Notices:
             opening = f"{reply}\n\n{SECTION}\n"
             if not came.startswith(opening):
                 return [f"does not open with {opening!r}"]
-            return self._faults(_blocks(came.removeprefix(opening), _TOLD), self.pictures)
+            return self._faults(
+                _blocks(came.removeprefix(opening), _TOLD), self.blocks, [_told(each) for each in self.pictures],
+            )
         return check
 
-    def _faults(self, blocks: list[tuple[re.Match[str] | None, list[str]]], pictures: Sequence[str]) -> list[str]:
-        named = tuple(heading[1] if heading else "" for heading, _lines in blocks)
-        if named != tuple(pictures):
-            return [f"has the notices of {list(named)}, not of {list(pictures)}"]
-        return [f"{fault}, under {name}" for name, (_heading, lines) in zip(named, blocks, strict=True)
-                for fault in self._faults_of(name, lines)]
+    def _faults(
+        self, blocks: list[tuple[re.Match[str] | None, list[str]]], expected: Sequence[tuple[str, Lacking]],
+        shown: Sequence[str],
+    ) -> list[str]:
+        """What is wrong with *blocks*, which are to be those *expected*, each under its name as *shown*."""
+        named = [heading[1] if heading else "" for heading, _lines in blocks]
+        if named != list(shown):
+            return [f"has the notices of {named}, not of {list(shown)}"]
+        return [f"{fault}, under {name}" for (name, lacking), (_heading, lines) in zip(expected, blocks, strict=True)
+                for fault in self._faults_of(name, lacking, lines)]
 
-    def _faults_of(self, name: str, lines: list[str]) -> list[str]:
+    def _faults_of(self, name: str, lacking: Lacking, lines: list[str]) -> list[str]:
         besides = list(self.besides.get(name, ()))
         artwork = lines[:-len(besides)] if besides else lines
         wrong = [] if lines[len(artwork):] == besides else [f"does not end with {besides}"]
-        return wrong + self._faults_beneath(artwork, self.lacking[name])
+        return wrong + self._faults_beneath(artwork, lacking)
 
     def _faults_beneath(self, lines: list[str], lacking: Lacking) -> list[str]:
         heading = _HEADING.fullmatch(lines[0]) if lines else None
@@ -132,23 +143,54 @@ class Notices:
         return found
 
 
-def not_as_logged(state: State, replies: Iterable[Message], log: Iterable[Message]) -> list[str]:
+def in_sections(text: str, groups: Sequence[Notices]) -> Callable[[str], list[str]]:
+    """A check of a text that says *text* and then lists the blocks of each of the *groups* under a heading of its
+    own."""
+    def check(came: str) -> list[str]:
+        said, *sections = came.split(f"\n\n{SECTION}\n")
+        if said != text or len(sections) != len(groups):
+            return [f"has {len(sections)} sections of notices, not {len(groups)}, after:\n{text}"]
+        return [
+            fault for group, section in zip(groups, sections, strict=True)
+            for fault in group.after("")(f"\n\n{SECTION}\n{section}")
+        ]
+    return check
+
+
+def all_of(jobs: Iterable[Notices]) -> Notices:
+    """The notices of all the *jobs* together, as a reply lists them."""
+    each = list(jobs)
+    return Notices(
+        [block for job in each for block in job.blocks],
+        {name: held for job in each for name, held in job.besides.items()},
+    )
+
+
+def _told(name: str) -> str:
+    """The name of a picture as a reply gives it, which is all in bold and so has no bold of its own."""
+    return name.replace("**", "")
+
+
+def not_as_logged(state: State, replies: Iterable[Message | str], log: Iterable[Message]) -> list[str]:
     """What the notices in *replies* say otherwise than the *log*, and which of their links does not lead to the entry
     that holds them, which is to the first message of it."""
-    in_log = {
-        heading[1]: (first, lines) for first, entry in entries_of(log)
+    in_log = [
+        (_told(heading[1]), first, lines) for first, entry in entries_of(log)
         for heading, lines in _blocks(entry, _LOGGED) if heading
-    }
-    told = "\n".join(message.content for message in replies).partition(f"{SECTION}\n")[2]
+    ]
+    texts = "\n".join(each if isinstance(each, str) else each.content for each in replies)
+    told = "\n".join(line for line in texts.partition(f"{SECTION}\n")[2].split("\n") if line not in ("", SECTION))
     wrong = []
     for heading, lines in _blocks(told, _TOLD):
         if heading is None:
             continue
         name, link = heading[1], heading[2]
-        if name not in in_log:
+        at = next((at for at, (logged_as, _first, _lines) in enumerate(in_log) if logged_as == name), None)
+        if at is None:
             wrong.append(f"The log has no notices on {name}")
             continue
-        first, logged = in_log[name]
+        # A picture drawn twice is in both twice, in the same order.
+        _name, first, logged = in_log.pop(at)
         if lines != logged:
             wrong.append(f"The reply's notices on {name} are not the log's: {lines}, and in the log {logged}")
         leads_to = f"https://discord.com/channels/{state.server.id}/{first.channel_id}/{first.id}"

@@ -14,7 +14,7 @@ from ..base import save
 from ..check_start import check_up
 from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
-from ..notices import Lacking, Notices, not_as_logged
+from ..notices import Lacking, Notices, all_of, not_as_logged
 from ..run import Run
 from ..steps import Said, Step
 from .fixture import (
@@ -426,7 +426,7 @@ class Base(League):
                 },
                 {f"Season 1 {division} — attendance, Opening Classification": in_driver_table(division)},
             )]
-            drawn = Notices({name: lacking for job in jobs for name, lacking in job.lacking.items()})
+            drawn = all_of(jobs)
             opened = {
                 f"d{tier}-{what}": [Said("", pictures=(picture(template, division),)) for template in templates]
                 for tier, division in enumerate(DIVISIONS, start=1) for what, templates in (
