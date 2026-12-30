@@ -51,6 +51,10 @@ async def check_start(folder: RunFolder) -> list[str]:
             wrong.append("The commands synced after the restart are not those synced before it")
     except BotFailed as failed:
         wrong.append(str(failed))
+    except BaseException as error:
+        # Said in the record too, which is what a run is judged from: a run cut short has not passed.
+        wrong.append(f"The run did not finish: {error!r}")
+        raise
     finally:
         await bot.stop()
         await discord.stop()
@@ -69,6 +73,8 @@ def _check_up(synced: int, bot: BotProcess, discord: FakeDiscord) -> list[str]:
         if not any(re.search(expected, line) for line in lines):
             wrong.append(f"The host log does not say, in its turn: {expected}")
     held = len(discord.state.commands.get(None, []))
+    if not held:
+        wrong.append("The bot synced no commands")
     if synced != held:
         wrong.append(f"The bot says it synced {synced} commands, and Discord holds {held}")
     if not discord.gateway.connected:
