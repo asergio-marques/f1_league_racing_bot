@@ -2,10 +2,13 @@
 as it is fixed there for whoever runs them by hand. The two are changed together."""
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..fake_discord import permissions
 from ..fake_discord.state import Overwrite, State, add_channel, add_role
+from ..notices import Lacking
 
 
 @dataclass(frozen=True)
@@ -87,29 +90,35 @@ DRIVERS = tuple(
     for at, (name, team, division, nationality) in enumerate(line.split("|") for line in _DRIVERS.split("\n")[1:-1])
 )
 
+
+
+@dataclass(frozen=True)
+class Track:
+    name: str
+    country: str
+
+
 #: The tracks of the calendar, by the number the bot knows each by.
 TRACKS = {
-    12: "Silverstone Circuit", 13: "Circuit de Spa-Francorchamps", 14: "Hungaroring", 15: "Circuit Zandvoort",
-    16: "Autodromo Nazionale Monza",
+    12: Track("Silverstone Circuit", "United Kingdom"), 13: Track("Circuit de Spa-Francorchamps", "Belgium"),
+    14: Track("Hungaroring", "Hungary"), 15: Track("Circuit Zandvoort", "Netherlands"),
+    16: Track("Autodromo Nazionale Monza", "Italy"),
+}
+MYSTERY = Track("Mystery", "Mystery")
+
+#: The tracks of each division's rounds, in order.
+ROUNDS = {
+    "Division 1": (TRACKS[12], TRACKS[14], MYSTERY), "Division 2": (TRACKS[16], TRACKS[13], TRACKS[15]),
 }
 
-#: The country whose flag each nationality is drawn with. Those of the tracks are among them, but for two.
+#: The country whose flag each nationality is drawn with.
 COUNTRIES = {
     "British": "United Kingdom", "Italian": "Italy", "Spanish": "Spain", "Dutch": "Netherlands",
     "German": "Germany", "French": "France", "Brazilian": "Brazil", "Japanese": "Japan",
     "Australian": "Australia", "Finnish": "Finland", "American": "United States of America",
     "Canadian": "Canada", "Mexican": "Mexico", "Danish": "Denmark", "Monegasque": "Monaco", "Thai": "Thailand",
     "Austrian": "Austria", "Argentine": "Argentina",
-    # The tracks at Spa and at the Hungaroring.
-    "Belgian": "Belgium", "Hungarian": "Hungary",
 }
-
-#: Every name a picture may have to say there is no artwork for: artwork is filed by a team's shorthand, a
-#: driver's ID, a track's name and a country's.
-NAMES = frozenset([
-    *(team.shorthand for team in (*TEAMS, RESERVE)), *(str(driver.id) for driver in DRIVERS),
-    *TRACKS.values(), *COUNTRIES.values(),
-])
 
 #: What the bot is given in each of the Fixture's channels.
 _GRANTED = (
@@ -134,3 +143,57 @@ def prepare_server(state: State) -> None:
     own = next(role for role in state.server.roles.values() if role.managed)
     for name in ("bot-commands", "bot-log", "signup", *(f"d{tier}-{each}" for tier in (1, 2) for each in CHANNELS)):
         add_channel(state, name).overwrites = [Overwrite(own.id, permissions.ROLE, allow=_GRANTED)]
+
+
+# ── What each picture has no artwork for ──────────────────────────────────
+#
+# A run has no league artwork, so a picture reports each flag, badge, portrait and track it draws: a flag by its
+# country, a badge by the team's shorthand, a portrait by the driver's ID.
+
+def drivers_of(division: str, *, reserves: bool = False) -> list[Driver]:
+    """The drivers of *division* in the order of the Fixture, its reserves only where asked for."""
+    return [each for each in DRIVERS if each.division == division and (reserves or each.team != RESERVE.shorthand)]
+
+
+def flags(drivers: Iterable[Driver]) -> Lacking:
+    return Counter(("flag", COUNTRIES[driver.nationality]) for driver in drivers)
+
+
+def badges(teams: Iterable[str]) -> Lacking:
+    return Counter(("team", team) for team in teams)
+
+
+def round_flags(division: str) -> Lacking:
+    return Counter(("flag", track.country) for track in ROUNDS[division])
+
+
+def in_calendar(division: str) -> Lacking:
+    return round_flags(division) + Counter(("track", track.name) for track in ROUNDS[division])
+
+
+def in_lineup(division: str) -> Lacking:
+    seated = drivers_of(division, reserves=True)
+    return (
+        badges(team.shorthand for team in (*TEAMS, RESERVE)) + flags(seated)
+        + Counter(("driver", str(driver.id)) for driver in seated)
+    )
+
+
+def in_driver_table(division: str, *, stand_in: bool = False) -> Lacking:
+    """A table of the racing drivers with the season's rounds, as the opening standings and attendance sheet are.
+    One drawn once the season is under way has the first reserve for a *stand_in* besides, and draws the last of
+    the racing drivers holding no seat, whose badge raises no notice."""
+    racing = drivers_of(division)
+    first = next(each for each in drivers_of(division, reserves=True) if each.team == RESERVE.shorthand)
+    drawn = [*racing, first] if stand_in else racing
+    with_a_seat = [each for each in drawn if not (stand_in and each is racing[-1])]
+    return flags(drawn) + badges(each.team for each in with_a_seat) + round_flags(division)
+
+
+def in_team_table(division: str) -> Lacking:
+    return badges(team.shorthand for team in TEAMS) + round_flags(division)
+
+
+def in_results(division: str) -> Lacking:
+    racing = drivers_of(division)
+    return flags(racing) + badges(each.team for each in racing)

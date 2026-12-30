@@ -7,17 +7,21 @@ hold is saved as the base of every other spec (`base.py`), and proved to be one 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 
 from ..base import save
 from ..check_start import check_up
 from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
-from ..notices import Notices, not_as_logged
+from ..notices import Lacking, Notices, not_as_logged
 from ..run import Run
-from ..steps import Said, Spec, Step
+from ..steps import Picture, Said, Spec, Step
 from ..tester import CannotDo, Tester
-from .fixture import DIVISIONS, DRIVERS, NAMES, TEAMS, full_name, prepare_server
+from .fixture import (
+    DIVISIONS, DRIVERS, ROUNDS, TEAMS, badges, drivers_of, flags, full_name, in_calendar, in_driver_table, in_lineup,
+    in_results, in_team_table, prepare_server,
+)
 from .restoring import prove
 
 NAME = "00-base"
@@ -66,10 +70,22 @@ CALENDAR = """<config>
   </division>
 </config>"""
 
+#: The image outputs, as step 13 switches them on and a review lists them.
+IMAGE_OUTPUTS = (
+    "Calendar", "Lineup", "Session results", "Standings", "Attendance sheet", "Check-in call", "Weather forecasts",
+    "Verdicts", "Verdict banner",
+)
 #: How the messages of a review open that hold the settings of a module each, the image module's last.
 SETTINGS = (
-    "**Signup Config**", "**Attendance Config**", "**Points Configs:**", "**Weather Config**", "**Image output**",
+    "**Signup Config**\n", "**Attendance Config**\n", "**Points Configs:** Half Points, Standard",
+    "**Weather Config**\n", "\n".join(["**Image output**", *(f"  ✅ {output}" for output in IMAGE_OUTPUTS), ""]),
 )
+
+#: What the file of a picture is named after, where it is not its template.
+SUBJECTS = {
+    "results_qualifying": "qualifying_results", "results_race": "race_results", "rsvp": "checkin",
+    "verdicts": "verdict",
+}
 
 #: What step 2 has deleted.
 DATABASE_FILES = (
@@ -85,6 +101,12 @@ def opening(line: str) -> Callable[[str], list[str]]:
         wrong = [] if text.startswith(line) else [f"does not open with {line!r}"]
         return wrong + [f"holds {mark}" for mark in ("⛔", "⚠️") if mark in text]
     return check
+
+
+def picture(template: str, division: str, round_: int | None = None) -> Picture:
+    """The picture drawn from *template* for *division*, whose file says what it shows, and of whom."""
+    of = f"season1_division{DIVISIONS.index(division) + 1}" + ("" if round_ is None else f"_round{round_}")
+    return Picture(template, f"{of}_{SUBJECTS.get(template, template)}.png")
 
 
 def last_of(messages: Sequence[Message]) -> Message:
@@ -116,10 +138,13 @@ class Base:
         """The log entry of *command*, done, with the lines *beneath*."""
         return "\n".join([f"{self.you} | {command} | Success", *(f"  {each}" for each in beneath)])
 
-    async def setting(self, step: Step, line: str, reply: str, *beneath: str, logged: str) -> None:
-        """Run the command *line*, which answers *reply* and is *logged* as done, with the lines *beneath*."""
+    async def setting(
+        self, step: Step, line: str, reply: str, *beneath: str, logged: str, channels: Sequence[str] = (),
+    ) -> None:
+        """Run the command *line*, which answers *reply* and is *logged* as done, with the lines *beneath*. It sets
+        the permissions of *channels*."""
         await step.command(line)
-        await step.expect(replies=[reply], log=[self.success(logged, *beneath)])
+        await step.expect(replies=[reply], log=[self.success(logged, *beneath)], channels=channels)
 
     # ── Part A — The server, the modules and the teams ────────────────────
 
@@ -179,13 +204,16 @@ class Base:
         async with self.spec.step(12) as step:
             await setting(
                 step, "/signup channel channel:#signup", f"✅ Signup channel set to {channel('signup')}.",
-                "channel: #signup (was not set)", logged="/signup channel",
+                "channel: #signup (was not set)", logged="/signup channel", channels=("signup",),
             )
+            # The spec does not say who may do what there. This is what the bot documents of it.
+            step.check_permissions("signup", {
+                "@everyone": ((), ("view",)), run.discord.state.bot.username: (("view", "send"), ()),
+                "Members": (("view", "use commands"), ("send",)), "League Manager": (("view", "send"), ()),
+                "League Admin": (("view", "send"), ()),
+            })
         async with self.spec.step(13) as step:
-            for label in (
-                "Calendar", "Lineup", "Session results", "Standings", "Attendance sheet", "Check-in call",
-                "Weather forecasts", "Verdicts", "Verdict banner",
-            ):
+            for label in IMAGE_OUTPUTS:
                 await setting(
                     step, f"/images config toggle aspect:{label}", f"✅ **{label}** image output **enabled**.",
                     f"{label} image output: enabled (was disabled)", logged="/images config toggle",
@@ -392,10 +420,12 @@ class Base:
 
         async with self.spec.step(31) as step:
             await step.command(review)
-            drawn = Notices(tuple(
-                picture for division in DIVISIONS
-                for picture in (f"Season 1 {division} calendar", f"{division} lineup")
-            ), NAMES)
+            drawn = Notices({
+                name: lacking for division in DIVISIONS for name, lacking in (
+                    (f"Season 1 {division} calendar", in_calendar(division)),
+                    (f"{division} lineup", in_lineup(division)),
+                )
+            })
             seen = await step.expect(
                 replies=[Said(drawn.after("✅ Placements review posted."), goes_on=True)],
                 posts={"bot-commands": [
@@ -405,8 +435,8 @@ class Base:
                     *(each for tier, name in enumerate(DIVISIONS, start=1) for each in (
                         f"{'─' * 35}\n# {name.upper()} (Tier {tier})\n{'─' * 35}",
                         self.division_lines(tier, name),
-                        Said("📅 **Calendar**", pictures=("calendar",)),
-                        Said("🏎️ **Lineup**", pictures=("lineup",)),
+                        Said("📅 **Calendar**", pictures=(picture("calendar", name),)),
+                        Said("🏎️ **Lineup**", pictures=(picture("lineup", name),)),
                     )),
                     Said(
                         "📋 **Do you accept this season configuration?**\n"
@@ -419,6 +449,7 @@ class Base:
             )
             step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
             report = seen.posts.get("bot-commands", [])
+            step.check_deleted_after(report[:1], [post for post in report if post.attachments])
         async with self.spec.step(32) as step:
             question = last_of(report)
             step.check_thinking(await step.press(question, "✅ Approve"))
@@ -429,17 +460,19 @@ class Base:
             backup = last_of(seen.replies)
             await step.press(backup, "Approve without saving")
             approving = f"{self.you} | the ✅ Approve button of `{review}`"
-            jobs = [Notices(pictures, NAMES) for division in DIVISIONS for pictures in (
-                (f"lineup — {division}",),
-                (f"calendar — Season 1 {division}",),
-                tuple(f"Season 1 {division} — Opening Classification — {whose} standings"
-                      for whose in ("drivers", "constructors")),
-                (f"Season 1 {division} — attendance, Opening Classification",),
+            jobs = [Notices(lacking) for division in DIVISIONS for lacking in (
+                {f"lineup — {division}": in_lineup(division)},
+                {f"calendar — Season 1 {division}": in_calendar(division)},
+                {
+                    f"Season 1 {division} — Opening Classification — drivers standings": in_driver_table(division),
+                    f"Season 1 {division} — Opening Classification — constructors standings": in_team_table(division),
+                },
+                {f"Season 1 {division} — attendance, Opening Classification": in_driver_table(division)},
             )]
-            drawn = Notices(tuple(picture for job in jobs for picture in job.pictures), NAMES)
+            drawn = Notices({name: lacking for job in jobs for name, lacking in job.lacking.items()})
             opened = {
-                f"d{tier}-{what}": [Said("", pictures=(template,)) for template in templates]
-                for tier in (1, 2) for what, templates in (
+                f"d{tier}-{what}": [Said("", pictures=(picture(template, division),)) for template in templates]
+                for tier, division in enumerate(DIVISIONS, start=1) for what, templates in (
                     ("lineup", ("lineup",)), ("calendar", ("calendar",)),
                     ("standings", ("standings_drivers", "standings_constructors")), ("attendance", ("attendance",)),
                 )
@@ -460,6 +493,9 @@ class Base:
                 ],
                 changed=[(backup, "✅ Approving without saving.")],
                 deleted=report[1:],
+            )
+            step.check_deleted_after(
+                seen.posts.get("bot-commands", []), [each for channel in opened for each in seen.posts.get(channel, [])],
             )
             step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
 
@@ -488,34 +524,49 @@ class Base:
 
     async def part_d(self) -> None:
         preview = self.preview
+        # Every preview of a round is of the second of Division 2, and the verdicts are on its first driver.
+        spa = ROUNDS["Division 2"][1]
+        flag: Lacking = Counter([("flag", spa.country)])
+        judged = drivers_of("Division 2")[0]
 
-        await preview(36, "calendar", "Division 2", None, "Calendar", {"Calendar": "calendar"})
-        await preview(37, "lineup", "Division 2", None, "Lineup", {"Lineup": "lineup"})
+        await preview(36, "calendar", "Division 2", None, "Calendar", {
+            "Calendar": ("calendar", in_calendar("Division 2")),
+        })
+        await preview(37, "lineup", "Division 2", None, "Lineup", {
+            "Lineup": ("lineup", in_lineup("Division 2")),
+        })
         await preview(38, "results", "Division 2", 2, "Results", {
-            "Results — Sprint Qualifying": "results_qualifying", "Results — Sprint Race": "results_race",
-            "Results — Feature Qualifying": "results_qualifying", "Results — Feature Race": "results_race",
+            f"Results — {session} {kind}": (f"results_{template}", in_results("Division 2"))
+            for session in ("Sprint", "Feature") for kind, template in (("Qualifying", "qualifying"), ("Race", "race"))
         })
         await preview(39, "standings", "Division 2", 2, "Standings", {
-            "Standings — drivers": "standings_drivers", "Standings — constructors": "standings_constructors",
+            "Standings — drivers": ("standings_drivers", in_driver_table("Division 2", stand_in=True)),
+            "Standings — constructors": ("standings_constructors", in_team_table("Division 2")),
         })
-        await preview(40, "attendance", "Division 2", 2, "Attendance sheet", {"Attendance sheet": "attendance"})
-        await preview(41, "rsvp", "Division 2", 2, "Check-in call", {"Check-in call": "rsvp"})
+        await preview(40, "attendance", "Division 2", 2, "Attendance sheet", {
+            "Attendance sheet": ("attendance", in_driver_table("Division 2", stand_in=True)),
+        })
+        await preview(41, "rsvp", "Division 2", 2, "Check-in call", {
+            "Check-in call": ("rsvp", flag + Counter([("track", spa.name)])),
+        })
         await preview(42, "verdict", "Division 2", 2, "Verdict", {
-            f"Verdict {number} — {sanction}": "verdicts" for number, sanction in enumerate((
+            f"Verdict {number} — {sanction}": ("verdicts", flags([judged]) + badges([judged.team])) for number, sanction in enumerate((
                 "5 seconds added", "10 seconds added", "3 seconds removed", "Disqualified", "No further action",
             ), start=1)
         })
-        await preview(43, "verdict-banner", "Division 2", 2, "Verdict banner", {"Verdict banner": "verdict_banner"})
+        await preview(43, "verdict-banner", "Division 2", 2, "Verdict banner", {
+            "Verdict banner": ("verdict_banner", flag),
+        })
         async with self.spec.step(44) as step:
             for phase, template in ((1, "weather_p1"), (2, "weather_p2_sprint"), (3, "weather_p3_sprint")):
                 title = f"Weather — phase {phase}"
-                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: template})
+                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: (template, flag)})
         async with self.spec.step(45) as step:
             # The mystery notice draws no artwork a league could supply, and so brings no notices.
             await step.command("/images test weather-mystery division:Division 1 round:3", picks=("division",))
             await step.expect(replies=[Said(
                 "**Preview — Mystery notice** for `Division 1`, round 3 — season 1\n✅ Mystery notice",
-                pictures=("weather_mystery",),
+                pictures=(picture("weather_mystery", "Division 1", 3),),
             )])
         async with self.spec.step(46) as step:
             await step.command("/images test weather-mystery division:Division 2 round:2", picks=("division",))
@@ -524,24 +575,31 @@ class Base:
             ])
 
     async def preview(
-        self, number: int, kind: str, division: str, round_: int | None, title: str, pictures: dict[str, str],
+        self, number: int, kind: str, division: str, round_: int | None, title: str,
+        drawn: Mapping[str, tuple[str, Lacking]],
     ) -> None:
         async with self.spec.step(number) as step:
-            await self.draw(step, kind, division, round_, title, pictures)
+            await self.draw(step, kind, division, round_, title, drawn)
 
     async def draw(
-        self, step: Step, kind: str, division: str, round_: int | None, title: str, pictures: dict[str, str],
+        self, step: Step, kind: str, division: str, round_: int | None, title: str,
+        drawn: Mapping[str, tuple[str, Lacking]],
     ) -> None:
-        """Preview *kind*, which answers under *title* with *pictures*, each by its label and with its template."""
+        """Preview *kind*, which answers under *title* with the pictures *drawn*, each by its label, with its template
+        and what it has no artwork for."""
         at = "" if round_ is None else f", round {round_}"
-        await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"))
-        drawn = Notices(tuple(f"{label} — {division}{at}" for label in pictures), NAMES)
+        await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"),
+                           picks=("division",))
+        notices = Notices({f"{label} — {division}{at}": lacking for label, (_template, lacking) in drawn.items()})
         reply = "\n".join([
-            f"**Preview — {title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in pictures),
+            f"**Preview — {title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in drawn),
         ])
         seen = await step.expect(
-            replies=[Said(drawn.after(reply), pictures=tuple(pictures.values()), goes_on=True)],
-            log=[drawn.entry(f"{self.you} | `/images test {kind}`")],
+            replies=[Said(
+                notices.after(reply), goes_on=True,
+                pictures=tuple(picture(template, division, round_) for template, _lacking in drawn.values()),
+            )],
+            log=[notices.entry(f"{self.you} | `/images test {kind}`")],
         )
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
 
@@ -600,4 +658,5 @@ async def script(run: Run) -> None:
         await base.part_d()
     if base.spec.reached_its_end and run.bot.running:
         await run.bot.stop()
+        base.spec.nothing_more()
         run.wrong += [f"The saved base: {each}" for each in save(run) or await prove(run)]

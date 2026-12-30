@@ -1,14 +1,15 @@
 """Image notices: what a picture fell back on, as the log and a reply tell it.
 
 The specs give their form and not each line, so this holds them to that form (`00-base`, "Artwork and image
-notices"): each picture under its name, only headings that are allowed, counts that add up, and no name in them
-that the Fixture does not have. A run carries no league artwork, so the packaged artwork is what every picture
+notices"): each picture under its name, only headings that are allowed, counts that add up, and just the
+artwork the picture draws. A run carries no league artwork, so the packaged artwork is what every picture
 falls back on, on every machine, and nothing else may be reported.
 """
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from .fake_discord.messages import Message
@@ -25,19 +26,39 @@ _HEADING = re.compile(rf"{HEADING}(?: ×(\d+))?")
 _NOTICE = re.compile(
     r"- (?:`(?P<field>[^`]+)` — )?"
     r"(?:no `(?P<class>[a-z_]+)` image is supplied for “(?P<named>[^”]+)”; the directory's fallback was drawn instead\."
-    r"|the configured `[a-z_]+` directory has no image for “[^”]+”; "
-    r"the bot's own `[a-z0-9_-]+\.svg` was drawn instead\.)"
+    r"|the configured `(?P<own_class>[a-z_]+)` directory has no image for “(?P<own_named>[^”]+)”; "
+    r"the bot's own `(?P<file>[a-z0-9_]+)\.svg` was drawn instead\.)"
     r"(?: \(×(?P<times>\d+)\))?"
 )
+
+#: The artwork the bot has a file of its own for, by class: what a tyre, a weather or a marker can be called.
+_OWN = {
+    "tyre": ("Soft", "Medium", "Hard", "Intermediate", "Wet"),
+    "weather": ("Clear", "Light Cloud", "Mixed", "Overcast", "Rain", "Sunny", "Very Wet", "Wet"),
+    "marker": (
+        "attendance_limit_near", "attendance_limit_reached", "position_change_gained", "position_change_lost",
+        "position_change_none", "qualifying_p1", "qualifying_p2", "qualifying_p3", "qualifying_points",
+        "race_fastest_lap", "race_p1", "race_p2", "race_p3", "race_points",
+    ),
+    # A round concealed until it is run.
+    "flag": ("Mystery",), "track": ("Mystery",),
+}
+
+#: The artwork a picture lacks: how often it draws each thing the league has supplied nothing for, by class and name.
+type Lacking = Counter[tuple[str, str]]
 
 
 @dataclass(frozen=True)
 class Notices:
-    """The notices a step's pictures must bring: one block for each of *pictures*, by its name and in order, that
-    name nothing but the *known*."""
+    """The notices a step's pictures must bring: one block for each picture, by its name and in order, that reports
+    exactly what the picture is *lacking*. The bot's own tyres, weather and markers may be reported besides: how
+    many there are follows from what a preview makes up, not from the Fixture."""
 
-    pictures: tuple[str, ...]
-    known: Collection[str]
+    lacking: Mapping[str, Lacking]
+
+    @property
+    def pictures(self) -> tuple[str, ...]:
+        return tuple(self.lacking)
 
     def entry(self, opening: str) -> Callable[[str], list[str]]:
         """A check of a log entry that opens with *opening* and holds every block."""
@@ -69,38 +90,46 @@ class Notices:
         if named != tuple(pictures):
             return [f"has the notices of {list(named)}, not of {list(pictures)}"]
         return [f"{fault}, under {name}" for name, (_heading, lines) in zip(named, blocks, strict=True)
-                for fault in self._faults_beneath(lines)]
+                for fault in self._faults_beneath(lines, self.lacking[name])]
 
-    def _faults_beneath(self, lines: list[str]) -> list[str]:
+    def _faults_beneath(self, lines: list[str], lacking: Lacking) -> list[str]:
         heading = _HEADING.fullmatch(lines[0]) if lines else None
         if heading is None:
             return [f"has the heading {lines[:1]}, where only {HEADING!r} may stand"]
-        found, total = [], 0
+        found: list[str] = []
+        total = 0
+        reported: Lacking = Counter()
         for line in lines[1:]:
             notice = _NOTICE.fullmatch(line)
             if notice is None:
                 found.append(f"has a notice that no notice reads like: {line!r}")
                 continue
-            total += int(notice["times"] or 1)
+            times = int(notice["times"] or 1)
+            total += times
             if (notice["times"] is None) != (notice["field"] is not None) or notice["times"] == "1":
                 found.append(f"names neither a field nor a count, or both: {line!r}")
-            if notice["named"] is not None and notice["named"] not in self.known:
-                found.append(f"names {notice['named']!r}, which the Fixture does not have")
+            kind, name = notice["class"] or notice["own_class"], notice["named"] or notice["own_named"]
+            if notice["own_class"] and (
+                name not in _OWN.get(kind, ()) or notice["file"] != name.lower().replace(" ", "_")
+            ):
+                found.append(f"reports artwork of the bot's own that it does not have: {line!r}")
+            if notice["class"] or kind in ("flag", "track"):
+                reported[kind, name] += times
         if total != int(heading[1] or 1) or heading[1] in ("0", "1") or total == 0:
             found.append(f"counts {heading[1] or 1} in its heading and {total} beneath")
+        found += [f"says {times} too few times that there is no {kind} for {name!r}"
+                  for (kind, name), times in (lacking - reported).items()]
+        found += [f"says {times} too many times that there is no {kind} for {name!r}"
+                  for (kind, name), times in (reported - lacking).items()]
         return found
 
 
 def not_as_logged(state: State, replies: Iterable[Message], log: Iterable[Message]) -> list[str]:
-    """What the notices in *replies* say otherwise than the *log*, and which of their links does not lead to the
-    message that holds them."""
-    logged = list(log)
+    """What the notices in *replies* say otherwise than the *log*, and which of their links does not lead to the entry
+    that holds them, which is to the first message of it."""
     in_log = {
-        heading[1]: lines for entry in entries_of(logged) for heading, lines in _blocks(entry, _LOGGED) if heading
-    }
-    links = {
-        f"https://discord.com/channels/{state.server.id}/{message.channel_id}/{message.id}": message.content
-        for message in logged
+        heading[1]: (first, lines) for first, entry in entries_of(log)
+        for heading, lines in _blocks(entry, _LOGGED) if heading
     }
     told = "\n".join(message.content for message in replies).partition(f"{SECTION}\n")[2]
     wrong = []
@@ -108,10 +137,15 @@ def not_as_logged(state: State, replies: Iterable[Message], log: Iterable[Messag
         if heading is None:
             continue
         name, link = heading[1], heading[2]
-        if lines != in_log.get(name):
-            wrong.append(f"The reply's notices on {name} are not the log's: {lines}, and in the log {in_log.get(name)}")
-        if link not in links:
-            wrong.append(f"The link beside {name} leads to no message of this step in the log: {link}")
+        if name not in in_log:
+            wrong.append(f"The log has no notices on {name}")
+            continue
+        first, logged = in_log[name]
+        if lines != logged:
+            wrong.append(f"The reply's notices on {name} are not the log's: {lines}, and in the log {logged}")
+        leads_to = f"https://discord.com/channels/{state.server.id}/{first.channel_id}/{first.id}"
+        if link != leads_to:
+            wrong.append(f"The link beside {name} does not lead to its entry in the log, {leads_to}, but to {link}")
     return wrong
 
 

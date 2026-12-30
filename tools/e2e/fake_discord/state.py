@@ -193,6 +193,8 @@ class State:
     messages: dict[str, Message] = field(default_factory=dict)
     #: Everything that became of any message while this server ran, in order.
     happenings: list[Happening] = field(default_factory=list)
+    #: The name of each channel whose permissions the bot changed while this server ran, in order.
+    channel_changes: list[str] = field(default_factory=list)
     #: What the tester did with the bot while this server ran, by each one's token.
     interactions: dict[str, Interaction] = field(default_factory=dict)
 

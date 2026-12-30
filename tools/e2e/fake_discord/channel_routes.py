@@ -138,6 +138,7 @@ def _change(asked: Asked) -> Any:
         if any((each.allow | each.deny) & ~has for each in overwrites):
             raise missing_permissions()
     channel.overwrites = overwrites
+    state.channel_changes.append(channel.name)
     payload = {**channel.payload(), "guild_id": state.server.id}
     asked.tell("CHANNEL_UPDATE", payload, GUILDS)
     return payload

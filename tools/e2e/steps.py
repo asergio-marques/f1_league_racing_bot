@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import pictures
+from .fake_discord import permissions
 from .fake_discord.interactions import THINK, Interaction
 from .fake_discord.messages import Message
 from .fake_discord.state import DELETED, EDITED, POSTED
@@ -48,15 +49,30 @@ Text = str | re.Pattern[str] | Callable[[str], list[str]]
 LOG_RULE = re.compile(r"\n―+$")
 
 
+#: The permissions a spec speaks of.
+_PERMISSIONS = {
+    "view": permissions.VIEW_CHANNEL, "send": permissions.SEND_MESSAGES,
+    "use commands": permissions.USE_APPLICATION_COMMANDS,
+}
+
+
+@dataclass(frozen=True)
+class Picture:
+    """A picture as a step expects it: the shipped template it is drawn from, by name, and the name of its file, which
+    says whose it is."""
+
+    template: str
+    filename: str
+
+
 @dataclass(frozen=True)
 class Said:
     """A message as a step expects it. A text alone stands for one with nothing else to it."""
 
     text: Text
     buttons: tuple[str, ...] = ()
-    #: The shipped template each of its pictures is drawn from, by name.
-    pictures: tuple[str, ...] = ()
-    #: The roles it notifies, by name.
+    pictures: tuple[Picture, ...] = ()
+    #: The roles and members it notifies, by name.
     pings: tuple[str, ...] = ()
     #: Whether it has been deleted again by the end of the step.
     gone: bool = False
@@ -116,12 +132,14 @@ class Step:
     async def expect(
         self, *, replies: Sequence[Expected] = (), posts: Mapping[str, Sequence[Expected]] | None = None,
         log: Sequence[Text] = (), changed: Sequence[tuple[Message, Expected]] = (), deleted: Sequence[Message] = (),
+        channels: Sequence[str] = (),
     ) -> Seen:
         """Wait until the bot is done, and hold what came since the step last looked against what it expects.
 
         *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name;
         *log* the entries of the log channel, a long one put together again. *changed* are messages that were
-        there before, and what each says now, and *deleted* those that are gone.
+        there before, and what each says now, and *deleted* those that are gone. *channels* are those whose
+        permissions the bot changed, by name.
         """
         posts = posts or {}
         wrong: list[str] = []
@@ -130,7 +148,7 @@ class Step:
         moved_at = 0.0
         while True:
             await self.spec.settled()
-            seen, wrong = self._judge(replies, posts, log, changed, deleted)
+            seen, wrong = self._judge(replies, posts, log, changed, deleted, channels)
             if (at := self.spec.progress()) != before:
                 before, moved_at = at, time.monotonic()
             if not wrong or time.monotonic() - moved_at > SECONDS_OF_GRACE:
@@ -139,11 +157,12 @@ class Step:
         self.wrong += wrong
         self._keep_pictures(replies, posts, changed, seen)
         self.spec.judged = len(self.spec.run.discord.state.happenings)
+        self.spec.judged_channels = len(self.spec.run.discord.state.channel_changes)
         return seen
 
     def _judge(
         self, replies: Sequence[Expected], posts: Mapping[str, Sequence[Expected]], log: Sequence[Text],
-        changed: Sequence[tuple[Message, Expected]], deleted: Sequence[Message],
+        changed: Sequence[tuple[Message, Expected]], deleted: Sequence[Message], channels: Sequence[str],
     ) -> tuple[Seen, list[str]]:
         state = self.spec.run.discord.state
         new = state.happenings[self.spec.judged:]
@@ -164,7 +183,10 @@ class Step:
                 wrong.append(f"A reply is there for everyone to see:\n{_block(message.content)}")
         for channel in dict.fromkeys([*posts, *seen.posts]):
             wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
-        wrong += _compare_log(log, seen.log)
+        wrong += self._compare_log(log, seen.log)
+        reached = state.channel_changes[self.spec.judged_channels:]
+        if sorted(set(reached)) != sorted(channels):
+            wrong.append(f"The bot changed the permissions of the channels {sorted(set(reached))}, not {list(channels)}")
 
         now = {id(each.message): each.message for each in new if each.kind == EDITED and id(each.message) not in here}
         for message, expected in changed:
@@ -200,14 +222,17 @@ class Step:
                     if each.attachments or each.components or each.pings or each.id not in state.messages:
                         wrong.append(f"{where} goes on in a message that is more than text, or is gone")
             wrong += [f"{where} {fault}" for fault in _faults(said.text, text)]
-            buttons = tuple(button["label"] for button in buttons_of(message))
+            buttons = tuple(
+                button["label"] + (" (cannot be pressed)" if button["disabled"] else "") for button in buttons_of(message)
+            )
             if buttons != said.buttons:
                 wrong.append(f"{where} has the buttons {list(buttons)}, not {list(said.buttons)}")
-            if len(message.attachments) != len(said.pictures):
-                wrong.append(f"{where} carries {len(message.attachments)} files, not {len(said.pictures)}")
-            pings = tuple(state.server.roles[role].name for role in message.pings)
+            files = [attachment.filename for attachment in message.attachments]
+            if files != [picture.filename for picture in said.pictures]:
+                wrong.append(f"{where} carries {files}, not {[picture.filename for picture in said.pictures]}")
+            pings = self._names_of(message.pings)
             if pings != said.pings:
-                wrong.append(f"{where} notifies the roles {list(pings)}, not {list(said.pings)}")
+                wrong.append(f"{where} notifies {list(pings)}, not {list(said.pings)}")
             if (message.id not in state.messages) != said.gone:
                 wrong.append(f"{where} {'still stands' if said.gone else 'has been deleted'}")
         for each in expected[len(came):]:
@@ -216,6 +241,48 @@ class Step:
         for message in came[len(expected):]:
             wrong.append(f"A {what} came that the step does not expect:\n{_block(message.content)}")
         return wrong
+
+    def _names_of(self, ids: Iterable[str]) -> tuple[str, ...]:
+        server = self.spec.run.discord.state.server
+        return tuple(server.roles[each].name if each in server.roles else server.members[each].user.username for each in ids)
+
+    def _compare_log(self, expected: Sequence[Text], came: Sequence[Message]) -> list[str]:
+        """What is wrong with the log: with its entries, and with any that is more than a text that stands."""
+        wrong = _compare_entries(expected, came)
+        for message in came:
+            more = [
+                what for what, there in (
+                    ("has files", message.attachments), ("has buttons", message.components),
+                    (f"notifies {list(self._names_of(message.pings))}", message.pings),
+                    ("has been deleted", message.id not in self.spec.run.discord.state.messages),
+                ) if there
+            ]
+            wrong += [f"A message in the log {each}:\n{_block(message.content)}" for each in more]
+        return wrong
+
+    def check_deleted_after(self, notices: Sequence[Message], posts: Sequence[Message]) -> None:
+        """Check that each of the *notices*, all deleted by now, stood until every one of the *posts* was up."""
+        order = [(each.kind, id(each.message)) for each in self.spec.run.discord.state.happenings]
+        up = max((order.index((POSTED, id(post))) for post in posts), default=-1)
+        for notice in notices:
+            gone = (DELETED, id(notice))
+            self.check(
+                gone not in order or order.index(gone) > up,
+                f"This was deleted before all it announced was up:\n{_block(notice.content)}",
+            )
+
+    def check_permissions(self, channel: str, expected: Mapping[str, tuple[Sequence[str], Sequence[str]]]) -> None:
+        """Check that *channel* sets the permissions *expected* and no other: by the name of a role or a member, what
+        each is allowed and what each is denied."""
+        server = self.spec.run.discord.state.server
+        found = next(each for each in server.channels.values() if each.name == channel)
+        wanted = {
+            name: tuple(sum(_PERMISSIONS[each] for each in side) for side in sides) for name, sides in expected.items()
+        }
+        came = {
+            name: (each.allow, each.deny) for each in found.overwrites for name in self._names_of([each.id])
+        }
+        self.check(came == wanted, f"#{channel} sets the permissions {came}, not {wanted}")
 
     def _keep_pictures(
         self, replies: Sequence[Expected], posts: Mapping[str, Sequence[Expected]],
@@ -230,12 +297,12 @@ class Step:
         for where, expected, came in groups:
             for at, message in enumerate(came):
                 said = expected[at] if at < len(expected) else None
-                templates = said.pictures if isinstance(said, Said) else ()
-                for attachment, template in zip(message.attachments, templates, strict=False):
+                expected_here = said.pictures if isinstance(said, Said) else ()
+                for attachment, picture in zip(message.attachments, expected_here, strict=False):
                     self.spec.kept += 1
                     name = f"{self.number:02d}-{self.spec.kept:03d}-{where}-{attachment.filename}"
                     path = self.spec.run.folder.pictures / name
-                    self.wrong += pictures.keep(attachment, path, pictures.canvas(self.spec.templates, template))
+                    self.wrong += pictures.keep(attachment, path, pictures.canvas(self.spec.templates, picture.template))
                     self.to_look_at.append(name)
 
 
@@ -252,12 +319,25 @@ class Spec:
     last: int
     #: How much of what happened on the server has been held against a step.
     judged: int = 0
+    #: And of the changes to its channels.
+    judged_channels: int = 0
     kept: int = 0
     done: list[int] = field(default_factory=list)
 
     @property
     def templates(self) -> Path:
         return self.run.folder.bot / "resources" / "defaults" / "templates"
+
+    def nothing_more(self) -> None:
+        """Hold against the spec whatever the bot did since its last step was judged."""
+        state = self.run.discord.state
+        for late in state.happenings[self.judged:]:
+            self.run.wrong.append(
+                f"{self.name}: after its last step, a message was {late.kind}:\n{_block(late.content)}"
+            )
+        for channel in state.channel_changes[self.judged_channels:]:
+            self.run.wrong.append(f"{self.name}: after its last step, the permissions of #{channel} were changed")
+        self.judged, self.judged_channels = len(state.happenings), len(state.channel_changes)
 
     @property
     def reached_its_end(self) -> bool:
@@ -293,10 +373,7 @@ class Spec:
         try:
             yield
             await asyncio.sleep(SECONDS_AT_THE_END)
-            for late in self.run.discord.state.happenings[self.judged:]:
-                self.run.wrong.append(
-                    f"{self.name}: after its last step, a message was {late.kind}:\n{_block(late.message.content)}"
-                )
+            self.nothing_more()
         except CannotDo:
             pass
         except Exception:  # noqa: BLE001 - what went wrong before a mistake in a script is still to be told
@@ -374,9 +451,9 @@ def _block(text: str) -> str:
     return "\n".join(f"    | {line}" for line in text.split("\n"))
 
 
-def _compare_log(expected: Sequence[Text], came: Sequence[Message]) -> list[str]:
-    """What is wrong with the log."""
-    entries = entries_of(came)
+def _compare_entries(expected: Sequence[Text], came: Sequence[Message]) -> list[str]:
+    """What is wrong with the entries of the log."""
+    entries = [entry for _first, entry in entries_of(came)]
     ended = not came or LOG_RULE.search(came[-1].content)
     wrong = [] if ended else [f"The last entry of the log does not end with its rule:\n{_block(entries[-1])}"]
     for number, (each, entry) in enumerate(zip(expected, entries, strict=False), start=1):
@@ -387,17 +464,19 @@ def _compare_log(expected: Sequence[Text], came: Sequence[Message]) -> list[str]
     return wrong
 
 
-def entries_of(log: Iterable[Message]) -> list[str]:
-    """The entries of the *log*, each without the rule it ends with. A long one comes in several messages."""
-    entries: list[str] = []
+def entries_of(log: Iterable[Message]) -> list[tuple[Message, str]]:
+    """The entries of the *log*: the first message of each, and the whole of it without the rule it ends with. A long
+    one comes in several messages."""
+    entries: list[tuple[Message, str]] = []
     ended = True
     for message in log:
         if ended:
-            entries.append(message.content)
+            entries.append((message, message.content))
         else:
-            entries[-1] += "\n" + message.content
+            first, entry = entries[-1]
+            entries[-1] = first, f"{entry}\n{message.content}"
         ended = LOG_RULE.search(message.content) is not None
-    return [LOG_RULE.sub("", entry) for entry in entries]
+    return [(first, LOG_RULE.sub("", entry)) for first, entry in entries]
 
 
 def in_code(text: str) -> str:
