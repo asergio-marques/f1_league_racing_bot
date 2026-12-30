@@ -43,6 +43,9 @@ CHANGEABLE: dict[str, tuple[Any, ...]] = {
     "issue": (int, None), "milestone": (str, None), "same_as": (str, None), "why": (str,),
 }
 
+#: Anybody's home folder, a Windows one as WSL has it included.
+_HOMES = re.compile(r"(/mnt/[a-z]/Users|[A-Za-z]:\\Users|/home|/Users)[/\\][^/\\\s'\"`<>:,;)]+")
+
 _BLAMED = {"bot": "the bot", "spec": "the spec", "tool": "the tool", "unknown": "not settled"}
 
 
@@ -383,5 +386,5 @@ def _read(path: Path) -> dict[str, Any]:
 
 
 def _save(path: Path, text: str) -> None:
-    """Write *text* to *path*, without the folder that names whoever runs this."""
-    path.write_text(text.replace(str(Path.home()), "~"), encoding="utf-8")
+    """Write *text* to *path*, without the home folders that name whoever ran it, on this machine or another."""
+    path.write_text(_HOMES.sub("~", text.replace(str(Path.home()), "~")), encoding="utf-8")
