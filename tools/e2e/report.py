@@ -35,8 +35,13 @@ from .run_folder import past_runs, still_going
 
 ABOUT, VERIFIED, CHANGES = "about.json", "verified.json", "changes.json"
 
-#: What the owner may change of a finding.
-CHANGEABLE = {"blame", "kind", "priority", "fit", "status", "issue", "milestone", "bot_shown_right", "same_as", "dropped", "why"}
+#: What may be changed of a finding, and what to. A type stands for anything of it.
+CHANGEABLE: dict[str, tuple[Any, ...]] = {
+    "blame": ("bot", "spec", "tool", "unknown"), "kind": ("defect", "feature-request"),
+    "priority": ("Critical", "High", "Medium", "Low"), "status": ("new", "tracked", "regression"),
+    "fit": (True, False, None), "bot_shown_right": (True, False), "dropped": (True, False),
+    "issue": (int, None), "milestone": (str, None), "same_as": (str, None), "why": (str,),
+}
 
 _BLAMED = {"bot": "the bot", "spec": "the spec", "tool": "the tool", "unknown": "not settled"}
 
@@ -132,16 +137,31 @@ def _spec(named: dict[str, Any], folder: Path) -> _Spec:
 
 
 def _change(specs: list[_Spec], changes: dict[str, dict[str, Any]]) -> None:
-    """Make the owner's *changes*, by the finding's ID. One they dropped is gone, and one that is the same as another
-    stays under its own spec and counts once."""
+    """Make the *changes*, by the finding's ID. One that is dropped is gone. One that is the same as another stays
+    under its own spec, and what is changed of the other is changed of it.
+
+    Raises `ValueError` for any that cannot be made.
+    """
     known = {finding["id"]: finding for finding in _all(specs)}
     for id_, change in changes.items():
-        if id_ not in known or {*change} - CHANGEABLE or change.get("same_as", next(iter(known))) not in known:
+        if id_ not in known or not all(_may_be(what, value) for what, value in change.items()):
             raise ValueError(f"{CHANGES} has a change that cannot be made: {id_}: {change}")
-        known[id_].update(change)
-        known[id_]["changed"] = True
+        known[id_]["same_as"] = change.get("same_as")
+    for id_, finding in known.items():
+        if (same := finding.get("same_as")) and (same == id_ or same not in known or known[same].get("same_as")):
+            raise ValueError(f"{CHANGES} has {id_} the same as {same}, which must be another finding, and not itself the same as one")
+    for id_, finding in known.items():
+        for each in (finding.get("same_as"), id_):
+            if change := {what: value for what, value in changes.get(each or "", {}).items() if what != "same_as"}:
+                finding.update(change, changed=True)
     for spec in specs:
         spec.findings = [finding for finding in spec.findings if not finding.get("dropped")]
+
+
+def _may_be(what: str, value: Any) -> bool:
+    """Whether *what* of a finding may be changed to *value*."""
+    return any(type(value) is each if isinstance(each, type) else value is each or value == each and type(value) is type(each)
+               for each in CHANGEABLE.get(what, ()))
 
 
 def _all(specs: list[_Spec]) -> list[dict[str, Any]]:
