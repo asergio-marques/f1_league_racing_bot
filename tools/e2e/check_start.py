@@ -6,25 +6,22 @@ import re
 
 from .bot_process import BotProcess
 from .fake_discord.server import FakeDiscord
-from .run import opened
-from .run_folder import RunFolder
+from .run import Run
 
 #: What `00-base` step 3 has the host log say, in order.
 STARTED = (r"Starting bot\.\.\.$", r"Logged in as .+ \(id=\d+\)$", r"Synced \d+ slash command\(s\)$")
 
 
-async def check_start(folder: RunFolder) -> list[str]:
-    """Start the bot in *folder*, stop it and start it again. Returns what went wrong, or nothing."""
-    async with opened(folder) as run:
-        run.wrong += check_up(await run.bot.start(), run.bot, run.discord)
-        for database in ("bot.db", "scheduler.db"):
-            if not (folder.bot / database).is_file():
-                run.wrong.append(f"{database} is not in the bot host folder")
-        first = _command_ids(run.discord)
-        run.wrong += check_up(await run.bot.restart(), run.bot, run.discord)
-        if _command_ids(run.discord) != first:
-            run.wrong.append("The commands synced after the restart are not those synced before it")
-    return run.wrong
+async def check_start(run: Run) -> None:
+    """Start the bot of *run*, stop it and start it again."""
+    run.wrong += check_up(await run.bot.start(), run.bot, run.discord)
+    for database in ("bot.db", "scheduler.db"):
+        if not (run.folder.bot / database).is_file():
+            run.wrong.append(f"{database} is not in the bot host folder")
+    first = _command_ids(run.discord)
+    run.wrong += check_up(await run.bot.restart(), run.bot, run.discord)
+    if _command_ids(run.discord) != first:
+        run.wrong.append("The commands synced after the restart are not those synced before it")
 
 
 def check_up(synced: int, bot: BotProcess, discord: FakeDiscord) -> list[str]:

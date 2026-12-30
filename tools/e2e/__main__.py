@@ -36,6 +36,7 @@ RUNS = Path.home() / "e2e-tests" / "runs"
 WHAT = {
     "check-host": "say what this machine lacks for a run",
     "start": "check that the bot starts, stops and starts again",
+    "00-base": "run tests/e2e/00-base.md",
 }
 
 
@@ -60,13 +61,15 @@ def main() -> int:
 def _run(what: str, runs: Path) -> int:
     # Only now, the packages they need being there.
     from e2e.check_start import check_start
+    from e2e.run import run_script
     from e2e.run_folder import clear_old_runs, make_run_folder
+    from e2e.specs import spec_00_base
 
     for old in clear_old_runs(what, runs=runs):
         print(f"Deleted an old run: {old}")
     folder = make_run_folder(what, runs=runs)
     print(f"Run: {folder.path}")
-    wrong = asyncio.run(check_start(folder))
+    wrong = asyncio.run(run_script(folder, {"start": check_start, "00-base": spec_00_base.script}[what]))
     for each in wrong:
         print(f"FAILED: {each}")
     if not wrong:
