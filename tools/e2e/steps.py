@@ -151,6 +151,8 @@ class Step:
     #: What may go wrong beneath the step, each once.
     allowed: list[str] = field(default_factory=list)
     to_look_at: list[str] = field(default_factory=list)
+    #: Those of them whose words the step's own check has read.
+    words_checked: list[str] = field(default_factory=list)
     #: The IDs of what the pictures that came were drawn from.
     drawn: set[str] = field(default_factory=set)
 
@@ -476,6 +478,7 @@ class Step:
                     self.drawn |= {*drawing.words, *drawing.images} if drawing else set()
                     if picture.shows is not None and drawing is not None:
                         self.wrong += [f"The picture {name} {fault}" for fault in picture.shows(drawing)]
+                        self.words_checked.append(name)
                     self.to_look_at.append(name)
 
 
@@ -519,7 +522,7 @@ class Spec:
             raise ValueError(f"{self.name} goes from step {self.done[-1:]} to step {number}")
         name = called or f"step {number}"
         step = Step(self, number)
-        self.run.record.write("step", spec=self.name, step=number)
+        self.run.record.write("step", spec=self.name, step=number, last=self.last)
         try:
             yield step
         except CannotDo as cannot:
@@ -535,7 +538,7 @@ class Spec:
             self.run.wrong += [f"{self.name} {name}: {each}" for each in step.wrong]
             self.run.record.write(
                 "step done", spec=self.name, step=number, wrong=step.wrong, passed_over=step.passed_over,
-                to_look_at=step.to_look_at,
+                to_look_at=step.to_look_at, words_checked=step.words_checked,
             )
             print(f"  {name}: {'WRONG' if step.wrong else 'as expected'}", flush=True)
 
