@@ -8,7 +8,8 @@ steps of `tests/e2e/00-base.md`, and the quick check that this tool works before
 It tests the checkout it lies in, from a copy, and needs nothing but the virtualenv: no token, no `.env` and
 no network. In a worktree, use the main checkout's virtualenv. Every run keeps a folder of its own under
 `~/e2e-tests/runs/`, or under `--runs`: `host.log` is what the bot printed, `record.jsonl` what the server saw,
-and `bot/` the bot host folder. It runs on Linux and WSL. It is no part of the pytest suite and has no tests.
+and `bot/` the bot host folder. A run that passed keeps all but its copy of the bot, and old runs are deleted
+as `run_folder.py` says. It runs on Linux and WSL. It is no part of the pytest suite and has no tests.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ sys.path[:] = [str(TOOLS), *(p for p in sys.path if Path(p or ".").resolve() != 
 from e2e.bot_process import BotFailed, BotProcess  # noqa: E402
 from e2e.fake_discord.record import Record  # noqa: E402
 from e2e.fake_discord.server import FakeDiscord  # noqa: E402
-from e2e.run_folder import RUNS, RunFolder, make_run_folder, tested  # noqa: E402
+from e2e.run_folder import RUNS, RunFolder, clear_old_runs, make_run_folder, tested  # noqa: E402
 
 #: What `00-base` step 3 has the host log say, in order.
 STARTED = (r"Starting bot\.\.\.$", r"Logged in as .+ \(id=\d+\)$", r"Synced \d+ slash command\(s\)$")
@@ -94,11 +95,15 @@ def main() -> int:
     parser.add_argument("what", choices=["start"], help="start: check that the bot starts, stops and starts again")
     parser.add_argument("--runs", type=Path, default=RUNS, help=f"where runs are kept (default: {RUNS})")
     arguments = parser.parse_args()
+    for old in clear_old_runs(arguments.what, runs=arguments.runs):
+        print(f"Deleted an old run: {old}")
     folder = make_run_folder(arguments.what, runs=arguments.runs)
     print(f"Run: {folder.path}")
     wrong = asyncio.run(check_start(folder))
     for each in wrong:
         print(f"FAILED: {each}")
+    if not wrong:
+        folder.trim()
     print(f"{arguments.what}: {'failed' if wrong else 'passed'}")
     return 1 if wrong else 0
 

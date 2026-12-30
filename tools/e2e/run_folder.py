@@ -8,14 +8,22 @@ share nothing.
 **Only what git knows is copied,** the changes not yet committed included. A league's own artwork in
 `resources/league/`, which git ignores, is left behind: it differs from one machine to another, and with it
 what the bot draws and the image notices it gives. Every run draws the packaged artwork instead.
+
+**Runs do not pile up.** One that passed gives up its copy of the bot, which its record names by commit, and
+one that failed keeps it. As a run starts, the older runs of its spec go, but for the newest `KEPT`, the
+newest that passed and any still going. Only a folder that is seen to be a run is ever deleted.
 """
 from __future__ import annotations
 
+import fcntl
+import json
+import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import IO
 
 #: The checkout this tool lies in, which is the one it tests.
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,10 +34,19 @@ RUNS = Path.home() / "e2e-tests" / "runs"
 
 COPIED = ("src", "resources")
 
+#: How many runs of a spec are kept, the one starting left out.
+KEPT = 5
+
+
+RECORD = "record.jsonl"
+_GOING = "going"
+
 
 @dataclass(frozen=True)
 class RunFolder:
     path: Path
+    #: Held locked for as long as the run goes, so that no other run takes it for an old one.
+    going: IO[str] = field(repr=False)
 
     @property
     def bot(self) -> Path:
@@ -49,12 +66,20 @@ class RunFolder:
     @property
     def record(self) -> Path:
         """What the fake Discord recorded."""
-        return self.path / "record.jsonl"
+        return self.path / RECORD
+
+    def trim(self) -> None:
+        """Delete the copy of the bot, once the run has passed."""
+        for part in COPIED:
+            shutil.rmtree(self.bot / part)
 
 
 def make_run_folder(name: str, *, runs: Path = RUNS, root: Path = ROOT) -> RunFolder:
     """Make the folder of a new run of *name* under *runs*, holding a copy of the bot in the checkout *root*."""
-    folder = RunFolder(_new_folder(runs.resolve(), f"{name}-{datetime.now().astimezone():%Y-%m-%d-%H%M}"))
+    path = _new_folder(runs.resolve(), f"{name}-{datetime.now().astimezone():%Y-%m-%d-%H%M}")
+    going = (path / _GOING).open("w")
+    fcntl.flock(going, fcntl.LOCK_EX)
+    folder = RunFolder(path, going)
     folder.temporary.mkdir()
     folder.bot.mkdir()
     for name in _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *COPIED).split("\0"):
@@ -74,6 +99,54 @@ def tested(root: Path = ROOT) -> dict[str, object]:
     """What a run made now tests: the commit, and the changes to it."""
     changed = _git(root, "status", "--porcelain", "--", *COPIED).splitlines()
     return {"commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed]}
+
+
+def past_runs(name: str, *, runs: Path = RUNS) -> list[Path]:
+    """The folders under *runs* of the runs of *name* that are over, the newest first."""
+    pattern = re.compile(rf"{re.escape(name)}-\d{{4}}-\d\d-\d\d-\d{{4}}(-\d+)?")
+    found = [
+        (line["at"], path) for path in (runs.iterdir() if runs.is_dir() else ())
+        if pattern.fullmatch(path.name) and not path.is_symlink()
+        and (line := _line_of(path, 0)) is not None and line.get("kind") == "run" and not _is_going(path)
+    ]
+    return [path for _at, path in sorted(found, reverse=True)]
+
+
+def passed(run: Path) -> bool:
+    """Whether the run in the folder *run* came to its end with nothing wrong."""
+    line = _line_of(run, -1)
+    return line is not None and line.get("kind") == "result" and line.get("wrong") == []
+
+
+def clear_old_runs(name: str, *, runs: Path = RUNS) -> list[Path]:
+    """Delete the runs of *name* under *runs* that are not to be kept, and give their folders."""
+    past = past_runs(name, runs=runs)
+    keep = {*past[:KEPT], *[path for path in past if passed(path)][:1]}
+    old = [path for path in past if path not in keep]
+    for path in old:
+        # Another run that starts at this moment may be deleting the same one.
+        shutil.rmtree(path, ignore_errors=True)
+    return old
+
+
+def _line_of(run: Path, index: int) -> dict[str, object] | None:
+    """The line at *index* of the record of the folder *run*, or None where there is no such line."""
+    try:
+        line = json.loads((run / RECORD).read_text(encoding="utf-8").splitlines()[index])
+    except (OSError, ValueError, IndexError):
+        return None
+    return line if isinstance(line, dict) and "at" in line else None
+
+
+def _is_going(run: Path) -> bool:
+    try:
+        with (run / _GOING).open() as going:
+            fcntl.flock(going, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
 
 
 def _new_folder(runs: Path, name: str) -> Path:
