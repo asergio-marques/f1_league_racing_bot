@@ -96,6 +96,10 @@ For each finding, in this order:
    with `git diff <that commit> HEAD -- tests/e2e/<spec>.md`.
 3. **New:** neither.
 
+A finding that the maintainer has accepted or rejected before is settled: do not report it again, and name
+it in a note. An earlier report's `changes.json` marks it `dropped`, with why. Its `00-F1` is the `F1` of
+`00-base` in that report's `verified.json`.
+
 Say what you compared it with, and say so where there was nothing to compare with or GitHub could not be
 asked.
 
