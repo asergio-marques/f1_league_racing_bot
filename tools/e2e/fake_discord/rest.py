@@ -1,6 +1,6 @@
 """The requests the fake Discord answers, and the refusal of every other.
 
-`ROUTES`, here and in `channel_routes.py`, is the whole of what it knows: each request,
+`ROUTES`, here and in `channel_routes.py` and `interactions.py`, is the whole of what it knows: each request,
 with the function that answers it. A request that is not there, or that carries a query or a field its route
 does not name, is a fault of the run. It is answered 501, which discord.py neither retries nor takes for a
 thing that is gone.
@@ -15,7 +15,7 @@ from typing import Any
 
 from aiohttp import web
 
-from . import channel_routes
+from . import channel_routes, interactions
 from .commands import errors_in, unknown_in
 from .messages import Upload
 from .record import Record
@@ -60,6 +60,7 @@ ROUTES: tuple[Route, ...] = (
     Route("PUT", "/applications/{application_id}/commands", _sync_commands, takes_body=True),
     Route("PUT", "/applications/{application_id}/guilds/{server_id}/commands", _sync_commands, takes_body=True),
     *channel_routes.ROUTES,
+    *interactions.ROUTES,
 )
 
 
