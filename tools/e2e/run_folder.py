@@ -40,7 +40,7 @@ KEPT = 5
 #: The scripts of the specs after `00-base`, what only they use, and what judges a run once it is over: the base they
 #: start from owes nothing to them. Any other file of this tool may have had a hand in it.
 LATER = re.compile(
-    r"(specs/(spec_(?!00_base).*|season|season_results|full_season_tables)|candidate|report|to_judge)\.py"
+    r"(specs/(spec_(?!00_base).*|season|season_results|story|full_season_tables)|candidate|report|to_judge)\.py"
 )
 
 RECORD = "record.jsonl"

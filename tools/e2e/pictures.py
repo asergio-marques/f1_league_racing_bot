@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -72,16 +72,27 @@ class Drawing:
     missing: dict[str, str]
     #: The colour each text is drawn in, where it has one of its own.
     colours: dict[str, str]
+    #: The numbers of the rounds that are covered as called off.
+    called_off: frozenset[int]
+    #: Whether any check has asked for them.
+    _asked: set[str] = field(default_factory=set)
 
     @property
     def rows(self) -> int:
         """How many rows its table has."""
         return len({found[1] for id_ in self.words if (found := re.match(r"row_(\d+)_", id_))})
 
+    def veiled(self, round_: int) -> bool:
+        """Whether the round of that number is covered as called off."""
+        self._asked.add("called off")
+        return round_ in self.called_off
+
     def unasked(self) -> list[str]:
         """What the picture shows that no check has asked for: its words, and the images that are artwork the bot
         chooses between. What stands in for artwork the league did not supply is for the notices to tell."""
         words = [f"{id_}: {held!r}" for id_, held in self.words.items() if held and id_ not in self.words.asked]
+        if self.called_off and not self._asked:
+            words.append(f"the rounds {sorted(self.called_off)} covered as called off")
         return words + [
             f"{id_}: the image {held}" for id_, held in self.images.items()
             if held not in ("", "fallback") and id_ not in self.images.asked
@@ -96,7 +107,7 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
     path = drawings / f"{hashlib.sha256(picture).hexdigest()}.svg"
     if not path.is_file():
         return None
-    words, images, missing, colours = {}, {}, {}, {}
+    words, images, missing, colours, called_off = {}, {}, {}, {}, set()
     # The drawing comes from this run's own bot, and is read all the same without anything from outside it.
     root = etree.parse(path, etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)).getroot()
     size = float(root.get("width", "inf").removesuffix("px")), float(root.get("height", "inf").removesuffix("px"))
@@ -115,7 +126,9 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
             link = urlsplit(href)
             if href and link.scheme != "data" and not (link.scheme == "file" and Path(unquote(link.path)).is_file()):
                 missing[id_] = href
-    return Drawing(Read(words), Read(images), missing, colours)
+        elif kind == "g" and (found := re.fullmatch(r"round_(\d+)_cancelled", id_)):
+            called_off.add(int(found[1]))
+    return Drawing(Read(words), Read(images), missing, colours, frozenset(called_off))
 
 
 def _words(element: etree._Element) -> str:

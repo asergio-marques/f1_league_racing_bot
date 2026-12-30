@@ -18,16 +18,16 @@ from ..run import Run
 from ..notices import Notices, all_of, in_sections, not_as_logged
 from ..steps import Expected, Said, Step, Text, deleted, entries_of, in_code, posted, removed
 from ..tester import buttons_of
-from .full_season_tables import ANNOUNCED, DECIDED, FINAL_ATTENDANCE, LEFT, PASTES, STANDINGS, Decided
+from .full_season_tables import ANNOUNCED, DECIDED, FINAL_ATTENDANCE, FROM_WITHIN, LEFT, PASTES, STANDINGS, STORY
 from .restoring import restore
-from .season import FINAL, WORDS, Round, Sanction, Season, answers_of, attendance_of, driver, named, prompt
+from .season import FINAL, WORDS, Sanction, Season, answers_of, driver, named, prompt
 from .season_results import faults_of_the_tables
+from .story import CALENDAR, Decided, Round
 
 NAME = "08-full-season"
 LAST = 89
 
-D1R1, D1R2, D1R3 = (Round("Division 1", number) for number in (1, 2, 3))
-D2R1, D2R2, D2R3 = (Round("Division 2", number) for number in (1, 2, 3))
+(D1R1, D1R2, D1R3), (D2R1, D2R2, D2R3) = CALENDAR.values()
 
 
 class FullSeason(Season):
@@ -539,7 +539,7 @@ class FullSeason(Season):
         tables the spec gives: `faults_of_the_tables` has held those against what each picture was checked for."""
         # Each with the step its standings were posted at, whose seats they show.
         for round_, at in ((D1R3, 71), (D2R3, 80)):
-            totals = {name: attendance_of(round_.division, name, 80) for name in self.seats(round_.division, 80)}
+            totals = {name: STORY.attendance_of(round_.division, name, 80) for name in self.seats(round_.division, 80)}
             step.check(
                 {name: total for name, total in totals.items() if total} == FINAL_ATTENDANCE[round_.division],
                 f"The spec's attendance of {round_.division} is not what its own steps come to: {totals}",
@@ -794,7 +794,7 @@ class FullSeason(Season):
                 f"{here}attendance": [f"{of}attendance.png"] * (1 + left.final),
                 f"{here}results": [
                     f"{of}round{number}_{session.lower().replace(' ', '_')}_results.png"
-                    for number in range(1, left.rounds + 1) for session in Round(division, number).sessions
+                    for number in range(1, left.rounds + 1) for session in CALENDAR[division][number - 1].sessions
                 ],
                 f"{here}weather": [f"{of}{left.forecast}.png"] if left.forecast else [],
                 f"{here}verdicts": [
@@ -930,12 +930,10 @@ PARTS = (
 
 async def script(run: Run) -> None:
     """Run the spec in *run*, from step 1, or from the checkpoint the run started from, to the last that can be done."""
-    season = FullSeason(run, NAME, LAST)
+    season = FullSeason(run, NAME, LAST, STORY)
     after = run.after or 0
     async with season.spec.going():
-        run.wrong += faults_of_the_tables({
-            (division, step): season.seats(division, step) for step, division, *_what in STANDINGS
-        })
+        run.wrong += faults_of_the_tables(STORY, STANDINGS, from_within=FROM_WITHIN)
         if after:
             season.spec.done.append(after)
             run.wrong += check_up(await run.bot.start(), run.bot, run.discord)

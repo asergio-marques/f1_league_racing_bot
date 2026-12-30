@@ -1,26 +1,19 @@
-"""The results of the season of `tests/e2e/08-full-season.md`: what each session of each round holds once a step is
-over, what it scores, and the championship that follows.
+"""The results of a spec's season: what each session of each round holds once a step is over, what it scores, and the
+championship that follows.
 
-It is worked out here, from what the spec pastes and decides and by the rules the spec gives, and never by the bot's own
-code. The totals and the orders the spec writes out are in `full_season_tables.py` besides, and `faults_of_the_tables`
+It is worked out here, from what the spec pastes and decides (its `Story`) and by the rules the spec gives, and never by
+the bot's own code. Where the spec writes out totals and orders, its script has them besides, and `faults_of_the_tables`
 holds the two against each other before a run begins.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from .fixture import DRIVERS, RESERVE, TEAMS, full_name
-from .full_season_tables import AMENDED, DECIDED, FROM_WITHIN, PASTES, RACED, STANDINGS
-
-#: What the Standard configuration scores, by place, and the fastest lap of a race that is no sprint, where its holder
-#: finishes among those who score.
-QUALIFYING_POINTS = (3, 2, 1)
-SPRINT_POINTS = tuple(range(10, 0, -1))
-RACE_POINTS = (30, 27, 24, 21, 18, 15, 13, 11, 9, 7, 5, 4, 3, 2, 1)
-FASTEST_LAP_POINTS = 2
+from .story import Of, Points, Story
 
 #: What stands in place of the time of a driver who did not finish.
 OUT = ("DNF", "DNS", "DSQ")
@@ -74,16 +67,16 @@ def classified(paste: str, session: str) -> list[Classified]:
     return rows
 
 
-def scored(rows: Iterable[Classified], session: str) -> list[Classified]:
-    """*rows*, in the order they finished, with the points each place of *session* takes."""
+def scored(rows: Iterable[Classified], session: str, by: Points) -> list[Classified]:
+    """*rows*, in the order they finished, with the points each place of *session* takes *by* a configuration."""
     rows = list(rows)
-    places = QUALIFYING_POINTS if not is_race(session) else SPRINT_POINTS if session == "Sprint Race" else RACE_POINTS
+    places = by.qualifying if not is_race(session) else by.sprint if session == "Sprint Race" else by.race
     fastest = holder_of_the_fastest_lap(rows) if session in ("Race", "Feature Race") else None
     done = []
     for at, row in enumerate(rows):
         points = places[at] if at < len(places) and row.finished else 0
-        bonus = bool(points) and fastest is not None and row.name == fastest.name
-        done.append(replace(row, points=points + (FASTEST_LAP_POINTS if bonus else 0), bonus=bonus))
+        bonus = row.finished and at < by.fastest_lap_places and fastest is not None and row.name == fastest.name
+        done.append(replace(row, points=points + (by.fastest_lap if bonus else 0), bonus=bonus))
     return done
 
 
@@ -109,27 +102,24 @@ def _in_order(rows: Sequence[Classified], session: str) -> list[Classified]:
     return [row for _at, row in sorted(enumerate(rows), key=key)]
 
 
-type Of = tuple[str, int]
-
-
-def results(of: Of, step: int) -> dict[str, list[Classified]]:
+def results(story: Story, of: Of, step: int) -> dict[str, list[Classified]]:
     """The results of each session of the round *of*, a division and a number, once *step* is over: of every session
     entered by then, by its name, as it stands."""
     held = {}
-    for session, entered in RACED[of].items():
+    for session, entered in story.raced.get(of, {}).items():
         pastes = [paste for at, paste in entered if at <= step]
-        amended = [paste for at, paste in AMENDED.get((of, session), ()) if at <= step]
+        amended = [paste for at, paste in story.amended.get((of, session), ()) if at <= step]
         if not pastes:
             continue
-        rows = classified(PASTES[(amended or pastes)[-1]], session)
-        decisions = [each for each in DECIDED if each.of == of and each.session == session and each.step <= step]
+        rows = classified(story.pastes[(amended or pastes)[-1]], session)
+        decisions = [each for each in story.decided if each.of == of and each.session == session and each.step <= step]
         for each in decisions:
             changes = {"time": each.time} if each.time else {}
             changes["appeal" if each.on_appeal else "penalty"] = each.column
             if each.time == "DSQ":
                 changes["other"] = ""
             rows = [replace(row, **changes) if row.name == each.driver else row for row in rows]
-        held[session] = scored(_in_order(rows, session) if decisions else rows, session)
+        held[session] = scored(_in_order(rows, session) if decisions else rows, session, story.scoring(step))
     return held
 
 
@@ -143,7 +133,9 @@ class Standing:
     points: int
 
 
-def championship(division: str, up_to: int, step: int, *, seats: Mapping[str, str | None], teams: bool = False) -> list[Standing]:
+def championship(
+    story: Story, division: str, up_to: int, step: int, *, seats: Mapping[str, str | None], teams: bool = False,
+) -> list[Standing]:
     """The drivers' championship of *division* after round *up_to*, or its *teams*', as it stands once *step* is over.
     *seats* are the teams its drivers hold a seat in when it is drawn.
 
@@ -154,7 +146,7 @@ def championship(division: str, up_to: int, step: int, *, seats: Mapping[str, st
     finishes: dict[str, list[tuple[int, int]]] = defaultdict(list)
     raced = set()
     for number in range(1, up_to + 1):
-        for session, rows in results((division, number), step).items():
+        for session, rows in results(story, (division, number), step).items():
             for place, row in enumerate(rows, start=1):
                 whose = row.team if teams else row.name
                 points[whose] += row.points
@@ -176,17 +168,24 @@ def championship(division: str, up_to: int, step: int, *, seats: Mapping[str, st
     return [Standing(whose, points[whose]) for whose in sorted(in_it, key=key)]
 
 
-def faults_of_the_tables(seats: Mapping[tuple[str, int], Mapping[str, str | None]]) -> list[str]:
-    """Where the totals the spec writes out are not those that its own pastes and decisions come to. *seats* are who
-    sits where in a division once a step is over."""
+#: The totals a spec writes out, by the step that gives them, the division, the round they stand after and whether they
+#: are the teams': each name with its total.
+type Totals = Mapping[tuple[int, str, int, bool], tuple[tuple[str, int], ...]]
+
+
+def faults_of_the_tables(
+    story: Story, totals: Totals, *, from_within: Collection[tuple[int, str, int, bool]] = (),
+) -> list[str]:
+    """Where the *totals* a spec writes out are not those that its own pastes and decisions come to. Those *from within*
+    begin further down than the first."""
     wrong = []
-    for (step, division, up_to, teams), told in STANDINGS.items():
+    for key, told in totals.items():
+        step, division, up_to, teams = key
         came = [(each.name, each.points) for each in championship(
-            division, up_to, step, seats=seats[division, step], teams=teams,
+            story, division, up_to, step, seats=story.seats(division, step), teams=teams,
         )]
         want = [(name, points) for name, points in told]
-        within = (step, division, up_to, teams) in FROM_WITHIN
-        first = [name for name, _points in came].index(want[0][0]) if within else 0
+        first = [name for name, _points in came].index(want[0][0]) if key in from_within else 0
         if came[first:first + len(want)] != want:
             wrong.append(f"The spec's totals of step {step}, {division}: {want}, and by its own results {came}")
     return wrong

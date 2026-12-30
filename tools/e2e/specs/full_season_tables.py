@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .story import Decided, Story
+
 #: What each step pastes, a step that repeats an earlier one's paste left out. The answers to a check-in, and the results
 #: of a session.
 PASTES = {
@@ -519,26 +521,6 @@ RACED = {
 AMENDED = {((_D1, 1), "Race"): ((86, 84),)}
 
 
-@dataclass(frozen=True)
-class Decided:
-    """What was decided of a driver in a session, from the step it was approved at."""
-
-    step: int
-    of: tuple[str, int]
-    session: str
-    driver: str
-    #: What was asked for, as it was typed, and what the picture's column shows of it.
-    value: str
-    column: str
-    #: What a verdict says of it.
-    says: str
-    description: str
-    justification: str
-    #: The driver's time with it, or what stands in its place, where it changes that.
-    time: str = ""
-    on_appeal: bool = False
-
-
 DECIDED = (
     Decided(20, (_D1, 1), "Race", "Rafael Rossi", "+5s", "+5s", "5 seconds added",
             "Gained an advantage leaving the track at Copse", "Track limits, lap 12", "+9.000"),
@@ -587,6 +569,12 @@ LIMITS = ((2, "RESERVE AT", 5), (50, "SACKED AT", 3), (72, "SACKED AT", 5))
 #: Who a sanction was carried out on, by the step, and what the sheets of the division say of it from then on.
 SANCTIONS = (
     (44, "Pim Prasert", _D1, "Moved to Reserve"), (56, "Kai Kimura", _D2, "Sacked"), (72, "Pim Prasert", _D1, "Sacked"),
+)
+
+
+STORY = Story(
+    pastes=PASTES, answers=ANSWERS, seat_changes=SEAT_CHANGES, raced=RACED, amended=AMENDED, decided=DECIDED,
+    charged=CHARGED, placed=PLACED, limits=LIMITS, sanctions=SANCTIONS,
 )
 
 

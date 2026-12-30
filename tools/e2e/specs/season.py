@@ -1,9 +1,10 @@
 """What a season does again and again, for the scripts that race one: a step of `/test-mode advance`, a forecast, a
 check-in, a results paste, a review and what each brings about, as `tests/e2e/08-full-season.md` tells of them.
 
-**Everything is told from the step's own number.** Who sits where, and who has answered what, follows from the tables of
-the spec (`full_season_tables.py`) and the step under way. What a step replaces is found where it stands on the server.
-So a script remembers nothing from one part to the next, and can go on from a checkpoint.
+**Everything is told from the step's own number.** Which rounds there are, who sits where and who has answered what
+follows from what the script says happens in its season (`story.Story`) and the step under way. What a step replaces is
+found where it stands on the server. So a script remembers nothing from one part to the next, and can go on from a
+checkpoint.
 """
 from __future__ import annotations
 
@@ -23,28 +24,16 @@ from ..pictures import Drawing, drawing_of
 from ..run import Run
 from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, edited, entries_of, in_code, posted, removed
 from ..tester import CannotDo
-from .fixture import DIVISIONS, DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
-from .full_season_tables import ANSWERS, CHARGED, LIMITS, PLACED, RACED, SANCTIONS, SEAT_CHANGES, Decided
+from .fixture import DIVISIONS, DRIVERS, RESERVE, TEAMS, Driver, badges, flags, full_name
 from .league import League, last_of, picture
 from .season_results import (
     NONE, OUT, Classified, Standing, championship, holder_of_the_fastest_lap, is_race, results,
 )
+from .story import Decided, Of, Round, Story
 
 #: What a driver answers a check-in call with: how the call marks it, and what a reply calls it.
 MARKS = {"accept": "(✅)", "tentative": "(❓)", "decline": "(❌)", None: "()"}
 WORDS = {"accept": "accepted", "tentative": "tentative", "decline": "declined"}
-
-FORMATS = {"Division 1": ("Normal", "Sprint", "Mystery"), "Division 2": ("Normal", "Sprint", "Normal")}
-#: The first race of each division, whose others follow a week apart.
-FIRST_RACE = {
-    "Division 1": datetime(2035, 3, 1, 20, tzinfo=UTC), "Division 2": datetime(2035, 3, 1, 21, tzinfo=UTC),
-}
-GRANDS_PRIX = {
-    "Silverstone Circuit": "British Grand Prix", "Hungaroring": "Hungarian Grand Prix", "Mystery": "Mystery Grand Prix",
-    "Autodromo Nazionale Monza": "Italian Grand Prix", "Circuit de Spa-Francorchamps": "Belgian Grand Prix",
-    "Circuit Zandvoort": "Dutch Grand Prix",
-}
-SPRINT_SESSIONS = ("Sprint Qualifying", "Sprint Race", "Feature Qualifying", "Feature Race")
 
 PROVISIONAL, POST_RACE, FINAL = "Provisional Results", "Post-Race Penalty Results", "Final Results"
 
@@ -64,70 +53,6 @@ def _ids(names: Iterable[str]) -> tuple[str, ...]:
 def named(name: str) -> str:
     """The driver called *name* as a reply or a post names one: by mention, and by the name the league knows."""
     return f"<@{driver(name).id}> ({name})"
-
-
-@dataclass(frozen=True)
-class Round:
-    """A round of a division."""
-
-    division: str
-    number: int
-
-    @property
-    def tier(self) -> int:
-        return tuple(ROUNDS).index(self.division) + 1
-
-    @property
-    def track(self) -> Track:
-        return ROUNDS[self.division][self.number - 1]
-
-    @property
-    def grand_prix(self) -> str:
-        return GRANDS_PRIX[self.track.name]
-
-    @property
-    def format(self) -> str:
-        return FORMATS[self.division][self.number - 1]
-
-    @property
-    def sessions(self) -> tuple[str, ...]:
-        return SPRINT_SESSIONS if self.format == "Sprint" else ("Qualifying", "Race")
-
-    def sessions_of(self, number: int) -> tuple[str, ...]:
-        """The sessions of round *number* of the same division."""
-        return Round(self.division, number).sessions
-
-    @property
-    def start(self) -> datetime:
-        return FIRST_RACE[self.division] + timedelta(weeks=self.number - 1)
-
-    @property
-    def of(self) -> tuple[str, int]:
-        return self.division, self.number
-
-    @property
-    def called(self) -> str:
-        return f"round {self.number} ({self.division})"
-
-    @property
-    def titled(self) -> str:
-        return f"Round {self.number} ({self.track.name})"
-
-    @property
-    def lines(self) -> tuple[str, str]:
-        """What the log says of a step of it."""
-        return f"division: {self.division}", f"round: {self.number}"
-
-    @property
-    def flag(self) -> Lacking:
-        return Counter([("flag", self.track.country)])
-
-    def here(self, what: str) -> str:
-        """The name of the division's channel for *what*."""
-        return f"d{self.tier}-{what}"
-
-    def results_channel(self) -> str:
-        return f"s1-division-{self.tier}-r{self.number}-results"
 
 
 # ── What a picture shows ──────────────────────────────────────────────────
@@ -184,8 +109,9 @@ class Sanction:
 class Season(League):
     """The league of the Fixture as it races its season."""
 
-    def __init__(self, run: Run, name: str, last: int) -> None:
+    def __init__(self, run: Run, name: str, last: int, story: Story) -> None:
         super().__init__(run, name, last)
+        self.story = story
         #: Between which times each step gave its answers to a check-in, for a later step of the same part.
         self.answered: dict[int, tuple[float, float]] = {}
         #: The calculation of each forecast of this run, by its round and phase, for the phases after it.
@@ -194,21 +120,14 @@ class Season(League):
     # ── Who sits where, and who answered what ─────────────────────────────
 
     def seats(self, division: str, step: int) -> dict[str, str | None]:
-        """The team of every driver placed in *division*, by its shorthand, once *step* is over, or None for one who
-        holds no seat there any more. In the order the bot lists them, team by team."""
-        held: dict[str, str | None] = {each.name: each.team for each in DRIVERS if each.division == division}
-        for at, name, where, team in SEAT_CHANGES:
-            if at <= step and where == division:
-                held.pop(name, None)
-                held[name] = team
-        order = [*(team.shorthand for team in TEAMS), RESERVE.shorthand, None]
-        return dict(sorted(held.items(), key=lambda each: order.index(each[1])))
+        """Who sits where in *division* once *step* is over (`Story.seats`)."""
+        return self.story.seats(division, step)
 
     def answers(self, round_: Round, step: int) -> dict[str, str]:
         """What each driver last answered the call of *round_*, once *step* is over."""
         held: dict[str, str] = {}
-        for at, where, paste in ANSWERS:
-            if at <= step and where == (round_.division, round_.number):
+        for at, where, paste in self.story.answers:
+            if at <= step and where == round_.of:
                 held |= dict(answers_of(paste))
         return held
 
@@ -508,7 +427,7 @@ class Season(League):
 
     async def clean_up_forecast(self, step: Step, round_: Round) -> None:
         """Advance to the clean-up of the forecasts of *round_*, which leaves their channel empty."""
-        what = "the mystery round notice" if round_.track is MYSTERY else "the Phase 3 forecast"
+        what = "the mystery round notice" if round_.is_mystery else "the Phase 3 forecast"
         channel = round_.here("weather")
         standing = self.standing(channel)
         step.check(len(standing) == 1, f"#{channel} holds {len(standing)} messages before the clean-up")
@@ -656,8 +575,8 @@ class Season(League):
         and what each shows is held against, so that one out of place is found out."""
         standing = self.standing(round_.here("standings"))
         latest = max((
-            number for (division, number), sessions in RACED.items()
-            if division == round_.division and min(at for at, _paste in sessions[round_.sessions_of(number)[-1]]) <= step
+            number for (division, number), sessions in self.story.raced.items()
+            if division == round_.division and max(min(at for at, _paste in each) for each in sessions.values()) <= step
         ), default=0)
         after = latest - round_.number
         if after < 0:
@@ -674,7 +593,7 @@ class Season(League):
     def results_as(self, round_: Round, label: str, step: int) -> tuple[dict[str, Lacking], list[Said]]:
         """The results of each session of *round_* as pictures, labelled *label*, and what each has no artwork for."""
         lacking, said = {}, []
-        for session, rows in results(round_.of, step).items():
+        for session, rows in results(self.story, round_.of, step).items():
             template = "results_race" if is_race(session) else "results_qualifying"
             said.append(Said("", pictures=(self.picture_of(
                 template, round_, {
@@ -698,17 +617,17 @@ class Season(League):
         lacking, said = {}, []
         for teams in (False, True):
             what = "constructors" if teams else "drivers"
-            rows = championship(division, round_.number, step, seats=seats, teams=teams)
-            before = championship(division, round_.number - 1, step, seats=seats, teams=teams)
+            rows = championship(self.story, division, round_.number, step, seats=seats, teams=teams)
+            before = championship(self.story, division, round_.number - 1, step, seats=seats, teams=teams)
             words = {"result_status": FINAL, "classification_label": label} if final else {
                 "result_status": label, "classification_label": f"After Round {round_.number}",
             }
             said.append(Said("", pictures=(self.picture_of(
-                f"standings_{what}", round_, words, _standings_of(round_, rows, before, seats, step, teams=teams),
+                f"standings_{what}", round_, words, _standings_of(self.story, round_, rows, before, seats, step, teams=teams),
                 division_only=True,
             ),)))
             name = f"Season 1 {division} — {label}" if final else f"Season 1 {division} round {round_.number}"
-            lacking[f"{name} — {what} standings"] = round_flags(division) + (
+            lacking[f"{name} — {what} standings"] = self.story.flags(division, step) + (
                 badges(row.name for row in rows) if teams else
                 flags(driver(row.name) for row in rows) + badges(seat for row in rows if (seat := seats[row.name]))
             )
@@ -722,7 +641,7 @@ class Season(League):
     ) -> Said:
         """The review of the reports of *round_* with what is *staged* and pardoned, and *warnings* of limits reached."""
         attended = []
-        for rows in results(round_.of, step).values():
+        for rows in results(self.story, round_.of, step).values():
             attended += [row.name for row in rows if row.name not in attended]
         lines = [
             f"🏁 **Penalty Review — Round {round_.number} | {round_.division}**", "",
@@ -795,7 +714,7 @@ class Season(League):
         labels = [field["label"] for field in form.fields]
         fields = ["Session", "Driver", "Penalty value", "Penalty description", "Justification"]
         step.check(labels == fields, f"The form has the fields {labels}, not {fields} in this order")
-        raced = sorted({row.name for rows in results(round_.of, step.number).values() for row in rows})
+        raced = sorted({row.name for rows in results(self.story, round_.of, step.number).values() for row in rows})
         step.check(offered.get("Session") == list(round_.sessions), f"The form offers the sessions {offered.get('Session')}")
         step.check(offered.get("Driver") == raced, f"The form offers the drivers {offered.get('Driver')}, not {raced}")
 
@@ -1016,7 +935,7 @@ class Season(League):
         name = f"Season 1 · {round_.division} · Round {round_.number}"
         jobs = [Notices({f"{name} · Verdict banner": round_.flag})] if banner else []
         for each in decisions:
-            who, rows = driver(each.driver), results(round_.of, each.step)[each.session]
+            who, rows = driver(each.driver), results(self.story, round_.of, each.step)[each.session]
             team = next(row.team for row in rows if row.name == each.driver)
             said.append(Said(f"<@{who.id}>", pings=_ids([who.name]), pictures=(self.picture_of("verdicts", round_, {
                 "round_number": str(round_.number), "race_name": round_.grand_prix, "session_name": each.session,
@@ -1042,14 +961,14 @@ class Season(League):
             ", Final Classification" if final else f" after round {round_.number}"
         )
         last, seats = self.sheet_as(round_, step, final=final), self.seats(division, step)
-        lacking = flags(driver(each) for each in _on_the_sheet(division, step, seats)) + round_flags(division) + badges(
-            seat for each in _on_the_sheet(division, step, seats) if (seat := seats[each])
+        lacking = flags(driver(each) for each in _on_the_sheet(self.story, division, step, seats)) + self.story.flags(division, step) + badges(
+            seat for each in _on_the_sheet(self.story, division, step, seats) if (seat := seats[each])
         )
         if sanction is None:
             return [last], [Notices({name: lacking})]
         first = replace(self.sheet_as(round_, step, seated_at=step - 1), gone=True)
         before = self.seats(division, step - 1)
-        had = badges(seat for each in _on_the_sheet(division, step, before) if (seat := before[each]))
+        had = badges(seat for each in _on_the_sheet(self.story, division, step, before) if (seat := before[each]))
         return [first, last], [
             Notices({name: lacking - badges(seat for seat in seats.values() if seat) + had}), Notices({name: lacking}),
         ]
@@ -1059,17 +978,17 @@ class Season(League):
         *seated_at*."""
         division, at = round_.division, step if seated_at is None else seated_at
         seats = self.seats(division, at)
-        kind, limit = next((kind, limit) for since, kind, limit in reversed(LIMITS) if since <= at)
+        kind, limit = next((kind, limit) for since, kind, limit in reversed(self.story.limits) if since <= at)
         lines, marks = [], []
-        for name in _on_the_sheet(division, step, seats):
-            total = attendance_of(division, name, step)
+        for name in _on_the_sheet(self.story, division, step, seats):
+            total = self.story.attendance_of(division, name, step)
             seat = seats[name]
             lines.append({
                 "driver_name": name, "team_name": full_name(seat) if seat else "Unseated", "points": str(total),
                 "sanction": next((
-                    says for since, who, where, says in reversed(SANCTIONS) if since <= at and (who, where) == (name, division)
+                    says for since, who, where, says in reversed(self.story.sanctions) if since <= at and (who, where) == (name, division)
                 ), ""),
-                **_charged_by_round(division, name, step),
+                **_charged_by_round(self.story, division, name, step),
             })
             marks.append("attendance_limit_reached" if total >= limit else (
                 "attendance_limit_near" if total >= limit - 2 else ""
@@ -1078,7 +997,7 @@ class Season(League):
         def check(drawing: Drawing) -> list[str]:
             came = [drawing.images.get(f"row_{number}_points_background") for number in range(1, len(marks) + 1)]
             wrong = [] if came == marks else [f"marks the totals {came}, not {marks}"]
-            return wrong + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, division)
+            return wrong + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, self.story.rounds_of(division, step))
 
         return Said("", pictures=(self.picture_of("attendance", round_, {
             "classification_label": "Final Classification" if final else f"After Round {round_.number}",
@@ -1120,10 +1039,10 @@ class Season(League):
         """What an approval at *step* did to the points of the driver *name*, before and after it."""
         def told(at: int) -> tuple[int, dict[str, str]]:
             total = next(row.points for row in championship(
-                round_.division, round_.number, at, seats=self.seats(round_.division, step),
+                self.story, round_.division, round_.number, at, seats=self.seats(round_.division, step),
             ) if row.name == name)
             places = {}
-            for session, rows in results(round_.of, at).items():
+            for session, rows in results(self.story, round_.of, at).items():
                 place, row = next((place, row) for place, row in enumerate(rows, start=1) if row.name == name)
                 places[session] = f"P{place}, {row.points} {'point' if row.points == 1 else 'points'}"
             return total, places
@@ -1145,19 +1064,23 @@ DRAWING = "🎨 Updating results and standings — one moment."
 
 def _of_the_track(round_: Round) -> Shows:
     """A check of the flag and the drawing of the track, where a picture of *round_* has them."""
-    want = "mystery" if round_.track is MYSTERY else "fallback"
+    want = "mystery" if round_.is_mystery else "fallback"
     return lambda drawing: [
         f"has {came!r} as its {id_}, not {want!r}" for id_ in ("track_flag", "track_image")
         if (came := drawing.images.get(id_, want)) != want
     ]
 
 
-def _heads_of_the_rounds(drawing: Drawing, division: str) -> list[str]:
-    """What is wrong with the columns of a table's rounds in *division*, each with its number and its flag, and a
-    mystery round with the bot's own."""
-    came = [(drawing.words.get(f"round_{at}_number"), drawing.images.get(f"round_{at}_flag")) for at in range(1, 5)]
+def _heads_of_the_rounds(drawing: Drawing, rounds: Sequence[Round]) -> list[str]:
+    """What is wrong with the columns a table has for *rounds*, each with its number and its flag, a mystery round with
+    the bot's own, and one that was called off veiled."""
+    came = [
+        (drawing.words.get(f"round_{at}_number"), drawing.images.get(f"round_{at}_flag"), drawing.veiled(at))
+        for at in range(1, len(rounds) + 2)
+    ]
     wanted = [
-        *((str(at), "mystery" if Round(division, at).track is MYSTERY else "fallback") for at in range(1, 4)), (None, None),
+        *((str(each.number), "mystery" if each.is_mystery else "fallback", each.called_off) for each in rounds),
+        (None, None, False),
     ]
     return [] if came == wanted else [f"heads its rounds {came}, not {wanted}"]
 
@@ -1177,31 +1100,26 @@ def _without_a_team(drawing: Drawing) -> list[str]:
     return [] if team == ("", "") else [f"has the team {team}"]
 
 
-def attendance_of(division: str, name: str, step: int) -> int:
-    """The attendance points of the driver *name* in *division* once *step* is over."""
-    return sum(charged.get(name, 0) for at, where, charged in CHARGED if at <= step and where == division)
-
-
-def _charged_by_round(division: str, name: str, step: int) -> dict[str, str]:
+def _charged_by_round(story: Story, division: str, name: str, step: int) -> dict[str, str]:
     """The cells of the driver *name* on the attendance sheet, one to a round: empty where they were charged nothing."""
-    rounds = [(at, charged.get(name, 0)) for at, where, charged in CHARGED if where == division]
+    rounds = [(at, charged.get(name, 0)) for at, where, charged in story.charged if where == division]
     return {
         f"round_{number}_points": str(points) if points and at <= step else ""
         for number, (at, points) in enumerate(rounds, start=1)
     }
 
 
-def _on_the_sheet(division: str, step: int, seats: Mapping[str, str | None]) -> list[str]:
+def _on_the_sheet(story: Story, division: str, step: int, seats: Mapping[str, str | None]) -> list[str]:
     """Who has a row on the attendance sheet, in its order: whoever has a team's seat, or had one, and each reserve
     who was placed into one. By their total, and then by team and by name."""
-    placed = {name for at, where, names in PLACED if at <= step and where == division for name in names}
+    placed = {name for at, where, names in story.placed if at <= step and where == division for name in names}
     was_seated = {each.name for each in DRIVERS if each.division == division and each.team != RESERVE.shorthand}
     rows = [name for name, seat in seats.items() if seat != RESERVE.shorthand or name in placed | was_seated]
 
     def key(name: str) -> tuple[int, int, str, str]:
         seat = seats[name]
         rank = 2 if seat is None else 1 if seat == RESERVE.shorthand else 0
-        return -attendance_of(division, name, step), rank, full_name(seat) if seat else "", name
+        return -story.attendance_of(division, name, step), rank, full_name(seat) if seat else "", name
     return sorted(rows, key=key)
 
 
@@ -1285,10 +1203,10 @@ _GRID = {
 }
 
 
-def _cells(of: tuple[str, int], name: str, step: int, *, sprint: bool) -> dict[str, tuple[str, str, str]]:
+def _cells(story: Story, of: Of, name: str, step: int, *, sprint: bool) -> dict[str, tuple[str, str, str]]:
     """What the grid shows of the driver *name* in a round, by column: their place or what stands for it, the mark
     behind it, and the mark of a fastest lap that scored."""
-    held = results(of, step)
+    held = results(story, of, step)
     cells = {}
     for column, session in _GRID.items():
         rows = held.get(session if sprint else session.removeprefix("Feature "), [])
@@ -1317,8 +1235,8 @@ def _shown_cells(drawing: Drawing, stem: str) -> dict[str, tuple[str, str, str]]
 
 
 def _standings_of(
-    round_: Round, rows: Sequence[Standing], before: Sequence[Standing], seats: Mapping[str, str | None], step: int,
-    *, teams: bool,
+    story: Story, round_: Round, rows: Sequence[Standing], before: Sequence[Standing], seats: Mapping[str, str | None],
+    step: int, *, teams: bool,
 ) -> Shows:
     """A check of the standings after *round_*: every row, and the grid of the rounds, which stops at this one."""
     earlier = {row.name: at for at, row in enumerate(before, start=1)}
@@ -1337,7 +1255,8 @@ def _standings_of(
         lines.append(cells)
 
     def check(drawing: Drawing) -> list[str]:
-        wrong = has_rows(lines)(drawing) + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, round_.division)
+        rounds = story.rounds_of(round_.division, step)
+        wrong = has_rows(lines)(drawing) + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, rounds)
         for at, row in enumerate(rows, start=1):
             was = earlier.get(row.name) if round_.number > 1 else None
             moved = 0 if was is None else was - at
@@ -1348,21 +1267,20 @@ def _standings_of(
             if (came := (drawing.words.get(stem), drawing.images.get(f"{stem}_marker"))) != want:
                 wrong.append(f"has {row.name} move {came}, not {want}")
         for at, row in enumerate(rows, start=1):
-            for number in range(1, 4):
-                of, stem = (round_.division, number), f"row_{at}_round_{number}"
-                sprint = Round(*of).format == "Sprint"
-                run = number <= round_.number
+            for each in rounds:
+                number, of, stem = each.number, each.of, f"row_{at}_round_{each.number}"
+                sprint, run = each.format == "Sprint", number <= round_.number
                 if not teams:
-                    want = _cells(of, row.name, step, sprint=sprint) if run else dict.fromkeys(_GRID, ("", "", ""))
+                    want = _cells(story, of, row.name, step, sprint=sprint) if run else dict.fromkeys(_GRID, ("", "", ""))
                     came = _shown_cells(drawing, stem)
                     if came != want:
                         wrong.append(f"shows {row.name} in round {number} with {came}, not {want}")
                     continue
-                raced = {each.name for held in results(of, step).values() for each in held if each.team == row.name}
+                raced = {each.name for held in results(story, of, step).values() for each in held if each.team == row.name}
                 # A car has no name, so what the two did is held against what the picture shows of either.
                 shown = [_shown_cells(drawing, f"{stem}_driver_{car}") for car in range(1, 5)]
                 cars = [cells for cells in shown if any(any(each) for each in cells.values())]
-                drove = [_cells(of, name, step, sprint=sprint) for name in raced] if run else []
+                drove = [_cells(story, of, name, step, sprint=sprint) for name in raced] if run else []
                 if sorted(map(str, cars)) != sorted(map(str, drove)):
                     wrong.append(f"shows of {row.name} in round {number} {cars}, not {drove}")
         return wrong
