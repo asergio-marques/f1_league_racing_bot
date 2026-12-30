@@ -207,7 +207,7 @@ class Step:
         posts = posts or {}
         wrong: list[str] = []
         seen = Seen([], {}, [])
-        before: tuple[int, int] | None = None
+        before: tuple[int, int, int] | None = None
         moved_at = 0.0
         while True:
             worked = await self.spec.settled()
@@ -577,10 +577,12 @@ class Spec:
                 raise CannotDo("The bot is not running")
             await asyncio.sleep(0.02)
 
-    def progress(self) -> tuple[int, int]:
-        """What changes whenever the bot does anything that can be seen from outside it."""
+    def progress(self) -> tuple[int, int, int]:
+        """What changes whenever the bot does anything that can be seen from outside it, each picture it has drawn
+        included: a batch of them is posted only once the last is ready."""
         folder = self.run.folder
-        return folder.record.stat().st_size, folder.host_log.stat().st_size
+        times = folder.inkscape_times
+        return folder.record.stat().st_size, folder.host_log.stat().st_size, times.stat().st_size if times.exists() else 0
 
     def _left_to_do(self) -> str | None:
         """What the bot has still to do, in words, or None where it is done."""
