@@ -189,7 +189,7 @@ class Season(League):
         #: Between which times each step gave its answers to a check-in, for a later step of the same part.
         self.answered: dict[int, tuple[float, float]] = {}
         #: The calculation of each forecast of this run, by its round and phase, for the phases after it.
-        self.drawn: dict[tuple[str, int, int], dict[str, Any]] = {}
+        self.calculated: dict[tuple[str, int, int], dict[str, Any]] = {}
 
     # ── Who sits where, and who answered what ─────────────────────────────
 
@@ -387,13 +387,13 @@ class Season(League):
             wrong.append(f"draws from {said['mu']} and {said['sigma']}, not {RAIN[round_.track.name]}")
         if phase > 1:
             wrong += _faults_of_the_draws(said, round_.sessions, phase)
-            if (earlier := self.drawn.get((*round_.of, 1), said))["rpc"] != said["rpc"]:
+            if (earlier := self.calculated.get((*round_.of, 1), said))["rpc"] != said["rpc"]:
                 wrong.append(f"has the chance of rain {said['rpc']}, and phase 1 drew {earlier['rpc']}")
-        if phase == 3 and (earlier := self.drawn.get((*round_.of, 2))) is not None:
+        if phase == 3 and (earlier := self.calculated.get((*round_.of, 2))) is not None:
             kinds = [each["slot"] for each in earlier["session_draws"]]
             if [each["slot_type"] for each in said["session_draws"]] != kinds:
                 wrong.append(f"has other weather for the sessions than phase 2 drew, {kinds}")
-        self.drawn[*round_.of, phase] = said
+        self.calculated[*round_.of, phase] = said
         if not wrong:
             drawn_from.update(said)
         return wrong
@@ -503,7 +503,7 @@ class Season(League):
             "the change queue: it goes to the RSVP channel as soon as the queue reaches it.",
             "phase: rsvp_deadline", *round_.lines,
             changed=[(call, self.call_as(round_, step.number, is_open=False))],
-            posts={round_.here("rsvp"): ["\n".join(placed)]},
+            posts={round_.here("rsvp"): [Said("\n".join(placed), pings=tuple(re.findall(r"<@(\d+)>", "\n".join(placed))))]},
         )
 
     async def clean_up_forecast(self, step: Step, round_: Round) -> None:
