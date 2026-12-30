@@ -5,14 +5,17 @@ previews each kind of picture once.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 from ..check_start import check_up
 from ..fake_discord.messages import Message
+from ..fake_discord.state import made_at
+from ..notices import Notices, not_as_logged
 from ..run import Run
 from ..steps import Said, Spec, Step
 from ..tester import CannotDo, Tester
-from .fixture import DIVISIONS, DRIVERS, TEAMS, prepare_server
+from .fixture import DIVISIONS, DRIVERS, NAMES, TEAMS, full_name, prepare_server
 
 NAME = "00-base"
 LAST = 46
@@ -93,6 +96,7 @@ class Base:
     def __init__(self, run: Run) -> None:
         prepare_server(run.discord.state)
         self.run = run
+        run.nobody = frozenset(str(driver.id) for driver in DRIVERS)
         self.tester = Tester(run.discord, "#bot-commands")
         self.spec = Spec(NAME, run, self.tester, "bot-log", LAST)
         me = run.discord.state.tester
@@ -363,6 +367,146 @@ class Base:
                         f"division: {name}", f"channel: #{here} (was not set)", logged=command,
                     )
 
+    # ── Part C — The seating, the approval and the backup ─────────────────
+
+    async def part_c(self) -> None:
+        run, role, channel = self.run, self.role, self.channel
+        review = "/season placements-review"
+
+        async with self.spec.step(30) as step:
+            form = await step.command("/driver assign-bulk")
+            await step.fill_in(form, "Assign drivers in bulk", {"<@driver>, division, team — one per line": "\n".join(
+                f"<@{driver.id}>, {driver.division}, {driver.team}" for driver in DRIVERS
+            )})
+            await step.expect(
+                replies=["✅ Assigned **45** driver(s)."],
+                log=[self.success(
+                    "/driver assign-bulk", "placed: 45",
+                    *(f"`{driver.name}` (<@{driver.id}>) → {full_name(driver.team)} in {driver.division}"
+                      for driver in DRIVERS),
+                )],
+            )
+
+        async with self.spec.step(31) as step:
+            await step.command(review)
+            drawn = Notices(tuple(
+                picture for division in DIVISIONS
+                for picture in (f"Season 1 {division} calendar", f"{division} lineup")
+            ), NAMES)
+            seen = await step.expect(
+                replies=[Said(drawn.after("✅ Placements review posted."), goes_on=True)],
+                posts={"bot-commands": [
+                    Said("🎨 Drawing the graphics for this review — one moment.", gone=True),
+                    "\n".join(["**Season Review (Season #1 — F1 25)**", "", *self.module_lines()]),
+                    *(opening(heading) for heading in SETTINGS),
+                    *(each for tier, name in enumerate(DIVISIONS, start=1) for each in (
+                        f"{'─' * 35}\n# {name.upper()} (Tier {tier})\n{'─' * 35}",
+                        self.division_lines(tier, name),
+                        Said("📅 **Calendar**", pictures=("calendar",)),
+                        Said("🏎️ **Lineup**", pictures=("lineup",)),
+                    )),
+                    Said(
+                        "📋 **Do you accept this season configuration?**\n"
+                        f"Reviewed by {self.me}. Approval is open to them or to a league admin for the next 5 "
+                        "minutes, after which this review expires and must be run again.",
+                        buttons=("✅ Approve",),
+                    ),
+                ]},
+                log=[*drawn.entries(f"{self.you} | {review}"), f"{self.you} | {review} | Review posted"],
+            )
+            step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
+            report = seen.posts.get("bot-commands", [])
+        async with self.spec.step(32) as step:
+            question = last_of(report)
+            step.check_thinking(await step.press(question, "✅ Approve"))
+            seen = await step.expect(replies=[Said(
+                self.backup_question(question), buttons=("💾 Save, then approve", "Approve without saving", "❌ Cancel"),
+            )])
+        async with self.spec.step(33) as step:
+            backup = last_of(seen.replies)
+            await step.press(backup, "Approve without saving")
+            approving = f"{self.you} | the ✅ Approve button of `{review}`"
+            jobs = [Notices(pictures, NAMES) for division in DIVISIONS for pictures in (
+                (f"lineup — {division}",),
+                (f"calendar — Season 1 {division}",),
+                tuple(f"Season 1 {division} — Opening Classification — {whose} standings"
+                      for whose in ("drivers", "constructors")),
+                (f"Season 1 {division} — attendance, Opening Classification",),
+            )]
+            drawn = Notices(tuple(picture for job in jobs for picture in job.pictures), NAMES)
+            opened = {
+                f"d{tier}-{what}": [Said("", pictures=(template,)) for template in templates]
+                for tier in (1, 2) for what, templates in (
+                    ("lineup", ("lineup",)), ("calendar", ("calendar",)),
+                    ("standings", ("standings_drivers", "standings_constructors")), ("attendance", ("attendance",)),
+                )
+            }
+            seen = await step.expect(
+                replies=[Said(
+                    drawn.after("✅ **Season approved and activated!**\nSeason #1 (ID: 1)"), goes_on=True,
+                )],
+                posts={
+                    "bot-commands": [
+                        Said("🎨 Posting lineups, calendars and opening classifications — one moment.", gone=True),
+                    ],
+                    **opened,
+                },
+                log=[
+                    *(job.entry(approving) for job in jobs),
+                    f"{self.you} | {review} | Placements confirmed\n  season: 1",
+                ],
+                changed=[(backup, "✅ Approving without saving.")],
+                deleted=report[1:],
+            )
+            step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
+
+        async with self.spec.step(34) as step:
+            await step.command("/test-mode backup save")
+            await self.spec.settled()
+            for name in ("bot.bkup.db", "scheduler.bkup.db"):
+                step.check((run.folder.bot / name).is_file(), f"{name} is not in the bot host folder")
+            # The size told is that of the league's own database, the larger of the two.
+            saved = run.folder.bot / "bot.bkup.db"
+            size = saved.stat().st_size // 1024 if saved.is_file() else 0
+            await step.expect(
+                replies=[f"✅ Saved. The backup holds {size} KB and replaces whatever was there before.\n"
+                         "Lock it with `/test-mode backup lock` if you want to keep this one."],
+                log=[self.success("/test-mode backup save", f"size: {size} KB")],
+            )
+        async with self.spec.step(35) as step:
+            await step.command("/test-mode backup lock")
+            await step.expect(
+                replies=["🔒 Locked. `/test-mode backup save` will refuse to overwrite it until you run this again."],
+                log=[self.success("/test-mode backup lock", "backup: locked")],
+            )
+            step.check((run.folder.bot / "backup.lock").is_file(), "backup.lock is not in the bot host folder")
+
+    def division_lines(self, tier: int, name: str) -> str:
+        """A division's role and channels, as the placements review lists them."""
+        return "\n".join([
+            "📂 **Configuration**",
+            f"  Role: {self.role(name)}",
+            *(f"  {called} channel: {self.channel(f'd{tier}-{what}')}" for called, what in (
+                ("Calendar", "calendar"), ("Lineup", "lineup"), ("Results", "results"), ("Standings", "standings"),
+                ("Verdicts", "verdicts"), ("RSVP", "rsvp"), ("Attendance", "attendance"), ("Weather", "weather"),
+            )),
+        ])
+
+    def backup_question(self, review: Message) -> Callable[[str], list[str]]:
+        """A check of the question whether to save before approving, which says when *review* expires."""
+        def check(text: str) -> list[str]:
+            told = re.fullmatch(
+                r"💾 \*\*Save the databases before approving\?\*\*\n"
+                r"Approving arms the schedule, grants the roles and posts the lineups, which is a laborious thing to "
+                r"build again\. Nothing is saved yet\.\n"
+                r"This review expires <t:(\d+):F> whichever you choose, so answer before then\.", text,
+            )
+            if told is None:
+                return ["does not ask whether to save before approving, as the spec quotes it"]
+            late = int(told[1]) - (made_at(review.id).timestamp() + 300)
+            return [] if abs(late) <= 5 else [f"puts the review's end {late:.0f} seconds from five minutes after it"]
+        return check
+
     def module_lines(self) -> list[str]:
         """The five modules as a review lists them, each with its note on whether it can still be switched."""
         others = "can be switched off later, but not back on once placements are confirmed"
@@ -388,3 +532,4 @@ async def script(run: Run) -> None:
     async with base.spec.going():
         await base.part_a()
         await base.part_b()
+        await base.part_c()
