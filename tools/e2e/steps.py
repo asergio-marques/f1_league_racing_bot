@@ -38,8 +38,8 @@ SECONDS_STILL = 180.0
 SECONDS_QUIET = 0.15
 #: How long it is watched once the last step is done.
 SECONDS_AT_THE_END = 2.0
-#: How long a bot that is done is still waited for, where something the step expects has not come.
-SECONDS_OF_GRACE = 10.0
+#: How long a bot that is done must do nothing more before what is wrong with a step is taken as final.
+SECONDS_OF_GRACE = 3.0
 
 #: What an expected text may be: the text itself, a pattern of the whole of it, or a check that says what is wrong.
 Text = str | re.Pattern[str] | Callable[[str], list[str]]
@@ -126,14 +126,16 @@ class Step:
         posts = posts or {}
         wrong: list[str] = []
         seen = Seen([], {}, [])
-        until: float | None = None
+        before: tuple[int, int] | None = None
+        moved_at = 0.0
         while True:
             await self.spec.settled()
             seen, wrong = self._judge(replies, posts, log, changed, deleted)
-            until = until or time.monotonic() + SECONDS_OF_GRACE
-            if not wrong or time.monotonic() > until:
+            if (at := self.spec.progress()) != before:
+                before, moved_at = at, time.monotonic()
+            if not wrong or time.monotonic() - moved_at > SECONDS_OF_GRACE:
                 break
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.1)
         self.wrong += wrong
         self._keep_pictures(replies, posts, changed, seen)
         self.spec.judged = len(self.spec.run.discord.state.happenings)
@@ -306,10 +308,10 @@ class Spec:
     async def settled(self) -> None:
         """Wait until the bot has done everything it was asked for."""
         quiet_since = moved_at = time.monotonic()
-        before = self._progress()
+        before = self.progress()
         while True:
             now = time.monotonic()
-            at = self._progress()
+            at = self.progress()
             if at != before:
                 before, quiet_since, moved_at = at, now, now
             left = self._left_to_do()
@@ -324,7 +326,7 @@ class Spec:
                 raise CannotDo("The bot is not running")
             await asyncio.sleep(0.02)
 
-    def _progress(self) -> tuple[int, int]:
+    def progress(self) -> tuple[int, int]:
         """What changes whenever the bot does anything that can be seen from outside it."""
         folder = self.run.folder
         return folder.record.stat().st_size, folder.host_log.stat().st_size
