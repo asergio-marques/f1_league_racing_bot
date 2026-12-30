@@ -442,7 +442,7 @@ class ImageConfig(Changing, Previewing):
             step.check_deleted_after(before[1:], seen.posts.get(channels[TWO], []))
 
             await step.command("/images config toggle aspect:Calendar")
-            await self.pictures_told(
+            drawn = await self.pictures_told(
                 step, f"✅ **Calendar** image output **enabled**.\n{again}",
                 [self.calendar_notices(division, step.number) for division in DIVISIONS],
                 f"{self.you} | Drawing the standing pictures again", deleted=texts, posts={
@@ -450,6 +450,8 @@ class ImageConfig(Changing, Previewing):
                 },
                 log=[self.success("/images config toggle", "Calendar image output: enabled (was disabled)")],
             )
+            for channel in channels.values():
+                step.check_deleted_after(seen.posts.get(channel, []), drawn.posts.get(channel, []))
 
         async with self.spec.step(18) as step:
             await self.refused(
