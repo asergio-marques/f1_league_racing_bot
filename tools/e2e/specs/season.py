@@ -188,6 +188,8 @@ class Season(League):
         super().__init__(run, name, last)
         #: Between which times each step gave its answers to a check-in, for a later step of the same part.
         self.answered: dict[int, tuple[float, float]] = {}
+        #: The calculation of each forecast of this run, by its round and phase, for the phases after it.
+        self.drawn: dict[tuple[str, int, int], dict[str, Any]] = {}
 
     # ── Who sits where, and who answered what ─────────────────────────────
 
@@ -324,22 +326,22 @@ class Season(League):
         channel, track = round_.here("weather"), round_.track.name
         before = self.standing(channel)
         step.check(len(before) == (0 if phase == 1 else 1), f"#{channel} holds {len(before)} messages before phase {phase}")
-        seen_chance: list[str] = []
+        drawn_from: dict[str, Any] = {}
         sprint = "_sprint" if round_.format == "Sprint" and phase > 1 else ""
 
         def calculated(entry: str) -> list[str]:
             opening = f"📋 **Phase {phase} Calculation Log** | Round {round_.number} in **{round_.division}** | {track}\n"
-            return self._calculation(entry, opening, round_, phase, seen_chance)
+            return self._calculation(entry, opening, round_, phase, drawn_from)
 
         words: dict[str, Text] = {
             "round_number": str(round_.number), "race_name": round_.grand_prix, "track_name": track,
             "phase_description": {
                 1: "Initial chance of rain", 2: "Initial session forecast", 3: "Final session forecast",
             }[phase],
-            "rain_probability": re.compile(r"\d+%"),
+            **({} if phase == 1 else {f"session_{at}_name": each for at, each in enumerate(round_.sessions, start=1)}),
         }
         drawing = self.picture_of(
-            f"weather_p{phase}{sprint}", round_, words, _forecast_of(round_.sessions, phase), file=f"weather_p{phase}{sprint}",
+            f"weather_p{phase}{sprint}", round_, words, _asks_for_the_weather, file=f"weather_p{phase}{sprint}",
         )
         seen = await self.advance(
             step,
@@ -353,17 +355,18 @@ class Season(League):
         )
         posts = seen.posts.get(channel, [])
         step.check_deleted_after(before, posts)
-        if phase == 1 and seen_chance and posts and posts[0].attachments:
-            came = self.drawing(posts[0])
-            shown = came.words.get("rain_probability") if came else None
-            step.check(shown == seen_chance[-1], f"The picture shows {shown} rain, and the calculation {seen_chance[-1]}")
+        came = self.drawing(posts[0]) if posts and posts[0].attachments else None
+        if came is not None and drawn_from:
+            shown, wanted = _weather_in(came), _weather_of(drawn_from)
+            step.check(shown == wanted, f"The picture shows {shown}, and the calculation comes to {wanted}")
 
     def drawing(self, message: Message) -> Drawing | None:
         """What the first picture of *message* was drawn from."""
         return drawing_of(message.attachments[0].data, self.run.folder.drawings)
 
-    def _calculation(self, entry: str, opening: str, round_: Round, phase: int, chance: list[str]) -> list[str]:
-        """What is wrong with the calculation the log gives of a *phase*, whose chance of rain goes to *chance*."""
+    def _calculation(self, entry: str, opening: str, round_: Round, phase: int, drawn_from: dict[str, Any]) -> list[str]:
+        """What is wrong with the calculation the log gives of a *phase*, which goes to *drawn_from*. The phases after
+        the first keep the chance of rain it drew."""
         held = re.fullmatch(r"```json\n(\{.*\})\n```", entry.removeprefix(opening), re.DOTALL)
         if not entry.startswith(opening) or held is None:
             return [f"is not the calculation of phase {phase}, opening {opening!r}"]
@@ -374,14 +377,25 @@ class Season(League):
         wrong = []
         if said.get("phase") != phase or said.get("track") != round_.track.name or not isinstance(said.get("round_id"), int):
             wrong.append(f"is of {({key: said.get(key) for key in ('phase', 'round_id', 'track')})}")
-        if phase == 1:
-            keys = ["phase", "round_id", "track", "distribution", "mu", "sigma", "alpha", "beta_param", "raw_draw", "rpc"]
-            if list(said) != keys or said["distribution"] != "beta":
-                wrong.append(f"holds {list(said)}, not {keys}")
-            elif (said["mu"], said["sigma"]) != RAIN[round_.track.name]:
-                wrong.append(f"draws from {said['mu']} and {said['sigma']}, not {RAIN[round_.track.name]}")
-            else:
-                chance.append(f"{round(said['rpc'] * 100)}%")
+        keys = ["phase", "round_id", "track", *{
+            1: ("distribution", "mu", "sigma", "alpha", "beta_param", "raw_draw", "rpc"),
+            2: ("rpc", "ir", "im", "is", "session_draws"), 3: ("rpc", "session_draws"),
+        }[phase]]
+        if list(said) != keys:
+            return [*wrong, f"holds {list(said)}, not {keys}"]
+        if phase == 1 and (said["distribution"], said["mu"], said["sigma"]) != ("beta", *RAIN[round_.track.name]):
+            wrong.append(f"draws from {said['mu']} and {said['sigma']}, not {RAIN[round_.track.name]}")
+        if phase > 1:
+            wrong += _faults_of_the_draws(said, round_.sessions, phase)
+            if (earlier := self.drawn.get((*round_.of, 1), said))["rpc"] != said["rpc"]:
+                wrong.append(f"has the chance of rain {said['rpc']}, and phase 1 drew {earlier['rpc']}")
+        if phase == 3 and (earlier := self.drawn.get((*round_.of, 2))) is not None:
+            kinds = [each["slot"] for each in earlier["session_draws"]]
+            if [each["slot_type"] for each in said["session_draws"]] != kinds:
+                wrong.append(f"has other weather for the sessions than phase 2 drew, {kinds}")
+        self.drawn[*round_.of, phase] = said
+        if not wrong:
+            drawn_from.update(said)
         return wrong
 
     async def open_check_in(self, step: Step, round_: Round) -> None:
@@ -1364,32 +1378,58 @@ RAIN = {
 }
 
 
-def _forecast_of(sessions: Sequence[str], phase: int) -> Shows:
-    """A check of the sessions a forecast of *phase* shows, one row to each."""
-    slots = {"Sprint Race": 1, "Race": 3, "Feature Race": 3}
+#: The weather a slot can have, by the kind of weather its session drew.
+SLOTS = {
+    "sunny": {"Clear", "Light Cloud", "Overcast"}, "mixed": {"Clear", "Light Cloud", "Overcast", "Wet", "Very Wet"},
+    "rain": {"Wet", "Very Wet"},
+}
 
-    def check(drawing: Drawing) -> list[str]:
-        if phase == 1:
-            return []
-        wrong = []
-        came = [
-            drawing.words[id_] for number in range(1, 9) if (id_ := f"session_{number}_name") in drawing.words
-        ]
-        if came != list(sessions):
-            wrong.append(f"has rows for {came}, not {list(sessions)}")
-        for number, session in enumerate(sessions, start=1):
-            weather = drawing.words.get(f"session_{number}_slot_type")
-            if weather not in ("Sunny", "Mixed", "Rain"):
-                wrong.append(f"gives {session} the weather {weather!r}")
-            if phase == 3:
-                held = [
-                    drawing.words.get(f"session_{number}_slot_{at}_label") for at in range(1, 5)
-                    if drawing.words.get(f"session_{number}_slot_{at}_label")
-                ]
-                if not 1 <= len(held) <= slots.get(session, 2):
-                    wrong.append(f"gives {session} {len(held)} slots: {held}")
-        return wrong
-    return check
+
+def _faults_of_the_draws(said: Mapping[str, Any], sessions: Sequence[str], phase: int) -> list[str]:
+    """What is wrong with the draws of the calculation *said* of a *phase*: one to each of the *sessions*, in order,
+    and in the third the weather of every slot, of the kinds its session can have."""
+    draws, most = said["session_draws"], {"Sprint Race": 1, "Race": 3, "Feature Race": 3}
+    names = [each["session_type"].split("_", 1)[1].replace("_", " ").title() for each in draws]
+    if names != list(sessions):
+        return [f"draws for {names}, not {list(sessions)}"]
+    wrong = []
+    for session, each in zip(sessions, draws, strict=True):
+        kind = each["slot" if phase == 2 else "slot_type"]
+        if kind not in SLOTS:
+            wrong.append(f"draws {kind!r} for {session}")
+        elif phase == 3:
+            slots = each["slots"]
+            if not 1 <= len(slots) <= most.get(session, 2) or each["n_slots"] != len(slots) or set(slots) - SLOTS[kind]:
+                wrong.append(f"draws for {session}, which is {kind}, the slots {slots}")
+    return wrong
+
+
+def _weather_in(drawing: Drawing) -> dict[str, str]:
+    """The weather a forecast shows, by ID. `Season.forecast` holds it against the calculation in the log."""
+    return {
+        id_: held[id_] for held in (drawing.words, drawing.images) for id_ in held
+        if held[id_] and re.fullmatch(r"rain_probability|session_\d+_(slot|summary)\w*", id_)
+    }
+
+
+def _asks_for_the_weather(drawing: Drawing) -> list[str]:
+    return [] if _weather_in(drawing) else ["shows no weather"]
+
+
+def _weather_of(said: Mapping[str, Any]) -> dict[str, str]:
+    """What a forecast shows of the calculation *said*, by ID: the chance of rain, and from the second phase on the
+    weather of each session, with its icon, slot by slot in the third."""
+    shown: dict[str, str] = {"rain_probability": f"{round(said['rpc'] * 100)}%"}
+    for at, each in enumerate(said.get("session_draws", ()), start=1):
+        kind, stem = each.get("slot_type") or each["slot"], f"session_{at}"
+        shown |= {f"{stem}_slot_type": kind.title(), f"{stem}_slot_type_icon": kind}
+        if "slots" in each:
+            slots = each["slots"]
+            shown[f"{stem}_summary"] = slots[0] if len(set(slots)) == 1 else " → ".join(slots)
+            for number, weather in enumerate(slots, start=1):
+                shown[f"{stem}_slot_{number}_label"] = weather
+                shown[f"{stem}_slot_{number}_icon"] = weather.lower().replace(" ", "_")
+    return shown
 
 
 def prompt(session: str) -> str:
