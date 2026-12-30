@@ -84,7 +84,7 @@ class Drawing:
         words = [f"{id_}: {held!r}" for id_, held in self.words.items() if held and id_ not in self.words.asked]
         return words + [
             f"{id_}: the image {held}" for id_, held in self.images.items()
-            if held not in ("", "fallback", "mystery") and id_ not in self.images.asked
+            if held not in ("", "fallback") and id_ not in self.images.asked
         ]
 
 

@@ -23,7 +23,7 @@ from ..pictures import Drawing, drawing_of
 from ..run import Run
 from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, in_code, posted, removed
 from ..tester import CannotDo
-from .fixture import DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
+from .fixture import DIVISIONS, DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
 from .full_season_tables import ANSWERS, CHARGED, LIMITS, PLACED, RACED, SANCTIONS, SEAT_CHANGES, Decided
 from .league import League, last_of, picture
 from .season_results import (
@@ -136,13 +136,15 @@ type Shows = Callable[[Drawing], list[str]]
 
 
 def shows(expected: Mapping[str, Text], *more: Shows) -> Shows:
-    """A check that a picture's drawing holds the words *expected*, by the ID of each, and passes the checks *more*."""
+    """A check that a picture's drawing holds the words *expected*, by the ID of each, passes the checks *more*, and
+    shows nothing that none of them has looked at."""
     def check(drawing: Drawing) -> list[str]:
         wrong = [
             f"shows {drawing.words.get(id_)!r} as its {id_}, not {wanted if isinstance(wanted, str) else wanted!r}"
             for id_, wanted in expected.items() if not _is(wanted, drawing.words.get(id_))
         ]
-        return wrong + [fault for each in more for fault in each(drawing)]
+        wrong += [fault for each in more for fault in each(drawing)]
+        return wrong + [f"shows what no check asks for, {each}" for each in drawing.unasked()]
     return check
 
 
@@ -223,7 +225,10 @@ class Season(League):
     def lineup(self, division: str, step: int) -> Said:
         """The lineup of *division* once *step* is over, as a picture."""
         seats = self.seats(division, step)
-        words = {"division_name": division, "reserve_name": RESERVE.name}
+        words = {
+            "division_name": division, "division_tier": str(DIVISIONS.index(division) + 1), "season_number": "1",
+            "reserve_name": RESERVE.name,
+        }
         for number, team in enumerate(TEAMS, start=1):
             held = [name for name, seat in seats.items() if seat == team.shorthand]
             words[f"team_{number}_name"] = team.name
@@ -287,7 +292,9 @@ class Season(League):
         *file* is what it is of, where its file is named after neither its template nor the usual word for it."""
         plain = picture(template, round_.division, None if division_only else round_.number)
         name = plain.filename if not file else f"season1_division{round_.tier}_round{round_.number}_{file}.png"
-        return Picture(template, name, shows({"division_name": round_.division, "season_number": "1", **words}, *more))
+        return Picture(template, name, shows({
+            "division_name": round_.division, "division_tier": str(round_.tier), "season_number": "1", **words,
+        }, *more, *([] if division_only else [_of_the_track(round_)])))
 
     # ── Advancing ─────────────────────────────────────────────────────────
 
@@ -405,6 +412,8 @@ class Season(League):
                 "round_number": str(round_.number), "race_name": round_.grand_prix, "track_name": round_.track.name,
                 "round_date": f"{round_.start:%a %d %b %Y}", "round_time": f"{round_.start:%H:%M} UTC",
                 "deadline_date": f"{closes:%a %d %b %Y}", "deadline_time": f"{closes:%H:%M} UTC",
+                "round_format": round_.format,
+                **{f"session_{at}_name": session for at, session in enumerate(round_.sessions, start=1)},
             }),),
             embed=self._embed_of(round_, self.roster(round_, step)), pings=(round_.division,),
         )
@@ -1053,6 +1062,7 @@ class Season(League):
                 "sanction": next((
                     says for since, who, where, says in reversed(SANCTIONS) if since <= at and (who, where) == (name, division)
                 ), ""),
+                **_charged_by_round(division, name, step),
             })
             marks.append("attendance_limit_reached" if total >= limit else (
                 "attendance_limit_near" if total >= limit - 2 else ""
@@ -1061,7 +1071,7 @@ class Season(League):
         def check(drawing: Drawing) -> list[str]:
             came = [drawing.images.get(f"row_{number}_points_background") for number in range(1, len(marks) + 1)]
             wrong = [] if came == marks else [f"marks the totals {came}, not {marks}"]
-            return wrong + _badges_of_the_unseated(drawing, lines)
+            return wrong + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, division)
 
         return Said("", pictures=(self.picture_of("attendance", round_, {
             "classification_label": "Final Classification" if final else f"After Round {round_.number}",
@@ -1121,6 +1131,25 @@ class Season(League):
 DRAWING = "🎨 Updating results and standings — one moment."
 
 
+def _of_the_track(round_: Round) -> Shows:
+    """A check of the flag and the drawing of the track, where a picture of *round_* has them."""
+    want = "mystery" if round_.track is MYSTERY else "fallback"
+    return lambda drawing: [
+        f"has {came!r} as its {id_}, not {want!r}" for id_ in ("track_flag", "track_image")
+        if (came := drawing.images.get(id_, want)) != want
+    ]
+
+
+def _heads_of_the_rounds(drawing: Drawing, division: str) -> list[str]:
+    """What is wrong with the columns of a table's rounds in *division*, each with its number and its flag, and a
+    mystery round with the bot's own."""
+    came = [(drawing.words.get(f"round_{at}_number"), drawing.images.get(f"round_{at}_flag")) for at in range(1, 5)]
+    wanted = [
+        *((str(at), "mystery" if Round(division, at).track is MYSTERY else "fallback") for at in range(1, 4)), (None, None),
+    ]
+    return [] if came == wanted else [f"heads its rounds {came}, not {wanted}"]
+
+
 def _badges_of_the_unseated(drawing: Drawing, lines: Sequence[Mapping[str, str]]) -> list[str]:
     """Who of the *lines* of a table is unseated and has another badge than the one that stands for none. No notice
     tells of it."""
@@ -1139,6 +1168,15 @@ def _without_a_team(drawing: Drawing) -> list[str]:
 def attendance_of(division: str, name: str, step: int) -> int:
     """The attendance points of the driver *name* in *division* once *step* is over."""
     return sum(charged.get(name, 0) for at, where, charged in CHARGED if at <= step and where == division)
+
+
+def _charged_by_round(division: str, name: str, step: int) -> dict[str, str]:
+    """The cells of the driver *name* on the attendance sheet, one to a round: empty where they were charged nothing."""
+    rounds = [(at, charged.get(name, 0)) for at, where, charged in CHARGED if where == division]
+    return {
+        f"round_{number}_points": str(points) if points and at <= step else ""
+        for number, (at, points) in enumerate(rounds, start=1)
+    }
 
 
 def _on_the_sheet(division: str, step: int, seats: Mapping[str, str | None]) -> list[str]:
@@ -1287,7 +1325,16 @@ def _standings_of(
         lines.append(cells)
 
     def check(drawing: Drawing) -> list[str]:
-        wrong = has_rows(lines)(drawing) + _badges_of_the_unseated(drawing, lines)
+        wrong = has_rows(lines)(drawing) + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, round_.division)
+        for at, row in enumerate(rows, start=1):
+            was = earlier.get(row.name) if round_.number > 1 else None
+            moved = 0 if was is None else was - at
+            want = (None, None) if was is None else (
+                str(abs(moved)), f"position_change_{'gained' if moved > 0 else 'lost' if moved else 'none'}",
+            )
+            stem = f"row_{at}_position_change"
+            if (came := (drawing.words.get(stem), drawing.images.get(f"{stem}_marker"))) != want:
+                wrong.append(f"has {row.name} move {came}, not {want}")
         for at, row in enumerate(rows, start=1):
             for number in range(1, 4):
                 of, stem = (round_.division, number), f"row_{at}_round_{number}"
