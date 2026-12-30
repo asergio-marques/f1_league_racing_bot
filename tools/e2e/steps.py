@@ -131,6 +131,10 @@ def posted(messages: Iterable[Message]) -> list[Moment]:
     return [Moment(POSTED, message) for message in messages]
 
 
+def edited(messages: Iterable[Message]) -> list[Moment]:
+    return [Moment(EDITED, message) for message in messages]
+
+
 def deleted(messages: Iterable[Message]) -> list[Moment]:
     return [Moment(DELETED, message) for message in messages]
 

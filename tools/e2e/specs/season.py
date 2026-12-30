@@ -21,7 +21,7 @@ from ..fake_discord.messages import Message
 from ..notices import Lacking, Notices, all_of, not_as_logged
 from ..pictures import Drawing, drawing_of
 from ..run import Run
-from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, entries_of, in_code, posted, removed
+from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, edited, entries_of, in_code, posted, removed
 from ..tester import CannotDo
 from .fixture import DIVISIONS, DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
 from .full_season_tables import ANSWERS, CHARGED, LIMITS, PLACED, RACED, SANCTIONS, SEAT_CHANGES, Decided
@@ -606,7 +606,7 @@ class Season(League):
     ) -> None:
         """Enter the results *text* of the round's last session, scored by Standard, after which the provisional results
         and standings go up and the review opens, with *warnings* of the limits reached. Results entered *again* take
-        the place of those that stand, and can no longer be cancelled."""
+        the place of those that stand, and lose their Cancel button once the review is up."""
         channel, session = round_.results_channel(), round_.sessions[-1]
         _typed, question = await self.paste(step, round_, session, text)
         before = [*self.results_up(round_), *self.standings_up(round_, step.number - 1)]
@@ -638,7 +638,9 @@ class Season(League):
         )
         said = seen.posts.get(channel, [])
         results_up, standings_up = seen.posts.get(round_.here("results"), []), seen.posts.get(round_.here("standings"), [])
-        step.check_order(posted(said[:2]), posted(results_up), posted(standings_up), posted(said[2:]))
+        step.check_order(
+            posted(said[:2]), posted(results_up), posted(standings_up), posted(said[2:]), edited(opening),
+        )
         self.check_replaced(step, round_, before, seen)
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
 

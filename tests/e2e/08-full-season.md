@@ -1830,15 +1830,15 @@ auto-sack, at 3. The two thresholds cannot both be active, so the auto-reserve g
       the pictures below are up.
     - After the fourth "received" line, the submission channel says, as at the first submission,
       `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the job that replaces the round's results>).`
-    - Once the fourth is in, the **Cancel** button comes off the message above, whose words stay as
-      they are, and the round's results are replaced: the four results pictures and the
+    - Once the fourth is in, the round's results are replaced: the four results pictures and the
       standings posted again, labelled `Provisional Results`, as any first submission is, the
       Feature Race won by Yuki Yamada. Drivers, after two rounds: Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61,
       Lucas Lambert 44, …, Kevin Keller, Rory Reid and Stefan Sommer still on 0; teams: Alpha Racing 86,
       Foxtrot Motorsport 76, Charlie GP 61, …, **Bravo Motorsport 0** last.
       The pictures of step 53 are deleted, these standing in their place.
     - A fresh penalty review, `🏁 **Penalty Review — Round 2 | Division 2**`,
-      `**Preliminary Attendees (20):**`, nothing staged, and the warning of step 53.
+      `**Preliminary Attendees (20):**`, nothing staged, and the warning of step 53. Once it is up, the
+      **Cancel** button comes off the message above, whose words stay as they are.
 
 55. **A no-RSVP and an absence pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
     `Kai Kimura`, pardon `No-RSVP`, justification `His message to the league was missed`;
