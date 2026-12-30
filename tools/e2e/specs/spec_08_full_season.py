@@ -396,6 +396,57 @@ class FullSeason(Season):
             if entry.startswith(tuple(in_code(each) for each in rights)):
                 step.wrong += not_as_logged(state, [entry], seen.log)
 
+    # ── Part E — Round 3, the mystery round and the last ──────────────────
+
+    async def part_e1(self) -> None:
+        async with self.spec.step(62) as step:
+            channel = D1R3.here("weather")
+            step.check(not self.standing(channel), f"#{channel} is not empty before the notice")
+            await self.advance(
+                step,
+                "🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the "
+                "division forecast channel as soon as the queue reaches it.",
+                # The bot has a mystery round's artwork itself, so the picture brings no notice.
+                "phase: Mystery Round notice", *D1R3.lines,
+                posts={channel: [Said("", pictures=(self.picture_of(
+                    "weather_mystery", D1R3, {"round_number": "3"}, file="weather_mystery",
+                ),))]},
+            )
+            await self.open_check_in(step, D1R3)
+        async with self.spec.step(63) as step:
+            await self.answer(step, D1R3, PASTES[63])
+        async with self.spec.step(64) as step:
+            await self.forecast(step, D2R3, 1)
+            await self.open_check_in(step, D2R3)
+            await self.forecast(step, D2R3, 2)
+        async with self.spec.step(65) as step:
+            await self.answer(step, D2R3, PASTES[65])
+        async with self.spec.step(66) as step:
+            await self.last_notice(step, D1R3, [])
+            await self.last_notice(step, D2R3, [])
+            await self.answer(step, D2R3, "<@9000000000000000045>, accept")
+        async with self.spec.step(67) as step:
+            await self.deadline(
+                step, D1R3,
+                "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Hotel Racing**.",
+            )
+
+        async with self.spec.step(68) as step:
+            await self.open_submission(step, D1R3)
+            await self.enter(step, D1R3, "Qualifying", PASTES[68])
+        none = "; no sanction applies, this being the division's last round."
+        warned = [
+            limit(name, points, 3, none)
+            for name, points in (("Adam Archer", 3), ("Dirk Dekker", 4), ("Ian Irwin", 3), ("Pim Prasert", 5))
+        ]
+        async with self.spec.step(69) as step:
+            await self.enter_last(step, D1R3, PASTES[69], warnings=warned)
+        async with self.spec.step(70) as step:
+            question = await self.confirm(step, D1R3, warnings=warned)
+            await self.approve_reports(step, D1R3, pressed=question)
+        async with self.spec.step(71) as step:
+            await self.close_appeals(step, D1R3)
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -555,7 +606,7 @@ def decided_at(step: int) -> list[Decided]:
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
     (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
-    (61, FullSeason.part_d2), 
+    (61, FullSeason.part_d2), (71, FullSeason.part_e1), 
 )
 
 
