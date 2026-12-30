@@ -491,6 +491,8 @@ class SignupAndDrivers(Season, SettingUp):
             log=[*notices.entries(f"{self.you} | {PLACEMENTS}"), f"{self.you} | {PLACEMENTS} | Review posted"],
         )
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+        came = seen.posts.get("bot-commands", [])
+        step.check_deleted_after(came[:1], [post for post in came if post.attachments])
 
     # ── Part J — The /driver commands on fake drivers ─────────────────────
 
