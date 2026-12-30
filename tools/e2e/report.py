@@ -183,19 +183,23 @@ def _verdict(about: dict[str, Any], specs: list[_Spec]) -> tuple[str, list[str]]
     ]:
         return "NO VERDICT", [f"Not run on the candidate's commit: {', '.join(other)}"]
 
-    counted = [finding for finding in _all(specs) if not finding.get("same_as")]
+    # One that is the same as another counts all the same: twice the same fault decides no more than once, and
+    # whoever says that two are one cannot take a fault out of the verdict by it.
+    counted = _all(specs)
+    let_pass = [
+        f"{_title(each)}: not counted, as {_why_not(each, candidate)}"
+        for each in counted if each["blame"] == "bot" and not _fails(each, candidate)
+    ]
     if fails := [each for each in counted if _fails(each, candidate)]:
-        return "FAIL", [f"{_title(each)}: {_weight(each)}" for each in fails]
+        return "FAIL", [*(f"{_title(each)}: {_weight(each)}" for each in fails), *let_pass]
     open_ = [f"{spec.name}: it was not asked for" for spec in specs if not spec.asked]
     open_ += [f"{spec.name}: {each}" for spec in specs for each in spec.lacking]
     for each in counted:
-        if each["blame"] == "unknown":
-            open_.append(f"{_title(each)}: it is not settled what is to blame")
-        elif each["blame"] != "bot" and not each["bot_shown_right"]:
+        if each["blame"] in ("spec", "tool") and not each["bot_shown_right"]:
             open_.append(f"{_title(each)}: laid on {_BLAMED[each['blame']]}, and the record does not show that the bot was right")
     if open_:
-        return "NO VERDICT", open_
-    return "PASS", ["Every spec ran to its end, and nothing was found that this candidate's milestone admits"]
+        return "NO VERDICT", [*open_, *let_pass]
+    return "PASS", ["Every spec ran to its end, and nothing was found that fails this candidate", *let_pass]
 
 
 def _fails(finding: dict[str, Any], candidate: dict[str, Any]) -> bool:
@@ -205,6 +209,13 @@ def _fails(finding: dict[str, Any], candidate: dict[str, Any]) -> bool:
     if finding["kind"] == "feature-request":
         return candidate["stage"] == 1 and bool(finding["fit"])
     return candidate["stage"] <= 2 or finding["priority"] == "Critical"
+
+
+def _why_not(finding: dict[str, Any], candidate: dict[str, Any]) -> str:
+    """Why *finding*, a fault of the bot's, does not fail the *candidate*."""
+    if finding["status"] == "tracked" and _is_put_off(finding["milestone"], candidate["release"]):
+        return f"#{finding['issue']} already tracks it on “{finding['milestone']}”"
+    return f"{candidate['tag']} does not admit it: {_weight(finding)}"
 
 
 def _is_put_off(milestone: str | None, release: str) -> bool:
@@ -270,7 +281,7 @@ def _report(about: dict[str, Any], specs: list[_Spec], verdict: tuple[str, list[
 def _finding(finding: dict[str, Any]) -> list[str]:
     lines = [f"### {_title(finding)}", ""]
     if same := finding.get("same_as"):
-        return [*lines, f"The same as {same}.", ""]
+        return [*lines, f"The same as {same}. Laid on {_BLAMED[finding['blame']]}; {_weight(finding)}.", ""]
     lines += [
         f"- **Expected:** {_inline(finding['expected'])}",
         f"- **What happened:** {_inline(finding['happened'])}",
