@@ -126,6 +126,41 @@ class FullSeason(Season):
             await self.stage(step, D1R1, *decided_at(21))
             await self.approve_appeals(step, D1R1, decisions=decided_at(21), notice_outlasts_verdicts=True)
 
+    # ── Part C — Round 1, Division 2's results ────────────────────────────
+
+    async def part_c(self) -> None:
+        async with self.spec.step(22) as step:
+            await self.forecast(step, D2R1, 3)
+            await self.deadline(step, D2R1, *placed(
+                ("Rory Reid", "Bravo Motorsport"), ("Stefan Sommer", "Charlie GP"),
+            ))
+        async with self.spec.step(23) as step:
+            await self.clean_up_forecast(step, D1R1)
+            await self.clean_up_check_in(step, D1R1)
+        async with self.spec.step(24) as step:
+            await self.open_submission(step, D2R1)
+        async with self.spec.step(25) as step:
+            # The spec has the division in quotation marks here, and nowhere else.
+            first, second = self.accepted(D2R1, "Qualifying", PASTES[25])
+            await self.enter(step, D2R1, "Qualifying", PASTES[25], logged=[
+                first.replace("division: Division 2", "division: 'Division 2'"), second,
+            ])
+        async with self.spec.step(26) as step:
+            await self.enter_last(step, D2R1, PASTES[26])
+        penalties = decided_at(29)
+        async with self.spec.step(27) as step:
+            await self.stage(step, D2R1, penalties[0])
+        async with self.spec.step(28) as step:
+            for at in range(1, len(penalties)):
+                await self.stage(step, D2R1, penalties[at], already=penalties[:at])
+        async with self.spec.step(29) as step:
+            await self.approve_reports(step, D2R1, decisions=penalties)
+        async with self.spec.step(30) as step:
+            await self.close_appeals(step, D2R1)
+        async with self.spec.step(31) as step:
+            await self.clean_up_forecast(step, D2R1)
+            await self.clean_up_check_in(step, D2R1)
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -284,7 +319,7 @@ def decided_at(step: int) -> list[Decided]:
 
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
-    (3, FullSeason.part_a), (21, FullSeason.part_b), 
+    (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), 
     
 )
 
