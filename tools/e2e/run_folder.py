@@ -4,6 +4,10 @@
 the portraits it saves and the artwork it draws are all found from there. So a run on a copy can neither touch
 the checkout's databases nor be changed by an edit made to the checkout while it runs, and runs side by side
 share nothing.
+
+**Only what git knows is copied,** the changes not yet committed included. A league's own artwork in
+`resources/league/`, which git ignores, is left behind: it differs from one machine to another, and with it
+what the bot draws and the image notices it gives. Every run draws the packaged artwork instead.
 """
 from __future__ import annotations
 
@@ -21,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = Path.home() / "e2e-tests" / "runs"
 
 COPIED = ("src", "resources")
-_LEFT_OUT = shutil.ignore_patterns("__pycache__", "*.egg-info")
 
 
 @dataclass(frozen=True)
@@ -54,24 +57,23 @@ def make_run_folder(name: str, *, runs: Path = RUNS, root: Path = ROOT) -> RunFo
     folder = RunFolder(_new_folder(runs.resolve(), f"{name}-{datetime.now().astimezone():%Y-%m-%d-%H%M}"))
     folder.temporary.mkdir()
     folder.bot.mkdir()
-    for part in COPIED:
-        shutil.copytree(root / part, folder.bot / part, ignore=_LEFT_OUT)
-    # The copy is no git checkout, so its version is written as GitHub writes it into a download.
-    described = _git(root, "describe", "--tags", "--match", "v[0-9]*")
+    for name in _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *COPIED).split("\0"):
+        # One that is still in the index and gone from the checkout has been deleted, and not yet committed.
+        if name and (root / name).is_file():
+            copy = folder.bot / name
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / name, copy)
+    # The copy is no git checkout, so its version is written as GitHub writes it into a download. A checkout
+    # without its tags has the commit alone.
+    described = _git(root, "describe", "--tags", "--always", "--match", "v[0-9]*")
     (folder.bot / "VERSION").write_text(f"{described}\n{_git(root, 'log', '-1', '--format=%cI')}\n", encoding="utf-8")
     return folder
 
 
 def tested(root: Path = ROOT) -> dict[str, object]:
-    """What a run made now tests: the commit, the changes to it, and the league's own artwork, which git
-    ignores and the bot draws with."""
+    """What a run made now tests: the commit, and the changes to it."""
     changed = _git(root, "status", "--porcelain", "--", *COPIED).splitlines()
-    ignored = _git(root, "status", "--porcelain", "--ignored", "--", "resources").splitlines()
-    return {
-        "commit": _git(root, "rev-parse", "HEAD"),
-        "uncommitted": [line[3:] for line in changed],
-        "artwork": [line[3:] for line in ignored if line.startswith("!!")],
-    }
+    return {"commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed]}
 
 
 def _new_folder(runs: Path, name: str) -> Path:
