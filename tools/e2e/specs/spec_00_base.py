@@ -204,7 +204,7 @@ class Base:
                     )],
                 )
         async with self.spec.step(15) as step:
-            form = await step.command("/team modify team:Reserve")
+            form = await step.command("/team modify team:Reserve", picks=("team",))
             shown = [(field["label"], field["description"], field.get("default_values") or []) for field in form.fields]
             step.check(
                 shown == [("Role", "Granted to every Reserve driver. Leave it empty to clear the role.", [])],
@@ -512,13 +512,13 @@ class Base:
                 await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: template})
         async with self.spec.step(45) as step:
             # The mystery notice draws no artwork a league could supply, and so brings no notices.
-            await step.command("/images test weather-mystery division:Division 1 round:3")
+            await step.command("/images test weather-mystery division:Division 1 round:3", picks=("division",))
             await step.expect(replies=[Said(
                 "**Preview — Mystery notice** for `Division 1`, round 3 — season 1\n✅ Mystery notice",
                 pictures=("weather_mystery",),
             )])
         async with self.spec.step(46) as step:
-            await step.command("/images test weather-mystery division:Division 2 round:2")
+            await step.command("/images test weather-mystery division:Division 2 round:2", picks=("division",))
             await step.expect(replies=[
                 "⛔ Round 2 of `Division 2` is not a mystery round, so there is no mystery notice to draw."
             ])

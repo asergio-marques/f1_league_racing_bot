@@ -19,7 +19,7 @@ import re
 import sqlite3
 import time
 import traceback
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, closing
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,9 +90,9 @@ class Step:
 
     # ── What the tester does ──────────────────────────────────────────────
 
-    async def command(self, line: str) -> Interaction:
+    async def command(self, line: str, *, picks: Collection[str] = ()) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=line)
-        return await self.spec.tester.command(line)
+        return await self.spec.tester.command(line, picks=picks)
 
     async def press(self, message: Message, label: str) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=f"press {label}")

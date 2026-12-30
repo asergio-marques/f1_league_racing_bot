@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Collection
 from typing import Any
 
 from .fake_discord import forms, interactions
@@ -51,8 +51,9 @@ class Tester:
 
     # ── What the tester does ──────────────────────────────────────────────
 
-    async def command(self, line: str) -> Interaction:
-        """Run the command *line* and wait for the bot's first answer."""
+    async def command(self, line: str, *, picks: Collection[str] = ()) -> Interaction:
+        """Run the command *line* and wait for the bot's first answer. Each option among *picks* must be one the bot
+        offers choices for."""
         command, path, options, typed = self._read(line)
         resolved: dict[str, dict[str, Any]] = {}
         given: list[dict[str, Any]] = []
@@ -74,6 +75,8 @@ class Tester:
             value = typed[option["name"]]
             entry: dict[str, Any] = {"type": option["type"], "name": option["name"], "value": value}
             given.append(entry)
+            if option["name"] in picks and not option.get("autocomplete"):
+                raise CannotDo(f"`{line}`: nothing is offered for {option['name']}")
             if option.get("autocomplete"):
                 entry["focused"] = True
                 offered = await self._do(interactions.AUTOCOMPLETE, data())
@@ -99,19 +102,19 @@ class Tester:
 
     async def fill_in(self, asked: Interaction, title: str, answers: dict[str, str]) -> Interaction:
         """Send the form called *title* that the bot showed for *asked*, each of *answers* under its field's label.
-        A field that is not named is left as the form showed it."""
+        The form must have those fields and no other."""
         if asked.form is None:
             raise CannotDo(f"The bot showed no form {title}")
         if asked.form["title"] != title:
             raise CannotDo(f"The form is called {asked.form['title']}, not {title}")
         labels = [field["label"] for field in asked.fields]
-        if set(answers) - set(labels):
-            raise CannotDo(f"The form {title} has the fields {labels}, not {sorted(set(answers) - set(labels))}")
+        if sorted(answers) != sorted(labels):
+            raise CannotDo(f"The form {title} has the fields {labels}, not {list(answers)}")
         resolved: dict[str, dict[str, Any]] = {}
         components = []
         for number, field in enumerate(asked.fields, start=1):
             sent = {"type": field["type"], "id": 2 * number, "custom_id": field["custom_id"]}
-            sent |= self._filled(field, answers.get(field["label"]), resolved, title)
+            sent |= self._filled(field, answers[field["label"]], resolved, title)
             holder = {"id": 2 * number - 1}
             components.append(
                 {"type": forms.LABEL, **holder, "component": sent} if field["in_a_label"]
@@ -127,11 +130,14 @@ class Tester:
     async def _do(self, kind: int, data: dict[str, Any], message: Message | None = None) -> Interaction:
         if not self._discord.gateway.connected:
             raise CannotDo("The bot is not connected")
-        interaction, event = interactions.make(self._state, kind, self.channel, data, message)
+        # A button is pressed, and the form it brings up sent, in the channel its message is in.
+        where = self.channel if message is None else self._state.server.channels[message.channel_id]
+        faults = len(self._discord.record.faults)
+        interaction, event = interactions.make(self._state, kind, where, data, message)
         await self._discord.gateway.dispatch("INTERACTION_CREATE", event, intent=None)
         until = time.monotonic() + SECONDS_TO_WAIT
         while interaction.answered is None:
-            if time.monotonic() > until or self._discord.record.faulted.is_set():
+            if time.monotonic() > until or len(self._discord.record.faults) > faults:
                 raise CannotDo("The bot did not respond")
             await asyncio.sleep(0.005)
         return interaction
@@ -185,21 +191,18 @@ class Tester:
         raise CannotDo(f"`{line}`: the tester does not know yet how to give an option of the kind {kind}")
 
     def _filled(
-        self, field: dict[str, Any], answer: str | None, resolved: dict[str, dict[str, Any]], title: str,
+        self, field: dict[str, Any], answer: str, resolved: dict[str, dict[str, Any]], title: str,
     ) -> dict[str, Any]:
         """What Discord sends for one *field* of the form *title* that was given *answer*."""
         needed = field.get("required", True)
         what = f"The field {field['label']} of the form {title}"
         if field["type"] == forms.TEXT:
-            text = (field.get("value") or "") if answer is None else answer
+            text = answer
             least, most = field.get("min_length") or 0, field.get("max_length") or forms.MOST_TEXT
             if (needed and not text) or (text and not least <= len(text) <= most):
                 raise CannotDo(f"{what} takes {max(least, 1 if needed else 0)} to {most} characters, not {len(text)}")
             return {"value": text}
-        if answer is None:
-            chosen = [str(each["id"]) for each in field.get("default_values") or []]
-        else:
-            chosen = [self.find_role(answer).id]
+        chosen = [self.find_role(answer).id] if answer else []
         if needed and not chosen:
             raise CannotDo(f"{what} needs a role")
         for each in chosen:
@@ -219,12 +222,8 @@ def _one(things: Any, name: str, what: str) -> Any:
 
 
 def _picked(choices: list[dict[str, Any]], typed: str, where: str) -> Any:
-    """The value of the one of *choices* that the tester *typed*, by what it is shown as or by what it stands for."""
-    matches: tuple[Callable[[dict[str, Any]], bool], ...] = (
-        lambda choice: choice["name"] == typed, lambda choice: str(choice["value"]) == typed,
-    )
-    for match in matches:
-        found = [choice["value"] for choice in choices if match(choice)]
-        if len(found) == 1:
-            return found[0]
+    """The value of the one of *choices* that is shown as what the tester *typed*."""
+    found = [choice["value"] for choice in choices if choice["name"] == typed]
+    if len(found) == 1:
+        return found[0]
     raise CannotDo(f"{where} does not offer {typed}, only {[choice['name'] for choice in choices]}")
