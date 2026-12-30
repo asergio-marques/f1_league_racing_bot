@@ -7,6 +7,9 @@ the bot's database holds the IDs of the server's roles, channels and messages, a
 have a spec judge what that version did. What counts is the bot's own files, the packages it asks for and the
 files of this tool that had a hand in it. The commit does not: another one that changed none of those, such as a
 document's or a later spec's script, would make the same base.
+
+A **checkpoint** is like it, and is for whoever works on the script of a long spec: what the bot and the server held
+after one of its steps, saved without stopping the bot. A run from a checkpoint is a partial one, and never a pass.
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import json
 import shutil
 import sqlite3
 from collections import Counter
+from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
 
@@ -24,6 +28,8 @@ from .run_folder import RunFolder, passed, past_runs
 
 #: What a stopped bot holds of its season, and of the locked backup `00-base` made.
 FILES = ("bot.db", "scheduler.db", "bot.bkup.db", "scheduler.bkup.db", "backup.lock")
+#: Those of them that a running bot writes. The others stand as they are.
+_LIVE = ("bot.db", "scheduler.db")
 #: What SQLite leaves beside a database that was not closed.
 _SIDE_FILES = ("bot.db-wal", "bot.db-shm", "scheduler.db-wal", "scheduler.db-shm")
 _ABOUT = "base.json"
@@ -99,3 +105,51 @@ def find(runs: Path, testing: dict[str, object]) -> Path | None:
         ):
             return about.parent
     return None
+
+
+def save_checkpoint(run: Run, step: int) -> None:
+    """Save what *run* holds now, its bot done with *step* and nothing under way. The bot runs on, and its databases
+    are only read."""
+    folder = run.folder.checkpoints / f"{step:02d}"
+    folder.mkdir(parents=True)
+    for name in FILES:
+        if name not in _LIVE:
+            shutil.copy2(run.folder.bot / name, folder / name)
+            continue
+        with (
+            closing(sqlite3.connect(f"{(run.folder.bot / name).as_uri()}?mode=ro", uri=True)) as live,
+            closing(sqlite3.connect(folder / name)) as copy,
+        ):
+            live.backup(copy)
+    about = {"tested": run.tested, "discord": state.saved(run.discord.state)}
+    (folder / _ABOUT).write_text(json.dumps(about, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def find_checkpoint(names: Iterable[str], before: int, runs: Path, testing: dict[str, object]) -> tuple[Path, int]:
+    """The newest checkpoint of the runs of any of *names* under *runs* that stands nearest before step *before*, and
+    the step it was saved after. It must be of the bot this run is *testing*; it may be of another version of this
+    tool, a script under work changing with every try.
+
+    Raises `BaseRefused` where there is none.
+    """
+    found = [
+        (int(path.name), path.stat().st_mtime, path) for name in names for run in past_runs(name, runs=runs)
+        for path in (run / "checkpoints").glob("[0-9][0-9]") if (path / _ABOUT).is_file() and int(path.name) < before
+    ]
+    for step, _saved, path in sorted(found, reverse=True):
+        tested = json.loads((path / _ABOUT).read_text(encoding="utf-8"))["tested"]
+        if tested["contents"] == testing["contents"]:
+            return path, step
+    raise BaseRefused(f"There is no checkpoint before step {before} that this version of the bot made")
+
+
+def made_with_another_tool(checkpoint: Path, testing: dict[str, object]) -> bool:
+    tested = json.loads((checkpoint / _ABOUT).read_text(encoding="utf-8"))["tested"]
+    return bool(tested["tool"] != testing["tool"])
+
+
+def open_checkpoint(checkpoint: Path, folder: RunFolder) -> State:
+    """Copy the files of *checkpoint* into the bot host folder of *folder*, and give the server that goes with them."""
+    for name in FILES:
+        shutil.copy2(checkpoint / name, folder.bot / name)
+    return state.opened(json.loads((checkpoint / _ABOUT).read_text(encoding="utf-8"))["discord"])

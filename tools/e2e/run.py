@@ -28,6 +28,8 @@ class Run:
     wrong: list[str] = field(default_factory=list)
     #: The IDs that are on no account, a fake driver's: the bot may look for them, and be told there is no such user.
     nobody: frozenset[str] = frozenset()
+    #: The step whose checkpoint it started from, where it did not start with the first. It can then not pass.
+    after: int | None = None
     #: How many of the faults, the refused requests and the problems in the host log have been told.
     _told: list[int] = field(default_factory=lambda: [0, 0, 0])
 
@@ -53,17 +55,18 @@ def what_is_tested(folder: RunFolder) -> dict[str, object]:
 
 
 @asynccontextmanager
-async def opened(folder: RunFolder, state: State | None = None) -> AsyncIterator[Run]:
-    """A run in *folder* against a fake Discord holding *state*, or a new server. The bot is not started.
+async def opened(folder: RunFolder, state: State | None = None, *, after: int | None = None) -> AsyncIterator[Run]:
+    """A run in *folder* against a fake Discord holding *state*, or a new server. The bot is not started. One that
+    goes on *after* a step is a partial one, and its record says so.
 
     Closing it stops the bot and the server, and adds to what went wrong whatever has not been told yet. The
     record's last line is the result, whatever ended the run: one cut short has not passed.
     """
     record = Record(folder.record)
     testing = what_is_tested(folder)
-    record.write("run", **testing)
+    record.write("run", **testing, **({} if after is None else {"partial": f"after step {after}"}))
     discord = FakeDiscord(record, state)
-    run = Run(folder, record, discord, BotProcess(folder, discord), testing)
+    run = Run(folder, record, discord, BotProcess(folder, discord), testing, after=after)
     await discord.start()
     try:
         yield run
@@ -76,12 +79,16 @@ async def opened(folder: RunFolder, state: State | None = None) -> AsyncIterator
         await run.bot.stop()
         await discord.stop()
         run.wrong += run.news()
-        record.write("result", wrong=run.wrong)
+        record.write("result", wrong=run.wrong, partial=after is not None)
         record.close()
 
 
-async def run_script(folder: RunFolder, script: Callable[[Run], Awaitable[None]]) -> list[str]:
-    """Run *script* in *folder*, against a new server. Returns what went wrong, or nothing."""
-    async with opened(folder) as run:
+async def run_script(
+    folder: RunFolder, script: Callable[[Run], Awaitable[None]], state: State | None = None, *,
+    after: int | None = None,
+) -> list[str]:
+    """Run *script* in *folder*, against the server that *state* holds, or a new one, and *after* a step where it does
+    not begin with the first. Returns what went wrong, or nothing."""
+    async with opened(folder, state, after=after) as run:
         await script(run)
     return run.wrong

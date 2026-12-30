@@ -90,6 +90,11 @@ class RunFolder:
         """The base that a run of `00-base` saves for the specs after it (`base.py`)."""
         return self.path / "base"
 
+    @property
+    def checkpoints(self) -> Path:
+        """What a long spec saves on its way, by the number of the step it was saved after (`base.py`)."""
+        return self.path / "checkpoints"
+
     def contents(self) -> str:
         """What tells the copy of the bot from any other: a hash of its files."""
         return _hash_of(self.bot, (path for part in COPIED for path in (self.bot / part).rglob("*")))
@@ -171,7 +176,7 @@ def past_runs(name: str, *, runs: Path) -> list[Path]:
 def passed(run: Path) -> bool:
     """Whether the run in the folder *run* went from its first step to its end with nothing wrong."""
     line = _line_of(run, -1)
-    return line is not None and line.get("kind") == "result" and line.get("wrong") == []
+    return line is not None and line.get("kind") == "result" and line.get("wrong") == [] and not line.get("partial")
 
 
 def clear_old_runs(name: str, *, runs: Path) -> list[Path]:
