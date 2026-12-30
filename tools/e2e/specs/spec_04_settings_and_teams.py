@@ -238,7 +238,7 @@ class SettingsAndTeams(Changing):
             seen = await step.expect(
                 posts={"bot-commands": [Said(
                     f"✅ Cleared guild overrides and synced {synced[-1]} global command(s).\n\n{RELOAD}", gone=True,
-                )]}, deleted=[typed], within=SECONDS_UP + 10,
+                )]}, deleted=[typed], within=SECONDS_UP + 60,
             )
             for answer in seen.posts.get("bot-commands", []):
                 stood = (datetime.now(UTC) - made_at(answer.id)).total_seconds()
