@@ -28,10 +28,6 @@ from typing import IO
 #: The checkout this tool lies in, which is the one it tests.
 ROOT = Path(__file__).resolve().parents[2]
 
-#: Beside the logs of the runs on real Discord, and outside the checkout, so that removing a worktree does
-#: not take its runs with it.
-RUNS = Path.home() / "e2e-tests" / "runs"
-
 COPIED = ("src", "resources")
 
 #: How many runs of a spec are kept, the one starting left out.
@@ -74,7 +70,7 @@ class RunFolder:
             shutil.rmtree(self.bot / part)
 
 
-def make_run_folder(name: str, *, runs: Path = RUNS, root: Path = ROOT) -> RunFolder:
+def make_run_folder(name: str, *, runs: Path, root: Path = ROOT) -> RunFolder:
     """Make the folder of a new run of *name* under *runs*, holding a copy of the bot in the checkout *root*."""
     path = _new_folder(runs.resolve(), f"{name}-{datetime.now().astimezone():%Y-%m-%d-%H%M}")
     going = (path / _GOING).open("w")
@@ -101,7 +97,7 @@ def tested(root: Path = ROOT) -> dict[str, object]:
     return {"commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed]}
 
 
-def past_runs(name: str, *, runs: Path = RUNS) -> list[Path]:
+def past_runs(name: str, *, runs: Path) -> list[Path]:
     """The folders under *runs* of the runs of *name* that are over, the newest first."""
     pattern = re.compile(rf"{re.escape(name)}-\d{{4}}-\d\d-\d\d-\d{{4}}(-\d+)?")
     found = [
@@ -118,7 +114,7 @@ def passed(run: Path) -> bool:
     return line is not None and line.get("kind") == "result" and line.get("wrong") == []
 
 
-def clear_old_runs(name: str, *, runs: Path = RUNS) -> list[Path]:
+def clear_old_runs(name: str, *, runs: Path) -> list[Path]:
     """Delete the runs of *name* under *runs* that are not to be kept, and give their folders."""
     past = past_runs(name, runs=runs)
     keep = {*past[:KEPT], *[path for path in past if passed(path)][:1]}
