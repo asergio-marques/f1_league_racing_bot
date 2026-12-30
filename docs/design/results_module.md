@@ -928,9 +928,9 @@ else of it is in hand unless a replacement of that channel already is, and reads
 `queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring). A
 request for the review that an ended resubmission left behind, not yet started, is not counted as
 one in hand, here or by a channel's replacement (`resubmission_failure.review_openings_on`): its
-check will drop it, so counting it would leave the round with no working prompt. A
-round that waits is judged before that mark: it is left as it is, `results.review.wait` asked only
-where the row names no message [RES-RST-004].
+check will drop it, so counting it would leave the round with no working prompt. A round that waits
+is judged before that mark: it is left as it is, `results.review.wait` asked only where the row
+names no message [RES-RST-004].
 
 **A failed recovery reports once** [ARC-TIM-022]. The step raises one `RecoveryFailed` carrying
 `rounds_called`, each as core names it (`RoundsFailed`, `framework/models/recovery.py`), for the
@@ -1399,19 +1399,20 @@ resubmission in hand (`round_submission_channels.resubmission_change`, the chang
 so its paste cannot be entered into a later resubmission. The same holds for a picker whose
 take-down a league admin discarded, which keeps the record of the resubmission it was posted in.
 A resubmission ends by its swap, a Cancel, a failure, a restart or the deletion of its channel
-[RES-REV-013], and the swap, a Cancel's request
-and a failure's each name the resubmission they were asked for, so that one left waiting never acts
-on a later one of the round (`resubmission_failure`). A request for the review carries that name in
-its key too, so that one left waiting refuses no Cancel on the next as a repeat of itself. Each take-down is due only while its row stands, so no picker is edited twice, a picker or channel already
-gone completes it, and an edit Discord refuses stops the lane. A press on a picker whose session is
-entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
-"Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
-an entry made before the queue took it closes its picker in place, since its buttons would offer a
-choice that can only be refused. A round's rows are dropped as its submission is opened, closed,
-forgotten or moved to another channel, by the same function of `submission_store`, and a deleted round's
-and a pack's with the submission's, so none outlives its channel or blocks its round's deletion (no
-cascade [ARC-DAT-020]). A first submission's pickers get no start-up
-take-down: a restart deletes that channel and with it the pickers.
+[RES-REV-013], and the swap, a Cancel's request and a failure's each name the resubmission they were
+asked for, so that one left waiting never acts on a later one of the round (`resubmission_failure`).
+A request for the review carries that name in its key too, so that one left waiting refuses no
+Cancel on the next as a repeat of itself. Each take-down is due only while its row stands, so no
+picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
+stops the lane. A press on a picker whose session is entered is refused by the choice's check,
+before the picker's edit, so the picker is never edited to "Config selected" for a choice that
+cannot be saved; a press that passed the check and is caught by an entry made before the queue took
+it closes its picker in place, since its buttons would offer a choice that can only be refused. A
+round's rows are dropped as its submission is opened, closed, forgotten or moved to another channel,
+by the same function of `submission_store`, and a deleted round's and a pack's with the
+submission's, so none outlives its channel or blocks its round's deletion (no cascade
+[ARC-DAT-020]). A first submission's pickers get no start-up take-down: a restart deletes that
+channel and with it the pickers.
 
 ---
 
