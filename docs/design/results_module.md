@@ -926,6 +926,9 @@ itself; `recover_review` leaves a round whose review or submission a change is c
 save one, neither final nor cancelled, whose channel is gone, whose replacement is asked whatever
 else of it is in hand unless a replacement of that channel already is, and reads
 `queue_records.ever_asked` as the durable mark that a last paste finished (its module docstring). A
+request for the review that an ended resubmission left behind, not yet started, is not counted as
+one in hand, here or by a channel's replacement (`resubmission_failure.review_openings_on`): its
+check will drop it, so counting it would leave the round with no working prompt. A
 round that waits is judged before that mark: it is left as it is, `results.review.wait` asked only
 where the row names no message [RES-RST-004].
 
@@ -1397,7 +1400,8 @@ so its paste cannot be entered into a later resubmission. The same holds for a p
 take-down a league admin discarded, which keeps the record of the resubmission it was posted in.
 A resubmission ends by its swap, a Cancel, a failure or a restart, and the swap, a Cancel's request
 and a failure's each name the resubmission they were asked for, so that one left waiting never acts
-on a later one of the round (`resubmission_failure`). Each job is due only while its row stands, so no picker is edited twice, a picker or channel already
+on a later one of the round (`resubmission_failure`). A request for the review carries that name in
+its key too, so that one left waiting refuses no Cancel on the next as a repeat of itself. Each job is due only while its row stands, so no picker is edited twice, a picker or channel already
 gone completes it, and an edit Discord refuses stops the lane. A press on a picker whose session is
 entered is refused by the choice's check, before the picker's edit, so the picker is never edited to
 "Config selected" for a choice that cannot be saved; a press that passed the check and is caught by
