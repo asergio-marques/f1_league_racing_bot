@@ -31,6 +31,19 @@ class Canvas:
         )
 
 
+def drawing_times(times: Path) -> tuple[int, float, float]:
+    """What `inkscape_timer.sh` wrote down: how often Inkscape ran, for how many seconds it was at work in all, two
+    at once counted once, and how long the longest took."""
+    if not times.exists():
+        return 0, 0.0, 0.0
+    spans = sorted((int(line.split()[0]), int(line.split()[1])) for line in times.read_text().splitlines())
+    busy, until = 0, 0
+    for began, ended in spans:
+        busy += max(0, ended - max(began, until))
+        until = max(until, ended)
+    return len(spans), busy / 1e9, max(ended - began for began, ended in spans) / 1e9
+
+
 def canvas(templates: Path, template: str) -> Canvas:
     """The size of the pictures drawn from the shipped template called *template*, `calendar` for one."""
     drawing = (templates / f"{template}_template.svg").read_text(encoding="utf-8")

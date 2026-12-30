@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import time
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -61,12 +62,14 @@ def main() -> int:
 def _run(what: str, runs: Path) -> int:
     # Only now, the packages they need being there.
     from e2e.check_start import check_start
+    from e2e.pictures import drawing_times
     from e2e.run import run_script
     from e2e.run_folder import clear_old_runs, make_run_folder
     from e2e.specs import spec_00_base
 
     for old in clear_old_runs(what, runs=runs):
         print(f"Deleted an old run: {old}")
+    began = time.monotonic()
     folder = make_run_folder(what, runs=runs)
     print(f"Run: {folder.path}")
     wrong = asyncio.run(run_script(folder, {"start": check_start, "00-base": spec_00_base.script}[what]))
@@ -74,6 +77,11 @@ def _run(what: str, runs: Path) -> int:
         print(f"FAILED: {each}")
     if not wrong:
         folder.trim()
+    took = time.monotonic() - began
+    drawn, drawing, longest = drawing_times(folder.inkscape_times)
+    print(f"Time: {took:.0f} seconds")
+    if drawn:
+        print(f"In Inkscape: {drawing:.0f} seconds ({drawing / took:.0%}), for {drawn} pictures of up to {longest:.1f}")
     print(f"{what}: {'failed' if wrong else 'passed'}")
     return 1 if wrong else 0
 
