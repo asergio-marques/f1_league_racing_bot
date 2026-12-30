@@ -206,9 +206,12 @@ def _think(asked: Asked, interaction: Interaction, data: dict[str, Any]) -> None
 
 def _reply(asked: Asked, interaction: Interaction, body: dict[str, Any]) -> Message:
     state = asked.state
-    message = Message(state.ids.next(), interaction.channel_id, state.bot.id, created_at=datetime.now(UTC).isoformat())
-    write(state, message, state.server.channels[interaction.channel_id], body, asked.files, webhook=True)
-    message.flags |= (body.get("flags") or 0) & EPHEMERAL
+    message = Message(
+        state.ids.next(), interaction.channel_id, state.bot.id, flags=(body.get("flags") or 0) & EPHEMERAL,
+        created_at=datetime.now(UTC).isoformat(),
+    )
+    channel = state.server.channels[interaction.channel_id]
+    write(state, message, channel, body, asked.files, webhook=True, new=True)
     _put_up(asked, interaction, message)
     return message
 

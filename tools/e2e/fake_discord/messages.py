@@ -78,7 +78,7 @@ class Message:
     #: Those named in the text whom the message was allowed to notify, and the roles.
     mentions: list[str] = field(default_factory=list)
     mention_roles: list[str] = field(default_factory=list)
-    #: The roles, among those, whose members are really notified.
+    #: The roles and members it notified as it was posted. An edit notifies nobody.
     pings: list[str] = field(default_factory=list)
     created_at: str = ""
     edited_at: str | None = None
@@ -106,12 +106,12 @@ class Message:
 
 def write(
     state: State, message: Message, channel: Channel, body: dict[str, Any], files: list[Upload], *,
-    webhook: bool = False,
+    webhook: bool = False, new: bool = False,
 ) -> None:
     """Put into *message* what *body* and *files* hold, or refuse it as Discord does and change nothing.
 
     A field the body leaves out stays as it is. A *webhook* message, which every reply to an interaction is,
-    notifies only the users it names unless it says otherwise.
+    notifies only the users it names unless it says otherwise. Only a *new* message notifies anybody.
     """
     only(body, _FIELDS, "the message")
     if body.get("embeds"):
@@ -148,7 +148,12 @@ def write(
         roles = [each for each in named["roles"] if each in state.server.roles and allowed("roles", each)]
         may_ping_all = in_channel(state.server, message.author_id, channel) & MENTION_EVERYONE
         message.mentions, message.mention_roles = users, roles
-        message.pings = [each for each in roles if state.server.roles[each].mentionable or may_ping_all]
+        if new:
+            # A bot is not notified, its own messages least of all, and a private reply notifies nobody.
+            message.pings = [] if message.private else [
+                *(each for each in roles if state.server.roles[each].mentionable or may_ping_all),
+                *(each for each in users if not state.user(each).bot),
+            ]
         if re.search(r"@(everyone|here)\b", content) and allowed("everyone", ""):
             raise Unknown("the message may notify everyone, which this server does not know")
 

@@ -50,7 +50,7 @@ def _post(asked: Asked) -> Any:
         raise Unknown("a post in a channel has flags, which this server does not know")
     state = asked.state
     message = Message(state.ids.next(), channel.id, state.bot.id, created_at=datetime.now(UTC).isoformat())
-    write(state, message, channel, asked.body, asked.files)
+    write(state, message, channel, asked.body, asked.files, new=True)
     state.messages[message.id] = message
     state.happened(POSTED, message)
     asked.tell("MESSAGE_CREATE", told(state, message), GUILD_MESSAGES)
