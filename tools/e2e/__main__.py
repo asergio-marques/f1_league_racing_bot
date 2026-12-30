@@ -57,6 +57,7 @@ WHAT = {
     "start": "check that the bot starts, stops and starts again",
     "00-base": "run tests/e2e/00-base.md",
     "01-calendar-changes": "run tests/e2e/01-calendar-changes.md",
+    "02-points-and-syncs": "run tests/e2e/02-points-and-syncs.md",
     "08-full-season": "run tests/e2e/08-full-season.md",
 }
 #: What runs nothing, and takes names or a folder after it.
@@ -67,7 +68,7 @@ ASIDE = {
 #: What needs no base.
 WITHOUT_BASE = ("start", "00-base")
 #: What saves checkpoints on its way.
-LONG = ("01-calendar-changes", "08-full-season")
+LONG = ("01-calendar-changes", "02-points-and-syncs", "08-full-season")
 #: What a partial run ends with, whatever came of it: neither a pass nor a failure of the spec.
 PARTIAL = 3
 
@@ -201,11 +202,12 @@ def _play(what: str, folder: RunFolder, state: State | None, *, after: int | Non
     from e2e.pictures import drawing_times
     from e2e.run import run_script
     from e2e.specs import (
-        spec_00_base, spec_01_calendar_changes, spec_08_full_season,
+        spec_00_base, spec_01_calendar_changes, spec_02_points_and_syncs, spec_08_full_season,
     )
 
     scripts = {
         "start": check_start, "00-base": spec_00_base.script, "01-calendar-changes": spec_01_calendar_changes.script,
+        "02-points-and-syncs": spec_02_points_and_syncs.script,
         "08-full-season": spec_08_full_season.script,
     }
     print(f"Run: {folder.path}")

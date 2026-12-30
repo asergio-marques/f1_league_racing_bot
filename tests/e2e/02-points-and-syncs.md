@@ -11,6 +11,9 @@ and a standings channel moved, with standings up. The syncs are
 spec reuses its **Fixture** throughout, and the results paste of
 [`08-full-season.md`](08-full-season.md) for Division 1's round 1.
 
+Its script, `tools/e2e/specs/spec_02_points_and_syncs.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 **The base survives it.** This spec ends with the season still ongoing and test mode on, and never
 touches the saved backup: run the next spec by restoring it again.
 
