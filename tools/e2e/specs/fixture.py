@@ -93,6 +93,24 @@ TRACKS = {
     16: "Autodromo Nazionale Monza",
 }
 
+#: The country whose flag each nationality is drawn with. Those of the tracks are among them, but for two.
+COUNTRIES = {
+    "British": "United Kingdom", "Italian": "Italy", "Spanish": "Spain", "Dutch": "Netherlands",
+    "German": "Germany", "French": "France", "Brazilian": "Brazil", "Japanese": "Japan",
+    "Australian": "Australia", "Finnish": "Finland", "American": "United States of America",
+    "Canadian": "Canada", "Mexican": "Mexico", "Danish": "Denmark", "Monegasque": "Monaco", "Thai": "Thailand",
+    "Austrian": "Austria", "Argentine": "Argentina",
+    # The tracks at Spa and at the Hungaroring.
+    "Belgian": "Belgium", "Hungarian": "Hungary",
+}
+
+#: Every name a picture may have to say there is no artwork for: artwork is filed by a team's shorthand, a
+#: driver's ID, a track's name and a country's.
+NAMES = frozenset([
+    *(team.shorthand for team in (*TEAMS, RESERVE)), *(str(driver.id) for driver in DRIVERS),
+    *TRACKS.values(), *COUNTRIES.values(),
+])
+
 #: What the bot is given in each of the Fixture's channels.
 _GRANTED = (
     permissions.VIEW_CHANNEL | permissions.SEND_MESSAGES | permissions.EMBED_LINKS | permissions.ATTACH_FILES
