@@ -693,7 +693,10 @@ LEFT = {
     3: (Left(0, opening=True), Left(0, opening=True)),
     21: (Left(1, "round1_weather_p3", 3, "1b 1c 1b 1c", opening=True), Left(0, "round1_weather_p2", 2, opening=True)),
     31: (Left(1, verdicts="1b 1c 1b 1c", opening=True), Left(1, verdicts=_D2_ROUND_1, opening=True)),
-    46: (Left(2, "round2_weather_p3_sprint", 3, _D1_TWO_ROUNDS, opening=True), Left(1, "round2_weather_p2_sprint", 2, _D2_ROUND_1, opening=True)),
+    46: (
+        Left(2, "round2_weather_p3_sprint", 3, _D1_TWO_ROUNDS, opening=True),
+        Left(1, "round2_weather_p2_sprint", 2, _D2_ROUND_1, opening=True),
+    ),
     61: (Left(2, verdicts=_D1_TWO_ROUNDS), Left(2, verdicts=f"{_D2_ROUND_1} 2b 2c")),
     71: (
         Left(3, "round3_weather_mystery", 3, _D1_TWO_ROUNDS), Left(2, "round3_weather_p2", 2, f"{_D2_ROUND_1} 2b 2c"),
