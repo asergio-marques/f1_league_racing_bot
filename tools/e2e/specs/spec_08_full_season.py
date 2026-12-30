@@ -691,7 +691,7 @@ class FullSeason(Season):
         drawing = seen.posts.get(here, [])[:1]
         step.check_order(posted(drawing), *(posted(messages) for messages in up.values()))
         step.check_deleted_after(drawing, everything)
-        step.check_deleted_after(old["verdicts"], up["verdicts"])
+        step.check_deleted_after(old["verdicts"], everything)
         for what in ("attendance", "results", "standings"):
             for before, after in zip(old[what], up[what], strict=False):
                 step.check_deleted_after([before], [after])
