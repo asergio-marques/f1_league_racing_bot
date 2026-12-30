@@ -612,6 +612,7 @@ def _teams(text: str) -> tuple[tuple[str, int], ...]:
 
 #: By the step that gives them, the division, the round they stand after and whether they are the teams'. Where the
 #: spec leaves the rest to an earlier step or to "…", only those it names are here, from the first.
+FROM_WITHIN = ((44, _D1, 2, True),)
 STANDINGS = {
     (18, _D1, 1, False): _drivers("""Kevin Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18,
         Samuel Shaw 15, Olivier Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem Wouters 4,
@@ -641,6 +642,7 @@ STANDINGS = {
     (40, _D1, 2, True): _teams("Foxtrot Motorsport 87, Delta Racing 77"),
     (44, _D1, 2, False): _drivers("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 41,
         Samuel Shaw 36"""),
+    (44, _D1, 2, True): _teams("Alpha Racing 50, Juliett GP 36"),
     (46, _D1, 2, False): _drivers("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 42,
         Samuel Shaw 35"""),
     (54, _D2, 2, False): _drivers("Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61, Lucas Lambert 44"),

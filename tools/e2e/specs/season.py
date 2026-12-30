@@ -766,6 +766,9 @@ class Season(League):
         offered = {
             field["label"]: [option["label"] for option in field.get("options") or []] for field in form.fields
         }
+        labels = [field["label"] for field in form.fields]
+        fields = ["Session", "Driver", "Penalty value", "Penalty description", "Justification"]
+        step.check(labels == fields, f"The form has the fields {labels}, not {fields} in this order")
         raced = sorted({row.name for rows in results(round_.of, step.number).values() for row in rows})
         step.check(offered.get("Session") == list(round_.sessions), f"The form offers the sessions {offered.get('Session')}")
         step.check(offered.get("Driver") == raced, f"The form offers the drivers {offered.get('Driver')}, not {raced}")

@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from .fixture import DRIVERS, RESERVE, TEAMS, full_name
-from .full_season_tables import AMENDED, DECIDED, PASTES, RACED, STANDINGS
+from .full_season_tables import AMENDED, DECIDED, FROM_WITHIN, PASTES, RACED, STANDINGS
 
 #: What the Standard configuration scores, by place, and the fastest lap of a race that is no sprint, where its holder
 #: finishes among those who score.
@@ -185,6 +185,8 @@ def faults_of_the_tables(seats: Mapping[tuple[str, int], Mapping[str, str | None
             division, up_to, step, seats=seats[division, step], teams=teams,
         )]
         want = [(name, points) for name, points in told]
-        if came[:len(want)] != want:
+        within = (step, division, up_to, teams) in FROM_WITHIN
+        first = [name for name, _points in came].index(want[0][0]) if within else 0
+        if came[first:first + len(want)] != want:
             wrong.append(f"The spec's totals of step {step}, {division}: {want}, and by its own results {came}")
     return wrong

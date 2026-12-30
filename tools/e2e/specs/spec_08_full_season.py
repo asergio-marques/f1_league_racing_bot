@@ -117,6 +117,8 @@ class FullSeason(Season):
             await self.enter(step, D1R1, "Qualifying", PASTES[17], marked_until_scored=True)
         async with self.spec.step(18) as step:
             await self.enter_last(step, D1R1, PASTES[18])
+            rows = [[button["label"] for button in row["components"]] for row in self.review(D1R1).components]
+            step.check(rows[-1:] == [["🏳️ Attendance Pardon"]], f"The buttons of the review stand in the rows {rows}")
         async with self.spec.step(19) as step:
             await self.stage(step, D1R1, *decided_at(20))
         async with self.spec.step(20) as step:
