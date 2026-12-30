@@ -123,8 +123,8 @@ class Channel:
     def payload(self) -> dict[str, Any]:
         return {
             "id": self.id, "type": self.type, "name": self.name, "position": self.position,
-            "permission_overwrites": [each.payload() for each in self.overwrites], "parent_id": None, "topic": None, "nsfw": False,
-            "last_message_id": None, "rate_limit_per_user": 0, "flags": 0,
+            "permission_overwrites": [each.payload() for each in self.overwrites], "parent_id": None,
+            "topic": None, "nsfw": False, "last_message_id": None, "rate_limit_per_user": 0, "flags": 0,
         }
 
 

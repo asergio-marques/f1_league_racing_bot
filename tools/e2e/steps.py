@@ -1,0 +1,376 @@
+"""A spec's steps: what each does, what it expects, and what came instead.
+
+**Everything a step brings about is judged:** each reply only the tester sees, each post, each line of the log,
+each message changed or deleted, word for word and in order. Whatever comes that the step did not expect is
+wrong as well, and so is anything the server or the bot's own log complains of meanwhile.
+
+**A step is over when the bot is done,** and no clock says when that is: nobody waits for an answer, no request
+is being answered and the bot's change queue holds nothing more to do. The queue is read from the run's own
+database, and never written. So a slow machine takes longer and judges the same. Only a bot that does nothing
+at all for `SECONDS_STILL` while there is work left is given up on.
+
+**A wrong text does not end a spec:** it is recorded, and the next step runs. What cannot be done ends it
+(`CannotDo`), and the steps it did not reach are named.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+import sqlite3
+import time
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from contextlib import asynccontextmanager, closing
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import pictures
+from .fake_discord.interactions import THINK, Interaction
+from .fake_discord.messages import Message
+from .fake_discord.state import DELETED, EDITED, POSTED
+from .run import Run
+from .tester import CannotDo, Tester, buttons_of
+
+#: How long the bot may do nothing at all with work left. It gives one picture two minutes itself.
+SECONDS_STILL = 180.0
+#: How long a bot that seems done is watched before a step is judged. It need not be long: what a step expects is
+#: waited for, and what comes late and unexpected is held against the next step, or against the spec's end.
+SECONDS_QUIET = 0.15
+#: How long it is watched once the last step is done.
+SECONDS_AT_THE_END = 2.0
+#: How long a bot that is done is still waited for, where something the step expects has not come.
+SECONDS_OF_GRACE = 10.0
+
+#: What an expected text may be: the text itself, a pattern of the whole of it, or a check that says what is wrong.
+Text = str | re.Pattern[str] | Callable[[str], list[str]]
+
+_LOG_RULE = re.compile(r"\n―+$")
+
+
+@dataclass(frozen=True)
+class Said:
+    """A message as a step expects it. A text alone stands for one with nothing else to it."""
+
+    text: Text
+    buttons: tuple[str, ...] = ()
+    #: The shipped template each of its pictures is drawn from, by name.
+    pictures: tuple[str, ...] = ()
+    #: The roles it notifies, by name.
+    pings: tuple[str, ...] = ()
+    #: Whether it has been deleted again by the end of the step.
+    gone: bool = False
+
+
+Expected = Text | Said
+
+
+@dataclass
+class Seen:
+    """What came of a step, for the steps after it to act on."""
+
+    replies: list[Message]
+    #: By the channel's name.
+    posts: dict[str, list[Message]]
+
+
+@dataclass
+class Step:
+    """One step of a spec, under way."""
+
+    spec: Spec
+    number: int
+    wrong: list[str] = field(default_factory=list)
+    #: What only a person could do or judge, and so was left.
+    passed_over: list[str] = field(default_factory=list)
+    to_look_at: list[str] = field(default_factory=list)
+
+    # ── What the tester does ──────────────────────────────────────────────
+
+    async def command(self, line: str) -> Interaction:
+        self.spec.run.record.write("tester", step=self.number, does=line)
+        return await self.spec.tester.command(line)
+
+    async def press(self, message: Message, label: str) -> Interaction:
+        self.spec.run.record.write("tester", step=self.number, does=f"press {label}")
+        return await self.spec.tester.press(message, label)
+
+    async def fill_in(self, asked: Interaction, title: str, answers: dict[str, str]) -> Interaction:
+        self.spec.run.record.write("tester", step=self.number, does=f"fill in {title}", answers=answers)
+        return await self.spec.tester.fill_in(asked, title, answers)
+
+    # ── What the step expects ─────────────────────────────────────────────
+
+    def check(self, right: bool, wrong: str) -> None:
+        """Hold *wrong* against the step unless it is *right*."""
+        if not right:
+            self.wrong.append(wrong)
+
+    def check_thinking(self, asked: Interaction) -> None:
+        """Check that Discord first showed the tester that the bot was thinking."""
+        self.check(asked.answered == THINK, "The bot did not first show that it was thinking")
+
+    async def expect(
+        self, *, replies: Sequence[Expected] = (), posts: Mapping[str, Sequence[Expected]] | None = None,
+        log: Sequence[Text] = (), changed: Sequence[tuple[Message, Expected]] = (), deleted: Sequence[Message] = (),
+    ) -> Seen:
+        """Wait until the bot is done, and hold what came since the step last looked against what it expects.
+
+        *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name;
+        *log* the entries of the log channel, a long one put together again. *changed* are messages that were
+        there before, and what each says now, and *deleted* those that are gone.
+        """
+        posts = posts or {}
+        wrong: list[str] = []
+        seen = Seen([], {})
+        until: float | None = None
+        while True:
+            await self.spec.settled()
+            seen, wrong = self._judge(replies, posts, log, changed, deleted)
+            until = until or time.monotonic() + SECONDS_OF_GRACE
+            if not wrong or time.monotonic() > until:
+                break
+            await asyncio.sleep(0.2)
+        self.wrong += wrong
+        self._keep_pictures(replies, posts, changed, seen)
+        self.spec.judged = len(self.spec.run.discord.state.happenings)
+        return seen
+
+    def _judge(
+        self, replies: Sequence[Expected], posts: Mapping[str, Sequence[Expected]], log: Sequence[Text],
+        changed: Sequence[tuple[Message, Expected]], deleted: Sequence[Message],
+    ) -> tuple[Seen, list[str]]:
+        state = self.spec.run.discord.state
+        new = state.happenings[self.spec.judged:]
+        names = {channel.id: channel.name for channel in state.server.channels.values()}
+        answers = {id(message) for each in state.interactions.values() for message in each.replies}
+        posted = [each.message for each in new if each.kind == POSTED]
+        here = {id(message) for message in posted}
+
+        seen = Seen([message for message in posted if id(message) in answers], {})
+        for message in posted:
+            if id(message) not in answers:
+                seen.posts.setdefault(names[message.channel_id], []).append(message)
+        logged = seen.posts.pop(self.spec.log_channel, [])
+
+        wrong = self._compare("reply", replies, seen.replies)
+        for message in seen.replies:
+            if not message.private:
+                wrong.append(f"A reply is there for everyone to see:\n{_block(message.content)}")
+        for channel in dict.fromkeys([*posts, *seen.posts]):
+            wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
+        wrong += _compare_log(log, logged)
+
+        now = {id(each.message): each.message for each in new if each.kind == EDITED and id(each.message) not in here}
+        for message, expected in changed:
+            if now.pop(id(message), None) is None:
+                wrong.append(f"This message was to be changed, and was not:\n{_block(message.content)}")
+            else:
+                wrong += self._compare("changed message", [expected], [message])
+        gone = {id(each.message): each.message for each in new if each.kind == DELETED and id(each.message) not in here}
+        for message in deleted:
+            if gone.pop(id(message), None) is None:
+                wrong.append(f"This message was to be deleted, and stands:\n{_block(message.content)}")
+        for message in now.values():
+            if message.id in state.messages:
+                wrong.append(f"A message was changed, which the step does not say, to:\n{_block(message.content)}")
+        for message in gone.values():
+            wrong.append(f"A message was deleted, which the step does not say:\n{_block(message.content)}")
+        return seen, wrong
+
+    def _compare(self, what: str, expected: Sequence[Expected], came: Sequence[Message]) -> list[str]:
+        """What is wrong with the messages that *came*, each being a *what*, against those *expected*."""
+        wrong = []
+        state = self.spec.run.discord.state
+        for number, (each, message) in enumerate(zip(expected, came, strict=False), start=1):
+            said = each if isinstance(each, Said) else Said(each)
+            where = f"The {what}" if len(expected) == 1 else f"The {what}, number {number},"
+            wrong += [f"{where} {fault}" for fault in _faults(said.text, message.content)]
+            buttons = tuple(button["label"] for button in buttons_of(message))
+            if buttons != said.buttons:
+                wrong.append(f"{where} has the buttons {list(buttons)}, not {list(said.buttons)}")
+            if len(message.attachments) != len(said.pictures):
+                wrong.append(f"{where} carries {len(message.attachments)} files, not {len(said.pictures)}")
+            pings = tuple(state.server.roles[role].name for role in message.pings)
+            if pings != said.pings:
+                wrong.append(f"{where} notifies the roles {list(pings)}, not {list(said.pings)}")
+            if (message.id not in state.messages) != said.gone:
+                wrong.append(f"{where} {'still stands' if said.gone else 'has been deleted'}")
+        for each in expected[len(came):]:
+            said = each if isinstance(each, Said) else Said(each)
+            wrong.append(f"No {what} came where one was expected:\n{_block(_shown(said.text))}")
+        for message in came[len(expected):]:
+            wrong.append(f"A {what} came that the step does not expect:\n{_block(message.content)}")
+        return wrong
+
+    def _keep_pictures(
+        self, replies: Sequence[Expected], posts: Mapping[str, Sequence[Expected]],
+        changed: Sequence[tuple[Message, Expected]], seen: Seen,
+    ) -> None:
+        """Keep every picture that came, and check each that was expected."""
+        groups: Iterable[tuple[str, Sequence[Expected], list[Message]]] = (
+            ("reply", replies, seen.replies),
+            *((channel, posts.get(channel, ()), came) for channel, came in seen.posts.items()),
+            ("reply", [expected for _message, expected in changed], [message for message, _expected in changed]),
+        )
+        for where, expected, came in groups:
+            for at, message in enumerate(came):
+                said = expected[at] if at < len(expected) else None
+                templates = said.pictures if isinstance(said, Said) else ()
+                for attachment, template in zip(message.attachments, templates, strict=False):
+                    self.spec.kept += 1
+                    name = f"{self.number:02d}-{self.spec.kept:03d}-{where}-{attachment.filename}"
+                    path = self.spec.run.folder.pictures / name
+                    self.wrong += pictures.keep(attachment, path, pictures.canvas(self.spec.templates, template))
+                    self.to_look_at.append(name)
+
+
+@dataclass
+class Spec:
+    """A spec being run by *tester* in *run*: its steps, one after another."""
+
+    name: str
+    run: Run
+    tester: Tester
+    #: The channel the bot's log goes to, by name.
+    log_channel: str
+    #: The number of its last step.
+    last: int
+    #: How much of what happened on the server has been held against a step.
+    judged: int = 0
+    kept: int = 0
+    done: list[int] = field(default_factory=list)
+
+    @property
+    def templates(self) -> Path:
+        return self.run.folder.bot / "resources" / "defaults" / "templates"
+
+    @asynccontextmanager
+    async def step(self, number: int) -> AsyncIterator[Step]:
+        """Step *number*, which must be the next. What is wrong with it is told under its number."""
+        if number != (self.done[-1] + 1 if self.done else 1):
+            raise ValueError(f"{self.name} goes from step {self.done[-1:]} to step {number}")
+        step = Step(self, number)
+        self.run.record.write("step", spec=self.name, step=number)
+        try:
+            yield step
+        except CannotDo as cannot:
+            step.wrong.append(f"{cannot}. The spec cannot go on")
+            raise
+        finally:
+            self.done.append(number)
+            step.wrong += self.run.news()
+            self.run.wrong += [f"{self.name} step {number}: {each}" for each in step.wrong]
+            self.run.record.write(
+                "step done", spec=self.name, step=number, wrong=step.wrong, passed_over=step.passed_over,
+                to_look_at=step.to_look_at,
+            )
+            print(f"  step {number}: {'WRONG' if step.wrong else 'as expected'}", flush=True)
+
+    @asynccontextmanager
+    async def going(self) -> AsyncIterator[None]:
+        """The spec from its first step to its last, or to the one that cannot be done."""
+        try:
+            yield
+            await asyncio.sleep(SECONDS_AT_THE_END)
+            for late in self.run.discord.state.happenings[self.judged:]:
+                self.run.wrong.append(
+                    f"{self.name}: after its last step, a message was {late.kind}:\n{_block(late.message.content)}"
+                )
+        except CannotDo:
+            pass
+        if not self.done or self.done[-1] != self.last:
+            reached = self.done[-1] if self.done else 0
+            self.run.wrong.append(f"{self.name}: steps {reached + 1} to {self.last} were not reached")
+
+    async def settled(self) -> None:
+        """Wait until the bot has done everything it was asked for."""
+        quiet_since = moved_at = time.monotonic()
+        before = self._progress()
+        while True:
+            now = time.monotonic()
+            at = self._progress()
+            if at != before:
+                before, quiet_since, moved_at = at, now, now
+            left = self._left_to_do()
+            if left is None:
+                if now - quiet_since >= SECONDS_QUIET:
+                    return
+            else:
+                quiet_since = now
+                if now - moved_at > SECONDS_STILL:
+                    raise CannotDo(f"The bot has done nothing for {SECONDS_STILL:.0f} seconds, and {left}")
+            if not self.run.bot.running:
+                raise CannotDo("The bot is not running")
+            await asyncio.sleep(0.02)
+
+    def _progress(self) -> tuple[int, int]:
+        """What changes whenever the bot does anything that can be seen from outside it."""
+        folder = self.run.folder
+        return folder.record.stat().st_size, folder.host_log.stat().st_size
+
+    def _left_to_do(self) -> str | None:
+        """What the bot has still to do, in words, or None where it is done."""
+        if self.run.discord.rest.busy:
+            return "a request of its own is being answered"
+        waiting = [each for each in self.run.discord.state.interactions.values() if each.waiting]
+        if waiting:
+            return "the tester still waits for an answer"
+        database = f"file:{self.run.folder.bot / 'bot.db'}?mode=ro"
+        try:
+            with closing(sqlite3.connect(database, uri=True, timeout=0.1)) as db:
+                changes = db.execute(
+                    "SELECT id, kind FROM queued_changes WHERE state IN ('QUEUED', 'RUNNING') ORDER BY id"
+                ).fetchall()
+                stopped = db.execute(
+                    "SELECT name, last_failure FROM queued_change_steps "
+                    "WHERE done_at IS NULL AND failing_since IS NOT NULL"
+                ).fetchall()
+        except sqlite3.OperationalError as error:
+            return f"its database cannot be read: {error}"
+        if stopped:
+            raise CannotDo(f"The bot's change queue has stopped: {stopped}")
+        return f"its change queue holds {changes}" if changes else None
+
+
+def _faults(expected: Text, came: str) -> list[str]:
+    """What is wrong with the text that *came*, each fault to follow the name of the message."""
+    if callable(expected):
+        found = expected(came)
+        return [f"{fault}, in:\n{_block(came)}" for fault in found]
+    right = expected.fullmatch(came) if isinstance(expected, re.Pattern) else came == expected
+    return [] if right else [f"reads:\n{_block(came)}\n  and not:\n{_block(_shown(expected))}"]
+
+
+def _shown(expected: Text) -> str:
+    if isinstance(expected, str):
+        return expected
+    return expected.pattern if isinstance(expected, re.Pattern) else f"(what {expected.__name__} allows)"
+
+
+def _block(text: str) -> str:
+    return "\n".join(f"    | {line}" for line in text.split("\n"))
+
+
+def _compare_log(expected: Sequence[Text], came: Sequence[Message]) -> list[str]:
+    """What is wrong with the log. An entry ends with a rule, and a long one comes in several messages."""
+    entries: list[str] = []
+    ended = True
+    for message in came:
+        if ended:
+            entries.append(message.content)
+        else:
+            entries[-1] += "\n" + message.content
+        ended = _LOG_RULE.search(message.content) is not None
+    wrong = [] if ended else [f"The last entry of the log does not end with its rule:\n{_block(entries[-1])}"]
+    entries = [_LOG_RULE.sub("", entry) for entry in entries]
+    for number, (each, entry) in enumerate(zip(expected, entries, strict=False), start=1):
+        where = "The log entry" if len(expected) == 1 else f"The log entry, number {number},"
+        wrong += [f"{where} {fault}" for fault in _faults(in_code(each) if isinstance(each, str) else each, entry)]
+    wrong += [f"No log entry came where one was expected:\n{_block(_shown(each))}" for each in expected[len(entries):]]
+    wrong += [f"A log entry came that the step does not expect:\n{_block(entry)}" for entry in entries[len(expected):]]
+    return wrong
+
+
+def in_code(text: str) -> str:
+    """*text* as the log channel holds it: each mention of a member or a role in code, so that it names and does
+    not notify, as `tests/e2e/README.md` says."""
+    return re.sub(r"`?(<@[!&]?\d+>)`?", r"`\1`", text)

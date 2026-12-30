@@ -76,6 +76,8 @@ class Rest:
         self._dispatch = dispatch
         #: How many requests are being answered now.
         self.busy = 0
+        #: Every request that was refused, and why.
+        self.refused: list[str] = []
 
     async def handle(self, request: web.Request) -> web.Response:
         """Answer *request*, and record it with its answer."""
@@ -96,6 +98,7 @@ class Rest:
             status, payload = 200, asked.route.answer(asked)
         except Refusal as refusal:
             status, payload = refusal.status, refusal.payload
+            self.refused.append(f"{request.method} {request.path}: {status}, {payload}")
         except Unknown as unknown:
             status, payload = self._fault(f"{request.method} {request.path}: {unknown}", request, body)
         except Exception as error:  # noqa: BLE001 - a defect of this server fails the run, never the bot
