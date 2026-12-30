@@ -110,7 +110,7 @@ class FullSeason(Season):
                 ("Willem Wouters", "Alpha Racing"), ("Xavier Xu", None),
             ))
         async with self.spec.step(15) as step:
-            await self.open_submission(step, D1R1, reaches=True)
+            await self.open_submission(step, D1R1)
         async with self.spec.step(16) as step:
             await self.check_status(step)
         async with self.spec.step(17) as step:

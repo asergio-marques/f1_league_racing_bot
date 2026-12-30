@@ -63,6 +63,7 @@ NOTICES = "⚠️ **Image notices**"
 _PERMISSIONS = {
     "view": permissions.VIEW_CHANNEL, "send": permissions.SEND_MESSAGES,
     "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
+    "mention all roles": permissions.MENTION_EVERYONE,
 }
 
 #: The part of a picture a line of the log's notices is about, where it names one.
@@ -89,10 +90,8 @@ class Said:
     text: Text
     buttons: tuple[str, ...] = ()
     pictures: tuple[Picture, ...] = ()
-    #: The roles and members the bot asks to have notified of it, by name, or by ID where one is on no account.
+    #: The roles and members notified of it, by name, or by ID where one is on no account and is only to be.
     pings: tuple[str, ...] = ()
-    #: Whether the step says that they are notified, and not only that they are named: Discord may not let a role be.
-    reaches: bool = False
     #: A check of its one embed, as Discord holds it, that says what is wrong with it. Without one it has none.
     embed: Callable[[dict[str, Any]], list[str]] | None = None
     #: Whether it has been deleted again by the end of the step.
@@ -353,7 +352,7 @@ class Step:
             pings = self._names_of(message.to_notify)
             if pings != said.pings:
                 wrong.append(f"{where} is to notify {list(pings)}, not {list(said.pings)}")
-            elif said.reaches and message.pings != message.to_notify:
+            elif message.pings != [each for each in message.to_notify if self._is_here(each)]:
                 wrong.append(f"{where} is to notify {list(pings)}, and Discord lets it notify only {list(self._names_of(message.pings))}")
             wrong += [f"{where} {fault}" for fault in _embed_faults(said.embed, message.embeds)]
             if state.deleted(message) != said.gone:
@@ -364,6 +363,11 @@ class Step:
         for message in came[len(expected):]:
             wrong.append(f"A {what} came that the step does not expect:\n{_block(message.content)}")
         return wrong
+
+    def _is_here(self, id_: str) -> bool:
+        """Whether *id_* is of a role or a member of the server, and not of a fake driver."""
+        server = self.spec.run.discord.state.server
+        return id_ in server.roles or id_ in server.members
 
     def _names_of(self, ids: Iterable[str]) -> tuple[str, ...]:
         server = self.spec.run.discord.state.server

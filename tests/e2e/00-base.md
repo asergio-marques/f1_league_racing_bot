@@ -128,7 +128,9 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - give the bot, in every Fixture channel, View Channel, Send Messages, Embed Links, Attach
      Files, Read Message History and Manage Messages;
    - give the bot's own role, **on the server itself**, not only on a category or a channel,
-     Manage Channels, Manage Roles (Manage Permissions) and Manage Messages: the bot replaces
+     Manage Channels, Manage Roles (Manage Permissions), Manage Messages and Mention @everyone,
+     @here, and All Roles. The last lets it ping the division roles and `@League Manager`, which
+     not everyone may mention. The others it needs because it replaces
      every permission overwrite of the channels it sets up, `#signup` and the hub, its own
      included (`signup/services/channel_setting.py`, `hub_service.apply_hub_permissions`), so a
      grant held only there is gone after step 12; and it creates each round's results and
@@ -250,7 +252,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - **Permissions:** the bot replaces every permission of `#signup`. `@everyone` may not view it;
       `@Members` may view it and use commands, and may not send messages; `@League Manager`,
-      `@League Admin` and the bot may view it and send messages. Nobody else is named.
+      `@League Admin` and the bot may view it and send messages, and the bot may mention all roles
+      there. Nobody else is named.
 
 ### The image outputs
 

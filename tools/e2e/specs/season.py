@@ -533,9 +533,9 @@ class Season(League):
 
     # ── Entering results ──────────────────────────────────────────────────
 
-    async def open_submission(self, step: Step, round_: Round, *, reaches: bool = False) -> None:
+    async def open_submission(self, step: Step, round_: Round) -> None:
         """Advance to the result submission of *round_*, for which a channel is made, whose first message is for the
-        league's managers. It *reaches* them where the step says so in full, and not by pointing to another."""
+        league's managers."""
         channel = round_.results_channel()
         opened = await self.advance(
             step,
@@ -547,7 +547,7 @@ class Season(League):
                 f"✅ Results submission open for **Round {round_.number}** ({round_.division}) - {round_.format}. Sessions: "
                 f"{', '.join(round_.sessions)}. {self.role('League Manager')}\n\n"
                 "Submit results one driver per line (comma-separated), or type `CANCELLED` to skip a session.",
-                pings=("League Manager",), reaches=reaches,
+                pings=("League Manager",),
             ), prompt(round_.sessions[0])]},
         )
         if opened.channels:

@@ -25,8 +25,8 @@ EVERYONE_PERMISSIONS = 2222085186637376
 
 #: What `00-base` step 1 gives the bot on the server itself, and what its invitation gives it to see and
 #: write in the channels: View Channel, Send Messages, Embed Links, Attach Files, Read Message History,
-#: Manage Messages, Manage Channels and Manage Roles.
-BOT_PERMISSIONS = 1 << 10 | 1 << 11 | 1 << 14 | 1 << 15 | 1 << 16 | 1 << 13 | 1 << 4 | 1 << 28
+#: Manage Messages, Manage Channels, Manage Roles and Mention @everyone, @here, and All Roles.
+BOT_PERMISSIONS = 1 << 10 | 1 << 11 | 1 << 14 | 1 << 15 | 1 << 16 | 1 << 13 | 1 << 4 | 1 << 28 | 1 << 17
 
 
 def made_at(id_: str) -> datetime:

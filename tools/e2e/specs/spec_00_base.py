@@ -165,7 +165,7 @@ class Base(League):
                 "channel: #signup (was not set)", logged="/signup channel", channels=("signup",),
             )
             step.check_permissions("signup", {
-                "@everyone": ((), ("view",)), run.discord.state.bot.username: (("view", "send"), ()),
+                "@everyone": ((), ("view",)), run.discord.state.bot.username: (("view", "send", "mention all roles"), ()),
                 "Members": (("view", "use commands"), ("send",)), "League Manager": (("view", "send"), ()),
                 "League Admin": (("view", "send"), ()),
             })
@@ -289,7 +289,7 @@ class Base(League):
                     "**Tracks:**\nNo tracks specified\n\n"
                     "**Time type:** Time Trial\n**Time image proof:** Required\n**Nationality:** Required\n\n"
                     f"{role('Members')} — click below to sign up!",
-                    buttons=("Sign Up",), pings=("Members",), reaches=True,
+                    buttons=("Sign Up",), pings=("Members",),
                 )]},
                 log=[self.success("/signup open")],
             )
