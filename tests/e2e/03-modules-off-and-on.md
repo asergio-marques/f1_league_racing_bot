@@ -8,6 +8,9 @@ season fixes. What each module kept is then read back. Read [the README](README.
 a failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout,
 every name, value and driver, and its conventions.
 
+Its script, `tools/e2e/specs/spec_03_modules_off_and_on.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 ## Where this spec goes, and why
 
 **No module may be switched on once a season's placements are confirmed**, and the signup
