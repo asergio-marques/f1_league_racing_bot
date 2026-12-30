@@ -13,8 +13,8 @@ round. The round's submission row names the change that started the resubmission
 for it after a failure carry that id, and each is due only while the round is being resubmitted
 under it (`in_hand`). A request that names none, one the bot makes at a restart or a replaced
 channel, or one saved before the update, is judged by the round's flag alone. A request for the
-review left behind that way posts nothing, so nothing that asks whether the review is coming
-counts it (`review_openings_on`).
+review left behind that way posts nothing, so neither a restart's recovery (`round_in_hand`) nor a
+replaced channel's `ask_review` counts it (`review_openings_on`).
 
 **The last paste's ⏳** is taken off by the review its replacement asks. Where the replacement does
 nothing, discarded or its resubmission ended, `clear_mark_change` takes it off instead, on the
