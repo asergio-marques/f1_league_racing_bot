@@ -141,7 +141,7 @@ def write(
     only(body, _FIELDS, "the message")
     if body.get("tts"):
         raise Unknown("the message is to be read aloud, which this server does not know")
-    if (body.get("flags") or 0) & ~(EPHEMERAL | SILENT if new else EPHEMERAL):
+    if (body.get("flags") or 0) & ~(EPHEMERAL | message.flags & SILENT):
         raise Unknown(f"the message has flags this server does not know: {body['flags']}")
     if sum(len(each.data) for each in files) > MOST_REQUEST_BYTES or any(
         len(each.data) > MOST_FILE_BYTES for each in files

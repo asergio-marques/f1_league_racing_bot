@@ -260,6 +260,16 @@ def add_channel(state: State, name: str, *, type_: int = TEXT_CHANNEL) -> Channe
     return channel
 
 
+def remove_channel(state: State, channel: Channel) -> None:
+    """Delete *channel*, and with it every message that stands in it."""
+    del state.server.channels[channel.id]
+    state.removed[channel.id] = channel
+    for message in [each for each in state.messages.values() if each.channel_id == channel.id]:
+        state.went_along[message.id] = state.messages.pop(message.id)
+    for interaction in state.interactions.values():
+        interaction.gone = interaction.gone or interaction.channel_id == channel.id
+
+
 def new_state() -> State:
     """A server as it stands when a bot has just been invited: its owner, the bot with a role of its own,
     and one channel. A spec's script makes the rest."""

@@ -14,7 +14,7 @@ from .refusals import (
 from .routes import GUILD_MESSAGE_REACTIONS, GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
 from .state import (
     CATEGORY, DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, TEXT_CHANNEL, TYPED, UNMARKED, Channel, Overwrite,
-    State, made_at,
+    State, made_at, remove_channel,
 )
 
 #: Discord deletes no message older than this in bulk.
@@ -283,12 +283,7 @@ def _remove(asked: Asked) -> Any:
     if channel.type != TEXT_CHANNEL:
         raise Unknown(f"it deletes a channel of the kind {channel.type}")
     state = asked.state
-    del state.server.channels[channel.id]
-    state.removed[channel.id] = channel
-    for message in [each for each in state.messages.values() if each.channel_id == channel.id]:
-        state.went_along[message.id] = state.messages.pop(message.id)
-    for interaction in state.interactions.values():
-        interaction.gone = interaction.gone or interaction.channel_id == channel.id
+    remove_channel(state, channel)
     state.happened_to_channel(REMOVED, channel)
     payload = {**channel.payload(), "guild_id": state.server.id}
     asked.tell("CHANNEL_DELETE", payload, GUILDS)

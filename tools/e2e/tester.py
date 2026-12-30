@@ -14,14 +14,14 @@ import time
 from collections.abc import Collection
 from typing import Any
 
-from .fake_discord import forms, interactions
+from .fake_discord import forms, interactions, permissions
 from .fake_discord.channel_routes import type_message
 from .fake_discord.interactions import Interaction
 from .fake_discord.messages import Message
 from .fake_discord.refusals import Refusal
-from .fake_discord.routes import GUILD_MESSAGES
+from .fake_discord.routes import GUILD_MEMBERS, GUILD_MESSAGES, GUILDS
 from .fake_discord.server import FakeDiscord
-from .fake_discord.state import Channel, Role
+from .fake_discord.state import Channel, Overwrite, Role, add_channel, add_role, remove_channel
 
 SUB_COMMAND, GROUP, STRING, INTEGER, BOOLEAN, USER, CHANNEL, ROLE, NUMBER = 1, 2, 3, 4, 5, 6, 7, 8, 10
 
@@ -147,6 +147,50 @@ class Tester:
             "custom_id": asked.form["custom_id"], "components": components,
             **({"resolved": resolved} if resolved else {}),
         }, asked.message)
+
+    # ── What the tester does by hand, as the server's owner ───────────────
+    #
+    # Discord tells the bot of each: of a channel only where the bot can see it, and of a member with all their roles.
+
+    async def make_channel(self, name: str, *, allow: int = 0, deny: int = 0) -> Channel:
+        """Make the text channel *name*, and then have it *allow* and *deny* the bot's own role that much."""
+        channel = add_channel(self._state, name.removeprefix("#"))
+        await self._tell_of("CHANNEL_CREATE", channel)
+        if allow or deny:
+            own = next(role for role in self._state.server.roles.values() if role.managed)
+            channel.overwrites.append(Overwrite(own.id, permissions.ROLE, allow, deny))
+            await self._tell_of("CHANNEL_UPDATE", channel)
+        return channel
+
+    async def delete_channel(self, name: str) -> None:
+        channel = self.find_channel(name)
+        remove_channel(self._state, channel)
+        await self._tell_of("CHANNEL_DELETE", channel)
+
+    async def make_role(self, name: str) -> Role:
+        """Make the role *name*, beneath the bot's own, which its owner then drags above it."""
+        role = add_role(self._state, name.removeprefix("@"))
+        server = self._state.server
+        own = next(each for each in server.roles.values() if each.managed)
+        for event, each in (("GUILD_ROLE_CREATE", role), ("GUILD_ROLE_UPDATE", own)):
+            await self._discord.gateway.dispatch(event, {"guild_id": server.id, "role": each.payload()}, intent=GUILDS)
+        return role
+
+    async def set_role(self, name: str, *, held: bool) -> None:
+        """Give the tester the role *name*, or take it from them where it is not to be *held*."""
+        server, role = self._state.server, self.find_role(name)
+        member = server.members[self._state.tester.id]
+        if (role.id in member.roles) == held:
+            raise CannotDo(f"The tester {'has' if held else 'does not have'} the role {role.name} already")
+        member.roles = [*member.roles, role.id] if held else [each for each in member.roles if each != role.id]
+        await self._discord.gateway.dispatch(
+            "GUILD_MEMBER_UPDATE", {"guild_id": server.id, **member.payload()}, intent=GUILD_MEMBERS,
+        )
+
+    async def _tell_of(self, event: str, channel: Channel) -> None:
+        server = self._state.server
+        if permissions.in_channel(server, self._state.bot.id, channel) & permissions.VIEW_CHANNEL:
+            await self._discord.gateway.dispatch(event, {**channel.payload(), "guild_id": server.id}, intent=GUILDS)
 
     # ── How ───────────────────────────────────────────────────────────────
 

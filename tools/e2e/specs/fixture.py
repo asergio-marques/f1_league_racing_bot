@@ -123,8 +123,8 @@ COUNTRIES = {
     "Austrian": "Austria", "Argentine": "Argentina",
 }
 
-#: What the bot is given in each of the Fixture's channels.
-_GRANTED = (
+#: What the bot is given in each of the Fixture's channels, and in one like them.
+GRANTED = (
     permissions.VIEW_CHANNEL | permissions.SEND_MESSAGES | permissions.EMBED_LINKS | permissions.ATTACH_FILES
     | permissions.READ_MESSAGE_HISTORY | permissions.MANAGE_MESSAGES
 )
@@ -146,7 +146,7 @@ def prepare_server(state: State) -> None:
     own = next(role for role in state.server.roles.values() if role.managed)
     for name in ("bot-commands", "bot-log", "signup", *(f"d{tier}-{each}" for tier in (1, 2) for each in CHANNELS)):
         channel = add_channel(state, name)
-        channel.overwrites = [Overwrite(own.id, permissions.ROLE, allow=_GRANTED)]
+        channel.overwrites = [Overwrite(own.id, permissions.ROLE, allow=GRANTED)]
         if name == "bot-commands":
             channel.parent_id = add_channel(state, LEAGUE_CATEGORY, type_=CATEGORY).id
 

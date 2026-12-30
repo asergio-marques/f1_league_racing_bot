@@ -173,5 +173,6 @@ def _describe(picture: _Picture, name: str, data: bytes, run: Path) -> None:
     for id_, words in drawing.words.items():
         picture.features.add((kind, "words", re.sub(r"\d+", "N", id_), bool(words)))
         picture.longest = max(picture.longest, len(words))
+    picture.features.add((kind, "called off", bool(drawing.called_off)))
     picture.features |= {(kind, "colour", colour) for colour in drawing.colours.values()}
     picture.features |= {(kind, "image", re.sub(r"\d+", "N", id_), file) for id_, file in drawing.images.items()}

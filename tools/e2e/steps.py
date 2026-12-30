@@ -22,7 +22,7 @@ import re
 import sqlite3
 import time
 import traceback
-from collections.abc import AsyncIterator, Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, closing
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -179,6 +179,11 @@ class Step:
     async def fill_in(self, asked: Interaction, title: str, answers: dict[str, str]) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=f"fill in {title}", answers=answers)
         return await self.spec.tester.fill_in(asked, title, answers)
+
+    async def by_hand(self, does: str, doing: Awaitable[object]) -> None:
+        """Have the tester do something outside the bot, *doing*, which the record tells of as *does*."""
+        self.spec.run.record.write("tester", step=self.number, does=does)
+        await doing
 
     # ── What the step expects ─────────────────────────────────────────────
 
