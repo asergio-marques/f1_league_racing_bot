@@ -697,6 +697,76 @@ class FullSeason(Season):
             step.check_order(posted(everything), removed(channel))
         step.wrong += not_as_logged(self.run.discord.state, seen.posts.get("bot-commands", []), seen.log)
 
+    # ── Part G — Completing the season ────────────────────────────────────
+
+    async def part_g(self) -> None:
+        async with self.spec.step(87) as step:
+            why = "All phases for all rounds and divisions have been executed. There is nothing left to advance."
+            await step.command("/test-mode advance")
+            await step.expect(
+                replies=[f"ℹ️ {why}\nUse `/season complete` when all rounds are finalized to end the season."],
+                log=[f"⛔ `/test-mode advance` refused for {self.you} — {why}"],
+            )
+        async with self.spec.step(88) as step:
+            await self.complete(step)
+        async with self.spec.step(89) as step:
+            self.check_history(step)
+            await step.command("/season status")
+            await step.expect(replies=["ℹ️ No season is being raced on this server."])
+
+    async def complete(self, step: Step) -> None:
+        """Run `/season complete`, which posts what is final of each division and drops the saved backup."""
+        command, label = "/season complete", "Final Classification"
+        jobs: list[Notices] = []
+        posts: dict[str, list[Expected]] = {}
+        for round_ in (D1R3, D2R3):
+            lacking, tables = self.standings_as(round_, label, step.number, final=True)
+            sheets, notices = self.sheets_as(round_, step.number, final=True)
+            jobs += [Notices(lacking), *notices]
+            posts |= {round_.here("standings"): tables, round_.here("attendance"): sheets}
+        reload = (
+            "\n\n🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just "
+            "changed. Reloading clears every reply only you can see, this one included."
+        )
+
+        def tells(text: str) -> list[str]:
+            wrong = [] if text.endswith(reload) else [f"does not end with {reload!r}"]
+            return wrong + all_of(jobs).after("✅ Season marked as complete.")(text.removesuffix(reload))
+
+        await step.command(command)
+        seen = await step.expect(
+            replies=[Said(tells, goes_on=True)], posts=posts,
+            log=[
+                *(job.entry(f"{self.you} | `{command}`") for job in jobs), self.success(command, "season: Season #1"),
+            ],
+        )
+        step.check_order(*(posted(seen.posts.get(channel, [])) for channel in posts))
+        step.passed_over.append("Reloading Discord: the fake one always offers the commands as last synced")
+        replies = "\n".join(each.content for each in seen.replies)
+        step.wrong += not_as_logged(self.run.discord.state, [replies.removesuffix(reload)], seen.log)
+        for name, there in (
+            ("bot.bkup.db", False), ("scheduler.bkup.db", False), ("backup.lock", False), ("bot.db", True),
+            ("scheduler.db", True),
+        ):
+            step.check((self.run.folder.bot / name).exists() == there, f"{name} is {'gone' if there else 'still there'}")
+
+    def check_history(self, step: Step) -> None:
+        """Ask the bot's database what step 89 asks it."""
+        with closing(sqlite3.connect(f"file:{self.run.folder.bot / 'bot.db'}?mode=ro", uri=True)) as db:
+            for query, wanted in (
+                ("SELECT COUNT(*) FROM driver_profiles WHERE is_test_driver = 1;", (45,)),
+                (
+                    "SELECT COUNT(*), COUNT(driver_profile_id) FROM driver_history_entries WHERE season_number = 1;",
+                    (46, 46),
+                ),
+                ("SELECT test_mode_active FROM server_configs;", (0,)),
+                ("SELECT COUNT(*) FROM driver_profiles WHERE former_driver = 1;", (45,)),
+                ("SELECT COUNT(*) FROM team_seats WHERE driver_profile_id IS NOT NULL;", (44,)),
+                ("SELECT COUNT(*) FROM driver_season_assignments;", (44,)),
+            ):
+                came = db.execute(query).fetchall()
+                step.check(came == [wanted], f"{query} gives {came}, not {[wanted]}")
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -857,7 +927,7 @@ def decided_at(step: int) -> list[Decided]:
 PARTS = (
     (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
     (61, FullSeason.part_d2), (71, FullSeason.part_e1), (82, FullSeason.part_e2),
-    (86, FullSeason.part_f), 
+    (86, FullSeason.part_f), (LAST, FullSeason.part_g),
 )
 
 

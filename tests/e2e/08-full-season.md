@@ -11,6 +11,9 @@ name, value and driver, and its conventions.
 **Run it once per base.** Completing the season deletes the saved backup (Part G), so this spec
 cannot be restored once it is done: run `00-base.md` again before the next run.
 
+Its script, `tools/e2e/specs/spec_08_full_season.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 ## Conventions in this spec
 
 As in `00-base.md`: every command is run in `#bot-commands`, as you, unless the step says
