@@ -4,6 +4,7 @@ Messages go out as plain text, which discord.py takes whatever compression it as
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import secrets
 import traceback
@@ -20,6 +21,10 @@ DISPATCH, HEARTBEAT, IDENTIFY, RESUME, REQUEST_MEMBERS, HELLO, HEARTBEAT_ACK = 0
 
 #: How often Discord asks for a heartbeat, in milliseconds.
 HEARTBEAT_INTERVAL_MS = 41250
+
+#: How long Discord takes over a heartbeat, about. discord.py notes when it sent one just after sending it, so an
+#: answer that comes at once is taken for one to the heartbeat before, and warned of as 41 seconds late.
+SECONDS_TO_ANSWER_A_HEARTBEAT = 0.1
 
 #: Discord sends a server's members this many at a time.
 MEMBERS_PER_CHUNK = 1000
@@ -130,6 +135,7 @@ class Gateway:
         except (ValueError, TypeError, KeyError) as error:
             raise _Closed(DECODE_ERROR, "It sent a message that cannot be read") from error
         if op == HEARTBEAT:
+            await asyncio.sleep(SECONDS_TO_ANSWER_A_HEARTBEAT)
             await self._send(HEARTBEAT_ACK, None)
             return
         if op == RESUME:
