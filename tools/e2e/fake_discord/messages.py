@@ -25,6 +25,8 @@ MOST_FILES = 10
 #: For a file, and for the whole request.
 MOST_FILE_BYTES = 20 * 1024 * 1024
 MOST_REQUEST_BYTES = 25 * 1024 * 1024
+#: Where a file that came with a message or a command can be had, by its ID and its name.
+FILES = "/attachments"
 MOST_ROWS = MOST_BUTTONS = 5
 #: In a menu to choose from.
 MOST_OPTIONS = 25
@@ -69,8 +71,9 @@ class Attachment:
     #: The file itself, which a saved server does not keep.
     data: bytes = field(default=b"", repr=False)
 
-    def payload(self) -> dict[str, Any]:
-        address = f"http://127.0.0.1/attachments/{self.id}/{self.filename}"
+    def payload(self, server: str) -> dict[str, Any]:
+        """The file as the bot is told of it, which can be had from the fake *server*, by its host and port."""
+        address = f"http://{server}{FILES}/{self.id}/{self.filename}"
         return {
             "id": self.id, "filename": self.filename, "content_type": self.content_type, "size": self.size,
             "url": address, "proxy_url": address, "width": self.width, "height": self.height,
@@ -90,8 +93,9 @@ class Message:
     #: Those named in the text whom the message was allowed to notify, and the roles.
     mentions: list[str] = field(default_factory=list)
     mention_roles: list[str] = field(default_factory=list)
-    #: The roles and members it was to notify as it was posted, whoever is on no account among them, a fake driver, and those of them it did notify: Discord lets a bot
-    #: notify a role only where anyone may, or where the bot may mention all roles. An edit notifies nobody.
+    #: The roles and members it was to notify as it was posted, whoever is on no account among them, a fake driver, and
+    #: those of them it did notify: Discord lets a bot notify a role only where anyone may, or where the bot may mention
+    #: all roles. An edit notifies nobody.
     to_notify: list[str] = field(default_factory=list)
     pings: list[str] = field(default_factory=list)
     created_at: str = ""
@@ -118,7 +122,7 @@ class Message:
         return {
             "id": self.id, "channel_id": self.channel_id, "type": 0, "content": self.content,
             "author": state.user(self.author_id).payload(), "embeds": self.embeds, "components": self.components,
-            "attachments": [each.payload() for each in self.attachments], "flags": self.flags,
+            "attachments": [each.payload(state.address) for each in self.attachments], "flags": self.flags,
             "mentions": [state.user(each).payload() for each in self.mentions],
             "mention_roles": list(self.mention_roles), "mention_everyone": False, "pinned": False, "tts": False,
             "timestamp": self.created_at, "edited_timestamp": self.edited_at,

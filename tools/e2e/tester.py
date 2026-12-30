@@ -17,13 +17,13 @@ from typing import Any
 from .fake_discord import forms, interactions, permissions
 from .fake_discord.channel_routes import type_message
 from .fake_discord.interactions import Interaction
-from .fake_discord.messages import BUTTON, MENU, Message, Upload
+from .fake_discord.messages import BUTTON, MENU, Attachment, Message, Upload
 from .fake_discord.refusals import Refusal
 from .fake_discord.routes import GUILD_MEMBERS, GUILD_MESSAGES, GUILDS
 from .fake_discord.server import FakeDiscord
 from .fake_discord.state import Channel, Overwrite, Role, add_channel, add_role, remove_channel
 
-SUB_COMMAND, GROUP, STRING, INTEGER, BOOLEAN, USER, CHANNEL, ROLE, NUMBER = 1, 2, 3, 4, 5, 6, 7, 8, 10
+SUB_COMMAND, GROUP, STRING, INTEGER, BOOLEAN, USER, CHANNEL, ROLE, NUMBER, FILE = 1, 2, 3, 4, 5, 6, 7, 8, 10, 11
 
 #: How long the tester waits for the bot to answer at all. Discord gives up after three seconds, which the fake
 #: Discord holds the bot to: this only says when to stop waiting for an answer that never comes.
@@ -54,10 +54,13 @@ class Tester:
 
     # ── What the tester does ──────────────────────────────────────────────
 
-    async def command(self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = ()) -> Interaction:
+    async def command(
+        self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = (), files: Collection[Upload] = (),
+    ) -> Interaction:
         """Run the command *line* and wait for the bot's first answer. Each option among *picks* must be one the bot
-        offers choices for, and what it offers before anything is typed is kept (`Interaction.offered`). Where it does, what the line gives is picked from them, save for the options *typed_out*,
-        whose text is sent as it is typed, whatever is offered."""
+        offers choices for, and what it offers before anything is typed is kept (`Interaction.offered`). Where it does,
+        what the line gives is picked from them, save for the options *typed_out*, whose text is sent as it is typed,
+        whatever is offered. An option that takes a file is given the one of *files* that the line names."""
         command, path, options, typed = self._read(line)
         resolved: dict[str, dict[str, Any]] = {}
         given: list[dict[str, Any]] = []
@@ -92,7 +95,7 @@ class Tester:
                 if option["name"] not in typed_out:
                     entry["value"] = _picked(offered.choices, value, f"`{line}`: {option['name']}")
             else:
-                entry["value"] = self._value(option, value, resolved, line)
+                entry["value"] = self._value(option, value, resolved, line, files)
         done = await self._do(interactions.COMMAND, data())
         done.offered = asked
         return done
@@ -248,7 +251,9 @@ class Tester:
             raise CannotDo(f"`{line}` gives {parts[0]!r}, which the command has no option for")
         return command, path, options, dict(zip(parts[1::2], parts[2::2], strict=True))
 
-    def _value(self, option: dict[str, Any], typed: str, resolved: dict[str, dict[str, Any]], line: str) -> Any:
+    def _value(
+        self, option: dict[str, Any], typed: str, resolved: dict[str, dict[str, Any]], line: str, files: Collection[Upload],
+    ) -> Any:
         """What Discord sends for the *option* the tester *typed*, adding whom or what it names to *resolved*."""
         kind = option["type"]
         if option.get("choices"):
@@ -275,6 +280,12 @@ class Tester:
             ):
                 raise CannotDo(f"`{line}`: {option['name']} does not take {typed}")
             return int(typed)
+        if kind == FILE:
+            file = _one(files, typed, "file")
+            held = Attachment(self._state.ids.next(), file.filename, file.content_type, len(file.data), data=file.data)
+            self._state.given[held.id] = held
+            resolved.setdefault("attachments", {})[held.id] = {**held.payload(self._state.address), "ephemeral": True}
+            return held.id
         raise CannotDo(f"`{line}`: the tester does not know yet how to give an option of the kind {kind}")
 
     def _filled(
@@ -321,7 +332,7 @@ def _untyped(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _one(things: Any, name: str, what: str) -> Any:
-    found = [thing for thing in things if thing.name == name]
+    found = [thing for thing in things if (thing.filename if isinstance(thing, Upload) else thing.name) == name]
     if len(found) != 1:
         raise CannotDo(f"The server has {len(found) or 'no'} {what}s called {name}")
     return found[0]

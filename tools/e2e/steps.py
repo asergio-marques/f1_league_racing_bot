@@ -62,7 +62,8 @@ NOTICES = "⚠️ **Image notices**"
 #: The permissions a spec speaks of.
 _PERMISSIONS = {
     "view": permissions.VIEW_CHANNEL, "send": permissions.SEND_MESSAGES,
-    "embed links": permissions.EMBED_LINKS, "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
+    "embed links": permissions.EMBED_LINKS, "use commands": permissions.USE_APPLICATION_COMMANDS,
+    "manage messages": permissions.MANAGE_MESSAGES,
     "mention all roles": permissions.MENTION_EVERYONE,
 }
 
@@ -173,9 +174,11 @@ class Step:
 
     # ── What the tester does ──────────────────────────────────────────────
 
-    async def command(self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = ()) -> Interaction:
+    async def command(
+        self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = (), files: Collection[Upload] = (),
+    ) -> Interaction:
         self.spec.run.record.write("tester", step=self.number, does=line)
-        return await self.spec.tester.command(line, picks=picks, typed_out=typed_out)
+        return await self.spec.tester.command(line, picks=picks, typed_out=typed_out, files=files)
 
     async def send(self, channel: str, text: str, *files: Upload) -> Message:
         attached = {"files": [each.filename for each in files]} if files else {}
@@ -229,11 +232,11 @@ class Step:
         """Wait until the bot is done, and hold what came since the step last looked against what it expects.
 
         *replies* are those the tester sees, as they read in the end; *posts* those in each channel, by its name,
-        those only the tester is written among them (`DIRECT`); *log* the entries of the log channel, a long one put together again, which come *in any order* only where the
-        step says so. *changed* are messages that were there before, and what each says now, and *deleted* those that
-        are gone. *channels* are those whose permissions the bot changed, by name, *made* those it made and *removed*
-        those it deleted, with whatever stood in them. *marked* are the messages it put its ⏳ on, and *unmarked* those it took it off, which may be
-        the same ones.
+        those only the tester is written among them (`DIRECT`); *log* the entries of the log channel, a long one put
+        together again, which come *in any order* only where the step says so. *changed* are messages that were there
+        before, and what each says now, and *deleted* those that are gone. *channels* are those whose permissions the
+        bot changed, by name, *made* those it made and *removed* those it deleted, with whatever stood in them.
+        *marked* are the messages it put its ⏳ on, and *unmarked* those it took it off, which may be the same ones.
 
         Something the bot does by its own clock is waited for: what is expected may come *within* that many seconds,
         though it does nothing meanwhile.

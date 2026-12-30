@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from . import messages
-from .messages import Message
+from .messages import Attachment, Message
 
 if TYPE_CHECKING:
     from .interactions import Interaction
@@ -205,6 +205,10 @@ class State:
     messages: dict[str, Message] = field(default_factory=dict)
     #: Where the bot writes to the tester alone, once it has: a channel of no server's.
     direct: Channel | None = None
+    #: The files the tester gave a command while this server ran, by ID.
+    given: dict[str, Attachment] = field(default_factory=dict)
+    #: The host and port this server answers on, once it has started.
+    address: str = ""
     #: Everything that became of any message, or that the bot did with a channel, while this server ran, in order.
     happenings: list[Happening] = field(default_factory=list)
     #: The channels deleted while this server ran, by ID, and the messages that stood in them and went with them.
@@ -221,6 +225,12 @@ class State:
     def channel(self, id_: str) -> Channel | None:
         """The channel *id_* that stands, one of the server's or the direct one."""
         return self.direct if self.direct is not None and self.direct.id == id_ else self.server.channels.get(id_)
+
+    def file(self, id_: str) -> Attachment | None:
+        """The file *id_*, of a command or of a message that stands."""
+        return self.given.get(id_) or next(
+            (each for message in self.messages.values() for each in message.attachments if each.id == id_), None,
+        )
 
     def user(self, id_: str) -> User:
         return self.server.members[id_].user
