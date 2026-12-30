@@ -116,6 +116,11 @@ class Gateway:
         Discord sends whatever the bot declared has None."""
         if self._intents is None or (intent is not None and not self._intents & intent):
             return
+        if event in ("MESSAGE_CREATE", "MESSAGE_UPDATE") and not self._intents & MESSAGE_CONTENT:
+            me = self._state.bot.id
+            if data["author"]["id"] != me and all(each["id"] != me for each in data["mentions"]):
+                # Discord keeps from it what others write, unless they mention it.
+                data = {**data, "content": "", "embeds": [], "attachments": [], "components": []}
         self._sequence += 1
         self._record.write("event", event=event, data=data)
         await self._send(DISPATCH, data, event=event, sequence=self._sequence)

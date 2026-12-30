@@ -47,7 +47,10 @@ def _read(asked: Asked) -> Any:
     channel, may = _channel(asked)
     if not may & permissions.READ_MESSAGE_HISTORY:
         raise missing_permissions()
-    return _message(asked, channel).payload(asked.state)
+    message = _message(asked, channel)
+    if message.author_id != asked.state.bot.id:
+        raise Unknown("it reads back a message that is not its own")
+    return message.payload(asked.state)
 
 
 def told(state: State, message: Message) -> dict[str, Any]:
