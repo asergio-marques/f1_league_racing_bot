@@ -161,6 +161,85 @@ class FullSeason(Season):
             await self.clean_up_forecast(step, D2R1)
             await self.clean_up_check_in(step, D2R1)
 
+    # ── Part D — Round 2, the sprint rounds ───────────────────────────────
+
+    async def part_d1(self) -> None:
+        async with self.spec.step(32) as step:
+            for round_ in (D1R2, D2R2):
+                await self.forecast(step, round_, 1)
+                await self.open_check_in(step, round_)
+        async with self.spec.step(33) as step:
+            await self.answer(step, D1R2, PASTES[33])
+        async with self.spec.step(34) as step:
+            await self.answer(step, D2R2, PASTES[34])
+        async with self.spec.step(35) as step:
+            await self.forecast(step, D1R2, 2)
+            await self.forecast(step, D2R2, 2)
+            await self.last_notice(step, D1R2, ["Pim Prasert", "Victor Vance"])
+            await self.last_notice(step, D2R2, ["Kai Kimura"])
+        async with self.spec.step(36) as step:
+            await self.answer(step, D1R2, "<@9000000000000000024>, accept")
+            await self.answer(step, D2R2, "<@9000000000000000045>, accept")
+        async with self.spec.step(37) as step:
+            await self.forecast(step, D1R2, 3)
+            await self.deadline(step, D1R2, *placed(("Willem Wouters", "Kilo Racing"), ("Xavier Xu", "Hotel Racing")))
+
+        async with self.spec.step(38) as step:
+            await self.open_submission(step, D1R2)
+            await self.enter(step, D1R2, "Sprint Qualifying", PASTES[38], logged=self.named_in_code(
+                D1R2, "Sprint Qualifying", PASTES[38], "SPRINT_QUALIFYING",
+            ))
+        async with self.spec.step(39) as step:
+            await self.enter(step, D1R2, "Sprint Race", PASTES[39], logged=self.named_in_code(
+                D1R2, "Sprint Race", PASTES[39], "SPRINT_RACE",
+            ))
+        warned = [limit("Pim Prasert", 5, 5, ": approving moves them to Reserve.")]
+        async with self.spec.step(40) as step:
+            await self.enter(step, D1R2, "Feature Qualifying", PASTES[38])
+            await self.enter_last(step, D1R2, PASTES[39], warnings=warned)
+        async with self.spec.step(41) as step:
+            await self.confirm(step, D1R2, warnings=warned)
+        penalties = decided_at(44)
+        async with self.spec.step(42) as step:
+            question = self.one(
+                [each for each in self.standing(D1R2.results_channel()) if "✏️ Make Changes" in labels(each)], "the question",
+            )
+            await step.press(question, "✏️ Make Changes")
+            await step.expect(
+                replies=["↩️ Returned to penalty staging. The staged list is intact."], deleted=[question],
+                # It is edited to say what it said before.
+                changed=[(self.review(D1R2), self.review_as(D1R2, step.number, warnings=warned))],
+                log=[
+                    f"{self.you} | the “✏️ Make Changes” button of the penalty review of {D1R2.called} | Success\n"
+                    "  withdrew the approval question; the staged list is intact",
+                ],
+            )
+            await self.stage(step, D1R2, penalties[0], warnings=warned)
+        async with self.spec.step(43) as step:
+            await self.ask_pardon(step, D1R2, "Ian Irwin", "No-show", "Family emergency")
+            why = "answered the check-in *tentative* — a No-show pardon is for a driver who accepted."
+            await step.expect(
+                replies=[f"❌ No-show pardon rejected: {named('Ian Irwin')} {why}"],
+                log=[f"⛔ the “Attendance Pardon” form refused for {self.you} — No-show pardon rejected: "
+                     f"<@{driver('Ian Irwin').id}> {why}"],
+            )
+            await self.pardon(
+                step, D1R2, "Willem Wouters", "No-show", "Placed for Victor Vance, who raced after all",
+                staged=penalties, warnings=warned,
+            )
+        async with self.spec.step(44) as step:
+            await self.approve_reports(step, D1R2, decisions=penalties, pardons=1, sanction=Sanction(
+                "Pim Prasert", "Moved to Reserve", "Moved to Reserve due to accumulation of attendance points.",
+                "Pim Prasert has reached the 5 attendance point limit in order to be removed from their full-time seat. "
+                "Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time "
+                "seat will be offered to another driver.",
+                self.sanctioned("ATTENDANCE_AUTORESERVE", "Pim Prasert", "total=5 >= threshold=5 → moved to Reserve"),
+            ))
+        async with self.spec.step(45) as step:
+            await self.stage(step, D1R2, *decided_at(46))
+        async with self.spec.step(46) as step:
+            await self.approve_appeals(step, D1R2, decisions=decided_at(46))
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -319,7 +398,7 @@ def decided_at(step: int) -> list[Decided]:
 
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
-    (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), 
+    (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
     
 )
 
