@@ -420,14 +420,14 @@ class Step:
     def check_permissions(self, channel: str, expected: Mapping[str, tuple[Sequence[str], Sequence[str]]]) -> None:
         """Check that *channel* sets the permissions *expected* and no other: by the name of a role or a member, what
         each is allowed and what each is denied."""
-        server = self.spec.run.discord.state.server
-        found = self.spec.tester.find_channel(channel)
-        wanted = {
-            name: tuple(sum(_PERMISSIONS[each] for each in side) for side in sides) for name, sides in expected.items()
-        }
-        came = {
-            name: (each.allow, each.deny) for each in found.overwrites for name in self._names_of([each.id])
-        }
+        found, bot = self.spec.tester.find_channel(channel), self.spec.run.discord.state.bot.username
+        # The bot has a role of its own name, which is another thing than the bot.
+        wanted = sorted(
+            (permissions.MEMBER if name == bot else permissions.ROLE, name, *(
+                sum(_PERMISSIONS[each] for each in side) for side in sides
+            )) for name, sides in expected.items()
+        )
+        came = sorted((each.type, *self._names_of([each.id]), each.allow, each.deny) for each in found.overwrites)
         self.check(came == wanted, f"#{channel} sets the permissions {came}, not {wanted}")
 
     def _keep_pictures(
