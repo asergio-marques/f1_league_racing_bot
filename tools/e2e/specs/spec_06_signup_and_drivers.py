@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from ..fake_discord.messages import Message, Upload
 from ..notices import Notices, not_as_logged
 from ..run import Run
-from ..steps import Expected, Said, Step, Text
+from ..steps import Expected, Said, Step, Text, deleted, posted
 from ..tester import buttons_of, menus_of
 from .fixture import DIVISIONS, NEWCOMERS, TEAMS, Team, full_name
 from .league import last_of
@@ -370,19 +370,20 @@ class SignupAndDrivers(Season, SettingUp):
         async with self.spec.step(23) as step:
             why, buttons = "No free seat for a reserve this season", self.without_buttons(XAVI)
             sent = await step.send(self.here(XAVI), why)
-            await step.expect(
+            seen = await step.expect(
                 replies=["✅ Signup rejected."], deleted=[sent], changed=buttons, posts={self.here(XAVI): [
                     f"**{XAVI}** ❌ Your signup has been rejected by **`{self.my_name}`**.\n**Reason:** {why}\n{GOING}",
                 ]},
                 log=[self.signup_line(XAVI, "Rejected", f"reason: {why}")],
             )
+            step.check_order(deleted([sent]), posted(seen.posts.get(self.here(XAVI), [])))
 
         async with self.spec.step(24) as step:
             await self.ask_for_reason(step, YURI, "Request Changes", "requesting changes")
         why = "Give your in-game name"
         async with self.spec.step(25) as step:
             sent = await step.send(self.here(YURI), why)
-            await step.expect(
+            seen = await step.expect(
                 replies=["✅ Correction requested."], deleted=[sent], posts={self.here(YURI): [Said(
                     f"**{YURI}** **`{self.my_name}`** has requested a correction.\n"
                     "Please select the parameter to correct (5-minute window):",
@@ -393,6 +394,7 @@ class SignupAndDrivers(Season, SettingUp):
                 )]},
                 log=[self.signup_line(YURI, "Correction requested", f"reason: {why}")],
             )
+            step.check_order(deleted([sent]), posted(seen.posts.get(self.here(YURI), [])))
         async with self.spec.step(26) as step:
             choices = self.to_answer(YURI)
             bare = Said(choices.content)
