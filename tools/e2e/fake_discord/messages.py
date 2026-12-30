@@ -86,7 +86,7 @@ class Message:
     #: Those named in the text whom the message was allowed to notify, and the roles.
     mentions: list[str] = field(default_factory=list)
     mention_roles: list[str] = field(default_factory=list)
-    #: The roles and members it was to notify as it was posted, and those of them it did notify: Discord lets a bot
+    #: The roles and members it was to notify as it was posted, whoever is on no account among them, a fake driver, and those of them it did notify: Discord lets a bot
     #: notify a role only where anyone may, or where the bot may mention all roles. An edit notifies nobody.
     to_notify: list[str] = field(default_factory=list)
     pings: list[str] = field(default_factory=list)
@@ -166,18 +166,19 @@ def write(
     message.flags &= ~LOADING
     if "content" in body:
         named = {kind: list(dict.fromkeys(mention.findall(content))) for kind, mention in _MENTIONS.items()}
-        users = [each for each in named["users"] if each in state.server.members and allowed("users", each)]
+        asked = [each for each in named["users"] if allowed("users", each)]
+        users = [each for each in asked if each in state.server.members]
         roles = [each for each in named["roles"] if each in state.server.roles and allowed("roles", each)]
         may_ping_all = in_channel(state.server, message.author_id, channel) & MENTION_EVERYONE
         message.mentions, message.mention_roles = users, roles
         if new:
             # A bot is not notified, its own messages least of all, and a private reply notifies nobody.
             message.to_notify = [] if message.private else [
-                *roles, *(each for each in users if not state.user(each).bot),
+                *roles, *(each for each in asked if each not in users or not state.user(each).bot),
             ]
             message.pings = [
                 each for each in message.to_notify
-                if each not in state.server.roles or state.server.roles[each].mentionable or may_ping_all
+                if each in users or each in roles and (state.server.roles[each].mentionable or may_ping_all)
             ]
         if re.search(r"@(everyone|here)\b", content) and allowed("everyone", ""):
             raise Unknown("the message may notify everyone, which this server does not know")

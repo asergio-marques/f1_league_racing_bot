@@ -86,7 +86,7 @@ class Said:
     text: Text
     buttons: tuple[str, ...] = ()
     pictures: tuple[Picture, ...] = ()
-    #: The roles and members the bot asks to have notified of it, by name.
+    #: The roles and members the bot asks to have notified of it, by name, or by ID where one is on no account.
     pings: tuple[str, ...] = ()
     #: Whether the step says that they are notified, and not only that they are named: Discord may not let a role be.
     reaches: bool = False
@@ -347,7 +347,10 @@ class Step:
 
     def _names_of(self, ids: Iterable[str]) -> tuple[str, ...]:
         server = self.spec.run.discord.state.server
-        return tuple(server.roles[each].name if each in server.roles else server.members[each].user.username for each in ids)
+        return tuple(
+            server.roles[each].name if each in server.roles else
+            server.members[each].user.username if each in server.members else each for each in ids
+        )
 
     def _compare_log(self, expected: Sequence[Text], came: Sequence[Message], *, in_any_order: bool) -> list[str]:
         """What is wrong with the log: with its entries, and with any that is more than a text that stands."""

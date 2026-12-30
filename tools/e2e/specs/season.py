@@ -57,6 +57,10 @@ def driver(name: str) -> Driver:
     return next(each for each in DRIVERS if each.name == name)
 
 
+def _ids(names: Iterable[str]) -> tuple[str, ...]:
+    return tuple(str(driver(name).id) for name in names)
+
+
 def named(name: str) -> str:
     """The driver called *name* as a reply or a post names one: by mention, and by the name the league knows."""
     return f"<@{driver(name).id}> ({name})"
@@ -459,11 +463,12 @@ class Season(League):
             f"⏰ The **RSVP last-notice** for **{round_.division}** — **Round {round_.number}** (**{round_.track.name}**) is "
             "on the change queue: it goes to the RSVP channel as soon as the queue reaches it.",
             "phase: rsvp_last_notice", *round_.lines,
-            posts={round_.here("rsvp"): [
+            posts={round_.here("rsvp"): [Said(
                 f"⏰ **Last notice** — the race is {race}. Please confirm your attendance:\n"
                 + " ".join(named(name) for name in silent) if silent else
-                f"✅ All drivers have responded. The race is {race} — please review your attendance if anything has changed."
-            ]},
+                f"✅ All drivers have responded. The race is {race} — please review your attendance if anything has changed.",
+                pings=_ids(silent),
+            )]},
         )
 
     async def deadline(self, step: Step, round_: Round, *placed: str) -> None:
@@ -834,7 +839,7 @@ class Season(League):
         """The card that tells of a *sanction*, under a banner of its own where the round has none up yet."""
         who = driver(sanction.driver)
         name = f"Season 1 · {round_.division} · Round {round_.number}"
-        card = Said(f"<@{who.id}>", pictures=(self.picture_of("verdicts", round_, {
+        card = Said(f"<@{who.id}>", pings=_ids([who.name]), pictures=(self.picture_of("verdicts", round_, {
             "round_number": str(round_.number), "race_name": round_.grand_prix, "session_name": "Round",
             "driver_name": who.name, "penalty": sanction.says, "description": sanction.why, "justification": sanction.told,
             "verdict_stage": "Attendance Sanction", "verdict_kind": "Attendance Sanction",
@@ -997,7 +1002,7 @@ class Season(League):
         for each in decisions:
             who, rows = driver(each.driver), results(round_.of, each.step)[each.session]
             team = next(row.team for row in rows if row.name == each.driver)
-            said.append(Said(f"<@{who.id}>", pictures=(self.picture_of("verdicts", round_, {
+            said.append(Said(f"<@{who.id}>", pings=_ids([who.name]), pictures=(self.picture_of("verdicts", round_, {
                 "round_number": str(round_.number), "race_name": round_.grand_prix, "session_name": each.session,
                 "driver_name": each.driver, "team_name": full_name(team), "penalty": each.says,
                 "description": each.description, "justification": each.justification,
