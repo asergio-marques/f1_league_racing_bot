@@ -293,8 +293,10 @@ class Season(League):
             replies=[said], log=[self.success("/test-mode advance", *beneath), *log, *entries],
             log_in_any_order=True, **expected,
         )
-        first = seen.log[0].content if seen.log else ""
-        step.check(" | /test-mode advance | " in first, "The first entry of the log is not the advance's own")
+        if not log:
+            # What a forecast was worked out from comes before the advance's own entry or after it.
+            first = seen.log[0].content if seen.log else ""
+            step.check(" | /test-mode advance | " in first, "The first entry of the log is not the advance's own")
         if drawn is not None:
             step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
         return seen
