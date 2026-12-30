@@ -1,0 +1,47 @@
+"""The fake Discord as one thing to start and stop, on this machine alone and on a port nothing else uses."""
+from __future__ import annotations
+
+import secrets
+
+from aiohttp import web
+
+from .gateway import Gateway
+from .record import Record
+from .rest import Rest
+from .state import State, new_state
+
+
+class FakeDiscord:
+    """A fake Discord holding *state*. It outlives the bot's restarts, as the real one does.
+
+    The token it takes is its own, made up afresh for every run.
+    """
+
+    def __init__(self, record: Record, state: State | None = None) -> None:
+        self.record = record
+        self.state = state or new_state()
+        self.token = f"fake.{secrets.token_hex(16)}"
+        self.address = ""
+        self.gateway = Gateway(
+            self.state, record, token=self.token, url=lambda: f"ws://{self.address}/gateway",
+        )
+        self._rest = Rest(self.state, record, token=self.token)
+        self._runner: web.AppRunner | None = None
+
+    async def start(self) -> None:
+        application = web.Application(client_max_size=100 * 1024 * 1024)
+        application.router.add_get("/gateway", self.gateway.connect)
+        application.router.add_route("*", "/{path:.*}", self._rest.handle)
+        self._runner = web.AppRunner(application, access_log=None)
+        await self._runner.setup()
+        site = web.TCPSite(self._runner, "127.0.0.1", 0)
+        await site.start()
+        host, port = self._runner.addresses[0][:2]
+        self.address = f"{host}:{port}"
+        self.record.write("server started", address=self.address)
+
+    async def stop(self) -> None:
+        await self.gateway.close()
+        if self._runner is not None:
+            await self._runner.cleanup()
+        self.record.write("server stopped")
