@@ -8,9 +8,6 @@ from .bot_process import BotProcess
 from .fake_discord.server import FakeDiscord
 from .run import Run
 
-#: What `00-base` step 3 has the host log say, in order.
-STARTED = (r"Starting bot\.\.\.$", r"Logged in as .+ \(id=\d+\)$", r"Synced \d+ slash command\(s\)$")
-
 
 async def check_start(run: Run) -> None:
     """Start the bot of *run*, stop it and start it again."""
@@ -28,7 +25,11 @@ def check_up(synced: int, bot: BotProcess, discord: FakeDiscord) -> list[str]:
     """What is wrong with a bot that says it is up, having *synced* so many commands."""
     wrong = []
     lines = iter(bot.log_since_start())
-    for expected in STARTED:
+    me = discord.state.bot
+    for expected in (
+        r"Starting bot\.\.\.$", rf"Logged in as {me.username}#{me.discriminator} \(id={me.id}\)$",
+        r"Synced \d+ slash command\(s\)$",
+    ):
         if not any(re.search(expected, line) for line in lines):
             wrong.append(f"The host log does not say, in its turn: {expected}")
     held = len(discord.state.commands.get(None, []))
