@@ -1533,3 +1533,44 @@ async def test_a_failed_return_asked_again_after_its_open_is_discarded_yields_to
 
     await _assert_the_review_is_back(league, CANCELLED_LINE)
     assert len(_logged(league, "cancelled by")) == 1
+
+
+async def test_cancel_is_accepted_while_an_ended_resubmission_s_failed_return_waits(
+    tmp_path, monkeypatch,
+):
+    """Round 3's first resubmission was ended by Cancel, and the review asked for as failed, the
+    request for its Feature Race having been discarded, still waits behind a stopped job of the
+    league's. Alex has pressed Resubmit again and entered Qualifying, and presses Cancel. The press
+    is not refused as a repeat of the request left waiting: once the league's lane is cleared the
+    new resubmission ends too, one prompt stands and the channel hears of the two cancels."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    ahead = await _stop_the_league(league, "ahead")
+    _refuse_the_request_for(league, RACE)
+    await _type(league, "CANCELLED")
+    league.channel(SUBMISSION_CHANNEL).fail_when = None
+    await _press_cancel(league)
+    between = await _stop_the_league(league, "between")
+    await discard_job(league.bot, lane=LANE)
+    await _let_go(league, ahead, "ahead")
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    [button] = [
+        item for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+        if str(message.content).startswith(ANNOUNCEMENT) and message.view is not None
+        for item in message.view.children if getattr(item, "label", None) == "Cancel"
+    ]
+    press = member_interaction(league.bot, user=_manager())
+    press.channel_id = SUBMISSION_CHANNEL
+
+    await button.callback(press)
+    await run_queue(league.bot)
+    await _let_go(league, between, "between")
+
+    assert "not asked for again" not in str(acknowledgement(press))
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    assert await _drafts(league) == []
+    assert await _sessions(league) == [(RACE_TYPE.value, "ACTIVE")]
+    assert len(_prompts(league)) == 1
+    assert _told_of_the_end(league) == [CANCELLED_LINE, CANCELLED_LINE]

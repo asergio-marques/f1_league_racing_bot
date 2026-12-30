@@ -823,6 +823,15 @@ def _marked_channel(payload: dict[str, Any]) -> int | None:
     return int(mark["channel_id"]) if mark else None
 
 
+def _opening_key(payload: dict[str, Any]) -> str:
+    """The key of a request to open a round's review: the round's, and, where the request is tied
+    to a resubmission, that resubmission's too. One left waiting by an ended resubmission then does
+    nothing to refuse, as a repeat of itself, the Cancel press on the next."""
+    key = f"{KIND}:{payload['round_id']}"
+    change = payload.get("resubmission_change")
+    return key if change is None else f"{key}:{change}"
+
+
 def review_open_change(
     *, queue: ChangeQueue, server_config: ReadServerConfig, router: OutputRouter,
     attendance: AttendanceAfterReview, drawing: ImageDrawing | None = None,
@@ -1123,7 +1132,7 @@ def review_open_change(
         plan=plan,
         steps=steps,
         check=check,
-        key=lambda payload: f"{KIND}:{payload['round_id']}",
+        key=_opening_key,
         doing=lambda payload: _naming("Opening the penalty review", payload),
         outcome=outcome,
         turn_channel=_marked_channel,
