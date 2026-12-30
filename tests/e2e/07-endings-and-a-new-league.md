@@ -11,6 +11,9 @@ driver's nationality. Read [the README](README.md) first for the step format and
 failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, and
 its conventions.
 
+Its script, `tools/e2e/specs/spec_07_endings_and_a_new_league.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 > **It erases everything but the saved backup.** Part E is a factory reset, which replaces
 > the bot's database with a fresh one and deletes the bot's messages from the test server. The spec
 > ends in a season of its own, from which the backup is restored as after any other spec.
