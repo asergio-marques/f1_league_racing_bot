@@ -54,9 +54,9 @@ you stopped it, and go on to the next spec.
 
 ## When the base is missing
 
-Every spec but `00-base` starts from the base that `00-base` saves. Once `00-base` is over, run
-`ls RUNS/00-base-*/base/base.json`. Where there is none, run no other spec: each would only try to
-build the base again. Give them as not started, for want of a base.
+Every spec but `00-base` starts from the base that `00-base` saves. Where that one left none that is good,
+each spec after it ends at once and says so in its log, `not run, for want of a base`. Give it as not
+started, with those words, and go on: the next will say the same.
 
 ## Rules
 

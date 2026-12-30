@@ -86,7 +86,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--sound-base", action="store_true",
-        help="start from a base that has nothing wrong with it, though something else was wrong in the run that made it",
+        help="start from a base that has nothing wrong with it, though something else was wrong in the run that made it, "
+        "and make none where one was tried already",
     )
     arguments = parser.parse_args()
     if arguments.what in ASIDE:
@@ -134,12 +135,18 @@ def _run(what: str, runs: Path, *, sound: bool = False) -> int:
     # Only now, the packages it needs being there.
     from e2e import base
     from e2e.run import what_is_tested
+    from e2e.run_folder import past_runs
 
     folder = _new_folder(what, runs)
     state = None
     if what not in WITHOUT_BASE:
         testing = what_is_tested(folder)
         found = base.find(runs, testing, sound=sound)
+        if found is None and sound and past_runs("00-base", runs=runs):
+            # It would only fail again, and each later spec after it.
+            print(f"{what}: not run, for want of a base: 00-base was run, and left none that is good")
+            shutil.rmtree(folder.path)
+            return 1
         if found is None:
             print("There is no base to start from, so 00-base is run first")
             failed = _run("00-base", runs)
