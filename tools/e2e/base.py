@@ -1,0 +1,58 @@
+"""The base that `00-base` saves, and every other spec starts from.
+
+It is a folder holding the bot's databases, their locked backup and the server as they stood when the run ended:
+the bot's database holds the IDs of the server's roles, channels and messages, and is no use without them. It
+names what it was made with, and is refused for any other: a base that another version of the bot made would
+have a spec judge what that version did.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+from .fake_discord import state
+from .fake_discord.state import State
+from .run import Run
+from .run_folder import RunFolder
+
+#: What a stopped bot holds of its season, and of the locked backup `00-base` made.
+FILES = ("bot.db", "scheduler.db", "bot.bkup.db", "scheduler.bkup.db", "backup.lock")
+#: What SQLite leaves beside a database that was not closed.
+_SIDE_FILES = ("bot.db-wal", "bot.db-shm", "scheduler.db-wal", "scheduler.db-shm")
+_ABOUT = "base.json"
+
+
+class BaseRefused(Exception):
+    """The base is not one this run can start from."""
+
+
+def save(run: Run) -> list[str]:
+    """Save the base of *run*, whose bot has stopped. Returns what is wrong with it."""
+    folder = run.folder
+    wrong = [f"{name} is not in the bot host folder" for name in FILES if not (folder.bot / name).is_file()]
+    wrong += [f"The bot left {name} behind as it stopped" for name in _SIDE_FILES if (folder.bot / name).exists()]
+    if wrong:
+        return wrong
+    folder.base.mkdir()
+    for name in FILES:
+        shutil.copy2(folder.bot / name, folder.base / name)
+    about = {"tested": run.tested, "discord": state.saved(run.discord.state)}
+    (folder.base / _ABOUT).write_text(json.dumps(about, ensure_ascii=False, indent=1), encoding="utf-8")
+    return []
+
+
+def open_copy(base: Path, folder: RunFolder, testing: dict[str, object]) -> State:
+    """Copy the files of *base* into the bot host folder of *folder*, and give the server that goes with them.
+
+    Raises `BaseRefused` where it was not made with what this run is *testing*.
+    """
+    about = json.loads((base / _ABOUT).read_text(encoding="utf-8"))
+    for what, called in (("commit", "commit"), ("contents", "uncommitted changes")):
+        if about["tested"][what] != testing[what]:
+            raise BaseRefused(
+                f"The base in {base} was made with another {called}: {about['tested'][what]}, not {testing[what]}"
+            )
+    for name in FILES:
+        shutil.copy2(base / name, folder.bot / name)
+    return state.opened(about["discord"])

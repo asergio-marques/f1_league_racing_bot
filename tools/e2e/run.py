@@ -22,6 +22,8 @@ class Run:
     record: Record
     discord: FakeDiscord
     bot: BotProcess
+    #: What it tests: the commit, the changes to it, and what tells its copy of the bot from any other.
+    tested: dict[str, object]
     #: What went wrong, each in a sentence. It is whole once the run is closed.
     wrong: list[str] = field(default_factory=list)
     #: The IDs that are on no account, a fake driver's: the bot may look for them, and be told there is no such user.
@@ -46,6 +48,10 @@ class Run:
         return new
 
 
+def what_is_tested(folder: RunFolder) -> dict[str, object]:
+    return {**tested(), "contents": folder.contents()}
+
+
 @asynccontextmanager
 async def opened(folder: RunFolder, state: State | None = None) -> AsyncIterator[Run]:
     """A run in *folder* against a fake Discord holding *state*, or a new server. The bot is not started.
@@ -54,9 +60,10 @@ async def opened(folder: RunFolder, state: State | None = None) -> AsyncIterator
     record's last line is the result, whatever ended the run: one cut short has not passed.
     """
     record = Record(folder.record)
-    record.write("run", **tested())
+    testing = what_is_tested(folder)
+    record.write("run", **testing)
     discord = FakeDiscord(record, state)
-    run = Run(folder, record, discord, BotProcess(folder, discord))
+    run = Run(folder, record, discord, BotProcess(folder, discord), testing)
     await discord.start()
     try:
         yield run

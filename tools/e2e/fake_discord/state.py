@@ -5,10 +5,11 @@ Each class gives its own payload, in the form Discord sends it.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from . import messages
 from .messages import Message
 
 if TYPE_CHECKING:
@@ -41,12 +42,12 @@ class Snowflakes:
     """
 
     def __init__(self, last: int = 0) -> None:
-        self._last = last
+        self.last = last
 
     def next(self) -> str:
         made = (time.time_ns() // 1_000_000 - DISCORD_EPOCH_MS) << 22
-        self._last = max(made, self._last + 1)
-        return str(self._last)
+        self.last = max(made, self.last + 1)
+        return str(self.last)
 
 
 @dataclass
@@ -252,3 +253,31 @@ def new_state() -> State:
     server.channels = {general.id: general}
     server.members = {tester.id: Member(tester, now), bot.id: Member(bot, now, [own.id])}
     return State(ids, tester, bot, server)
+
+
+def saved(state: State) -> dict[str, Any]:
+    """What a saved server keeps of *state*: everything that would still be there the next day, with its IDs. The
+    replies only the tester sees are left out, as Discord forgets them when it is reloaded."""
+    return {
+        "last_id": state.ids.last, "tester": state.tester.id, "bot": state.bot.id, "server": asdict(state.server),
+        "commands": [[place, commands] for place, commands in state.commands.items()],
+        "messages": [messages.saved(each) for each in state.messages.values() if not each.private],
+    }
+
+
+def opened(held: dict[str, Any]) -> State:
+    """The state `saved` made *held* of."""
+    server = Server(**held["server"])
+    server.members = {
+        id_: Member(**{**each, "user": User(**each["user"])}) for id_, each in held["server"]["members"].items()
+    }
+    server.roles = {id_: Role(**each) for id_, each in held["server"]["roles"].items()}
+    server.channels = {
+        id_: Channel(**{**each, "overwrites": [Overwrite(**overwrite) for overwrite in each["overwrites"]]})
+        for id_, each in held["server"]["channels"].items()
+    }
+    return State(
+        Snowflakes(held["last_id"]), server.members[held["tester"]].user, server.members[held["bot"]].user, server,
+        commands=dict(held["commands"]),
+        messages={each["id"]: messages.opened(each) for each in held["messages"]},
+    )

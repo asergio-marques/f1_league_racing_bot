@@ -1,13 +1,15 @@
 """The script of `tests/e2e/00-base.md`, step by step and by the same numbers. The two are changed together.
 
 It builds the base from no database file, seats and approves its season, saves it as a locked backup, and
-previews each kind of picture once.
+previews each kind of picture once. Once its last step is done, the bot is stopped, and what it and the server
+hold is saved as the base of every other spec (`base.py`), and proved to be one (`restoring.py`).
 """
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
 
+from ..base import save
 from ..check_start import check_up
 from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
@@ -16,6 +18,7 @@ from ..run import Run
 from ..steps import Said, Spec, Step
 from ..tester import CannotDo, Tester
 from .fixture import DIVISIONS, DRIVERS, NAMES, TEAMS, full_name, prepare_server
+from .restoring import prove
 
 NAME = "00-base"
 LAST = 46
@@ -595,3 +598,6 @@ async def script(run: Run) -> None:
         await base.part_b()
         await base.part_c()
         await base.part_d()
+    if base.spec.reached_its_end and run.bot.running:
+        await run.bot.stop()
+        run.wrong += [f"The saved base: {each}" for each in save(run) or await prove(run)]

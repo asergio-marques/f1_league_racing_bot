@@ -16,6 +16,7 @@ newest that passed and any still going. Only a folder that is seen to be a run i
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import re
 import shutil
@@ -73,6 +74,30 @@ class RunFolder:
     def pictures(self) -> Path:
         """Every picture the bot posted, by the step that brought it."""
         return self.path / "pictures"
+
+    @property
+    def base(self) -> Path:
+        """The base that a run of `00-base` saves for the specs after it (`base.py`)."""
+        return self.path / "base"
+
+    def contents(self) -> str:
+        """What tells the copy of the bot from any other: a hash of every file in it, by name."""
+        found = hashlib.sha256()
+        for path in sorted(path for part in COPIED for path in (self.bot / part).rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                found.update(f"{path.relative_to(self.bot)}\0{path.stat().st_size}\0".encode())
+                found.update(path.read_bytes())
+        return found.hexdigest()
+
+    def within(self, name: str) -> RunFolder:
+        """A folder called *name* inside this one, with a copy of the same bot and none of its data."""
+        inner = RunFolder(self.path / name, self.going)
+        inner.temporary.mkdir(parents=True)
+        inner.bot.mkdir()
+        for part in COPIED:
+            shutil.copytree(self.bot / part, inner.bot / part, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy2(self.bot / "VERSION", inner.bot / "VERSION")
+        return inner
 
     def trim(self) -> None:
         """Delete the copy of the bot, once the run has passed."""

@@ -257,11 +257,17 @@ class Spec:
     def templates(self) -> Path:
         return self.run.folder.bot / "resources" / "defaults" / "templates"
 
+    @property
+    def reached_its_end(self) -> bool:
+        return self.done[-1:] == [self.last]
+
     @asynccontextmanager
-    async def step(self, number: int) -> AsyncIterator[Step]:
-        """Step *number*, which must be the next. What is wrong with it is told under its number."""
+    async def step(self, number: int, called: str = "") -> AsyncIterator[Step]:
+        """Step *number*, which must be the next. What is wrong with it is told under its number, or under what it
+        is *called* where it is none of the spec's own."""
         if number != (self.done[-1] + 1 if self.done else 1):
             raise ValueError(f"{self.name} goes from step {self.done[-1:]} to step {number}")
+        name = called or f"step {number}"
         step = Step(self, number)
         self.run.record.write("step", spec=self.name, step=number)
         try:
@@ -272,12 +278,12 @@ class Spec:
         finally:
             self.done.append(number)
             step.wrong += self.run.news()
-            self.run.wrong += [f"{self.name} step {number}: {each}" for each in step.wrong]
+            self.run.wrong += [f"{self.name} {name}: {each}" for each in step.wrong]
             self.run.record.write(
                 "step done", spec=self.name, step=number, wrong=step.wrong, passed_over=step.passed_over,
                 to_look_at=step.to_look_at,
             )
-            print(f"  step {number}: {'WRONG' if step.wrong else 'as expected'}", flush=True)
+            print(f"  {name}: {'WRONG' if step.wrong else 'as expected'}", flush=True)
 
     @asynccontextmanager
     async def going(self) -> AsyncIterator[None]:
@@ -293,7 +299,7 @@ class Spec:
             pass
         except Exception:  # noqa: BLE001 - what went wrong before a mistake in a script is still to be told
             self.run.wrong.append(f"{self.name}: the script itself failed:\n{traceback.format_exc()}")
-        if not self.done or self.done[-1] != self.last:
+        if not self.reached_its_end:
             reached = self.done[-1] if self.done else 0
             self.run.wrong.append(f"{self.name}: steps {reached + 1} to {self.last} were not reached")
 
