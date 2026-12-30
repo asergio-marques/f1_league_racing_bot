@@ -792,7 +792,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         a reserve placed into a seat being scored (0, since he raced). Xavier Xu, on standby, is
         not scored and has no row. Rows run by total, highest first;
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
-        posts below are up;
+        results and the standings are up;
       - `#d1-results`: the two pictures posted again, labelled `Post-Race Penalty Results`, the
         Provisional ones deleted. In the race Rafael Rossi drops from third to fourth on his five
         seconds (+9.000 against Emil Engel's +6.500);

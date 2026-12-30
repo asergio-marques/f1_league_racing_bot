@@ -995,6 +995,7 @@ class Season(League):
             posted(seen.posts.get(round_.here("standings"), [])), posted(here[1:]),
         )
         step.check_deleted_after(here[:1], tables)
+        step.check_order(deleted(here[:1]), posted(here[1:]))
         self.check_replaced(step, round_, old, seen)
 
     def check_replaced(self, step: Step, round_: Round, old: Sequence[Message], seen: Seen) -> None:
