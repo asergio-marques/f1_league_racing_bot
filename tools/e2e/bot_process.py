@@ -32,8 +32,16 @@ EXPECTED_WARNINGS = (
 )
 
 _ENTRY = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} \[(\w+)\] (.*)$")
-#: What Python prints by itself, outside the bot's log: a traceback, a warning, or an error it could not raise.
-_PRINTED = re.compile(r"^(Traceback \(most recent call last\):$|Exception ignored |.+:\d+: \w*Warning: )")
+WRONG_LEVELS = ("WARNING", "ERROR", "CRITICAL")
+_TRACEBACK = "Traceback (most recent call last):"
+#: What Python prints by itself, outside the bot's log, besides a traceback: an exception it could not raise,
+#: one that ended a thread, a warning, or its own crash.
+_PRINTED = re.compile(r"^(Exception ignored |Exception in thread |Fatal Python error|.+:\d+: \w*Warning: )")
+#: The two lines Python joins the tracebacks of one failure with.
+_CHAINS = (
+    "During handling of the above exception, another exception occurred:",
+    "The above exception was the direct cause of the following exception:",
+)
 
 
 class BotFailed(Exception):
@@ -169,27 +177,47 @@ def _last(lines: list[str]) -> str:
     return "\n".join(lines[-15:]) or "it printed nothing"
 
 
-def _problems(lines: list[str], *, stopping: bool) -> list[str]:
-    """The problems among *lines*, each with the lines that follow from it, such as its traceback. While the
-    bot is *stopping*, the traceback of the Ctrl-C that stopped it is none."""
-    entries: list[list[str]] = [[]]
+def _entries(lines: list[str]) -> list[list[str]]:
+    """*lines* parted into what was said at once: a log entry with its traceback, a guard's line, or something
+    Python printed by itself.
+
+    A traceback goes with the line above it only where that line calls for one: a logged error or warning, or
+    Python's own word of an exception. Under anything else, a guard's line and the two expected warnings
+    included, it stands alone, so that neither can hide the other.
+    """
+    entries: list[list[str]] = []
+    awaits_traceback = False
+    above = ""
     for line in lines:
-        # Neither the bot's own entry nor a guard's line goes on from the one above it. What Python prints
-        # does, as an error's traceback, unless the entry above it is no error: then it stands by itself.
-        above = _ENTRY.match(entries[-1][0]) if entries[-1] else None
-        alone = _PRINTED.match(line) and above is not None and above[1] not in ("ERROR", "CRITICAL", "WARNING")
-        if _ENTRY.match(line) or line.startswith(GUARD) or alone:
-            entries.append([])
-        entries[-1].append(line)
-    found = []
-    for entry in entries:
-        if not entry:
-            continue
-        logged = _ENTRY.match(entry[0])
-        if logged is None:
-            wrong = not (stopping and entry[-1] == "KeyboardInterrupt")
+        logged = _ENTRY.match(line)
+        if logged or line.startswith(GUARD) or _PRINTED.match(line) or not entries:
+            entries.append([line])
+            awaits_traceback = (
+                logged[1] in WRONG_LEVELS and logged[2] not in EXPECTED_WARNINGS if logged
+                else line.startswith("Exception ")
+            )
+        elif line == _TRACEBACK and not awaits_traceback and above not in _CHAINS:
+            entries.append([line])
         else:
-            wrong = logged[1] in ("WARNING", "ERROR", "CRITICAL") and logged[2] not in EXPECTED_WARNINGS
+            entries[-1].append(line)
+            awaits_traceback = awaits_traceback and line != _TRACEBACK
+        above = line or above
+    return entries
+
+
+def _problems(lines: list[str], *, stopping: bool) -> list[str]:
+    """The problems among *lines*. While the bot is *stopping*, one traceback is none: that of the Ctrl-C that
+    stopped it."""
+    found = []
+    forgiven = not stopping
+    for entry in _entries(lines):
+        logged = _ENTRY.match(entry[0])
+        if logged is not None:
+            wrong = logged[1] in WRONG_LEVELS and logged[2] not in EXPECTED_WARNINGS
+        elif not forgiven and entry[0] == _TRACEBACK and entry[-1] == "KeyboardInterrupt":
+            forgiven, wrong = True, False
+        else:
+            wrong = True
         if wrong:
             found.append("\n".join(entry))
     return found
