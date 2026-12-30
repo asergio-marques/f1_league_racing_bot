@@ -94,6 +94,8 @@ class Said:
     pings: tuple[str, ...] = ()
     #: A check of its one embed, as Discord holds it, that says what is wrong with it. Without one it has none.
     embed: Callable[[dict[str, Any]], list[str]] | None = None
+    #: Whether it is posted so that nobody's device notifies them of it.
+    silent: bool = False
     #: Whether it has been deleted again by the end of the step.
     gone: bool = False
     #: Whether it may be too long for one message, and go on in every one after it. It must be the last expected.
@@ -360,6 +362,8 @@ class Step:
                 wrong.append(f"{where} is to notify {list(pings)}, not {list(said.pings)}")
             elif message.pings != [each for each in message.to_notify if self._is_here(each)]:
                 wrong.append(f"{where} is to notify {list(pings)}, and Discord lets it notify only {list(self._names_of(message.pings))}")
+            if message.silent != said.silent:
+                wrong.append(f"{where} is {'' if message.silent else 'not '}posted silently")
             wrong += [f"{where} {fault}" for fault in _embed_faults(said.embed, message.embeds)]
             if state.deleted(message) != said.gone:
                 wrong.append(f"{where} {'still stands' if said.gone else 'has been deleted'}")

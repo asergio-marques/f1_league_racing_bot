@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from . import permissions
-from .messages import Message, write
+from .messages import SILENT, Message, write
 from .permissions import in_channel, on_server
 from .refusals import (
     Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
@@ -64,10 +64,11 @@ def _post(asked: Asked) -> Any:
     channel, may = _channel(asked)
     if not may & permissions.SEND_MESSAGES or (asked.files and not may & permissions.ATTACH_FILES):
         raise missing_permissions()
-    if (asked.body.get("flags") or 0) != 0:
-        raise Unknown("a post in a channel has flags, which this server does not know")
+    flags = asked.body.get("flags") or 0
+    if flags & ~SILENT:
+        raise Unknown(f"a post in a channel has flags this server does not know: {flags}")
     state = asked.state
-    message = Message(state.ids.next(), channel.id, state.bot.id, created_at=datetime.now(UTC).isoformat())
+    message = Message(state.ids.next(), channel.id, state.bot.id, flags=flags, created_at=datetime.now(UTC).isoformat())
     write(state, message, channel, asked.body, asked.files, new=True)
     state.messages[message.id] = message
     state.happened(POSTED, message)

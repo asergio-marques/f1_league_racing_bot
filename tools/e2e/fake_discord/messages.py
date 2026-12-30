@@ -34,6 +34,8 @@ MOST_EMBED_VALUE = 1024
 MOST_EMBED_TEXT = 6000
 
 EPHEMERAL, LOADING = 1 << 6, 1 << 7
+#: The flag of a message that sets off no notification on anybody's device. A bot may give it to a new message.
+SILENT = 1 << 12
 
 ROW, BUTTON = 1, 2
 LINK = 5
@@ -101,6 +103,11 @@ class Message:
         return bool(self.flags & EPHEMERAL)
 
     @property
+    def silent(self) -> bool:
+        """Whether it was posted so that nobody's device notifies them of it."""
+        return bool(self.flags & SILENT)
+
+    @property
     def loading(self) -> bool:
         """Whether it still says that the bot is thinking."""
         return bool(self.flags & LOADING)
@@ -134,7 +141,7 @@ def write(
     only(body, _FIELDS, "the message")
     if body.get("tts"):
         raise Unknown("the message is to be read aloud, which this server does not know")
-    if (body.get("flags") or 0) & ~EPHEMERAL:
+    if (body.get("flags") or 0) & ~(EPHEMERAL | SILENT if new else EPHEMERAL):
         raise Unknown(f"the message has flags this server does not know: {body['flags']}")
     if sum(len(each.data) for each in files) > MOST_REQUEST_BYTES or any(
         len(each.data) > MOST_FILE_BYTES for each in files
