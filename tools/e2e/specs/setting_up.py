@@ -260,7 +260,9 @@ class SettingUp(League):
             )]},
             log=[self.success("/signup open", *([f"tracks: {track[1]}"] if track else []))], deleted=closed,
         )
-        return opened.posts.get("signup", [])
+        button = opened.posts.get("signup", [])
+        step.check_deleted_after(closed, button)
+        return button
 
     async def sign_up(self, step: Step, *lines: str, number: int) -> None:
         """Sign up a *number* of fake drivers with the *lines* of a paste."""
