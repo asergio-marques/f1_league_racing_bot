@@ -606,17 +606,19 @@ class Season(League):
     ) -> None:
         """Enter the results *text* of the round's last session, scored by Standard, after which the provisional results
         and standings go up and the review opens, with *warnings* of the limits reached. Results entered *again* take
-        the place of those that stand."""
+        the place of those that stand, and can no longer be cancelled."""
         channel, session = round_.results_channel(), round_.sessions[-1]
         _typed, question = await self.paste(step, round_, session, text)
         before = [*self.results_up(round_), *self.standings_up(round_, step.number - 1)]
+        opening = [each for each in self.standing(channel) if each.content == RESUBMITTING]
+        step.check(len(opening) == again, f"#{channel} holds {len(opening)} messages that say the results are entered again")
         jobs, posts = self.published(round_, PROVISIONAL, step.number)
         await step.press(question, "Standard")
         seen = await step.expect(
             replies=[Said(all_of(jobs).after(
                 f"✅ The {session} of round {round_.number} is {'held' if again else 'saved'}, scored by **Standard**.",
             ), goes_on=True)],
-            changed=[(question, "🔧 Config selected: **Standard**")],
+            changed=[(question, "🔧 Config selected: **Standard**"), *((each, RESUBMITTING) for each in opening)],
             posts={
                 channel: [
                     f"✅ **{session}** results {'received' if again else 'saved'}.",
@@ -968,11 +970,7 @@ class Season(League):
             replies=["🔄 Resubmission started. Please re-enter the session results in the submission channel."],
             deleted=[review],
             posts={here: [
-                Said(
-                    "⚠️ **Results resubmission started.** The results already submitted stand until every session has been "
-                    "entered again. Press **Cancel** to stop and keep them.", buttons=("Cancel",),
-                ),
-                prompt(round_.sessions[0]),
+                Said(RESUBMITTING, buttons=("Cancel",)), prompt(round_.sessions[0]),
             ]},
             log=[
                 f"{self.you} | the “Resubmit Initial Results” button | Started\n  round: {round_.number} "
@@ -1132,6 +1130,11 @@ class Season(League):
         ]
 
 
+#: What opens a round's results being entered again.
+RESUBMITTING = (
+    "⚠️ **Results resubmission started.** The results already submitted stand until every session has been entered again. "
+    "Press **Cancel** to stop and keep them."
+)
 #: What stands in a submission channel while the pictures are being drawn.
 DRAWING = "🎨 Updating results and standings — one moment."
 
