@@ -17,7 +17,7 @@ from ..fake_discord.messages import Message
 from ..fake_discord.state import EDITED, POSTED
 from ..notices import EMPTIED, Lacking, Notices
 from ..run import Run
-from ..steps import DIRECT, Expected, Said, Step, Text
+from ..steps import DIRECT, Expected, Said, Step, Text, deleted, posted
 from .changing import Changing, asks_about
 from .fixture import RESERVE, TEAMS, Team, full_name
 from .league import last_of
@@ -348,7 +348,7 @@ class EndingsAndANewLeague(Changing):
         a post says so."""
         changes = "\n".join(f"- {each}" for each in changed)
         await step.press(last_of(report), button)
-        await step.expect(
+        seen = await step.expect(
             replies=[f"⛔ {says}\n{changes}\nRun `{review}` again and {act} from the fresh report. **{nothing}**"],
             posts={"bot-commands": [Said(
                 f"⛔ {self.me} your review was closed because the season has changed. Run `{review}` again.",
@@ -360,6 +360,7 @@ class EndingsAndANewLeague(Changing):
             ],
             deleted=report,
         )
+        step.check_order(deleted(report), posted(seen.posts.get("bot-commands", [])))
 
     # ── Part G — Placing drivers straight from Not Signed Up ──────────────
 
