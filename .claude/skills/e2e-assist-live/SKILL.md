@@ -1,5 +1,5 @@
 ---
-name: "e2e-assist"
+name: "e2e-assist-live"
 description: "Assist the maintainer through a manual end-to-end spec in tests/e2e/, run live on the test server in test mode: set up the run's log and report, start, restart and stop the bot on the maintainer's word, and check what the bot posted and logged at each step against the spec. The maintainer types every command and judges the run. Invoke when the user names an e2e spec to run, or asks to resume a paused run."
 argument-hint: "The spec, e.g. 08-full-season, or 'resume <spec>'"
 user-invocable: true
