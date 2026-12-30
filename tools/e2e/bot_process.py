@@ -179,6 +179,7 @@ class BotProcess:
             "TMPDIR": str(self._folder.temporary),
             "E2E_DISCORD": self._discord.address,
             "E2E_TIMES": str(self._folder.inkscape_times),
+            "E2E_DRAWINGS": str(self._folder.drawings),
         }
 
     def _log_size(self) -> int:

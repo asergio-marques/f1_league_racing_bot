@@ -8,8 +8,9 @@ meanwhile. What came in different channels is in no order of itself: a step whos
 
 **A step is over when the bot is done,** and no clock says when that is: nobody waits for an answer, no request
 is being answered, the bot's change queue holds nothing more to do, no line of its log is still to be sent and
-its process sleeps. The queue and the lines are read from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot
-that does nothing at all for `SECONDS_STILL` while there is work left is given up on.
+its process sleeps. The queue and the lines are read from the run's own database, and never written. So a slow
+machine takes longer and judges the same. Only a bot that does nothing at all for `SECONDS_STILL` while there is
+work left is given up on.
 
 **A wrong text does not end a spec:** it is recorded, and the next step runs. What cannot be done ends it
 (`CannotDo`), and the steps it did not reach are named.
@@ -66,11 +67,12 @@ MARK = "⏳"
 
 @dataclass(frozen=True)
 class Picture:
-    """A picture as a step expects it: the shipped template it is drawn from, by name, and the name of its file, which
-    says whose it is."""
+    """A picture as a step expects it: the shipped template it is drawn from, by name, the name of its file, which
+    says whose it is, and a check that says what is wrong with what it shows."""
 
     template: str
     filename: str
+    shows: Callable[[pictures.Drawing], list[str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -405,6 +407,10 @@ class Step:
                     name = f"{self.number:02d}-{self.spec.kept:03d}-{where}-{attachment.filename}"
                     path = self.spec.run.folder.pictures / name
                     self.wrong += pictures.keep(attachment, path, pictures.canvas(self.spec.templates, picture.template))
+                    if picture.shows is not None:
+                        drawing = pictures.drawing_of(attachment.data, self.spec.run.folder.drawings)
+                        faults = ["has no drawing to be read from"] if drawing is None else picture.shows(drawing)
+                        self.wrong += [f"The picture {name} {fault}" for fault in faults]
                     self.to_look_at.append(name)
 
 

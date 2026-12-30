@@ -72,6 +72,11 @@ class RunFolder:
         return self.path / "inkscape.times"
 
     @property
+    def drawings(self) -> Path:
+        """What each picture was drawn from, by the SHA-256 of the picture (`inkscape_timer.sh`)."""
+        return self.path / "drawings"
+
+    @property
     def pictures(self) -> Path:
         """Every picture the bot posted, by the step that brought it."""
         return self.path / "pictures"
@@ -89,6 +94,7 @@ class RunFolder:
         """A folder called *name* inside this one, with a copy of the same bot and none of its data."""
         inner = RunFolder(self.path / name, self.going)
         inner.temporary.mkdir(parents=True)
+        inner.drawings.mkdir()
         inner.bot.mkdir()
         for part in COPIED:
             shutil.copytree(self.bot / part, inner.bot / part, ignore=shutil.ignore_patterns("__pycache__"))
@@ -108,6 +114,7 @@ def make_run_folder(name: str, *, runs: Path, root: Path = ROOT) -> RunFolder:
     fcntl.flock(going, fcntl.LOCK_EX)
     folder = RunFolder(path, going)
     folder.temporary.mkdir()
+    folder.drawings.mkdir()
     folder.bot.mkdir()
     for name in _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *COPIED).split("\0"):
         # One that is still in the index and gone from the checkout has been deleted, and not yet committed.

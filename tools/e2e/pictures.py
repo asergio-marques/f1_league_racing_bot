@@ -1,14 +1,19 @@
-"""The pictures a run posts, kept as files and checked to be whole.
+"""The pictures a run posts, kept as files and checked to be whole, and what each was drawn from.
 
-What a picture shows is not judged here: it is for whoever looks at it afterwards.
+**What a picture says is read from its drawing,** the SVG that the bot hands Inkscape, which is kept beside it
+(`inkscape_timer.sh`): the bot fills each blank of a template by its ID, so the drawing holds every value under a
+name, `row_3_points`. Nothing of the bot's is asked. How a picture looks is not judged here: it is for whoever looks
+at it afterwards.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from lxml import etree
 from PIL import Image
 
 from .fake_discord.messages import Attachment, png_size
@@ -29,6 +34,61 @@ class Canvas:
             (width == self.width or (self.cut_across and 0 < width < self.width))
             and (height == self.height or (self.cut_down and 0 < height < self.height))
         )
+
+
+@dataclass(frozen=True)
+class Drawing:
+    """What a picture was drawn from, by the ID each part has in its template. What is not shown is left out."""
+
+    #: The words of each text. One that was left blank has none.
+    words: dict[str, str]
+    #: The name of the file each image is drawn from, without its folder and its ending, or nothing for a blank one.
+    images: dict[str, str]
+    #: The colour each text is drawn in, where it has one of its own.
+    colours: dict[str, str]
+
+    @property
+    def rows(self) -> int:
+        """How many rows its table has."""
+        return len({found[1] for id_ in self.words if (found := re.match(r"row_(\d+)_", id_))})
+
+
+_HREFS = ("href", "{http://www.w3.org/1999/xlink}href")
+
+
+def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
+    """The drawing of *picture* among those kept in *drawings*, or None where there is none."""
+    path = drawings / f"{hashlib.sha256(picture).hexdigest()}.svg"
+    if not path.is_file():
+        return None
+    words, images, colours = {}, {}, {}
+    # The drawing comes from this run's own bot, and is read all the same without anything from outside it.
+    root = etree.parse(path, etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)).getroot()
+    for element in root.iter(etree.Element):
+        id_ = element.get("id")
+        if id_ is None or any(_is_hidden(each) for each in (element, *element.iterancestors())):
+            continue
+        kind = etree.QName(element).localname
+        if kind in ("text", "tspan"):
+            words[id_] = "".join(element.itertext())
+            if colour := element.get("fill") or _style(element).get("fill"):
+                colours[id_] = colour
+        elif kind == "image":
+            href = next((found for each in _HREFS if (found := element.get(each))), "")
+            images[id_] = Path(href).stem
+    return Drawing(words, images, colours)
+
+
+def _style(element: etree._Element) -> dict[str, str]:
+    parts = [each.partition(":") for each in (element.get("style") or "").split(";")]
+    return {name.strip(): value.strip() for name, _colon, value in parts if name.strip()}
+
+
+def _is_hidden(element: etree._Element) -> bool:
+    style = _style(element)
+    return "none" in (element.get("display"), style.get("display")) or "hidden" in (
+        element.get("visibility"), style.get("visibility"),
+    )
 
 
 def drawing_times(times: Path) -> tuple[int, float, float]:
