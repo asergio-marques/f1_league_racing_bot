@@ -65,7 +65,9 @@ def _space(runs: Path) -> list[str]:
     if not os.access(there, os.W_OK):
         return [f"A folder that can be written to: {there} cannot"]
     free = shutil.disk_usage(there).free
-    return [] if free >= FREE_BYTES else [f"Disk space: 1 GB is wanted under {there}, and {free // 1024 ** 2} MB is free"]
+    if free >= FREE_BYTES:
+        return []
+    return [f"Disk space: 1 GB is wanted under {there}, and {free // 1024 ** 2} MB is free"]
 
 
 def _drawing(root: Path) -> list[str]:

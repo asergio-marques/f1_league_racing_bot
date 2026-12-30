@@ -45,7 +45,8 @@ def missing(templates: Path) -> list[str]:
             install = " (on Debian and Ubuntu: sudo apt install fonts-inter)" if family == "Inter" else ""
             for weight in (400, 700):
                 if resolve_family(family, bold=weight == 700).substituted:
-                    found.append(f"The font {family}, which the shipped templates name: the bot does not find it{install}")
+                    found.append(
+                        f"The font {family}, which the shipped templates name: the bot does not find it{install}")
                     break
                 try:
                     alike = _drawn(Path(folder), family, weight) == _drawn(Path(folder), NO_SUCH_FONT, weight)
