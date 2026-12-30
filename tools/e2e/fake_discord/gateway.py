@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import traceback
 from collections.abc import Callable
 from typing import Any
 
@@ -15,7 +16,7 @@ from .record import Record
 from .state import State
 
 # The kinds of message, by Discord's own numbers.
-DISPATCH, HEARTBEAT, IDENTIFY, REQUEST_MEMBERS, HELLO, HEARTBEAT_ACK = 0, 1, 2, 8, 10, 11
+DISPATCH, HEARTBEAT, IDENTIFY, RESUME, REQUEST_MEMBERS, HELLO, HEARTBEAT_ACK = 0, 1, 2, 6, 8, 10, 11
 
 #: How often Discord asks for a heartbeat, in milliseconds.
 HEARTBEAT_INTERVAL_MS = 41250
@@ -44,8 +45,14 @@ UNKNOWN_OPCODE, DECODE_ERROR, NOT_AUTHENTICATED = 4001, 4002, 4003
 AUTHENTICATION_FAILED, ALREADY_AUTHENTICATED, DISALLOWED_INTENTS = 4004, 4005, 4014
 
 
+#: What the connection is closed with after a fault, whatever Discord would have used. discord.py takes this
+#: one as final, and the bot ends. Most others it answers by connecting again at once, and again, each time a
+#: fault more, though the run has failed already.
+FINAL = AUTHENTICATION_FAILED
+
+
 class _Closed(Exception):
-    """The connection is to be closed with *code*, for *reason*."""
+    """Discord would close the connection with *code*, for *reason*."""
 
     def __init__(self, code: int, reason: str) -> None:
         super().__init__(reason)
@@ -76,7 +83,7 @@ class Gateway:
         await socket.prepare(request)
         if self._socket is not None:
             self._record.fault("A second connection to the gateway while the first was open: two bots on one token")
-            await socket.close(code=AUTHENTICATION_FAILED)
+            await socket.close(code=FINAL)
             return socket
         self._socket, self._sequence, self._intents = socket, 0, None
         self._record.write("gateway opened", query=dict(request.query))
@@ -90,15 +97,19 @@ class Gateway:
                 await self._received(message.data)
         except _Closed as closed:
             self._record.fault(f"The gateway closed the connection ({closed.code}): {closed.reason}")
-            await socket.close(code=closed.code, message=closed.reason.encode()[:123])
+            await socket.close(code=FINAL)
+        except Exception as error:  # noqa: BLE001 - a defect of this server fails the run by its own name
+            self._record.fault(f"The fake gateway itself failed: {error!r}", traceback=traceback.format_exc())
+            await socket.close(code=FINAL)
         finally:
             self._socket, self._intents = None, None
             self._record.write("gateway closed", code=socket.close_code)
         return socket
 
-    async def dispatch(self, event: str, data: dict[str, Any], *, intent: int) -> None:
-        """Tell the bot of *event*, where it is connected and declared the *intent* that covers it."""
-        if self._intents is None or not self._intents & intent:
+    async def dispatch(self, event: str, data: dict[str, Any], *, intent: int | None) -> None:
+        """Tell the bot of *event*, where it is connected and declared the *intent* that covers it. An event
+        Discord sends whatever the bot declared has None."""
+        if self._intents is None or (intent is not None and not self._intents & intent):
             return
         self._sequence += 1
         self._record.write("event", event=event, data=data)
@@ -121,6 +132,8 @@ class Gateway:
         if op == HEARTBEAT:
             await self._send(HEARTBEAT_ACK, None)
             return
+        if op == RESUME:
+            raise _Closed(UNKNOWN_OPCODE, "It tried to resume a session, which this server does not imitate")
         if op not in FIELDS:
             raise _Closed(UNKNOWN_OPCODE, f"It sent a message of the kind {op}, which this server does not know")
         if not isinstance(data, dict):
@@ -150,12 +163,11 @@ class Gateway:
             raise _Closed(DISALLOWED_INTENTS, f"It declared privileged intents not switched on for it: {refused}")
         self._intents = data["intents"]
         state = self._state
-        # Discord sends this one whatever the bot declared, so it goes out under every intent.
         await self.dispatch("READY", {
             "v": 10, "user": state.bot.payload(), "session_id": secrets.token_hex(16),
             "resume_gateway_url": self._url(), "guilds": [{"id": state.server.id, "unavailable": True}],
             "shard": [0, 1], "application": {"id": state.application_id, "flags": APPLICATION_FLAGS},
-        }, intent=-1)
+        }, intent=None)
         await self.dispatch("GUILD_CREATE", state.server.payload(
             seen_by=state.bot.id, large_threshold=data.get("large_threshold", 50),
         ), intent=GUILDS)

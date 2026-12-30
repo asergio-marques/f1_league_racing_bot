@@ -95,10 +95,10 @@ class BotProcess:
                     return int(up[1])
                 if SYNC_REFUSED in line:
                     raise BotFailed(f"Discord refused the bot's commands: {line}")
-            if not self.running:
-                raise BotFailed(f"The bot ended as it started ({self._process.returncode}): {_last(lines)}")
             if record.faulted.is_set():
                 raise BotFailed(f"The run failed as the bot started: {record.faults[0]}")
+            if not self.running:
+                raise BotFailed(f"The bot ended as it started ({self._process.returncode}): {_last(lines)}")
             await asyncio.sleep(SECONDS_BETWEEN_LOOKS)
         raise BotFailed(f"The bot was not up after {SECONDS_TO_START} seconds: {_last(self.log_since_start())}")
 
