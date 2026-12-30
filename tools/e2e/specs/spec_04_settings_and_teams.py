@@ -110,10 +110,13 @@ class SettingsAndTeams(Changing):
 
         async with self.spec.step(6) as step:
             await step.press(self.panel("hub"), "About")
-            await step.expect(replies=[re.compile(
-                r"\*\*F1 League Racing Bot\*\*\nVersion: \S.*\n(Dated: <t:\d+:F>\n)?"
-                r"Source: <https://github\.com/asergio-marques/f1_league_racing_bot>"
-            )])
+            # The version is told without the commit it was made from.
+            described, made = (self.run.folder.bot / "VERSION").read_text(encoding="utf-8").splitlines()
+            await step.expect(replies=[
+                f"**F1 League Racing Bot**\nVersion: {re.sub(r'-g[0-9a-f]+$', '', described)}\n"
+                f"Dated: <t:{datetime.fromisoformat(made).timestamp():.0f}:F>\n"
+                "Source: <https://github.com/asergio-marques/f1_league_racing_bot>"
+            ])
         async with self.spec.step(7) as step:
             old = self.panel("hub")
             up = await self.move_hub(step, "hub-2", f"was {self.channel('hub')}", ["hub", "hub-2"], old)
