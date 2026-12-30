@@ -905,6 +905,7 @@ class Season(League):
         drawing = seen.posts.get(here, [])[:1]
         step.check_order(posted(drawing), posted(up["results"]), posted(up["standings"]), posted(up["verdicts"]))
         step.check_deleted_after(drawing, [*up["results"], *up["standings"]])
+        step.check_order(deleted(drawing), posted(up["verdicts"]))
         self.check_replaced(step, round_, old, seen)
         for channel in seen.removed:
             step.check_order(posted([each for messages in up.values() for each in messages]), removed(channel))
