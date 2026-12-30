@@ -79,11 +79,13 @@ async def unfinished(
 
 async def unfinished_on(
     db: aiosqlite.Connection, kinds: Collection[str], *, excluding: int | None = None,
-    before: int | None = None, for_a_member: bool = False,
+    before: int | None = None, for_a_member: bool = False, started: bool | None = None,
 ) -> list[dict[str, Any]]:
     """`unfinished`, read on *db*, the caller's connection and transaction, for a save that
     decides by what is in hand. With *for_a_member*, only those asked for a member are given: by
-    one, or by the bot as what follows a member's change, which keeps its actor."""
+    one, or by the bot as what follows a member's change, which keeps its actor. *started*, where
+    given, keeps only those started (True), which have passed their check, or only those still
+    queued (False)."""
     kinds = list(kinds)
     if not kinds:
         return []
@@ -91,8 +93,9 @@ async def unfinished_on(
     cursor = await db.execute(
         f"SELECT payload FROM queued_changes WHERE kind IN ({marks}) "  # noqa: S608 — marks only
         "AND state IN ('QUEUED', 'RUNNING') AND (? IS NULL OR id != ?) "
-        "AND (? IS NULL OR id < ?) AND (NOT ? OR actor_id IS NOT NULL) ORDER BY id",
-        (*kinds, excluding, excluding, before, before, for_a_member),
+        "AND (? IS NULL OR id < ?) AND (NOT ? OR actor_id IS NOT NULL) "
+        "AND (? IS NULL OR (state = 'RUNNING') = ?) ORDER BY id",
+        (*kinds, excluding, excluding, before, before, for_a_member, started, started),
     )
     return [json.loads(row["payload"]) for row in await cursor.fetchall()]
 

@@ -1574,3 +1574,32 @@ async def test_cancel_is_accepted_while_an_ended_resubmission_s_failed_return_wa
     assert await _sessions(league) == [(RACE_TYPE.value, "ACTIVE")]
     assert len(_prompts(league)) == 1
     assert _told_of_the_end(league) == [CANCELLED_LINE, CANCELLED_LINE]
+
+
+async def test_a_restart_asks_for_the_review_though_an_ended_resubmission_s_failed_return_waits(
+    tmp_path, monkeypatch,
+):
+    """Round 3's resubmission was ended by Cancel, and the review asked for as failed, the request
+    for its Feature Race having been discarded, still waits behind a stopped job of the league's
+    when the bot restarts. That request will do nothing, so the restart does not count it as the
+    review in hand: it asks for the review itself, and once the league's lane is cleared a fresh
+    prompt stands in place of the one whose buttons died with the old process."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    ahead = await _stop_the_league(league, "ahead")
+    _refuse_the_request_for(league, RACE)
+    await _type(league, "CANCELLED")
+    league.channel(SUBMISSION_CHANNEL).fail_when = None
+    await _press_cancel(league)
+    between = await _stop_the_league(league, "between")
+    await discard_job(league.bot, lane=LANE)
+    await _let_go(league, ahead, "ahead")
+    [standing] = _prompts(league)
+
+    await _recover(league)
+    await _let_go(league, between, "between")
+
+    assert await stopped_job(league.db_path) is None
+    [prompt] = _prompts(league)
+    assert prompt != standing
+    assert _told_of_the_end(league) == [CANCELLED_LINE]

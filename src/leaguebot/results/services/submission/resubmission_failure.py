@@ -12,7 +12,9 @@ round. The round's submission row names the change that started the resubmission
 (``resubmission_change``); the swap, the Cancel button's request for the review and the request
 for it after a failure carry that id, and each is due only while the round is being resubmitted
 under it (`in_hand`). A request that names none, one the bot makes at a restart or a replaced
-channel, or one saved before the update, is judged by the round's flag alone.
+channel, or one saved before the update, is judged by the round's flag alone. A request for the
+review left behind that way posts nothing, so nothing that asks whether the review is coming
+counts it (`review_openings_on`).
 
 **The last paste's ⏳** is taken off by the review its replacement asks. Where the replacement does
 nothing, discarded or its resubmission ended, `clear_mark_change` takes it off instead, on the
@@ -28,6 +30,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import FollowOn, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.services.queue import typed_turns
+from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -39,7 +42,7 @@ from leaguebot.results.services.submission.submission_steps import REVIEW_OPEN_K
 
 __all__ = [
     "CLEAR_MARK_KIND", "CLOSE", "clear_mark_change", "close_step", "failed_return", "in_hand",
-    "still_resubmitting",
+    "review_openings_on", "still_resubmitting",
 ]
 
 #: The last job of a change of a resubmission that can fail.
@@ -53,6 +56,32 @@ def in_hand(payload: dict[str, Any], resubmitting: int | None, change: int | Non
     *change* being the round's row's flag and ``resubmission_change``."""
     asked = payload.get("resubmission_change")
     return bool(resubmitting) and (asked is None or asked == change)
+
+
+async def review_openings_on(db: aiosqlite.Connection, round_id: int) -> list[dict[str, Any]]:
+    """The payloads of the requests for round *round_id*'s review (`results.review.open`) that are
+    in hand and will be carried out.
+
+    One not yet started that would end a resubmission no longer in hand is left out: its check
+    drops it and it posts nothing, so a replaced channel or a restart that counted it would leave
+    the round with no working prompt. One that has started has passed its check, and is counted
+    whatever the round's flag says by now, as it clears the flag itself."""
+    row = await (
+        await db.execute(
+            "SELECT resubmitting, resubmission_change FROM round_submission_channels "
+            "WHERE round_id = ?",
+            (round_id,),
+        )
+    ).fetchone()
+    flag, change = (None, None) if row is None else (
+        row["resubmitting"], row["resubmission_change"]
+    )
+    started = await unfinished_on(db, (REVIEW_OPEN_KIND,), started=True)
+    waiting = [
+        payload for payload in await unfinished_on(db, (REVIEW_OPEN_KIND,), started=False)
+        if not payload.get("while_resubmitting") or in_hand(payload, flag, change)
+    ]
+    return [payload for payload in (*started, *waiting) if payload.get("round_id") == round_id]
 
 
 async def still_resubmitting(ctx: StepContext) -> bool:

@@ -1442,3 +1442,29 @@ async def test_an_appeals_review_replaced_while_another_round_is_amended_says_no
     assert _in_tables_channels(league) == []
     assert "held back" not in _replacement_entry(league)
     assert STILL_HELD_BACK not in league.log() and HELD_BACK not in league.log()
+
+
+async def test_a_channel_deleted_ahead_of_an_ended_resubmission_s_failed_return_gets_its_review(
+    tmp_path, monkeypatch,
+):
+    """The replacement of round 3's results is stopped, Alex has pressed Cancel, which waits behind
+    it, and the submission channel is deleted by hand. A league admin then discards the stopped
+    job: the Cancel ends the resubmission, and the review asked for as failed waits behind the
+    channel's replacement, where it will do nothing. The replacement does not count it as the
+    review in hand: it asks for one itself, and one review prompt stands in the fresh channel."""
+    from tests.results.test_resubmission_changes import (
+        RACE_PASTE, SWAP_KIND, _press_cancel, _row, _type,
+    )
+
+    league = await _resubmitting(tmp_path, monkeypatch)
+    await _refuse_the_job(league.db_path, SWAP_KIND, True, job="swap")
+    await _type(league, RACE_PASTE)
+    await _press_cancel(league)
+    await _delete_by_hand(league)
+
+    await discard_job(league.bot, lane="league")
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    [made] = league.created
+    assert len(_prompts_in(league, made)) == 1

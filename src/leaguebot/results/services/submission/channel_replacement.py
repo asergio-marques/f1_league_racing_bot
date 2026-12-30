@@ -84,7 +84,7 @@ from leaguebot.framework.services.queue.queue_records import unfinished_on
 from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change, review_wait
 from leaguebot.results.services.round_amendment.amendment_writes import another_round_amended_on
-from leaguebot.results.services.submission import submission_changes
+from leaguebot.results.services.submission import resubmission_failure, submission_changes
 from leaguebot.results.services.submission.result_submission_service import expected_session_on
 from leaguebot.results.services.submission.submission_steps import (
     CREATE_CHANNEL,
@@ -327,10 +327,10 @@ def channel_replacement_change(*, config: ConfigService) -> ChangeType:
             f"amended. Approving round {number}'s reports posts them all."
         )
 
-        openings = await unfinished_on(
-            db, (review_open_change.KIND, review_open_change.APPEALS_OPEN_KIND)
-        )
-        if any(opening.get("round_id") == round_id for opening in openings):
+        # A failure's request left behind by an ended resubmission opens nothing.
+        openings = await resubmission_failure.review_openings_on(db, round_id)
+        appeals = await unfinished_on(db, (review_open_change.APPEALS_OPEN_KIND,))
+        if openings or any(opening.get("round_id") == round_id for opening in appeals):
             recorded = any(
                 opening.get("round_id") == round_id and not opening.get("returning")
                 for opening in await unfinished_on(
