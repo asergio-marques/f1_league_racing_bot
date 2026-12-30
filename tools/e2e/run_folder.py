@@ -51,7 +51,7 @@ class RunFolder:
 
 def make_run_folder(name: str, *, runs: Path = RUNS, root: Path = ROOT) -> RunFolder:
     """Make the folder of a new run of *name* under *runs*, holding a copy of the bot in the checkout *root*."""
-    folder = RunFolder(_new_folder(runs.resolve(), f"{name}-{datetime.now():%Y-%m-%d-%H%M}"))
+    folder = RunFolder(_new_folder(runs.resolve(), f"{name}-{datetime.now().astimezone():%Y-%m-%d-%H%M}"))
     folder.temporary.mkdir()
     folder.bot.mkdir()
     for part in COPIED:
@@ -63,9 +63,15 @@ def make_run_folder(name: str, *, runs: Path = RUNS, root: Path = ROOT) -> RunFo
 
 
 def tested(root: Path = ROOT) -> dict[str, object]:
-    """Which code a run made now tests: the commit, and what the copy holds that is not in it."""
+    """What a run made now tests: the commit, the changes to it, and the league's own artwork, which git
+    ignores and the bot draws with."""
     changed = _git(root, "status", "--porcelain", "--", *COPIED).splitlines()
-    return {"commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[2:].strip() for line in changed]}
+    ignored = _git(root, "status", "--porcelain", "--ignored", "--", "resources").splitlines()
+    return {
+        "commit": _git(root, "rev-parse", "HEAD"),
+        "uncommitted": [line[3:] for line in changed],
+        "artwork": [line[3:] for line in ignored if line.startswith("!!")],
+    }
 
 
 def _new_folder(runs: Path, name: str) -> Path:
