@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .fake_discord.messages import Message
 from .fake_discord.state import State
@@ -55,6 +55,8 @@ class Notices:
     many there are follows from what a preview makes up, not from the Fixture."""
 
     lacking: Mapping[str, Lacking]
+    #: What else a picture reports beneath its artwork, line by line, by the picture's name.
+    besides: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     @property
     def pictures(self) -> tuple[str, ...]:
@@ -90,7 +92,13 @@ class Notices:
         if named != tuple(pictures):
             return [f"has the notices of {list(named)}, not of {list(pictures)}"]
         return [f"{fault}, under {name}" for name, (_heading, lines) in zip(named, blocks, strict=True)
-                for fault in self._faults_beneath(lines, self.lacking[name])]
+                for fault in self._faults_of(name, lines)]
+
+    def _faults_of(self, name: str, lines: list[str]) -> list[str]:
+        besides = list(self.besides.get(name, ()))
+        artwork = lines[:-len(besides)] if besides else lines
+        wrong = [] if lines[len(artwork):] == besides else [f"does not end with {besides}"]
+        return wrong + self._faults_beneath(artwork, self.lacking[name])
 
     def _faults_beneath(self, lines: list[str], lacking: Lacking) -> list[str]:
         heading = _HEADING.fullmatch(lines[0]) if lines else None

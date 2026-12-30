@@ -1071,7 +1071,14 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
     `✅ Verdict 3 — 3 seconds removed`, `✅ Verdict 4 — Disqualified`,
     `✅ Verdict 5 — No further action`, each for the same driver of
-    Division 2.
+    Division 2. Verdicts 3 and 4 carry a text far too long for the picture, the third as its
+    justification and the fourth as its description. It is drawn very small, and each of the two
+    reports it beneath its artwork notices, in the reply and in the log:
+    ```
+    Text set smaller
+    - `<justification, or description>` — set to 4px to hold its value, below the 8.5px floor of the 17px it declares.
+    ```
+    No other verdict brings that notice.
     **Log:** one block per picture, headed `Image render notices — Verdict 1 — 5 seconds added —
     Division 2, round 2:` and so on for verdicts 2 to 5.
 

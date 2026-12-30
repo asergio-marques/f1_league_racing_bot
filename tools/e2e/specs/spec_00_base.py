@@ -206,7 +206,6 @@ class Base:
                 step, "/signup channel channel:#signup", f"✅ Signup channel set to {channel('signup')}.",
                 "channel: #signup (was not set)", logged="/signup channel", channels=("signup",),
             )
-            # The spec does not say who may do what there. This is what the bot documents of it.
             step.check_permissions("signup", {
                 "@everyone": ((), ("view",)), run.discord.state.bot.username: (("view", "send"), ()),
                 "Members": (("view", "use commands"), ("send",)), "League Manager": (("view", "send"), ()),
@@ -550,17 +549,18 @@ class Base:
             "Check-in call": ("rsvp", flag + Counter([("track", spa.name)])),
         })
         await preview(42, "verdict", "Division 2", 2, "Verdict", {
-            f"Verdict {number} — {sanction}": ("verdicts", flags([judged]) + badges([judged.team])) for number, sanction in enumerate((
+            f"Verdict {number} — {sanction}": ("verdicts", flags([judged]) + badges([judged.team]))
+            for number, sanction in enumerate((
                 "5 seconds added", "10 seconds added", "3 seconds removed", "Disqualified", "No further action",
             ), start=1)
-        })
+        }, shrunk={"Verdict 3 — 3 seconds removed": "justification", "Verdict 4 — Disqualified": "description"})
         await preview(43, "verdict-banner", "Division 2", 2, "Verdict banner", {
             "Verdict banner": ("verdict_banner", flag),
         })
         async with self.spec.step(44) as step:
             for phase, template in ((1, "weather_p1"), (2, "weather_p2_sprint"), (3, "weather_p3_sprint")):
                 title = f"Weather — phase {phase}"
-                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: (template, flag)})
+                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: (template, flag)}, {})
         async with self.spec.step(45) as step:
             # The mystery notice draws no artwork a league could supply, and so brings no notices.
             await step.command("/images test weather-mystery division:Division 1 round:3", picks=("division",))
@@ -576,21 +576,27 @@ class Base:
 
     async def preview(
         self, number: int, kind: str, division: str, round_: int | None, title: str,
-        drawn: Mapping[str, tuple[str, Lacking]],
+        drawn: Mapping[str, tuple[str, Lacking]], shrunk: Mapping[str, str] | None = None,
     ) -> None:
         async with self.spec.step(number) as step:
-            await self.draw(step, kind, division, round_, title, drawn)
+            await self.draw(step, kind, division, round_, title, drawn, shrunk or {})
 
     async def draw(
         self, step: Step, kind: str, division: str, round_: int | None, title: str,
-        drawn: Mapping[str, tuple[str, Lacking]],
+        drawn: Mapping[str, tuple[str, Lacking]], shrunk: Mapping[str, str],
     ) -> None:
         """Preview *kind*, which answers under *title* with the pictures *drawn*, each by its label, with its template
-        and what it has no artwork for."""
+        and what it has no artwork for. Those *shrunk* set the text of a field, given by its ID, far too small."""
         at = "" if round_ is None else f", round {round_}"
         await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"),
                            picks=("division",))
-        notices = Notices({f"{label} — {division}{at}": lacking for label, (_template, lacking) in drawn.items()})
+        notices = Notices(
+            {f"{label} — {division}{at}": lacking for label, (_template, lacking) in drawn.items()},
+            besides={f"{label} — {division}{at}": (
+                "Text set smaller",
+                f"- `{field}` — set to 4px to hold its value, below the 8.5px floor of the 17px it declares.",
+            ) for label, field in shrunk.items()},
+        )
         reply = "\n".join([
             f"**Preview — {title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in drawn),
         ])
