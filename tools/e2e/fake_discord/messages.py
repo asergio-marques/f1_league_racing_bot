@@ -2,9 +2,10 @@
 
 The limits and the permissions are those of Discord's documentation, "Message", "Component Reference" and
 "Uploading Files". Discord does not document what it answers to a file sent without Attach Files; this server
-refuses it for the missing permission, as it refuses a message sent without Send Messages.
+refuses it for the missing permission, as it refuses a message sent without Send Messages. Nor does it document
+what becomes of an embed sent without Embed Links, which is therefore not known here.
 
-Embeds, replies, stickers and Discord's newer layouts are not known here.
+Of an embed, a title, a colour and fields are known. Replies, stickers and Discord's newer layouts are not.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import struct
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .permissions import MENTION_EVERYONE, in_channel
+from .permissions import EMBED_LINKS, MENTION_EVERYONE, in_channel
 from .refusals import Errors, Refusal, Unknown, only
 
 if TYPE_CHECKING:
@@ -25,6 +26,12 @@ MOST_FILES = 10
 MOST_FILE_BYTES = 20 * 1024 * 1024
 MOST_REQUEST_BYTES = 25 * 1024 * 1024
 MOST_ROWS = MOST_BUTTONS = 5
+MOST_EMBEDS = 10
+MOST_EMBED_FIELDS = 25
+MOST_EMBED_TITLE = MOST_EMBED_NAME = 256
+MOST_EMBED_VALUE = 1024
+#: In all the embeds of a message together.
+MOST_EMBED_TEXT = 6000
 
 EPHEMERAL, LOADING = 1 << 6, 1 << 7
 
@@ -74,6 +81,7 @@ class Message:
     content: str = ""
     components: list[dict[str, Any]] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
+    embeds: list[dict[str, Any]] = field(default_factory=list)
     flags: int = 0
     #: Those named in the text whom the message was allowed to notify, and the roles.
     mentions: list[str] = field(default_factory=list)
@@ -98,7 +106,7 @@ class Message:
     def payload(self, state: State) -> dict[str, Any]:
         return {
             "id": self.id, "channel_id": self.channel_id, "type": 0, "content": self.content,
-            "author": state.user(self.author_id).payload(), "embeds": [], "components": self.components,
+            "author": state.user(self.author_id).payload(), "embeds": self.embeds, "components": self.components,
             "attachments": [each.payload() for each in self.attachments], "flags": self.flags,
             "mentions": [state.user(each).payload() for each in self.mentions],
             "mention_roles": list(self.mention_roles), "mention_everyone": False, "pinned": False, "tts": False,
@@ -122,8 +130,6 @@ def write(
     notifies only the users it names unless it says otherwise. Only a *new* message notifies anybody.
     """
     only(body, _FIELDS, "the message")
-    if body.get("embeds"):
-        raise Unknown("the message has an embed, which this server does not know yet")
     if body.get("tts"):
         raise Unknown("the message is to be read aloud, which this server does not know")
     if (body.get("flags") or 0) & ~EPHEMERAL:
@@ -143,12 +149,18 @@ def write(
     attachments = _attachments(state, message, body, files)
     if len(attachments) > MOST_FILES:
         errors.add(("attachments",), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_FILES} or fewer in length.")
+    embeds = message.embeds
+    if "embeds" in body:
+        embeds = _embeds(body["embeds"] or [], errors)
+        if embeds and not in_channel(state.server, message.author_id, channel) & EMBED_LINKS:
+            raise Unknown("the bot sends an embed where it may not embed links, and Discord does not say what comes of it")
     allowed = _allowed(body.get("allowed_mentions"), webhook, errors)
     errors.raise_any()
-    if not content.strip() and not components and not attachments:
+    if not content.strip() and not components and not attachments and not embeds:
         raise Refusal(400, 50006, "Cannot send an empty message")
 
     message.content, message.components, message.attachments = content, components, attachments
+    message.embeds = embeds
     message.flags &= ~LOADING
     if "content" in body:
         named = {kind: list(dict.fromkeys(mention.findall(content))) for kind, mention in _MENTIONS.items()}
@@ -193,6 +205,39 @@ def _attachments(state: State, message: Message, body: dict[str, Any], files: li
         Attachment(state.ids.next(), each.filename, each.content_type, len(each.data), *png_size(each.data), each.data)
         for each in files
     )]
+
+
+def _embeds(given: list[dict[str, Any]], errors: Errors) -> list[dict[str, Any]]:
+    """The embeds of a message, as Discord gives them back: without the spaces a text begins or ends with, which
+    count towards none of its limits either."""
+    if len(given) > MOST_EMBEDS:
+        errors.add(("embeds",), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_EMBEDS} or fewer in length.")
+    made = []
+    characters = 0
+    for at, embed in enumerate(given):
+        only(embed, {"type", "title", "color", "fields"}, "an embed")
+        if embed.get("type", "rich") != "rich":
+            raise Unknown(f"the message has an embed of the type {embed['type']}")
+        fields = []
+        if len(embed.get("fields") or []) > MOST_EMBED_FIELDS:
+            errors.add(("embeds", at, "fields"), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_EMBED_FIELDS} or fewer in length.")
+        title = (embed.get("title") or "").strip()
+        if len(title) > MOST_EMBED_TITLE:
+            errors.add(("embeds", at, "title"), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_EMBED_TITLE} or fewer in length.")
+        characters += len(title)
+        for index, each in enumerate(embed.get("fields") or []):
+            only(each, {"name", "value", "inline"}, "a field of an embed")
+            held = {name: each[name].strip() for name in ("name", "value")}
+            for name, most in (("name", MOST_EMBED_NAME), ("value", MOST_EMBED_VALUE)):
+                errors.length(("embeds", at, "fields", index, name), held[name], 1, most)
+                characters += len(held[name])
+            fields.append({**held, "inline": bool(each.get("inline"))})
+        if not title and not fields:
+            raise Unknown("the message has an embed with nothing in it")
+        made.append({"type": "rich", "title": title, "color": embed.get("color"), "fields": fields})
+    if characters > MOST_EMBED_TEXT:
+        errors.add(("embeds",), "MAX_EMBED_SIZE_EXCEEDED", f"Embed size exceeds maximum size of {MOST_EMBED_TEXT}")
+    return made
 
 
 def png_size(data: bytes) -> tuple[int, int] | tuple[None, None]:
