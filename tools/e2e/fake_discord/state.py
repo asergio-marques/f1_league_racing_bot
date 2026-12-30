@@ -166,13 +166,15 @@ class Server:
         }
 
 
-#: What can become of a message.
-POSTED, EDITED, DELETED = "posted", "edited", "deleted"
+#: What can become of a message. One the tester types is `TYPED`, and never `POSTED`, which is what the bot does.
+POSTED, EDITED, DELETED, TYPED = "posted", "edited", "deleted", "typed"
+#: And what the bot can do to it by a reaction.
+MARKED, UNMARKED = "marked", "unmarked"
 
 
 @dataclass(frozen=True)
 class Happening:
-    """One thing that became of a message, and what the message said once it had."""
+    """One thing that became of a message, and what the message said once it had, or the emoji it was marked with."""
 
     kind: str
     message: Message
@@ -206,8 +208,8 @@ class State:
     def user(self, id_: str) -> User:
         return self.server.members[id_].user
 
-    def happened(self, kind: str, message: Message) -> None:
-        self.happenings.append(Happening(kind, message, message.content))
+    def happened(self, kind: str, message: Message, emoji: str | None = None) -> None:
+        self.happenings.append(Happening(kind, message, message.content if emoji is None else emoji))
 
     def sync_commands(self, commands: list[dict[str, Any]], *, server_id: str | None) -> list[dict[str, Any]]:
         """Make *commands* the whole of what shows everywhere, or on the server *server_id* alone, and give

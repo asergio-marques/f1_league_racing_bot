@@ -14,13 +14,13 @@ from .state import State
 NO_CONTENT = object()
 
 # The bot's intents that cover the events told of here.
-GUILDS, GUILD_MESSAGES = 1 << 0, 1 << 9
+GUILDS, GUILD_MESSAGES, GUILD_MESSAGE_REACTIONS = 1 << 0, 1 << 9, 1 << 10
 
 
 @dataclass(frozen=True)
 class Route:
     method: str
-    #: The path, an ID in it written `{name}`, and an interaction's token `{token}`.
+    #: The path, an ID in it written `{name}`, an interaction's token `{token}` and an emoji `{emoji}`.
     path: str
     answer: Callable[[Asked], Any]
     #: Whether it takes a body, which the answer then checks field by field, raising `Unknown`.
@@ -33,7 +33,7 @@ class Route:
     def match(self, method: str, path: str) -> dict[str, str] | None:
         if method != self.method:
             return None
-        pattern = self.path.replace("{token}", r"(?P<token>[\w.-]+)")
+        pattern = self.path.replace("{token}", r"(?P<token>[\w.-]+)").replace("{emoji}", r"(?P<emoji>[^/]+)")
         found = re.fullmatch(re.sub(r"\{(\w+)\}", r"(?P<\1>\\d+)", pattern), path)
         return None if found is None else found.groupdict()
 

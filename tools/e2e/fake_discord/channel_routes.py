@@ -10,11 +10,13 @@ from .permissions import in_channel, on_server
 from .refusals import (
     Errors, Refusal, Unknown, missing_access, missing_permissions, only, unknown_channel, unknown_message,
 )
-from .routes import GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
-from .state import DELETED, EDITED, POSTED, Channel, Overwrite, State, made_at
+from .routes import GUILD_MESSAGE_REACTIONS, GUILD_MESSAGES, GUILDS, NO_CONTENT, Asked, Route
+from .state import DELETED, EDITED, MARKED, POSTED, TYPED, UNMARKED, Channel, Overwrite, State, made_at
 
 #: Discord deletes no message older than this in bulk.
 TOO_OLD = timedelta(days=14)
+#: The emoji the bot reacts with. Discord knows many more, and refuses a text that is none.
+EMOJI = ("⏳",)
 
 
 def _channel(asked: Asked) -> tuple[Channel, int]:
@@ -55,6 +57,19 @@ def _post(asked: Asked) -> Any:
     state.happened(POSTED, message)
     asked.tell("MESSAGE_CREATE", told(state, message), GUILD_MESSAGES)
     return message.payload(state)
+
+
+def type_message(state: State, channel: Channel, text: str) -> tuple[Message, dict[str, Any]]:
+    """A message the tester types in *channel*, and the event that tells the bot of it. Raises a refusal of
+    Discord's, and types nothing, where it takes no such message."""
+    may = in_channel(state.server, state.tester.id, channel)
+    if not may & permissions.VIEW_CHANNEL or not may & permissions.SEND_MESSAGES:
+        raise missing_permissions()
+    message = Message(state.ids.next(), channel.id, state.tester.id, created_at=datetime.now(UTC).isoformat())
+    write(state, message, channel, {"content": text}, [], new=True)
+    state.messages[message.id] = message
+    state.happened(TYPED, message)
+    return message, told(state, message)
 
 
 def _edit(asked: Asked) -> Any:
@@ -111,6 +126,55 @@ def _take_down(state: State, message: Message) -> None:
     state.happened(DELETED, message)
 
 
+def _mark(asked: Asked) -> Any:
+    """React to a message. The permission to add a reaction is needed only where nobody has reacted with it yet."""
+    channel, may = _channel(asked)
+    message, emoji = _message(asked, channel), _emoji(asked)
+    who = message.reactions.get(emoji, [])
+    if not may & permissions.READ_MESSAGE_HISTORY or (not who and not may & permissions.ADD_REACTIONS):
+        raise missing_permissions()
+    me = asked.state.bot.id
+    if me in who:
+        raise Unknown(f"it reacts twice to one message with {emoji}")
+    message.reactions[emoji] = [*who, me]
+    asked.state.happened(MARKED, message, emoji)
+    member = asked.state.server.members[me].payload()
+    asked.tell("MESSAGE_REACTION_ADD", {
+        **_reaction(asked, message, emoji), "member": member, "message_author_id": message.author_id, "burst_colors": [],
+    }, GUILD_MESSAGE_REACTIONS)
+    return NO_CONTENT
+
+
+def _unmark(asked: Asked) -> Any:
+    """Take the bot's own reaction off a message."""
+    channel, _may = _channel(asked)
+    message, emoji = _message(asked, channel), _emoji(asked)
+    me = asked.state.bot.id
+    if me not in message.reactions.get(emoji, []):
+        raise Unknown(f"it takes off a reaction it never gave, {emoji}")
+    message.reactions[emoji].remove(me)
+    if not message.reactions[emoji]:
+        del message.reactions[emoji]
+    asked.state.happened(UNMARKED, message, emoji)
+    asked.tell("MESSAGE_REACTION_REMOVE", _reaction(asked, message, emoji), GUILD_MESSAGE_REACTIONS)
+    return NO_CONTENT
+
+
+def _emoji(asked: Asked) -> str:
+    emoji = asked.path["emoji"]
+    if emoji not in EMOJI:
+        raise Unknown(f"it reacts with {emoji!r}, which this server does not know for an emoji")
+    return emoji
+
+
+def _reaction(asked: Asked, message: Message, emoji: str) -> dict[str, Any]:
+    """What an event tells of a reaction of the bot's."""
+    return {
+        "user_id": asked.state.bot.id, "channel_id": message.channel_id, "message_id": message.id,
+        "guild_id": asked.state.server.id, "emoji": {"id": None, "name": emoji}, "burst": False, "type": 0,
+    }
+
+
 def _look_up(asked: Asked) -> Any:
     channel, _may = _channel(asked)
     return {**channel.payload(), "guild_id": asked.state.server.id}
@@ -161,5 +225,7 @@ ROUTES = (
     Route("PATCH", "/channels/{channel_id}/messages/{message_id}", _edit, takes_body=True),
     Route("DELETE", "/channels/{channel_id}/messages/{message_id}", _delete),
     Route("POST", "/channels/{channel_id}/messages/bulk-delete", _delete_several, takes_body=True),
+    Route("PUT", "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me", _mark),
+    Route("DELETE", "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me", _unmark),
     Route("GET", "/guilds/{server_id}/members/{user_id}", _member),
 )

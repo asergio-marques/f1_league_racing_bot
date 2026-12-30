@@ -4,7 +4,7 @@ The limits and the permissions are those of Discord's documentation, "Message", 
 "Uploading Files". Discord does not document what it answers to a file sent without Attach Files; this server
 refuses it for the missing permission, as it refuses a message sent without Send Messages.
 
-Embeds, replies, reactions, stickers and Discord's newer layouts are not known here.
+Embeds, replies, stickers and Discord's newer layouts are not known here.
 """
 from __future__ import annotations
 
@@ -82,6 +82,8 @@ class Message:
     pings: list[str] = field(default_factory=list)
     created_at: str = ""
     edited_at: str | None = None
+    #: Who has reacted to it with each emoji.
+    reactions: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def private(self) -> bool:
@@ -101,6 +103,12 @@ class Message:
             "mentions": [state.user(each).payload() for each in self.mentions],
             "mention_roles": list(self.mention_roles), "mention_everyone": False, "pinned": False, "tts": False,
             "timestamp": self.created_at, "edited_timestamp": self.edited_at,
+            **({"reactions": [
+                {
+                    "emoji": {"id": None, "name": emoji}, "count": len(who), "me": state.bot.id in who, "me_burst": False,
+                    "count_details": {"burst": 0, "normal": len(who)}, "burst_colors": [],
+                } for emoji, who in self.reactions.items()
+            ]} if self.reactions else {}),
         }
 
 

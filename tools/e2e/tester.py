@@ -1,5 +1,5 @@
-"""The tester, as a script acts for them: typing commands, picking what is offered, pressing buttons and filling
-in forms.
+"""The tester, as a script acts for them: typing commands and messages, picking what is offered, pressing buttons
+and filling in forms.
 
 **A command is written as the spec writes it,** `/bot base-role role:@Members`, and read as Discord's app
 reads what is typed. **The tester can do only what the app would let them do:** run a command that is synced,
@@ -15,8 +15,11 @@ from collections.abc import Collection
 from typing import Any
 
 from .fake_discord import forms, interactions
+from .fake_discord.channel_routes import type_message
 from .fake_discord.interactions import Interaction
 from .fake_discord.messages import Message
+from .fake_discord.refusals import Refusal
+from .fake_discord.routes import GUILD_MESSAGES
 from .fake_discord.server import FakeDiscord
 from .fake_discord.state import Channel, Role
 
@@ -85,6 +88,18 @@ class Tester:
             else:
                 entry["value"] = self._value(option, value, resolved, line)
         return await self._do(interactions.COMMAND, data())
+
+    async def send(self, channel: str, text: str) -> Message:
+        """Type *text* as a message in *channel*, by its name, and send it. The bot owes it no answer."""
+        if not self._discord.gateway.connected:
+            raise CannotDo("The bot is not connected")
+        where = self.find_channel(channel)
+        try:
+            message, event = type_message(self._state, where, text)
+        except Refusal as refusal:
+            raise CannotDo(f"Discord does not take the message in #{where.name}: {refusal.payload}") from None
+        await self._discord.gateway.dispatch("MESSAGE_CREATE", event, intent=GUILD_MESSAGES)
+        return message
 
     async def press(self, message: Message, label: str) -> Interaction:
         """Press the button *label* under *message*."""
