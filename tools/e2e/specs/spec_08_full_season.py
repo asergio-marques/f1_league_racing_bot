@@ -80,6 +80,52 @@ class FullSeason(Season):
             )
             step.check_deleted_after(before, seen.posts.get("d2-lineup", []))
 
+    # ── Part B — Round 1, to Division 1's results ─────────────────────────
+
+    async def part_b(self) -> None:
+        async with self.spec.step(4) as step:
+            await self.forecast(step, D1R1, 1)
+        async with self.spec.step(5) as step:
+            await self.open_check_in(step, D1R1)
+        async with self.spec.step(6) as step:
+            await self.answer(step, D1R1, PASTES[6])
+        async with self.spec.step(7) as step:
+            await self.forecast(step, D2R1, 1)
+            await self.open_check_in(step, D2R1)
+        async with self.spec.step(8) as step:
+            await self.answer(step, D2R1, PASTES[8])
+        async with self.spec.step(9) as step:
+            await self.forecast(step, D1R1, 2)
+            await self.forecast(step, D2R1, 2)
+        async with self.spec.step(10) as step:
+            await self.last_notice(step, D1R1, ["Victor Vance"])
+        async with self.spec.step(11) as step:
+            await self.answer(step, D1R1, PASTES[11])
+            await self.last_notice(step, D2R1, [])
+        async with self.spec.step(12) as step:
+            await self.check_answers(step)
+        async with self.spec.step(13) as step:
+            await self.forecast(step, D1R1, 3)
+        async with self.spec.step(14) as step:
+            await self.deadline(step, D1R1, *placed(
+                ("Willem Wouters", "Alpha Racing"), ("Xavier Xu", None),
+            ))
+        async with self.spec.step(15) as step:
+            await self.open_submission(step, D1R1)
+        async with self.spec.step(16) as step:
+            await self.check_status(step)
+        async with self.spec.step(17) as step:
+            await self.enter(step, D1R1, "Qualifying", PASTES[17], marked_until_scored=True)
+        async with self.spec.step(18) as step:
+            await self.enter_last(step, D1R1, PASTES[18])
+        async with self.spec.step(19) as step:
+            await self.stage(step, D1R1, *decided_at(20))
+        async with self.spec.step(20) as step:
+            await self.approve_reports(step, D1R1, decisions=decided_at(20))
+        async with self.spec.step(21) as step:
+            await self.stage(step, D1R1, *decided_at(21))
+            await self.approve_appeals(step, D1R1, decisions=decided_at(21), notice_outlasts_verdicts=True)
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -238,7 +284,7 @@ def decided_at(step: int) -> list[Decided]:
 
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
-    (3, FullSeason.part_a), 
+    (3, FullSeason.part_a), (21, FullSeason.part_b), 
     
 )
 
