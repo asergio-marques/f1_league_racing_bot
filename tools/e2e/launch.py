@@ -12,7 +12,8 @@ Four guards are set before it too:
 - **Ctrl-C works.** A program started from a background shell is told to ignore it, and so is every program
   it starts in turn: the bot could then be stopped only by killing it.
 - **The bot does not outlive its run.** Its standard input is a pipe from the run, which closes when the run
-  ends however it ends. The bot is then stopped as Ctrl-C stops it, and ended if that does not do it.
+  ends however it ends. The bot is then stopped as Ctrl-C stops it, and ended if that does not do it, with
+  whatever it started.
 """
 from __future__ import annotations
 
@@ -60,7 +61,7 @@ def _stop_with_the_run() -> None:
     _say("the run has gone, so the bot is stopped")
     os.kill(os.getpid(), signal.SIGINT)
     time.sleep(SECONDS_TO_STOP)
-    os._exit(1)
+    os.killpg(0, signal.SIGKILL)
 
 
 def main() -> None:

@@ -105,8 +105,8 @@ class BotProcess:
     async def stop(self) -> None:
         """Stop the bot as Ctrl-C does, and wait for it to go.
 
-        One that does not go is ended all the same, so that no run leaves a bot behind, and is a fault. So is
-        one that had already gone.
+        One that does not go is ended all the same, with whatever it started, so that no run leaves a bot
+        behind, and is a fault. So is one that had already gone, or that ends by anything but the Ctrl-C.
         """
         if self._process is None:
             return
@@ -121,8 +121,11 @@ class BotProcess:
             await asyncio.wait_for(process.wait(), SECONDS_TO_STOP)
         except TimeoutError:
             record.fault(f"The bot had not stopped {SECONDS_TO_STOP} seconds after it was told to, and was ended")
-            process.kill()
+            os.killpg(process.pid, signal.SIGKILL)
             await process.wait()
+        else:
+            if process.returncode != -signal.SIGINT:
+                record.fault(f"The bot did not stop cleanly: it ended with {process.returncode}")
         record.write("bot stopped", code=process.returncode)
 
     async def restart(self) -> int:
