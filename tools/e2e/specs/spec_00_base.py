@@ -6,80 +6,24 @@ hold is saved as the base of every other spec (`base.py`), and proved to be one 
 """
 from __future__ import annotations
 
-import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 
 from ..base import mark_proved, save
 from ..check_start import check_up
-from ..fake_discord.messages import Message
-from ..fake_discord.state import made_at
-from ..notices import Lacking, Notices, all_of, not_as_logged
+from ..notices import Lacking, Notices, not_as_logged
 from ..run import Run
 from ..steps import Said, Step
 from .fixture import (
-    DIVISIONS, DRIVERS, ROUNDS, TEAMS, badges, drivers_of, flags, full_name, in_calendar, in_driver_table, in_lineup,
+    DIVISIONS, DRIVERS, ROUNDS, badges, drivers_of, flags, full_name, in_calendar, in_driver_table, in_lineup,
     in_results, in_team_table, prepare_server,
 )
-from .league import League, last_of, picture
+from .league import picture
 from .restoring import prove
+from .setting_up import MODULES, Drawn, SettingUp
 
 NAME = "00-base"
 LAST = 46
-
-#: What step 27 pastes.
-CALENDAR = """<config>
-  <division name="Division 1">
-    <round>
-      <datetime>2035-03-01T20:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Normal</format>
-      <track>12</track>
-    </round>
-    <round>
-      <datetime>2035-03-08T20:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Sprint</format>
-      <track>14</track>
-    </round>
-    <round>
-      <datetime>2035-03-15T20:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Mystery</format>
-    </round>
-  </division>
-  <division name="Division 2">
-    <round>
-      <datetime>2035-03-01T21:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Normal</format>
-      <track>16</track>
-    </round>
-    <round>
-      <datetime>2035-03-08T21:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Sprint</format>
-      <track>13</track>
-    </round>
-    <round>
-      <datetime>2035-03-15T21:00</datetime>
-      <timezone>Europe/London</timezone>
-      <format>Normal</format>
-      <track>15</track>
-    </round>
-  </division>
-</config>"""
-
-#: The image outputs, as step 13 switches them on and a review lists them.
-IMAGE_OUTPUTS = (
-    "Calendar", "Lineup", "Session results", "Standings", "Attendance sheet", "Check-in call", "Weather forecasts",
-    "Verdicts", "Verdict banner",
-)
-#: How the messages of a review open that hold the settings of a module each, the image module's last.
-SETTINGS = (
-    "**Signup Config**\n", "**Attendance Config**\n", "**Points Configs:** Half Points, Standard",
-    "**Weather Config**\n", "\n".join(["**Image output**", *(f"  ✅ {output}" for output in IMAGE_OUTPUTS), ""]),
-)
 
 #: What step 2 has deleted.
 DATABASE_FILES = (
@@ -89,15 +33,7 @@ DATABASE_FILES = (
 )
 
 
-def opening(line: str) -> Callable[[str], list[str]]:
-    """A check that a message opens with *line* and refuses nothing."""
-    def check(text: str) -> list[str]:
-        wrong = [] if text.startswith(line) else [f"does not open with {line!r}"]
-        return wrong + [f"holds {mark}" for mark in ("⛔", "⚠️") if mark in text]
-    return check
-
-
-class Base(League):
+class Base(SettingUp):
     """The spec's parts, on a server prepared for them."""
 
     def __init__(self, run: Run) -> None:
@@ -122,42 +58,15 @@ class Base(League):
             await step.expect()
 
         async with self.spec.step(4) as step:
-            admin, manager = role("League Admin"), role("League Manager")
-            await setting(
-                step,
-                "/bot init manager_role:@League Manager league_admin_role:@League Admin "
-                "interaction_channel:#bot-commands log_channel:#bot-log",
-                "✅ Bot configuration saved!\n"
-                f"**League admin role**: {admin}\n"
-                f"**Manager role**: {manager}\n"
-                f"**Interaction channel**: {channel('bot-commands')}\n"
-                f"**Log channel**: {channel('bot-log')}",
-                f"league admin role: League Admin ({admin})",
-                f"manager role: League Manager ({manager})",
-                f"interaction channel: {channel('bot-commands')}",
-                f"log channel: {channel('bot-log')}",
-                logged="/bot init",
-            )
+            await self.claim(step)
         async with self.spec.step(5) as step:
-            await setting(
-                step, "/bot base-role role:@Members", f"✅ **Base role** set to {role('Members')}.",
-                f"role: Members ({role('Members')}) (was not set)", logged="/bot base-role",
-            )
+            await self.league_role(step, "base", "Members")
         async with self.spec.step(6) as step:
-            await setting(
-                step, "/bot driver-role role:@Driver", f"✅ **Driver role** set to {role('Driver')}.",
-                f"role: Driver ({role('Driver')}) (was not set)", logged="/bot driver-role",
-            )
+            await self.league_role(step, "driver", "Driver")
 
-        for number, module, reply in (
-            (7, "results", "✅ Results & Standings module enabled."),
-            (8, "attendance", "✅ Attendance module enabled."),
-            (9, "weather", "✅ Weather module enabled."),
-            (10, "signup", "✅ Signup module enabled."),
-            (11, "images", "✅ Image module enabled. All output aspects start disabled — use `/images config toggle`."),
-        ):
+        for number, module in enumerate(MODULES, start=7):
             async with self.spec.step(number) as step:
-                await setting(step, f"/module enable module_name:{module}", reply, logged=f"/module enable {module}")
+                await self.enable(step, module)
 
         async with self.spec.step(12) as step:
             await setting(
@@ -170,24 +79,9 @@ class Base(League):
                 "League Admin": (("view", "send"), ()),
             })
         async with self.spec.step(13) as step:
-            for label in IMAGE_OUTPUTS:
-                await setting(
-                    step, f"/images config toggle aspect:{label}", f"✅ **{label}** image output **enabled**.",
-                    f"{label} image output: enabled (was disabled)", logged="/images config toggle",
-                )
+            await self.image_outputs_on(step)
         async with self.spec.step(14) as step:
-            for team in TEAMS:
-                form = await step.command("/team add")
-                await step.fill_in(form, "Add a team", {
-                    "Shorthand": team.shorthand, "Full name": team.name, "Role": f"@{team.name}",
-                })
-                await step.expect(
-                    replies=[f'✅ Team "{team.name}" added as `{team.shorthand}`, with role {role(team.name)}.'],
-                    log=[self.success(
-                        "/team add", f"team: {team.name}", f"shorthand: {team.shorthand}",
-                        f"role: {team.name} ({role(team.name)})",
-                    )],
-                )
+            await self.add_teams(step)
         async with self.spec.step(15) as step:
             form = await step.command("/team modify team:Reserve", picks=("team",))
             shown = [(field["label"], field["description"], field.get("default_values") or []) for field in form.fields]
@@ -207,29 +101,12 @@ class Base(League):
     # ── Part B — The season, test mode, its signups and its calendar ──────
 
     async def part_b(self) -> None:
-        run, role, channel, setting = self.run, self.role, self.channel, self.setting
+        setting = self.setting
 
         async with self.spec.step(17) as step:
-            await setting(
-                step, "/season setup game_edition:25",
-                "✅ Season setup started. **Season #1 (F1 25)** is being configured.\n\n"
-                "Settle its team list, its modules and their settings, and test mode, then run `/season config-review` "
-                "to confirm the configuration.\n"
-                "Its divisions and rounds are added once it reaches placements.",
-                "season: Season #1 (F1 25)", logged="/season setup",
-            )
+            await self.set_up_season(step, 1)
         async with self.spec.step(18) as step:
-            await setting(
-                step, "/test-mode toggle",
-                "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see "
-                "where each round stands.\n"
-                "📌 Added default point configs: **Standard, Half Points**\n\n"
-                "🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have "
-                "just changed. Reloading clears every reply only you can see, this one included.",
-                "test mode: enabled (was disabled)", "points configurations seeded: Standard, Half Points",
-                logged="/test-mode toggle",
-            )
-            step.passed_over.append("Reloading Discord: the fake one always offers the commands as last synced")
+            await self.test_mode_on(step, seeds=True)
 
         async with self.spec.step(19) as step:
             await setting(
@@ -239,127 +116,34 @@ class Base(League):
             )
 
         async with self.spec.step(20) as step:
-            await step.command("/season config-review")
-            first = "\n".join([
-                "**Configuration Review (Season #1 — F1 25)**",
-                "",
-                "  Test mode: ✅ On",
-                "",
-                *self.module_lines(),
-                "",
-                "**Roles**",
-                f"  Base role: {role('Members')}",
-                f"  Driver role: {role('Driver')}",
-                "",
-                "**Teams**",
-                *self.team_lines(),
-            ])
-            review = await step.expect(
-                replies=["✅ Configuration review posted."],
-                posts={"bot-commands": [
-                    first,
-                    *(opening(heading) for heading in SETTINGS),
-                    Said(
-                        "📋 **Do you confirm this season's configuration?**\n"
-                        f"Reviewed by {self.me}. Confirmation is open to them or to a league admin for the next 5 "
-                        "minutes. Once confirmed, the team list, the game edition, test mode and the signup module, "
-                        "save its time slots, are fixed for this season.",
-                        buttons=("✅ Confirm configuration",),
-                    ),
-                ]},
-                log=[f"{self.you} | /season config-review | Review posted"],
-            )
-            report = review.posts.get("bot-commands", [])
+            report = await self.review_configuration(step, 1)
         async with self.spec.step(21) as step:
-            step.check_thinking(await step.press(last_of(report), "✅ Confirm configuration"))
-            await step.expect(
-                replies=["✅ Season #1's configuration is confirmed. The season now waits for its signup window — open "
-                         "it with `/signup open`."],
-                log=[f"{self.you} | /season config-review | Confirmed\n  season: Season #1\n  stage: WAITING"],
-                deleted=report,
+            await self.confirm_configuration(
+                step, report, 1, "The season now waits for its signup window — open it with `/signup open`.", "WAITING",
             )
 
         async with self.spec.step(22) as step:
-            await step.command("/signup open")
-            opened = await step.expect(
-                replies=[f"✅ Signups opened. Button posted in {channel('signup')}."],
-                posts={"signup": [Said(
-                    "**🏁 Driver Signups Are Open!**\n\n"
-                    "**Available time slots:**\n- Monday 20:00 UTC\n\n"
-                    "**Tracks:**\nNo tracks specified\n\n"
-                    "**Time type:** Time Trial\n**Time image proof:** Required\n**Nationality:** Required\n\n"
-                    f"{role('Members')} — click below to sign up!",
-                    buttons=("Sign Up",), pings=("Members",),
-                )]},
-                log=[self.success("/signup open")],
-            )
+            opened = await self.open_signups(step)
         async with self.spec.step(23) as step:
-            form = await step.command("/test-mode roster sign-up-bulk")
-            await step.fill_in(form, "Sign up fake drivers", {"Paste ID,Driver name,Nationality": "\n".join([
-                "ID,Driver name,Nationality",
-                *(f"{driver.id},{driver.name},{driver.nationality}" for driver in DRIVERS),
-            ])})
-            await step.expect(
-                replies=["✅ Signed up and approved **45** fake driver(s). Close signups with `/signup close`, then "
-                         "seat each with `/driver assign`."],
-                log=[self.success("/test-mode roster sign-up-bulk", "drivers signed up: 45")],
-            )
+            await self.sign_up(step, "ID,Driver name,Nationality", *(
+                f"{driver.id},{driver.name},{driver.nationality}" for driver in DRIVERS
+            ), number=len(DRIVERS))
         async with self.spec.step(24) as step:
-            await step.command("/signup close")
-            await step.expect(
-                replies=["✅ Signups closed."], posts={"signup": ["🔒 Signups are now closed."]},
-                log=[self.success("/signup close", "drivers returned to Not Signed Up: 0")],
-                deleted=opened.posts.get("signup", []),
-            )
+            await self.close_signups(step, opened)
 
-        divisions = [f"  📂 **{name}** (Tier {tier}) | {role(name)}" for tier, name in enumerate(DIVISIONS, start=1)]
-        for number, tier, name in ((25, 1, "Division 1"), (26, 2, "Division 2")):
+        for number, tier in ((25, 1), (26, 2)):
             async with self.spec.step(number) as step:
-                await setting(
-                    step, f"/division add name:{name} role:@{name} tier:{tier}",
-                    "\n".join([
-                        f"✅ Division **{name}** (Tier {tier}) added.", f"Role: {role(name)}", "", "**Divisions:**",
-                        *divisions[:tier],
-                    ]),
-                    f"division: {name}, tier: {tier}", logged="/division add",
-                )
-
+                await self.add_division(step, tier)
         async with self.spec.step(27) as step:
-            form = await step.command("/round add-xml")
-            await step.fill_in(form, "Add rounds from XML", {"XML payload": CALENDAR})
-            await step.expect(
-                replies=["✅ Added rounds to 2 division(s).\n"
-                         "  **Division 1**: 3 round(s) in total\n  **Division 2**: 3 round(s) in total"],
-                log=[self.success(
-                    "/round add-xml", "division: Division 1, now holds 3 round(s)",
-                    "division: Division 2, now holds 3 round(s)",
-                )],
-            )
-
-        for number, tier, name in ((28, 1, "Division 1"), (29, 2, "Division 2")):
+            await self.add_calendar(step)
+        for number, tier in ((28, 1), (29, 2)):
             async with self.spec.step(number) as step:
-                for command, what, called in (
-                    ("/division calendar-channel", "calendar", "Calendar channel"),
-                    ("/division lineup-channel", "lineup", "Lineup channel"),
-                    ("/weather channel", "weather", "Weather forecast channel"),
-                    ("/results channel results", "results", "Results channel"),
-                    ("/results channel standings", "standings", "Standings channel"),
-                    ("/results channel verdicts", "verdicts", "Verdicts channel"),
-                    ("/attendance channel rsvp", "rsvp", "RSVP channel"),
-                    ("/attendance channel attendance", "attendance", "Attendance channel"),
-                ):
-                    here = f"d{tier}-{what}"
-                    await setting(
-                        step, f"{command} name:{name} channel:#{here}",
-                        f"✅ {called} for **{name}** set to {channel(here)}.",
-                        f"division: {name}", f"channel: #{here} (was not set)", logged=command,
-                    )
+                await self.set_channels(step, tier)
 
     # ── Part C — The seating, the approval and the backup ─────────────────
 
     async def part_c(self) -> None:
-        run, role, channel = self.run, self.role, self.channel
-        review = "/season placements-review"
+        run = self.run
 
         async with self.spec.step(30) as step:
             form = await step.command("/driver assign-bulk")
@@ -376,47 +160,15 @@ class Base(League):
             )
 
         async with self.spec.step(31) as step:
-            await step.command(review)
-            drawn = Notices({
-                name: lacking for division in DIVISIONS for name, lacking in (
-                    (f"Season 1 {division} calendar", in_calendar(division)),
-                    (f"{division} lineup", in_lineup(division)),
-                )
+            report = await self.review_placements(step, {
+                division: (
+                    Drawn(picture("calendar", division), in_calendar(division)),
+                    Drawn(picture("lineup", division), in_lineup(division)),
+                ) for division in DIVISIONS
             })
-            seen = await step.expect(
-                replies=[Said(drawn.after("✅ Placements review posted."), goes_on=True)],
-                posts={"bot-commands": [
-                    Said("🎨 Drawing the graphics for this review — one moment.", gone=True),
-                    "\n".join(["**Season Review (Season #1 — F1 25)**", "", *self.module_lines()]),
-                    *(opening(heading) for heading in SETTINGS),
-                    *(each for tier, name in enumerate(DIVISIONS, start=1) for each in (
-                        f"{'─' * 35}\n# {name.upper()} (Tier {tier})\n{'─' * 35}",
-                        self.division_lines(tier, name),
-                        Said("📅 **Calendar**", pictures=(picture("calendar", name),)),
-                        Said("🏎️ **Lineup**", pictures=(picture("lineup", name),)),
-                    )),
-                    Said(
-                        "📋 **Do you accept this season configuration?**\n"
-                        f"Reviewed by {self.me}. Approval is open to them or to a league admin for the next 5 "
-                        "minutes, after which this review expires and must be run again.",
-                        buttons=("✅ Approve",),
-                    ),
-                ]},
-                log=[*drawn.entries(f"{self.you} | {review}"), f"{self.you} | {review} | Review posted"],
-            )
-            step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
-            report = seen.posts.get("bot-commands", [])
-            step.check_deleted_after(report[:1], [post for post in report if post.attachments])
         async with self.spec.step(32) as step:
-            question = last_of(report)
-            step.check_thinking(await step.press(question, "✅ Approve"))
-            seen = await step.expect(replies=[Said(
-                self.backup_question(question), buttons=("💾 Save, then approve", "Approve without saving", "❌ Cancel"),
-            )])
+            question = await self.ask_to_approve(step, report)
         async with self.spec.step(33) as step:
-            backup = last_of(seen.replies)
-            await step.press(backup, "Approve without saving")
-            approving = f"{self.you} | the ✅ Approve button of `{review}`"
             jobs = [Notices(lacking) for division in DIVISIONS for lacking in (
                 {f"lineup — {division}": in_lineup(division)},
                 {f"calendar — Season 1 {division}": in_calendar(division)},
@@ -426,35 +178,13 @@ class Base(League):
                 },
                 {f"Season 1 {division} — attendance, Opening Classification": in_driver_table(division)},
             )]
-            drawn = all_of(jobs)
-            opened = {
+            await self.approve(step, report, question, jobs, {
                 f"d{tier}-{what}": [Said("", pictures=(picture(template, division),)) for template in templates]
                 for tier, division in enumerate(DIVISIONS, start=1) for what, templates in (
                     ("lineup", ("lineup",)), ("calendar", ("calendar",)),
                     ("standings", ("standings_drivers", "standings_constructors")), ("attendance", ("attendance",)),
                 )
-            }
-            seen = await step.expect(
-                replies=[Said(
-                    drawn.after("✅ **Season approved and activated!**\nSeason #1 (ID: 1)"), goes_on=True,
-                )],
-                posts={
-                    "bot-commands": [
-                        Said("🎨 Posting lineups, calendars and opening classifications — one moment.", gone=True),
-                    ],
-                    **opened,
-                },
-                log=[
-                    *(job.entry(approving) for job in jobs),
-                    f"{self.you} | {review} | Placements confirmed\n  season: 1",
-                ],
-                changed=[(backup, "✅ Approving without saving.")],
-                deleted=report[1:],
-            )
-            step.check_deleted_after(
-                seen.posts.get("bot-commands", []), [each for channel in opened for each in seen.posts.get(channel, [])],
-            )
-            step.wrong += not_as_logged(run.discord.state, seen.replies, seen.log)
+            })
 
         async with self.spec.step(34) as step:
             await step.command("/test-mode backup save")
@@ -566,44 +296,6 @@ class Base(League):
             log=[notices.entry(f"{self.you} | `/images test {kind}`")],
         )
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
-
-    def division_lines(self, tier: int, name: str) -> str:
-        """A division's role and channels, as the placements review lists them."""
-        return "\n".join([
-            "📂 **Configuration**",
-            f"  Role: {self.role(name)}",
-            *(f"  {called} channel: {self.channel(f'd{tier}-{what}')}" for called, what in (
-                ("Calendar", "calendar"), ("Lineup", "lineup"), ("Results", "results"), ("Standings", "standings"),
-                ("Verdicts", "verdicts"), ("RSVP", "rsvp"), ("Attendance", "attendance"), ("Weather", "weather"),
-            )),
-        ])
-
-    def backup_question(self, review: Message) -> Callable[[str], list[str]]:
-        """A check of the question whether to save before approving, which says when *review* expires."""
-        def check(text: str) -> list[str]:
-            told = re.fullmatch(
-                r"💾 \*\*Save the databases before approving\?\*\*\n"
-                r"Approving arms the schedule, grants the roles and posts the lineups, which is a laborious thing to "
-                r"build again\. Nothing is saved yet\.\n"
-                r"This review expires <t:(\d+):F> whichever you choose, so answer before then\.", text,
-            )
-            if told is None:
-                return ["does not ask whether to save before approving, as the spec quotes it"]
-            late = int(told[1]) - (made_at(review.id).timestamp() + 300)
-            return [] if abs(late) <= 5 else [f"puts the review's end {late:.0f} seconds from five minutes after it"]
-        return check
-
-    def module_lines(self) -> list[str]:
-        """The five modules as a review lists them, each with its note on whether it can still be switched."""
-        others = "can be switched off later, but not back on once placements are confirmed"
-        return [
-            "**Modules**",
-            f"  Weather: ✅ Enabled — {others}",
-            "  Signup: ✅ Enabled — fixed for the season once the configuration is confirmed "
-            f"| Channel: {self.channel('signup')}",
-            *(f"  {module}: ✅ Enabled — {others}" for module in ("Results", "Attendance", "Images")),
-        ]
-
 
 async def script(run: Run) -> None:
     """Run the spec in *run*, from step 1 to the last that can be done."""

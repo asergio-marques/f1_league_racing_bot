@@ -15,10 +15,11 @@ from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
 from ..run import Run
 from ..steps import Said, Step, deleted, posted
-from .changing import RELOAD, RELOADING, Changing
+from .changing import Changing
 from .fixture import GRANTED
 from .playing import begin, play
 from .season import in_utc
+from .setting_up import RELOAD, RELOADING
 from .story import CALENDAR, Story
 
 NAME = "04-settings-and-teams"
@@ -385,6 +386,7 @@ class SettingsAndTeams(Changing):
     async def part_j(self) -> None:
         async with self.spec.step(31) as step:
             await self.set_up_season(step, 2)
+            await self.test_mode_on(step)
 
         async with self.spec.step(32) as step:
             await self.setting(
@@ -452,12 +454,6 @@ class SettingsAndTeams(Changing):
             base_role: (("view", "use commands"), ("send",)),
             "League Manager": (("view", "send"), ()), "League Admin": (("view", "send"), ()),
         })
-
-    async def league_role(self, step: Step, which: str, to: str, was: str, *channels: str) -> None:
-        await self.setting(
-            step, f"/bot {which}-role role:@{to}", f"✅ **{which.capitalize()} role** set to {self.role(to)}.",
-            f"role: {to} ({self.role(to)}) (was {self.role(was)})", logged=f"/bot {which}-role", channels=channels,
-        )
 
     async def signup_settings(self, step: Step, *, driver_role: str) -> None:
         await step.command("/signup config view")

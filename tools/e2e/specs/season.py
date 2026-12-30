@@ -25,7 +25,7 @@ from ..pictures import Drawing, drawing_of
 from ..run import Run
 from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, edited, entries_of, in_code, posted, removed
 from ..tester import CannotDo
-from .fixture import DIVISIONS, DRIVERS, RESERVE, TEAMS, Driver, badges, flags, full_name
+from .fixture import DIVISIONS, DRIVERS, RESERVE, TEAMS, Driver, Team, badges, flags, full_name
 from .league import League, last_of, picture
 from .season_results import (
     NONE, OUT, Classified, Standing, championship, holder_of_the_fastest_lap, is_race, results,
@@ -139,6 +139,18 @@ class Season(League):
         """Who sits where in *division* once *step* is over (`Story.seats`)."""
         return self.story.seats(division, step)
 
+    def teams(self, step: int) -> Sequence[Team]:
+        """The teams once *step* is over, as the bot lists them: Reserve last, where the league runs reserves."""
+        return (*TEAMS, RESERVE)
+
+    def called(self, seat: str | None, step: int) -> str:
+        """The full name of the team *seat* is in, by its shorthand, once *step* is over."""
+        return next((team.name for team in self.teams(step) if team.shorthand == seat), "Unseated")
+
+    def flags_of(self, names: Iterable[str], step: int) -> Lacking:
+        """The flags of the drivers *names*, whose nationality the league knows, once *step* is over."""
+        return flags(driver(name) for name in names)
+
     def answers(self, round_: Round, step: int) -> dict[str, str]:
         """What each driver last answered the call of *round_*, once *step* is over."""
         held: dict[str, str] = {}
@@ -152,7 +164,7 @@ class Season(League):
         seats = self.seats(round_.division, step if seated_at is None else seated_at)
         answers = self.answers(round_, step)
         lines = []
-        for team in (*TEAMS, RESERVE):
+        for team in self.teams(step):
             lines.append(f"**{'*(Reserve)* ' if team is RESERVE else ''}{team.name}**")
             lines += [
                 f"  {named(name)} {MARKS[answers.get(name)]}" for name, seat in seats.items() if seat == team.shorthand
@@ -164,9 +176,11 @@ class Season(League):
         seats = self.seats(division, step)
         words = {
             "division_name": division, "division_tier": str(DIVISIONS.index(division) + 1), "season_number": "1",
-            "reserve_name": RESERVE.name,
         }
-        for number, team in enumerate(TEAMS, start=1):
+        for number, team in enumerate(self.teams(step), start=1):
+            if team is RESERVE:
+                words["reserve_name"] = team.name
+                continue
             held = [name for name, seat in seats.items() if seat == team.shorthand]
             words[f"team_{number}_name"] = team.name
             words |= {f"team_{number}_driver_{at + 1}_name": held[at] if at < len(held) else "" for at in range(2)}
@@ -180,11 +194,14 @@ class Season(League):
         return Said("", pictures=(replace(picture("lineup", division), shows=shows(words, check)),))
 
     def lineup_notices(self, division: str, step: int) -> Notices:
-        seated = [driver(name) for name, seat in self.seats(division, step).items() if seat is not None]
-        return Notices({f"lineup — {division}": (
-            badges(team.shorthand for team in (*TEAMS, RESERVE)) + flags(seated)
-            + Counter(("driver", str(each.id)) for each in seated)
-        )})
+        return Notices({f"lineup — {division}": self.in_a_lineup(division, step)})
+
+    def in_a_lineup(self, division: str, step: int) -> Lacking:
+        """What the lineup of *division* has no artwork for once *step* is over."""
+        seated = [name for name, seat in self.seats(division, step).items() if seat is not None]
+        return badges(team.shorthand for team in self.teams(step)) + self.flags_of(seated, step) + Counter(
+            ("driver", str(driver(name).id)) for name in seated
+        )
 
     def calendar_as(self, division: str, step: int) -> Said:
         """The calendar of *division* once *step* is over, as a picture."""
@@ -223,7 +240,7 @@ class Season(League):
         seats = {name: seat for name, seat in self.seats(division, step).items() if seat != RESERVE.shorthand}
         rounds = self.story.rounds_of(division, step)
         lines = [{
-            "driver_name": name, "team_name": full_name(seat) if seat else "Unseated", "points": "0", "sanction": "",
+            "driver_name": name, "team_name": self.called(seat, step), "points": "0", "sanction": "",
             **{f"round_{each.number}_points": "" for each in rounds},
         } for name, seat in seats.items()]
         said = Said("", pictures=(self.picture_of(
@@ -239,8 +256,9 @@ class Season(League):
         said, lacking = [], {}
         for teams in (False, True):
             what = "constructors" if teams else "drivers"
-            named_as = [{"team_name": team.name} for team in TEAMS] if teams else [
-                {"driver_name": name, "team_name": full_name(seat) if seat else "Unseated"} for name, seat in seats.items()
+            racing = [team for team in self.teams(step) if team is not RESERVE]
+            named_as = [{"team_name": team.name} for team in racing] if teams else [
+                {"driver_name": name, "team_name": self.called(seat, step)} for name, seat in seats.items()
             ]
             lines = [{
                 "position": str(place), "points": "0", "gap_to_leader": "", "previous_position": "", **each,
@@ -250,14 +268,14 @@ class Season(League):
                 lambda drawing: _heads_of_the_rounds(drawing, rounds), division_only=True,
             ),)))
             lacking[f"Season 1 {division} — {OPENING} — {what} standings"] = (
-                badges(team.shorthand for team in TEAMS) + self.story.flags(division, step) if teams
+                badges(team.shorthand for team in racing) + self.story.flags(division, step) if teams
                 else self._in_a_table(division, step, seats)
             )
         return said, Notices(lacking)
 
     def _in_a_table(self, division: str, step: int, seats: Mapping[str, str | None]) -> Lacking:
         """What a table of the drivers of *seats* has no artwork for."""
-        return flags(driver(name) for name in seats) + badges(seat for seat in seats.values() if seat) + (
+        return self.flags_of(seats, step) + badges(seat for seat in seats.values() if seat) + (
             self.story.flags(division, step)
         )
 

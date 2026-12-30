@@ -10,17 +10,12 @@ from ..steps import Expected, Said, Seen, Step, Text, deleted, in_code, posted
 from .fixture import DIVISIONS
 from .league import last_of
 from .season import FINAL, Season, driver, named
+from .setting_up import RELOAD, RELOADING, SettingUp
 from .story import Round
 
 #: What a question says once its button is pressed.
 CONFIRMED = "✅ Confirmed. The outcome follows."
 UNDONE = "**This cannot be undone.**"
-
-RELOAD = (
-    "🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. "
-    "Reloading clears every reply only you can see, this one included."
-)
-RELOADING = "Reloading Discord: the fake one always offers the commands as last synced"
 
 
 def asks_about(*names: str) -> Text:
@@ -31,7 +26,7 @@ def asks_about(*names: str) -> Text:
     return check
 
 
-class Changing(Season):
+class Changing(Season, SettingUp):
     """A season that is changed while it runs."""
 
     async def ask(
@@ -186,24 +181,6 @@ class Changing(Season):
             log_in_any_order=True,
         )
         self.check_replaced_by(step, old, seen)
-        step.passed_over.append(RELOADING)
-
-    async def set_up_season(self, step: Step, number: int) -> None:
-        """Begin season *number*, and switch test mode on for it."""
-        await self.setting(
-            step, "/season setup game_edition:25",
-            f"✅ Season setup started. **Season #{number} (F1 25)** is being configured.\n\n"
-            "Settle its team list, its modules and their settings, and test mode, then run `/season config-review` to "
-            "confirm the configuration.\n"
-            "Its divisions and rounds are added once it reaches placements.",
-            f"season: Season #{number} (F1 25)", logged="/season setup",
-        )
-        await self.setting(
-            step, "/test-mode toggle",
-            "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where "
-            f"each round stands.\n\n{RELOAD}",
-            "test mode: enabled (was disabled)", logged="/test-mode toggle",
-        )
         step.passed_over.append(RELOADING)
 
     async def pictures_told(

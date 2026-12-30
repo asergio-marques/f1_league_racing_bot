@@ -9,10 +9,10 @@ from collections.abc import Sequence
 
 from ..run import Run
 from ..steps import Said, Step, Text
-from .changing import RELOAD, RELOADING, Changing, asks_about
+from .changing import Changing, asks_about
 from .playing import begin, play
 from .season import heading_of, untouched
-from .spec_00_base import IMAGE_OUTPUTS, opening
+from .setting_up import IMAGE_OUTPUTS, RELOAD, RELOADING, opening
 from .story import CALENDAR, Round, Story
 
 NAME = "03-modules-off-and-on"
@@ -300,6 +300,7 @@ class ModulesOffAndOn(Changing):
     async def part_h(self) -> None:
         async with self.spec.step(24) as step:
             await self.set_up_season(step, 2)
+            await self.test_mode_on(step)
             await self.switch(
                 step, "images",
                 "✅ Image module disabled. Every aspect reverts to text output.\n"
