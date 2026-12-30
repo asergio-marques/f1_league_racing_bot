@@ -312,7 +312,7 @@ The same purge asked again while the first waits is refused as a repeat; one of 
 
 ## A workable order
 
-[`tests/e2e/`](../../tests/e2e/README.md) holds step-by-step specs of such a run, each step with the reply it expects, starting from [`00-base.md`](../../tests/e2e/00-base.md). They can be followed by hand, and those that have a script are also played by themselves.
+[`tests/e2e/`](../../tests/e2e/README.md) holds step-by-step specs of such a run, each step with the reply it expects, starting from [`00-base.md`](../../tests/e2e/00-base.md). They can be followed by hand, and a script plays each of them by itself.
 
 1. `/season setup`, then `/test-mode toggle` while the season is in configuration — which seeds the points configurations on a server that holds none — then reload Discord as the reply says, and `/season config-review` to confirm it, which takes the season to waiting for its signup window, or straight to placements where the signup module is off.
 2. `/test-mode roster add` or `add-bulk` for the drivers. With the signup module off there is no signup, so skip the rest of this step and step 3: step 5's `/driver assign` seats a fake driver straight from Not Signed Up. With it on, `/signup open` (a fake driver is placed only after a signup there), `/signup start` for each, answer each wizard in its channel as a league admin, nationality included if you mean to look at the graphics, and approve each. To build a grid quickly, `/signup open` first and then `/test-mode roster sign-up-bulk` in place of the roster command and the wizards. For the next test season, paste the roster again with `add-bulk`, or sign it up with `sign-up-bulk`, which takes the drivers kept from the last one as they stand.

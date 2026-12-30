@@ -1,8 +1,8 @@
 # End-to-end specs
 
 Each spec walks the whole bot through a part of a league's life, step by step, in test mode, and says
-what it answers and posts at each. They are written for a person at a Discord server. Each that has a
-script is played without one, against a fake Discord server, and that is how a release is tested. They
+what it answers and posts at each. They are written for a person at a Discord server. Each has a script
+that plays it without one, against a fake Discord server, and that is how a release is tested. They
 are **not** part of the pytest suite: pytest collects only `.py` files, and nothing in this folder is
 one. Keep it that way — no Python, no `conftest.py`.
 
@@ -22,8 +22,8 @@ script alone is run with `python tools/e2e 00-base`, and says which steps did no
 - The bot is the real one, unmodified, and its pictures are drawn by Inkscape. Only Discord's servers are
   faked, on the same machine: a run needs no token, reaches nothing outside, and touches no database of
   the checkout.
-- **A script does what its spec says, by the same step numbers.** Each spec with a script names it. The two
-  are always changed together, and a spec that names none cannot be run this way yet.
+- **A script does what its spec says, by the same step numbers.** Each spec names its script. The two
+  are always changed together, and a new spec comes with one.
 - It passes over what only a person needs, such as reloading Discord, and compares every reply, post and
   log line word for word.
 - It cannot show how Discord's own app displays a message, or an outage of Discord's.

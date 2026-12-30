@@ -192,8 +192,8 @@ parameter as it, and reach an interaction's bot through `bot_of(interaction)`. A
 no types is described in `stubs/`; using more of one means extending its stub, which `stubtest` then
 holds to the installed version.
 
-**The end-to-end specs** in `tests/e2e/` walk the whole bot through a league's life. Those that have a
-script are played without a person, against a fake Discord server on the same machine:
+**The end-to-end specs** in `tests/e2e/` walk the whole bot through a league's life. A script plays each
+without a person, against a fake Discord server on the same machine:
 
 ```
 python tools/e2e check-host
