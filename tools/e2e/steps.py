@@ -206,7 +206,7 @@ class Step:
         log: Sequence[Text] = (), log_in_any_order: bool = False,
         changed: Sequence[tuple[Message, Expected]] = (), deleted: Sequence[Message] = (),
         channels: Sequence[str] = (), marked: Sequence[Message] = (), unmarked: Sequence[Message] = (),
-        made: Sequence[str] = (), removed: Sequence[str] = (),
+        made: Sequence[str] = (), removed: Sequence[str] = (), within: float = 0.0,
     ) -> Seen:
         """Wait until the bot is done, and hold what came since the step last looked against what it expects.
 
@@ -216,12 +216,15 @@ class Step:
         are gone. *channels* are those whose permissions the bot changed, by name, *made* those it made and *removed*
         those it deleted, with whatever stood in them. *marked* are the messages it put its ⏳ on, and *unmarked* those it took it off, which may be
         the same ones.
+
+        Something the bot does by its own clock is waited for: what is expected may come *within* that many seconds,
+        though it does nothing meanwhile.
         """
         posts = posts or {}
         wrong: list[str] = []
         seen = Seen([], {}, [])
         before: tuple[int, int, int] | None = None
-        moved_at = 0.0
+        moved_at, began = 0.0, time.monotonic()
         while True:
             worked = await self.spec.settled()
             seen, wrong = self._judge(replies, posts, changed, deleted)
@@ -230,7 +233,8 @@ class Step:
             wrong += self._judge_marks(marked, unmarked)
             if (at := self.spec.progress()) != before or worked:
                 before, moved_at = at, time.monotonic()
-            if not wrong or time.monotonic() - moved_at > SECONDS_OF_GRACE:
+            now = time.monotonic()
+            if not wrong or (now - moved_at > SECONDS_OF_GRACE and now - began > within):
                 break
             await asyncio.sleep(0.1)
         self.wrong += wrong
