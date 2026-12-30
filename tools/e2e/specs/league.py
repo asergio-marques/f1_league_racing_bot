@@ -8,7 +8,7 @@ from ..fake_discord.messages import Message
 from ..run import Run
 from ..steps import Picture, Spec, Step
 from ..tester import CannotDo, Tester
-from .fixture import DIVISIONS, DRIVERS
+from .fixture import DIVISIONS, DRIVERS, RESERVE, TEAMS
 
 #: What the file of a picture is named after, where it is not its template.
 SUBJECTS = {
@@ -46,6 +46,10 @@ class League:
 
     def channel(self, name: str) -> str:
         return f"<#{self.tester.find_channel(name).id}>"
+
+    def team_lines(self) -> list[str]:
+        """The teams as a list of them reads: alphabetically by full name, and Reserve last."""
+        return [f"  {team.name} — `{team.shorthand}` → {self.role(team.name)}" for team in (*TEAMS, RESERVE)]
 
     def success(self, command: str, *beneath: str) -> str:
         """The log entry of *command*, done, with the lines *beneath*."""

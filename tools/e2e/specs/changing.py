@@ -7,6 +7,7 @@ from typing import Any
 from ..fake_discord.messages import Message
 from ..notices import Notices, all_of, not_as_logged
 from ..steps import Expected, Said, Seen, Step, Text, deleted, in_code, posted
+from .fixture import DIVISIONS
 from .league import last_of
 from .season import FINAL, Season, driver, named
 from .story import Round
@@ -14,6 +15,12 @@ from .story import Round
 #: What a question says once its button is pressed.
 CONFIRMED = "✅ Confirmed. The outcome follows."
 UNDONE = "**This cannot be undone.**"
+
+RELOAD = (
+    "🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. "
+    "Reloading clears every reply only you can see, this one included."
+)
+RELOADING = "Reloading Discord: the fake one always offers the commands as last synced"
 
 
 def asks_about(*names: str) -> Text:
@@ -144,6 +151,72 @@ class Changing(Season):
         self.check_replaced_by(step, old, seen)
         for channel, messages in gone.items():
             step.check_deleted_after(messages, seen.posts.get(channel, []))
+
+    async def ask_to_cancel_the_season(self, step: Step) -> Message:
+        return await self.ask(step, "/season cancel", asks_about("**season 1**"), "🗑️ Cancel the season")
+
+    async def cancel_season(self, step: Step) -> None:
+        """Cancel the season while nothing of it is raced and no call is up: each division is told, and its calendar and
+        its tables are posted again."""
+        question = await self.ask_to_cancel_the_season(step)
+        jobs: list[Notices] = []
+        posts: dict[str, list[Expected]] = {}
+        old: list[Message] = []
+        for tier, division in enumerate(DIVISIONS, start=1):
+            drawn, redrawn, before = self.redrawn(division, step.number)
+            jobs, posts, old = [*jobs, *drawn], {**posts, **redrawn}, [*old, *before]
+            says = "📢 **Season Cancelled**\n"
+            posts |= {
+                f"d{tier}-rsvp": [Said(
+                    f"{self.role(division)}\n{says}The season has been cancelled. There are no further check-ins to answer.",
+                    pings=(division,),
+                )],
+                f"d{tier}-weather": [Said(f"{says}No further weather forecasts will be posted this season.", silent=True)],
+                f"d{tier}-results": [Said(f"{says}No further results will be posted this season.", silent=True)],
+            }
+        told = all_of(jobs).after("✅ Season cancelled.")
+
+        def says_so(text: str) -> list[str]:
+            ends = f"\n\n{RELOAD}"
+            return told(text.removesuffix(ends)) if text.endswith(ends) else [f"does not end with {ends!r}"]
+        await step.press(question, "🗑️ Cancel the season")
+        seen = await step.expect(
+            replies=[Said(says_so, goes_on=True)], changed=[(question, CONFIRMED)], posts=posts, deleted=old,
+            log=[self.success("/season cancel"), *(job.entry(f"{self.you} | `/season cancel`") for job in jobs)],
+            log_in_any_order=True,
+        )
+        self.check_replaced_by(step, old, seen)
+        step.passed_over.append(RELOADING)
+
+    async def set_up_season(self, step: Step, number: int) -> None:
+        """Begin season *number*, and switch test mode on for it."""
+        await self.setting(
+            step, "/season setup game_edition:25",
+            f"✅ Season setup started. **Season #{number} (F1 25)** is being configured.\n\n"
+            "Settle its team list, its modules and their settings, and test mode, then run `/season config-review` to "
+            "confirm the configuration.\n"
+            "Its divisions and rounds are added once it reaches placements.",
+            f"season: Season #{number} (F1 25)", logged="/season setup",
+        )
+        await self.setting(
+            step, "/test-mode toggle",
+            "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where "
+            f"each round stands.\n\n{RELOAD}",
+            "test mode: enabled (was disabled)", logged="/test-mode toggle",
+        )
+        step.passed_over.append(RELOADING)
+
+    async def pictures_told(
+        self, step: Step, reply: str, jobs: Sequence[Notices], opening: str, *, log: Sequence[Text], **expected: Any,
+    ) -> Seen:
+        """Hold what comes of a command against *expected*: it answers *reply*, with the notices of the *jobs* beneath it
+        once their pictures are drawn, and the log has them too, an entry for each job, *opening* alike."""
+        seen = await step.expect(
+            replies=[Said(all_of(jobs).after(reply), goes_on=True)],
+            log=[*log, *(job.entry(opening) for job in jobs)], log_in_any_order=True, **expected,
+        )
+        step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+        return seen
 
     def redrawn(self, division: str, step: int) -> tuple[list[Notices], dict[str, list[Expected]], list[Message]]:
         """What is posted again where a round of *division* is called off: the notices of each job, the posts by channel,

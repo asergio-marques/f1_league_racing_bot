@@ -604,13 +604,6 @@ class Base(League):
             *(f"  {module}: ✅ Enabled — {others}" for module in ("Results", "Attendance", "Images")),
         ]
 
-    def team_lines(self) -> list[str]:
-        """The teams as a list of them reads: alphabetically by full name, and Reserve last."""
-        return [
-            f"  {name} — `{shorthand}` → {self.role(name)}"
-            for shorthand, name in [*((team.shorthand, team.name) for team in TEAMS), ("Reserve", "Reserve")]
-        ]
-
 
 async def script(run: Run) -> None:
     """Run the spec in *run*, from step 1 to the last that can be done."""

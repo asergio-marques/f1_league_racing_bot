@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 from ..run import Run
 from ..steps import Said, Step, Text
-from .changing import Changing, asks_about
+from .changing import RELOAD, RELOADING, Changing, asks_about
 from .playing import begin, play
 from .season import heading_of, untouched
 from .spec_00_base import IMAGE_OUTPUTS, opening
@@ -27,12 +27,6 @@ STORY = Story(rounds=(
     (14, ONE, (D1R1, *(each.but(called_off=True) for each in (D1R2, D1R3)))),
     (14, TWO, (D2R1, *(each.but(called_off=True) for each in (D2R2, D2R3)))),
 ))
-
-RELOAD = (
-    "🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. "
-    "Reloading clears every reply only you can see, this one included."
-)
-RELOADING = "Reloading Discord: the fake one always offers the commands as last synced"
 
 
 def calendar_text(rounds: Sequence[Round]) -> str:
@@ -305,21 +299,7 @@ class ModulesOffAndOn(Changing):
 
     async def part_h(self) -> None:
         async with self.spec.step(24) as step:
-            await self.setting(
-                step, "/season setup game_edition:25",
-                "✅ Season setup started. **Season #2 (F1 25)** is being configured.\n\n"
-                "Settle its team list, its modules and their settings, and test mode, then run `/season config-review` to "
-                "confirm the configuration.\n"
-                "Its divisions and rounds are added once it reaches placements.",
-                "season: Season #2 (F1 25)", logged="/season setup",
-            )
-            await self.setting(
-                step, "/test-mode toggle",
-                "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where "
-                f"each round stands.\n\n{RELOAD}",
-                "test mode: enabled (was disabled)", logged="/test-mode toggle",
-            )
-            step.passed_over.append(RELOADING)
+            await self.set_up_season(step, 2)
             await self.switch(
                 step, "images",
                 "✅ Image module disabled. Every aspect reverts to text output.\n"

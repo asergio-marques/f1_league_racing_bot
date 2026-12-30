@@ -14,7 +14,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from itertools import zip_longest
 from typing import Any
 
@@ -58,6 +58,11 @@ def named(name: str) -> str:
 
 
 # ── What a picture shows ──────────────────────────────────────────────────
+
+def in_utc(moment: datetime) -> tuple[str, str]:
+    """The date and the time of *moment* as a picture has them until the league chooses otherwise."""
+    return f"{moment:%a %d %b %Y}", f"{moment:%H:%M} UTC"
+
 
 type Shows = Callable[[Drawing], list[str]]
 
@@ -124,6 +129,10 @@ class Season(League):
         is over. A spec that says nothing of it checks nothing."""
         return []
 
+    def written(self, moment: datetime, step: int) -> tuple[str, str]:
+        """The date and the time of *moment* as a picture has them once *step* is over."""
+        return in_utc(moment)
+
     # ── Who sits where, and who answered what ─────────────────────────────
 
     def seats(self, division: str, step: int) -> dict[str, str | None]:
@@ -184,10 +193,11 @@ class Season(League):
             "division_name": division, "division_tier": str(rounds[0].tier), "season_number": "1",
         }
         for each in rounds:
+            date, time_ = self.written(each.start, step)
             words |= {f"round_{each.number}_{what}": held for what, held in (
                 ("number", str(each.number)), ("format", "" if each.format == "Normal" else each.format),
-                ("date", f"{each.start:%a %d %b %Y}"), ("race_name", each.grand_prix), ("track_name", each.track.name),
-                ("country_name", each.track.country), ("time", f"{each.start:%H:%M} UTC"),
+                ("date", date), ("race_name", each.grand_prix), ("track_name", each.track.name),
+                ("country_name", each.track.country), ("time", time_),
             )}
 
         def check(drawing: Drawing) -> list[str]:
