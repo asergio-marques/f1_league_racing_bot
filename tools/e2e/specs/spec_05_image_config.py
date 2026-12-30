@@ -569,6 +569,8 @@ class ImageConfig(Changing, Previewing):
     async def ask_for_daily(self, step: Step, at: str) -> list[object]:
         """Ask for the daily update *at* that time, which brings a question. Gives the question."""
         form = await step.command(f"{PORTRAITS} daily-toggle")
+        held = [field.get("value") for field in form.fields]
+        step.check(held == ["03:00"], f"The form opens with {held}, not with 03:00")
         await step.fill_in(form, "Daily portrait updates", {"Time of day in UTC": at})
         seen = await step.expect(replies=[Said(
             "Daily driver-portrait updates will run at **03:00 UTC**.\n"
