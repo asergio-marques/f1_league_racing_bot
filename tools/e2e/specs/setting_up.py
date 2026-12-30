@@ -305,7 +305,8 @@ class SettingUp(League):
         """Set the channel of the division *name* that the bot calls *called* to the channel *to*, in place of the one it
         *was*, where there was one."""
         await self.setting(
-            step, f"{command} name:{name} channel:#{to}", f"✅ {called} for **{name}** {'updated' if was else 'set'} to {self.channel(to)}.",
+            step, f"{command} name:{name} channel:#{to}",
+            f"✅ {called} for **{name}** {'updated' if was else 'set'} to {self.channel(to)}.",
             f"division: {name}", f"channel: #{to} (was {self.channel(was) if was else 'not set'})", logged=command,
         )
 

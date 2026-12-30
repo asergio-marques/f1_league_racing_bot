@@ -6,19 +6,18 @@ hold is saved as the base of every other spec (`base.py`), and proved to be one 
 """
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Mapping
 
 from ..base import mark_proved, save
 from ..check_start import check_up
-from ..notices import Lacking, Notices, not_as_logged
+from ..notices import Notices
 from ..run import Run
-from ..steps import Said, Step
+from ..steps import Said
 from .fixture import (
-    DIVISIONS, DRIVERS, ROUNDS, badges, drivers_of, flags, full_name, in_calendar, in_driver_table, in_lineup,
-    in_results, in_team_table, prepare_server,
+    DIVISIONS, DRIVERS, full_name, in_calendar, in_driver_table, in_lineup,
+    in_team_table, prepare_server,
 )
 from .league import picture
+from .previewing import Previewing
 from .restoring import prove
 from .setting_up import MODULES, Drawn, SettingUp
 
@@ -33,7 +32,7 @@ DATABASE_FILES = (
 )
 
 
-class Base(SettingUp):
+class Base(SettingUp, Previewing):
     """The spec's parts, on a server prepared for them."""
 
     def __init__(self, run: Run) -> None:
@@ -210,92 +209,24 @@ class Base(SettingUp):
     # ── Part D — The pictures ─────────────────────────────────────────────
 
     async def part_d(self) -> None:
-        preview = self.preview
-        # Every preview of a round is of the second of Division 2, and the verdicts are on its first driver.
-        spa = ROUNDS["Division 2"][1]
-        flag: Lacking = Counter([("flag", spa.country)])
-        judged = drivers_of("Division 2")[0]
-
-        await preview(36, "calendar", "Division 2", None, "Calendar", {
-            "Calendar": ("calendar", in_calendar("Division 2")),
-        })
-        await preview(37, "lineup", "Division 2", None, "Lineup", {
-            "Lineup": ("lineup", in_lineup("Division 2")),
-        })
-        await preview(38, "results", "Division 2", 2, "Results", {
-            f"Results — {session} {kind}": (f"results_{template}", in_results("Division 2"))
-            for session in ("Sprint", "Feature") for kind, template in (("Qualifying", "qualifying"), ("Race", "race"))
-        })
-        await preview(39, "standings", "Division 2", 2, "Standings", {
-            "Standings — drivers": ("standings_drivers", in_driver_table("Division 2", stand_in=True)),
-            "Standings — constructors": ("standings_constructors", in_team_table("Division 2")),
-        })
-        await preview(40, "attendance", "Division 2", 2, "Attendance sheet", {
-            "Attendance sheet": ("attendance", in_driver_table("Division 2", stand_in=True)),
-        })
-        await preview(41, "rsvp", "Division 2", 2, "Check-in call", {
-            "Check-in call": ("rsvp", flag + Counter([("track", spa.name)])),
-        })
-        await preview(42, "verdict", "Division 2", 2, "Verdict", {
-            f"Verdict {number} — {sanction}": ("verdicts", flags([judged]) + badges([judged.team]))
-            for number, sanction in enumerate((
-                "5 seconds added", "10 seconds added", "3 seconds removed", "Disqualified", "No further action",
-            ), start=1)
-        }, shrunk={"Verdict 3 — 3 seconds removed": "justification", "Verdict 4 — Disqualified": "description"})
-        await preview(43, "verdict-banner", "Division 2", 2, "Verdict banner", {
-            "Verdict banner": ("verdict_banner", flag),
-        })
+        # Every preview of a round is of the second of Division 2.
+        for number, kind, round_ in (
+            (36, "calendar", None), (37, "lineup", None), (38, "results", 2), (39, "standings", 2), (40, "attendance", 2),
+            (41, "rsvp", 2), (42, "verdict", 2), (43, "verdict-banner", 2),
+        ):
+            async with self.spec.step(number) as step:
+                await self.draw(step, kind, "Division 2", round_)
         async with self.spec.step(44) as step:
-            for phase, template in ((1, "weather_p1"), (2, "weather_p2_sprint"), (3, "weather_p3_sprint")):
-                title = f"Weather — phase {phase}"
-                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: (template, flag)}, {})
+            for phase in (1, 2, 3):
+                await self.draw(step, f"weather-p{phase}", "Division 2", 2)
         async with self.spec.step(45) as step:
-            # The mystery notice draws no artwork a league could supply, and so brings no notices.
-            await step.command("/images test weather-mystery division:Division 1 round:3", picks=("division",))
-            await step.expect(replies=[Said(
-                "**Preview — Mystery notice** for `Division 1`, round 3 — season 1\n✅ Mystery notice",
-                pictures=(picture("weather_mystery", "Division 1", 3),),
-            )])
+            await self.draw(step, "weather-mystery", "Division 1", 3)
         async with self.spec.step(46) as step:
             await step.command("/images test weather-mystery division:Division 2 round:2", picks=("division",))
             await step.expect(replies=[
                 "⛔ Round 2 of `Division 2` is not a mystery round, so there is no mystery notice to draw."
             ])
 
-    async def preview(
-        self, number: int, kind: str, division: str, round_: int | None, title: str,
-        drawn: Mapping[str, tuple[str, Lacking]], shrunk: Mapping[str, str] | None = None,
-    ) -> None:
-        async with self.spec.step(number) as step:
-            await self.draw(step, kind, division, round_, title, drawn, shrunk or {})
-
-    async def draw(
-        self, step: Step, kind: str, division: str, round_: int | None, title: str,
-        drawn: Mapping[str, tuple[str, Lacking]], shrunk: Mapping[str, str],
-    ) -> None:
-        """Preview *kind*, which answers under *title* with the pictures *drawn*, each by its label, with its template
-        and what it has no artwork for. Those *shrunk* set the text of a field, given by its ID, far too small."""
-        at = "" if round_ is None else f", round {round_}"
-        await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"),
-                           picks=("division",))
-        notices = Notices(
-            {f"{label} — {division}{at}": lacking for label, (_template, lacking) in drawn.items()},
-            besides={f"{label} — {division}{at}": (
-                "Text set smaller",
-                f"- `{field}` — set to 4px to hold its value, below the 8.5px floor of the 17px it declares.",
-            ) for label, field in shrunk.items()},
-        )
-        reply = "\n".join([
-            f"**Preview — {title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in drawn),
-        ])
-        seen = await step.expect(
-            replies=[Said(
-                notices.after(reply), goes_on=True,
-                pictures=tuple(picture(template, division, round_) for template, _lacking in drawn.values()),
-            )],
-            log=[notices.entry(f"{self.you} | `/images test {kind}`")],
-        )
-        step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
 
 async def script(run: Run) -> None:
     """Run the spec in *run*, from step 1 to the last that can be done."""
