@@ -17,12 +17,17 @@ from .fake_discord.state import State
 from .steps import NOTICES as SECTION
 from .steps import entries_of, in_code
 
-#: The one kind of notice a run may bring: its other kinds say that a picture was not drawn as it should be.
+#: The one kind of notice every run brings: its other kinds say that a picture was not drawn as it should be.
 HEADING = "Artwork not supplied by the league"
+#: What a picture lacks for each field it leaves empty because the league has never given what stands there, such as a
+#: driver's nationality. Its notices stand before those of the artwork, under a heading of their own.
+EMPTIED = ("emptied", "")
 
 _LOGGED = re.compile(r"Image render notices — (.+):")
 _TOLD = re.compile(r"\*\*(.+)\*\* \(\[see them in the log\]\((https://discord\.com/channels/\d+/\d+/\d+)\)\)")
 _HEADING = re.compile(rf"{HEADING}(?: ×(\d+))?")
+_EMPTY = re.compile(r"Field left empty(?: ×(\d+))?")
+_LEFT_EMPTY = re.compile(r"- (?:`[^`]+_flag` — )?its value could not be determined, so it was emptied\.(?: \(×(\d+)\))?")
 _NOTICE = re.compile(
     r"- (?:`(?P<field>[^`]+)` — )?"
     r"(?:no `(?P<class>[a-z_]+)` image is supplied for “(?P<named>[^”]+)”; the directory's fallback was drawn instead\."
@@ -109,7 +114,11 @@ class Notices:
         besides = list(self.besides.get(name, ()))
         artwork = lines[:-len(besides)] if besides else lines
         wrong = [] if lines[len(artwork):] == besides else [f"does not end with {besides}"]
-        return wrong + self._faults_beneath(artwork, lacking)
+        if lacking[EMPTIED]:
+            at = next((at for at, line in enumerate(artwork) if _HEADING.fullmatch(line)), len(artwork))
+            wrong += _faults_of_the_empty(artwork[:at], lacking[EMPTIED])
+            artwork = artwork[at:]
+        return wrong + self._faults_beneath(artwork, Counter({each: n for each, n in lacking.items() if each != EMPTIED}))
 
     def _faults_beneath(self, lines: list[str], lacking: Lacking) -> list[str]:
         heading = _HEADING.fullmatch(lines[0]) if lines else None
@@ -141,6 +150,16 @@ class Notices:
         found += [f"says {times} too many times that there is no {kind} for {name!r}"
                   for (kind, name), times in (reported - lacking).items()]
         return found
+
+
+def _faults_of_the_empty(lines: list[str], wanted: int) -> list[str]:
+    """What is wrong with *lines*, which are to say that *wanted* fields were left empty."""
+    heading = _EMPTY.fullmatch(lines[0]) if lines else None
+    notices = [_LEFT_EMPTY.fullmatch(line) for line in lines[1:]]
+    if heading is None or None in notices:
+        return [f"does not say how many fields it left empty as notices do: {lines}"]
+    counts = int(heading[1] or 1), sum(int(notice[1] or 1) for notice in notices if notice)
+    return [] if counts == (wanted, wanted) else [f"counts {counts[0]} empty fields and lists {counts[1]}, not {wanted}"]
 
 
 def in_sections(text: str, groups: Sequence[Notices]) -> Callable[[str], list[str]]:

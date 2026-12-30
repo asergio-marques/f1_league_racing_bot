@@ -66,8 +66,8 @@ _PERMISSIONS = {
     "mention all roles": permissions.MENTION_EVERYONE,
 }
 
-#: The part of a picture a line of the log's notices is about, where it names one.
-_FIELD = re.compile(r"^- `([^`]+)` — ", re.MULTILINE)
+#: The part of a picture a line of the log's notices is about, where it names one that was drawn.
+_FIELD = re.compile(r"^- `([^`]+)` — (?!its value could not be determined, so it was emptied)", re.MULTILINE)
 
 #: The name of the channel in which the bot writes to the tester alone.
 DIRECT = direct_channel("").name
