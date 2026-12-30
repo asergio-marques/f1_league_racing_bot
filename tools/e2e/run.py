@@ -16,6 +16,8 @@ from .run_folder import RunFolder, tested
 
 #: How the news opens that tells of a request refused.
 REFUSED = "Discord refused a request: "
+#: And how the news opens that the bot's own log complains of something.
+COMPLAINED = "In the host log: "
 _LOOK_UP = re.compile(r"GET /api/v10/guilds/\d+/members/(\d+): 404,")
 
 
@@ -46,7 +48,7 @@ class Run:
                 f"{REFUSED}{each}" for each in self.discord.rest.refused
                 if (looked_up := _LOOK_UP.match(each)) is None or looked_up[1] not in self.nobody
             ],
-            [f"In the host log: {each}" for each in self.bot.problems()],
+            [f"{COMPLAINED}{each}" for each in self.bot.problems()],
         ]
         new = [each for all_, told in zip(found, self._told, strict=True) for each in all_[told:]]
         self._told = [len(all_) for all_ in found]

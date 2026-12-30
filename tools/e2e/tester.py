@@ -239,6 +239,10 @@ class Tester:
             return _picked(option["choices"], typed, f"`{line}`: {option['name']}")
         if kind == STRING:
             return typed
+        if kind == BOOLEAN:
+            if typed not in ("True", "False"):
+                raise CannotDo(f"`{line}`: {option['name']} is True or False, not {typed}")
+            return typed == "True"
         if kind == ROLE:
             role = self.find_role(typed)
             resolved.setdefault("roles", {})[role.id] = role.payload()
@@ -304,8 +308,11 @@ def _one(things: Any, name: str, what: str) -> Any:
 
 
 def _picked(choices: list[dict[str, Any]], typed: str, where: str) -> Any:
-    """The value of the one of *choices* that is shown as what the tester *typed*."""
-    found = [choice["value"] for choice in choices if choice["name"] == typed]
+    """The value of the one of *choices* that is shown as what the tester *typed*, or that stands for just that: a team
+    is typed by its shorthand, and offered with its name beside it."""
+    found = [choice["value"] for choice in choices if choice["name"] == typed] or [
+        choice["value"] for choice in choices if choice["value"] == typed
+    ]
     if len(found) == 1:
         return found[0]
     raise CannotDo(f"{where} does not offer {typed}, only {[choice['name'] for choice in choices]}")

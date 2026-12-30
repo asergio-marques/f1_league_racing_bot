@@ -35,7 +35,7 @@ from .fake_discord.messages import Message
 from .fake_discord.state import (
     DELETED, EDITED, MADE, MARKED, PERMITTED, POSTED, REMOVED, UNMARKED, Channel, Happening,
 )
-from .run import REFUSED, Run
+from .run import COMPLAINED, REFUSED, Run
 from .tester import CannotDo, Tester, buttons_of
 
 #: How long the bot may do nothing at all with work left. It gives one picture two minutes itself.
@@ -62,7 +62,7 @@ NOTICES = "⚠️ **Image notices**"
 #: The permissions a spec speaks of.
 _PERMISSIONS = {
     "view": permissions.VIEW_CHANNEL, "send": permissions.SEND_MESSAGES,
-    "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
+    "embed links": permissions.EMBED_LINKS, "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
     "mention all roles": permissions.MENTION_EVERYONE,
 }
 
@@ -96,6 +96,8 @@ class Said:
     embed: Callable[[dict[str, Any]], list[str]] | None = None
     #: Whether it is posted so that nobody's device notifies them of it.
     silent: bool = False
+    #: Of a reply, whether everyone in the channel can see it, and not the tester alone.
+    public: bool = False
     #: Whether it has been deleted again by the end of the step.
     gone: bool = False
     #: Whether it may be too long for one message, and go on in every one after it. It must be the last expected.
@@ -156,6 +158,8 @@ class Step:
     passed_over: list[str] = field(default_factory=list)
     #: What may go wrong beneath the step, each once.
     allowed: list[str] = field(default_factory=list)
+    #: What the bot must warn of in the host log, each once.
+    to_be_warned_of: list[str] = field(default_factory=list)
     to_look_at: list[str] = field(default_factory=list)
     #: Those of them whose words the step's own check has read.
     words_checked: list[str] = field(default_factory=list)
@@ -196,6 +200,10 @@ class Step:
         """Let Discord refuse the bot the one request *refused*, once, as the run's news has it: one the bot is known to
         make knowing that it may come too late."""
         self.allowed.append(f"{REFUSED}{refused}")
+
+    def expect_warning(self, line: str) -> None:
+        """Have the bot warn its host of what the step does, in the one *line*, as the host log has it after the moment."""
+        self.to_be_warned_of.append(line)
 
     def check_thinking(self, asked: Interaction) -> None:
         """Check that Discord first showed the tester that the bot was thinking."""
@@ -273,9 +281,11 @@ class Step:
         seen.log = seen.posts.pop(self.spec.log_channel, [])
 
         wrong = self._compare("reply", replies, seen.replies)
-        for message in seen.replies:
-            if not message.private:
-                wrong.append(f"A reply is there for everyone to see:\n{_block(message.content)}")
+        public = [isinstance(each, Said) and each.public for each in replies]
+        for number, message in enumerate(seen.replies):
+            if message.private == (number < len(public) and public[number]):
+                who = "the tester alone" if message.private else "everyone"
+                wrong.append(f"A reply is there for {who} to see:\n{_block(message.content)}")
         for message in seen.vanished:
             # Nobody could read it in the end, and somebody could until then.
             if not message.private or message.to_notify or not message.content.startswith(MARK):
@@ -551,6 +561,12 @@ class Spec:
             for each in step.allowed:
                 if each in news:
                     news.remove(each)
+            for line in step.to_be_warned_of:
+                came = [each for each in news if each.startswith(COMPLAINED) and each.endswith(f" [WARNING] {line}")]
+                if came:
+                    news.remove(came[0])
+                else:
+                    step.wrong.append(f"The host log does not warn of: {line}")
             step.wrong += news
             self.run.wrong += [f"{self.name} {name}: {each}" for each in step.wrong]
             self.run.record.write(
