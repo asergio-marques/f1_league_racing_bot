@@ -1398,7 +1398,8 @@ refused by the choice's check, which refuses any resubmission picker not recorde
 resubmission in hand (`round_submission_channels.resubmission_change`, the change that started it),
 so its paste cannot be entered into a later resubmission. The same holds for a picker whose
 take-down a league admin discarded, which keeps the record of the resubmission it was posted in.
-A resubmission ends by its swap, a Cancel, a failure or a restart, and the swap, a Cancel's request
+A resubmission ends by its swap, a Cancel, a failure, a restart or the deletion of its channel
+[RES-REV-013], and the swap, a Cancel's request
 and a failure's each name the resubmission they were asked for, so that one left waiting never acts
 on a later one of the round (`resubmission_failure`). A request for the review carries that name in
 its key too, so that one left waiting refuses no Cancel on the next as a repeat of itself. Each take-down is due only while its row stands, so no picker is edited twice, a picker or channel already
