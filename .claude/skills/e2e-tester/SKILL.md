@@ -78,7 +78,9 @@ ID: stop that one with `kill -TERM`, once `ps` shows that it is still `tools/e2e
 
 1. **Save the whole result** from the task's output file as `<report>/verified.json`, and read into the
    conversation only what you act on. Where `failed` names a spec, resume the workflow, or run it again with
-   `verify` for that spec alone and put what it returns into the same file.
+   `verify` for that spec alone and put what it returns into the same file. Where it names `run`, the
+   executor was lost, and the spec it had started goes on: resume the workflow, and the next one takes up
+   where it was, starting nothing twice.
 2. **Two specs can meet the same fault.** Where two findings are one, keep the clearer, and name it in the
    other's `same_as`, in `<report>/changes.json`: `{"08-F2": {"same_as": "00-F1"}}`. A finding's ID is the
    number of its spec and its own.
