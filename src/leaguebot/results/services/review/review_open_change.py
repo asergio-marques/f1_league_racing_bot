@@ -62,7 +62,10 @@ what it waits for, handing it the last paste's ⏳ to take off on the round's la
    as recovery does, and records them as posted in the same save. A discarded `open` wrote
    nothing, so the request it asks for carries the return (``returning`` and
    ``cancel_message_id``) on; so does a cancel or a failure whose prompt was discarded, its line
-   still owed.
+   still owed. The one asked after a cancel's or a failure's discarded `open` also carries
+   ``while_resubmitting`` and ``resubmission_change``, as that resubmission is still to be ended:
+   it stays tied to it, and is dropped where a Cancel is ahead of it or a later resubmission has
+   begun.
 
 **Where a conversation handed the review over, the round's lane puts the prompt up.** A request made
 for a member (a last paste, a resubmission's swap or Cancel) opens the review on the league lane
