@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import re
 import sqlite3
-import time
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from itertools import zip_longest
@@ -829,9 +828,12 @@ class FullSeason(Season):
         """Run `/attendance answers` for Division 1's first round, whose drivers answered at steps 6 and 11."""
         await step.command("/attendance answers division:Division 1 round:1")
         given: dict[str, list[str]] = {}
-        for paste in (PASTES[6], PASTES[11]):
-            for name, answer in answers_of(paste):
+        given_at: dict[str, list[tuple[float, float]]] = {}
+        for at in (6, 11):
+            for name, answer in answers_of(PASTES[at]):
                 given.setdefault(name, []).append(WORDS[answer])
+                given_at.setdefault(name, []).append(self.answered[at])
+        between = [each for held in given_at.values() for each in held]
         words = [
             f"**Check-in answers, Division 1, {D1R1.titled}**",
             *("\n".join([f"{named(name)} — standing: {told[-1]}", *(f"  <time> {word}" for word in told)])
@@ -842,10 +844,10 @@ class FullSeason(Season):
             times = [int(each) for each in re.findall(r"<t:(\d+):f>", text)]
             came, want = re.sub(r"<t:\d+:f>", "<time>", text).replace("\n\n", "\n"), "\n".join(words)
             wrong = [] if came == want else [f"does not read as the spec has it:\n{want}"]
-            now = time.time()
-            # The answers of one paste are given in one go, and those of the second after those of the first.
-            if not all(now - 3600 < each <= now + 1 for each in times):
-                wrong.append("gives an answer a time at which none was given")
+            if len(times) != len(between) or not all(
+                int(began) <= each <= ended for each, (began, ended) in zip(times, between, strict=False)
+            ):
+                wrong.append(f"gives the answers the times {times}, and they were given within {between}")
             return wrong
 
         await step.expect(replies=[Said(tells, goes_on=True)])

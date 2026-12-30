@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -19,6 +20,7 @@ from ..fake_discord.interactions import Interaction
 from ..fake_discord.messages import Message
 from ..notices import Lacking, Notices, all_of, not_as_logged
 from ..pictures import Drawing, drawing_of
+from ..run import Run
 from ..steps import Expected, Picture, Said, Seen, Step, Text, deleted, in_code, posted, removed
 from ..tester import CannotDo
 from .fixture import DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Driver, Track, badges, flags, full_name, round_flags
@@ -175,6 +177,11 @@ class Sanction:
 
 class Season(League):
     """The league of the Fixture as it races its season."""
+
+    def __init__(self, run: Run, name: str, last: int) -> None:
+        super().__init__(run, name, last)
+        #: Between which times each step gave its answers to a check-in, for a later step of the same part.
+        self.answered: dict[int, tuple[float, float]] = {}
 
     # ── Who sits where, and who answered what ─────────────────────────────
 
@@ -428,6 +435,7 @@ class Season(League):
     async def answer(self, step: Step, round_: Round, paste: str) -> None:
         """Set the answers of *paste* to the call of *round_*, which is drawn again with them."""
         call, answers = self.call(round_), list(answers_of(paste))
+        began = time.time()
         form = await step.command(f"/attendance test rsvp division:{round_.division}")
         await step.fill_in(form, "Bulk Set RSVP Statuses", {"Mention, status — one entry per line": paste})
         lines = [f"`<@{driver(name).id}>` → {WORDS[answer]}" for name, answer in answers]
@@ -441,6 +449,7 @@ class Season(League):
             )],
             changed=[(call, self.call_as(round_, step.number))],
         )
+        self.answered[step.number] = began, time.time()
 
     async def last_notice(self, step: Step, round_: Round, silent: Sequence[str]) -> None:
         """Advance to the last notice of the check-in of *round_*, which names those still *silent*."""
