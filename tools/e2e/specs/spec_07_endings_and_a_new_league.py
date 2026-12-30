@@ -160,7 +160,10 @@ class EndingsAndANewLeague(Changing):
             jobs = [str(job) for (job,) in self.asked("scheduler.db", "SELECT id FROM apscheduler_jobs") if job not in keeps]
             outlived = [job for job in jobs if not job.startswith("once:review_expiry:")]
             step.check(not outlived, f"These scheduled jobs outlived the season: {outlived}")
-            question = await self.ask(step, "/bot pack", asks_about("stops serving", "cannot be undone"), "📦 Pack")
+            question = await self.ask(step, "/bot pack", asks_about(
+                "The bot stops serving it", "the four bot settings", "the base and driver roles", "the team roles",
+                "the hub and signup channels", "the signup wizards", "undelivered messages", "scheduled jobs",
+            ), "📦 Pack")
             await self.confirm_it(
                 step, question, "📦 Pack",
                 "✅ The bot no longer serves this server.\n"
@@ -204,7 +207,10 @@ class EndingsAndANewLeague(Changing):
         run, state = self.run, self.run.discord.state
         async with self.spec.step(11) as step:
             question = await self.ask(
-                step, "/bot factory-reset", asks_about("every season and driver", "every setting"), "💥 Erase everything",
+                step, "/bot factory-reset", asks_about(
+                    "every season and driver", "every team but Reserve", "every setting", "every scheduled job",
+                    "the bot serves no server", "the channels and messages it made on this server are deleted",
+                ), "💥 Erase everything",
             )
             cleared = ["bot-commands", "bot-log", "signup", *(
                 f"d{tier}-{what}" for tier in (1, 2) for _command, what, _called in CHANNEL_SETTINGS
