@@ -156,6 +156,21 @@ class State:
         """The bot's application, which has the bot user's ID, as every new one has."""
         return self.bot.id
 
+    def sync_commands(self, commands: list[dict[str, Any]], *, server_id: str | None) -> list[dict[str, Any]]:
+        """Make *commands* the whole of what shows everywhere, or on the server *server_id* alone, and give
+        them as Discord then holds them. One that was there already, by its name, keeps its ID."""
+        held = {command["name"]: command["id"] for command in self.commands.get(server_id, [])}
+        synced = [
+            {
+                "options": [], **command, "id": held.get(command["name"]) or self.ids.next(),
+                "application_id": self.application_id, "version": self.ids.next(),
+                **({"guild_id": server_id} if server_id else {}),
+            }
+            for command in commands
+        ]
+        self.commands[server_id] = synced
+        return synced
+
 
 def new_state() -> State:
     """A server as it stands when a bot has just been invited: its owner, the bot with a role of its own,

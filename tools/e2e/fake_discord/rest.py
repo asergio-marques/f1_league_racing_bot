@@ -15,6 +15,7 @@ from typing import Any
 
 from aiohttp import web
 
+from .commands import errors_in, unknown_in
 from .record import Record
 from .state import State
 
@@ -73,9 +74,26 @@ def _application(asked: Asked) -> Any:
     }
 
 
+def _sync_commands(asked: Asked) -> Any:
+    state, server_id = asked.state, asked.path.get("server_id")
+    if asked.path["application_id"] != state.application_id:
+        raise Refusal(403, 20012, "You are not authorized to perform this action on this application")
+    if server_id is not None and server_id != state.server.id:
+        raise Refusal(403, 50001, "Missing Access")
+    unknown = unknown_in(asked.body)
+    if unknown:
+        raise Unknown(f"it syncs what this server does not know: {'; '.join(unknown)}")
+    errors = errors_in(asked.body)
+    if errors:
+        raise Refusal(400, 50035, "Invalid Form Body", errors)
+    return state.sync_commands(asked.body, server_id=server_id)
+
+
 ROUTES = (
     Route("GET", "/users/@me", _me),
     Route("GET", "/oauth2/applications/@me", _application),
+    Route("PUT", "/applications/{application_id}/commands", _sync_commands, takes_body=True),
+    Route("PUT", "/applications/{application_id}/guilds/{server_id}/commands", _sync_commands, takes_body=True),
 )
 
 
