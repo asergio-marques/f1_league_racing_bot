@@ -73,6 +73,10 @@ def write(folder: Path) -> str:
     about = _read(folder / ABOUT)
     specs = [_spec(each, folder) for each in about["specs"]]
     _change(specs, _read(folder / CHANGES) if (folder / CHANGES).is_file() else {})
+    for spec in specs:
+        spec.lacking += [
+            f"{_title(each)}: it is not settled what is to blame" for each in spec.findings if each["blame"] == "unknown"
+        ]
     asked = [spec for spec in specs if spec.asked]
     verdict = _verdict(about, specs) if about["candidate"] else None
 
@@ -121,6 +125,9 @@ def _spec(named: dict[str, Any], folder: Path) -> _Spec:
         return spec
 
     spec.findings = [{**each, "id": f"{spec.name[:2]}-{each['id']}", "spec": spec.name} for each in verified["findings"]]
+    if len({finding["id"] for finding in spec.findings}) != len(spec.findings):
+        for at, finding in enumerate(spec.findings, start=1):
+            finding["id"] = f"{spec.name[:2]}-F{at}"
     spec.looked_at = {*verified["looked_at"]}
     spec.notes = verified["notes"]
     covered = {item for finding in spec.findings for item in finding["items"]}
