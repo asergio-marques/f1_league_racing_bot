@@ -141,11 +141,7 @@ class FullSeason(Season):
         async with self.spec.step(24) as step:
             await self.open_submission(step, D2R1)
         async with self.spec.step(25) as step:
-            # The spec has the division in quotation marks here, and nowhere else.
-            first, second = self.accepted(D2R1, "Qualifying", PASTES[25])
-            await self.enter(step, D2R1, "Qualifying", PASTES[25], logged=[
-                first.replace("division: Division 2", "division: 'Division 2'"), second,
-            ])
+            await self.enter(step, D2R1, "Qualifying", PASTES[25])
         async with self.spec.step(26) as step:
             await self.enter_last(step, D2R1, PASTES[26])
         penalties = decided_at(29)

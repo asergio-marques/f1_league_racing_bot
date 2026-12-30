@@ -992,7 +992,7 @@ the three with a point, so that `Bravo Motorsport` stays on zero.
     Twenty-two drivers: every Division 2 racing driver, and the two reserves in their places.
 
     **Expect:** the choice as in step 17; on **Standard**, as step
-    17, with `(Division 2)` and `division: 'Division 2'`, and the Race prompt.
+    17, with `(Division 2)` and `division: Division 2`, and the Race prompt.
 
 26. **Do:** in the submission channel, send the following, then press **Standard**:
 
