@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from ..fake_discord import permissions
@@ -268,13 +269,18 @@ class SettingsAndTeams(Changing):
     async def restyle(self, step: Step, line: str, says: str, logged: str, change: str) -> None:
         """Change how a picture writes a moment: the calendar of each division is posted again, and the reply is changed
         once they are up."""
+        posts = {f"d{tier}-calendar": [self.calendar_as(division, step.number)] for tier, division in ((1, ONE), (2, TWO))}
+        if step.number == 20:
+            # The step asks whether the longest date and time still fit their boxes.
+            [calendar] = posts["d1-calendar"]
+            posts["d1-calendar"] = [replace(calendar, pictures=tuple(replace(each, to_be_seen=True) for each in calendar.pictures))]
         jobs = [self.calendar_notices(division, step.number) for division in CALENDAR]
         before = {f"d{tier}-calendar": self.standing(f"d{tier}-calendar") for tier in (1, 2)}
         await step.command(f"/images config {line}")
         await self.pictures_told(
             step, f"✅ {says}\nThe calendars already up are being posted again.", jobs,
             f"{self.you} | Drawing the standing pictures again", log=[self.success(f"/images config {logged}", change)],
-            posts={f"d{tier}-calendar": [self.calendar_as(division, step.number)] for tier, division in ((1, ONE), (2, TWO))},
+            posts=posts,
             deleted=[each for messages in before.values() for each in messages],
         )
         for channel, messages in before.items():

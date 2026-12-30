@@ -8,6 +8,7 @@ so that nothing left out goes unnoticed.
 same to the byte count as one. Chosen are:
 
 - each whose words no script has read;
+- each that its spec asks somebody to look at;
 - each of a step where something was wrong;
 - of the others, a few that between them show, for every kind of picture: each size and division it came in, each
   part both shown and left blank, each colour, each file of artwork in each place, and its longest text.
@@ -122,6 +123,8 @@ def _choose(
                 picture.steps.append(line["step"])
             if name not in read and "words" not in picture.why:
                 picture.why.append("words")
+            if name in line.get("to_be_seen", ()) and "asked" not in picture.why:
+                picture.why.append("asked")
             if line["step"] in wrong_steps and "wrong" not in picture.why:
                 picture.why.append("wrong")
 
@@ -156,7 +159,7 @@ def _choose(
 
 #: Why a picture is looked at.
 WHY = {
-    "words": "no script has read its words", "wrong": "something was wrong with its step",
+    "words": "no script has read its words", "asked": "its step asks somebody to look at it", "wrong": "something was wrong with its step",
     "sample": "it stands for others like it",
 }
 

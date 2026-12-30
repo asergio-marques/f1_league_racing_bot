@@ -85,12 +85,14 @@ type Looks = Callable[[pictures.Drawing], list[str]]
 class Picture:
     """A picture as a step expects it: the shipped template it is drawn from, by name, the name of its file, which
     says whose it is, and a check that says what is wrong with what it shows, every word of it, or one of how it *looks*
-    alone, which leaves its words to whoever looks at it afterwards."""
+    alone, which leaves its words to whoever looks at it afterwards. One the spec asks somebody to look at is *to_be_seen*,
+    whatever was checked."""
 
     template: str
     filename: str
     shows: Looks | None = None
     looks: Looks | None = None
+    to_be_seen: bool = False
 
 
 @dataclass(frozen=True)
@@ -175,6 +177,8 @@ class Step:
     to_look_at: list[str] = field(default_factory=list)
     #: Those of them whose words the step's own check has read.
     words_checked: list[str] = field(default_factory=list)
+    #: Those of them the spec asks somebody to look at.
+    to_be_seen: list[str] = field(default_factory=list)
     #: The IDs of what the pictures that came were drawn from.
     drawn: set[str] = field(default_factory=set)
 
@@ -535,6 +539,8 @@ class Step:
                     if picture.looks is not None and drawing is not None:
                         self.wrong += [f"The picture {name} {fault}" for fault in picture.looks(drawing)]
                     self.to_look_at.append(name)
+                    if picture.to_be_seen:
+                        self.to_be_seen.append(name)
 
 
 @dataclass
@@ -599,7 +605,7 @@ class Spec:
             self.run.wrong += [f"{self.name} {name}: {each}" for each in step.wrong]
             self.run.record.write(
                 "step done", spec=self.name, step=number, wrong=step.wrong, passed_over=step.passed_over,
-                to_look_at=step.to_look_at, words_checked=step.words_checked,
+                to_look_at=step.to_look_at, words_checked=step.words_checked, to_be_seen=step.to_be_seen,
             )
             print(f"  {name}: {'WRONG' if step.wrong else 'as expected'}", flush=True)
 
