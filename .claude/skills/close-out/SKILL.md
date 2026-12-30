@@ -142,10 +142,12 @@ league-facing guide changed.
    obvious one often mentions it in passing, and a module's guide can be stale about a
    prerequisite it only links to. Read the surrounding steps, not only the matching line: a
    guide can be wrong about the order while every sentence in it is individually true.
-5. **Does a live end-to-end spec quote what changed?** Grep `tests/e2e/*.md` for every command,
+5. **Does an end-to-end spec quote what changed?** Grep `tests/e2e/*.md` for every command,
    option, reply and post the change altered or removed. A spec step quotes them word for word,
    so a step that no longer matches `src/` is corrected in the same change, and a step the change
-   made redundant is removed. For a new command or flow a live run should cover, first look for a
+   made redundant is removed. **Its script in `tools/e2e/specs/` is changed with it**, where the spec names
+   one, and that spec is then played: `python tools/e2e <spec>`, which says what does not match. For a new
+   command or flow a run should cover, first look for a
    step in **any** spec that already tests the principle, and extend it; add a step only where none
    does. A step checks a useful outcome or an error a league would act on, never a refusal's
    wording, and never quotes the change queue's acknowledgement (`tests/e2e/README.md`, "Writing or

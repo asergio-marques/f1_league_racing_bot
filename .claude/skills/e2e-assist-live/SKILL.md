@@ -1,13 +1,16 @@
 ---
 name: "e2e-assist-live"
-description: "Assist the maintainer through a manual end-to-end spec in tests/e2e/, run live on the test server in test mode: set up the run's log and report, start, restart and stop the bot on the maintainer's word, and check what the bot posted and logged at each step against the spec. The maintainer types every command and judges the run. Invoke when the user names an e2e spec to run, or asks to resume a paused run."
+description: "Assist the maintainer through an end-to-end spec in tests/e2e/ that they run by hand, live on the test server in test mode: set up the run's log and report, start, restart and stop the bot on the maintainer's word, and check what the bot posted and logged at each step against the spec. The maintainer types every command and judges the run. Invoke only when the user asks to run a spec by hand or on real Discord, or to resume such a run. To run the specs, or to test a release candidate, use e2e-tester."
 argument-hint: "The spec, e.g. 08-full-season, or 'resume <spec>'"
 user-invocable: true
 ---
 
 # Assist a manual end-to-end run
 
-The maintainer is running one of the manual specs in `tests/e2e/` against the test server
+**This is not how a release is tested.** The `e2e-tester` skill does that, without a person, and no run by hand
+is owed beside it. This skill is for whoever wants to run a spec themselves.
+
+The maintainer is running one of the specs in `tests/e2e/` against the test server
 "Bot Dev Testing Sandbox", in test mode. **They run it:** they type every command on Discord,
 say when a step is done, and have the last word on every finding. You assist. You keep the run's
 log and report, start and restart the bot when they ask, and check at each step what the bot did
