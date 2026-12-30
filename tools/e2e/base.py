@@ -21,6 +21,7 @@ from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
 
+from . import to_judge
 from .fake_discord import state
 from .fake_discord.state import State
 from .run import Run
@@ -33,6 +34,9 @@ _LIVE = ("bot.db", "scheduler.db")
 #: What SQLite leaves beside a database that was not closed.
 _SIDE_FILES = ("bot.db-wal", "bot.db-shm", "scheduler.db-wal", "scheduler.db-shm")
 _ABOUT = "base.json"
+
+#: How everything opens that is wrong with a base as it is saved and tried.
+WRONG = "The saved base: "
 
 
 class BaseRefused(Exception):
@@ -97,15 +101,23 @@ def _made_with_another(tested: dict[str, object], testing: dict[str, object]) ->
     ]
 
 
-def find(runs: Path, testing: dict[str, object]) -> Path | None:
-    """The newest base under *runs* that a run *testing* something can start from, made by a run that passed."""
+def find(runs: Path, testing: dict[str, object], *, sound: bool = False) -> Path | None:
+    """The newest base under *runs* that a run *testing* something can start from, made by a run that passed. One that
+    is only to be *sound* may come of a run that had something wrong, as long as the base itself had not: a single
+    wrong word in `00-base` would otherwise keep every other spec from being run."""
     for run in past_runs("00-base", runs=runs):
         about = run / "base" / _ABOUT
-        if passed(run) and about.is_file() and not _made_with_another(
+        if (passed(run) or sound and _is_sound(run)) and about.is_file() and not _made_with_another(
             json.loads(about.read_text(encoding="utf-8"))["tested"], testing,
         ):
             return about.parent
     return None
+
+
+def _is_sound(run: Path) -> bool:
+    """Whether the run in the folder *run* reached its end and found nothing wrong with the base it saved."""
+    judged = to_judge.of(run)
+    return to_judge.reached_its_end(judged) and not any(each["text"].startswith(WRONG) for each in judged["wrong"])
 
 
 def save_checkpoint(run: Run, step: int) -> None:
