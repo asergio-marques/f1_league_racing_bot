@@ -54,9 +54,10 @@ class Tester:
 
     # ── What the tester does ──────────────────────────────────────────────
 
-    async def command(self, line: str, *, picks: Collection[str] = ()) -> Interaction:
+    async def command(self, line: str, *, picks: Collection[str] = (), typed_out: Collection[str] = ()) -> Interaction:
         """Run the command *line* and wait for the bot's first answer. Each option among *picks* must be one the bot
-        offers choices for."""
+        offers choices for. Where it does, what the line gives is picked from them, save for the options *typed_out*,
+        whose text is sent as it is typed, whatever is offered."""
         command, path, options, typed = self._read(line)
         resolved: dict[str, dict[str, Any]] = {}
         given: list[dict[str, Any]] = []
@@ -84,7 +85,8 @@ class Tester:
                 entry["focused"] = True
                 offered = await self._do(interactions.AUTOCOMPLETE, data())
                 del entry["focused"]
-                entry["value"] = _picked(offered.choices, value, f"`{line}`: {option['name']}")
+                if option["name"] not in typed_out:
+                    entry["value"] = _picked(offered.choices, value, f"`{line}`: {option['name']}")
             else:
                 entry["value"] = self._value(option, value, resolved, line)
         return await self._do(interactions.COMMAND, data())
