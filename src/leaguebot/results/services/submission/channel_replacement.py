@@ -48,8 +48,8 @@ back and that approving the reports posts them all, whether or not the prompt ha
 nothing where a stopped prompt's held-back line is carried over, where the opening that follows
 records it as Incomplete, or for an appeals review, the reports' approval having posted the tables.
 Only an opening asked for a member and returning from no resubmission records it, whether
-``ask_review`` asks for it or finds it already in hand: the bot's writes no line, and a cancel's the
-cancel's alone.
+``ask_review`` asks for it or finds it already in hand: the bot's writes no line, and a cancel's or
+a failure's its own alone.
 
 **None of the three jobs can be discarded**: the round would have no submission channel, or take no
 results, until the bot restarts. Each does nothing, or is dropped, where the row is gone or closed,
