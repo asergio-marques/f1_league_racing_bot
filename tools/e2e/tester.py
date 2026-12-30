@@ -217,6 +217,13 @@ class Tester:
             if (needed and not text) or (text and not least <= len(text) <= most):
                 raise CannotDo(f"{what} takes {max(least, 1 if needed else 0)} to {most} characters, not {len(text)}")
             return {"value": text}
+        if field["type"] == forms.SELECT:
+            if not answer:
+                if needed:
+                    raise CannotDo(f"{what} needs a choice")
+                return {"values": []}
+            shown = [{"name": option["label"], "value": option["value"]} for option in field["options"]]
+            return {"values": [_picked(shown, answer, what)]}
         chosen = [self.find_role(answer).id] if answer else []
         if needed and not chosen:
             raise CannotDo(f"{what} needs a role")
