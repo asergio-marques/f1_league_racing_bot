@@ -8,7 +8,8 @@ Four guards are set before it too:
 
 - **The bot under test is the run's copy.** Where `leaguebot` would load from anywhere else, nothing starts.
 - **Nothing leaves this machine.** A connection to anywhere else is refused, and said on a line that starts
-  with `GUARD`, which fails the run. It is an audit hook, which nothing the bot does can take off.
+  with `GUARD`, which fails the run. It is an audit hook, which nothing the bot does can take off. It does not reach into the
+  programs the bot starts, git and Inkscape, which have no business with the network.
 - **Ctrl-C works.** A program started from a background shell is told to ignore it, and so is every program
   it starts in turn: the bot could then be stopped only by killing it.
 - **The bot does not outlive its run.** Its standard input is a pipe from the run, which closes when the run
@@ -40,7 +41,7 @@ def _say(line: str) -> None:
 
 
 def _refuse_other_machines(event: str, args: tuple[Any, ...]) -> None:
-    if event in ("socket.connect", "socket.sendto"):
+    if event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
         address = args[1]
         # Anything but a pair or more is the path of a socket on this machine.
         host = address[0] if isinstance(address, tuple) else None
