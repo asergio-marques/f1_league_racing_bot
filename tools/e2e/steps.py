@@ -65,6 +65,9 @@ _PERMISSIONS = {
     "use commands": permissions.USE_APPLICATION_COMMANDS, "manage messages": permissions.MANAGE_MESSAGES,
 }
 
+#: The part of a picture a line of the log's notices is about, where it names one.
+_FIELD = re.compile(r"^- `([^`]+)` — ", re.MULTILINE)
+
 #: What the bot marks a typed message with while it is at work on it.
 MARK = "⏳"
 
@@ -149,6 +152,8 @@ class Step:
     #: What may go wrong beneath the step, each once.
     allowed: list[str] = field(default_factory=list)
     to_look_at: list[str] = field(default_factory=list)
+    #: The IDs of what the pictures that came were drawn from.
+    drawn: set[str] = field(default_factory=set)
 
     # ── What the tester does ──────────────────────────────────────────────
 
@@ -218,6 +223,11 @@ class Step:
             await asyncio.sleep(0.1)
         self.wrong += wrong
         self._keep_pictures(replies, posts, changed, seen)
+        if self.drawn:
+            self.wrong += [
+                f"The log has a notice on {named}, which no picture that came has"
+                for message in seen.log for named in _FIELD.findall(message.content) if named not in self.drawn
+            ]
         self.spec.judged = len(self.spec.run.discord.state.happenings)
         return seen
 
@@ -459,6 +469,7 @@ class Step:
                     drawing = pictures.drawing_of(attachment.data, self.spec.run.folder.drawings)
                     canvas = pictures.canvas(self.spec.templates, picture.template)
                     self.wrong += pictures.keep(attachment, path, canvas, drawing)
+                    self.drawn |= {*drawing.words, *drawing.images} if drawing else set()
                     if picture.shows is not None and drawing is not None:
                         self.wrong += [f"The picture {name} {fault}" for fault in picture.shows(drawing)]
                     self.to_look_at.append(name)

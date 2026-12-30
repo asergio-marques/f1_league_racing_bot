@@ -80,7 +80,7 @@ class Notices:
             opens = f"{in_code(opening)} | "
             if not entry.startswith(opens):
                 return [f"does not open with {opens!r}"]
-            return self._faults(_blocks(entry.removeprefix(opens), _LOGGED), expected, [name for name, _lacking in expected])
+            return self._faults(_blocks(entry, _LOGGED, opens), expected, [name for name, _lacking in expected])
         return check
 
     def after(self, reply: str) -> Callable[[str], list[str]]:
@@ -176,7 +176,7 @@ def not_as_logged(state: State, replies: Iterable[Message | str], log: Iterable[
     that holds them, which is to the first message of it."""
     in_log = [
         (_told(heading[1]), first, lines) for first, entry in entries_of(log)
-        for heading, lines in _blocks(entry, _LOGGED) if heading
+        for heading, lines in _blocks(entry, _LOGGED, entry[:entry.rfind(" | ", 0, entry.find("\n")) + 3]) if heading
     ]
     texts = "\n".join(each if isinstance(each, str) else each.content for each in replies)
     told = "\n".join(line for line in texts.partition(f"{SECTION}\n")[2].split("\n") if line not in ("", SECTION))
@@ -199,12 +199,14 @@ def not_as_logged(state: State, replies: Iterable[Message | str], log: Iterable[
     return wrong
 
 
-def _blocks(text: str, heading: re.Pattern[str]) -> list[tuple[re.Match[str] | None, list[str]]]:
-    """The blocks of *text*, each a line like *heading* and the lines beneath it."""
+def _blocks(
+    text: str, heading: re.Pattern[str], opening: str = "",
+) -> list[tuple[re.Match[str] | None, list[str]]]:
+    """The blocks of *text*, each a line like *heading* and the lines beneath it. In the log the first heading stands
+    after who and what the entry is about, its *opening*, and the others may."""
     blocks: list[tuple[re.Match[str] | None, list[str]]] = []
     for line in text.split("\n"):
-        # The first block of a log entry stands after who and what the entry is about.
-        found = heading.fullmatch(line) or heading.fullmatch(line.rpartition(" | ")[2])
+        found = heading.fullmatch(line.removeprefix(opening)) if blocks or line.startswith(opening) else None
         if found or not blocks:
             blocks.append((found, [] if found else [line]))
         else:
