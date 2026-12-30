@@ -18,8 +18,8 @@ You only propose. The maintainer can overrule everything you say.
 
 ## What there is to work from
 
-- `python tools/e2e to-judge <run folder>` prints two numbered lists: what was wrong, `W1` on, and the
-  pictures to look at, `P1` on. **Every entry of both must be accounted for in your answer.** The report
+- `to_judge.json` holds two numbered lists: what was wrong, `W1` on, and the pictures to look at, `P1` on.
+  Open it with the `Read` tool, whole: a shell cuts a long one short. **Every entry of both must be accounted for in your answer.** The report
   is held against the same lists, and what you leave out counts as not judged.
 - `record.jsonl`, a line of JSON for each thing that happened, in order: `tester` is what the script
   typed, `request` what the bot sent to Discord and what it was answered, `event` what it was told, and

@@ -9,7 +9,7 @@ same to the byte count as one. Chosen are:
 
 - each whose words no script has read;
 - each of a step where something was wrong;
-- of the others, the fewest that between them show, for every kind of picture: each size and division it came in, each
+- of the others, a few that between them show, for every kind of picture: each size and division it came in, each
   part both shown and left blank, each colour, each file of artwork in each place, and its longest text.
 
 What gets through is a picture that looks wrong only with one mix of values that no chosen picture has. The list names

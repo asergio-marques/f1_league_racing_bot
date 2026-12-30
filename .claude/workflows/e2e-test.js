@@ -102,7 +102,7 @@ const verifierPrompt = r => `Judge the run of the end-to-end spec ${r.spec}.
 
 - Its folder: ${r.folder}
 - The checkout it was run from: ${checkout}. The spec is tests/e2e/${r.spec}.md in it.
-- What is to be judged: cd ${checkout} && ${python} tools/e2e to-judge ${r.folder}
+- What is to be judged: ${r.folder}/to_judge.json. Where a run cut short has none, this makes it: cd ${checkout} && ${python} tools/e2e to-judge ${r.folder} > /dev/null
 - The evidence folder, which you make if you need it: ${report}/evidence. Start each file's name with ${r.spec}.
 - Earlier reports on this machine: the other folders beside ${report}, where there are any.
 - The repository on GitHub: ${repo}. Name it in every gh command, as gh issue list --repo ${repo}: the checkout may be a copy.
