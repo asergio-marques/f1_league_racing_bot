@@ -957,3 +957,6 @@ async def script(run: Run) -> None:
                 run.wrong += [f"{NAME}: {each}" for each in season.not_as_left(last)]
                 if last < LAST:
                     save_checkpoint(run, last)
+    if season.spec.reached_its_end and run.bot.running:
+        await run.bot.stop()
+        season.spec.nothing_more()
