@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
@@ -13,18 +14,37 @@ from PIL import Image
 from .fake_discord.messages import Attachment, png_size
 
 
-def canvas(templates: Path, template: str) -> tuple[int, int]:
+@dataclass(frozen=True)
+class Canvas:
+    """The size of a template. A picture drawn on it may be smaller only where the template can be *cut*, which
+    it is after the last row or column that there is something for."""
+
+    width: int
+    height: int
+    cut_down: bool
+    cut_across: bool
+
+    def fits(self, width: int, height: int) -> bool:
+        return (
+            (width == self.width or (self.cut_across and 0 < width < self.width))
+            and (height == self.height or (self.cut_down and 0 < height < self.height))
+        )
+
+
+def canvas(templates: Path, template: str) -> Canvas:
     """The size of the pictures drawn from the shipped template called *template*, `calendar` for one."""
-    head = (templates / f"{template}_template.svg").read_text(encoding="utf-8")[:4000]
-    svg = re.search(r"<svg\b[^>]*>", head)
+    drawing = (templates / f"{template}_template.svg").read_text(encoding="utf-8")
+    svg = re.search(r"<svg\b[^>]*>", drawing)
     size = [re.search(rf'\s{side}="(\d+)(?:px)?"', svg[0]) for side in ("width", "height")] if svg else [None]
     if None in size:
         raise ValueError(f"The template {template} does not give its size")
-    return int(size[0][1]), int(size[1][1])
+    return Canvas(
+        int(size[0][1]), int(size[1][1]), "_vertical_crop_point" in drawing, "_horizontal_crop_point" in drawing,
+    )
 
 
-def keep(attachment: Attachment, path: Path, expected: tuple[int, int]) -> list[str]:
-    """Write *attachment* to *path*, and say what is wrong with it as a picture of the *expected* size."""
+def keep(attachment: Attachment, path: Path, expected: Canvas) -> list[str]:
+    """Write *attachment* to *path*, and say what is wrong with it as a picture drawn on the canvas *expected*."""
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(attachment.data)
     if png_size(attachment.data) == (None, None):
@@ -36,8 +56,8 @@ def keep(attachment: Attachment, path: Path, expected: tuple[int, int]) -> list[
     except (OSError, ValueError, SyntaxError) as error:
         return [f"{attachment.filename} is broken: {error}"]
     wrong = []
-    if picture.size != expected:
-        wrong.append(f"{attachment.filename} is {picture.size}, and its template {expected}")
+    if not expected.fits(*picture.size):
+        wrong.append(f"{attachment.filename} is {picture.size}, which its template does not come to: {expected}")
     if all(darkest == lightest for darkest, lightest in shades):
         wrong.append(f"{attachment.filename} is all one colour")
     return wrong
