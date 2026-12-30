@@ -1,0 +1,239 @@
+"""Messages: what a bot may put in one, what Discord refuses, and whom it notifies.
+
+The limits and the permissions are those of Discord's documentation, "Message", "Component Reference" and
+"Uploading Files". Discord does not document what it answers to a file sent without Attach Files; this server
+refuses it for the missing permission, as it refuses a message sent without Send Messages.
+
+Embeds, replies, reactions, stickers and Discord's newer layouts are not known here.
+"""
+from __future__ import annotations
+
+import re
+import struct
+from dataclasses import asdict, dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from .permissions import MENTION_EVERYONE, in_channel
+from .refusals import Errors, Refusal, Unknown, only
+
+if TYPE_CHECKING:
+    from .state import Channel, State
+
+MOST_CONTENT = 2000
+MOST_FILES = 10
+#: For a file, and for the whole request.
+MOST_FILE_BYTES = 20 * 1024 * 1024
+MOST_REQUEST_BYTES = 25 * 1024 * 1024
+MOST_ROWS = MOST_BUTTONS = 5
+
+EPHEMERAL, LOADING = 1 << 6, 1 << 7
+
+ROW, BUTTON = 1, 2
+LINK = 5
+
+_FIELDS = {
+    "content", "tts", "nonce", "enforce_nonce", "embeds", "components", "attachments", "allowed_mentions", "flags",
+}
+_MENTIONS = {"users": re.compile(r"<@!?(\d+)>"), "roles": re.compile(r"<@&(\d+)>")}
+
+
+@dataclass
+class Upload:
+    """A file as a request carries it."""
+
+    filename: str
+    content_type: str
+    data: bytes
+
+
+@dataclass
+class Attachment:
+    id: str
+    filename: str
+    content_type: str
+    size: int
+    #: Where it is a PNG.
+    width: int | None = None
+    height: int | None = None
+    #: The file itself, which a saved server does not keep.
+    data: bytes = field(default=b"", repr=False)
+
+    def payload(self) -> dict[str, Any]:
+        address = f"http://127.0.0.1/attachments/{self.id}/{self.filename}"
+        return {
+            "id": self.id, "filename": self.filename, "content_type": self.content_type, "size": self.size,
+            "url": address, "proxy_url": address, "width": self.width, "height": self.height,
+        }
+
+
+@dataclass
+class Message:
+    id: str
+    channel_id: str
+    author_id: str
+    content: str = ""
+    components: list[dict[str, Any]] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
+    flags: int = 0
+    #: Those named in the text whom the message was allowed to notify, and the roles.
+    mentions: list[str] = field(default_factory=list)
+    mention_roles: list[str] = field(default_factory=list)
+    #: The roles, among those, whose members are really notified.
+    pings: list[str] = field(default_factory=list)
+    created_at: str = ""
+    edited_at: str | None = None
+
+    @property
+    def private(self) -> bool:
+        """Whether only the member it answers can see it."""
+        return bool(self.flags & EPHEMERAL)
+
+    @property
+    def loading(self) -> bool:
+        """Whether it still says that the bot is thinking."""
+        return bool(self.flags & LOADING)
+
+    def payload(self, state: State) -> dict[str, Any]:
+        return {
+            "id": self.id, "channel_id": self.channel_id, "type": 0, "content": self.content,
+            "author": state.user(self.author_id).payload(), "embeds": [], "components": self.components,
+            "attachments": [each.payload() for each in self.attachments], "flags": self.flags,
+            "mentions": [state.user(each).payload() for each in self.mentions],
+            "mention_roles": list(self.mention_roles), "mention_everyone": False, "pinned": False, "tts": False,
+            "timestamp": self.created_at, "edited_timestamp": self.edited_at,
+        }
+
+
+def write(
+    state: State, message: Message, channel: Channel, body: dict[str, Any], files: list[Upload], *,
+    webhook: bool = False,
+) -> None:
+    """Put into *message* what *body* and *files* hold, or refuse it as Discord does and change nothing.
+
+    A field the body leaves out stays as it is. A *webhook* message, which every reply to an interaction is,
+    notifies only the users it names unless it says otherwise.
+    """
+    only(body, _FIELDS, "the message")
+    if body.get("embeds"):
+        raise Unknown("the message has an embed, which this server does not know yet")
+    if body.get("tts"):
+        raise Unknown("the message is to be read aloud, which this server does not know")
+    if (body.get("flags") or 0) & ~EPHEMERAL:
+        raise Unknown(f"the message has flags this server does not know: {body['flags']}")
+    if sum(len(each.data) for each in files) > MOST_REQUEST_BYTES or any(
+        len(each.data) > MOST_FILE_BYTES for each in files
+    ):
+        raise Refusal(413, 40005, "Request entity too large")
+
+    errors = Errors()
+    content = (body["content"] or "") if "content" in body else message.content
+    if len(content) > MOST_CONTENT:
+        errors.add(("content",), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_CONTENT} or fewer in length.")
+    components = message.components
+    if "components" in body:
+        components = _components(body["components"] or [], errors)
+    attachments = _attachments(state, message, body, files)
+    if len(attachments) > MOST_FILES:
+        errors.add(("attachments",), "BASE_TYPE_MAX_LENGTH", f"Must be {MOST_FILES} or fewer in length.")
+    allowed = _allowed(body.get("allowed_mentions"), webhook, errors)
+    errors.raise_any()
+    if not content.strip() and not components and not attachments:
+        raise Refusal(400, 50006, "Cannot send an empty message")
+
+    message.content, message.components, message.attachments = content, components, attachments
+    message.flags &= ~LOADING
+    if "content" in body:
+        named = {kind: list(dict.fromkeys(mention.findall(content))) for kind, mention in _MENTIONS.items()}
+        users = [each for each in named["users"] if each in state.server.members and allowed("users", each)]
+        roles = [each for each in named["roles"] if each in state.server.roles and allowed("roles", each)]
+        may_ping_all = in_channel(state.server, message.author_id, channel) & MENTION_EVERYONE
+        message.mentions, message.mention_roles = users, roles
+        message.pings = [each for each in roles if state.server.roles[each].mentionable or may_ping_all]
+        if re.search(r"@(everyone|here)\b", content) and allowed("everyone", ""):
+            raise Unknown("the message may notify everyone, which this server does not know")
+
+
+def _allowed(asked: dict[str, Any] | None, webhook: bool, errors: Errors) -> Any:
+    """Whether a message may notify the one of a kind that is asked about."""
+    if asked is None:
+        return lambda kind, _id: kind == "users" or not webhook
+    only(asked, {"parse", "users", "roles", "replied_user"}, "allowed_mentions")
+    parse = asked.get("parse") or []
+    for kind in ("users", "roles"):
+        if kind in parse and asked.get(kind):
+            errors.add(("allowed_mentions",), "MESSAGE_ALLOWED_MENTIONS_PARSE_EXCLUSIVE",
+                       f'parse:["{kind}"] and {kind}: [ids...] are mutually exclusive.')
+    given = {kind: {str(each) for each in asked.get(kind) or []} for kind in ("users", "roles")}
+    return lambda kind, id_: kind in parse or id_ in given.get(kind, ())
+
+
+def _attachments(state: State, message: Message, body: dict[str, Any], files: list[Upload]) -> list[Attachment]:
+    """The message's files once *body* is through: those it keeps, and the new ones after them."""
+    kept = message.attachments
+    if "attachments" in body:
+        # One of the request's own files is listed here by its place among them, and one kept by its ID.
+        for each in body["attachments"]:
+            only(each, {"id", "filename", "description"}, "an attachment")
+        ids = {str(each["id"]) for each in body["attachments"]}
+        kept = [each for each in kept if each.id in ids]
+    return [*kept, *(
+        Attachment(state.ids.next(), each.filename, each.content_type, len(each.data), *png_size(each.data), each.data)
+        for each in files
+    )]
+
+
+def png_size(data: bytes) -> tuple[int, int] | tuple[None, None]:
+    """The width and height *data* gives itself, where it starts as a PNG does."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None, None
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
+
+
+def _components(rows: list[dict[str, Any]], errors: Errors) -> list[dict[str, Any]]:
+    """The buttons of a message, as Discord gives them back: each with a number of its own."""
+    if len(rows) > MOST_ROWS:
+        errors.add(("components",), "BASE_TYPE_BAD_LENGTH", f"Must be between 1 and {MOST_ROWS} in length.")
+    made: list[dict[str, Any]] = []
+    taken: set[str] = set()
+    number = 0
+    for at, row in enumerate(rows):
+        if row.get("type") != ROW:
+            raise Unknown(f"the message has a component of the kind {row.get('type')}, which this server does not know")
+        only(row, {"type", "id", "components"}, "a row of components")
+        number += 1
+        held: list[dict[str, Any]] = []
+        made.append({"type": ROW, "id": number, "components": held})
+        if not 1 <= len(row["components"]) <= MOST_BUTTONS:
+            errors.add(("components", at, "components"), "BASE_TYPE_BAD_LENGTH",
+                       f"Must be between 1 and {MOST_BUTTONS} in length.")
+        for index, button in enumerate(row["components"]):
+            where = ("components", at, "components", index)
+            if button.get("type") != BUTTON or button.get("style") == LINK or button.get("emoji"):
+                raise Unknown(f"the message has a component this server does not know: {button}")
+            only(button, {"type", "id", "style", "label", "custom_id", "disabled", "emoji", "url"}, "a button")
+            errors.length((*where, "label"), button.get("label"), 1, 80)
+            errors.length((*where, "custom_id"), button.get("custom_id"), 1, 100)
+            if button.get("custom_id") in taken:
+                errors.add((*where, "custom_id"), "COMPONENT_CUSTOM_ID_DUPLICATED",
+                           "Component custom id cannot be duplicated")
+            taken.add(button.get("custom_id"))
+            number += 1
+            held.append({
+                "type": BUTTON, "id": number, "style": button["style"], "label": button.get("label"),
+                "custom_id": button.get("custom_id"), "disabled": bool(button.get("disabled")),
+            })
+    return made
+
+
+def saved(message: Message) -> dict[str, Any]:
+    """*message* as a saved server keeps it: whole, but for its files' contents."""
+    held = asdict(message)
+    for attachment in held["attachments"]:
+        del attachment["data"]
+    return held
+
+
+def opened(held: dict[str, Any]) -> Message:
+    """The message `saved` made *held* of."""
+    return Message(**{**held, "attachments": [Attachment(**each) for each in held["attachments"]]})

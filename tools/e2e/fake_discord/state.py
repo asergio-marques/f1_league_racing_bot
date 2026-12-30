@@ -1,4 +1,4 @@
-"""What the fake Discord holds: one server, its members, roles and channels, and the bot's application.
+"""What the fake Discord holds: one server, its members, roles, channels and messages, and the bot's application.
 
 Each class gives its own payload, in the form Discord sends it.
 """
@@ -7,7 +7,12 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from .messages import Message
+
+if TYPE_CHECKING:
+    from .interactions import Interaction
 
 #: The first millisecond of 2015, from which Discord counts the time an ID holds.
 DISCORD_EPOCH_MS = 1420070400000
@@ -23,6 +28,11 @@ EVERYONE_PERMISSIONS = 2222085186637376
 BOT_PERMISSIONS = 1 << 10 | 1 << 11 | 1 << 14 | 1 << 15 | 1 << 16 | 1 << 13 | 1 << 4 | 1 << 28
 
 
+def made_at(id_: str) -> datetime:
+    """When the ID *id_* was given out, as Discord reads it from the ID itself."""
+    return datetime.fromtimestamp(((int(id_) >> 22) + DISCORD_EPOCH_MS) / 1000, UTC)
+
+
 class Snowflakes:
     """Gives out Discord's IDs, each holding the real time it was made and higher than the last.
 
@@ -30,8 +40,8 @@ class Snowflakes:
     made-up number will not do.
     """
 
-    def __init__(self) -> None:
-        self._last = 0
+    def __init__(self, last: int = 0) -> None:
+        self._last = last
 
     def next(self) -> str:
         made = (time.time_ns() // 1_000_000 - DISCORD_EPOCH_MS) << 22
@@ -89,16 +99,31 @@ class Role:
 
 
 @dataclass
+class Overwrite:
+    """What a channel allows or denies one role, or one member, whatever the server says."""
+
+    id: str
+    #: `permissions.ROLE` or `permissions.MEMBER`.
+    type: int
+    allow: int = 0
+    deny: int = 0
+
+    def payload(self) -> dict[str, Any]:
+        return {"id": self.id, "type": self.type, "allow": str(self.allow), "deny": str(self.deny)}
+
+
+@dataclass
 class Channel:
     id: str
     name: str
     position: int
     type: int = TEXT_CHANNEL
+    overwrites: list[Overwrite] = field(default_factory=list)
 
     def payload(self) -> dict[str, Any]:
         return {
             "id": self.id, "type": self.type, "name": self.name, "position": self.position,
-            "permission_overwrites": [], "parent_id": None, "topic": None, "nsfw": False,
+            "permission_overwrites": [each.payload() for each in self.overwrites], "parent_id": None, "topic": None, "nsfw": False,
             "last_message_id": None, "rate_limit_per_user": 0, "flags": 0,
         }
 
@@ -140,6 +165,19 @@ class Server:
         }
 
 
+#: What can become of a message.
+POSTED, EDITED, DELETED = "posted", "edited", "deleted"
+
+
+@dataclass(frozen=True)
+class Happening:
+    """One thing that became of a message, and what the message said once it had."""
+
+    kind: str
+    message: Message
+    content: str
+
+
 @dataclass
 class State:
     """Everything the fake Discord holds. The tester owns the server and the bot's application."""
@@ -150,11 +188,23 @@ class State:
     server: Server
     #: The bot's commands as last synced, by where they show: None everywhere, or a server's ID.
     commands: dict[str | None, list[dict[str, Any]]] = field(default_factory=dict)
+    #: Every message that stands, by its ID, those only the tester sees among them.
+    messages: dict[str, Message] = field(default_factory=dict)
+    #: Everything that became of any message while this server ran, in order.
+    happenings: list[Happening] = field(default_factory=list)
+    #: What the tester did with the bot while this server ran, by each one's token.
+    interactions: dict[str, Interaction] = field(default_factory=dict)
 
     @property
     def application_id(self) -> str:
         """The bot's application, which has the bot user's ID, as every new one has."""
         return self.bot.id
+
+    def user(self, id_: str) -> User:
+        return self.server.members[id_].user
+
+    def happened(self, kind: str, message: Message) -> None:
+        self.happenings.append(Happening(kind, message, message.content))
 
     def sync_commands(self, commands: list[dict[str, Any]], *, server_id: str | None) -> list[dict[str, Any]]:
         """Make *commands* the whole of what shows everywhere, or on the server *server_id* alone, and give
@@ -170,6 +220,21 @@ class State:
         ]
         self.commands[server_id] = synced
         return synced
+
+
+def add_role(state: State, name: str, *, mentionable: bool = False) -> Role:
+    """Make a role, as its owner would: beneath the bot's own, which rises above it."""
+    own = next(role for role in state.server.roles.values() if role.managed)
+    role = Role(state.ids.next(), name, own.position, mentionable=mentionable)
+    own.position += 1
+    state.server.roles[role.id] = role
+    return role
+
+
+def add_channel(state: State, name: str) -> Channel:
+    channel = Channel(state.ids.next(), name, len(state.server.channels))
+    state.server.channels[channel.id] = channel
+    return channel
 
 
 def new_state() -> State:
