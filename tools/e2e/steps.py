@@ -5,8 +5,8 @@ each message changed or deleted, word for word and in order. Whatever comes that
 wrong as well, and so is anything the server or the bot's own log complains of meanwhile.
 
 **A step is over when the bot is done,** and no clock says when that is: nobody waits for an answer, no request
-is being answered and the bot's change queue holds nothing more to do. The queue is read from the run's own
-database, and never written. So a slow machine takes longer and judges the same. Only a bot that does nothing
+is being answered, the bot's change queue holds nothing more to do and its process sleeps. The queue is read
+from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot that does nothing
 at all for `SECONDS_STILL` while there is work left is given up on.
 
 **A wrong text does not end a spec:** it is recorded, and the next step runs. What cannot be done ends it
@@ -147,9 +147,9 @@ class Step:
         before: tuple[int, int] | None = None
         moved_at = 0.0
         while True:
-            await self.spec.settled()
+            worked = await self.spec.settled()
             seen, wrong = self._judge(replies, posts, log, changed, deleted, channels)
-            if (at := self.spec.progress()) != before:
+            if (at := self.spec.progress()) != before or worked:
                 before, moved_at = at, time.monotonic()
             if not wrong or time.monotonic() - moved_at > SECONDS_OF_GRACE:
                 break
@@ -382,8 +382,9 @@ class Spec:
             reached = self.done[-1] if self.done else 0
             self.run.wrong.append(f"{self.name}: steps {reached + 1} to {self.last} were not reached")
 
-    async def settled(self) -> None:
-        """Wait until the bot has done everything it was asked for."""
+    async def settled(self) -> bool:
+        """Wait until the bot has done everything it was asked for. Returns whether there was anything left to do."""
+        worked = False
         quiet_since = moved_at = time.monotonic()
         before = self.progress()
         while True:
@@ -394,8 +395,9 @@ class Spec:
             left = self._left_to_do()
             if left is None:
                 if now - quiet_since >= SECONDS_QUIET:
-                    return
+                    return worked
             else:
+                worked = True
                 quiet_since = now
                 if now - moved_at > SECONDS_STILL:
                     raise CannotDo(f"The bot has done nothing for {SECONDS_STILL:.0f} seconds, and {left}")
@@ -429,7 +431,10 @@ class Spec:
             return f"its database cannot be read: {error}"
         if stopped:
             raise CannotDo(f"The bot's change queue has stopped: {stopped}")
-        return f"its change queue holds {changes}" if changes else None
+        if changes:
+            return f"its change queue holds {changes}"
+        # It may have taken a press or a form without a word, and be at work on it with nothing to show yet.
+        return "its process is still at work" if self.run.bot.working else None
 
 
 def _faults(expected: Text, came: str) -> list[str]:

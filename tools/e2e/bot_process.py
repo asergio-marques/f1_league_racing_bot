@@ -69,6 +69,22 @@ class BotProcess:
     def running(self) -> bool:
         return self._process is not None and self._process.returncode is None
 
+    @property
+    def working(self) -> bool:
+        """Whether any thread of the bot is running, waits for its turn to, or waits for the disk, at this instant.
+        One that is done sleeps until something comes."""
+        if self._process is None:
+            return False
+        for stat in Path(f"/proc/{self._process.pid}/task").glob("*/stat"):
+            try:
+                # The state follows the thread's name, which stands in brackets and may hold any.
+                state = stat.read_text().rpartition(")")[2].split()[0]
+            except (FileNotFoundError, ProcessLookupError):
+                continue  # It ended meanwhile.
+            if state in "RD":
+                return True
+        return False
+
     async def start(self) -> int:
         """Start the bot and wait until it is up. Returns how many commands it says it synced everywhere.
 
