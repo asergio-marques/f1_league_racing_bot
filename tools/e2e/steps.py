@@ -394,6 +394,16 @@ class Step:
         what = subject.content.split("\n")[0] or ", ".join(each.filename for each in subject.attachments)
         return f"In #{where} {what!r}, {moment.kind},"
 
+    def check_logged_in_order(self, log: Iterable[Message], *entries: str) -> None:
+        """Check that the *log* holds one entry opening with each of *entries*, one after the other, whatever else
+        stands between them."""
+        came = [entry for _first, entry in entries_of(log)]
+        at = [[number for number, entry in enumerate(came) if entry.startswith(in_code(each))] for each in entries]
+        self.check(
+            all(len(each) == 1 for each in at) and at == sorted(at),
+            f"The log does not hold these in this order, but as its entries {at}:\n{_block(chr(10).join(entries))}",
+        )
+
     def check_permissions(self, channel: str, expected: Mapping[str, tuple[Sequence[str], Sequence[str]]]) -> None:
         """Check that *channel* sets the permissions *expected* and no other: by the name of a role or a member, what
         each is allowed and what each is denied."""

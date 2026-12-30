@@ -170,7 +170,7 @@ class Sanction:
     says: str
     why: str
     told: str
-    logged: Text
+    logged: str
 
 
 class Season(League):
@@ -764,10 +764,11 @@ class Season(League):
 
     async def approve_reports(
         self, step: Step, round_: Round, *, decisions: Sequence[Decided] = (), pardons: int = 0,
-        pressed: Message | None = None, sanction: Sanction | None = None,
+        pressed: Message | None = None, sanction: Sanction | None = None, sanction_logged_last: bool = False,
     ) -> None:
         """Press **✅ Approve** on the review of the reports, or on the question *pressed*, which grants the *pardons*
-        and announces the *decisions*, and carries out the *sanction* where a limit was reached."""
+        and announces the *decisions*, and carries out the *sanction* where a limit was reached. The log tells of that
+        after the approval only where the step says so."""
         review, here = self.review(round_), round_.results_channel()
         division, step_ = round_.division, step.number
         cards, card_jobs = self.cards_as(round_, sanction, with_banner=not decisions) if sanction else ([], [])
@@ -804,6 +805,8 @@ class Season(League):
             ],
             log_in_any_order=True,
         )
+        if sanction and sanction_logged_last:
+            step.check_logged_in_order(seen.log, f"{self.you} | Penalty review approved | ", sanction.logged)
         self.check_approval_order(step, round_, seen, [*old, *sheet, *lineup], verdicts=len(verdicts))
         if sanction:
             up = {what: seen.posts.get(round_.here(what), []) for what in ("verdicts", "attendance", "lineup")}

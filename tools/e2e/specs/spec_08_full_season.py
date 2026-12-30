@@ -228,7 +228,7 @@ class FullSeason(Season):
                 staged=penalties, warnings=warned,
             )
         async with self.spec.step(44) as step:
-            await self.approve_reports(step, D1R2, decisions=penalties, pardons=1, sanction=Sanction(
+            await self.approve_reports(step, D1R2, decisions=penalties, pardons=1, sanction_logged_last=True, sanction=Sanction(
                 "Pim Prasert", "Moved to Reserve", "Moved to Reserve due to accumulation of attendance points.",
                 "Pim Prasert has reached the 5 attendance point limit in order to be removed from their full-time seat. "
                 "Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time "
@@ -815,7 +815,7 @@ class FullSeason(Season):
         first, second = self.accepted(round_, session, text)
         return [first.replace(f"session: {session}", f"session: {code}"), second]
 
-    def sanctioned(self, what: str, name: str, how: str) -> Text:
+    def sanctioned(self, what: str, name: str, how: str) -> str:
         """What the log says of a sanction on the driver *name*."""
         with closing(sqlite3.connect(f"file:{self.run.folder.bot / 'bot.db'}?mode=ro", uri=True)) as db:
             ((profile,),) = db.execute(
