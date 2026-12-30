@@ -585,7 +585,7 @@ class Spec:
         included: a batch of them is posted only once the last is ready."""
         folder = self.run.folder
         times = folder.inkscape_times
-        return folder.record.stat().st_size, folder.host_log.stat().st_size, times.stat().st_size if times.exists() else 0
+        return folder.record.stat().st_size, self.run.bot.said, times.stat().st_size if times.exists() else 0
 
     def _left_to_do(self) -> str | None:
         """What the bot has still to do, in words, or None where it is done."""

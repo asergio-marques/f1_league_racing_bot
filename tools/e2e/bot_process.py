@@ -31,6 +31,9 @@ EXPECTED_WARNINGS = (
     "discord.client: davey is not installed, voice will NOT be supported",
 )
 
+#: What discord.py says every ten seconds of a bot that is stuck, from a thread of its own.
+_STUCK = re.compile(r"heartbeat blocked for more than \d+ seconds")
+
 _ENTRY = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} \[(\w+)\] (.*)$")
 WRONG_LEVELS = ("WARNING", "ERROR", "CRITICAL")
 _TRACEBACK = "Traceback (most recent call last):"
@@ -64,6 +67,8 @@ class BotProcess:
         self._discord = discord
         self._process: asyncio.subprocess.Process | None = None
         self._starts: list[_Start] = []
+        #: The size of the host log when `said` last counted, and what it came to.
+        self._counted: tuple[int, int] = (0, 0)
 
     @property
     def running(self) -> bool:
@@ -84,6 +89,15 @@ class BotProcess:
             if state in "RD":
                 return True
         return False
+
+    @property
+    def said(self) -> int:
+        """How many things the bot has printed, those apart that only tell of its being stuck: they come for as long as
+        it is, and would pass for work."""
+        if (size := self._log_size()) != self._counted[0]:
+            entries = _entries(self._log(0, None))
+            self._counted = size, sum(_STUCK.search(entry[0]) is None for entry in entries)
+        return self._counted[1]
 
     async def start(self) -> int:
         """Start the bot and wait until it is up. Returns how many commands it says it synced everywhere.
