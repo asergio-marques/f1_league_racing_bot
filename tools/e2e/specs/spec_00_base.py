@@ -16,12 +16,12 @@ from ..fake_discord.messages import Message
 from ..fake_discord.state import made_at
 from ..notices import Lacking, Notices, not_as_logged
 from ..run import Run
-from ..steps import Picture, Said, Spec, Step
-from ..tester import CannotDo, Tester
+from ..steps import Said, Step
 from .fixture import (
     DIVISIONS, DRIVERS, ROUNDS, TEAMS, badges, drivers_of, flags, full_name, in_calendar, in_driver_table, in_lineup,
     in_results, in_team_table, prepare_server,
 )
+from .league import League, last_of, picture
 from .restoring import prove
 
 NAME = "00-base"
@@ -81,12 +81,6 @@ SETTINGS = (
     "**Weather Config**\n", "\n".join(["**Image output**", *(f"  ✅ {output}" for output in IMAGE_OUTPUTS), ""]),
 )
 
-#: What the file of a picture is named after, where it is not its template.
-SUBJECTS = {
-    "results_qualifying": "qualifying_results", "results_race": "race_results", "rsvp": "checkin",
-    "verdicts": "verdict",
-}
-
 #: What step 2 has deleted.
 DATABASE_FILES = (
     "bot.db", "bot.db-wal", "bot.db-shm", "scheduler.db", "scheduler.db-wal", "scheduler.db-shm", "bot.bkup.db",
@@ -103,48 +97,12 @@ def opening(line: str) -> Callable[[str], list[str]]:
     return check
 
 
-def picture(template: str, division: str, round_: int | None = None) -> Picture:
-    """The picture drawn from *template* for *division*, whose file says what it shows, and of whom."""
-    of = f"season1_division{DIVISIONS.index(division) + 1}" + ("" if round_ is None else f"_round{round_}")
-    return Picture(template, f"{of}_{SUBJECTS.get(template, template)}.png")
-
-
-def last_of(messages: Sequence[Message]) -> Message:
-    if not messages:
-        raise CannotDo("The message with the button never came")
-    return messages[-1]
-
-
-class Base:
-    """The names of this run's server, as the bot writes them, and the spec's parts."""
+class Base(League):
+    """The spec's parts, on a server prepared for them."""
 
     def __init__(self, run: Run) -> None:
         prepare_server(run.discord.state)
-        self.run = run
-        run.nobody = frozenset(str(driver.id) for driver in DRIVERS)
-        self.tester = Tester(run.discord, "#bot-commands")
-        self.spec = Spec(NAME, run, self.tester, "bot-log", LAST)
-        me = run.discord.state.tester
-        self.me = f"<@{me.id}>"
-        self.you = f"`{me.display_name}` ({self.me})"
-
-    def role(self, name: str) -> str:
-        return f"<@&{self.tester.find_role(name).id}>"
-
-    def channel(self, name: str) -> str:
-        return f"<#{self.tester.find_channel(name).id}>"
-
-    def success(self, command: str, *beneath: str) -> str:
-        """The log entry of *command*, done, with the lines *beneath*."""
-        return "\n".join([f"{self.you} | {command} | Success", *(f"  {each}" for each in beneath)])
-
-    async def setting(
-        self, step: Step, line: str, reply: str, *beneath: str, logged: str, channels: Sequence[str] = (),
-    ) -> None:
-        """Run the command *line*, which answers *reply* and is *logged* as done, with the lines *beneath*. It sets
-        the permissions of *channels*."""
-        await step.command(line)
-        await step.expect(replies=[reply], log=[self.success(logged, *beneath)], channels=channels)
+        super().__init__(run, NAME, LAST)
 
     # ── Part A — The server, the modules and the teams ────────────────────
 
