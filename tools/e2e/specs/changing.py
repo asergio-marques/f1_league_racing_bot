@@ -1,0 +1,187 @@
+"""What several specs do to a running season: an amendment or a cancellation, asked for and then confirmed."""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from ..fake_discord.messages import Message
+from ..notices import Notices, all_of, not_as_logged
+from ..steps import Expected, Said, Seen, Step, Text, deleted, posted
+from .league import last_of
+from .season import FINAL, Season, driver, named
+from .story import Round
+
+#: What a question says once its button is pressed.
+CONFIRMED = "✅ Confirmed. The outcome follows."
+UNDONE = "**This cannot be undone.**"
+
+
+def asks_about(*names: str) -> Text:
+    """A check of a question that names each of *names* and says at its end that there is no way back."""
+    def check(text: str) -> list[str]:
+        wrong = [f"does not name {each}" for each in names if each not in text]
+        return wrong if text.endswith(UNDONE) else [*wrong, f"does not end with {UNDONE}"]
+    return check
+
+
+class Changing(Season):
+    """A season that is changed while it runs."""
+
+    async def ask(
+        self, step: Step, line: str, question: Text, button: str, *, typed_out: Sequence[str] = (),
+    ) -> Message:
+        """Run the command *line*, which brings a *question* with *button* and one to keep things as they are. Gives the
+        question."""
+        await step.command(line, typed_out=typed_out)
+        return last_of((await step.expect(replies=[Said(question, buttons=(button, "Keep it"))])).replies)
+
+    async def confirm_it(
+        self, step: Step, question: Message, button: str, reply: Text | Said, *, log: Sequence[Text],
+        jobs: Sequence[Notices] = (), caused: str = "", log_in_any_order: bool = True, **expected: Any,
+    ) -> Seen:
+        """Press *button* on the *question*, which closes, and is answered *reply*. The pictures this draws bring the
+        notices of the *jobs*, one entry of the log for each, for the change *caused*."""
+        await step.press(question, button)
+        if jobs:
+            assert isinstance(reply, str)
+            reply = Said(all_of(jobs).after(reply), goes_on=True)
+        seen = await step.expect(
+            replies=[reply], changed=[(question, CONFIRMED)],
+            log=[*log, *(job.entry(f"{self.you} | {caused}") for job in jobs)], log_in_any_order=log_in_any_order,
+            **expected,
+        )
+        if jobs:
+            step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+        return seen
+
+    def round_list(self, division: str, step: int) -> list[str]:
+        """The rounds of *division* as an amendment's reply lists them."""
+        return ["**Rounds:**", *(
+            f"  Round {each.number}: {each.format} @ {'TBD' if each.is_mystery else each.track.name} — "
+            f"<t:{each.start.timestamp():.0f}:F>" for each in self.story.rounds_of(division, step)
+        )]
+
+    async def amend(
+        self, step: Step, round_: Round, question: Message, *beneath: str, invalidated: str = "",
+    ) -> None:
+        """Go through with the *question* whether to amend *round_*, as it stands before: its calendar is posted again. A
+        call that is up is taken down, and its forecast gives way to the notice that it is *invalidated*. The log has the
+        lines *beneath* the round's own."""
+        division = round_.division
+        calendar, before = round_.here("calendar"), self.standing(round_.here("calendar"))
+        calls, forecasts = (self.standing(round_.here(what)) if invalidated else [] for what in ("rsvp", "weather"))
+        posts: dict[str, list[Expected]] = {calendar: [self.calendar_as(division, step.number)]}
+        if invalidated:
+            posts[round_.here("weather")] = [Said(invalidated, pings=(division,))]
+        seen = await self.confirm_it(
+            step, question, f"✏️ Amend round {round_.number}",
+            "\n".join(["✅ Round amended successfully.", "", *self.round_list(division, step.number)]),
+            log=[self.success("/round amend", f"round {round_.number} in **{division}**", *beneath)],
+            jobs=[self.calendar_notices(division, step.number)], caused=f"`/round amend` of round {round_.number}",
+            posts=posts, deleted=[*calls, *forecasts, *before],
+        )
+        step.check_order(
+            deleted(calls), deleted(forecasts), posted(seen.posts.get(round_.here("weather"), [])),
+            posted(seen.posts.get(calendar, [])), deleted(before),
+        )
+
+    @staticmethod
+    def called_off(round_: Round, says: str) -> Said:
+        """The notice, in one of the division's channels, that *round_* was called off."""
+        return Said(
+            f"📢 **Round {round_.number} Cancelled: {round_.division}**\n{round_.titled} has been cancelled. {says}", silent=True,
+        )
+
+    @staticmethod
+    def division_over(division: str, says: str) -> Said:
+        """The notice, in one of its channels, that *division* was cancelled."""
+        return Said(f"📢 **Division Cancelled: {division}**\n{says}", silent=True)
+
+    async def cancel_round(self, step: Step, round_: Round, *beneath: str, notices: Sequence[tuple[str, Said]] = ()) -> None:
+        """Cancel *round_*, whose log entry has the lines *beneath* its own (`_cancel`)."""
+        number, division = round_.number, round_.division
+        await self._cancel(
+            step, division, f"/round cancel division_name:{division} round_number:{number}",
+            asks_about(f"round {number} of **{division}**"), f"🗑️ Cancel round {number}",
+            f"✅ Round **{number}** in **{division}** cancelled.",
+            [self.success("/round cancel", *round_.lines, *beneath)], notices,
+        )
+
+    async def cancel_division(self, step: Step, division: str, *beneath: str, notices: Sequence[tuple[str, Said]] = ()) -> None:
+        """Cancel *division*, whose log entry has the lines *beneath* its own (`_cancel`)."""
+        await self._cancel(
+            step, division, f"/division cancel name:{division}", asks_about(f"**{division}**"), "🗑️ Cancel the division",
+            f"✅ Division **{division}** cancelled.",
+            [self.success("/division cancel", f"division: {division}", *beneath)], notices,
+        )
+
+    async def _cancel(
+        self, step: Step, division: str, line: str, question: Text, button: str, reply: str, log: Sequence[Text],
+        notices: Sequence[tuple[str, Said]],
+    ) -> None:
+        """Run the command *line* and go through with its *question*. The calendar and the tables of *division* are posted
+        again (`redrawn`), and each of the *notices* goes up in the division's channel for what it is given with, where
+        whatever stood is deleted after it."""
+        asked = await self.ask(step, line, question, button)
+        jobs, posts, old = self.redrawn(division, step.number)
+        tier = self.story.rounds_of(division, step.number)[0].tier
+        told = {f"d{tier}-{what}": said for what, said in notices}
+        gone = {channel: self.standing(channel) for channel in told}
+        seen = await self.confirm_it(
+            step, asked, button, reply, log=log, jobs=jobs, caused=f"`/{line[1:].split(' ')[0]} cancel`",
+            posts={**posts, **{channel: [said] for channel, said in told.items()}},
+            deleted=[*old, *(each for messages in gone.values() for each in messages)],
+        )
+        self.check_replaced_by(step, old, seen)
+        for channel, messages in gone.items():
+            step.check_deleted_after(messages, seen.posts.get(channel, []))
+
+    def redrawn(self, division: str, step: int) -> tuple[list[Notices], dict[str, list[Expected]], list[Message]]:
+        """What is posted again where a round of *division* is called off: the notices of each job, the posts by channel,
+        and what stood there until then. The tables are those of the last round raced, or the opening ones before
+        any is, and the calendar comes last."""
+        tier = self.story.rounds_of(division, step)[0].tier
+        attendance, standings, calendar = (f"d{tier}-{what}" for what in ("attendance", "standings", "calendar"))
+        last = self.last_raced(division, step)
+        if last is None:
+            sheet, sheet_notices = self.opening_sheet(division, step)
+            tables, table_notices = self.opening_standings(division, step)
+            sheets, jobs, before = [sheet], [sheet_notices, table_notices], self.standing(standings)
+        else:
+            sheets, jobs = self.sheets_as(last, step)
+            lacking, tables = self.standings_as(last, FINAL, step)
+            jobs, before = [*jobs, Notices(lacking)], self.standings_up(last, step - 1)
+        return (
+            [*jobs, self.calendar_notices(division, step)],
+            {attendance: [*sheets], standings: [*tables], calendar: [self.calendar_as(division, step)]},
+            [*self.standing(attendance), *before, *self.standing(calendar)],
+        )
+
+    def last_raced(self, division: str, step: int) -> Round | None:
+        """The last round of *division* whose results are in once *step* is over."""
+        raced = [
+            number for (where, number), sessions in self.story.raced.items()
+            if where == division and all(min(at for at, _paste in each) <= step for each in sessions.values())
+        ]
+        return self.story.round(division, max(raced), step) if raced else None
+
+    def check_replaced_by(self, step: Step, old: Sequence[Message], seen: Seen) -> None:
+        """Check that whatever of the *old* messages stood in a channel did until its place was taken."""
+        for channel, messages in seen.posts.items():
+            where = self.tester.find_channel(channel).id
+            step.check_deleted_after([each for each in old if each.channel_id == where], [
+                each for each in messages if each.attachments
+            ])
+
+    def answers_beneath(self, round_: Round, step: int) -> list[str]:
+        """The check-in of *round_* once *step* is over, as the log keeps it when its call comes down."""
+        given = self.answers(round_, step)
+        names = list(self.seats(round_.division, step))
+
+        def held(answer: str | None) -> str:
+            found = sorted((name for name in names if given.get(name) == answer), key=lambda name: driver(name).id)
+            return ", ".join(named(name) for name in found) or "none"
+        return [
+            f"check-in, {round_.division}, {round_.titled}:", f"  accepted: {held('accept')}",
+            f"  tentative: {held('tentative')}", f"  declined: {held('decline')}", f"  no answer: {held(None)}",
+        ]

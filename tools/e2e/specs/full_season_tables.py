@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .season_results import drivers_told, teams_told
 from .story import Decided, Story
 
 #: What each step pastes, a step that repeats an earlier one's paste left out. The answers to a check-in, and the results
@@ -580,79 +581,61 @@ STORY = Story(
 
 # ── The standings the spec writes out ─────────────────────────────────────
 
-def _drivers(text: str) -> tuple[tuple[str, int], ...]:
-    """The names and totals of *text*, `Kevin Keller 34, …`, a name without one having none."""
-    found = []
-    for each in " ".join(text.split()).split(", "):
-        name, _space, points = each.rpartition(" ")
-        found.append((name, int(points)) if points.isdigit() else (each, 0))
-    return tuple(found)
-
-
-def _teams(text: str) -> tuple[tuple[str, int], ...]:
-    short = {
-        "Alpha Racing": "ALP", "Bravo Motorsport": "BRV", "Charlie GP": "CHL", "Delta Racing": "DLT",
-        "Echo Racing": "ECH", "Foxtrot Motorsport": "FOX", "Golf GP": "GLF", "Hotel Racing": "HTL",
-        "India Motorsport": "IND", "Juliett GP": "JLT", "Kilo Racing": "KLO",
-    }
-    return tuple((short[name], points) for name, points in _drivers(text))
-
-
 #: By the step that gives them, the division, the round they stand after and whether they are the teams'. Where the
 #: spec leaves the rest to an earlier step or to "…", only those it names are here, from the first.
 FROM_WITHIN = ((44, _D1, 2, True),)
 STANDINGS = {
-    (18, _D1, 1, False): _drivers("""Kevin Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18,
+    (18, _D1, 1, False): drivers_told("""Kevin Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18,
         Samuel Shaw 15, Olivier Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem Wouters 4,
         Liam Lavoie 3, Gabriel Gomes 2, Quinn Quayle 1, Felix Fournier, Tomas Torres, Pim Prasert, Jari Jokinen,
         Niels Nygaard, Dirk Dekker, Victor Vance, Adam Archer"""),
-    (18, _D1, 1, True): _teams("""Foxtrot Motorsport 37, Delta Racing 32, India Motorsport 26, Alpha Racing 22,
+    (18, _D1, 1, True): teams_told("""Foxtrot Motorsport 37, Delta Racing 32, India Motorsport 26, Alpha Racing 22,
         Charlie GP 21, Juliett GP 15, Hotel Racing 13, Echo Racing 11, Golf GP 9, Bravo Motorsport 7, Kilo Racing 5"""),
-    (20, _D1, 1, False): _drivers("""Kevin Keller 34, Hiro Hayashi 30, Emil Engel 24, Rafael Rossi 22, Bruno Bianchi 18,
+    (20, _D1, 1, False): drivers_told("""Kevin Keller 34, Hiro Hayashi 30, Emil Engel 24, Rafael Rossi 22, Bruno Bianchi 18,
         Samuel Shaw 15, Olivier Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem Wouters 4,
         Liam Lavoie 3, Gabriel Gomes 2, Quinn Quayle 1, Felix Fournier, Tomas Torres, Pim Prasert, Jari Jokinen,
         Niels Nygaard, Dirk Dekker, Victor Vance, Adam Archer"""),
-    (20, _D1, 1, True): _teams("""Foxtrot Motorsport 37, Delta Racing 32, Charlie GP 24, India Motorsport 23,
+    (20, _D1, 1, True): teams_told("""Foxtrot Motorsport 37, Delta Racing 32, Charlie GP 24, India Motorsport 23,
         Alpha Racing 22, Juliett GP 15, Hotel Racing 13, Echo Racing 11, Golf GP 9, Bravo Motorsport 7, Kilo Racing 5"""),
-    (26, _D2, 1, False): _drivers("""Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 26, Bastien Blanc 21, Lucas Lambert 19,
+    (26, _D2, 1, False): drivers_told("""Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 26, Bastien Blanc 21, Lucas Lambert 19,
         Diego Duarte 15, Hugo Hartley 13, Jonas Janssen 11, Noah Novak 9, Pablo Pena 7, Zane Zeller 5, Conor Cole 4,
         Elias Eriksen 3, Gianni Galli 2, Isaac Ingram 1, Kevin Keller, Kai Kimura, Marco Moretti, Owen Oakley,
         Quentin Quint, Rory Reid, Stefan Sommer"""),
-    (26, _D2, 1, True): _teams("""Alpha Racing 37, Foxtrot Motorsport 32, Charlie GP 26, Delta Racing 25,
+    (26, _D2, 1, True): teams_told("""Alpha Racing 37, Foxtrot Motorsport 32, Charlie GP 26, Delta Racing 25,
         India Motorsport 19, Echo Racing 18, Golf GP 14, Hotel Racing 11, Juliett GP 9, Kilo Racing 7, Bravo Motorsport 0"""),
-    (29, _D2, 1, False): _drivers("""Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 27, Diego Duarte 21, Lucas Lambert 18,
+    (29, _D2, 1, False): drivers_told("""Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 27, Diego Duarte 21, Lucas Lambert 18,
         Hugo Hartley 15, Bastien Blanc 13, Jonas Janssen 11, Noah Novak 9, Pablo Pena 7, Zane Zeller 5, Conor Cole 4,
         Elias Eriksen 3, Gianni Galli 2, Isaac Ingram 1, Kai Kimura, Marco Moretti, Kevin Keller"""),
-    (29, _D2, 1, True): _teams("""Alpha Racing 37, Foxtrot Motorsport 32, Charlie GP 27, Echo Racing 24,
+    (29, _D2, 1, True): teams_told("""Alpha Racing 37, Foxtrot Motorsport 32, Charlie GP 27, Echo Racing 24,
         India Motorsport 18, Delta Racing 17, Golf GP 16, Hotel Racing 11, Juliett GP 9, Kilo Racing 7, Bravo Motorsport 0"""),
-    (40, _D1, 2, False): _drivers("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 42,
+    (40, _D1, 2, False): drivers_told("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 42,
         Samuel Shaw 35"""),
-    (40, _D1, 2, True): _teams("Foxtrot Motorsport 87, Delta Racing 77"),
-    (44, _D1, 2, False): _drivers("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 41,
+    (40, _D1, 2, True): teams_told("Foxtrot Motorsport 87, Delta Racing 77"),
+    (44, _D1, 2, False): drivers_told("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 41,
         Samuel Shaw 36"""),
-    (44, _D1, 2, True): _teams("Alpha Racing 50, Juliett GP 36"),
-    (46, _D1, 2, False): _drivers("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 42,
+    (44, _D1, 2, True): teams_told("Alpha Racing 50, Juliett GP 36"),
+    (46, _D1, 2, False): drivers_told("""Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52, Bruno Bianchi 42,
         Samuel Shaw 35"""),
-    (54, _D2, 2, False): _drivers("Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61, Lucas Lambert 44"),
-    (54, _D2, 2, True): _teams("Alpha Racing 86, Foxtrot Motorsport 76, Charlie GP 61"),
-    (81, _D1, 3, False): _drivers("""Kevin Keller 114, Hiro Hayashi 102, Rafael Rossi 81, Emil Engel 73, Bruno Bianchi 60,
+    (54, _D2, 2, False): drivers_told("Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61, Lucas Lambert 44"),
+    (54, _D2, 2, True): teams_told("Alpha Racing 86, Foxtrot Motorsport 76, Charlie GP 61"),
+    (81, _D1, 3, False): drivers_told("""Kevin Keller 114, Hiro Hayashi 102, Rafael Rossi 81, Emil Engel 73, Bruno Bianchi 60,
         Samuel Shaw 50, Olivier Orsini 43, Mateo Morales 32, Carlos Cortes 25, Ian Irwin 22, Ugo Ulivi 18, Liam Lavoie 10,
         Adam Archer 9, Gabriel Gomes 7, Willem Wouters 4, Quinn Quayle 3, Felix Fournier 2, Tomas Torres, Xavier Xu,
         Pim Prasert, Jari Jokinen, Niels Nygaard, Dirk Dekker, Victor Vance"""),
-    (81, _D1, 3, True): _teams("""Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP 75,
+    (81, _D1, 3, True): teams_told("""Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP 75,
         Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo Racing 22, Kilo Racing 18"""),
-    (81, _D2, 3, False): _drivers("""Yuki Yamada 108, Finn Fischer 102, Aaron Abbott 85, Lucas Lambert 66, Bastien Blanc 59,
+    (81, _D2, 3, False): drivers_told("""Yuki Yamada 108, Finn Fischer 102, Aaron Abbott 85, Lucas Lambert 66, Bastien Blanc 59,
         Diego Duarte 56, Hugo Hartley 45, Jonas Janssen 36, Noah Novak 29, Pablo Pena 22, Zane Zeller 15, Conor Cole 12,
         Elias Eriksen 9, Gianni Galli 6, Isaac Ingram 3, Owen Oakley, Marco Moretti, Kai Kimura, Kevin Keller, Rory Reid,
         Stefan Sommer, Quentin Quint"""),
-    (81, _D2, 3, True): _teams("""Alpha Racing 123, Foxtrot Motorsport 108, Charlie GP 85, Delta Racing 71,
+    (81, _D2, 3, True): teams_told("""Alpha Racing 123, Foxtrot Motorsport 108, Charlie GP 85, Delta Racing 71,
         India Motorsport 66, Echo Racing 65, Golf GP 48, Hotel Racing 36, Juliett GP 29, Kilo Racing 22, Bravo Motorsport 0"""),
-    (86, _D1, 1, False): _drivers("Hiro Hayashi 35, Kevin Keller 29, Emil Engel 24, Rafael Rossi 22"),
-    (86, _D1, 1, True): _teams("Delta Racing 37, Foxtrot Motorsport 32"),
-    (86, _D1, 3, False): _drivers("""Kevin Keller 109, Hiro Hayashi 107, Rafael Rossi 81, Emil Engel 73, Bruno Bianchi 60,
+    (86, _D1, 1, False): drivers_told("Hiro Hayashi 35, Kevin Keller 29, Emil Engel 24, Rafael Rossi 22"),
+    (86, _D1, 1, True): teams_told("Delta Racing 37, Foxtrot Motorsport 32"),
+    (86, _D1, 3, False): drivers_told("""Kevin Keller 109, Hiro Hayashi 107, Rafael Rossi 81, Emil Engel 73, Bruno Bianchi 60,
         Samuel Shaw 50, Olivier Orsini 43, Mateo Morales 32, Carlos Cortes 25, Ian Irwin 22, Ugo Ulivi 18, Liam Lavoie 10,
         Adam Archer 9, Gabriel Gomes 7, Willem Wouters 4, Quinn Quayle 3, Felix Fournier 2"""),
-    (86, _D1, 3, True): _teams("""Foxtrot Motorsport 119, Delta Racing 114, India Motorsport 84, Charlie GP 75,
+    (86, _D1, 3, True): teams_told("""Foxtrot Motorsport 119, Delta Racing 114, India Motorsport 84, Charlie GP 75,
         Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo Racing 22, Kilo Racing 18"""),
 }
 

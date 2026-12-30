@@ -14,7 +14,8 @@ import time
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
+from itertools import zip_longest
 from typing import Any
 
 from ..fake_discord.interactions import Interaction
@@ -35,6 +36,7 @@ from .story import Decided, Of, Round, Story
 MARKS = {"accept": "(✅)", "tentative": "(❓)", "decline": "(❌)", None: "()"}
 WORDS = {"accept": "accepted", "tentative": "tentative", "decline": "declined"}
 
+OPENING = "Opening Classification"
 PROVISIONAL, POST_RACE, FINAL = "Provisional Results", "Post-Race Penalty Results", "Final Results"
 
 CONFIGURATION_QUESTION = "🔧 Select the points configuration for this session:"
@@ -117,6 +119,11 @@ class Season(League):
         #: The calculation of each forecast of this run, by its round and phase, for the phases after it.
         self.calculated: dict[tuple[str, int, int], dict[str, Any]] = {}
 
+    def not_as_left(self, last: int) -> list[str]:
+        """What the server's channels hold otherwise than the spec leaves them with once step *last*, the last of a part,
+        is over. A spec that says nothing of it checks nothing."""
+        return []
+
     # ── Who sits where, and who answered what ─────────────────────────────
 
     def seats(self, division: str, step: int) -> dict[str, str | None]:
@@ -140,7 +147,7 @@ class Season(League):
             lines.append(f"**{'*(Reserve)* ' if team is RESERVE else ''}{team.name}**")
             lines += [
                 f"  {named(name)} {MARKS[answers.get(name)]}" for name, seat in seats.items() if seat == team.shorthand
-            ]
+            ] or ["  *(no drivers)*"]
         return lines
 
     def lineup(self, division: str, step: int) -> Said:
@@ -169,6 +176,80 @@ class Season(League):
             badges(team.shorthand for team in (*TEAMS, RESERVE)) + flags(seated)
             + Counter(("driver", str(each.id)) for each in seated)
         )})
+
+    def calendar_as(self, division: str, step: int) -> Said:
+        """The calendar of *division* once *step* is over, as a picture."""
+        rounds = self.story.rounds_of(division, step)
+        words: dict[str, Text] = {
+            "division_name": division, "division_tier": str(rounds[0].tier), "season_number": "1",
+        }
+        for each in rounds:
+            words |= {f"round_{each.number}_{what}": held for what, held in (
+                ("number", str(each.number)), ("format", "" if each.format == "Normal" else each.format),
+                ("date", f"{each.start:%a %d %b %Y}"), ("race_name", each.grand_prix), ("track_name", each.track.name),
+                ("country_name", each.track.country), ("time", f"{each.start:%H:%M} UTC"),
+            )}
+
+        def check(drawing: Drawing) -> list[str]:
+            wrong = []
+            for each in rounds:
+                want = "mystery" if each.is_mystery else "fallback"
+                came = [drawing.images.get(f"round_{each.number}_{what}") for what in ("flag", "image")]
+                if came != [want, want]:
+                    wrong.append(f"has {came} for the flag and the drawing of round {each.number}, not {want}")
+                if drawing.veiled(each.number) != each.called_off:
+                    wrong.append(f"has round {each.number} {'not ' if each.called_off else ''}covered as called off")
+            return wrong
+        return Said("", pictures=(replace(picture("calendar", division), shows=shows(words, check)),))
+
+    def calendar_notices(self, division: str, step: int) -> Notices:
+        rounds = self.story.rounds_of(division, step)
+        return Notices({f"calendar — Season 1 {division}": (
+            self.story.flags(division, step) + Counter(("track", each.track.name) for each in rounds)
+        )})
+
+    def opening_sheet(self, division: str, step: int) -> tuple[Said, Notices]:
+        """The attendance sheet of *division* before any of its rounds is raced, and the notices of it."""
+        seats = {name: seat for name, seat in self.seats(division, step).items() if seat != RESERVE.shorthand}
+        rounds = self.story.rounds_of(division, step)
+        lines = [{
+            "driver_name": name, "team_name": full_name(seat) if seat else "Unseated", "points": "0", "sanction": "",
+            **{f"round_{each.number}_points": "" for each in rounds},
+        } for name, seat in seats.items()]
+        said = Said("", pictures=(self.picture_of(
+            "attendance", rounds[0], {"classification_label": OPENING}, has_rows(lines),
+            lambda drawing: _heads_of_the_rounds(drawing, rounds), division_only=True,
+        ),))
+        return said, Notices({f"Season 1 {division} — attendance, {OPENING}": self._in_a_table(division, step, seats)})
+
+    def opening_standings(self, division: str, step: int) -> tuple[list[Said], Notices]:
+        """The drivers' and the teams' standings of *division* before any of its rounds is raced, and their notices."""
+        seats = {name: seat for name, seat in self.seats(division, step).items() if seat != RESERVE.shorthand}
+        rounds = self.story.rounds_of(division, step)
+        said, lacking = [], {}
+        for teams in (False, True):
+            what = "constructors" if teams else "drivers"
+            named_as = [{"team_name": team.name} for team in TEAMS] if teams else [
+                {"driver_name": name, "team_name": full_name(seat) if seat else "Unseated"} for name, seat in seats.items()
+            ]
+            lines = [{
+                "position": str(place), "points": "0", "gap_to_leader": "", "previous_position": "", **each,
+            } for place, each in enumerate(named_as, start=1)]
+            said.append(Said("", pictures=(self.picture_of(
+                f"standings_{what}", rounds[0], {"result_status": "", "classification_label": OPENING}, has_rows(lines),
+                lambda drawing: _heads_of_the_rounds(drawing, rounds), division_only=True,
+            ),)))
+            lacking[f"Season 1 {division} — {OPENING} — {what} standings"] = (
+                badges(team.shorthand for team in TEAMS) + self.story.flags(division, step) if teams
+                else self._in_a_table(division, step, seats)
+            )
+        return said, Notices(lacking)
+
+    def _in_a_table(self, division: str, step: int, seats: Mapping[str, str | None]) -> Lacking:
+        """What a table of the drivers of *seats* has no artwork for."""
+        return flags(driver(name) for name in seats) + badges(seat for seat in seats.values() if seat) + (
+            self.story.flags(division, step)
+        )
 
     # ── What stands on the server ─────────────────────────────────────────
 
@@ -240,11 +321,12 @@ class Season(League):
             step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
         return seen
 
-    async def forecast(self, step: Step, round_: Round, phase: int) -> None:
-        """Advance to *phase* of the forecasts of *round_*, which takes the place of the one before."""
+    async def forecast(self, step: Step, round_: Round, phase: int, *, invalidated: bool = False) -> None:
+        """Advance to *phase* of the forecasts of *round_*, which takes the place of the one before, or of the notice
+        that it was *invalidated*."""
         channel, track = round_.here("weather"), round_.track.name
         before = self.standing(channel)
-        step.check(len(before) == (0 if phase == 1 else 1), f"#{channel} holds {len(before)} messages before phase {phase}")
+        step.check(len(before) == (invalidated or phase > 1), f"#{channel} holds {len(before)} messages before phase {phase}")
         drawn_from: dict[str, Any] = {}
         sprint = "_sprint" if round_.format == "Sprint" and phase > 1 else ""
 
@@ -316,6 +398,35 @@ class Season(League):
         if not wrong:
             drawn_from.update(said)
         return wrong
+
+    async def mystery_notice(self, step: Step, round_: Round) -> None:
+        """Advance to the notice a mystery round has in place of forecasts."""
+        channel = round_.here("weather")
+        await self.advance(
+            step,
+            f"🔮 The **Mystery Round notice** for **{round_.division}** — **Round {round_.number}** is on the change queue: it "
+            "goes to the division forecast channel as soon as the queue reaches it.",
+            # The bot has a mystery round's artwork itself, so the picture brings no notice.
+            "phase: Mystery Round notice", *round_.lines,
+            posts={channel: [Said("", pictures=(self.picture_of(
+                "weather_mystery", round_, {"round_number": str(round_.number)}, file="weather_mystery",
+            ),))]},
+        )
+
+    async def status(self, step: Step, *divisions: Sequence[str]) -> None:
+        """Run `/season status`, which has the lines of each of the *divisions*, its heading first."""
+        await step.command("/season status")
+        wanted = [line for each in divisions for line in each]
+
+        def tells(text: str) -> list[str]:
+            came = [line for line in text.split("\n") if line]
+            opens = came[0] == "**Season 1 — Ongoing**" and re.fullmatch(r"Started \d{1,2} [A-Z][a-z]+ \d{4}", came[1])
+            wrong = [] if opens else [f"opens with {came[:2]}"]
+            return wrong + [
+                f"says {line!r} and not {want!r}" for line, want in zip_longest(came[2:], wanted) if line != want
+            ]
+
+        await step.expect(replies=[Said(tells, goes_on=True)])
 
     async def open_check_in(self, step: Step, round_: Round) -> None:
         """Advance to the check-in call of *round_*."""
@@ -978,7 +1089,8 @@ class Season(League):
         *seated_at*."""
         division, at = round_.division, step if seated_at is None else seated_at
         seats = self.seats(division, at)
-        kind, limit = next((kind, limit) for since, kind, limit in reversed(self.story.limits) if since <= at)
+        # With no limit set, a sheet has no plate for one and marks nobody's total.
+        kind, limit = next(((kind, limit) for since, kind, limit in reversed(self.story.limits) if since <= at), ("", 0))
         lines, marks = [], []
         for name in _on_the_sheet(self.story, division, step, seats):
             total = self.story.attendance_of(division, name, step)
@@ -990,8 +1102,8 @@ class Season(League):
                 ), ""),
                 **_charged_by_round(self.story, division, name, step),
             })
-            marks.append("attendance_limit_reached" if total >= limit else (
-                "attendance_limit_near" if total >= limit - 2 else ""
+            marks.append("" if not limit or total < limit - 2 else (
+                "attendance_limit_reached" if total >= limit else "attendance_limit_near"
             ))
 
         def check(drawing: Drawing) -> list[str]:
@@ -1001,7 +1113,7 @@ class Season(League):
 
         return Said("", pictures=(self.picture_of("attendance", round_, {
             "classification_label": "Final Classification" if final else f"After Round {round_.number}",
-            "limit_label": kind, "limit_value": str(limit),
+            **({"limit_label": kind, "limit_value": str(limit)} if limit else {}),
         }, has_rows(lines), check, division_only=True),))
 
     def approval_entry(self, round_: Round, decisions: Sequence[Decided], step: int, *, appeals: bool = False) -> Text:
@@ -1123,6 +1235,14 @@ def _on_the_sheet(story: Story, division: str, step: int, seats: Mapping[str, st
     return sorted(rows, key=key)
 
 
+def still_short(teams: Iterable[str]) -> str:
+    """What a deadline says where no reserve accepted, and the *teams* are still without somebody."""
+    return (
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        f"Still short: {', '.join(f'**{team}**' for team in teams)}."
+    )
+
+
 # ── The words of a review ─────────────────────────────────────────────────
 
 def _listing(text: str, names: Collection[str]) -> Callable[[str], list[str]]:
@@ -1149,6 +1269,41 @@ def _warned(warnings: Sequence[str]) -> list[str]:
     return ["", f"**Attendance limits reached on approval ({len(warnings)}):**", *(f"- {each}" for each in warnings)] if (
         warnings
     ) else []
+
+
+# ── The lines of a season's status ─────────────────────────────────────────
+
+def due(what: str, round_: Round, hours: int) -> str:
+    """That *what* is due that many *hours* from the start of *round_*."""
+    return f"⏳ {what} due <t:{round_.start.timestamp() + hours * 3600:.0f}:F>"
+
+
+def heading_of(division: str, following: Round | None, *, cancelled: bool = False) -> str:
+    """The heading of a *division* whose next round is *following*, if it has one left."""
+    return f"**{division}**{' ~~[CANCELLED]~~' if cancelled else ''} — ➡️ Next round: " + (
+        f"Round {following.number} · {following.track.name} · <t:{following.start.timestamp():.0f}:F>" if following
+        else "None remaining"
+    )
+
+
+def told_of(round_: Round, *lines: str) -> list[str]:
+    """What the status says of *round_*: when it is, or that it was called off, and the *lines* of its work."""
+    when = "🚫 called off" if round_.called_off else f"<t:{round_.start.timestamp():.0f}:F>"
+    return [f"**Round {round_.number}** · {round_.track.name} · {when}", *lines]
+
+
+def untouched(round_: Round, *, weather: bool = True) -> list[str]:
+    """What the status says of a round none of whose work has begun, its forecasts only where *weather* is on."""
+    clean_up = due("Clean-up", round_, 24)
+    forecasts = due("Mystery notice", round_, -120) if round_.is_mystery else " · ".join((
+        due("Phase 1", round_, -120), due("Phase 2", round_, -48), due("Phase 3", round_, -2),
+    ))
+    check_in = " · ".join((due("Call", round_, -120), due("Last notice", round_, -24), due("Deadline", round_, -2)))
+    return told_of(
+        round_, *([f"  🌦️ Forecasts — {forecasts} · {clean_up}"] if weather else []),
+        f"  📋 Check-in — 💤 not called yet: {check_in} · {clean_up}",
+        f"  🏁 Results — 🔒 not open yet: {due('Submission', round_, 0)}",
+    )
 
 
 # ── The tables in the pictures ────────────────────────────────────────────
@@ -1291,6 +1446,7 @@ def _standings_of(
 RAIN = {
     "Silverstone Circuit": (0.3, 0.05), "Autodromo Nazionale Monza": (0.15, 0.03), "Hungaroring": (0.25, 0.05),
     "Circuit de Spa-Francorchamps": (0.3, 0.08), "Circuit Zandvoort": (0.25, 0.05),
+    "Suzuka International Racing Course": (0.25, 0.07),
 }
 
 

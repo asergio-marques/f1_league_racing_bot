@@ -17,7 +17,7 @@ from .fixture import DIVISIONS, DRIVERS, MYSTERY, RESERVE, ROUNDS, TEAMS, Track
 GRANDS_PRIX = {
     "Silverstone Circuit": "British Grand Prix", "Hungaroring": "Hungarian Grand Prix", "Mystery": "Mystery Grand Prix",
     "Autodromo Nazionale Monza": "Italian Grand Prix", "Circuit de Spa-Francorchamps": "Belgian Grand Prix",
-    "Circuit Zandvoort": "Dutch Grand Prix",
+    "Circuit Zandvoort": "Dutch Grand Prix", "Suzuka International Racing Course": "Japanese Grand Prix",
 }
 SPRINT_SESSIONS = ("Sprint Qualifying", "Sprint Race", "Feature Qualifying", "Feature Race")
 

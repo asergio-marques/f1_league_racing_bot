@@ -9,18 +9,17 @@ import re
 import sqlite3
 from collections.abc import Mapping, Sequence
 from contextlib import closing
-from itertools import zip_longest
 
-from ..base import save_checkpoint
-from ..check_start import check_up
 from ..fake_discord.messages import Message
 from ..run import Run
 from ..notices import Notices, all_of, in_sections, not_as_logged
-from ..steps import Expected, Said, Step, Text, deleted, entries_of, in_code, posted, removed
+from ..steps import Expected, Said, Step, entries_of, in_code, posted, removed
 from ..tester import buttons_of
 from .full_season_tables import ANNOUNCED, DECIDED, FINAL_ATTENDANCE, FROM_WITHIN, LEFT, PASTES, STANDINGS, STORY
-from .restoring import restore
-from .season import FINAL, WORDS, Sanction, Season, answers_of, driver, named, prompt
+from .playing import begin, play
+from .season import (
+    FINAL, WORDS, Sanction, Season, answers_of, driver, due, heading_of, named, prompt, told_of, untouched,
+)
 from .season_results import faults_of_the_tables
 from .story import CALENDAR, Decided, Round
 
@@ -37,9 +36,7 @@ class FullSeason(Season):
 
     async def part_a(self) -> None:
         async with self.spec.step(1) as step:
-            step.wrong += check_up(await self.run.bot.start(), self.run.bot, self.run.discord)
-            await step.expect()
-            await restore(self.spec, step, self.you)
+            await begin(self, step)
 
         async with self.spec.step(2) as step:
             for name, points, called, before in (
@@ -396,16 +393,7 @@ class FullSeason(Season):
         async with self.spec.step(62) as step:
             channel = D1R3.here("weather")
             step.check(not self.standing(channel), f"#{channel} is not empty before the notice")
-            await self.advance(
-                step,
-                "🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change queue: it goes to the "
-                "division forecast channel as soon as the queue reaches it.",
-                # The bot has a mystery round's artwork itself, so the picture brings no notice.
-                "phase: Mystery Round notice", *D1R3.lines,
-                posts={channel: [Said("", pictures=(self.picture_of(
-                    "weather_mystery", D1R3, {"round_number": "3"}, file="weather_mystery",
-                ),))]},
-            )
+            await self.mystery_notice(step, D1R3)
             await self.open_check_in(step, D1R3)
         async with self.spec.step(63) as step:
             await self.answer(step, D1R3, PASTES[63])
@@ -847,54 +835,34 @@ class FullSeason(Season):
 
     async def check_status(self, step: Step) -> None:
         """Run `/season status` as it is once Division 1's first results may be entered."""
-        await step.command("/season status")
-
-        def due(what: str, round_: Round, hours: int) -> str:
-            return f"⏳ {what} due <t:{round_.start.timestamp() + hours * 3600:.0f}:F>"
-
         def done(*what: str) -> str:
             return " · ".join(f"✅ {each} done" for each in what)
 
-        def lines(round_: Round) -> list[str]:
-            if round_ is D1R1:
-                forecasts, check_in = done("Phase 1", "Phase 2", "Phase 3"), done("Call", "Last notice", "Deadline")
-                held = "🔐 closed: ", "✍️ results to enter: ⏳ Qualifying pending · ⏳ Race pending"
-            elif round_ is D2R1:
-                forecasts = f"{done('Phase 1', 'Phase 2')} · {due('Phase 3', round_, -2)}"
-                check_in = f"{done('Call', 'Last notice')} · {due('Deadline', round_, -2)}"
-                held = "📬 open: ", f"🔒 not open yet: {due('Submission', round_, 0)}"
-            else:
-                forecasts = due("Mystery notice", round_, -120) if round_.format == "Mystery" else " · ".join((
-                    due("Phase 1", round_, -120), due("Phase 2", round_, -48), due("Phase 3", round_, -2),
-                ))
-                check_in = " · ".join((
-                    due("Call", round_, -120), due("Last notice", round_, -24), due("Deadline", round_, -2),
-                ))
-                held = "💤 not called yet: ", f"🔒 not open yet: {due('Submission', round_, 0)}"
-            clean_up = due("Clean-up", round_, 24)
-            return [
-                f"**Round {round_.number}** · {round_.track.name} · <t:{round_.start.timestamp():.0f}:F>",
-                f"  🌦️ Forecasts — {forecasts} · {clean_up}", f"  📋 Check-in — {held[0]}{check_in} · {clean_up}",
-                f"  🏁 Results — {held[1]}",
-            ]
+        def clean_up(round_: Round) -> str:
+            return due("Clean-up", round_, 24)
 
-        wanted = []
-        for following, rounds in ((D1R2, (D1R1, D1R2, D1R3)), (D2R1, (D2R1, D2R2, D2R3))):
-            wanted.append(
-                f"**{following.division}** — ➡️ Next round: Round {following.number} · {following.track.name} · "
-                f"<t:{following.start.timestamp():.0f}:F>",
-            )
-            wanted += [line for round_ in rounds for line in lines(round_)]
-
-        def tells(text: str) -> list[str]:
-            came = [line for line in text.split("\n") if line]
-            opens = came[0] == "**Season 1 — Ongoing**" and re.fullmatch(r"Started \d{1,2} [A-Z][a-z]+ \d{4}", came[1])
-            wrong = [] if opens else [f"opens with {came[:2]}"]
-            return wrong + [
-                f"says {line!r} and not {want!r}" for line, want in zip_longest(came[2:], wanted) if line != want
-            ]
-
-        await step.expect(replies=[Said(tells, goes_on=True)])
+        await self.status(
+            step,
+            [
+                heading_of("Division 1", D1R2),
+                *told_of(
+                    D1R1, f"  🌦️ Forecasts — {done('Phase 1', 'Phase 2', 'Phase 3')} · {clean_up(D1R1)}",
+                    f"  📋 Check-in — 🔐 closed: {done('Call', 'Last notice', 'Deadline')} · {clean_up(D1R1)}",
+                    "  🏁 Results — ✍️ results to enter: ⏳ Qualifying pending · ⏳ Race pending",
+                ),
+                *untouched(D1R2), *untouched(D1R3),
+            ],
+            [
+                heading_of("Division 2", D2R1),
+                *told_of(
+                    D2R1,
+                    f"  🌦️ Forecasts — {done('Phase 1', 'Phase 2')} · {due('Phase 3', D2R1, -2)} · {clean_up(D2R1)}",
+                    f"  📋 Check-in — 📬 open: {done('Call', 'Last notice')} · {due('Deadline', D2R1, -2)} · {clean_up(D2R1)}",
+                    f"  🏁 Results — 🔒 not open yet: {due('Submission', D2R1, 0)}",
+                ),
+                *untouched(D2R2), *untouched(D2R3),
+            ],
+        )
 
 
 def placed(*reserves: tuple[str, str | None], short: Sequence[str] = ()) -> list[str]:
@@ -930,20 +898,6 @@ PARTS = (
 
 async def script(run: Run) -> None:
     """Run the spec in *run*, from step 1, or from the checkpoint the run started from, to the last that can be done."""
+    run.wrong += faults_of_the_tables(STORY, STANDINGS, from_within=FROM_WITHIN)
     season = FullSeason(run, NAME, LAST, STORY)
-    after = run.after or 0
-    async with season.spec.going():
-        run.wrong += faults_of_the_tables(STORY, STANDINGS, from_within=FROM_WITHIN)
-        if after:
-            season.spec.done.append(after)
-            run.wrong += check_up(await run.bot.start(), run.bot, run.discord)
-        for last, part in PARTS:
-            if last > after:
-                await part(season)
-                await season.spec.settled()
-                run.wrong += [f"{NAME}: {each}" for each in season.not_as_left(last)]
-                if last < LAST:
-                    save_checkpoint(run, last)
-    if season.spec.reached_its_end and run.bot.running:
-        await run.bot.stop()
-        season.spec.nothing_more()
+    await play(season, PARTS)

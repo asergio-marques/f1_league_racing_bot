@@ -128,7 +128,10 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
                 missing[id_] = href
         elif kind == "g" and (found := re.fullmatch(r"round_(\d+)_cancelled", id_)):
             called_off.add(int(found[1]))
-    return Drawing(Read(words), Read(images), missing, colours, frozenset(called_off))
+    # The rounds a calendar has not are cut off, covers and all, and only their words tell it.
+    return Drawing(Read(words), Read(images), missing, colours, frozenset(
+        each for each in called_off if f"round_{each}_number" in words
+    ))
 
 
 def _words(element: etree._Element) -> str:

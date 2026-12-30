@@ -173,6 +173,21 @@ def championship(
 type Totals = Mapping[tuple[int, str, int, bool], tuple[tuple[str, int], ...]]
 
 
+def drivers_told(text: str) -> tuple[tuple[str, int], ...]:
+    """The names and totals of *text*, `Kevin Keller 34, …`, as a spec writes them, a name without one having none."""
+    found = []
+    for each in " ".join(text.split()).split(", "):
+        name, _space, points = each.rpartition(" ")
+        found.append((name, int(points)) if points.isdigit() else (each, 0))
+    return tuple(found)
+
+
+def teams_told(text: str) -> tuple[tuple[str, int], ...]:
+    """The teams of *text*, by their shorthands, and their totals."""
+    short = {team.name: team.shorthand for team in TEAMS}
+    return tuple((short[name], points) for name, points in drivers_told(text))
+
+
 def faults_of_the_tables(
     story: Story, totals: Totals, *, from_within: Collection[tuple[int, str, int, bool]] = (),
 ) -> list[str]:

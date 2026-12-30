@@ -98,8 +98,9 @@ class Track:
     country: str
 
 
-#: The tracks of the calendar, by the number the bot knows each by.
+#: The tracks of the calendar, and one a round is moved to, by the number the bot knows each by.
 TRACKS = {
+    3: Track("Suzuka International Racing Course", "Japan"),
     12: Track("Silverstone Circuit", "United Kingdom"), 13: Track("Circuit de Spa-Francorchamps", "Belgium"),
     14: Track("Hungaroring", "Hungary"), 15: Track("Circuit Zandvoort", "Netherlands"),
     16: Track("Autodromo Nazionale Monza", "Italy"),
