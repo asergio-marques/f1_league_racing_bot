@@ -22,9 +22,10 @@ DISPATCH, HEARTBEAT, IDENTIFY, RESUME, REQUEST_MEMBERS, HELLO, HEARTBEAT_ACK = 0
 #: How often Discord asks for a heartbeat, in milliseconds.
 HEARTBEAT_INTERVAL_MS = 41250
 
-#: How long Discord takes over a heartbeat, about. discord.py notes when it sent one just after sending it, so an
-#: answer that comes at once is taken for one to the heartbeat before, and warned of as 41 seconds late.
-SECONDS_TO_ANSWER_A_HEARTBEAT = 0.1
+#: How long a heartbeat waits for its answer. discord.py notes when it sent one just after sending it, in a thread of
+#: its own, so an answer that comes before that is taken for one to the heartbeat before, and warned of as 41 seconds
+#: late. On a slow machine that thread takes its time. It warns of an answer that really takes 10 seconds.
+SECONDS_TO_ANSWER_A_HEARTBEAT = 2.0
 
 #: Discord sends a server's members this many at a time.
 MEMBERS_PER_CHUNK = 1000
@@ -76,6 +77,7 @@ class Gateway:
         self._socket: web.WebSocketResponse | None = None
         self._sequence = 0
         self._intents: int | None = None
+        self._answers: set[asyncio.Task[None]] = set()
 
     @property
     def connected(self) -> bool:
@@ -126,12 +128,20 @@ class Gateway:
         await self._send(DISPATCH, data, event=event, sequence=self._sequence)
 
     async def close(self) -> None:
+        for answer in self._answers:
+            answer.cancel()
         if self._socket is not None:
             await self._socket.close(code=1001)
 
     async def _send(self, op: int, data: Any, *, event: str | None = None, sequence: int | None = None) -> None:
         if self._socket is not None and not self._socket.closed:
             await self._socket.send_str(json.dumps({"op": op, "d": data, "s": sequence, "t": event}))
+
+    async def _answer_heartbeat(self, socket: web.WebSocketResponse | None) -> None:
+        await asyncio.sleep(SECONDS_TO_ANSWER_A_HEARTBEAT)
+        # The bot may have been stopped meanwhile, and started again.
+        if socket is self._socket:
+            await self._send(HEARTBEAT_ACK, None)
 
     async def _received(self, text: str) -> None:
         try:
@@ -140,8 +150,10 @@ class Gateway:
         except (ValueError, TypeError, KeyError) as error:
             raise _Closed(DECODE_ERROR, "It sent a message that cannot be read") from error
         if op == HEARTBEAT:
-            await asyncio.sleep(SECONDS_TO_ANSWER_A_HEARTBEAT)
-            await self._send(HEARTBEAT_ACK, None)
+            # Beside whatever else it sends, which is not kept waiting.
+            answer = asyncio.create_task(self._answer_heartbeat(self._socket))
+            self._answers.add(answer)
+            answer.add_done_callback(self._answers.discard)
             return
         if op == RESUME:
             raise _Closed(UNKNOWN_OPCODE, "It tried to resume a session, which this server does not imitate")
