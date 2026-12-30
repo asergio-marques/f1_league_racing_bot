@@ -70,13 +70,21 @@ def drawing_of(picture: bytes, drawings: Path) -> Drawing | None:
             continue
         kind = etree.QName(element).localname
         if kind in ("text", "tspan"):
-            words[id_] = "".join(element.itertext())
+            words[id_] = _words(element)
             if colour := element.get("fill") or _style(element).get("fill"):
                 colours[id_] = colour
         elif kind == "image":
             href = next((found for each in _HREFS if (found := element.get(each))), "")
             images[id_] = Path(href).stem
     return Drawing(words, images, colours)
+
+
+def _words(element: etree._Element) -> str:
+    """The words of a text. One set in several lines is broken between two words, whose space the break takes."""
+    lines = [each for each in element if etree.QName(each).localname == "tspan" and each.get("y") is not None]
+    if len(lines) < 2:
+        return "".join(element.itertext())
+    return " ".join("".join(each.itertext()) for each in lines)
 
 
 def _style(element: etree._Element) -> dict[str, str]:
