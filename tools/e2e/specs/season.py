@@ -329,7 +329,7 @@ class Season(League):
             drawn=Notices({f"round {round_.number} in **{round_.division}**, phase {phase}": round_.flag}),
             caused=f"drawing the Phase {phase} forecast of round {round_.number} in **{round_.division}**",
             log=[calculated],
-            posts={channel: [Said(self.role(round_.division), pictures=(drawing,))]}, deleted=before,
+            posts={channel: [Said(self.role(round_.division), pictures=(drawing,), pings=(round_.division,))]}, deleted=before,
         )
         posts = seen.posts.get(channel, [])
         step.check_deleted_after(before, posts)
@@ -393,7 +393,7 @@ class Season(League):
                 "round_date": f"{round_.start:%a %d %b %Y}", "round_time": f"{round_.start:%H:%M} UTC",
                 "deadline_date": f"{closes:%a %d %b %Y}", "deadline_time": f"{closes:%H:%M} UTC",
             }),),
-            embed=self._embed_of(round_, self.roster(round_, step)),
+            embed=self._embed_of(round_, self.roster(round_, step)), pings=(round_.division,),
         )
 
     @staticmethod
@@ -494,8 +494,9 @@ class Season(League):
 
     # ── Entering results ──────────────────────────────────────────────────
 
-    async def open_submission(self, step: Step, round_: Round) -> None:
-        """Advance to the result submission of *round_*, for which a channel is made."""
+    async def open_submission(self, step: Step, round_: Round, *, reaches: bool = False) -> None:
+        """Advance to the result submission of *round_*, for which a channel is made, whose first message is for the
+        league's managers. It *reaches* them where the step says so in full, and not by pointing to another."""
         channel = round_.results_channel()
         opened = await self.advance(
             step,
@@ -503,12 +504,12 @@ class Season(League):
             "change queue: its submission channel appears as soon as the queue reaches it.",
             "phase: result submission (on the change queue)", *round_.lines,
             made=[channel],
-            posts={channel: [
+            posts={channel: [Said(
                 f"✅ Results submission open for **Round {round_.number}** ({round_.division}) - {round_.format}. Sessions: "
                 f"{', '.join(round_.sessions)}. {self.role('League Manager')}\n\n"
                 "Submit results one driver per line (comma-separated), or type `CANCELLED` to skip a session.",
-                prompt(round_.sessions[0]),
-            ]},
+                pings=("League Manager",), reaches=reaches,
+            ), prompt(round_.sessions[0])]},
         )
         if opened.channels:
             self.check_category(step, channel)

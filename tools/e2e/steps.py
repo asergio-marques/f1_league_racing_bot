@@ -86,8 +86,10 @@ class Said:
     text: Text
     buttons: tuple[str, ...] = ()
     pictures: tuple[Picture, ...] = ()
-    #: The roles and members it notifies, by name.
+    #: The roles and members the bot asks to have notified of it, by name.
     pings: tuple[str, ...] = ()
+    #: Whether the step says that they are notified, and not only that they are named: Discord may not let a role be.
+    reaches: bool = False
     #: A check of its one embed, as Discord holds it, that says what is wrong with it. Without one it has none.
     embed: Callable[[dict[str, Any]], list[str]] | None = None
     #: Whether it has been deleted again by the end of the step.
@@ -317,7 +319,7 @@ class Step:
                     ("\n\n" if each.content.startswith(NOTICES) else "\n") + each.content for each in rest
                 )])
                 for each in rest:
-                    if each.attachments or each.components or each.embeds or each.pings or state.deleted(each):
+                    if each.attachments or each.components or each.embeds or each.to_notify or state.deleted(each):
                         wrong.append(f"{where} goes on in a message that is more than text, or is gone")
             wrong += [f"{where} {fault}" for fault in _faults(said.text, text)]
             buttons = tuple(
@@ -328,9 +330,11 @@ class Step:
             files = [attachment.filename for attachment in message.attachments]
             if files != [picture.filename for picture in said.pictures]:
                 wrong.append(f"{where} carries {files}, not {[picture.filename for picture in said.pictures]}")
-            pings = self._names_of(message.pings)
+            pings = self._names_of(message.to_notify)
             if pings != said.pings:
-                wrong.append(f"{where} notifies {list(pings)}, not {list(said.pings)}")
+                wrong.append(f"{where} is to notify {list(pings)}, not {list(said.pings)}")
+            elif said.reaches and message.pings != message.to_notify:
+                wrong.append(f"{where} is to notify {list(pings)}, and Discord lets it notify only {list(self._names_of(message.pings))}")
             wrong += [f"{where} {fault}" for fault in _embed_faults(said.embed, message.embeds)]
             if state.deleted(message) != said.gone:
                 wrong.append(f"{where} {'still stands' if said.gone else 'has been deleted'}")
@@ -353,7 +357,7 @@ class Step:
                 what for what, there in (
                     ("has files", message.attachments), ("has buttons", message.components),
                     ("has an embed", message.embeds),
-                    (f"notifies {list(self._names_of(message.pings))}", message.pings),
+                    (f"is to notify {list(self._names_of(message.to_notify))}", message.to_notify),
                     ("has been deleted", self.spec.run.discord.state.deleted(message)),
                 ) if there
             ]

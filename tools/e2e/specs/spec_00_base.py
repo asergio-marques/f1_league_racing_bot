@@ -289,7 +289,7 @@ class Base(League):
                     "**Tracks:**\nNo tracks specified\n\n"
                     "**Time type:** Time Trial\n**Time image proof:** Required\n**Nationality:** Required\n\n"
                     f"{role('Members')} — click below to sign up!",
-                    buttons=("Sign Up",), pings=("Members",),
+                    buttons=("Sign Up",), pings=("Members",), reaches=True,
                 )]},
                 log=[self.success("/signup open")],
             )

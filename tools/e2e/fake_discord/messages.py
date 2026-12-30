@@ -86,7 +86,9 @@ class Message:
     #: Those named in the text whom the message was allowed to notify, and the roles.
     mentions: list[str] = field(default_factory=list)
     mention_roles: list[str] = field(default_factory=list)
-    #: The roles and members it notified as it was posted. An edit notifies nobody.
+    #: The roles and members it was to notify as it was posted, and those of them it did notify: Discord lets a bot
+    #: notify a role only where anyone may, or where the bot may mention all roles. An edit notifies nobody.
+    to_notify: list[str] = field(default_factory=list)
     pings: list[str] = field(default_factory=list)
     created_at: str = ""
     edited_at: str | None = None
@@ -170,9 +172,12 @@ def write(
         message.mentions, message.mention_roles = users, roles
         if new:
             # A bot is not notified, its own messages least of all, and a private reply notifies nobody.
-            message.pings = [] if message.private else [
-                *(each for each in roles if state.server.roles[each].mentionable or may_ping_all),
-                *(each for each in users if not state.user(each).bot),
+            message.to_notify = [] if message.private else [
+                *roles, *(each for each in users if not state.user(each).bot),
+            ]
+            message.pings = [
+                each for each in message.to_notify
+                if each not in state.server.roles or state.server.roles[each].mentionable or may_ping_all
             ]
         if re.search(r"@(everyone|here)\b", content) and allowed("everyone", ""):
             raise Unknown("the message may notify everyone, which this server does not know")
