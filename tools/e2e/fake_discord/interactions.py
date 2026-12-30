@@ -111,8 +111,8 @@ def _answer(asked: Asked) -> Any:
     kind, data = asked.body["type"], asked.body.get("data") or {}
     allowed = {
         COMMAND: {SAY, THINK, ASK}, AUTOCOMPLETE: {OFFER}, PRESS: {SAY, THINK, ACCEPT, CHANGE, ASK},
-        # A form is about a message only where a button on one brought it up.
-        FORM: {SAY, THINK} | ({ACCEPT, CHANGE} if interaction.message is not None else set()),
+        # A form is about a message, which its answer may change, only where a button on one brought it up.
+        FORM: {SAY, THINK, ACCEPT} | ({CHANGE} if interaction.message is not None else set()),
     }[interaction.kind]
     if kind not in allowed:
         raise Unknown(f"it answers an interaction of the kind {interaction.kind} with an answer of the kind {kind}")
