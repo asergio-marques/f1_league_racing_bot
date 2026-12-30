@@ -7,6 +7,9 @@ state as a locked backup, which every later spec restores, and ends by previewin
 picture kind once, as a league setting up its first season would. Read
 [the README](README.md) first for the step format and how to report a failure.
 
+Its script, `tools/e2e/specs/spec_00_base.py`, runs these steps by itself, by the same numbers: change the two
+together.
+
 ## Fixture
 
 Every name and value below is fixed here, once. The later specs reuse them; do not vary them.
