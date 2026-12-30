@@ -1,6 +1,7 @@
 """One run: its folder, its fake Discord and its bot, opened together and closed together."""
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -12,6 +13,9 @@ from .fake_discord.state import State
 from .run_folder import RunFolder, tested
 
 
+_LOOK_UP = re.compile(r"GET /api/v10/guilds/\d+/members/(\d+): 404,")
+
+
 @dataclass
 class Run:
     folder: RunFolder
@@ -20,6 +24,8 @@ class Run:
     bot: BotProcess
     #: What went wrong, each in a sentence. It is whole once the run is closed.
     wrong: list[str] = field(default_factory=list)
+    #: The IDs that are on no account, a fake driver's: the bot may look for them, and be told there is no such user.
+    nobody: frozenset[str] = frozenset()
     #: How many of the faults, the refused requests and the problems in the host log have been told.
     _told: list[int] = field(default_factory=lambda: [0, 0, 0])
 
@@ -29,7 +35,10 @@ class Run:
         for something it could not have."""
         found = [
             [f"Fault: {each}" for each in self.record.faults],
-            [f"Discord refused a request: {each}" for each in self.discord.rest.refused],
+            [
+                f"Discord refused a request: {each}" for each in self.discord.rest.refused
+                if (looked_up := _LOOK_UP.match(each)) is None or looked_up[1] not in self.nobody
+            ],
             [f"In the host log: {each}" for each in self.bot.problems()],
         ]
         new = [each for all_, told in zip(found, self._told, strict=True) for each in all_[told:]]

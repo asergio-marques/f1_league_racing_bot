@@ -18,6 +18,7 @@ import asyncio
 import re
 import sqlite3
 import time
+import traceback
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, closing
 from dataclasses import dataclass, field
@@ -43,7 +44,8 @@ SECONDS_OF_GRACE = 10.0
 #: What an expected text may be: the text itself, a pattern of the whole of it, or a check that says what is wrong.
 Text = str | re.Pattern[str] | Callable[[str], list[str]]
 
-_LOG_RULE = re.compile(r"\n―+$")
+#: What each entry of the log ends with.
+LOG_RULE = re.compile(r"\n―+$")
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,8 @@ class Said:
     pings: tuple[str, ...] = ()
     #: Whether it has been deleted again by the end of the step.
     gone: bool = False
+    #: Whether it may be too long for one message, and go on in every one after it. It must be the last expected.
+    goes_on: bool = False
 
 
 Expected = Text | Said
@@ -68,8 +72,9 @@ class Seen:
     """What came of a step, for the steps after it to act on."""
 
     replies: list[Message]
-    #: By the channel's name.
+    #: By the channel's name, the log channel's apart.
     posts: dict[str, list[Message]]
+    log: list[Message]
 
 
 @dataclass
@@ -120,7 +125,7 @@ class Step:
         """
         posts = posts or {}
         wrong: list[str] = []
-        seen = Seen([], {})
+        seen = Seen([], {}, [])
         until: float | None = None
         while True:
             await self.spec.settled()
@@ -145,11 +150,11 @@ class Step:
         posted = [each.message for each in new if each.kind == POSTED]
         here = {id(message) for message in posted}
 
-        seen = Seen([message for message in posted if id(message) in answers], {})
+        seen = Seen([message for message in posted if id(message) in answers], {}, [])
         for message in posted:
             if id(message) not in answers:
                 seen.posts.setdefault(names[message.channel_id], []).append(message)
-        logged = seen.posts.pop(self.spec.log_channel, [])
+        seen.log = seen.posts.pop(self.spec.log_channel, [])
 
         wrong = self._compare("reply", replies, seen.replies)
         for message in seen.replies:
@@ -157,7 +162,7 @@ class Step:
                 wrong.append(f"A reply is there for everyone to see:\n{_block(message.content)}")
         for channel in dict.fromkeys([*posts, *seen.posts]):
             wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
-        wrong += _compare_log(log, logged)
+        wrong += _compare_log(log, seen.log)
 
         now = {id(each.message): each.message for each in new if each.kind == EDITED and id(each.message) not in here}
         for message, expected in changed:
@@ -183,7 +188,16 @@ class Step:
         for number, (each, message) in enumerate(zip(expected, came, strict=False), start=1):
             said = each if isinstance(each, Said) else Said(each)
             where = f"The {what}" if len(expected) == 1 else f"The {what}, number {number},"
-            wrong += [f"{where} {fault}" for fault in _faults(said.text, message.content)]
+            text = message.content
+            if said.goes_on:
+                if number != len(expected):
+                    raise ValueError(f"{where} goes on, and another is expected after it")
+                rest, came = came[number:], came[:number]
+                text = "\n".join([text, *(each.content for each in rest)])
+                for each in rest:
+                    if each.attachments or each.components or each.pings or each.id not in state.messages:
+                        wrong.append(f"{where} goes on in a message that is more than text, or is gone")
+            wrong += [f"{where} {fault}" for fault in _faults(said.text, text)]
             buttons = tuple(button["label"] for button in buttons_of(message))
             if buttons != said.buttons:
                 wrong.append(f"{where} has the buttons {list(buttons)}, not {list(said.buttons)}")
@@ -277,6 +291,8 @@ class Spec:
                 )
         except CannotDo:
             pass
+        except Exception:  # noqa: BLE001 - what went wrong before a mistake in a script is still to be told
+            self.run.wrong.append(f"{self.name}: the script itself failed:\n{traceback.format_exc()}")
         if not self.done or self.done[-1] != self.last:
             reached = self.done[-1] if self.done else 0
             self.run.wrong.append(f"{self.name}: steps {reached + 1} to {self.last} were not reached")
@@ -351,23 +367,29 @@ def _block(text: str) -> str:
 
 
 def _compare_log(expected: Sequence[Text], came: Sequence[Message]) -> list[str]:
-    """What is wrong with the log. An entry ends with a rule, and a long one comes in several messages."""
-    entries: list[str] = []
-    ended = True
-    for message in came:
-        if ended:
-            entries.append(message.content)
-        else:
-            entries[-1] += "\n" + message.content
-        ended = _LOG_RULE.search(message.content) is not None
+    """What is wrong with the log."""
+    entries = entries_of(came)
+    ended = not came or LOG_RULE.search(came[-1].content)
     wrong = [] if ended else [f"The last entry of the log does not end with its rule:\n{_block(entries[-1])}"]
-    entries = [_LOG_RULE.sub("", entry) for entry in entries]
     for number, (each, entry) in enumerate(zip(expected, entries, strict=False), start=1):
         where = "The log entry" if len(expected) == 1 else f"The log entry, number {number},"
         wrong += [f"{where} {fault}" for fault in _faults(in_code(each) if isinstance(each, str) else each, entry)]
     wrong += [f"No log entry came where one was expected:\n{_block(_shown(each))}" for each in expected[len(entries):]]
     wrong += [f"A log entry came that the step does not expect:\n{_block(entry)}" for entry in entries[len(expected):]]
     return wrong
+
+
+def entries_of(log: Iterable[Message]) -> list[str]:
+    """The entries of the *log*, each without the rule it ends with. A long one comes in several messages."""
+    entries: list[str] = []
+    ended = True
+    for message in log:
+        if ended:
+            entries.append(message.content)
+        else:
+            entries[-1] += "\n" + message.content
+        ended = LOG_RULE.search(message.content) is not None
+    return [LOG_RULE.sub("", entry) for entry in entries]
 
 
 def in_code(text: str) -> str:
