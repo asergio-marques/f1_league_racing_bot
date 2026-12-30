@@ -11,7 +11,7 @@ from ..fake_discord.messages import Message
 from ..notices import Notices, not_as_logged
 from ..run import Run
 from ..steps import Said, Step, in_code, posted
-from .changing import Changing
+from .changing import CONFIRMED, Changing
 from .fixture import GRANTED, TEAMS, drivers_of
 from .full_season_tables import PASTES
 from .league import last_of
@@ -307,6 +307,7 @@ class PointsAndSyncs(Changing):
             await step.press(panel, APPROVE)
             why = "Amendment not approved — the points would be out of order:"
             await step.expect(
+                changed=[(panel, CONFIRMED)],
                 replies=[f"❌ {why}\n- {fault}\nNothing has been changed. The staged changes are still there to repair."],
                 log=[f"⛔ `/results amend review` refused for {self.you} — {why}\n{fault}"],
             )

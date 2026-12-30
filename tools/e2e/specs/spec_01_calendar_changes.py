@@ -70,19 +70,23 @@ class CalendarChanges(Changing):
 
         async with self.spec.step(3) as step:
             near = (datetime.now(UTC) + timedelta(days=2)).replace(second=0, microsecond=0)
-            await self.ask(
+            question = await self.ask(
                 step, f"/round amend division_name:{ONE} round_number:1 scheduled_at:{near:%Y-%m-%dT%H:%M:%S}",
                 f"**Amend Round 1** in division **{ONE}**:\n- `time` → {moment(near)}\n"
                 "⚠️ The check-in call for that moment is already due, so it will be posted at once.",
                 "✏️ Amend round 1",
             )
+            await self.keep(step, question, "`/round amend` of round 1")
 
         later = MOVED[1].start
         moving = f"/round amend division_name:{ONE} round_number:2 scheduled_at:{later:%Y-%m-%dT%H:%M:%S}"
         asked = f"**Amend Round 2** in division **{ONE}**:\n- `time` → {moment(later)}"
         async with self.spec.step(4) as step:
-            await self.ask(step, moving, asked, "✏️ Amend round 2")
-            await step.expect(within=WAITED, log=[
+            question = await self.ask(step, moving, asked, "✏️ Amend round 2")
+            await step.expect(within=WAITED, changed=[(
+                question,
+                "⏱️ This confirmation lapsed. Nothing was done from it. Run `/round amend` again if it is still needed.",
+            )], log=[
                 f"⌛ `/round amend` of round 2 lapsed unconfirmed (started by {self.you})\n"
                 "  Nothing was done from this confirmation. Run `/round amend` again if it is still needed.",
             ])

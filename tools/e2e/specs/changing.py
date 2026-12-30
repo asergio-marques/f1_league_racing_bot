@@ -6,7 +6,7 @@ from typing import Any
 
 from ..fake_discord.messages import Message
 from ..notices import Notices, all_of, not_as_logged
-from ..steps import Expected, Said, Seen, Step, Text, deleted, posted
+from ..steps import Expected, Said, Seen, Step, Text, deleted, in_code, posted
 from .league import last_of
 from .season import FINAL, Season, driver, named
 from .story import Round
@@ -53,6 +53,15 @@ class Changing(Season):
         if jobs:
             step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
         return seen
+
+    async def keep(self, step: Step, question: Message, what: str) -> None:
+        """Press **Keep it** on the *question* about *what*, which closes with nothing done."""
+        await step.press(question, "Keep it")
+        opens = in_code(f"↩️ {what} cancelled by {self.you}")
+
+        def opening(entry: str) -> list[str]:
+            return [] if entry.startswith(opens) else [f"does not open with {opens!r}"]
+        await step.expect(changed=[(question, "↩️ Kept. Nothing was done from this confirmation.")], log=[opening])
 
     def round_list(self, division: str, step: int) -> list[str]:
         """The rounds of *division* as an amendment's reply lists them."""
