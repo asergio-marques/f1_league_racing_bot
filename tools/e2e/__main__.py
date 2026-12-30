@@ -4,6 +4,8 @@
     .venv/bin/python tools/e2e start
     .venv/bin/python tools/e2e 00-base
     .venv/bin/python tools/e2e 08-full-season
+    .venv/bin/python tools/e2e about 00-base 08-full-season
+    .venv/bin/python tools/e2e report ~/e2e-tests/reports/2026-12-30-1754-0.5.1-RC1
 
 - `check-host` says what this machine lacks for a run, or that it lacks nothing. Every run checks it first, and
   stops there, with everything that is missing named, before it makes anything.
@@ -13,6 +15,9 @@
   base that one saves: the newest that suits is used, and where there is none, `00-base` is run first.
 - `08-full-season --from 47` is for working on its script: it goes on from the newest checkpoint before step 47 that
   an earlier run saved, with a bot started afresh. It ends with 3 whatever came of it, for it is never a pass.
+- `about` says as JSON what a run of the specs named, or of all, would test (`candidate.py`), and `report` writes the
+  report of the runs in a folder (`report.py`). Both are for the `e2e-tester` skill, which has the specs run and
+  judged. `to-judge` says what is to be judged of one run (`to_judge.py`), which each writes down as it ends.
 
 It tests the checkout it lies in, from a copy, and needs no token, no `.env` and no network: only the
 virtualenv, git, Inkscape and the font the shipped templates name. In a worktree, use the main checkout's
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import shutil
 import sys
 import time
@@ -52,6 +58,11 @@ WHAT = {
     "00-base": "run tests/e2e/00-base.md",
     "08-full-season": "run tests/e2e/08-full-season.md",
 }
+#: What runs nothing, and takes names or a folder after it.
+ASIDE = {
+    "about": "say what a run of the specs named, or of all, would test", "report": "write the report in a folder",
+    "to-judge": "say what is to be judged of the run in a folder",
+}
 #: What needs no base.
 WITHOUT_BASE = ("start", "00-base")
 #: What saves checkpoints on its way.
@@ -63,15 +74,25 @@ PARTIAL = 3
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="python tools/e2e", description="Run the end-to-end specs by themselves.",
-        epilog="; ".join(f"{name}: {does}" for name, does in WHAT.items()),
+        epilog="; ".join(f"{name}: {does}" for name, does in {**WHAT, **ASIDE}.items()),
     )
-    parser.add_argument("what", choices=list(WHAT))
+    parser.add_argument("what", choices=[*WHAT, *ASIDE])
+    parser.add_argument("of", nargs="*", help=f"the specs, or the folder, for {', '.join(ASIDE)}")
+    parser.add_argument("--critical-fix", metavar="SPEC", help="with about: the one spec a Critical fix alone needs")
     parser.add_argument("--runs", type=Path, default=RUNS, help=f"where runs are kept (default: {RUNS})")
     parser.add_argument(
         "--from", type=int, dest="step", metavar="STEP",
         help=f"go on from the checkpoint before STEP, to work on a script; such a run never passes ({', '.join(LONG)})",
     )
+    parser.add_argument(
+        "--sound-base", action="store_true",
+        help="start from a base that has nothing wrong with it, though something else was wrong in the run that made it",
+    )
     arguments = parser.parse_args()
+    if arguments.what in ASIDE:
+        return _aside(parser, arguments)
+    if arguments.of or arguments.critical_fix:
+        parser.error(f"{arguments.what} takes no {'--critical-fix' if arguments.critical_fix else 'names after it'}")
     if arguments.step is not None and arguments.what not in LONG:
         parser.error(f"{arguments.what} saves no checkpoints to go on from")
 
@@ -83,11 +104,33 @@ def main() -> int:
         return 1 if lacking else 0
     if arguments.step is not None:
         return _run_from(arguments.what, arguments.step, arguments.runs)
-    return _run(arguments.what, arguments.runs)
+    return _run(arguments.what, arguments.runs, sound=arguments.sound_base)
 
 
-def _run(what: str, runs: Path) -> int:
-    """Run *what* from its first step to its last, and first, where it needs a base and there is none, `00-base`."""
+def _aside(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> int:
+    """Do what runs nothing."""
+    from e2e import candidate, report, to_judge
+
+    if arguments.what == "about":
+        try:
+            about = candidate.about({*WHAT} - {"check-host", "start"}, arguments.of, arguments.critical_fix)
+        except ValueError as unknown:
+            parser.error(str(unknown))
+        print(json.dumps(about, ensure_ascii=False, indent=1))
+        return 0
+    if len(arguments.of) != 1 or not Path(arguments.of[0]).is_dir():
+        parser.error(f"{arguments.what} takes one folder")
+    folder = Path(arguments.of[0])
+    if arguments.what == "report":
+        print(report.write(folder))
+    else:
+        print(json.dumps(to_judge.of(folder), ensure_ascii=False, indent=1))
+    return 0
+
+
+def _run(what: str, runs: Path, *, sound: bool = False) -> int:
+    """Run *what* from its first step to its last, and first, where it needs a base and there is none, `00-base`. A
+    base that is only *sound* will do where that is asked (`base.find`)."""
     # Only now, the packages it needs being there.
     from e2e import base
     from e2e.run import what_is_tested
@@ -96,10 +139,11 @@ def _run(what: str, runs: Path) -> int:
     state = None
     if what not in WITHOUT_BASE:
         testing = what_is_tested(folder)
-        found = base.find(runs, testing)
+        found = base.find(runs, testing, sound=sound)
         if found is None:
             print("There is no base to start from, so 00-base is run first")
-            if _run("00-base", runs) or (found := base.find(runs, testing)) is None:
+            failed = _run("00-base", runs)
+            if failed and not sound or (found := base.find(runs, testing, sound=sound)) is None:
                 print(f"{what}: not run, for want of a base")
                 shutil.rmtree(folder.path)
                 return 1
@@ -144,6 +188,7 @@ def _new_folder(name: str, runs: Path) -> RunFolder:
 
 def _play(what: str, folder: RunFolder, state: State | None, *, after: int | None = None) -> list[str]:
     """Run the script of *what* in *folder*, and tell how it went. Returns what went wrong."""
+    from e2e import to_judge
     from e2e.check_start import check_start
     from e2e.pictures import drawing_times
     from e2e.run import run_script
@@ -152,7 +197,10 @@ def _play(what: str, folder: RunFolder, state: State | None, *, after: int | Non
     scripts = {"start": check_start, "00-base": spec_00_base.script, "08-full-season": spec_08_full_season.script}
     print(f"Run: {folder.path}")
     began = time.monotonic()
-    wrong = asyncio.run(run_script(folder, scripts[what], state, after=after))
+    try:
+        wrong = asyncio.run(run_script(folder, scripts[what], state, after=after))
+    finally:
+        to_judge.write(folder.path)
     for each in wrong:
         print(f"FAILED: {each}")
     took = time.monotonic() - began
