@@ -36,6 +36,10 @@ COPIED = ("src", "resources")
 KEPT = 5
 
 
+#: The scripts of the specs after `00-base`, and what only they use: the base they start from owes nothing to them.
+#: Any other file of this tool may have had a hand in it.
+LATER = re.compile(r"specs/(spec_(?!00_base).*|season|full_season_tables)\.py")
+
 RECORD = "record.jsonl"
 _GOING = "going"
 
@@ -130,11 +134,16 @@ def make_run_folder(name: str, *, runs: Path, root: Path = ROOT) -> RunFolder:
 
 
 def tested(root: Path = ROOT) -> dict[str, object]:
-    """What a run made now tests: the commit, and the changes to it."""
+    """What a run made now tests: the commit, and the changes to it. And what else a base is known by: the packages
+    the bot asks for, and this tool, but for its `LATER` scripts."""
     changed = _git(root, "status", "--porcelain", "--", *COPIED).splitlines()
+    tool = Path(__file__).parent
     return {
         "commit": _git(root, "rev-parse", "HEAD"), "uncommitted": [line[3:] for line in changed],
-        "tool": _hash_of(Path(__file__).parent, Path(__file__).parent.rglob("*")),
+        "requirements": hashlib.sha256((root / "requirements.txt").read_bytes()).hexdigest(),
+        "tool": _hash_of(tool, (
+            path for path in tool.rglob("*") if not LATER.fullmatch(path.relative_to(tool).as_posix())
+        )),
     }
 
 
@@ -160,7 +169,7 @@ def past_runs(name: str, *, runs: Path) -> list[Path]:
 
 
 def passed(run: Path) -> bool:
-    """Whether the run in the folder *run* came to its end with nothing wrong."""
+    """Whether the run in the folder *run* went from its first step to its end with nothing wrong."""
     line = _line_of(run, -1)
     return line is not None and line.get("kind") == "result" and line.get("wrong") == []
 

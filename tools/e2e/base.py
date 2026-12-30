@@ -1,9 +1,12 @@
 """The base that `00-base` saves, and every other spec starts from.
 
 It is a folder holding the bot's databases, their locked backup and the server as they stood when the run ended:
-the bot's database holds the IDs of the server's roles, channels and messages, and is no use without them. It
-names what it was made with, and is refused for any other: a base that another version of the bot made would
-have a spec judge what that version did.
+the bot's database holds the IDs of the server's roles, channels and messages, and is no use without them.
+
+**It names what it was made with, and is refused for any other:** a base that another version of the bot made would
+have a spec judge what that version did. What counts is the bot's own files, the packages it asks for and the
+files of this tool that had a hand in it. The commit does not: another one that changed none of those, such as a
+document's or a later spec's script, would make the same base.
 """
 from __future__ import annotations
 
@@ -17,7 +20,7 @@ from pathlib import Path
 from .fake_discord import state
 from .fake_discord.state import State
 from .run import Run
-from .run_folder import RunFolder
+from .run_folder import RunFolder, passed, past_runs
 
 #: What a stopped bot holds of its season, and of the locked backup `00-base` made.
 FILES = ("bot.db", "scheduler.db", "bot.bkup.db", "scheduler.bkup.db", "backup.lock")
@@ -71,13 +74,28 @@ def open_copy(base: Path, folder: RunFolder, testing: dict[str, object]) -> Stat
     Raises `BaseRefused` where it was not made with what this run is *testing*.
     """
     about = json.loads((base / _ABOUT).read_text(encoding="utf-8"))
-    for what, called in (
-        ("commit", "commit"), ("contents", "uncommitted changes"), ("tool", "version of this tool"),
-    ):
-        if about["tested"][what] != testing[what]:
-            raise BaseRefused(
-                f"The base in {base} was made with another {called}: {about['tested'][what]}, not {testing[what]}"
-            )
+    if other := _made_with_another(about["tested"], testing):
+        raise BaseRefused(f"The base in {base} was made with another {' and another '.join(other)}")
     for name in FILES:
         shutil.copy2(base / name, folder.bot / name)
     return state.opened(about["discord"])
+
+
+def _made_with_another(tested: dict[str, object], testing: dict[str, object]) -> list[str]:
+    """What a base made while *tested* was tested has otherwise than a run *testing* something needs."""
+    return [
+        called for what, called in (
+            ("contents", "version of the bot"), ("requirements", "list of packages"), ("tool", "version of this tool"),
+        ) if what not in tested or tested[what] != testing[what]
+    ]
+
+
+def find(runs: Path, testing: dict[str, object]) -> Path | None:
+    """The newest base under *runs* that a run *testing* something can start from, made by a run that passed."""
+    for run in past_runs("00-base", runs=runs):
+        about = run / "base" / _ABOUT
+        if passed(run) and about.is_file() and not _made_with_another(
+            json.loads(about.read_text(encoding="utf-8"))["tested"], testing,
+        ):
+            return about.parent
+    return None
