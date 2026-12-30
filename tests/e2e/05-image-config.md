@@ -8,6 +8,9 @@ are `04-settings-and-teams.md`'s. Read [the README](README.md) first for the ste
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout.
 
+Its script, `tools/e2e/specs/spec_05_image_config.py`, runs these steps by itself, by the same numbers: change the two
+together. It runs the commands for the host as they are written here.
+
 Nothing here completes the season or switches test mode off, so the base's backup survives the
 run.
 
@@ -28,6 +31,10 @@ A step gives that line as **Log:**.
 **`<checkout>`** is the absolute path of the bot's checkout — the folder holding `src/` and
 `resources/`. Every image folder is resolved against it, whatever folder the bot was started
 from, and a reply that says `Searched:` names an absolute path under it.
+
+**The commands for the bot host** (steps 3, 4, 12, 16 and 31) are each pasted whole into a shell opened
+in the bot's checkout, a new one each time or the same. Each stands in brackets, so it leaves the shell in the
+folder it was opened in, and stops at the first line that fails.
 
 **A preview** answers you alone, after a moment, with its pictures attached, in the shape
 [`00-base.md` Part D, "Previews"](00-base.md) gives: a header
@@ -68,15 +75,15 @@ magenta (`#FF00FF`).
 
 ### The files a league puts in place
 
-3. **Prepare the league's template folder by hand**, on the bot host, in a shell opened in the bot's
-   checkout, the folder holding `src/` and `resources/`; its first line records the path for the steps
-   after. Keep the shell open to the end of the spec. The folder holds a
-   copy of each of the sixteen templates the bot ships under its own name, a second copy named
-   `e2e_<name>` whose heading rule is drawn green, and two files that are not usable templates:
+3. **Prepare the league's template folder by hand**, on the bot host. The folder holds a copy of each
+   of the sixteen templates the bot ships under its own name, a second copy named `e2e_<name>` whose
+   heading rule is drawn green, and two files that are not usable templates:
 
    ```
-   CHECKOUT=${CHECKOUT:-$(pwd)}
-   mkdir -p "$CHECKOUT/resources/league/e2e/templates" && cd "$CHECKOUT/resources/league/e2e/templates"
+   (
+   set -e
+   mkdir -p resources/league/e2e/templates
+   cd resources/league/e2e/templates
    for f in ../../../defaults/templates/*_template.svg; do
      name=$(basename "$f")
      cp "$f" "$name"
@@ -85,6 +92,7 @@ magenta (`#FF00FF`).
    sed -i 's|<rect x="0" y="0" width="1496" height="1260" fill="#0B0D10"/>|<rect class="colour-fill-accent" x="0" y="0" width="1496" height="1260" fill="#0B0D10"/>\n  <image id="division_logo" inkscape:label="division_logo" x="1360" y="108" width="88" height="88" preserveAspectRatio="xMidYMid meet"/>|' e2e_calendar_template.svg
    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="900"><g></svg>' > e2e_broken.svg
    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="900" viewBox="0 0 1300 900"><rect width="1300" height="900" fill="#0B0D10"/></svg>' > e2e_blank.svg
+   )
    ```
 
    What each league file is for:
@@ -97,18 +105,20 @@ magenta (`#FF00FF`).
    | `e2e_broken.svg` | not well-formed: a `<g>` never closed | a malformed template |
    | `e2e_blank.svg` | a well-formed SVG with a canvas and nothing to fill | a drawing missing what a template must carry |
 
-   **Expect:** `ls "$CHECKOUT/resources/league/e2e/templates"` lists the sixteen
+   **Expect:** `ls resources/league/e2e/templates` lists the sixteen
    `<kind>_template.svg`, the sixteen `e2e_<kind>_template.svg`, `e2e_broken.svg` and
-   `e2e_blank.svg` — 34 files. `grep -c 00C853 e2e_lineup_template.svg` prints
-   `1`; `grep -c division_logo e2e_calendar_template.svg` prints `1`.
+   `e2e_blank.svg` — 34 files. `grep -c 00C853 resources/league/e2e/templates/e2e_lineup_template.svg` prints
+   `1`; `grep -c division_logo resources/league/e2e/templates/e2e_calendar_template.svg` prints `1`.
 
-4. **Prepare the league's artwork folders by hand**, in the same shell. Each file is a solid
+4. **Prepare the league's artwork folders by hand**, on the bot host. Each file is a solid
    green rectangle at the size the class is drawn at (`resources/README.md`), named by the
    lookup rule there — trim, lowercase, strip accents, every run of other characters one
    underscore:
 
    ```
-   cd "$CHECKOUT/resources/league"
+   (
+   set -e
+   cd resources/league
    mkdir -p e2e/teams e2e/flags e2e/drivers e2e/tracks e2e/markers e2e/weather e2e/tyres e2e/division-logos
    box() { printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s"><rect width="%s" height="%s" fill="%s"/></svg>\n' "$2" "$3" "$2" "$3" "$2" "$3" "$4" > "$1"; }
    box e2e/teams/alp.svg 120 120 '#00C853'
@@ -119,6 +129,7 @@ magenta (`#FF00FF`).
    for n in sunny mixed rain clear light_cloud overcast wet very_wet; do box e2e/weather/$n.svg 64 64 '#00C853'; done
    for n in soft medium hard intermediate wet; do box e2e/tyres/$n.svg 64 64 '#00C853'; done
    box e2e/division-logos/division_1.svg 88 88 '#00C853'
+   )
    ```
 
    | Folder | File | Size | Why that name |
@@ -132,7 +143,7 @@ magenta (`#FF00FF`).
    | `e2e/tyres` | `soft`, `medium`, `hard`, `intermediate`, `wet` (`.svg`) | 64 × 64 | every compound |
    | `e2e/division-logos` | `division_1.svg` | 88 × 88, the box `e2e_calendar_template.svg` gives it | a logo is keyed on the division's **name**; Division 2 is left without one on purpose |
 
-   **Expect:** `find "$CHECKOUT/resources/league/e2e" -name '*.svg' -not -path '*/templates/*' | wc -l` prints `21`.
+   **Expect:** `find resources/league/e2e -name '*.svg' -not -path '*/templates/*' | wc -l` prints `21`.
 
 ---
 
@@ -410,15 +421,17 @@ nothing and raises no notice.
       portrait, each with a `driver` notice naming the driver's Discord user id (for example
       `“9000000000000000002”`), none naming `9000000000000000001`.
 
-12. **A fallback of the league's own.** Make one by hand, in the shell of step 4:
+12. **A fallback of the league's own.** Make one by hand, on the bot host:
 
     ```
-    cd "$CHECKOUT/resources/league"
-    box e2e/teams/fallback.svg 120 120 '#FF00FF'
+    (
+    set -e
+    cd resources/league/e2e/teams
+    printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#FF00FF"/></svg>' > fallback.svg
+    )
     ```
 
-    (`box` and `CHECKOUT` as steps 3 and 4 set them; in a new shell, opened in the
-    checkout, set them again.) Run no command.
+    Run no command.
 
     **Do:** `/images test lineup division:Division 1`
 
@@ -529,12 +542,15 @@ nothing and raises no notice.
 16. **What a league ordinarily does: drop a file in.** By hand, with no command:
 
     ```
-    cd "$CHECKOUT/resources/league"
+    (
+    set -e
+    cd resources/league
     [ -e teams/alp.svg ] && ! cmp -s e2e/teams/alp.svg teams/alp.svg && mv teams/alp.svg ~/alp.svg.league-backup
     cp e2e/teams/alp.svg teams/alp.svg
+    )
     ```
 
-    The second line sets the league's own badge aside, outside the checkout, where it has one; step
+    The line that moves a file sets the league's own badge aside, outside the checkout, where it has one; step
     31 puts it back. It leaves the spec's own badge alone, so that a second run never writes over the
     league's.
 
@@ -892,13 +908,16 @@ The configuration is the next restore's to put back. The files are not.
 31. **Take the spec's files out**, by hand, on the bot host:
 
     ```
-    cd "$CHECKOUT/resources/league"
+    (
+    set -e
+    cd resources/league
     cmp -s e2e/teams/alp.svg teams/alp.svg && rm teams/alp.svg
     rm -r e2e
     [ -e ~/alp.svg.league-backup ] && mv ~/alp.svg.league-backup teams/alp.svg
+    )
     ```
 
-    The second line removes the badge only where it is the spec's own. The last puts back the badge
+    The line that compares removes the badge only where it is the spec's own. The one that moves a file puts back the badge
     step 16 set aside, where there was one.
 
     **Expect:** `resources/league/e2e` is gone, the templates with it, so no preview draws until the base
