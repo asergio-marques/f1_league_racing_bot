@@ -240,6 +240,162 @@ class FullSeason(Season):
         async with self.spec.step(46) as step:
             await self.approve_appeals(step, D1R2, decisions=decided_at(46))
 
+    async def part_d2(self) -> None:
+        async with self.spec.step(47) as step:
+            await self.forecast(step, D2R2, 3)
+            await self.deadline(step, D2R2, *placed(
+                ("Rory Reid", "India Motorsport"), ("Stefan Sommer", "Hotel Racing"),
+                short=("Bravo Motorsport", "Charlie GP"),
+            ))
+        async with self.spec.step(48) as step:
+            await self.clean_up_forecast(step, D1R2)
+            await self.clean_up_check_in(step, D1R2)
+        async with self.spec.step(49) as step:
+            await step.command("/attendance config autosack points:3")
+            why = (
+                "Cannot set auto-sack while auto-reserve is active. Disable auto-reserve first "
+                "(`/attendance config autoreserve 0`)."
+            )
+            await step.expect(
+                replies=[f"❌ {why}"], log=[f"⛔ `/attendance config autosack` refused for {self.you} — {why}"],
+            )
+        async with self.spec.step(50) as step:
+            await self.setting(
+                step, "/attendance config autoreserve points:0", "✅ Auto-reserve **disabled**.",
+                "auto-reserve threshold: disabled (was 5 point(s))", logged="/attendance config autoreserve",
+            )
+            await self.set_the_sack(step, 3, "disabled")
+
+        async with self.spec.step(51) as step:
+            await self.open_submission(step, D2R2)
+            await self.enter(step, D2R2, "Sprint Qualifying", PASTES[51])
+        async with self.spec.step(52) as step:
+            await self.enter(step, D2R2, "Sprint Race", PASTES[52])
+        then = ": approving sacks them from every seat in every division."
+        both = [limit("Kai Kimura", 5, 3, then), limit("Marco Moretti", 3, 3, then)]
+        kimura = [limit("Kai Kimura", 3, 3, then)]
+        async with self.spec.step(53) as step:
+            await self.enter(step, D2R2, "Feature Qualifying", PASTES[51])
+            await self.enter_last(step, D2R2, PASTES[53], warnings=both)
+        async with self.spec.step(54) as step:
+            await self.resubmit(step, D2R2)
+            for session, paste in zip(D2R2.sessions[:3], (51, 52, 51), strict=True):
+                await self.enter(step, D2R2, session, PASTES[paste], again=True)
+            await self.enter_last(step, D2R2, PASTES[52], warnings=both, again=True)
+        pardons = [("Kai Kimura", "No-RSVP"), ("Marco Moretti", "Absence")]
+        async with self.spec.step(55) as step:
+            await self.pardon(
+                step, D2R2, *pardons[0], "His message to the league was missed", warnings=[kimura[0], both[1]],
+            )
+            await self.pardon(
+                step, D2R2, *pardons[1], "Declined for a hospital appointment", already=pardons[:1], warnings=kimura,
+            )
+        async with self.spec.step(56) as step:
+            question = await self.confirm(step, D2R2, pardons=pardons, warnings=kimura)
+            await self.approve_reports(step, D2R2, pardons=2, pressed=question, sanction=Sanction(
+                "Kai Kimura", "Sacked", "Sacked due to accumulation of attendance points.",
+                "Kai Kimura has reached the 3 attendance point limit in order to be removed from their full-time seat. "
+                "Therefore, they have been removed from all driving seats effective immediately, and their current "
+                "full-time seat will be offered to another driver.",
+                self.sanctioned("ATTENDANCE_AUTOSACK", "Kai Kimura", "total=3 >= threshold=3"),
+            ))
+        async with self.spec.step(57) as step:
+            await self.close_appeals(step, D2R2)
+        async with self.spec.step(58) as step:
+            await self.clean_up_forecast(step, D2R2)
+            await self.clean_up_check_in(step, D2R2)
+
+        async with self.spec.step(59) as step:
+            await self.sync(
+                step, "/results rounds sync", "division:Division 1",
+                "✅ Results for all rounds in **Division 1** synced to the results channel.", (D1R1, D1R2), "results",
+            )
+        async with self.spec.step(60) as step:
+            await self.sync(
+                step, "/results standings sync", "division:division 1",
+                "✅ Standings for **Division 1** synced to the standings channel.", (D1R1, D1R2), "standings",
+            )
+        async with self.spec.step(61) as step:
+            await self.keep(step, "Only the latest", "only the latest", "only the latest", "every round", {
+                "Division 1": (D1R2,), "Division 2": (D2R2,),
+            })
+            await self.keep(step, "Every round", "every round's", "every round", "only the latest", {
+                "Division 1": (D1R1, D1R2), "Division 2": (D2R1, D2R2),
+            })
+
+    async def set_the_sack(self, step: Step, points: int, before: str) -> None:
+        """Set the limit at which a driver is sacked, which was *before*."""
+        await self.setting(
+            step, f"/attendance config autosack points:{points}",
+            f"✅ Auto-sack threshold set to **{points}** point(s).\n"
+            "A driver who reaches it is removed from **every seat in every division**, whichever division's points "
+            "carried them over. To drop a driver to reserve only in the division where they missed rounds, use "
+            "`/attendance config autoreserve` instead.",
+            f"auto-sack threshold: {points} point(s) (was {before})", logged="/attendance config autosack",
+        )
+
+    async def sync(
+        self, step: Step, command: str, given: str, reply: str, rounds: Sequence[Round], what: str,
+    ) -> None:
+        """Run a sync of a division's *what*, results or standings, which posts those of all its *rounds* again."""
+        channel = rounds[0].here(what)
+        before, jobs, said = self.standing(channel), [], []
+        if what == "standings":
+            # The opening classification stands where it was.
+            before = before[2:]
+        for round_ in rounds:
+            lacking, tables = (self.results_as if what == "results" else self.standings_as)(round_, FINAL, step.number)
+            jobs += [Notices({name: held}) for name, held in lacking.items()] if what == "results" else [Notices(lacking)]
+            said += tables
+        await step.command(f"{command} {given}")
+        seen = await step.expect(
+            replies=[Said(all_of(jobs).after(reply), goes_on=True)], posts={channel: said}, deleted=before,
+            log=[
+                self.success(command, f"division: {rounds[0].division}"),
+                *(job.entry(f"{self.you} | `{command}`") for job in jobs),
+            ],
+            log_in_any_order=True,
+        )
+        self.check_replaced(step, rounds[0], before, seen)
+        step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+
+    async def keep(
+        self, step: Step, choice: str, told: str, kept: str, was: str, rounds: Mapping[str, Sequence[Round]],
+    ) -> None:
+        """Choose which standings the channels keep, which puts every division's right: only those of its *rounds* are
+        there afterwards, posted anew."""
+        command = "/results standings keep"
+        before = {division: self.standing(each[0].here("standings")) for division, each in rounds.items()}
+        groups, posts, entries, rights = [], {}, [], []
+        for division, each in rounds.items():
+            right, jobs = f"{self.you} | putting {division}'s standings channel right", []
+            for round_ in each:
+                lacking, tables = self.standings_as(round_, FINAL, step.number)
+                jobs.append(Notices(lacking))
+                posts.setdefault(round_.here("standings"), []).extend(tables)
+                entries.append(jobs[-1].entry(right))
+            groups.append(all_of(jobs))
+            rights.append(f"{right} | Success")
+            entries.append(in_sections(in_code(f"{rights[-1]}\n  division: {division}\n  kept: {kept}"), groups[-1:]))
+        await step.command(f"{command} rounds:{choice}")
+        seen = await step.expect(
+            replies=[Said(in_sections(
+                f"✅ The standings channels now keep **{told}** standings. Each division's standings channel is being "
+                "changed to match.", groups,
+            ), goes_on=True)],
+            posts=posts, deleted=[each for standing in before.values() for each in standing],
+            log=[self.success(command, f"standings kept: {kept} (was {was})"), *entries], log_in_any_order=True,
+        )
+        up = [seen.posts.get(each[0].here("standings"), []) for each in rounds.values()]
+        step.check_order(*(posted(each) for each in up))
+        for standing, new in zip(before.values(), up, strict=True):
+            step.check_deleted_after(standing, new[-2:])
+        state = self.run.discord.state
+        step.wrong += not_as_logged(state, seen.replies, seen.log)
+        for _first, entry in entries_of(seen.log):
+            if entry.startswith(tuple(in_code(each) for each in rights)):
+                step.wrong += not_as_logged(state, [entry], seen.log)
+
     # ── What the parts share ──────────────────────────────────────────────
 
     def not_as_left(self, last: int) -> list[str]:
@@ -399,7 +555,7 @@ def decided_at(step: int) -> list[Decided]:
 #: The spec's parts, in order, by the step each ends with, after which a checkpoint is saved.
 PARTS = (
     (3, FullSeason.part_a), (21, FullSeason.part_b), (31, FullSeason.part_c), (46, FullSeason.part_d1),
-    
+    (61, FullSeason.part_d2), 
 )
 
 
