@@ -57,6 +57,14 @@ def named(name: str) -> str:
     return f"<@{driver(name).id}> ({name})"
 
 
+def calendar_text(rounds: Sequence[Round]) -> str:
+    """The calendar of a division as text, each round called off struck through."""
+    lines = [f"Round {each.number}: {each.track.name} — <t:{each.start.timestamp():.0f}:F>" for each in rounds]
+    return "\n".join([f"📅 **{rounds[0].division} — Race Calendar**", *(
+        f"~~{line}~~ — Cancelled" if each.called_off else line for line, each in zip(lines, rounds, strict=True)
+    )])
+
+
 # ── What a picture shows ──────────────────────────────────────────────────
 
 def in_utc(moment: datetime) -> tuple[str, str]:
@@ -207,6 +215,12 @@ class Season(League):
             ("driver", str(driver(name).id)) for name in seated
         )
 
+    def images_of(self, round_: Round, step: int) -> tuple[str, str]:
+        """The names of the files a calendar draws the flag and the circuit of *round_* from once *step* is over: the bot's
+        own, as a run has none of a league's."""
+        name = "mystery" if round_.is_mystery else "fallback"
+        return name, name
+
     def calendar_as(self, division: str, step: int) -> Said:
         """The calendar of *division* once *step* is over, as a picture."""
         rounds = self.story.rounds_of(division, step)
@@ -224,9 +238,9 @@ class Season(League):
         def check(drawing: Drawing) -> list[str]:
             wrong = []
             for each in rounds:
-                want = "mystery" if each.is_mystery else "fallback"
-                came = [drawing.images.get(f"round_{each.number}_{what}") for what in ("flag", "image")]
-                if came != [want, want]:
+                want = self.images_of(each, step)
+                came = tuple(drawing.images.get(f"round_{each.number}_{what}") for what in ("flag", "image"))
+                if came != want:
                     wrong.append(f"has {came} for the flag and the drawing of round {each.number}, not {want}")
                 if drawing.veiled(each.number) != each.called_off:
                     wrong.append(f"has round {each.number} {'not ' if each.called_off else ''}covered as called off")
@@ -1104,8 +1118,9 @@ class Season(League):
             ", Final Classification" if final else f" after round {round_.number}"
         )
         last, seats = self.sheet_as(round_, step, final=final), self.seats(division, step)
-        lacking = flags(driver(each) for each in _on_the_sheet(self.story, division, step, seats)) + self.story.flags(division, step) + badges(
-            seat for each in _on_the_sheet(self.story, division, step, seats) if (seat := seats[each])
+        there = _on_the_sheet(self.story, division, step, seats)
+        lacking = flags(driver(each) for each in there) + self.story.flags(division, step) + badges(
+            seat for each in there if (seat := seats[each])
         )
         if sanction is None:
             return [last], [Notices({name: lacking})]
@@ -1130,7 +1145,8 @@ class Season(League):
             lines.append({
                 "driver_name": name, "team_name": full_name(seat) if seat else "Unseated", "points": str(total),
                 "sanction": next((
-                    says for since, who, where, says in reversed(self.story.sanctions) if since <= at and (who, where) == (name, division)
+                    says for since, who, where, says in reversed(self.story.sanctions)
+                    if since <= at and (who, where) == (name, division)
                 ), ""),
                 **_charged_by_round(self.story, division, name, step),
             })
@@ -1141,7 +1157,8 @@ class Season(League):
         def check(drawing: Drawing) -> list[str]:
             came = [drawing.images.get(f"row_{number}_points_background") for number in range(1, len(marks) + 1)]
             wrong = [] if came == marks else [f"marks the totals {came}, not {marks}"]
-            return wrong + _badges_of_the_unseated(drawing, lines) + _heads_of_the_rounds(drawing, self.story.rounds_of(division, step))
+            wrong += _badges_of_the_unseated(drawing, lines)
+            return wrong + _heads_of_the_rounds(drawing, self.story.rounds_of(division, step))
 
         return Said("", pictures=(self.picture_of("attendance", round_, {
             "classification_label": "Final Classification" if final else f"After Round {round_.number}",

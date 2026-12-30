@@ -11,9 +11,9 @@ from ..run import Run
 from ..steps import Said, Step, Text
 from .changing import Changing, asks_about
 from .playing import begin, play
-from .season import heading_of, untouched
+from .season import calendar_text, heading_of, untouched
 from .setting_up import IMAGE_OUTPUTS, RELOAD, RELOADING, opening
-from .story import CALENDAR, Round, Story
+from .story import CALENDAR, Story
 
 NAME = "03-modules-off-and-on"
 LAST = 25
@@ -27,14 +27,6 @@ STORY = Story(rounds=(
     (14, ONE, (D1R1, *(each.but(called_off=True) for each in (D1R2, D1R3)))),
     (14, TWO, (D2R1, *(each.but(called_off=True) for each in (D2R2, D2R3)))),
 ))
-
-
-def calendar_text(rounds: Sequence[Round]) -> str:
-    """The calendar of a division as text, each round called off struck through."""
-    lines = [f"Round {each.number}: {each.track.name} — <t:{each.start.timestamp():.0f}:F>" for each in rounds]
-    return "\n".join([f"📅 **{rounds[0].division} — Race Calendar**", *(
-        f"~~{line}~~ — Cancelled" if each.called_off else line for line, each in zip(lines, rounds, strict=True)
-    )])
 
 
 def holds(*lines: str) -> Text:
