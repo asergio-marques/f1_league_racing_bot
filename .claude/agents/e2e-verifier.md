@@ -122,6 +122,7 @@ machine, nobody's name, and no mention of this run's folders.
   nothing: on GitHub you only read, by `gh issue list`, `gh issue view` and `gh api` without a method.
 - Run no spec and no pytest. Never read a `.env`, and never contact Discord.
 - Invent nothing. A run with nothing wrong is a good result: say so, with an empty list of findings.
-- Be brief everywhere but in a draft.
+- Be brief everywhere but in a draft: the maintainer reads the rest in one short report. Give the few pieces of
+  evidence that show a fault best, and not every place it appears in.
 
 If you are called with a structured-output schema, fill it and add nothing.
