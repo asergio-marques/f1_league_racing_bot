@@ -481,6 +481,67 @@ class Base:
             )
             step.check((run.folder.bot / "backup.lock").is_file(), "backup.lock is not in the bot host folder")
 
+    # ── Part D — The pictures ─────────────────────────────────────────────
+
+    async def part_d(self) -> None:
+        preview = self.preview
+
+        await preview(36, "calendar", "Division 2", None, "Calendar", {"Calendar": "calendar"})
+        await preview(37, "lineup", "Division 2", None, "Lineup", {"Lineup": "lineup"})
+        await preview(38, "results", "Division 2", 2, "Results", {
+            "Results — Sprint Qualifying": "results_qualifying", "Results — Sprint Race": "results_race",
+            "Results — Feature Qualifying": "results_qualifying", "Results — Feature Race": "results_race",
+        })
+        await preview(39, "standings", "Division 2", 2, "Standings", {
+            "Standings — drivers": "standings_drivers", "Standings — constructors": "standings_constructors",
+        })
+        await preview(40, "attendance", "Division 2", 2, "Attendance sheet", {"Attendance sheet": "attendance"})
+        await preview(41, "rsvp", "Division 2", 2, "Check-in call", {"Check-in call": "rsvp"})
+        await preview(42, "verdict", "Division 2", 2, "Verdict", {
+            f"Verdict {number} — {sanction}": "verdicts" for number, sanction in enumerate((
+                "5 seconds added", "10 seconds added", "3 seconds removed", "Disqualified", "No further action",
+            ), start=1)
+        })
+        await preview(43, "verdict-banner", "Division 2", 2, "Verdict banner", {"Verdict banner": "verdict_banner"})
+        async with self.spec.step(44) as step:
+            for phase, template in ((1, "weather_p1"), (2, "weather_p2_sprint"), (3, "weather_p3_sprint")):
+                title = f"Weather — phase {phase}"
+                await self.draw(step, f"weather-p{phase}", "Division 2", 2, title, {title: template})
+        async with self.spec.step(45) as step:
+            # The mystery notice draws no artwork a league could supply, and so brings no notices.
+            await step.command("/images test weather-mystery division:Division 1 round:3")
+            await step.expect(replies=[Said(
+                "**Preview — Mystery notice** for `Division 1`, round 3 — season 1\n✅ Mystery notice",
+                pictures=("weather_mystery",),
+            )])
+        async with self.spec.step(46) as step:
+            await step.command("/images test weather-mystery division:Division 2 round:2")
+            await step.expect(replies=[
+                "⛔ Round 2 of `Division 2` is not a mystery round, so there is no mystery notice to draw."
+            ])
+
+    async def preview(
+        self, number: int, kind: str, division: str, round_: int | None, title: str, pictures: dict[str, str],
+    ) -> None:
+        async with self.spec.step(number) as step:
+            await self.draw(step, kind, division, round_, title, pictures)
+
+    async def draw(
+        self, step: Step, kind: str, division: str, round_: int | None, title: str, pictures: dict[str, str],
+    ) -> None:
+        """Preview *kind*, which answers under *title* with *pictures*, each by its label and with its template."""
+        at = "" if round_ is None else f", round {round_}"
+        await step.command(f"/images test {kind} division:{division}" + ("" if round_ is None else f" round:{round_}"))
+        drawn = Notices(tuple(f"{label} — {division}{at}" for label in pictures), NAMES)
+        reply = "\n".join([
+            f"**Preview — {title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in pictures),
+        ])
+        seen = await step.expect(
+            replies=[Said(drawn.after(reply), pictures=tuple(pictures.values()), goes_on=True)],
+            log=[drawn.entry(f"{self.you} | `/images test {kind}`")],
+        )
+        step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+
     def division_lines(self, tier: int, name: str) -> str:
         """A division's role and channels, as the placements review lists them."""
         return "\n".join([
@@ -533,3 +594,4 @@ async def script(run: Run) -> None:
         await base.part_a()
         await base.part_b()
         await base.part_c()
+        await base.part_d()
