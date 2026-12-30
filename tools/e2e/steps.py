@@ -109,6 +109,8 @@ class Seen:
     #: By the channel's name, the log channel's apart.
     posts: dict[str, list[Message]]
     log: list[Message]
+    #: The replies that went with a channel deleted in the step.
+    vanished: list[Message] = field(default_factory=list)
     #: The channels made, in order.
     channels: list[Channel] = field(default_factory=list)
     #: The channels deleted, in order.
@@ -236,6 +238,7 @@ class Step:
         here = {id(message) for message in posted}
 
         seen = Seen([message for message in posted if id(message) in answers - vanished], {}, [])
+        seen.vanished = [message for message in posted if id(message) in vanished]
         seen.channels = [each.subject for each in new if each.kind == MADE]
         seen.removed = [each.subject for each in new if each.kind == REMOVED]
         for message in posted:
@@ -247,6 +250,13 @@ class Step:
         for message in seen.replies:
             if not message.private:
                 wrong.append(f"A reply is there for everyone to see:\n{_block(message.content)}")
+        for message in seen.vanished:
+            # Nobody could read it in the end, and somebody could until then.
+            if not message.private or message.to_notify or not message.content.startswith(MARK):
+                wrong.append(
+                    "A reply that went with its channel is no private word that the bot is at work:\n"
+                    + _block(message.content)
+                )
         for channel in dict.fromkeys([*posts, *seen.posts]):
             wrong += self._compare(f"post in #{channel}", posts.get(channel, ()), seen.posts.get(channel, []))
 
