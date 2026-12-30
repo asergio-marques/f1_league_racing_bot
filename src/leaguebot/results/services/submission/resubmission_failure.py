@@ -156,7 +156,8 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
     failure of it is the press's own, naming who pressed.
 
     The round and the resubmission are read from the change's payload and, where it names neither,
-    as a paste's turn does not, from the first of those jobs'.
+    as a paste's turn does not, from the first of those jobs'. A turn that planned none of them
+    names neither, so the refusal of a Discard on its `close` finds the round by the channel.
 
     Where one of them was discarded and the resubmission is still in hand, it asks for the review
     back as failed, and its result says ``failed``; where the resubmission is no longer in hand,
@@ -200,7 +201,21 @@ def close_step(ending_jobs: tuple[str, ...], *, starting: bool = False) -> Step:
         return "checking whether the resubmission has failed"
 
     async def would_be_left(ctx: StepContext) -> str:
-        called = await season_service.round_called(ctx.db_path, int(asked_for(ctx)["round_id"]))
+        payload = asked_for(ctx)
+        round_id = payload.get("round_id")
+        if round_id is None:
+            async with get_connection(ctx.db_path) as db:
+                row = await (
+                    await db.execute(
+                        "SELECT round_id FROM round_submission_channels WHERE channel_id = ?",
+                        (int(payload["channel_id"]),),
+                    )
+                ).fetchone()
+            round_id = None if row is None else row["round_id"]
+        called = (
+            "the round" if round_id is None
+            else await season_service.round_called(ctx.db_path, int(round_id))
+        )
         return f"{called} could be left with no penalty review prompt until the bot restarts"
 
     return Step(CLOSE, StepKind.SAVE, close, describe=describe, undiscardable=would_be_left)

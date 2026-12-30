@@ -1283,6 +1283,31 @@ async def test_a_resubmission_s_closing_jobs_cannot_be_discarded(
     await _assert_the_review_is_back(league, FAILED_LINE)
 
 
+async def test_the_closing_job_of_a_turn_that_asked_for_no_session_names_its_round(
+    tmp_path, monkeypatch,
+):
+    """Alex enters the last session of round 3 again, so the turn asks for no further session, and
+    the job that ends the turn is refused, which stops its lane. A league admin presses Discard on
+    it, and is refused as on any other: without it round 3 in Pro could be left with no penalty
+    review prompt until the bot restarts [RES-REV-022]."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _press_resubmit(league)
+    await _type(league, "CANCELLED")
+    await refuse_the_job(league.db_path, TURN_KIND, "close", True)
+    await _type(league, RACE_PASTE)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "close"
+
+    refused = await discard_job(league.bot, lane=LANE)
+
+    assert acknowledgement(refused) == (
+        "⛔ This job can't be discarded: without it round 3 in **Pro** could be left with no "
+        "penalty review prompt until the bot restarts. Fix what stopped it and press **Retry**."
+    )
+    still = await stopped_job(league.db_path, LANE)
+    assert still is not None and still["id"] == stopped["id"]
+
+
 async def _swap_behind_the_end(
     league: ReviewLeague, end: str = "cancel",
 ) -> tuple[dict[str, Any], Any]:
