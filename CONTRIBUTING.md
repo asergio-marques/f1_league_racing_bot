@@ -130,8 +130,8 @@ has the columns and none of the constraints, defaults or triggers, so a test on 
 the bot refuses. The few exceptions are tests of a database from before the baseline, and of the
 backup, which copies a database whole and reads nothing inside it.
 
-No test may require a live Discord bot. Anything needing a running bot, a real gateway connection
-or a real server belongs to full system testing, done by hand outside this repo.
+No test may require a live Discord bot. Anything needing a running bot or a gateway connection belongs
+to the end-to-end specs, below.
 
 Tests that rasterise SVG carry the `rasteriser` marker and need Inkscape, so CI deselects them
 with `-m "not rasteriser"`. Run them by hand on a host with Inkscape before reporting image work
