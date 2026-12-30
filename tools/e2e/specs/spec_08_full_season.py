@@ -561,7 +561,9 @@ class FullSeason(Season):
                 name = message.attachments[0].filename
                 step.check(name == picture.filename, f"#{round_.here('standings')} holds {name}")
                 if drawing is None:
-                    step.wrong.append(f"{name} has no drawing to be read from")
+                    # A checkpoint keeps no files, so a run that starts from one has none of the pictures before it.
+                    if self.run.after is None or message.attachments[0].data:
+                        step.wrong.append(f"{name} has no drawing to be read from")
                 elif picture.shows is not None:
                     step.wrong += [f"{name} {fault}" for fault in picture.shows(drawing)]
 
