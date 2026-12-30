@@ -585,11 +585,9 @@ class Season(League):
 
     async def enter(
         self, step: Step, round_: Round, session: str, text: str, *, again: bool = False,
-        logged: Sequence[Text] | None = None,
     ) -> None:
         """Enter the results *text* of *session*, which is not the round's last, scored by Standard. Results entered
-        *again* are held until all are in. *logged* is what the log says where the spec has it otherwise than for any
-        other session."""
+        *again* are held until all are in."""
         channel = round_.results_channel()
         _typed, question = await self.paste(step, round_, session, text)
         await step.press(question, "Standard")
@@ -600,7 +598,7 @@ class Season(League):
                 f"✅ **{session}** results {'received' if again else 'saved'}.",
                 prompt(round_.sessions[round_.sessions.index(session) + 1]),
             ]},
-            log=self.accepted(round_, session, text) if logged is None else logged,
+            log=self.accepted(round_, session, text),
         )
 
     async def enter_last(

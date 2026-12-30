@@ -1381,7 +1381,7 @@ ahead of the two teams with an empty seat.
     - **Posts:** `✅ **Sprint Qualifying** results saved.`, then
       ``📋 Submit **Sprint Race** results (one driver per line), or type `CANCELLED`.`` with the
       race format lines of step 17.
-    - **Log:** as step 17, with `round: 2, session: SPRINT_QUALIFYING` and
+    - **Log:** as step 17, with `round: 2, session: Sprint Qualifying` and
       `the Sprint Qualifying of round 2 (Division 1)`.
 
 39. **Do:** send the following, and press **Standard**:
@@ -1411,7 +1411,7 @@ ahead of the two teams with an empty seat.
 
     Kevin Keller wins and holds the fastest lap; Niels Nygaard is a lap down; Victor Vance retires.
 
-    **Expect:** as the qualifying, for `Sprint Race` (`session: SPRINT_RACE`), the next
+    **Expect:** as the qualifying, for `Sprint Race` (`session: Sprint Race`), the next
     prompt being `Feature Qualifying`'s, with the qualifying format lines. The lap scores nothing
     (a sprint carries no bonus), yet Kevin Keller's fastest-lap time is drawn in the fastest-lap
     colour in the picture, with the fastest-lap block naming him, and his points column shows no

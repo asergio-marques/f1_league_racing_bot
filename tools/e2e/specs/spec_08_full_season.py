@@ -183,13 +183,9 @@ class FullSeason(Season):
 
         async with self.spec.step(38) as step:
             await self.open_submission(step, D1R2)
-            await self.enter(step, D1R2, "Sprint Qualifying", PASTES[38], logged=self.named_in_code(
-                D1R2, "Sprint Qualifying", PASTES[38], "SPRINT_QUALIFYING",
-            ))
+            await self.enter(step, D1R2, "Sprint Qualifying", PASTES[38])
         async with self.spec.step(39) as step:
-            await self.enter(step, D1R2, "Sprint Race", PASTES[39], logged=self.named_in_code(
-                D1R2, "Sprint Race", PASTES[39], "SPRINT_RACE",
-            ))
+            await self.enter(step, D1R2, "Sprint Race", PASTES[39])
         warned = [limit("Pim Prasert", 5, 5, ": approving moves them to Reserve.")]
         async with self.spec.step(40) as step:
             await self.enter(step, D1R2, "Feature Qualifying", PASTES[38])
@@ -812,11 +808,6 @@ class FullSeason(Season):
             f"after step {last}, #{channel} holds {holds.get(channel, 'nothing, being gone')}, not {wanted.get(channel, [])}"
             for channel in sorted({*holds, *wanted}) if holds.get(channel) != wanted.get(channel, [])
         ]
-
-    def named_in_code(self, round_: Round, session: str, text: str, code: str) -> list[Text]:
-        """What the log says of a paste as steps 38 and 39 have it, with the session under its name in the code."""
-        first, second = self.accepted(round_, session, text)
-        return [first.replace(f"session: {session}", f"session: {code}"), second]
 
     def sanctioned(self, what: str, name: str, how: str) -> str:
         """What the log says of a sanction on the driver *name*."""
