@@ -247,6 +247,9 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       <you> | /signup channel | Success
         channel: #signup (was not set)
       ```
+    - **Permissions:** the bot replaces every permission of `#signup`. `@everyone` may not view it;
+      `@Members` may view it and use commands, and may not send messages; `@League Manager`,
+      `@League Admin` and the bot may view it and send messages. Nobody else is named.
 
 ### The image outputs
 
@@ -876,6 +879,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       <you> | /season placements-review | Placements confirmed
         season: 1
       ```
+      and before it, where the pictures drew with notices, eight entries, one a job of the approval in
+      the order of the reply's section, the two standings pictures of a division sharing one. Each
+      opens ``<you> | the ✅ Approve button of `/season placements-review` |`` and goes on with the
+      notice block of each of its pictures.
 
 ### Saving the base
 
@@ -925,15 +932,17 @@ picture **reports** what it fell back on, as image notices:
 - **A timed posting** (a forecast, a check-in call, a results table, a standings picture, an
   attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
   as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
-  where nobody did) and the change it ran for, in one message for the whole job:
+  where nobody did) and the change it ran for, in one entry for the whole job, which arrives as
+  several messages where it is long:
   ```
   <you or the bot> | <the change> | Image render notices — <what was drawn>:
   Artwork not supplied by the league ×<n: how many>
-  - no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
-  - no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
+  - no `flag` image is supplied for “<a country>”; the directory's fallback was drawn instead. (×<n>)
+  - no `team` image is supplied for “<a team's shorthand>”; the directory's fallback was drawn instead. (×<n>)
   ```
   Each kind of notice is headed in plain words and never by a code, and no line names a template
-  by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
+  by its key. A flag is named by the country of the driver's nationality or of the circuit
+  (`United Kingdom`, not `British`). The headings: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
   `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
   not applied`. A notice met once names its field (``- `<field id>` — …``) and the heading carries
   no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
@@ -958,6 +967,8 @@ picture **reports** what it fell back on, as image notices:
   after the command, or after a restart, has its notices in `#bot-log` alone.
 - **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
   name and a link to the same block in `#bot-log`.
+- **A reply too long for one message** goes on in further messages only you see. A *see them in the
+  log* link leads to the first message of the entry in `#bot-log`.
 
 No picture should post as text in this spec. A line in `#bot-log` naming a picture which was not
 drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it.
@@ -1002,7 +1013,8 @@ Artwork not supplied by the league ×<n>
 with `, round <R>` left out for the calendar and the lineup. No line saying the season's
 placements are yet to be confirmed, none saying the division has no seated driver, none about
 drivers recording no nationality, and no `⚠️ **Asset directories**` section. A `❌ <label>: …`
-line in place of a `✅` is a failure. Its **Log**, where it has notices, is one message opening with you and the
+line in place of a `✅` is a failure. Its **Log**, where it has notices, is one entry, in several
+messages where it is long, opening with you and the
 preview's command, named by its name alone (``<you> | `/images test <kind>` |``), then a block for
 each picture that has notices, each headed by the picture's label:
 
@@ -1099,8 +1111,7 @@ Image render notices — <label of the next picture> — <division>, round <R>:
 45. **Do:** `/images test weather-mystery division:Division 1 round:3`
 
     **Expect:** title `Mystery notice`, one picture, `✅ Mystery notice`, naming no circuit.
-    **Log:** headed `Image render notices — Mystery notice — Division 1, round 3:`, where it has
-    notices.
+    It draws nothing a league supplies, so it brings no notices. **Log:** nothing.
 
 46. **A refusal.** **Do:** `/images test weather-mystery division:Division 2 round:2`
 
