@@ -386,6 +386,7 @@ class FullSeason(Season):
             posts=posts, deleted=[each for standing in before.values() for each in standing],
             log=[self.success(command, f"standings kept: {kept} (was {was})"), *entries], log_in_any_order=True,
         )
+        step.check_logged_in_order(seen.log, f"{self.you} | {command} | Success", *rights)
         up = [seen.posts.get(each[0].here("standings"), []) for each in rounds.values()]
         step.check_order(*(posted(each) for each in up))
         for standing, new in zip(before.values(), up, strict=True):
@@ -535,6 +536,7 @@ class FullSeason(Season):
             ],
             log_in_any_order=True,
         )
+        step.check_logged_in_order(seen.log, sanction.logged, f"{self.you} | {command} | Success")
         step.check_order(*(posted(seen.posts.get(round_.here(what), [])) for what in ("verdicts", "lineup", "attendance")))
         self.check_replaced(step, round_, old, seen)
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
