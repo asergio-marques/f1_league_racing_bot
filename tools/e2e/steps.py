@@ -6,8 +6,8 @@ wrong as well, and so is anything the server or the bot's own log complains of m
 
 **A step is over when the bot is done,** and no clock says when that is: nobody waits for an answer, no request
 is being answered, the bot's change queue holds nothing more to do and its process sleeps. The queue is read
-from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot that does nothing
-at all for `SECONDS_STILL` while there is work left is given up on.
+from the run's own database, and never written. So a slow machine takes longer and judges the same. Only a bot
+that does nothing at all for `SECONDS_STILL` while there is work left is given up on.
 
 **A wrong text does not end a spec:** it is recorded, and the next step runs. What cannot be done ends it
 (`CannotDo`), and the steps it did not reach are named.
