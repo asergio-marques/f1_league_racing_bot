@@ -99,10 +99,17 @@ def errors_in(commands: list[dict[str, Any]]) -> dict[str, Any]:
         if len(given) > MOST_CHOICES:
             wrong((*where, "choices"), "BASE_TYPE_BAD_LENGTH", f"Must be {MOST_CHOICES} or fewer in length.")
         characters = 0
+        names: set[Any] = set()
         for index, choice in enumerate(given):
+            if choice.get("name") in names:
+                wrong((*where, "choices", index, "name"), "APPLICATION_COMMAND_OPTIONS_CHOICE_NAME_ALREADY_EXISTS",
+                      "Option choice name already exists")
+            names.add(choice.get("name"))
             characters += length((*where, "choices", index, "name"), choice.get("name"), MOST_NAME)
             if option["type"] == STRING:
                 characters += length((*where, "choices", index, "value"), choice.get("value"), MOST_NAME)
+            elif type(choice.get("value")) not in ((int,) if option["type"] == INTEGER else (int, float)):
+                wrong((*where, "choices", index, "value"), "NUMBER_TYPE_COERCE", "Value is not of the option's type")
         return characters
 
     def options(where: tuple[str | int, ...], given: list[dict[str, Any]], within: int | None) -> int:
