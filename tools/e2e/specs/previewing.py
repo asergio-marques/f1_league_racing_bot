@@ -6,7 +6,8 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from ..notices import Lacking, Notices, not_as_logged
+from ..notices import OWN, Lacking, Notices, not_as_logged, own_told
+from ..pictures import Drawing
 from ..steps import Looks, Said, Seen, Step
 from .fixture import (
     ROUNDS, badges, drivers_of, flags, in_calendar, in_driver_table, in_lineup, in_results, in_team_table,
@@ -84,7 +85,8 @@ class Previewing(League):
         supplied: Collection[tuple[str, str]] = (), beneath: Sequence[str] = (), looks: Mapping[str, Looks] | None = None,
     ) -> Seen:
         """Preview *kind* and hold the answer against what the Fixture's league has drawn: each picture *looks* right, by its
-        label, and the notices leave out the artwork *supplied*, each by its class and name. The lines *beneath* stand under
+        label, and the notices leave out the artwork *supplied*, each by its class and name,
+        and count what the pictures have of the bot's own. The lines *beneath* stand under
         the pictures' names."""
         held = previewed(kind, division, round_)
         at = "" if round_ is None else f", round {round_}"
@@ -105,8 +107,19 @@ class Previewing(League):
             f"**Preview — {held.title}** for `{division}`{at} — season 1", *(f"✅ {label}" for label in held.pictures),
             *beneath,
         ])
+        own, of_the_bot = Counter[str](), {
+            name.lower().replace(" ", "_") for kind, names in OWN.items() for name in names if (kind, name) not in supplied
+        }
+
+        def counting(check: Looks | None) -> Looks:
+            """*check*, which also counts what the picture has of the bot's own artwork."""
+            def looks_right(drawing: Drawing) -> list[str]:
+                own.update(file for file in drawing.images.values() if file in of_the_bot)
+                return [] if check is None else check(drawing)
+            return looks_right
+
         drawn = tuple(
-            replace(picture(template, division, round_), looks=(looks or {}).get(label))
+            replace(picture(template, division, round_), looks=counting((looks or {}).get(label)))
             for label, (template, _lacks) in held.pictures.items()
         )
         any_ = bool(notices.pictures)
@@ -115,4 +128,6 @@ class Previewing(League):
             log=[notices.entry(f"{self.you} | `/images test {kind}`")] if any_ else [],
         )
         step.wrong += not_as_logged(self.run.discord.state, seen.replies, seen.log)
+        told = own_told("\n".join(each.content for each in seen.replies))
+        step.check(told == own, f"The notices count {dict(told)} of the bot's own artwork, where the pictures have {dict(own)}")
         return seen

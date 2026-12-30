@@ -53,6 +53,15 @@ OWN = {
 type Lacking = Counter[tuple[str, str]]
 
 
+def own_told(text: str) -> Counter[str]:
+    """How often *text* says that artwork of the bot's own was drawn, by the name of its file."""
+    found: Counter[str] = Counter()
+    for line in text.split("\n"):
+        if (notice := _NOTICE.fullmatch(line)) and notice["own_class"]:
+            found[notice["file"]] += int(notice["times"] or 1)
+    return found
+
+
 @dataclass(frozen=True)
 class Notices:
     """The notices a step's pictures must bring: one block for each picture, by its name and in order, that reports
