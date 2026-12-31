@@ -754,16 +754,16 @@ async def _show_approval_step(
     driver approving moves to Reserve or sacks, after the pardons, whatever is staged; none on an
     amendment's, whose last stage warns.
 
-    **It lists what its Approve commits, the attendance pardons included** (#403). It is reached
-    only with no penalty staged — the prompt's own Approve takes a staged list at once — so a
-    review holding only pardons, a first pass's or an amendment's, was approved on a message
-    saying nothing was staged. A pardon's justification stays in the log channel, as on the
-    prompt.
+    **It lists what its Approve commits, the attendance pardons included** (#403). A review
+    holding only pardons, a first pass's or an amendment's, was once approved on a message saying
+    nothing was staged. A pardon's justification stays in the log channel, as on the prompt.
+
+    **It lists no penalty.** `results.review.confirm`'s check refuses the press while one is
+    staged, and is asked again as the change comes up to run, and only the round's lane stages one,
+    so none can be staged when this job runs (#951);
+    `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` pins it.
     """
-    named = await _named_drivers(
-        state, [sp.driver_user_id for sp in state.staged]
-        + [p.driver_user_id for p in state.staged_pardons],
-    )
+    named = await _named_drivers(state, [p.driver_user_id for p in state.staged_pardons])
     pardons = [
         f"- {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
@@ -771,16 +771,7 @@ async def _show_approval_step(
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
     warning = await _sanction_warning(state)
     after = ["", *warning] if warning else []
-    if state.staged:
-        lines = ["**Review and approve the following penalties:**", ""]
-        for i, sp in enumerate(state.staged, 1):
-            pl = _pen_label(sp)
-            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
-        if pardons:
-            lines += ["", pardon_heading, *pardons]
-        lines += after
-    elif pardons:
+    if pardons:
         lines = [
             "✅ **No penalties staged.**",
             "",

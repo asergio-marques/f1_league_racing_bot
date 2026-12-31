@@ -178,10 +178,6 @@ _NO_CORRECTIONS_AMENDMENT = (
 )
 
 
-#: What an amendment's question says of its Approve where it lists the corrections staged.
-_APPROVE_COMMITS_AMENDMENT = "Approve commits the amendment with these corrections applied."
-
-
 @posts_in_a_job
 async def _show_appeals_approval_step(
     interaction: discord.Interaction | None, state: PenaltyReviewState
@@ -194,22 +190,13 @@ async def _show_appeals_approval_step(
     Approve does, which on an amendment is to commit the amendment, and carries attendance's
     warning of the sanctions that applies (#722), where somebody reaches a limit.
 
-    **It lists what its Approve commits, read when the job runs** (#403). It is asked with nothing
-    staged, but the press that asked may have been queued behind a staging that has since applied
-    a correction; the question then names the correction rather than saying none is staged.
+    **It lists no correction.** `results.review.confirm`'s check refuses the press while one is
+    staged, and is asked again as the change comes up to run, and only the round's lane stages one,
+    so none can be staged when this job runs (#951);
+    `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` pins it.
     """
     warning = await _sanction_warning(state, appeals=True)
-    if state.staged_appeals:
-        named = await _named_drivers(state, (sp.driver_user_id for sp in state.staged_appeals))
-        lines = ["**Review and approve the following corrections:**", ""]
-        for i, sp in enumerate(state.staged_appeals, 1):
-            pl = _pen_label(sp)
-            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
-        if state.is_amendment:
-            lines += ["", _APPROVE_COMMITS_AMENDMENT]
-    else:
-        lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
+    lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
     if warning:
         lines += ["", *warning]
     return await _post_approval_question(
