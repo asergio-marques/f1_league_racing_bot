@@ -194,7 +194,8 @@ module of the issue's label: `core`, `results`, `attendance`, `signup`, `weather
 `steward` or `stats`. Three checkers run, the first two side by side and the product owner after
 them:
 
-- **the issue reviewer**, against `docs/design/architecture.md` and the linter's ratchet lists;
+- **the issue reviewer**, against `docs/design/architecture.md` and the linter's ratchet lists, and
+  the plan's list of other places against the code;
 - **the issue reviewer again**, against each module's design file, where a module has one; where
   none has, no agent runs and the check says so;
 - **the product owner**, against the specifications, the constitution and the guides. It
@@ -228,9 +229,12 @@ Settle what it returns before the user sees the plan:
 - **`assumed`** are reversible calls (wording, a log line's form, naming) the checkers took on
   their recommendation rather than ask. List them in the plan under "Assumed", each with what was
   assumed, for the user to overrule at Gate 1; never ask them one by one.
-- **`followUps`** are what the plan does not need: the same fault elsewhere, a neighbouring gap, a
+- **`followUps`** are what the plan does not need: a different fault, a neighbouring gap, a
   rule the issue does not name. They never widen the plan. Draft each for the tracker, show the
-  drafts beside the plan, and file only what the user approves.
+  drafts beside the plan, and file only what the user approves. **One marked `sameFault`** is a place
+  item 9 misses or gets wrong, and no draft: read the code there yourself, correct the list, and see
+  whether its recommendation still holds. Where the recommendation now covers more, the plan's
+  substance has changed, and it is checked again as above.
 
 Keep the check's result, saved as "What a stage returns" says: the build is handed items 7 and 8
 from it, and a re-check is handed it as `previous`.

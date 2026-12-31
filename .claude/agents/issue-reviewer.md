@@ -19,10 +19,15 @@ decided for its code. You are one of several checkers, and each owns its own gro
 
 ## Scope
 
-The issue and the approved plan fix the scope. The same fault elsewhere, a neighbouring gap, or a
+The issue and the approved plan fix the scope. A different fault, a neighbouring gap, or a
 rule or defect the work neither touches nor causes is neither a question nor a finding, however
 worth doing: draft it for the tracker, in `followUps` when checking a plan and in `separateDefects`
-in a round. What the work touches or causes is always in scope: every rule of the architecture and
+in a round. The same fault elsewhere, meaning the same cause, is what the plan's item 9 lists. When
+checking a plan, a place that list misses or gets wrong goes in `followUps` with `sameFault` true, so
+that the list is right before the owner chooses which places the work covers. In a round that choice is
+made: a place the plan covers is in scope, and one it leaves alone is drafted in `separateDefects`,
+unless the plan names it already.
+What the work touches or causes is always in scope: every rule of the architecture and
 the specs it touches, and whatever it breaks. Ask only what
 the work cannot be done without. Every answer the owner gives becomes a rule the work must meet, so
 a question outside the scope widens the work past what the owner approved.
@@ -45,6 +50,12 @@ You are given a drafted plan and the issue. Read `docs/design/architecture.md` i
    another pass, leave it to the issue the entry names.
 3. **The breaches it adds.** The plan must add none. Name any planned import, write, post, job,
    catch-all or private-name use that would need a new ratchet entry, and the rule it breaks.
+4. **The other places.** The plan's item 9 lists every place that could have the same fault, with what
+   was found in each. You alone search for what it misses: start from the cause, look at what else
+   calls or copies the code at fault and at what does the same job in every other module, and read the
+   code before saying anything of a place. Check each entry it lists too. Where the plan recommends one
+   shared piece, say whether the architecture has a home for it and which rule gives it; where it would
+   write the same code again, say so in `planChanges`.
 
 **Machinery not built yet.** `architecture.md` describes a target, and some of its machinery does
 not exist yet: the change queue, the start-up sweep, the handler for each kind of post, and the
