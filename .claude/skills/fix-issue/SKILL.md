@@ -233,7 +233,8 @@ Settle what it returns before the user sees the plan:
   rule the issue does not name. They never widen the plan. Draft each for the tracker, show the
   drafts beside the plan, and file only what the user approves. **One marked `sameFault`** is a place
   item 9 misses or gets wrong, and no draft: read the code there yourself, correct the list, and see
-  whether its recommendation still holds. Where the recommendation now covers more, the plan's
+  whether its recommendation still holds. Where the recommendation now covers another place, or adds
+  or drops a shared piece, the plan's
   substance has changed, and it is checked again as above.
 
 Keep the check's result, saved as "What a stage returns" says: the build is handed items 7 and 8
@@ -244,13 +245,18 @@ show the plan, so also send the plan file with `SendUserFile` and paste it. Noth
 GitHub until the plan is approved.
 
 **Where the same fault is somewhere else, the user chooses here what this fix covers.** Approving the
-plan takes its recommendation. Where they choose to cover less, take the places left out of the plan
-and carry on: what remains has been checked. Where they choose to cover more, or the shared piece
-instead, redraft the plan and check it again, with `modules` naming the added ones, even where it has
-been re-checked once: nobody has checked those places. Hold Gate 1 again on the result. On the light
-path the redrafted plan comes straight back to Gate 1, or goes to the check where it no longer
-qualifies. Once the plan is approved, the scope is fixed: the same fault found later in a place the plan
-does not cover is drafted for the tracker, like any other.
+plan takes its recommendation. Where they choose otherwise:
+
+- **Their choice only leaves places out,** and the change in the rest stays as it was checked: remove
+  those places from every item of the plan, item 7 included, since the build is handed it as
+  `criteria`; draft them for the tracker as item 9 says; and carry on.
+- **Their choice adds a place, or adds or drops the shared piece:** redraft the plan and check it again,
+  with `modules` naming any added ones, even where it has been re-checked once, since nobody has
+  checked that design. Hold Gate 1 again on the result. On the light path the redrafted plan comes
+  straight back to Gate 1, or goes to the check where it no longer qualifies.
+
+Once the plan is approved, the scope is fixed: the same fault found later in a place the plan does not
+cover is drafted for the tracker, like any other.
 
 ## Phase 4 — Claim the issue on GitHub
 
