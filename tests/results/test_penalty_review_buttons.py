@@ -355,22 +355,27 @@ async def test_an_empty_list_goes_straight_to_approval(tmp_path):
 )
 @pytest.mark.parametrize("staged, pardons, amendment, refusal", [
     pytest.param(
-        (5,), 0, False,
+        (_penalty(5),), 0, False,
         "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
         id="one-penalty",
     ),
     pytest.param(
-        (5, 10), 0, False,
+        (_penalty(5), _penalty(10)), 0, False,
         "⚠️ 2 penalties are staged. Remove them, or press **✅ Approve** to apply them.",
         id="two-penalties",
     ),
     pytest.param(
-        (5,), 1, False,
+        (_penalty(5),), 1, False,
         "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
         id="one-penalty-and-a-pardon",
     ),
     pytest.param(
-        (5, 10), 0, True,
+        (StagedPenalty(DRIVER, SessionType.FEATURE_RACE, "NFA", None),), 0, False,
+        "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="a-finding-of-no-further-action",
+    ),
+    pytest.param(
+        (_penalty(5), _penalty(10)), 0, True,
         "⚠️ 2 penalties are staged. Remove them, or press **✅ Approve** to apply them.",
         id="two-penalties-on-an-amendment",
     ),
@@ -379,12 +384,13 @@ async def test_no_penalties_confirm_is_refused_while_penalties_are_staged(
     tmp_path, staged, pardons, amendment, refusal
 ):
     """[RES-REV-072] Round 3's penalty review (Division 1), a first pass or an amendment, has one
-    or two time penalties staged, in one case beside an attendance pardon. Alex, a league manager,
+    or two time penalties staged, in one case beside an attendance pardon, or a finding of no
+    further action alone, which counts as a penalty staged. Alex, a league manager,
     presses No Penalties / Confirm. He is refused privately, told how many penalties are staged, a
     pardon not counted, and to remove them or press Approve, with no question to answer. Nothing
     staged changes, no change is saved and no approval question is posted once the queue runs.
     Exactly one line records the refusal, naming the button, the review, Alex and the reason."""
-    state = _state(staged=[_penalty(seconds) for seconds in staged])
+    state = _state(staged=staged)
     state.staged_pardons = [_pardon(n) for n in range(pardons)]
     state.is_amendment = amendment
     penalties_before, pardons_before = list(state.staged), list(state.staged_pardons)
