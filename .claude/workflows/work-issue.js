@@ -121,7 +121,8 @@ const section = (title, v) => { const t = asText(v); return t ? `\n\n## ${title}
 // of any part of it is paid for again at every step of every agent.
 const planned = (title, v) => { const t = asText(v).trim(); return t && String(ARGS.plan || '').includes(t) ? '' : section(title, v) }
 
-const ISSUE = `issue #${issue} (read it with: gh issue view ${issue} --json title,body,labels,comments)`
+// An issue the plan takes in is closed by the same pull request, so every agent holds the work to it.
+const ISSUE = `issue #${issue} (read it with: gh issue view ${issue} --json title,body,labels,comments; where the plan takes in another open issue, read that one in the same way, and hold the work to it as to the first)`
 const SPEC_LIST = modules.map(m => `${m}: ${SPECS[m]}`).join('; ')
 const DESIGN_LIST = modules.map(m => `${m}: ${DESIGN_FILES[m] || 'none yet, so architecture.md alone governs it'}`).join('; ')
 // The plan's commit points the owner chose at Gate 1 to have built by hand, each applying a rule

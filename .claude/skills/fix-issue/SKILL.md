@@ -95,9 +95,12 @@ no fault, such as a feature request, has none to look for, and the plan says so.
 - **Search the tracker for the cause,** open issues and closed ones, in several wordings, and open what
   each search finds. Note every open issue with the same cause, every closed one that was the same fault
   somewhere else, and in how many places the fault has been fixed already.
+- **Read an open issue with the same cause in full,** comments included, as Phase 1 reads the first. Where
+  the plan takes it in, everything it asks for and every decision in it goes into the plan; where it is
+  assigned or has a branch, item 9 says so, and the plan does not take it in.
 
 ```bash
-gh issue list --state all --search '<two or three words of the cause>' --json number,title,state
+gh issue list --state all --search '<two or three words of the cause>' --json number,title,state,assignees
 ```
 
 Raise a **new** issue for any *different* fault you turn up along the way — draft it in the
@@ -286,8 +289,8 @@ gh issue develop --list <N>
 
 Stop if it is assigned to anybody else or already carries a linked branch.
 
-**Where the plan takes in another open issue,** as its item 9 may, claim that one too, with the same
-check before it and the same assignment. It gets no branch of its own: assigned, it is passed over by
+**Where the plan takes in another open issue,** as its list of other places may, claim that one too:
+assign it, and check it as above. It gets no branch of its own: assigned, it is passed over by
 `pick-issues`, and the pull request closes it with the first. Where somebody else has it, stop and
 ask the user whether to leave its place out.
 
@@ -577,7 +580,7 @@ and **label it as you open it** — a pull request here is refused by the requir
 `CONTRIBUTING.md`, under "Pull requests"; in short:
 
 - **Name the issue in the body.** `Closes #<N>` for a full fix, `Part of #<N>` for a partial one.
-  Every other issue the plan took in gets a line of its own.
+  Every other issue the plan took in gets a line of its own, by the same test.
 - **Copy one label from each group on the issue** — its work type, its severity and its module. Where
   the plan took in others, add their module labels, and take the highest severity among them.
 - **Add `internal`** when the change touches nothing a league sees, and never otherwise. The
