@@ -33,8 +33,7 @@ Approve commits the appeals. The one job posts either, and the check is the stag
 
 The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment``, ``appeals``, ``doing`` and ``reply``
 (what the manager is told while it is under way and once it is posted), and ``log`` (the line the
-press leaves in the log channel, ``what`` and ``detail``; None where the staging asked just before
-it wrote the press's line).
+press leaves in the log channel, ``what`` and ``detail``).
 """
 from __future__ import annotations
 
@@ -179,12 +178,10 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         parts = await penalty_review_views._show_approval_step(None, state)
     if parts is None:
         return StepResult(result={"unreachable": True})
-    log = ctx.payload.get("log")
-    lines: tuple[str, ...] = ()
-    if log is not None:
-        lines = (f"{ctx.named} | {log['what']} | Success" + "".join(
-            f"\n  {detail}" for detail in log["detail"]
-        ),)
+    log = ctx.payload["log"]
+    line = f"{ctx.named} | {log['what']} | Success" + "".join(
+        f"\n  {detail}" for detail in log["detail"]
+    )
     return StepResult(
         result={
             "message_id": parts[-1], "message_ids": parts,
@@ -194,7 +191,7 @@ async def _post_approval(ctx: StepContext) -> StepResult:
             state.submission_channel_id, [part for part in replaced if part not in parts],
             "approval message", kind="owned", name=WITHDRAW_APPROVAL, round_id=state.round_id,
         ),
-        lines=lines,
+        lines=(line,),
     )
 
 

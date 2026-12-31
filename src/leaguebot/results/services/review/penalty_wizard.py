@@ -201,20 +201,17 @@ async def _ask_stage(
 
 async def _ask_confirm(
     queue: ChangeQueue,
-    interaction: discord.Interaction | None,
+    interaction: discord.Interaction,
     state: "PenaltyReviewState",
     *,
-    actor: Any = None,
     what: str,
     appeals: bool = False,
-    log_what: str | None = None,
-    log_detail: list[str] | None = None,
+    log_what: str,
+    log_detail: list[str],
 ) -> None:
     """Ask the round's lane, through *queue*, to post the approval question (#439, C56), the member
     told it is under way. *appeals* is the review's second stage, whose question is its own
-    (#783). *actor* stands for the member where the press was answered by a staging
-    asked just before (clearing), whose line is the press's. *log_what* and *log_detail* are the
-    line the post leaves in the log channel, none where there are none."""
+    (#783). *log_what* and *log_detail* are the line the post leaves in the log channel."""
     from leaguebot.results.services.review.review_confirm_change import KIND
 
     hold_review(state, appeals=appeals)
@@ -231,13 +228,9 @@ async def _ask_confirm(
                 f"{'appeals' if appeals else 'penalty'} review"
             ),
             "reply": f"\u2705 The approval question is posted in <#{state.submission_channel_id}>.",
-            "log": (
-                None if log_what is None
-                else {"what": log_what, "detail": log_detail or []}
-            ),
+            "log": {"what": log_what, "detail": log_detail},
         },
         interaction=interaction,
-        actor=actor,
         what=what,
     )
 
