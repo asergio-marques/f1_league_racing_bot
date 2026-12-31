@@ -276,6 +276,11 @@ gh issue develop --list <N>
 
 Stop if it is assigned to anybody else or already carries a linked branch.
 
+**Where the plan takes in another open issue,** as its item 9 may, claim that one too, with the same
+check before it and the same assignment. It gets no branch of its own: assigned, it is passed over by
+`pick-issues`, and the pull request closes it with the first. Where somebody else has it, stop and
+ask the user whether to leave its place out.
+
 **Create the branch through GitHub, so it is linked to the issue.** This is the point of the
 step: a branch created locally and pushed is *not* linked, and the issue will not show it.
 Never substitute `git checkout -b` plus a push, and never pass `--checkout`, which would move the main
@@ -562,7 +567,9 @@ and **label it as you open it** — a pull request here is refused by the requir
 `CONTRIBUTING.md`, under "Pull requests"; in short:
 
 - **Name the issue in the body.** `Closes #<N>` for a full fix, `Part of #<N>` for a partial one.
-- **Copy one label from each group on the issue** — its work type, its severity and its module.
+  Every other issue the plan took in gets a line of its own.
+- **Copy one label from each group on the issue** — its work type, its severity and its module. Where
+  the plan took in others, add their module labels, and take the highest severity among them.
 - **Add `internal`** when the change touches nothing a league sees, and never otherwise. The
   file test is in `CONTRIBUTING.md`, and the check applies it.
 
