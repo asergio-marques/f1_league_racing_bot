@@ -237,8 +237,7 @@ Settle what it returns before the user sees the plan:
   drafts beside the plan, and file only what the user approves. **One marked `sameFault`** is a place
   item 9 misses or gets wrong, and no draft: read the code there yourself, correct the list, and see
   whether its recommendation still holds. Where the recommendation now covers another place, or adds
-  or drops a shared piece, the plan's
-  substance has changed, and it is checked again as above.
+  or drops a shared piece, the plan's substance has changed, and it is checked again as above.
 
 Keep the check's result, saved as "What a stage returns" says: the build is handed items 7 and 8
 from it, and a re-check is handed it as `previous`.
