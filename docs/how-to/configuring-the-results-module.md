@@ -382,7 +382,7 @@ The prompt carries five buttons:
 | **🔄 Resubmit Initial Results** | Start collecting the whole round again from the first session. The results already submitted stay in place until the last session is in |
 | **🏳️ Attendance Pardon** | Only useful with the attendance module on — see [its guide](configuring-the-attendance-module.md) |
 
-Each staged penalty also gets its own **Remove** button, so you can take one back. Removing them one at a time is the only way to empty the list. Each staged attendance pardon gets a **Remove Pardon** button in the same way.
+Each staged penalty also gets its own **Remove** button, so you can take one back. To go on with none applied, remove them one at a time. Each staged attendance pardon gets a **Remove Pardon** button in the same way.
 
 **A penalty a negative sanction takes back cannot be removed from under it.** Where removing a penalty would leave the driver with more time taken back than penalties in that session, counting what they were given in the game, **Remove** is refused and nothing staged changes: *"❌ Removing this **+10s** would leave @Liam with more time taken back than penalties in the **Race**. Remove #2 (**-10s**) first."* Remove what it names, newest first as listed, then the penalty.
 
