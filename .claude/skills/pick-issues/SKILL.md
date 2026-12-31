@@ -88,7 +88,8 @@ Each flag goes beside the issue in the result. The judgement is the user's.
 - **Same cause as another open issue**: the same fault in another module, as #1028 and #1040 are, found
   by comparing the bodies and by searching the open issues for the cause. Name the other issue. Never
   give the two to separate sessions, however disjoint their files: pick one, and hold the other back for
-  it, since `fix-issue` looks for the same fault elsewhere and may take it in.
+  it, since `fix-issue` looks for the same fault elsewhere and may take it in. Where the other is already
+  assigned or on a branch, hold this one back.
 - **Image module**: its rasteriser check needs a real copy of `resources/league/` in its worktree, as
   `fix-issue` says.
 
@@ -96,8 +97,8 @@ Each flag goes beside the issue in the result. The judgement is the user's.
 
 1. **The group**: for each issue, its number, title, severity, file set, flags, why it was chosen, and
    the line that starts it in a session of its own: `/fix-issue <N>`.
-2. **Held back**: each issue, and what it collides with: a pick, a branch in flight, or a pick with the
-   same cause.
+2. **Held back**: each issue, and what it collides with: a pick, a branch in flight, or a pick or work
+   in flight with the same cause.
 3. **Excluded**: each issue, with its reason.
 
 When `fix-issues` runs this, it presents the result and waits for approval or amendment. An amendment
