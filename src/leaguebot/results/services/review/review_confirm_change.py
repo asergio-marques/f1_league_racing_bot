@@ -1,22 +1,20 @@
 """Posting a round's approval question on the round's lane (#439, slice 6b, C56).
 
-No Penalties / Confirm ends the penalty review's
-staging with a question: the approval message, whose Approve commits the review as it stands. It is
-a change, `results.review.confirm`, asked with the press and run on the round's lane (the
-submission channel's, `channel:<id>`), behind any staging asked before it. The manager is told it
-is under way at once.
+No Penalties / Confirm ends the penalty review's staging with a question: the approval message,
+whose Approve commits the review as it stands. It is a change, `results.review.confirm`, asked with
+the press and run on the round's lane (the submission channel's, `channel:<id>`), behind any staging
+asked before it. The manager is told it is under way at once.
 
 Its one job, `post_approval`, posts the message and holds its id on the review, and its record
 saves the id on `round_submission_channels.approval_message_id`, where a later staging reads it to
 withdraw the message (`review_stage_change`). A message Discord refuses stops the round's lane alone
 at that job, with Retry and Discard; no id is saved.
 
-**The check** is the review's own (`_review_moved_on`, as a staging's), that nothing is staged
-on the stage's list [RES-REV-072], [RES-REV-115], and that the submission
-channel can still be reached: where it cannot, the press is refused, the manager told the
-approval question could not be posted, and nothing is started [RES-REV-083]. It is asked again as
-the change comes up to run, so that an entry staged ahead of it on the lane refuses it then. A
-staged pardon holds neither stage back.
+**The check** is the review's own (`_review_moved_on`, as a staging's), that nothing is staged on
+the stage's list [RES-REV-072], [RES-REV-115], and that the submission channel can still be reached:
+where it cannot, the press is refused, the manager told the approval question could not be posted,
+and nothing is started [RES-REV-083]. It is asked again as the change comes up to run, so that an
+entry staged ahead of it on the lane refuses it then. A staged pardon holds neither stage back.
 
 **A replaced question is deleted after the new one is up** (#783). Pressing again, on either
 stage, posts the new question first and records it; a step of its own, `withdraw_approval`, then

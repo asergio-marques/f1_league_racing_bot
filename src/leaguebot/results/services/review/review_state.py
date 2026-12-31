@@ -363,8 +363,9 @@ async def _appeals_review_moved_on(state: PenaltyReviewState) -> str | None:
     The appeals prompt outlives the stage it was built for, as the penalty review's does
     (:func:`_review_moved_on`): pressed after the appeals were approved, or while they are being
     approved, a control staged a correction that would never be applied, or changed a list already
-    being applied. Every control of the appeals review asks this first. It is current while its appeals are not being approved and the round still awaits its
-    appeal verdicts. An amendment's appeals stage keeps the rule it had, none here.
+    being applied. Every control of the appeals review asks this first. It is current while its
+    appeals are not being approved and the round still awaits its appeal verdicts. An amendment's
+    appeals stage keeps the rule it had, none here.
 
     The appeals are being approved while a `results.appeals.approve` of the round is in hand on
     the change queue, **a stopped one included** (#439): the approval is a change, and the queue,

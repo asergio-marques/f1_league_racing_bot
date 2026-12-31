@@ -1,9 +1,10 @@
 """penalty_wizard.py — The press plumbing both stages of the penalty review share.
 
-The custom IDs of the review's buttons, the league-manager gate, the labels the
-two stages' buttons use, the guards that refuse a press on a review that has moved on, the asks that put a stage's change on the queue, and the take-down of
-the review's messages.  What a review holds is in *review_state.py*; stage one's views are in
-*penalty_review_views.py* and stage two's in *appeals_review_views.py*.
+The custom IDs of the review's buttons, the league-manager gate, the labels the two stages' buttons
+use, the guards that refuse a press on a review that has moved on, the asks that put a stage's
+change on the queue, and the take-down of the review's messages.  What a review holds is in
+*review_state.py*; stage one's views are in *penalty_review_views.py* and stage two's in
+*appeals_review_views.py*.
 
 Access: league managers and the league admin (`core.utils.channel_guard.is_league_manager`:
 the manager role, or the league admin role, which carries it).
