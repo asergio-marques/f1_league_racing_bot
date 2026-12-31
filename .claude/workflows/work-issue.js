@@ -121,7 +121,8 @@ const section = (title, v) => { const t = asText(v); return t ? `\n\n## ${title}
 // of any part of it is paid for again at every step of every agent.
 const planned = (title, v) => { const t = asText(v).trim(); return t && String(ARGS.plan || '').includes(t) ? '' : section(title, v) }
 
-const ISSUE = `issue #${issue} (read it with: gh issue view ${issue} --json title,body,labels,comments)`
+// An issue the plan takes in is closed by the same pull request, so every agent holds the work to it.
+const ISSUE = `issue #${issue} (read it with: gh issue view ${issue} --json title,body,labels,comments; where the plan takes in another open issue, read that one in the same way, and hold the work to it as to the first)`
 const SPEC_LIST = modules.map(m => `${m}: ${SPECS[m]}`).join('; ')
 const DESIGN_LIST = modules.map(m => `${m}: ${DESIGN_FILES[m] || 'none yet, so architecture.md alone governs it'}`).join('; ')
 // The plan's commit points the owner chose at Gate 1 to have built by hand, each applying a rule
@@ -165,22 +166,25 @@ const QUESTIONS = { type: 'array', items: QUESTION }
 const stopsTheStage = q => q.stops !== false || !!q.unframed || !!q.finding || !String(q.recommendation || '').trim()
 
 // The issue and the approved plan fix the scope. What a checker finds that the work does not need
-// (the same fault elsewhere, a neighbouring gap, a rule the issue does not name) is drafted for the
+// (a different fault, a neighbouring gap, a rule the issue does not name) is drafted for the
 // tracker rather than asked: an answer to it would widen the work past what the owner approved, and
-// each widening raises more questions of its own.
+// each widening raises more questions of its own. The one exception is the fault being fixed, in a
+// place the plan's own list of other places misses or gets wrong: marked sameFault, it corrects that
+// list before Gate 1, where the owner chooses which places the work covers.
 const FOLLOW_UPS = {
   type: 'array',
   items: {
     type: 'object',
-    required: ['title', 'kind', 'why', 'evidence'],
+    required: ['title', 'kind', 'sameFault', 'why', 'evidence'],
     properties: {
       title: { type: 'string' },
       kind: { type: 'string', enum: ['bug', 'feature-request', 'tech-debt'] },
+      sameFault: { type: 'boolean', description: 'true only for the fault this plan fixes, with the same cause, in a place the plan\'s list of other places misses or gets wrong; for a place listed as having it that does not, say so in the title' },
       why: { type: 'string', description: 'what a league sees, or what it costs, in plain terms' },
       evidence: EVIDENCE,
     },
   },
-  description: 'what the plan does not need, drafted for the tracker rather than asked',
+  description: 'what the plan does not need, drafted for the tracker rather than asked; and each place the plan\'s list of other places misses or gets wrong, marked sameFault',
 }
 
 const ANSWER = {
@@ -403,7 +407,7 @@ if (stage === 'check') {
   const branchNote = ARGS.worktree && ARGS.base
     ? ` This plan amends work already built: the branch is checked out at ${ARGS.worktree}, and its work since ${ARGS.base} is git -C ${ARGS.worktree} log ${ARGS.base}..HEAD. Check the amendment against the code as the branch has it, reading files under that path.`
     : ''
-  const head = `${ISSUE}. The plan was drafted at commit ${commit}.${branchNote} The modules it touches: ${modules.join(', ')}.${DESIGN_PASS} The issue and this plan fix the scope: ask only what the plan cannot be built without. The same fault elsewhere, a neighbouring gap, or a rule or defect the plan neither touches nor causes is not a question: draft it in followUps[] for the tracker. What the plan touches or causes, every rule of the architecture and the specs included, is in scope.`
+  const head = `${ISSUE}. The plan was drafted at commit ${commit}.${branchNote} The modules it touches: ${modules.join(', ')}.${DESIGN_PASS} The issue and this plan fix the scope: ask only what the plan cannot be built without. A different fault, a neighbouring gap, or a rule or defect the plan neither touches nor causes is not a question: draft it in followUps[] for the tracker. A fix's plan lists, under "Other places", every other place that could have the same fault, meaning the same cause, and recommends which of them this work covers: a place it misses or gets wrong goes in followUps[] with sameFault true, and a place it names and leaves alone is the owner's to choose, not a finding. What the plan touches or causes, every rule of the architecture and the specs included, is in scope.`
   const context = `${section('The plan', plan)}${planned('The owner\'s decisions so far', ARGS.decisions)}`
   // A re-check of an amended plan gives each checker the plan as it last checked it and its own
   // earlier result, and asks it to judge what the amendment changes: a checker starting over re-reads
@@ -1017,7 +1021,7 @@ const sinceReviewed = (k, lane) => {
 // line over width or a missing word held whole rounds of the loop open, at the cost of a round each.
 const LAYOUT_MINOR = 'The layout or wording of a document, a docstring or a test entry (wrapping, line width, a missing word, phrasing) is minor, unless the text states something false, misleads a league, or misstates what a test does.'
 
-const shared = (k, lane, whole = false) => `${ISSUE}, round ${k} of ${STAGE_NAME}. ${BRANCH_READ}${whole ? '' : sinceReviewed(k, lane)} ${NO_PYTEST} Give each new finding an id of the form ${lane}-${k}-<n>. The issue and the approved plan fix the scope: the same fault elsewhere, a neighbouring gap, or a rule or defect the branch neither touches nor causes is neither a finding nor a question; draft it in separateDefects[] for the tracker. What the branch touches or causes, a caller it breaks included, is in scope. ${LAYOUT_MINOR}${DESIGN_PASS}`
+const shared = (k, lane, whole = false) => `${ISSUE}, round ${k} of ${STAGE_NAME}. ${BRANCH_READ}${whole ? '' : sinceReviewed(k, lane)} ${NO_PYTEST} Give each new finding an id of the form ${lane}-${k}-<n>. The issue and the approved plan fix the scope: the same fault in a place the plan leaves alone, a neighbouring gap, or a rule or defect the branch neither touches nor causes is neither a finding nor a question; draft it in separateDefects[] for the tracker, unless the plan names it already. A place the plan covers is in scope, and the fault left there is a finding. What the branch touches or causes, a caller it breaks included, is in scope. ${LAYOUT_MINOR}${DESIGN_PASS}`
 
 // The list as the tests stage's builder is given it: in short, since it returns only what it
 // changes, and re-sending every entry in full to every piece cost more than all its other reading

@@ -92,7 +92,9 @@ The report must carry `fix-issue` Phase 3's first six items in full: the root ca
 what a league sees, the change file by file, the named test that fails before and passes after,
 the commit points, the documents owed, and the proposed branch name. It also lists the spec rules the
 plan touches, by number, each followed, changed or missing, as item 7 has it: the check in Stage 2
-completes that list, and a plan on the light path has no check. Anything less goes back to the agent
+completes that list, and a plan on the light path has no check. And it carries item 9 in full: every
+other place that could have the same fault, with what was found in each, the open and closed issues
+with the same cause, and which of them the plan recommends covering. Anything less goes back to the agent
 before it reaches the user. The rest of item 7, and item 8, come from the check, not from the agent.
 
 An agent that finds the defect does not reproduce returns that finding and its evidence instead of a
@@ -103,7 +105,8 @@ plan. That is a success, not a failure.
 **Check each returned plan before the user sees it**, through the `work-issue` workflow's check
 stage, exactly as `fix-issue` Phase 3 does: the architecture, the design files and the specs, the
 product owner's questions to the user first, the checkers' assumptions listed in the plan and their
-follow-ups drafted beside it, never asked, and items 7 and 8 added to the plan from its result. A
+follow-ups drafted beside it, never asked, save one marked `sameFault`, which corrects item 9; and
+items 7 and 8 added to the plan from its result. A
 plan is re-checked once at most, as `fix-issue` says. A plan that proposes the light path, for a
 mechanical change or one that only applies a decided rule, skips the check and goes straight to
 Gate 1, as `fix-issue` Phase 3 describes. Where the user sends it down the light path, it is built by
@@ -128,12 +131,25 @@ Nothing here is inferred. A reply that changes the subject is not approval, and 
 its own plan is answered. A plan the user rejects ends that agent; a plan they amend goes back for
 redrafting, not straight to Stage 3.
 
+**A plan that covers other places can meet another plan of the batch.**
+
+- **Overlaps.** Before bringing such a plan to the user, and again where their choice at Gate 1 widens
+  it, re-run `pick-issues`' disjointness test on its files against the rest of the batch and the work in
+  flight. Where they meet, the user chooses: narrow the plan, or hold the later issue back until the
+  first has merged.
+- **Two issues of the batch with the same cause** become one plan, before either is checked where that
+  can be seen in time. The earlier issue leads: its agent redrafts for both, given the other's report,
+  and that plan is checked and brought to Gate 1.
+- **The issue taken in leaves the batch only once the user approves the plan that covers it,** and its
+  agent ends then. Where they choose the lead issue alone, the other's own plan carries on.
+
 A "does not reproduce" finding goes to the user as a decision: close the issue, or keep it open with
 what was learned recorded on it.
 
 ## Stage 3 — Claim, one issue at a time
 
-Only for a plan the user has approved, and in this order.
+Only for a plan the user has approved, and in this order. An issue the plan takes in is claimed with it,
+as `fix-issue` Phase 4 says.
 
 ```bash
 gh api user --jq .login            # must be the account that should own this work
@@ -253,9 +269,9 @@ It is mandatory per issue — one batch-wide close-out at the end would not know
 changed. It is yours rather than a subagent's because you alone hold the user's answers, and
 close-out writes each one into the specification, as `fix-issue` Phase 6 says.
 
-**Push and open the pull request only on the user's explicit yes**, one pull request per issue,
-closing its number. **Label each as it is opened**, from its own issue: one work type, one severity
-and one module, plus `internal` when the change touches nothing a league sees — the rule and the
+**Push and open the pull request only on the user's explicit yes**, one pull request per plan,
+naming its issue and every issue it took in. **Label each as it is opened**, from those issues, as
+`fix-issue` Phase 7 says, plus `internal` when the change touches nothing a league sees — the rule and the
 file test are in `CONTRIBUTING.md`, "Pull requests", and the required check `pr-label-check`
 refuses a pull request without them. The `fix-issue` skill's Phase 7 gives the commands. Report per
 issue and say plainly whether each is fixed, partly fixed, or turned out not to reproduce.

@@ -80,9 +80,33 @@ read it, and establish for yourself:
 - **What tests cover this today, and why did they not catch it?** A defect that passed the
   suite means the suite has a hole; closing that hole is part of the fix.
 
-Raise a **new** issue for any *separate* defect you turn up along the way — draft it in the
+**Then look for the same fault everywhere else, before planning.** The same fault means the same
+cause, whatever a league sees of it: forecasts left up when weather is switched off after the season
+ends (#1028) and check-in calls left up when attendance is (#1040) are one fault. An issue that reports
+no fault, such as a feature request, has none to look for, and the plan says so.
+
+- **Start from the cause, not the symptom.** Look at what else calls or copies the code at fault, and
+  at what does the same job in every other folder under `src/leaguebot/`. Where the fault is in the
+  documents, the tools or these instructions, look at the others of their kind.
+- **Read each place.** A search hit does not show a fault, and no hit does not rule one out: the same
+  job often goes by another name in another module.
+- **List every place that could have it,** each as **has it**, **doesn't have it** or **can't have it**,
+  with why, and `file:line` for the first two.
+- **Search the tracker for the cause,** open issues and closed ones, in several wordings, and open what
+  each search finds. Note every open issue with the same cause, every closed one that was the same fault
+  somewhere else, and in how many places the fault has been fixed already.
+- **Read an open issue with the same cause in full,** comments included, as Phase 1 reads the first. Where
+  the plan takes it in, everything it asks for and every decision in it goes into the plan; where it is
+  assigned or has a branch, item 9 says so, and the plan does not take it in.
+
+```bash
+gh issue list --state all --search '<two or three words of the cause>' --json number,title,state,assignees
+```
+
+Raise a **new** issue for any *different* fault you turn up along the way — draft it in the
 message and wait for an explicit yes before filing. It cites the number of any spec rule it is about,
-as `CONTRIBUTING.md` asks. Do not widen this fix to cover it.
+as `CONTRIBUTING.md` asks. Do not widen this fix to cover it. The same fault elsewhere goes into the
+plan instead, as its item 9, and the user decides there whether this fix covers it.
 
 ## Phase 3 — Plan the fix, check it, and have it approved (Gate 1)
 
@@ -110,6 +134,16 @@ Draft the plan. It must carry:
 8. **Architecture and design**, from the check below: the rules the fix touches, the listed
    breaches it removes, with their ratchet lines deleted in the same commit, that it adds none, and
    the changes each touched module's design file needs, or that the module has none yet.
+9. **Other places**, from Phase 2: the list of every place that could have the same fault, with what
+   was found in each; the open issues with the same cause, and the closed ones that were the same fault
+   somewhere else. Where nothing else has it, say so. Where somewhere else does, recommend one of
+   these, for the user to choose at Gate 1, and draft items 1 to 6 on it:
+   - **fix them all together**, in this issue;
+   - **fix them through one shared piece**, where the same code would otherwise be written again;
+   - **fix this one alone**, saying why the others can wait. What is left goes into one draft for the
+     tracker naming every place, not one draft a module, unless an open issue holds it already.
+
+   Where the fault has already been fixed in two places, recommend the shared piece, or say why not.
 
 **Propose the light path where the change is mechanical, or only applies a decided rule.** A
 mechanical change qualifies where all of these hold: no rule a league sees is added or changed; no
@@ -123,13 +157,15 @@ On the light path:
 
 - no check runs. Item 7 names by number every rule the changed code carries out, each of them
   followed, or says that it touches none; a rule changed or missing takes the plan off the light
-  path. Item 8 says "none", the architecture's rules being held by the linter;
+  path. Item 8 says "none", the architecture's rules being held by the linter. Item 9 is owed in full:
+  the look for the same fault elsewhere is the same on both paths;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
   beside other sessions" gives it, mypy and the linter (`python tools/lint`);
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
   plan, and what it finds is fixed, each in a commit of its own. Tell it that this is the light path,
-  and give it item 7: with no product owner here, it checks the finished work against each rule listed;
+  and give it items 7 and 9: with no product owner here, it checks the finished work against each rule
+  listed, and that every place the plan covers is fixed;
 - then Phase 6 and Phase 7, as for any issue.
 
 **A plan may split between the two paths.** Where only some commit points apply a decided rule, the
@@ -161,7 +197,8 @@ module of the issue's label: `core`, `results`, `attendance`, `signup`, `weather
 `steward` or `stats`. Three checkers run, the first two side by side and the product owner after
 them:
 
-- **the issue reviewer**, against `docs/design/architecture.md` and the linter's ratchet lists;
+- **the issue reviewer**, against `docs/design/architecture.md` and the linter's ratchet lists, and
+  the plan's list of other places against the code;
 - **the issue reviewer again**, against each module's design file, where a module has one; where
   none has, no agent runs and the check says so;
 - **the product owner**, against the specifications, the constitution and the guides. It
@@ -195,9 +232,12 @@ Settle what it returns before the user sees the plan:
 - **`assumed`** are reversible calls (wording, a log line's form, naming) the checkers took on
   their recommendation rather than ask. List them in the plan under "Assumed", each with what was
   assumed, for the user to overrule at Gate 1; never ask them one by one.
-- **`followUps`** are what the plan does not need: the same fault elsewhere, a neighbouring gap, a
+- **`followUps`** are what the plan does not need: a different fault, a neighbouring gap, a
   rule the issue does not name. They never widen the plan. Draft each for the tracker, show the
-  drafts beside the plan, and file only what the user approves.
+  drafts beside the plan, and file only what the user approves. **One marked `sameFault`** is a place
+  item 9 misses or gets wrong, and no draft: read the code there yourself, correct the list, and see
+  whether its recommendation still holds. Where the recommendation now covers another place, or adds
+  or drops a shared piece, the plan's substance has changed, and it is checked again as above.
 
 Keep the check's result, saved as "What a stage returns" says: the build is handed items 7 and 8
 from it, and a re-check is handed it as `previous`.
@@ -205,6 +245,20 @@ from it, and a re-check is handed it as `previous`.
 **Then present the plan through plan mode: this is Gate 1.** The approval dialog does not always
 show the plan, so also send the plan file with `SendUserFile` and paste it. Nothing is created on
 GitHub until the plan is approved.
+
+**Where the same fault is somewhere else, the user chooses here what this fix covers.** Approving the
+plan takes its recommendation. Where they choose otherwise:
+
+- **Their choice only leaves places out,** and the change in the rest stays as it was checked: remove
+  those places from every item of the plan, item 7 included, since the build is handed it as
+  `criteria`; draft them for the tracker as item 9 says; and carry on.
+- **Their choice adds a place, or adds or drops the shared piece:** redraft the plan and check it again,
+  with `modules` naming any added ones, even where it has been re-checked once, since nobody has
+  checked that design. Hold Gate 1 again on the result. On the light path the redrafted plan comes
+  straight back to Gate 1, or goes to the check where it no longer qualifies.
+
+Once the plan is approved, the scope is fixed: the same fault found later in a place the plan does not
+cover is drafted for the tracker, like any other.
 
 ## Phase 4 — Claim the issue on GitHub
 
@@ -233,6 +287,11 @@ gh issue develop --list <N>
 ```
 
 Stop if it is assigned to anybody else or already carries a linked branch.
+
+**Where the plan takes in another open issue,** as its list of other places may, claim that one too:
+assign it, and check it as above. It gets no branch of its own: assigned, it is passed over by
+`pick-issues`, and the pull request closes it with the first. Where somebody else has it, stop and
+ask the user whether to leave its place out.
 
 **Create the branch through GitHub, so it is linked to the issue.** This is the point of the
 step: a branch created locally and pushed is *not* linked, and the issue will not show it.
@@ -520,7 +579,9 @@ and **label it as you open it** — a pull request here is refused by the requir
 `CONTRIBUTING.md`, under "Pull requests"; in short:
 
 - **Name the issue in the body.** `Closes #<N>` for a full fix, `Part of #<N>` for a partial one.
-- **Copy one label from each group on the issue** — its work type, its severity and its module.
+  Every other issue the plan took in gets a line of its own, by the same test.
+- **Copy one label from each group on the issue** — its work type, its severity and its module. Where
+  the plan took in others, add their module labels, and take the highest severity among them.
 - **Add `internal`** when the change touches nothing a league sees, and never otherwise. The
   file test is in `CONTRIBUTING.md`, and the check applies it.
 
