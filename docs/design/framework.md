@@ -631,8 +631,7 @@ specification [COR-PAN-004]). The view is handed the queue, the router, the memb
 name, what it is about (`about`) and the lapse's detail, and optionally the text its lapse says
 where "This confirmation lapsed." does not fit it (`lapse_text`, as for the two panels that offer
 another choice), and looks nothing up on the bot. A `ConfirmOrKeepView` is handed what to do again
-in place of both. A panel no command opened takes `named_as_panel`, so that the notes name it as it
-is and not as "<name>'s confirmation". An edit Discord refuses leaves the outcome standing and
+in place of both. An edit Discord refuses leaves the outcome standing and
 writes one line to the log channel (`buttons_not_removed_line`; "How a change is carried out"): a
 reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, which leaves its
 member no word of what became of it, and a message beside it, which leaves the buttons standing: a
@@ -711,13 +710,10 @@ out its act itself and asks no change, the panel subclasses `ConfirmOrKeepView` 
 `_on_confirm`, as the pack's, the reset's and a restore's do. Where the press asks one change but
 first reads what the fixed ask cannot carry, as `/round amend`'s reads the round again for its
 number and division and refuses where it has gone (`_ConfirmView`'s docstring), the panel subclasses
-`ConfirmOrKeepView` with its own `_on_confirm` too. A panel whose press asks two changes holds its
-own `_on_confirm`, and one whose presser is not the member who opened it holds its own
-`_may_confirm` and `_may_keep`, which refuse the press themselves, as the review clear panels'
-league-manager check does; each takes the shared buttons and closing lines. The shared panels are
-the six destructive commands', the results disable's, the config removal's, `/round amend`'s, the
-restore's, the purge's, the attendance penalty change's, the points amend review's, the two review
-clear panels', `/signup close`'s and the daily portraits'. A panel offering three choices (the
+`ConfirmOrKeepView` with its own `_on_confirm` too. The shared panels are the six destructive
+commands', the results disable's, the config removal's, `/round amend`'s, the restore's, the
+purge's, the attendance penalty change's, the points amend review's, `/signup close`'s and the
+daily portraits'. A panel offering three choices (the
 approval's backup question) or a session picker with Continue (`_AmendSessionsView`) cannot take the
 pair and keeps its own as a `OneShotView`, with closing words of its own.
 
