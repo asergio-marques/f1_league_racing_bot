@@ -1133,6 +1133,28 @@ async def _press_remove(league: ReviewLeague, state: Any, label: str, *,
     return interaction
 
 
+async def _press_confirm(league: ReviewLeague, state: Any, *, appeals: bool = False) -> Any:
+    """Alex presses No Penalties / Confirm, or No Changes / Confirm in the appeals review, on the
+    review's prompt; the queue is not run. Gives his interaction."""
+    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
+    from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
+
+    interaction = _alex(
+        league, message=state.appeals_prompt_message_id if appeals else state.prompt_message_id,
+    )
+    view: Any = AppealsReviewView(state=state) if appeals else PenaltyReviewView(state)
+    await _press(view, "No Changes / Confirm" if appeals else "No Penalties / Confirm", interaction)
+    return interaction
+
+
+def _questions(league: ReviewLeague) -> list[int]:
+    """The approval questions, of either review, standing in the submission channel."""
+    return [
+        mid for mid, message in league.channel(SUBMISSION_CHANNEL).messages.items()
+        if type(message.view).__name__ in ("ApprovalView", "AppealsApprovalView")
+    ]
+
+
 async def _name_liam(league: ReviewLeague, named: str) -> None:
     """Make Liam the driver a refusal names as *named*: under his mention, as the league has him;
     under `LIAM_NOW`'s, the account he has changed to since the round; or as `TEST_LIAM`, a driver
@@ -1411,19 +1433,9 @@ async def test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn(
     records the refusal. The appeals review does the same of a correction and No Changes /
     Confirm."""
     league, state = await _review_holding(tmp_path, [], appeals=appeals)
-    prompt = state.appeals_prompt_message_id if appeals else state.prompt_message_id
     await _add_penalty(state, _alex(league), appeals=appeals)
-    if appeals:
-        from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
 
-        view: Any = AppealsReviewView(state=state)
-    else:
-        from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
-
-        view = PenaltyReviewView(state)
-    press = _alex(league, message=prompt)
-
-    await _press(view, button, press)
+    press = await _press_confirm(league, state, appeals=appeals)
     assert acknowledgement(press).startswith("⏳")
     await run_queue(league.bot)
 
@@ -1433,11 +1445,58 @@ async def test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn(
     assert [change["state"] for change in await changes_of(league.db_path, CONFIRM_KIND)] == [
         "REFUSED",
     ]
-    assert not [
-        message for message in league.channel(SUBMISSION_CHANNEL).messages.values()
-        if type(message.view).__name__ in ("ApprovalView", "AppealsApprovalView")
-    ]
+    assert _questions(league) == []
     assert updated_reply(press) == refusal
     [line] = _refusals(league)
     for named in ("`Alex`", f"“{button}”", refusal.removeprefix("⚠️ ")):
         assert named in line, (named, line)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#951: the confirm offers to clear the entry whose removal is waiting, not refused",
+)
+@pytest.mark.parametrize("appeals, button, refusal", [
+    pytest.param(
+        False, "No Penalties / Confirm",
+        "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="penalty-review",
+    ),
+    pytest.param(
+        True, "No Changes / Confirm",
+        "⚠️ 1 correction is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="appeals-review",
+    ),
+])
+async def test_a_confirm_pressed_while_a_removal_waits_is_refused_at_once(
+    tmp_path, appeals, button, refusal,
+):
+    """[COR-QUE-012], [RES-REV-057], [RES-REV-072], [RES-REV-115] A +5s for Liam is all that is
+    staged in round 3's review. Alex presses Remove #1 and, before the round's lane has run it,
+    No Penalties / Confirm. The removal is under way but the +5s still stands, so the button is
+    refused at once, told that one penalty is staged; no change is saved for it and one line in the
+    log channel records the refusal. When the lane runs, the +5s is removed and no approval
+    question is posted. Alex presses the button again, and the question is posted. The appeals
+    review does the same of a correction and No Changes / Confirm."""
+    league, state = await _review_holding(tmp_path, [_staged(LIAM, 5)], appeals=appeals)
+    removal = await _press_remove(league, state, "Remove #1", appeals=appeals)
+    assert acknowledgement(removal).startswith("⏳")
+
+    press = await _press_confirm(league, state, appeals=appeals)
+
+    assert acknowledgement(press) == refusal
+    assert len(state.staged_appeals if appeals else state.staged) == 1
+    assert await changes_of(league.db_path, CONFIRM_KIND) == []
+    await run_queue(league.bot)
+    assert "Removed" in updated_reply(removal)
+    assert (state.staged_appeals if appeals else state.staged) == []
+    assert _questions(league) == []
+    [line] = _refusals(league)
+    for named in ("`Alex`", f"“{button}”", refusal.removeprefix("⚠️ ")):
+        assert named in line, (named, line)
+
+    again = await _press_confirm(league, state, appeals=appeals)
+    assert acknowledgement(again).startswith("⏳")
+    await run_queue(league.bot)
+    assert len(_questions(league)) == 1
+    assert await stopped_job(league.db_path) is None
