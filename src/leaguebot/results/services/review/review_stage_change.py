@@ -29,24 +29,18 @@ of it on the lane.
 
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
-before it may have moved); the stage's staged list cleared; or none of these, for Make Changes, which
-only brings the review back to staging. Whichever it is, the approval message standing, either
-stage's (#783), is withdrawn and the prompt redrawn after it. The approval message is the state's, or the submission row's where
-the state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation
-saves with its post): the withdrawal's record clears the row. An amendment's review keeps its
-approval message in memory alone, as its channel is not the submission's.
+before it may have moved); or none of these, for Make Changes, which only brings the review back to
+staging. Whichever it is, the approval message standing, either stage's (#783), is withdrawn and the
+prompt redrawn after it. The approval message is the state's, or the submission row's where the
+state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation saves
+with its post): the withdrawal's record clears the row. An amendment's review keeps its approval
+message in memory alone, as its channel is not the submission's.
 
 The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment`` (whether the review is an amendment's,
 held in its amend channel), ``appeals`` (whether the
 item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was staged against),
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
-
-**The appeals clear is a staging like any other** (#783). "🗑️ Clear and proceed with no
-corrections" empties the appeals list as a job of the round's lane, and the approval question
-follows it as a change of its own (`review_confirm_change`), asked just after it and carried
-out after it on the round's lane, as the penalty review's is: the two are not saved together.
-Another approval of the round in hand refuses the clear, as it refuses any staging.
 """
 from __future__ import annotations
 
@@ -99,7 +93,6 @@ DELETE_SUPERSEDED = "delete_superseded"
 PENALTY = "penalty"
 PARDON = "pardon"
 REMOVE = "remove"
-CLEAR = "clear"
 MAKE_CHANGES = "make_changes"
 
 #: The lists a removal names, and where the review holds each.
@@ -150,8 +143,6 @@ def _apply(state: PenaltyReviewState, payload: dict[str, Any]) -> None:
         place = _place_of(state, item)
         if place is not None:
             _list_of(state, item["list"]).pop(place)
-    elif item["op"] == CLEAR:
-        (state.staged_appeals if payload.get("appeals") else state.staged).clear()
     elif item["op"] != MAKE_CHANGES:
         raise ValueError(f"unknown item staged: {item['op']!r}")
 

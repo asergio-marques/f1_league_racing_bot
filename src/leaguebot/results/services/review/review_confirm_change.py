@@ -1,20 +1,20 @@
 """Posting a round's approval question on the round's lane (#439, slice 6b, C56).
 
-No Penalties / Confirm, and clearing the staged penalties and confirming, end the penalty review's
-staging with a question: the approval message, whose Approve commits the review as it stands. It is
-a change, `results.review.confirm`, asked with the press and run on the round's lane (the
-submission channel's, `channel:<id>`), behind any staging asked before it. The manager is told it
-is under way at once.
+No Penalties / Confirm ends the penalty review's staging with a question: the approval message,
+whose Approve commits the review as it stands. It is a change, `results.review.confirm`, asked with
+the press and run on the round's lane (the submission channel's, `channel:<id>`), behind any staging
+asked before it. The manager is told it is under way at once.
 
 Its one job, `post_approval`, posts the message and holds its id on the review, and its record
 saves the id on `round_submission_channels.approval_message_id`, where a later staging reads it to
 withdraw the message (`review_stage_change`). A message Discord refuses stops the round's lane alone
 at that job, with Retry and Discard; no id is saved.
 
-**The check** is the review's own (`_review_moved_on`, as a staging's), and that the submission
-channel can still be reached: where it cannot, the press is refused, the manager told the
-approval question could not be posted, and nothing is started [RES-REV-083]. It is asked again as
-the change comes up to run.
+**The check** is the review's own (`_review_moved_on`, as a staging's), that nothing is staged on
+the stage's list [RES-REV-072], [RES-REV-115], and that the submission channel can still be reached:
+where it cannot, the press is refused, the manager told the approval question could not be posted,
+and nothing is started [RES-REV-083]. It is asked again as the change comes up to run, so that an
+entry staged ahead of it on the lane refuses it then. A staged pardon holds neither stage back.
 
 **A replaced question is deleted after the new one is up** (#783). Pressing again, on either
 stage, posts the new question first and records it; a step of its own, `withdraw_approval`, then
@@ -31,8 +31,7 @@ Approve commits the appeals. The one job posts either, and the check is the stag
 
 The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment``, ``appeals``, ``doing`` and ``reply``
 (what the manager is told while it is under way and once it is posted), and ``log`` (the line the
-press leaves in the log channel, ``what`` and ``detail``; None where the staging asked just before
-it wrote the press's line).
+press leaves in the log channel, ``what`` and ``detail``).
 """
 from __future__ import annotations
 
@@ -177,12 +176,10 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         parts = await penalty_review_views._show_approval_step(None, state)
     if parts is None:
         return StepResult(result={"unreachable": True})
-    log = ctx.payload.get("log")
-    lines: tuple[str, ...] = ()
-    if log is not None:
-        lines = (f"{ctx.named} | {log['what']} | Success" + "".join(
-            f"\n  {detail}" for detail in log["detail"]
-        ),)
+    log = ctx.payload["log"]
+    line = f"{ctx.named} | {log['what']} | Success" + "".join(
+        f"\n  {detail}" for detail in log["detail"]
+    )
     return StepResult(
         result={
             "message_id": parts[-1], "message_ids": parts,
@@ -192,7 +189,7 @@ async def _post_approval(ctx: StepContext) -> StepResult:
             state.submission_channel_id, [part for part in replaced if part not in parts],
             "approval message", kind="owned", name=WITHDRAW_APPROVAL, round_id=state.round_id,
         ),
-        lines=lines,
+        lines=(line,),
     )
 
 
@@ -225,6 +222,12 @@ def review_confirm_change() -> ChangeType:
         )
         if refusal is not None:
             return Verdict.refuse(refusal)
+        appeals = bool(ctx.payload.get("appeals"))
+        staged = review_state._staged_refusal(
+            state.staged_appeals if appeals else state.staged, appeals=appeals
+        )
+        if staged is not None:
+            return Verdict.refuse(staged)
         unreachable = approval_unreachable(state)
         if unreachable is not None:
             return Verdict.refuse(unreachable)

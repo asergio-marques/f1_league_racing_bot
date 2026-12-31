@@ -2,8 +2,8 @@
 
 Once a round's reports are approved, the submission channel carries the appeals review: its prompt
 (:func:`_render_appeals_prompt_content`, kept current by :func:`_refresh_appeals_prompt`) and the
-persistent :class:`AppealsReviewView` under it, with its clear confirmation.  Stage one's views are
-in *penalty_review_views.py*; the press plumbing both share is in *penalty_wizard.py*.
+persistent :class:`AppealsReviewView` under it.  Stage one's views are in
+*penalty_review_views.py*; the press plumbing both share is in *penalty_wizard.py*.
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from leaguebot.framework.models.change import StepFailedOnDiscord, left_standing
 from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView
 from leaguebot.framework.utils.league_server import LeagueView, guild_of
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.results.services.review.penalty_wizard import (
@@ -29,18 +28,15 @@ from leaguebot.results.services.review.penalty_wizard import (
     _ask_confirm,
     _ask_stage,
     _button,
-    _clear_confirmation,
     _require_appeals_current,
     _require_lm,
 )
 from leaguebot.results.services.review.penalty_review_views import (
     AddPenaltyModal,
     _add_remove_buttons,
-    _approval_not_posted,
     _post_approval_question,
     _require_approval_message,
     _sanction_warning,
-    approval_unreachable,
 )
 from leaguebot.results.services.review.review_driver_choices import results_drivers
 from leaguebot.results.services.review.review_state import (
@@ -48,7 +44,6 @@ from leaguebot.results.services.review.review_state import (
     _named_drivers,
     _pen_label,
     _shown,
-    _staged_named,
     session_label,
 )
 
@@ -183,10 +178,6 @@ _NO_CORRECTIONS_AMENDMENT = (
 )
 
 
-#: What an amendment's question says of its Approve where it lists the corrections staged.
-_APPROVE_COMMITS_AMENDMENT = "Approve commits the amendment with these corrections applied."
-
-
 @posts_in_a_job
 async def _show_appeals_approval_step(
     interaction: discord.Interaction | None, state: PenaltyReviewState
@@ -199,22 +190,13 @@ async def _show_appeals_approval_step(
     Approve does, which on an amendment is to commit the amendment, and carries attendance's
     warning of the sanctions that applies (#722), where somebody reaches a limit.
 
-    **It lists what its Approve commits, read when the job runs** (#403). It is asked with nothing
-    staged, but the press that asked may have been queued behind a staging that has since applied
-    a correction; the question then names the correction rather than saying none is staged.
+    **It lists no correction.** `results.review.confirm`'s check refuses the press while one is
+    staged, and is asked again as the change comes up to run, and only the round's lane stages one,
+    so none can be staged when this job runs (#951);
+    `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` pins it.
     """
     warning = await _sanction_warning(state, appeals=True)
-    if state.staged_appeals:
-        named = await _named_drivers(state, (sp.driver_user_id for sp in state.staged_appeals))
-        lines = ["**Review and approve the following corrections:**", ""]
-        for i, sp in enumerate(state.staged_appeals, 1):
-            pl = _pen_label(sp)
-            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
-        if state.is_amendment:
-            lines += ["", _APPROVE_COMMITS_AMENDMENT]
-    else:
-        lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
+    lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
     if warning:
         lines += ["", *warning]
     return await _post_approval_question(
@@ -231,8 +213,7 @@ class AppealsReviewView(LeagueView):
 
     Mirrors the :class:`PenaltyReviewView` structure:
     - ➕ Add Correction — opens the Add Correction form at once, the session and the driver chosen in it (#720)
-    - No Changes / Confirm — asks the approval question, with nothing staged (a clear confirmation
-      first when something is, whose clearing is followed by the question; #783)
+    - No Changes / Confirm — asks the approval question (#783); refused while a correction is staged
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
     Dynamic Remove buttons are added per staged_appeals entry at construction time. The view
@@ -337,30 +318,18 @@ class AppealsReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
-        if not self.state.staged_appeals:
-            # No corrections: the approval question is posted by a change on the round's lane,
-            # which refuses the press where the channel is out of reach (#783).
-            what = _button("No Changes / Confirm", self.state, "appeals")
-            await _ask_confirm(
-                self.state.queue,
-                interaction,
-                self.state,
-                what=what,
-                appeals=True,
-                log_what=what,
-                log_detail=["posted the approval question: no corrections staged"],
-            )
-        else:
-            # Ask for explicit confirmation before clearing
-            view = _AppealsConfirmClearView(self.state, member=interaction.user)
-            await interaction.response.send_message(
-                f"⚠️ You have **{len(self.state.staged_appeals)}** staged correction(s). "
-                "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them; "
-                "the approval question follows. **Keep it** leaves them staged.",
-                view=view,
-                ephemeral=True,
-            )
-            view.bind(interaction.edit_original_response)
+        # The question is posted by a change on the round's lane, which refuses the press while a
+        # correction is staged, or where the channel is out of reach (#783).
+        what = _button("No Changes / Confirm", self.state, "appeals")
+        await _ask_confirm(
+            self.state.queue,
+            interaction,
+            self.state,
+            what=what,
+            appeals=True,
+            log_what=what,
+            log_detail=["posted the approval question: no corrections staged"],
+        )
 
     @discord.ui.button(
         label="✅ Approve",
@@ -392,76 +361,6 @@ class AppealsReviewView(LeagueView):
             self.state,
             queue=self.state.queue,
             what=_button(button.label, self.state, "appeals"),
-        )
-
-
-class _AppealsConfirmClearView(ConfirmOrKeepView):
-    """The confirmation of clearing the staged appeals corrections list: the shared panel.
-
-    **🗑️ Clear and proceed with no corrections** clears the list and posts the approval question,
-    two changes on the round's lane the press asks itself, so it is not an `AskOnConfirmView`; **Keep it** and a lapse
-    change nothing. It closes in place, with no buttons, on either, on a refusal for the state of
-    the review and on a lapse. Keep it and leaving it to lapse are each recorded (#482), as the
-    penalty review's are. *member* is the member who pressed No Changes / Confirm, to whom the
-    panel was posted. Pressing the act is a league manager's; Keep it is anyone's who was shown it.
-    """
-
-    def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
-        super().__init__(
-            change_queue=state.queue,
-            output_router=state.router,
-            member=member,
-            what=_clear_confirmation(state, "appeals"),
-            about=f"results.clear.appeals:{state.round_id}",
-            confirm_label="🗑️ Clear and proceed with no corrections",
-            again="Press “No Changes / Confirm” again",
-            named_as_panel=True,
-            timeout=60,
-        )
-        self.state = state
-
-    async def _may_confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        return await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state, "appeals")
-        )
-
-    async def _may_keep(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        return True
-
-    async def _on_confirm(self, interaction: discord.Interaction) -> None:
-        what = _button(self.confirm.label, self.state, "appeals")
-        if not await _require_appeals_current(interaction, self.state, what=what, panel=self):
-            return
-        if approval_unreachable(self.state) is not None:
-            # Refused before anything is cleared: the list stands.
-            await _approval_not_posted(interaction, self.state, what=what, panel=self)
-            return
-        # Closed before the work, not after it: the question that follows can run past the
-        # minute, and a view still listening then would record a lapse for a list that has gone.
-        await self.close(interaction, CONFIRMED)
-        cleared = await _staged_named(self.state, self.state.staged_appeals)
-        queue = self.state.queue
-        # Staged before the question is posted, not after: the staging withdraws any approval
-        # question standing, and would withdraw the one about to be posted. Both are on the
-        # round's lane, in this order; the press is answered by the first (#783).
-        await _ask_stage(
-            queue,
-            interaction,
-            self.state,
-            {"op": "clear"},
-            appeals=True,
-            doing="Clearing the staged corrections of the appeals review",
-            reply="\U0001f5d1\ufe0f Cleared the staged corrections; the approval question follows.",
-            what=what,
-            log_what=what,
-            log_detail=[f"cleared: {cleared}"],
-        )
-        await _ask_confirm(
-            queue, None, self.state, actor=interaction.user, what=what, appeals=True
         )
 
 

@@ -33,8 +33,7 @@ the `edit` of a followup posted with `wait=True`.
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
 its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
 not fit it. A confirm-or-keep panel is handed only what to do again, and composes those words
-itself (`ConfirmOrKeepView`). A panel that no command opened is `named_as_panel`: its `what` is its
-name, and the queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
+itself (`ConfirmOrKeepView`). `on_error` is the base's.
 
 **Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
 `confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
@@ -139,7 +138,6 @@ class OneShotView(LeagueView):
         about: str,
         lapse_detail: str,
         lapse_text: str | None = None,
-        named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
         super().__init__(timeout=timeout)
@@ -152,9 +150,7 @@ class OneShotView(LeagueView):
         self._what = what
         self._lapse_detail = lapse_detail
         self._lapse_text = lapse_text or f"⏱️ This confirmation lapsed. {lapse_detail}"
-        # A panel a command opened is noted as "<command>'s confirmation"; one no command opened
-        # is noted as it is named, so that a stop notice never reads "…'s confirmation's confirmation".
-        self._note_name = what if named_as_panel else f"{what}'s confirmation"
+        self._note_name = f"{what}'s confirmation"
         self._token = uuid.uuid4().hex
         self._edit: PanelEdit | None = None
         self._claimed = False
@@ -377,12 +373,7 @@ class ConfirmOrKeepView(OneShotView):
     from the detail stored as the panel opened, so it could not carry a state read as the panel
     closes.
 
-    The change is named by *what*, as the log and the queue's notes call it; *named_as_panel* is
-    `OneShotView`'s, for a panel no command opened.
-
-    Who may press is `_may_confirm` and `_may_keep`, which refuse the press themselves where they
-    answer False: the member who opened the panel, unless a subclass holds its own rule (the
-    review clear panels, which are a league manager's).
+    The change is named by *what*, as the log and the queue's notes call it.
     """
 
     def __init__(
@@ -396,7 +387,6 @@ class ConfirmOrKeepView(OneShotView):
         confirm_label: str,
         again: str,
         confirm_style: discord.ButtonStyle = discord.ButtonStyle.danger,
-        named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
         advice = f"{again} if it is still needed."
@@ -408,7 +398,6 @@ class ConfirmOrKeepView(OneShotView):
             what=what,
             lapse_detail=not_done_detail,
             lapse_text=f"⏱️ This confirmation lapsed. Nothing was done from it. {advice}",
-            named_as_panel=named_as_panel,
             timeout=timeout,
             about=about,
         )
@@ -420,7 +409,7 @@ class ConfirmOrKeepView(OneShotView):
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._may_confirm(interaction, button):
+        if not await self._is_the_opener(interaction):
             return
         if not await self.claim(interaction):
             return
@@ -438,7 +427,7 @@ class ConfirmOrKeepView(OneShotView):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._may_keep(interaction, button):
+        if not await self._is_the_opener(interaction):
             return
         if not await self.claim(interaction):
             return
@@ -457,18 +446,6 @@ class ConfirmOrKeepView(OneShotView):
             lapsed=False,
             detail=self._not_done_detail,
         )
-
-    async def _may_confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        """Whether the press of the act's *button* may go on; a refusal is sent and recorded if not."""
-        return await self._is_the_opener(interaction)
-
-    async def _may_keep(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        """Whether the press of "Keep it" may go on; a refusal is sent and recorded if not."""
-        return await self._is_the_opener(interaction)
 
     async def _is_the_opener(self, interaction: discord.Interaction) -> bool:
         """Whether *interaction*'s member opened the panel; a refusal is sent and recorded if not."""

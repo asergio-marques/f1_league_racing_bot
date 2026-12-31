@@ -3,9 +3,8 @@
 Issue #403. The review prompt's **✅ Approve** stays greyed out until a penalty is staged, so a
 round whose review holds only attendance pardons is committed through **No Penalties / Confirm**
 and the approval message that button posts. That message was built from the staged penalties
-alone. Both ways to it arrive with none — the button only when nothing is staged, its
-confirmation only after clearing the list — so it always read "No penalties staged" and named no
-pardon, while its Approve granted every one. [ATT-PAR-021] has the pardons shown
+alone. The button is refused while any is staged [RES-REV-072], so the message always read "No
+penalties staged" and named no pardon, while its Approve granted every one. [ATT-PAR-021] has the pardons shown
 together with the staged penalties; the prompt showed them, and the last message a manager reads
 before committing did not.
 
@@ -29,7 +28,6 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
-from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_review_views import (
     PenaltyReviewView,
     _show_approval_step,
@@ -114,17 +112,10 @@ def _pardons() -> list[StagedPardon]:
     ]
 
 
-def _penalty() -> StagedPenalty:
-    return StagedPenalty(
-        driver_user_id=4003, session_type=SessionType.FEATURE_RACE,
-        penalty_type="TIME", penalty_seconds=5,
-    )
-
-
 def _bot(db_path: str):
     """The review's bot, carrying a real change queue on *db_path* and the league's log channel:
-    No Penalties / Confirm and the clear's confirmation ask the queue for the approval message
-    (#439, slice 6b, C55–C56), which the tests run."""
+    No Penalties / Confirm asks the queue for the approval message (#439, slice 6b, C56), which
+    the tests run."""
     bot = league_double(db_path)
     attach_queue(bot, db_path, now=PRESSED_AT)
     return bot
@@ -238,16 +229,14 @@ async def _test_drivers(db_path: str, names: dict[int, str]) -> None:
         await db.commit()
 
 
-@pytest.mark.parametrize("penalty", [False, True], ids=["pardons-only", "penalty-and-pardons"])
-async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_path, penalty):
+async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_path):
     """A driver test mode created has no Discord account, so a mention alone shows as an unknown
-    user. The question names one by its test name beside the mention, among the penalties and
-    the pardons alike, and a real driver by mention alone (#706)."""
+    user. With an Absence pardon staged for Liam, a test driver, and a No-RSVP pardon for a real
+    one, the question names Liam by his test name beside the mention, and the real driver by
+    mention alone (#706)."""
     db_path = await _make_db(tmp_path)
-    await _test_drivers(db_path, {4001: "Test Liam", 4003: "Test Marco"})
+    await _test_drivers(db_path, {4001: "Test Liam"})
     state = _state(db_path, pardons=_pardons())
-    if penalty:
-        state.staged.append(_penalty())
     channel = _in_channel(state)
 
     with in_a_job():
@@ -257,7 +246,7 @@ async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_p
     lines = [line.strip() for line in message.split("\n")]
     assert "- <@4001> (Test Liam) — **Absence**" in lines
     assert "- <@4002> — **No-RSVP**" in lines
-    assert ("1. <@4003> (Test Marco) | Race | **+5s**" in lines) is penalty
+
 
 async def test_the_approval_message_withholds_a_pardons_justification(tmp_path):
     """The justification is for the log channel alone, and this message is posted in the open."""
@@ -305,23 +294,21 @@ async def _a_later_round_final(db_path: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "penalty, pardons, later_round_final",
-    [(True, True, False), (False, True, False), (False, False, False), (True, True, True)],
-    ids=["penalties-staged", "only-pardons", "nothing-staged", "out-of-order"],
+    "pardons, later_round_final",
+    [(True, False), (False, False), (True, True)],
+    ids=["only-pardons", "nothing-staged", "out-of-order"],
 )
 async def test_the_approval_question_warns_of_each_sanction_approving_applies(
-    tmp_path, penalty, pardons, later_round_final
+    tmp_path, pardons, later_round_final
 ):
     """Its Approve commits the round, so it names each driver approving moves to Reserve or sacks
-    (#722), whatever is staged, asking attendance with the round under review as the subject, the
+    (#722), with pardons staged or nothing, asking attendance with the round under review as the subject, the
     division's latest approved round as the latest, a later round already final where one is,
     and the pardons staged on it."""
     db_path = await _make_db(tmp_path)
     if later_round_final:
         await _a_later_round_final(db_path)
     state = _state(db_path, pardons=_pardons() if pardons else None)
-    if penalty:
-        state.staged.append(_penalty())
     state.attendance = WarningAttendance(db_path, WARNING)
     channel = _in_channel(state)
 
@@ -354,20 +341,18 @@ async def test_an_amendment_s_approval_question_carries_no_warning(tmp_path):
 
 
 async def test_an_approval_question_too_long_for_one_message_is_split_posting_every_line(tmp_path):
-    """Eighty staged penalties and forty drivers warned of make a question several messages long.
+    """Eighty staged pardons and forty drivers warned of make a question several messages long.
     It is posted in as many parts as it needs (#722), each within Discord's limit, every line
     whole and in order, its buttons on the last part, and every part's id kept so that the next
-    staging withdraws the whole question. Each line names the session as the round names it, a
-    normal round's race "Race" (#720)."""
+    staging withdraws the whole question."""
     db_path = await _make_db(tmp_path)
-    state = _state(db_path)
-    state.staged.extend(
-        StagedPenalty(
-            driver_user_id=5000 + n, session_type=SessionType.FEATURE_RACE,
-            penalty_type="TIME", penalty_seconds=5,
+    state = _state(db_path, pardons=[
+        StagedPardon(
+            driver_user_id=5000 + n, driver_profile_id=100 + n, attendance_id=200 + n,
+            pardon_type="ABSENT", justification="Hospital visit", grantor_id=77,
         )
         for n in range(1, 81)
-    )
+    ])
     warning = [
         "**Attendance limits reached on approval (40):**",
         *(
@@ -384,7 +369,7 @@ async def test_an_approval_question_too_long_for_one_message_is_split_posting_ev
     assert len(channel.sent) > 1
     assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in channel.sent)
     posted = [line.strip() for text in channel.sent for line in text.split("\n")]
-    expected = [f"{n}. <@{5000 + n}> | Race | **+5s**" for n in range(1, 81)] + warning
+    expected = [f"- <@{5000 + n}> — **Absence**" for n in range(1, 81)] + warning
     at = [posted.index(line) for line in expected]
     assert at == sorted(at)
     assert [view is not None for view in channel.views] == (
@@ -413,32 +398,6 @@ async def test_no_penalties_confirm_with_only_pardons_staged_names_them(tmp_path
         await run_queue(state.bot)
 
     (message,) = channel.sent
-    assert _names_both_pardons(message)
-
-
-async def test_clearing_the_penalties_keeps_the_pardons_on_the_approval_message(tmp_path):
-    """Confirming the clear discards the penalties and nothing else, and the message says so.
-    The clear confirmation is the one Alex is answered with on pressing No Penalties / Confirm
-    (#750)."""
-    state = _state(await _make_db(tmp_path), pardons=_pardons())
-    state.staged.append(_penalty())
-    channel = _in_channel(state)
-    asking = _interaction(state)
-    with _a_league_manager():
-        review = PenaltyReviewView(state)
-        await type(review).no_penalties_btn(review, asking, MagicMock())
-    view = asking.response.send_message.await_args.kwargs["view"]
-
-    with _a_league_manager(), patch(
-        "leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()
-    ):
-        await type(view).confirm(view, _interaction(state), MagicMock())
-        await run_queue(state.bot)
-
-    assert state.staged == []
-    (message,) = channel.sent
-    assert "No penalties staged" in message
-    assert "<@4003>" not in message
     assert _names_both_pardons(message)
 
 

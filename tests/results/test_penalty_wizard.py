@@ -4,7 +4,6 @@ Covers:
 - PenaltyReviewState dataclass fields
 - AddPenaltyModal fields and constructor
 - PenaltyReviewView, AppealsReviewView and ApprovalView button custom_ids
-- _AppealsConfirmClearView existence and button styles
 
 `_pen_label` is covered in `test_penalty_wizard_rendering.py`.
 

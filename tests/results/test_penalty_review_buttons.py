@@ -24,10 +24,11 @@ why it cannot act and change nothing. The check itself is tested against the dat
 `test_review_moves_on.py`; here it is stubbed, and
 `test_every_control_refuses_once_the_review_has_moved_on` drives every control that asks it.
 
-**Clearing a staged list asks first, and says how many.** The list is an evening's work and
-discarding it cannot be undone; the count is what makes the warning real rather than
-boilerplate. `test_confirming_the_clear_discards_the_staged_list` and its cancel counterpart sit
-either side.
+**A staged list holds No Penalties / Confirm back.** The button ends a review with no penalty
+applied, so with any staged it is refused, saying how many and to remove them or press Approve
+[RES-REV-072]: the list is an evening's work, or in an amendment penalties the league has already
+seen, and no single press discards it.
+`test_no_penalties_confirm_is_refused_while_penalties_are_staged` pins it.
 """
 from __future__ import annotations
 
@@ -58,12 +59,11 @@ from tests.support.review_forms import ROUND_DRIVERS, member_cache_guild, seed_r
 from tests.support.change_queue import (
     acknowledgement,
     attach_queue,
+    change_rows,
     league_double,
     member_interaction,
-    panel_closings,
     run_queue,
     in_a_job,
-    lapses_at_next_start,
     seed_server,
     settle_background,
     updated_reply,
@@ -75,15 +75,6 @@ PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 ROUND_ID = 5
 DIVISION_ID = 11
 DRIVER = 4001
-
-#: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
-#: confirm-or-keep lines (#830), or leaves it to lapse.
-CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLEAR_KEPT = "↩️ Kept. Nothing was done from this confirmation."
-CLEAR_LAPSED = (
-    "⏱️ This confirmation lapsed. Nothing was done from it. "
-    "Press “No Penalties / Confirm” again if it is still needed."
-)
 
 #: Every button on the review, by attribute name.
 BUTTONS = [
@@ -117,7 +108,7 @@ def _state(*, staged=()) -> PenaltyReviewState:
     permission — which would test the wrong thing even where it happened to pass.
     """
     bot = MagicMock()
-    # A one-shot panel notes itself open and ended through the queue (#750).
+    # A press asks its change of the queue; the stub records what is asked.
     bot.change_queue.ask = AsyncMock()
     bot.config_service = MagicMock()
     bot.config_service.get_league_server_id = AsyncMock(return_value=SERVER_ID)
@@ -159,11 +150,6 @@ def _interaction():
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.send_modal = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
-    # A press answered by closing the panel it is on in place, and the edit of the reply a panel
-    # was posted as (#750).
-    interaction.response.edit_message = AsyncMock(side_effect=_answer)
-    interaction.edit_original_response = AsyncMock()
-    interaction.delete_original_response = AsyncMock()
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     # An approval is asked of the change queue (#439), reached through the interaction's bot.
@@ -184,7 +170,7 @@ def _replied(interaction) -> str:
 async def _on_the_queue(state: PenaltyReviewState, tmp_path) -> MagicMock:
     """A press by the league manager Alex (77) in the review's submission channel, the review's
     bot carrying a real change queue on a database of its own and the league's log channel.
-    Clearing, removing, Make Changes and No Penalties / Confirm ask the queue to stage their
+    Removing, Make Changes and No Penalties / Confirm ask the queue to stage their
     change or post the approval message (#439, slice 6b, C55–C56), which the tests run."""
     db_path = os.path.join(str(tmp_path), "review.db")
     await run_migrations(db_path)
@@ -267,14 +253,6 @@ def _approval_step():
 
 async def _press(view, name: str, interaction):
     await getattr(type(view), name)(view, interaction, MagicMock())
-
-
-async def _clear_asked(state: PenaltyReviewState, interaction):
-    """Alex presses No Penalties / Confirm on round 3's review, *state*'s penalties staged, through
-    *interaction*: gives the clear confirmation posted in answer, as the review builds it."""
-    with _approval_step():
-        await _press(PenaltyReviewView(state), "no_penalties_btn", interaction)
-    return interaction.response.send_message.await_args.kwargs["view"]
 
 
 # ---------------------------------------------------------------------------
@@ -371,143 +349,67 @@ async def test_an_empty_list_goes_straight_to_approval(tmp_path):
     approval.assert_awaited_once()
 
 
-async def test_a_staged_list_is_confirmed_before_it_is_cleared():
-    """It is an evening's work and discarding it cannot be undone. The confirmation says how
-    many would be discarded: the count is what makes the warning real rather than
-    boilerplate."""
-    view = PenaltyReviewView(_state(staged=[_penalty(), _penalty(10)]))
-    interaction = _interaction()
-
-    with _approval_step() as approval:
-        await _press(view, "no_penalties_btn", interaction)
-
-    approval.assert_not_awaited()
-    assert interaction.response.send_message.await_args.kwargs["view"] is not None
-    assert "**2**" in _replied(interaction)
-
-
-async def test_the_confirmation_says_what_will_happen_to_the_round():
-    """The question names the act's button and Keep it, and says that pressing the act discards
-    the staged penalties and that the approval question follows, word for word: clearing does
-    not finalise the round, which only the approval question's Approve does (#783)."""
-    view = PenaltyReviewView(_state(staged=[_penalty()]))
-    interaction = _interaction()
-
-    await _press(view, "no_penalties_btn", interaction)
-
-    assert _replied(interaction) == (
-        "⚠️ You have **1** staged penalty(ies). "
-        "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them; "
-        "the approval question follows. **Keep it** leaves them staged."
-    )
-
-
-# ---------------------------------------------------------------------------
-# The clear confirmation
-# ---------------------------------------------------------------------------
-
-
-async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
-    """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No Penalties /
-    Confirm and is asked whether to clear them, on a panel offering "🗑️ Clear and proceed with no
-    penalties" and "Keep it", the bot's shared confirm-or-keep buttons (#830). Alex presses the
-    first: the confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone
-    (#750, #830); once the queue runs, the list is cleared and the approval question posted."""
-    state = _state(staged=[_penalty(), _penalty(10)])
-    asking = await _on_the_queue(state, tmp_path)
-    view = await _clear_asked(state, asking)
-    assert [button.label for button in view.children] == _CLEAR_BUTTONS
-    press = member_interaction(state.bot, user=asking.user)
-    press.channel_id = state.submission_channel_id
-
-    with _approval_step() as approval, patch(
-        "leaguebot.results.services.review.review_state._shown", new=AsyncMock(return_value=DRIVER)
-    ):
-        await type(view).confirm(view, press, MagicMock())
-        await run_queue(state.bot)
-        await settle_background()
-
-    assert state.staged == []
-    approval.assert_awaited_once()
-    assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
-        CLEAR_CONFIRMED
-    ]
-
-
-async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_path):
-    """**D5.** Round 3's penalty review (Division 1) has two penalties staged. Alex presses No
-    Penalties / Confirm and then "🗑️ Clear and proceed with no penalties". The list is cleared
-    and the prompt is redrawn from it, listing nothing staged, before the approval question is
-    posted — redrawn after, it would withdraw the question it had just posted."""
-    state = _state(staged=[_penalty(), _penalty(10)])
+@pytest.mark.parametrize("staged, pardons, amendment, refusal", [
+    pytest.param(
+        (_penalty(5),), 0, False,
+        "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="one-penalty",
+    ),
+    pytest.param(
+        (_penalty(5), _penalty(10)), 0, False,
+        "⚠️ 2 penalties are staged. Remove them, or press **✅ Approve** to apply them.",
+        id="two-penalties",
+    ),
+    pytest.param(
+        (_penalty(5),), 1, False,
+        "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="one-penalty-and-a-pardon",
+    ),
+    pytest.param(
+        (StagedPenalty(DRIVER, SessionType.FEATURE_RACE, "NFA", None),), 0, False,
+        "⚠️ 1 penalty is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="a-finding-of-no-further-action",
+    ),
+    pytest.param(
+        (_penalty(5), _penalty(10)), 0, True,
+        "⚠️ 2 penalties are staged. Remove them, or press **✅ Approve** to apply them.",
+        id="two-penalties-on-an-amendment",
+    ),
+])
+async def test_no_penalties_confirm_is_refused_while_penalties_are_staged(
+    tmp_path, staged, pardons, amendment, refusal
+):
+    """[RES-REV-072] Round 3's penalty review (Division 1), a first pass or an amendment, has one
+    or two time penalties staged, in one case beside an attendance pardon, or a finding of no
+    further action alone, which counts as a penalty staged. Alex, a league manager,
+    presses No Penalties / Confirm. He is refused privately, told how many penalties are staged, a
+    pardon not counted, and to remove them or press Approve, with no question to answer. Nothing
+    staged changes, no change is saved and no approval question is posted once the queue runs.
+    Exactly one line records the refusal, naming the button, the review, Alex and the reason."""
+    state = _state(staged=staged)
+    state.staged_pardons = [_pardon(n) for n in range(pardons)]
+    state.is_amendment = amendment
+    penalties_before, pardons_before = list(state.staged), list(state.staged_pardons)
     interaction = await _on_the_queue(state, tmp_path)
-    view = await _clear_asked(state, interaction)
-    order: list[str] = []
-
-    async def _redrawn(drawn_state):
-        order.append(f"prompt redrawn with {len(drawn_state.staged)} staged")
-
-    async def _asked(*_args, **_kwargs):
-        order.append("approval question posted")
-
-    with patch(
-        "leaguebot.results.services.review.penalty_review_views._refresh_prompt",
-        new=AsyncMock(side_effect=_redrawn),
-    ), patch(
-        "leaguebot.results.services.review.penalty_review_views._show_approval_step",
-        new=AsyncMock(side_effect=_asked),
-    ), patch(
-        "leaguebot.results.services.review.review_state._shown", new=AsyncMock(return_value=DRIVER)
-    ):
-        await type(view).confirm(view, interaction, MagicMock())
-        await run_queue(state.bot)
-        await settle_background()
-
-    assert state.staged == []
-    assert order == ["prompt redrawn with 0 staged", "approval question posted"]
-
-
-async def test_cancelling_the_clear_keeps_every_penalty():
-    """Round 3's penalty review (Division 1) has two penalties staged, and Alex is asked whether
-    to clear them. Alex presses "Keep it". Both penalties stay staged, no approval question is
-    posted, the confirmation itself reads "↩️ Kept. Nothing was done from this
-    confirmation.", the shared panel's kept line (#830), its buttons gone and no separate message
-    sent (#750), and exactly one cancel line records it, naming the review and Alex, with the same
-    and what to press again beneath it."""
-    state = _state(staged=[_penalty(), _penalty(10)])
-    asking = _interaction()
-    state.bot.output_router = state.router = asking.client.output_router
-    view = await _clear_asked(state, asking)
-    press = _interaction()
-    press.client = asking.client
 
     with _approval_step() as approval:
-        await type(view).cancel(view, press, MagicMock())
-    await settle_background()
+        await _press(PenaltyReviewView(state), "no_penalties_btn", interaction)
+        await settle_background()
+        asked = await change_rows(state.db_path)
+        await run_queue(state.bot)
 
-    assert len(state.staged) == 2
+    [reply] = interaction.response.send_message.await_args_list
+    assert reply.args == (refusal,)
+    assert reply.kwargs["ephemeral"] is True
+    assert "view" not in reply.kwargs, "a panel was offered"
+    assert updated_reply(interaction) == ""
+    assert (state.staged, state.staged_pardons) == (penalties_before, pardons_before)
+    assert asked == []
     approval.assert_not_awaited()
-    assert panel_closings(press.response.edit_message) == [CLEAR_KEPT]
-    assert _replied(press) == "", "a separate message was sent"
-    (line,) = [call.args[0] for call in asking.client.output_router.post_log.await_args_list]
-    _assert_clear_abandoned(line, "cancelled by `Alex` (<@77>)")
-
-
-@pytest.mark.parametrize("button", ["confirm", "cancel"])
-async def test_the_clear_confirmation_checks_the_tier_too(monkeypatch, button):
-    """It is reached from a button that already checked, which makes it easy to assume —
-    but a different person can press this one."""
-    state = _state(staged=[_penalty()])
-    asking = _interaction()
-    view = await _clear_asked(state, asking)
-    monkeypatch.setattr(pw, "is_league_manager", lambda config, member: False)
-    interaction = _interaction()
-
-    with _approval_step():
-        await getattr(type(view), button)(view, interaction, MagicMock())
-
-    assert len(state.staged) == 1
-    assert "Only league managers" in _replied(interaction)
+    assert _lines(interaction) == [
+        f"⛔ the “No Penalties / Confirm” button {_OF_THE_REVIEW} refused for `Alex` (<@77>) — "
+        f"{refusal.removeprefix('⚠️ ')}"
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -774,21 +676,13 @@ async def test_every_control_refuses_once_the_review_has_moved_on(monkeypatch, c
     interaction.response.defer.assert_not_awaited()
 
 
-@pytest.mark.parametrize(
-    ("kind", "button"),
-    [
-        ("clear", "confirm"),
-        ("approval", "make_changes_btn"),
-    ],
-)
-async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, button):
-    """Clearing the list and going back to it are reached from a review that was current when
-    they were posted, which says nothing about whether it still is. The clear confirmation is the
-    one asked for while the review was current; how its refusal is answered is the refusal test's
-    to pin (#750)."""
+async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch):
+    """Round 3's penalty review has one penalty staged and its approval question standing, and the
+    review has moved on since the question was posted. Alex presses Make Changes on it. Going back
+    to the list is reached from a review that was current when the question was posted, which says
+    nothing about whether it still is: the press is refused, the penalty stays staged, no question
+    is posted and the prompt is not redrawn."""
     state = _state(staged=[_penalty()])
-    asking = _interaction()
-    view = await _clear_asked(state, asking) if kind == "clear" else ApprovalView(state)
     monkeypatch.setattr(pw, "_review_moved_on", AsyncMock(return_value="❌ moved on"))
     interaction = _interaction()
     # Pressed on the review's own approval message, so it is the review's stage that refuses.
@@ -798,10 +692,9 @@ async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, bu
     with _approval_step() as approval, patch(
         "leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=refresh
     ):
-        await getattr(type(view), button)(view, interaction, MagicMock())
+        await _press(ApprovalView(state), "make_changes_btn", interaction)
 
-    if kind == "approval":
-        assert _replied(interaction) == "❌ moved on"
+    assert _replied(interaction) == "❌ moved on"
     assert len(state.staged) == 1
     approval.assert_not_awaited()
     refresh.assert_not_awaited()
@@ -837,8 +730,6 @@ _REVIEW_BUTTONS = [
     "🏳️ Attendance Pardon",
 ]
 _APPROVAL_BUTTONS = ["✏️ Make Changes", "✅ Approve"]
-#: The clear confirmation's buttons: its act, and the shared "Keep it" (#830).
-_CLEAR_BUTTONS = ["\U0001f5d1\ufe0f Clear and proceed with no penalties", "Keep it"]
 
 
 def _reviewed_state():
@@ -880,10 +771,9 @@ def _archived(monkeypatch):
 
 
 def _refusal(case_id, kind, label, reply, *, setup=None, on_message=True,
-             nothing_staged=False, closes=False, marks=()):
-    """A refused press; *closes* where the refusal closes the panel pressed with its words (#750)."""
+             nothing_staged=False, marks=()):
     return pytest.param(
-        kind, label, reply, setup, on_message, nothing_staged, closes,
+        kind, label, reply, setup, on_message, nothing_staged,
         id=case_id, marks=marks,
     )
 
@@ -900,11 +790,6 @@ _REFUSALS = [
         for label in _APPROVAL_BUTTONS
     ),
     *(
-        _refusal(f"not-a-manager-clear-{label}", "clear", label, _NOT_A_MANAGER,
-                 setup=_not_a_manager)
-        for label in _CLEAR_BUTTONS
-    ),
-    *(
         _refusal(f"moved-on-review-{label}", "review", label, _MOVED_ON, setup=_moved_on)
         for label in [
             "➕ Add Penalty", "No Penalties / Confirm", "🔄 Resubmit Initial Results",
@@ -913,8 +798,6 @@ _REFUSALS = [
     ),
     _refusal("moved-on-approval-Make Changes", "approval", "✏️ Make Changes", _MOVED_ON,
              setup=_moved_on),
-    _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on,
-             closes=True),
     *(
         _refusal(f"withdrawn-approval-{label}", "approval", label, _WITHDRAWN, on_message=False)
         for label in _APPROVAL_BUTTONS
@@ -926,30 +809,20 @@ _REFUSALS = [
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, setup, on_message, nothing_staged, closes", _REFUSALS
+    "kind, label, reply, setup, on_message, nothing_staged", _REFUSALS
 )
 async def test_every_refused_press_of_the_penalty_review_is_recorded(
-    monkeypatch, kind, label, reply, setup, on_message, nothing_staged, closes
+    monkeypatch, kind, label, reply, setup, on_message, nothing_staged
 ):
-    """Alex presses a button of round 3's penalty review (Division 1) — the review itself, its
-    approval question, or the clear confirmation — and is refused: without the tier, once the
-    review has moved on, on a withdrawn approval message, in an archived season, or approving
-    with nothing staged. The reply is today's, and exactly one line records the refusal, naming
-    the button, the review, Alex and the reason.
-
-    The clear confirmation is the one Alex was answered with on pressing No Penalties / Confirm
-    while the review was current (#750). Refused because the review has moved on, it is closed in
-    place with the refusal's words, its buttons gone; refused without the tier, it is left as it
-    is."""
+    """Alex presses a button of round 3's penalty review (Division 1) — the review itself or its
+    approval question — and is refused: without the tier, once the review has moved on, on a
+    withdrawn approval message, in an archived season, or approving with nothing staged. The reply
+    is today's, and exactly one line records the refusal, naming the button, the review, Alex and
+    the reason."""
     state = _reviewed_state()
     if nothing_staged:
         state.staged = []
-    asking = None
-    if kind == "clear":
-        asking = _interaction()
-        view = await _clear_asked(state, asking)
-    else:
-        view = _view(kind, state)
+    view = _view(kind, state)
     if setup is not None:
         setup(monkeypatch)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
@@ -961,21 +834,11 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
 
     approval.assert_not_awaited()
     interaction.client.change_queue.ask.assert_not_awaited()
-    # A panel's notes of itself, open and ended, are the bot's bookkeeping (#750).
-    assert not [
-        call for call in state.bot.change_queue.ask.call_args_list
-        if not str(call.args[0]).startswith("confirmation.")
-    ]
+    state.bot.change_queue.ask.assert_not_awaited()
     interaction.response.send_modal.assert_not_awaited()
-    sent = [
+    (replied,) = [
         call.args[0] for call in interaction.response.send_message.await_args_list
     ] + [call.args[0] for call in interaction.followup.send.await_args_list]
-    closed = (
-        [] if asking is None
-        else panel_closings(interaction.response.edit_message, asking.edit_original_response)
-    )
-    (replied,) = closed if closes else sent
-    assert (sent if closes else closed) == []
     assert replied.startswith(reply)
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
@@ -986,7 +849,7 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
 # Every press is recorded (#482)
 #
 # The owner's decision "Every press": each press that changes the review writes one line in the
-# success form, naming the member, the review and what was staged, removed or cleared. The
+# success form, naming the member, the review and what was staged or removed. The
 # review's bot is the one the press came through, so a line lands in one place whichever of the
 # two writes it.
 # ---------------------------------------------------------------------------
@@ -1005,7 +868,6 @@ _PRESSES = [
         id="remove-pardon",
     ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
-    _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
     _press_case("make-changes", "approval", "✏️ Make Changes", (5,)),
 ]
 
@@ -1024,10 +886,9 @@ async def _pressed_by_alex(state, channel, tmp_path):
 async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, staged, named, tmp_path):
     """Round 3's penalty review (Division 1) has the penalties given staged and one ABSENT
     pardon. Alex, a league manager, presses Remove #1 or Remove Pardon #1, No Penalties /
-    Confirm with nothing staged (posting the approval question), "🗑️ Clear and proceed with no
-    penalties", or Make Changes on the approval question. The press does what it does today,
-    and exactly one line records it, naming Alex, the button, the review and what was removed
-    or cleared."""
+    Confirm with nothing staged (posting the approval question), or Make Changes on the approval
+    question. The press does what it does today, and exactly one line records it, naming Alex,
+    the button, the review and what was removed."""
     state = _state(staged=[_penalty(s) for s in staged])
     state.staged_pardons = [_pardon(0)]
     state.approval_message_id = _APPROVAL_MESSAGE if kind == "approval" else None
@@ -1038,11 +899,7 @@ async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, st
     channel.get_partial_message = MagicMock(return_value=MagicMock(delete=AsyncMock()))
     channel.guild.me = None
     interaction = await _pressed_by_alex(state, channel, tmp_path)
-    if kind == "clear":
-        # The confirmation Alex was answered with on pressing No Penalties / Confirm (#750).
-        view = await _clear_asked(state, member_interaction(state.bot, user=interaction.user))
-    else:
-        view = _view(kind, state)
+    view = _view(kind, state)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
 
     with patch(
@@ -1059,7 +916,7 @@ async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, st
         assert state.staged == []
     if label == "Remove Pardon #1":
         assert state.staged_pardons == []
-    if kind == "clear" or label == "No Penalties / Confirm":
+    if label == "No Penalties / Confirm":
         assert state.staged == []
         channel.send.assert_awaited_once()
     (line,) = _lines(interaction)
@@ -1160,74 +1017,3 @@ async def test_taking_down_a_split_approval_question_deletes_every_part_and_keep
     earlier.delete.assert_awaited_once()
     assert state.approval_message_ids == []
     assert state.approval_message_id is None
-
-
-# ---------------------------------------------------------------------------
-# The clear confirmation's cancel and lapse are recorded (#482)
-#
-# The core specification's [COR-LOG-012]: a cancel and a lapse each write one
-# line naming the member, with, beneath it, that nothing was done from that confirmation and what
-# to do next.
-# ---------------------------------------------------------------------------
-
-#: What the log says beneath the cancel or the lapse: nothing of how the staged list stands (#979).
-_NOT_CLEARED = (
-    "  Nothing was done from this confirmation. "
-    "Press “No Penalties / Confirm” again if it is still needed."
-)
-
-
-def _assert_clear_abandoned(line: str, ending: str) -> None:
-    """*line* is one cancel or lapse line of the clear confirmation of round 3's penalty review
-    (Division 1), ending its first line with *ending*, and saying beneath that nothing was
-    done from this confirmation and what to press again."""
-    first, *detail = line.splitlines()
-    assert first.startswith(("↩️ ", "⌛ ")), line
-    assert "penalty review of round 3 (Division 1)" in first, line
-    assert first.endswith(ending), line
-    assert detail == [_NOT_CLEARED], line
-
-
-async def test_a_clear_confirmation_left_to_lapse_is_recorded():
-    """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No
-    Penalties / Confirm and is asked whether to clear them, then answers nothing until the
-    question lapses. Both penalties stay staged, the confirmation itself reads "⏱️ This
-    confirmation lapsed. Nothing was done from it. Press “No Penalties / Confirm” again if it is
-    still needed.", its buttons gone (#750), and exactly one lapse line records it,
-    naming the review and Alex as the one who started it, with the same beneath it. The confirmation noted itself open on the queue as it was posted,
-    naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
-    have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
-    state = _state(staged=[_penalty(), _penalty(10)])
-    interaction = _interaction()
-    state.bot.output_router = state.router = interaction.client.output_router
-
-    with _approval_step() as approval:
-        asked = await _clear_asked(state, interaction)
-        await asked.on_timeout()
-    await settle_background()
-
-    assert len(state.staged) == 2
-    approval.assert_not_awaited()
-    assert panel_closings(interaction.edit_original_response) == [CLEAR_LAPSED]
-    (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    assert line.startswith("⌛ "), line
-    _assert_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
-    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
-
-
-async def test_a_clear_confirmation_asked_again_replaces_the_older():
-    """Round 3's penalty review holds one staged penalty. Alex presses No Penalties / Confirm,
-    then Sam does, neither answering the question asked: Alex's closes in place saying a newer
-    confirmation has replaced it, Sam's stays live, and the penalty stays staged (#922)."""
-    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
-
-    state = _state(staged=[_penalty()])
-    first, second = _interaction(), _interaction()
-    second.user = another_manager()
-    state.bot.output_router = state.router = first.client.output_router
-
-    older, newer = await _clear_asked(state, first), await _clear_asked(state, second)
-    await settle_background()
-
-    assert_only_the_newer_stands(older, newer, first.edit_original_response)
-    assert len(state.staged) == 1

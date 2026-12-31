@@ -163,16 +163,19 @@ class PenaltyReviewState:
     is_sprint: bool = False
 
 
-async def _staged_named(state: PenaltyReviewState, penalties: list[StagedPenalty]) -> str:
-    """The penalties as a log line names them: "+5s for <@1>, DSQ for <@2>".
-
-    A driver is named by the account they use now (`_shown`), as the Remove presses read it.
-    """
-    named = []
-    for sp in penalties:
-        shown = await _shown(state, sp.driver_user_id)
-        named.append(f"{_pen_label(sp)} for <@{shown}>")
-    return ", ".join(named)
+def _staged_refusal(staged: list[StagedPenalty], *, appeals: bool) -> str | None:
+    """Why a stage cannot be confirmed with nothing applied, saying how many entries are staged on
+    it, or None where none is [RES-REV-072], [RES-REV-115]. *appeals* names the entries
+    corrections. A staged pardon is not counted."""
+    if not staged:
+        return None
+    one, many = ("correction", "corrections") if appeals else ("penalty", "penalties")
+    if len(staged) == 1:
+        return f"⚠️ 1 {one} is staged. Remove it, or press **✅ Approve** to apply it."
+    return (
+        f"⚠️ {len(staged)} {many} are staged. Remove them, or press "
+        "**✅ Approve** to apply them."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -357,12 +360,12 @@ async def review_stage_refusal(
 async def _appeals_review_moved_on(state: PenaltyReviewState) -> str | None:
     """Why the appeals review can no longer be acted on, or None while it can (#482).
 
-    The appeals prompt and its clear confirmation outlive the stage they were built for, as the
-    penalty review's do (:func:`_review_moved_on`): pressed after the appeals were approved, or
-    while they are being approved, a control staged a correction that would never be applied, or
-    cleared a list already being applied. Every control of the appeals review asks this first.
-    It is current while its appeals are not being approved and the round still awaits its
-    appeal verdicts. An amendment's appeals stage keeps the rule it had, none here.
+    The appeals prompt outlives the stage it was built for, as the penalty review's does
+    (:func:`_review_moved_on`): pressed after the appeals were approved, or while they are being
+    approved, a control staged a correction that would never be applied, or changed a list already
+    being applied. Every control of the appeals review asks this first. It is current while its
+    appeals are not being approved and the round still awaits its appeal verdicts. An amendment's
+    appeals stage keeps the rule it had, none here.
 
     The appeals are being approved while a `results.appeals.approve` of the round is in hand on
     the change queue, **a stopped one included** (#439): the approval is a change, and the queue,
