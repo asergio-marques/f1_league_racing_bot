@@ -16,10 +16,15 @@ A good issue carries:
 - **What happens** — the behaviour, as a league experiences it.
 - **How to reproduce** — the shortest path that gets there.
 - **Where it is** — the function and file, once the above are clear.
+- **Where else it could be** — whether another module could have the same fault, and what you found
+  there. Saying that you have not looked is fine: whoever fixes it looks again.
 - **Which rule it is about** — by its number, such as `COR-DIV-007`, where a specification under
   `docs/specs/` has one. Whoever finds the bot at odds with that rule later looks for the issue by
   the number, to learn that the bot is still to follow it. An issue that wants the rule itself changed
   says so under a **Rule to change** heading, and one about a case no rule covers says that none does.
+
+Search the tracker for the same cause before opening one, closed issues included. The same fault in
+several places is one issue that names them all, not one for each module.
 
 Label every issue with `bug` (or `feature-request`, `question`, `documentation`), the module it
 belongs to (`module-weather`, `module-signup`, `module-results`, `module-attendance`,
