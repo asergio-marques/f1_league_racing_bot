@@ -1435,9 +1435,8 @@ def appeals_open_change(
             "appeals review prompt", kind="owned",
         ))
         # The approval question No Changes / Confirm posted before the restart is read from the
-        # row, which names it (#783): it speaks for what was staged before the restart, which is
-        # lost, and its Approve would stand beside a review that holds no question. It is deleted
-        # once the new prompt stands, the row cleared with it.
+        # row, which names it (#783): its Approve would stand beside a review that holds no
+        # question. It is deleted once the new prompt stands, the row cleared with it.
         if row["approval_message_id"] is not None:
             then.extend(review_posting._deletes(
                 int(row["channel_id"]),
