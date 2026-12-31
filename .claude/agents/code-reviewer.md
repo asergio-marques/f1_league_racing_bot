@@ -83,8 +83,9 @@ alone misses most defects.
   dispute goes to the owner.
 - **It is in scope.** The issue and the approved plan fix the scope. A defect the branch neither
   causes nor touches, such as the same fault in a place the plan leaves alone, is not a finding:
-  draft it in `separateDefects` for the tracker. A defect the branch causes is always a finding,
-  wherever it shows: a caller left unchanged but broken by a changed function included.
+  draft it in `separateDefects` for the tracker, unless the plan names it already. A place the plan
+  covers is in scope, and the fault left there is a finding. A defect the branch causes is always a
+  finding, wherever it shows: a caller left unchanged but broken by a changed function included.
 
 ## Rules of engagement
 
