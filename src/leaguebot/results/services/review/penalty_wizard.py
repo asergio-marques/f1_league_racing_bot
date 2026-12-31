@@ -1,8 +1,7 @@
 """penalty_wizard.py — The press plumbing both stages of the penalty review share.
 
-The custom IDs of the review's buttons, the league-manager gate, the labels and confirmations the
-two stages' buttons use, the guards that refuse a press on a
-review that has moved on, the asks that put a stage's change on the queue, and the take-down of
+The custom IDs of the review's buttons, the league-manager gate, the labels the
+two stages' buttons use, the guards that refuse a press on a review that has moved on, the asks that put a stage's change on the queue, and the take-down of
 the review's messages.  What a review holds is in *review_state.py*; stage one's views are in
 *penalty_review_views.py* and stage two's in *appeals_review_views.py*.
 
@@ -20,8 +19,7 @@ from leaguebot.framework.services.posting.owned_channel_handler import delete_in
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.utils.channel_guard import is_league_manager
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_refusal, refuse, reply_reason
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.results.services.review.review_message_parts import standing_parts
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
@@ -85,17 +83,6 @@ def _button(label: str | None, state: PenaltyReviewState, review: str = "penalty
     return f"{named} of the {review} review of round {state.round_number} ({state.division_name})"
 
 
-def _clear_confirmation(state: PenaltyReviewState, review: str) -> str:
-    """Name a review's clear confirmation as the log channel should read it (#482).
-
-    "the clear confirmation of the penalty review of round 3 (Division 1)".
-    """
-    return (
-        f"the clear confirmation of the {review} review of round {state.round_number} "
-        f"({state.division_name})"
-    )
-
-
 async def _require_lm(
     interaction: discord.Interaction,
     state: PenaltyReviewState,
@@ -118,42 +105,19 @@ async def _require_lm(
     return True
 
 
-async def refuse_on(
-    interaction: discord.Interaction,
-    reply: str,
-    *,
-    what: str,
-    panel: OneShotView | None = None,
-) -> None:
-    """Refuse the press for the state of what it acts on, recording it as *what* refused.
-
-    On a private panel (*panel*) the refusal is the panel's closing text, its buttons gone, and
-    the line is recorded as `refuse` records it; elsewhere it is a reply seen by the member alone.
-    """
-    if panel is None:
-        await refuse(interaction, reply, what=what)
-        return
-    await panel.close(interaction, reply)
-    await record_refusal(
-        interaction.client, interaction.user, what=what, reason=reply_reason(reply)
-    )
-
-
 async def _require_current(
     interaction: discord.Interaction,
     state: PenaltyReviewState,
     *,
     what: str,
-    panel: OneShotView | None = None,
 ) -> bool:
     """If the review has moved on, refuse, say why and return False; see :func:`_review_moved_on`.
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
-    the *panel* the press is on, the refusal closes it (`refuse_on`).
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
     """
     refusal = await _review_moved_on(state)
     if refusal is not None:
-        await refuse_on(interaction, refusal, what=what, panel=panel)
+        await refuse(interaction, refusal, what=what)
         return False
     return True
 
@@ -163,16 +127,14 @@ async def _require_appeals_current(
     state: PenaltyReviewState,
     *,
     what: str,
-    panel: OneShotView | None = None,
 ) -> bool:
     """If the appeals review has moved on, refuse, say why and return False (#482).
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
-    the *panel* the press is on, the refusal closes it (`refuse_on`).
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
     """
     refusal = await _appeals_review_moved_on(state)
     if refusal is not None:
-        await refuse_on(interaction, refusal, what=what, panel=panel)
+        await refuse(interaction, refusal, what=what)
         return False
     return True
 

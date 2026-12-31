@@ -543,7 +543,7 @@
 ## Reviewing a round's results
 - [RES-REV-001] A round's results shall go through two reviews in turn, the penalty review and then the appeals review, each worked with buttons in the round's submission channel. No command applies a penalty.
 - [RES-REV-002] Every control of both shall be a league manager's.
-  - [RES-REV-003] A review belongs to no one manager: any league manager may remove, clear or approve what another staged.
+  - [RES-REV-003] A review belongs to no one manager: any league manager may remove or approve what another staged.
 - [RES-REV-004] Nobody shall give a sanction, a correction, a finding of no further action or an attendance pardon to themselves, a league admin included. Approving a review that holds one another league manager gave them is allowed.
   - [RES-REV-005] It shall be refused, saying why, and recorded in the log channel.
 - [RES-REV-006] The states of a round, and what each event does in it:

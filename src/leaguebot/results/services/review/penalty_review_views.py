@@ -3,8 +3,8 @@
 Activated by the change `results.review.open` (*review_open_change.py*) once all sessions for a
 round have been submitted or cancelled.  The submission channel stays open and a
 :class:`PenaltyReviewView` prompt (:func:`_render_prompt_content`, kept current by
-:func:`_refresh_prompt`) is posted there, with the forms that stage a penalty or a pardon, the
-clear confirmation, and the approval step with its :class:`ApprovalView`.
+:func:`_refresh_prompt`) is posted there, with the forms that stage a penalty or a pardon, and
+the approval step with its :class:`ApprovalView`.
 Stage two's views are in *appeals_review_views.py*; the press plumbing both share is in
 *penalty_wizard.py*.
 """
@@ -52,7 +52,6 @@ from leaguebot.results.services.review.review_driver_choices import (
     match_typed_driver,
     results_drivers,
 )
-from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView, OneShotView
 from leaguebot.framework.utils.log_lines import refuse, reply_reason
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
@@ -65,11 +64,9 @@ from leaguebot.results.services.review.penalty_wizard import (
     _ask_confirm,
     _ask_stage,
     _button,
-    _clear_confirmation,
     _require_current,
     _require_lm,
     _take_down_approval,
-    refuse_on,
 )
 from leaguebot.results.services.review.review_state import (
     CHECK_IN_WORDS,
@@ -81,7 +78,6 @@ from leaguebot.results.services.review.review_state import (
     _review_moved_on,
     _named_drivers,
     _shown,
-    _staged_named,
     latest_round_reached,
     session_label,
 )
@@ -730,81 +726,6 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
 
 
 # ---------------------------------------------------------------------------
-# Confirm-clear view (used by No Penalties / Confirm when list is non-empty)
-# ---------------------------------------------------------------------------
-
-class _ConfirmClearView(ConfirmOrKeepView):
-    """The confirmation of clearing the staged penalty list: the shared confirm-or-keep panel.
-
-    **🗑️ Clear and proceed with no penalties** clears the list and posts the approval question,
-    two changes on the round's lane the press asks itself, so it is not an `AskOnConfirmView`;
-    **Keep it** and a lapse change nothing. It closes in place, with no buttons, on either, on a
-    refusal for the state of the review and on a lapse. Keep it and a lapse are each recorded
-    (#482), the lapse naming the member who was asked and the cancel the member who pressed.
-    *member* is the member who pressed No Penalties / Confirm, to whom the panel was posted. Both
-    buttons are a league manager's.
-    """
-
-    def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
-        super().__init__(
-            change_queue=state.queue,
-            output_router=state.router,
-            member=member,
-            what=_clear_confirmation(state, "penalty"),
-            about=f"results.clear.penalties:{state.round_id}",
-            confirm_label="🗑️ Clear and proceed with no penalties",
-            again="Press “No Penalties / Confirm” again",
-            named_as_panel=True,
-            timeout=60,
-        )
-        self.state = state
-
-    async def _may_confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        return await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state)
-        )
-
-    async def _may_keep(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> bool:
-        return await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state)
-        )
-
-    async def _on_confirm(self, interaction: discord.Interaction) -> None:
-        what = _button(self.confirm.label, self.state)
-        if not await _require_current(interaction, self.state, what=what, panel=self):
-            return
-        if approval_unreachable(self.state) is not None:
-            # Refused before anything is cleared: the list stands.
-            await _approval_not_posted(interaction, self.state, what=what, panel=self)
-            return
-        # Closed before the work, not after it: the approval that follows can run past the
-        # minute, and a view still listening then would record a lapse for a list that has gone.
-        await self.close(interaction, CONFIRMED)
-        cleared = await _staged_named(self.state, self.state.staged)
-        queue = self.state.queue
-        # Staged before the question is posted, not after: the staging withdraws any approval
-        # question standing, and would withdraw the one about to be posted. Both are on the
-        # round's lane, in this order; the press is answered by the first.
-        await _ask_stage(
-            queue,
-            interaction,
-            self.state,
-            {"op": "clear"},
-            appeals=False,
-            doing="Clearing the staged penalties of the penalty review",
-            reply="🗑️ Cleared the staged penalties; the approval question follows.",
-            what=what,
-            log_what=what,
-            log_detail=[f"cleared: {cleared}"],
-        )
-        await _ask_confirm(queue, None, self.state, actor=interaction.user, what=what)
-
-
-# ---------------------------------------------------------------------------
 # Approval step helper
 # ---------------------------------------------------------------------------
 
@@ -819,7 +740,7 @@ async def _show_approval_step(
     Returns every part's id in the order posted, or None where it was not posted. *interaction* is the press that
     asked, none for the change's job. Where the submission channel cannot
     be reached nothing is posted and nothing is said here: the change's check refuses the press
-    beforehand and tells the member (`_approval_not_posted`). A message Discord refuses raises,
+    beforehand and tells the member (`approval_unreachable`). A message Discord refuses raises,
     for the queue to stop the round's lane at the job.
 
     One at a time (#402): pressing **No Penalties / Confirm** again replaces the message rather
@@ -915,22 +836,6 @@ def approval_unreachable(state: PenaltyReviewState) -> str | None:
         f"\u26a0\ufe0f The approval question could not be posted: "
         f"<#{state.submission_channel_id}> could not be reached."
     )
-
-
-async def _approval_not_posted(
-    interaction: discord.Interaction,
-    state: PenaltyReviewState,
-    *,
-    what: str,
-    panel: OneShotView | None = None,
-) -> None:
-    """Tell the member the approval question could not be posted, and record the refusal; the
-    reply is the closing text of the *panel* the press is on, where there is one (`refuse_on`).
-
-    Not a fault in the bot: the submission channel is gone or out of reach, as the amend
-    review's is when it cannot be posted to. The review stands as it was.
-    """
-    await refuse_on(interaction, approval_unreachable(state) or "", what=what, panel=panel)
 
 
 # ---------------------------------------------------------------------------

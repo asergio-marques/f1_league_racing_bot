@@ -263,7 +263,7 @@
 ## Private panels
 - [COR-PAN-001] A private panel is a message seen by one manager alone that asks for one decision, a confirmation or a choice. The panels are core's and the modules' alike.
 - [COR-PAN-002] Once it is answered, cancelled, refused for the state of what it acts on, replaced by a newer one on the same thing, closed by a change to what it was drawn from, or left to lapse, it shall be closed in place: its text replaced by what became of it, with no buttons left. A cancel, a lapse and a replacement send no message beside it. What a confirmed act came to is told in one of its own [COR-PAN-010].
-- [COR-PAN-003] Only the member who ran the command may press it, save on a review's two clearing panels, which any league manager may. Another's press shall be refused, reading "⛔ Not your action.", and shall leave the panel as it stands.
+- [COR-PAN-003] Only the member who ran the command may press it. Another's press shall be refused, reading "⛔ Not your action.", and shall leave the panel as it stands.
 - [COR-PAN-004] A second press arriving before the first has closed it shall be refused, saying that the confirmation has already been answered, and recorded.
 - [COR-PAN-005] The change confirmed shall be judged again as it comes up to run, as every request is.
 
