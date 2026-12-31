@@ -92,7 +92,9 @@ The report must carry `fix-issue` Phase 3's first six items in full: the root ca
 what a league sees, the change file by file, the named test that fails before and passes after,
 the commit points, the documents owed, and the proposed branch name. It also lists the spec rules the
 plan touches, by number, each followed, changed or missing, as item 7 has it: the check in Stage 2
-completes that list, and a plan on the light path has no check. Anything less goes back to the agent
+completes that list, and a plan on the light path has no check. And it carries item 9 in full: every
+other place that could have the same fault, with what was found in each, the open and closed issues
+with the same cause, and which of them the plan recommends covering. Anything less goes back to the agent
 before it reaches the user. The rest of item 7, and item 8, come from the check, not from the agent.
 
 An agent that finds the defect does not reproduce returns that finding and its evidence instead of a
@@ -128,12 +130,19 @@ Nothing here is inferred. A reply that changes the subject is not approval, and 
 its own plan is answered. A plan the user rejects ends that agent; a plan they amend goes back for
 redrafting, not straight to Stage 3.
 
+**A plan that covers other places can meet another plan of the batch.** Before bringing it to the user,
+and again where their choice at Gate 1 widens it, re-run `pick-issues`' disjointness test on its files
+against the rest of the batch and the work in flight, and tell the user of any overlap. An issue of the
+batch that another plan takes in leaves the batch, and its agent ends. Two issues of one batch with the
+same cause are brought to the user as one plan.
+
 A "does not reproduce" finding goes to the user as a decision: close the issue, or keep it open with
 what was learned recorded on it.
 
 ## Stage 3 — Claim, one issue at a time
 
-Only for a plan the user has approved, and in this order.
+Only for a plan the user has approved, and in this order. An issue the plan takes in is claimed with it,
+as `fix-issue` Phase 4 says.
 
 ```bash
 gh api user --jq .login            # must be the account that should own this work
