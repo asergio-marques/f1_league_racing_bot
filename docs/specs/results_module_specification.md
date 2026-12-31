@@ -620,7 +620,7 @@
 - [RES-REV-056] No further action finds that the incident was investigated and that no penalty follows. It shall alter no classification.
 
 #### Staging
-- [RES-REV-057] A penalty, a pardon or a correction staged, removed or cleared, and the prompt redrawn to show it, are jobs of the round's lane.
+- [RES-REV-057] A penalty, a pardon or a correction staged or removed, and the prompt redrawn to show it, are jobs of the round's lane.
   - [RES-REV-058] One staged while the lane is stopped is kept, and shown once it clears.
   - [RES-REV-059] "Approve" shall be refused while a staging is still to be shown, and so shall an approval whose message was replaced meanwhile.
 - [RES-REV-060] A redraw Discord refuses stops the lane.
@@ -943,7 +943,7 @@
   - [RES-LOG-004] The text of a paste turned away because an earlier one waits, or given to an amendment, shall not be recorded, though its refusal is. What an approved amendment entered is kept by [RES-LOG-014].
 - [RES-LOG-005] A command that sets points shall record each value it changes, from what to what, and the log line of a paste or an import shall list every value set.
 - [RES-LOG-006] The approval of a change to a season's points shall record each value changed, from what to what, and how many rounds were scored again.
-- [RES-LOG-007] Every press that changes a review shall be recorded, naming the member, the round and what was staged, removed or cleared: each penalty, pardon and correction staged, each removal and each clearing, "No Penalties / Confirm" and "No Changes / Confirm" once their approval message is posted, "Make Changes" and "Approve". So shall every refusal, that of a review whose channel can no longer be reached included.
+- [RES-LOG-007] Every press that changes a review shall be recorded, naming the member, the round and what was staged or removed: each penalty, pardon and correction staged, each removal, "No Penalties / Confirm" and "No Changes / Confirm" once their approval message is posted, "Make Changes" and "Approve". So shall every refusal, that of a review whose channel can no longer be reached included.
 - [RES-LOG-008] The approval of a review shall record, in one entry, the round, the division, the member and each penalty or correction applied, with its driver, session, sanction, description and justification; and, for each driver sanctioned, their points in the championship and, for each session of the round they have a result in, their position and points, before and after.
 - [RES-LOG-009] An amendment shall be recorded once its results are written, and again once its last stage is approved, naming the season, the division, the round and the sessions. The second shall name each driver whose result the amendment changed, with what stood before and after.
   - [RES-LOG-010] The approval of each of its review stages shall be recorded in one entry, giving each penalty or correction applied as the approval of a review does.
