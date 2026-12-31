@@ -221,7 +221,7 @@ against a prompt a restart replaced is (`review_stage_change`'s docstring;
 `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from the
 database and the queue, and two checks read the review held in memory too: a staging's, to measure a
 removal or a negative sanction against what is staged, and the approval question's, to refuse while
-anything is staged ("The two stages of a round's review"). A submission channel deleted by hand
+a penalty or a correction is staged ("The two stages of a round's review"). A submission channel deleted by hand
 loses it too: the review is put up afresh in the new channel ("A submission channel deleted by
 hand"). Once Approve is pressed, what is staged travels in the approval's payload, so a stop loses
 none of it. `clear_held_reviews` empties the store on `/bot pack` and `/bot factory-reset`
@@ -468,7 +468,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.review.stage` | a form or press of the review | the item applied to the review held in memory; the approval question withdrawn; the prompt redrawn. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
-| `results.review.confirm` | No Penalties / Confirm and No Changes / Confirm | refused while anything is staged on the stage's list; `post_approval`, its id saved with its mark, then `withdraw_approval` for the question it replaced. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
+| `results.review.confirm` | No Penalties / Confirm and No Changes / Confirm | refused while a penalty or a correction is staged on its stage; `post_approval`, its id saved with its mark, then `withdraw_approval` for the question it replaced. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
 | `results.reports.approve` | Approve, stage one | `names`; **`apply`**: penalties, points, the round's attendance through the hook, the snapshots from the round on, the round's status, the audit entry; the heading and one verdict each; the sheet and the sanctions; the posts, after them; `close`† |
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed, the audit entry; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`, which plans `post_prompt`; **`close`**†, which asks the review back as failed where either was discarded. On the round's lane |
@@ -637,8 +637,9 @@ round's lane and approved on the league lane:
   lane of a deleted channel is not in hand there (`staging_in_hand`). **Either stage
   can ask before it commits, and the question is one kind of change.** `review_confirm_change` posts
   either stage's approval question, whose Approve then commits. Its check refuses the press while
-  anything is staged on the stage's list [RES-REV-072, RES-REV-115], at the press and again in its
-  turn on the lane, so that an entry staged ahead of it is counted. *Rejected:* refusing at the
+  a penalty or a correction is staged on its stage [RES-REV-072, RES-REV-115], at the press and
+  again in its turn on the lane, so that an entry staged ahead of it is counted. A staged pardon
+  holds neither stage back. *Rejected:* refusing at the
   button alone, which lets a press made just before a staging post a question over the entry; and
   offering to clear what is staged, by which one mistaken press discards the whole list.
 - **No more time is taken back than the penalties a driver has** [RES-REV-045, RES-REV-047]. The
@@ -1426,7 +1427,7 @@ Each is stated where it lives and pinned by the test named.
 | A paste is judged by the lineup its round started with, never by the seats held now | `_build_division_validation_data`'s docstring | `test_a_first_submission_accepts_a_driver_seated_as_the_round_started`, `test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold`, `test_an_amendment_accepts_a_driver_seated_as_the_round_started` |
 | The lineup is saved with the round's start, and an opening run again by a restart records nothing | the comment in `submission_open_change`'s `start_round` | `test_starting_a_round_records_its_lineup_in_the_same_save`, `test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone` |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
-| An approval question is refused while anything is staged, and the check is asked again as the change comes up to run, so neither question lists a staged penalty or correction [RES-REV-072, RES-REV-115] | `review_confirm_change`'s docstring | `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` |
+| An approval question is refused while a penalty or a correction is staged on its stage, a staged pardon holding neither back, and the check is asked again as the change comes up to run, so neither question lists a staged penalty or correction [RES-REV-072, RES-REV-115] | `review_confirm_change`'s docstring | `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` |
 | Switching results on or off upserts the switch's column and never replaces the row, which also holds the standings setting | `results_settings_store`'s docstrings | `test_turning_results_off_and_on_keeps_the_standings_kept_setting` |
 | Under "only the latest" the standings post decides what it supersedes when it runs, takes it down after its own post and clears its ids from its result alone, and never takes the final classification | `review_posting`'s `_superseded_standings` and `_record_standings_post` | `test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s`, `test_with_only_the_latest_kept_the_final_classification_is_left_standing` |
 | The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
