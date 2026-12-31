@@ -131,6 +131,16 @@ Draft the plan. It must carry:
 8. **Architecture and design**, from the check below: the rules the fix touches, the listed
    breaches it removes, with their ratchet lines deleted in the same commit, that it adds none, and
    the changes each touched module's design file needs, or that the module has none yet.
+9. **Other places**, from Phase 2: the list of every place that could have the same fault, with what
+   was found in each; the open issues with the same cause, and the closed ones that were the same fault
+   somewhere else. Where nothing else has it, say so. Where somewhere else does, recommend one of
+   these, for the user to choose at Gate 1, and draft items 1 to 6 on it:
+   - **fix them all together**, in this issue;
+   - **fix them through one shared piece**, where the same code would otherwise be written again;
+   - **fix this one alone**, saying why the others can wait. What is left goes into one draft for the
+     tracker naming every place, not one draft a module, unless an open issue holds it already.
+
+   Where the fault has already been fixed in two places, recommend the shared piece, or say why not.
 
 **Propose the light path where the change is mechanical, or only applies a decided rule.** A
 mechanical change qualifies where all of these hold: no rule a league sees is added or changed; no
@@ -144,13 +154,15 @@ On the light path:
 
 - no check runs. Item 7 names by number every rule the changed code carries out, each of them
   followed, or says that it touches none; a rule changed or missing takes the plan off the light
-  path. Item 8 says "none", the architecture's rules being held by the linter;
+  path. Item 8 says "none", the architecture's rules being held by the linter. Item 9 is owed in full:
+  the look for the same fault elsewhere is the same on both paths;
 - after Gate 1 and the claim, the issue is built by hand in its worktree instead of through Phase
   5: each change with its tests in the same commit, then the full suite behind the lock, as "Running
   beside other sessions" gives it, mypy and the linter (`python tools/lint`);
 - one fresh `code-reviewer` agent, through the `Agent` tool, reviews the whole diff against the
   plan, and what it finds is fixed, each in a commit of its own. Tell it that this is the light path,
-  and give it item 7: with no product owner here, it checks the finished work against each rule listed;
+  and give it items 7 and 9: with no product owner here, it checks the finished work against each rule
+  listed, and that every place the plan covers is fixed;
 - then Phase 6 and Phase 7, as for any issue.
 
 **A plan may split between the two paths.** Where only some commit points apply a decided rule, the
@@ -226,6 +238,15 @@ from it, and a re-check is handed it as `previous`.
 **Then present the plan through plan mode: this is Gate 1.** The approval dialog does not always
 show the plan, so also send the plan file with `SendUserFile` and paste it. Nothing is created on
 GitHub until the plan is approved.
+
+**Where the same fault is somewhere else, the user chooses here what this fix covers.** Approving the
+plan takes its recommendation. Where they choose to cover less, take the places left out of the plan
+and carry on: what remains has been checked. Where they choose to cover more, or the shared piece
+instead, redraft the plan and check it again, with `modules` naming the added ones, even where it has
+been re-checked once: nobody has checked those places. Hold Gate 1 again on the result. On the light
+path the redrafted plan comes straight back to Gate 1, or goes to the check where it no longer
+qualifies. Once the plan is approved, the scope is fixed: the same fault found later in a place the plan
+does not cover is drafted for the tracker, like any other.
 
 ## Phase 4 — Claim the issue on GitHub
 
