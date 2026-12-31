@@ -30,11 +30,11 @@ of it on the lane.
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
 before it may have moved); or none of these, for Make Changes, which only brings the review back to
-staging. Whichever it is, the approval message standing, either
-stage's (#783), is withdrawn and the prompt redrawn after it. The approval message is the state's, or the submission row's where
-the state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation
-saves with its post): the withdrawal's record clears the row. An amendment's review keeps its
-approval message in memory alone, as its channel is not the submission's.
+staging. Whichever it is, the approval message standing, either stage's (#783), is withdrawn and the
+prompt redrawn after it. The approval message is the state's, or the submission row's where the
+state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation saves
+with its post): the withdrawal's record clears the row. An amendment's review keeps its approval
+message in memory alone, as its channel is not the submission's.
 
 The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment`` (whether the review is an amendment's,
 held in its amend channel), ``appeals`` (whether the
