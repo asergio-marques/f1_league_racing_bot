@@ -219,27 +219,29 @@ specification lets a restart lose. A form or a press hands the review it stands 
 it there when it runs; a restart finds none, and the staging is then no longer due, as one staged
 against a prompt a restart replaced is (`review_stage_change`'s docstring;
 `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from the
-database and the queue, and a staging's check reads the review held in memory too, to measure a
-removal or a negative sanction against what is staged ("The two stages of a round's review"). A
-submission channel deleted by hand loses it too: the review is put up
-afresh in the new channel ("A submission channel deleted by hand"). Once Approve is pressed, what is
-staged travels in the approval's payload, so a stop loses none of it. `clear_held_reviews` empties
-the store on `/bot pack` and `/bot factory-reset` (`in_memory_state_cleared`;
+database and the queue, and two checks read the review held in memory too: a staging's, to measure a
+removal or a negative sanction against what is staged, and the approval question's, to refuse while
+anything is staged ("The two stages of a round's review"). A submission channel deleted by hand
+loses it too: the review is put up afresh in the new channel ("A submission channel deleted by
+hand"). Once Approve is pressed, what is staged travels in the approval's payload, so a stop loses
+none of it. `clear_held_reviews` empties the store on `/bot pack` and `/bot factory-reset`
+(`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
 **A prompt, an appeals prompt or an approval question may be several messages**
-(`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit [RES-REV-031]: the
-bot-owned channel handler divides the text [ARC-PST-020], and the buttons sit on the last message
-alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
-the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
-hold a prompt that needs a third. The post's `record` saves every id with its channel
-(`ids_as_text`). Where one message is refused, those already sent are taken down at once
-[ARC-PST-022], and only what Discord would not delete is kept on the job, for the next try to remove
-(`standing_posts.remove_kept`) or for a Discard to name [COR-CHN-032]. A message always comes down,
-is replaced and is restored whole: the take-downs of an approval, a resubmission, an amendment's
-stage and a restart's old prompt delete every message of it, and a button's press carries only the
-last, so `parts_ending_at` reads the earlier ones from the row.
+(`review_message_parts`). A prompt carries what a manager has staged, the penalty review's approval
+question the pardons it grants, and each of them attendance's warning of the sanctions approving
+applies; nothing is trimmed to fit Discord's limit [RES-REV-031]: the bot-owned channel handler
+divides the text [ARC-PST-020], and the buttons sit on the last message alone. *Rejected:* cutting
+the staged lists and the warning to a count, which would hide a driver the manager is about to
+sanction. *Rejected:* a second id column for a second message, which cannot hold a prompt that needs
+a third. The post's `record` saves every id with its channel (`ids_as_text`). Where one message is
+refused, those already sent are taken down at once [ARC-PST-022], and only what Discord would not
+delete is kept on the job, for the next try to remove (`standing_posts.remove_kept`) or for a
+Discard to name [COR-CHN-032]. A message always comes down, is replaced and is restored whole: the
+take-downs of an approval, a resubmission, an amendment's stage and a restart's old prompt delete
+every message of it, and a button's press carries only the last, so `parts_ending_at` reads the
+earlier ones from the row.
 
 **A redraw edits the messages standing and posts or deletes only the difference**
 (`edit_in_owned_channel`, `review_stage_change`): any extra message is posted first, then each
@@ -466,7 +468,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.review.stage` | a form or press of the review | the item applied to the review held in memory; the approval question withdrawn; the prompt redrawn. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
-| `results.review.confirm` | No Penalties / Confirm and No Changes / Confirm, and the like | `post_approval`, its id saved with its mark, then `withdraw_approval` for the question it replaced. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
+| `results.review.confirm` | No Penalties / Confirm and No Changes / Confirm | refused while anything is staged on the stage's list; `post_approval`, its id saved with its mark, then `withdraw_approval` for the question it replaced. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
 | `results.reports.approve` | Approve, stage one | `names`; **`apply`**: penalties, points, the round's attendance through the hook, the snapshots from the round on, the round's status, the audit entry; the heading and one verdict each; the sheet and the sanctions; the posts, after them; `close`† |
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed, the audit entry; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`, which plans `post_prompt`; **`close`**†, which asks the review back as failed where either was discarded. On the round's lane |
@@ -975,22 +977,18 @@ submission or amendment channel mentions nobody; a dialogue line mentions only t
 its payload names (`submission_steps.post_step`).
 
 **A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
-decision"): config remove's confirmation, the points amendment's review (both `AskOnConfirmView`s),
-the penalty and appeals clear confirmations (`ConfirmOrKeepView`s holding their own league-manager
-check and two asks) and the rounds amend session picker, which offers a choice of sessions and
-Continue and so stays a `OneShotView`. Each is handed the queue and router it needs (the cog's, or
-the review state's `queue` and `router`) and takes neither from `state.bot`. The base writes a lapse
-through the router it was handed and notes the panel open and ended through the queue; a cancel is
-recorded by `ConfirmOrKeepView`'s `_record_cancel`, or by the picker's own handler, so a lapse is
-recorded wherever the command that opened it is. No panel keeps a take-down of its own: an edit
-Discord refuses leaves the outcome standing and the base writes one line to the log channel. The two
-clear confirmations, which no command opened, are `named_as_panel`, so the log reads of them by the
-panel's own name. Each names what it is about: the config removal's the configuration, the amend
-review's the season, a clear confirmation's its stage and round, the session picker's the round. The
-picker stops on a Cancel, a lapse and a replacement as on a Continue, with its ticked sessions
-standing, so its command goes on only where Continue set `continued`. *Rejected:* going on wherever
-sessions are ticked and nothing says cancelled, which starts the amendment from a picker a newer one
-replaced.
+decision"): config remove's confirmation and the points amendment's review (both
+`AskOnConfirmView`s), and the rounds amend session picker, which offers a choice of sessions and
+Continue and so stays a `OneShotView`. Each is handed the cog's queue and router. The base writes a
+lapse through the router it was handed and notes the panel open and ended through the queue; a
+cancel is recorded by `ConfirmOrKeepView`'s `_record_cancel`, or by the picker's own handler, so a
+lapse is recorded wherever the command that opened it is. No panel keeps a take-down of its own: an
+edit Discord refuses leaves the outcome standing and the base writes one line to the log channel.
+Each names what it is about: the config removal's the configuration, the amend review's the season,
+the session picker's the round. The picker stops on a Cancel, a lapse and a replacement as on a
+Continue, with its ticked sessions standing, so its command goes on only where Continue set
+`continued`. *Rejected:* going on wherever sessions are ticked and nothing says cancelled, which
+starts the amendment from a picker a newer one replaced.
 
 ### Posting and reposting a batch
 
@@ -1377,8 +1375,8 @@ results specification, say what a league sees [RES-RST-001, RES-RST-005, RES-RST
   review is registered at start-up either: every button an old prompt left is answered by the
   framework's fallback. The review's put-back also deletes the old approval message
   (`withdraw_approval`, planned after the old prompt's deletion, from `old_approval_id`), since it
-  confirms a staged list the restart has lost, and the appeals review's put-back the appeals
-  approval question its row names.
+  speaks for what was staged before the restart, which is lost, and the appeals review's put-back
+  the appeals approval question its row names.
 
 **A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
 league sees is the results specification's [RES-SUB-039, RES-REV-068]; this is the mechanism. A
@@ -1428,6 +1426,7 @@ Each is stated where it lives and pinned by the test named.
 | A paste is judged by the lineup its round started with, never by the seats held now | `_build_division_validation_data`'s docstring | `test_a_first_submission_accepts_a_driver_seated_as_the_round_started`, `test_a_first_submission_refuses_what_the_round_s_lineup_does_not_hold`, `test_an_amendment_accepts_a_driver_seated_as_the_round_started` |
 | The lineup is saved with the round's start, and an opening run again by a restart records nothing | the comment in `submission_open_change`'s `start_round` | `test_starting_a_round_records_its_lineup_in_the_same_save`, `test_a_start_run_again_by_a_restart_leaves_the_first_lineup_alone` |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
+| An approval question is refused while anything is staged, and the check is asked again as the change comes up to run, so neither question lists a staged penalty or correction [RES-REV-072, RES-REV-115] | `review_confirm_change`'s docstring | `test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn` |
 | Switching results on or off upserts the switch's column and never replaces the row, which also holds the standings setting | `results_settings_store`'s docstrings | `test_turning_results_off_and_on_keeps_the_standings_kept_setting` |
 | Under "only the latest" the standings post decides what it supersedes when it runs, takes it down after its own post and clears its ids from its result alone, and never takes the final classification | `review_posting`'s `_superseded_standings` and `_record_standings_post` | `test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s`, `test_with_only_the_latest_kept_the_final_classification_is_left_standing` |
 | The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
