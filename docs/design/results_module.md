@@ -221,11 +221,11 @@ against a prompt a restart replaced is (`review_stage_change`'s docstring;
 `test_a_staging_against_a_replaced_prompt_is_not_due`). What a change refuses is still read from the
 database and the queue, and two checks read the review held in memory too: a staging's, to measure a
 removal or a negative sanction against what is staged, and the approval question's, to refuse while
-a penalty or a correction is staged ("The two stages of a round's review"). A submission channel deleted by hand
-loses it too: the review is put up afresh in the new channel ("A submission channel deleted by
-hand"). Once Approve is pressed, what is staged travels in the approval's payload, so a stop loses
-none of it. `clear_held_reviews` empties the store on `/bot pack` and `/bot factory-reset`
-(`in_memory_state_cleared`;
+a penalty or a correction is staged ("The two stages of a round's review"). A submission channel
+deleted by hand loses it too: the review is put up afresh in the new channel ("A submission channel
+deleted by hand"). Once Approve is pressed, what is staged travels in the approval's payload, so a
+stop loses none of it. `clear_held_reviews` empties the store on `/bot pack` and
+`/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
 **A prompt, an appeals prompt or an approval question may be several messages**
@@ -639,8 +639,8 @@ round's lane and approved on the league lane:
   either stage's approval question, whose Approve then commits. Its check refuses the press while
   a penalty or a correction is staged on its stage [RES-REV-072, RES-REV-115], at the press and
   again in its turn on the lane, so that an entry staged ahead of it is counted. A staged pardon
-  holds neither stage back. *Rejected:* refusing at the
-  button alone, which lets a press made just before a staging post a question over the entry; and
+  holds neither stage back. *Rejected:* refusing at the button alone, which lets a press made just
+  after a staging is asked, before the lane has run it, post a question over the entry; and
   offering to clear what is staged, by which one mistaken press discards the whole list.
 - **No more time is taken back than the penalties a driver has** [RES-REV-045, RES-REV-047]. The
   form measures a negative sanction as it is submitted, and the staging change's check asks again as
