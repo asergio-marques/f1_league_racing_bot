@@ -105,7 +105,8 @@ plan. That is a success, not a failure.
 **Check each returned plan before the user sees it**, through the `work-issue` workflow's check
 stage, exactly as `fix-issue` Phase 3 does: the architecture, the design files and the specs, the
 product owner's questions to the user first, the checkers' assumptions listed in the plan and their
-follow-ups drafted beside it, never asked, and items 7 and 8 added to the plan from its result. A
+follow-ups drafted beside it, never asked, save one marked `sameFault`, which corrects item 9; and
+items 7 and 8 added to the plan from its result. A
 plan is re-checked once at most, as `fix-issue` says. A plan that proposes the light path, for a
 mechanical change or one that only applies a decided rule, skips the check and goes straight to
 Gate 1, as `fix-issue` Phase 3 describes. Where the user sends it down the light path, it is built by
@@ -130,11 +131,17 @@ Nothing here is inferred. A reply that changes the subject is not approval, and 
 its own plan is answered. A plan the user rejects ends that agent; a plan they amend goes back for
 redrafting, not straight to Stage 3.
 
-**A plan that covers other places can meet another plan of the batch.** Before bringing it to the user,
-and again where their choice at Gate 1 widens it, re-run `pick-issues`' disjointness test on its files
-against the rest of the batch and the work in flight, and tell the user of any overlap. An issue of the
-batch that another plan takes in leaves the batch, and its agent ends. Two issues of one batch with the
-same cause are brought to the user as one plan.
+**A plan that covers other places can meet another plan of the batch.**
+
+- **Overlaps.** Before bringing such a plan to the user, and again where their choice at Gate 1 widens
+  it, re-run `pick-issues`' disjointness test on its files against the rest of the batch and the work in
+  flight. Where they meet, the user chooses: narrow the plan, or hold the later issue back until the
+  first has merged.
+- **Two issues of the batch with the same cause** become one plan, before either is checked where that
+  can be seen in time. The earlier issue leads: its agent redrafts for both, given the other's report,
+  and that plan is checked and brought to Gate 1.
+- **The issue taken in leaves the batch only once the user approves the plan that covers it,** and its
+  agent ends then. Where they choose the lead issue alone, the other's own plan carries on.
 
 A "does not reproduce" finding goes to the user as a decision: close the issue, or keep it open with
 what was learned recorded on it.
