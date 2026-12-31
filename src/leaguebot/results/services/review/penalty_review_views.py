@@ -1199,29 +1199,17 @@ class PenaltyReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        if not self.state.staged:
-            # No penalties — advance directly to approval step; the question is posted by
-            # a change on the round's lane, which refuses the press where the channel is out of reach.
-            what = _button("No Penalties / Confirm", self.state)
-            await _ask_confirm(
-                self.state.queue,
-                interaction,
-                self.state,
-                what=what,
-                log_what=what,
-                log_detail=["posted the approval question: no penalties staged"],
-            )
-        else:
-            # Ask for explicit confirmation before clearing [RES-REV-072]
-            view = _ConfirmClearView(self.state, member=interaction.user)
-            await interaction.response.send_message(
-                f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
-                "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them; "
-                "the approval question follows. **Keep it** leaves them staged.",
-                view=view,
-                ephemeral=True,
-            )
-            view.bind(interaction.edit_original_response)
+        # The question is posted by a change on the round's lane, which refuses the press while a
+        # penalty is staged, or where the channel is out of reach.
+        what = _button("No Penalties / Confirm", self.state)
+        await _ask_confirm(
+            self.state.queue,
+            interaction,
+            self.state,
+            what=what,
+            log_what=what,
+            log_detail=["posted the approval question: no penalties staged"],
+        )
 
     @discord.ui.button(
         label="✅ Approve",

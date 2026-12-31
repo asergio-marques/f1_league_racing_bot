@@ -634,11 +634,11 @@ round's lane and approved on the league lane:
   row names (`report_approval_change`'s and `appeals_approval_change`'s docstrings). One left on the
   lane of a deleted channel is not in hand there (`staging_in_hand`). **Either stage
   can ask before it commits, and the question is one kind of change.** `review_confirm_change` posts
-  either stage's approval question, whose Approve then commits; the appeals review's clear is a
-  staging of its own, followed by that question asked as a change after it, so no approval check
-  makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
-  tied to it by a token: the clear leads to the approval question, not to the approval, as the
-  penalty review's does [RES-REV-116].
+  either stage's approval question, whose Approve then commits. Its check refuses the press while
+  anything is staged on the stage's list [RES-REV-072, RES-REV-115], at the press and again in its
+  turn on the lane, so that an entry staged ahead of it is counted. *Rejected:* refusing at the
+  button alone, which lets a press made just before a staging post a question over the entry; and
+  offering to clear what is staged, by which one mistaken press discards the whole list.
 - **No more time is taken back than the penalties a driver has** [RES-REV-045, RES-REV-047]. The
   form measures a negative sanction as it is submitted, and the staging change's check asks again as
   its turn comes, of the sanction and of a time penalty's removal, on the list the stage works on

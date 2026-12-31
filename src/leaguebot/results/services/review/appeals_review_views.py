@@ -231,8 +231,7 @@ class AppealsReviewView(LeagueView):
 
     Mirrors the :class:`PenaltyReviewView` structure:
     - ➕ Add Correction — opens the Add Correction form at once, the session and the driver chosen in it (#720)
-    - No Changes / Confirm — asks the approval question, with nothing staged (a clear confirmation
-      first when something is, whose clearing is followed by the question; #783)
+    - No Changes / Confirm — asks the approval question (#783); refused while a correction is staged
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
     Dynamic Remove buttons are added per staged_appeals entry at construction time. The view
@@ -337,30 +336,18 @@ class AppealsReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
-        if not self.state.staged_appeals:
-            # No corrections: the approval question is posted by a change on the round's lane,
-            # which refuses the press where the channel is out of reach (#783).
-            what = _button("No Changes / Confirm", self.state, "appeals")
-            await _ask_confirm(
-                self.state.queue,
-                interaction,
-                self.state,
-                what=what,
-                appeals=True,
-                log_what=what,
-                log_detail=["posted the approval question: no corrections staged"],
-            )
-        else:
-            # Ask for explicit confirmation before clearing
-            view = _AppealsConfirmClearView(self.state, member=interaction.user)
-            await interaction.response.send_message(
-                f"⚠️ You have **{len(self.state.staged_appeals)}** staged correction(s). "
-                "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them; "
-                "the approval question follows. **Keep it** leaves them staged.",
-                view=view,
-                ephemeral=True,
-            )
-            view.bind(interaction.edit_original_response)
+        # The question is posted by a change on the round's lane, which refuses the press while a
+        # correction is staged, or where the channel is out of reach (#783).
+        what = _button("No Changes / Confirm", self.state, "appeals")
+        await _ask_confirm(
+            self.state.queue,
+            interaction,
+            self.state,
+            what=what,
+            appeals=True,
+            log_what=what,
+            log_detail=["posted the approval question: no corrections staged"],
+        )
 
     @discord.ui.button(
         label="✅ Approve",

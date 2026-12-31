@@ -639,12 +639,7 @@
 
 #### Approving with no penalties
 - [RES-REV-071] "No Penalties / Confirm" goes on with no penalty applied. It shall not approve, but post the approval message set out below.
-- [RES-REV-072] Where penalties are staged, it shall first ask, in a private panel, whether they are to be discarded. The staged pardons are kept.
-  - [RES-REV-073] The buttons are "🗑️ Clear and proceed with no penalties" and "Keep it", the question ending by saying so. The first leaves the panel reading "✅ Confirmed. The outcome follows.", and "Keep it" "↩️ Kept. Nothing was done from this confirmation."
-  - [RES-REV-074] A lapse says that nothing was done from it and that "No Penalties / Confirm" is to be pressed again if it is still needed.
-  - [RES-REV-075] It lapses after a minute.
-  - [RES-REV-076] A press refused because the review has moved on closes the panel in the refusal's words.
-  - [RES-REV-077] "Keep it" and a lapse shall each be recorded in the log channel.
+- [RES-REV-072] It shall be refused while any penalty is staged, saying how many are, and to remove them or press "Approve" to apply them. Staged pardons do not hold it back, and are kept.
 
 #### The approval message
 - [RES-REV-078] The approval message carries "Approve", which approves, and "Make Changes", which goes back to the review with what is staged intact.
@@ -688,9 +683,8 @@
     - [RES-REV-112] "LIFT" shall be refused in the penalty review, and for a driver with no such disqualification. One that came with the pasted results is corrected by amending the round.
 - [RES-REV-113] "No Changes / Confirm" shall post an approval message, as "No Penalties / Confirm" does, and leave the round in its review with nothing posted again until that is approved.
   - [RES-REV-114] With nothing staged it reads "✅ **No corrections staged.** Approve to finalise the round with no correction applied."
-  - [RES-REV-115] Where corrections are staged, it shall first ask whether they are to be discarded, in a private panel as the penalty review's: "🗑️ Clear and proceed with no corrections" or "Keep it", each closing it in the same words, and a lapse naming "No Changes / Confirm".
-  - [RES-REV-116] Once confirmed, the corrections are cleared, and the approval message is posted after it.
-  - [RES-REV-117] Where the submission channel cannot be reached, the press shall be refused before anything is cleared, saying that the approval message could not be posted.
+  - [RES-REV-115] Where corrections are staged, it shall be refused as the penalty review's is, saying how many there are, and to remove them or press "Approve" to apply them.
+  - [RES-REV-117] Where the submission channel cannot be reached, the press shall be refused, saying that the approval message could not be posted.
 - [RES-REV-118] "Approve", on the prompt, shall approve at once the corrections staged.
   - [RES-REV-119] It shall be unavailable while none is.
 - [RES-REV-120] Approving shall apply every correction, work out again the positions, times, points and standings as the penalty review's approval does, post the round's results and standings again as Final Results, announce one verdict for each correction, make the round final, and delete the submission channel.

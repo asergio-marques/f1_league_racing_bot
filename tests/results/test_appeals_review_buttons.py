@@ -719,10 +719,6 @@ async def test_approving_the_appeals_asks_for_the_corrections_staged(tmp_path):
     assert payload["staged"] == [_penalty().to_payload()]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#951: No Changes / Confirm offers to clear the staged corrections, not refused",
-)
 @pytest.mark.parametrize("drivers, amendment, refusal", [
     pytest.param(
         (101,), False,

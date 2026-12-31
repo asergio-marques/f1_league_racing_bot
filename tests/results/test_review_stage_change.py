@@ -1406,10 +1406,6 @@ async def test_a_negative_sanction_is_measured_again_when_its_turn_comes(tmp_pat
     assert len(line.splitlines()) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#951: the confirm posts a question listing the entry staged before it, not refused",
-)
 @pytest.mark.parametrize("appeals, button, refusal", [
     pytest.param(
         False, "No Penalties / Confirm",
@@ -1452,10 +1448,6 @@ async def test_a_confirm_queued_behind_a_staging_is_refused_in_its_turn(
         assert named in line, (named, line)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#951: the confirm offers to clear the entry whose removal is waiting, not refused",
-)
 @pytest.mark.parametrize("appeals, button, refusal", [
     pytest.param(
         False, "No Penalties / Confirm",

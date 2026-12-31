@@ -175,6 +175,21 @@ async def _staged_named(state: PenaltyReviewState, penalties: list[StagedPenalty
     return ", ".join(named)
 
 
+def _staged_refusal(staged: list[StagedPenalty], *, appeals: bool) -> str | None:
+    """Why a stage cannot be confirmed with nothing applied, saying how many entries are staged on
+    it, or None where none is [RES-REV-072], [RES-REV-115]. *appeals* names the entries
+    corrections. A staged pardon is not counted."""
+    if not staged:
+        return None
+    one, many = ("correction", "corrections") if appeals else ("penalty", "penalties")
+    if len(staged) == 1:
+        return f"⚠️ 1 {one} is staged. Remove it, or press **✅ Approve** to apply it."
+    return (
+        f"⚠️ {len(staged)} {many} are staged. Remove them, or press "
+        "**✅ Approve** to apply them."
+    )
+
+
 # ---------------------------------------------------------------------------
 # Utility
 # ---------------------------------------------------------------------------

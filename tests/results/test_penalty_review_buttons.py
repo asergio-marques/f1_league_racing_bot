@@ -349,10 +349,6 @@ async def test_an_empty_list_goes_straight_to_approval(tmp_path):
     approval.assert_awaited_once()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#951: No Penalties / Confirm offers to clear the staged penalties, not refused",
-)
 @pytest.mark.parametrize("staged, pardons, amendment, refusal", [
     pytest.param(
         (_penalty(5),), 0, False,
