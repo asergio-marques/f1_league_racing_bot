@@ -80,9 +80,30 @@ read it, and establish for yourself:
 - **What tests cover this today, and why did they not catch it?** A defect that passed the
   suite means the suite has a hole; closing that hole is part of the fix.
 
-Raise a **new** issue for any *separate* defect you turn up along the way — draft it in the
+**Then look for the same fault everywhere else, before planning.** The same fault means the same
+cause, whatever a league sees of it: forecasts left up when weather is switched off after the season
+ends (#1028) and check-in calls left up when attendance is (#1040) are one fault. An issue that reports
+no fault, such as a feature request, has none to look for, and the plan says so.
+
+- **Start from the cause, not the symptom.** Look at what else calls or copies the code at fault, and
+  at what does the same job in every other folder under `src/leaguebot/`. Where the fault is in the
+  documents, the tools or these instructions, look at the others of their kind.
+- **Read each place.** A search hit does not show a fault, and no hit does not rule one out: the same
+  job often goes by another name in another module.
+- **List every place that could have it,** each as **has it**, **doesn't have it** or **can't have it**,
+  with why, and `file:line` for the first two.
+- **Search the tracker for the cause,** open issues and closed ones, in several wordings, and open what
+  each search finds. Note every open issue with the same cause, every closed one that was the same fault
+  somewhere else, and in how many places the fault has been fixed already.
+
+```bash
+gh issue list --state all --search '<two or three words of the cause>' --json number,title,state
+```
+
+Raise a **new** issue for any *different* fault you turn up along the way — draft it in the
 message and wait for an explicit yes before filing. It cites the number of any spec rule it is about,
-as `CONTRIBUTING.md` asks. Do not widen this fix to cover it.
+as `CONTRIBUTING.md` asks. Do not widen this fix to cover it. The same fault elsewhere goes into the
+plan instead, as its item 9, and the user decides there whether this fix covers it.
 
 ## Phase 3 — Plan the fix, check it, and have it approved (Gate 1)
 
