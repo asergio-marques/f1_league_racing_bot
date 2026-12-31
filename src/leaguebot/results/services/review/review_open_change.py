@@ -611,8 +611,8 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
         channel_id, standing_parts(payload.get("old_prompt_ids") or [], payload.get("old_prompt_id")),
         "penalty review prompt", kind="owned",
     ))
-    # The staged list the approval message confirmed was lost with the restart. Every part of it
-    # goes in one job, the part carrying the buttons last, whose record clears the row.
+    # The approval message speaks for what was staged before the restart, which is lost. Every part
+    # of it goes in one job, the part carrying the buttons last, whose record clears the row.
     steps.extend(review_posting._deletes(
         channel_id,
         standing_parts(payload.get("old_approval_ids") or [], payload.get("old_approval_id")),
@@ -1435,9 +1435,9 @@ def appeals_open_change(
             "appeals review prompt", kind="owned",
         ))
         # The approval question No Changes / Confirm posted before the restart is read from the
-        # row, which names it (#783): its staged list is gone with the restart, and its Approve
-        # would stand beside a review that holds no question. It is deleted once the new prompt
-        # stands, the row cleared with it.
+        # row, which names it (#783): it speaks for what was staged before the restart, which is
+        # lost, and its Approve would stand beside a review that holds no question. It is deleted
+        # once the new prompt stands, the row cleared with it.
         if row["approval_message_id"] is not None:
             then.extend(review_posting._deletes(
                 int(row["channel_id"]),
