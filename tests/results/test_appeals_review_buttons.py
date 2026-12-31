@@ -22,10 +22,9 @@ on Approve specifically, because that is the button that writes.
 and realises they have missed a penalty must be able to return to staging with the list intact —
 otherwise the safe thing to do at that screen is to approve, which is exactly wrong.
 
-**Confirming with corrections staged asks first; confirming with none does not.** "No Changes /
-Confirm" means two different things depending on what is staged, and pressing it with a list
-built up would otherwise silently discard that work. With nothing staged there is nothing to
-lose and a confirmation would be a click for its own sake.
+**Corrections staged hold No Changes / Confirm back.** The button ends the review with no
+correction applied, so with any staged it is refused, saying how many and to remove them or press
+Approve [RES-REV-115]. With nothing staged it posts the approval question.
 
 **No Changes / Confirm does not finish the round itself** (#783). Finishing is the step that
 cannot be undone, so the press posts the approval question, as the penalty review's No Penalties
@@ -56,10 +55,8 @@ from tests.support.change_queue import (
     acknowledgement,
     attach_queue,
     change_rows,
-    lapses_at_next_start,
     league_double,
     member_interaction,
-    panel_closings,
     run_queue,
     settle_background,
     in_a_job,
@@ -75,15 +72,6 @@ ROUND_ID = 21
 #: own. Its buttons act on no other (#402).
 APPROVAL_MESSAGE_ID = 880401
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
-
-#: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
-#: confirm-or-keep lines (#830), or leaves it to lapse.
-CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLEAR_KEPT = "↩️ Kept. Nothing was done from this confirmation."
-CLEAR_LAPSED = (
-    "⏱️ This confirmation lapsed. Nothing was done from it. "
-    "Press “No Changes / Confirm” again if it is still needed."
-)
 
 
 # ---------------------------------------------------------------------------
@@ -189,11 +177,6 @@ def _interaction():
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
     interaction.response.send_modal = AsyncMock(side_effect=_answer)
-    # A press answered by closing the panel it is on in place, and the edit of the reply a panel
-    # was posted as (#750).
-    interaction.response.edit_message = AsyncMock(side_effect=_answer)
-    interaction.edit_original_response = AsyncMock()
-    interaction.delete_original_response = AsyncMock()
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     # An approval is asked of the change queue (#439), reached through the interaction's bot.
@@ -202,28 +185,21 @@ def _interaction():
     return interaction
 
 
-def _noted(call) -> bool:
-    """Whether *call* asks the queue to note a panel open or ended, the bot's bookkeeping (#750)
-    rather than a change a press asked for."""
-    return str(call.args[0]).startswith("confirmation.")
-
-
 def _asked(interaction, state=None) -> list[tuple[str, dict]]:
     """Every change asked of the queue by a press, through the interaction's bot or the
-    review's, as (kind, payload); a panel's notes of itself left out."""
+    review's, as (kind, payload)."""
     asks = list(interaction.client.change_queue.ask.await_args_list)
     if state is not None:
         asks += state.bot.change_queue.ask.await_args_list
-    return [(call.args[0], call.args[1]) for call in asks if not _noted(call)]
+    return [(call.args[0], call.args[1]) for call in asks]
 
 
 def _asked_once(interaction, state, kind: str) -> dict:
     """The payload of the one change of *kind* a press asked, with the press itself handed to
     the queue for its acknowledgement."""
     asks = [
-        call for call in interaction.client.change_queue.ask.await_args_list
-        + state.bot.change_queue.ask.await_args_list
-        if not _noted(call)
+        *interaction.client.change_queue.ask.await_args_list,
+        *state.bot.change_queue.ask.await_args_list,
     ]
     assert len(asks) == 1, asks
     (call,) = asks
@@ -281,26 +257,6 @@ def _sent_view(interaction):
 def _press(view, name, interaction):
     """A decorated button leaves the plain function on the class."""
     return getattr(type(view), name)(view, interaction, MagicMock())
-
-
-async def _clear_asked(state: PenaltyReviewState, asking=None):
-    """Alex presses No Changes / Confirm on round 3's appeals review, *state*'s corrections
-    staged, through *asking* (a fresh press where none is given): gives the clear confirmation
-    posted in answer, as the review builds it, and the press that asked."""
-    asking = asking if asking is not None else _interaction()
-    p1, p2 = _refreshers()
-    with _manager(True), p1, p2:
-        await _press(AppealsReviewView(state=state), "no_changes_btn", asking)
-    return _sent_view(asking), asking
-
-
-def _pressed_after(asking):
-    """A second press by Alex, through *asking*'s bot, on the panel *asking* was answered with."""
-    press = member_interaction(asking.client, user=asking.user)
-    press.guild_id = SERVER_ID
-    press.channel_id = 700
-    press.message.id = APPROVAL_MESSAGE_ID
-    return press
 
 
 def _submission_channel(state: PenaltyReviewState):
@@ -715,93 +671,31 @@ async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, am
         assert question.content == NO_CORRECTIONS_QUESTION
 
 
-@pytest.mark.parametrize("amendment, warning", [
-    pytest.param(False, [], id="first-pass"),
-    pytest.param(True, ["⚠️ Approving moves <@101> to Reserve."], id="amendment"),
-])
-async def test_the_appeals_approval_question_lists_the_corrections_staged_when_its_job_runs(
-    tmp_path, amendment, warning
-):
-    """Round 3's appeals review (division Pro) holds one correction, a 5-second time penalty on
-    <@101> in the race, when the appeals approval question's job runs: No Changes / Confirm was
-    pressed with nothing staged, queued behind a correction staging that applied first. The
-    question lists what its Approve commits — "**Review and approve the following
-    corrections:**", then "1. <@101> | Race | **+5s**" — and does not say no corrections are
-    staged; on an amendment's last stage it also says its Approve commits the amendment, and
-    carries attendance's warning (#783, as stage one's lists its penalties). With nothing staged
-    it reads as `test_the_appeals_approval_question_says_what_approve_does` pins."""
-    from leaguebot.results.services.review.appeals_review_views import (
-        _show_appeals_approval_step,
-    )
-
-    db_path = await _make_db(tmp_path, name="appeals_question_listed")
-    state = _state(db_path, appeals=[_penalty()])
-    state.is_amendment = amendment
-    state.approval_message_id = None
-    channel = text_channel(700)
-    state.bot.get_channel = MagicMock(side_effect=lambda cid: channel if cid == 700 else None)
-
-    with patch(
-        "leaguebot.results.services.review.appeals_review_views._sanction_warning",
-        new=AsyncMock(return_value=warning),
-    ), patch(
-        "leaguebot.results.services.review.penalty_review_views._sanction_warning",
-        new=AsyncMock(return_value=warning),
-    ), in_a_job():
-        parts = await _show_appeals_approval_step(None, state)
-
-    [question] = channel.posted
-    assert parts == [question.id]
-    assert state.approval_message_id == question.id
-    assert type(question.view).__name__ == APPEALS_APPROVAL
-    lines = question.content.splitlines()
-    assert lines[:3] == [
-        "**Review and approve the following corrections:**", "", "1. <@101> | Race | **+5s**",
-    ], question.content
-    assert "No corrections staged" not in question.content, question.content
-    if amendment:
-        assert "commits the amendment" in question.content, question.content
-        assert warning[0] in question.content, question.content
-
-
-@pytest.mark.parametrize("staged", [
-    pytest.param(0, id="nothing-staged"), pytest.param(1, id="clearing"),
-])
 async def test_confirming_with_the_submission_channel_unreachable_is_answered_and_recorded(
-    tmp_path, staged
+    tmp_path,
 ):
-    """Round 3's appeals review (division Pro) cannot reach its submission channel (700) any
-    more. Alex presses No Changes / Confirm with nothing staged, or with one correction staged
-    presses "🗑️ Clear and proceed with no corrections" on the panel it asks. No approval question
-    is posted and nothing is approved; the correction, where there is one, is still staged; Alex
-    is told the approval question could not be posted, and exactly one ⛔ line records the
-    refusal, naming the button, the review, Alex and the channel (#783, as stage one's)."""
-    db_path = await _make_db(tmp_path, name=f"appeals_unreachable_{staged}")
-    state = _state(db_path, appeals=[_penalty()] * staged)
+    """Round 3's appeals review (division Pro) has nothing staged and cannot reach its submission
+    channel (700) any more. Alex presses No Changes / Confirm. No approval question is posted and
+    nothing is approved; Alex is told the approval question could not be posted, and exactly one
+    ⛔ line records the refusal, naming the button, the review, Alex and the channel (#783, as
+    stage one's)."""
+    db_path = await _make_db(tmp_path, name="appeals_unreachable")
+    state = _state(db_path)
     state.approval_message_id = None
-    closings: tuple = ()
-    if staged:
-        view, asking = await _clear_asked(state, _staging_press(state))
-        press, button, label = _pressed_after(asking), "confirm", _APPEALS_CLEAR
-        closings = (press.response.edit_message, asking.edit_original_response)
-    else:
-        view = AppealsReviewView(state=state)
-        press, button, label = _staging_press(state), "no_changes_btn", "No Changes / Confirm"
+    press = _staging_press(state)
     p1, p2 = _refreshers()
 
     with _manager(), p1, p2:
-        await _press(view, button, press)
+        await _press(AppealsReviewView(state=state), "no_changes_btn", press)
         await run_queue(state.bot)
     await settle_background()
 
-    assert len(state.staged_appeals) == staged
     assert state.approval_message_id is None
     assert await _appeals_approvals_asked(db_path) == []
-    told = "\n".join([_answered(press), *panel_closings(*closings)])
-    assert "could not be posted" in told, told
-    (line,) = [line for line in _logged(state) if label in line]
+    assert "could not be posted" in _answered(press), _answered(press)
+    (line,) = [line for line in _logged(state) if "No Changes / Confirm" in line]
     assert line.startswith(
-        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for `Alex` (<@77>) — "
+        f"⛔ the “No Changes / Confirm” button {_OF_THE_APPEALS_REVIEW} refused for `Alex` (<@77>) — "
     ), line
     assert "700" in line, line
 
@@ -825,108 +719,64 @@ async def test_approving_the_appeals_asks_for_the_corrections_staged(tmp_path):
     assert payload["staged"] == [_penalty().to_payload()]
 
 
-async def test_confirming_with_corrections_staged_asks_first(tmp_path):
-    """The button means two different things depending on what is staged, and pressing it
-    with a list built up would otherwise silently discard that work."""
-    db_path = await _make_db(tmp_path, name="appeals_confirm_staged")
-    view = AppealsReviewView(state=_state(db_path, appeals=[_penalty(), _penalty(102)]))
-    interaction = _interaction()
-    p1, p2 = _refreshers()
-
-    with _manager(), p1, p2:
-        await _press(view, "no_changes_btn", interaction)
-
-    assert _asked(interaction, view.state) == []
-    assert "**2** staged correction(s)" in _replied(interaction)
-
-
-async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
-    """"Confirm" alone reads as confirming the corrections, which is the opposite. Clearing no
-    longer finalises the round: the approval question follows it (#783)."""
-    db_path = await _make_db(tmp_path, name="appeals_confirm_says")
-    view = AppealsReviewView(state=_state(db_path, appeals=[_penalty()]))
-    interaction = _interaction()
-
-    with _manager():
-        await _press(view, "no_changes_btn", interaction)
-
-    assert _replied(interaction) == (
-        "⚠️ You have **1** staged correction(s). "
-        "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them; "
-        "the approval question follows. **Keep it** leaves them staged."
+@pytest.mark.xfail(
+    strict=True,
+    reason="#951: No Changes / Confirm offers to clear the staged corrections, not refused",
+)
+@pytest.mark.parametrize("drivers, amendment, refusal", [
+    pytest.param(
+        (101,), False,
+        "⚠️ 1 correction is staged. Remove it, or press **✅ Approve** to apply it.",
+        id="one-correction",
+    ),
+    pytest.param(
+        (101, 102), False,
+        "⚠️ 2 corrections are staged. Remove them, or press **✅ Approve** to apply them.",
+        id="two-corrections",
+    ),
+    pytest.param(
+        (101, 102), True,
+        "⚠️ 2 corrections are staged. Remove them, or press **✅ Approve** to apply them.",
+        id="two-corrections-on-an-amendment",
+    ),
+])
+async def test_no_changes_confirm_is_refused_while_corrections_are_staged(
+    tmp_path, drivers, amendment, refusal
+):
+    """[RES-REV-115] Round 3's appeals review (division Pro), a first pass or an amendment, has a
+    +5s correction staged for driver 101, or for each of 101 and 102. Alex, a league manager,
+    presses No Changes / Confirm. He is refused privately, told how many corrections are staged and
+    to remove them or press Approve, with no question to answer. The corrections stay staged, no
+    change is saved and no approval question is posted once the queue runs. Exactly one line
+    records the refusal, naming the button, the review, Alex and the reason."""
+    state = _state(
+        await _make_db(tmp_path, name="appeals_confirm_staged"),
+        appeals=[_penalty(driver) for driver in drivers],
     )
-
-
-# ---------------------------------------------------------------------------
-# Clearing the staged corrections
-# ---------------------------------------------------------------------------
-
-
-async def test_confirming_the_clear_discards_and_asks_the_approval_question(tmp_path):
-    """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
-    is asked whether to clear it, on a panel offering "🗑️ Clear and proceed with no corrections"
-    and "Keep it", the bot's shared confirm-or-keep buttons (#830). Alex presses the first, and the
-    round's lane runs. The confirmation itself reads "✅ Confirmed. The outcome follows.", its
-    buttons gone (#750, #830); the correction is cleared, as a step of its own, and then the
-    approval question is posted in the submission channel, reading "✅ **No corrections staged.**
-    Approve to finalise the round with no correction applied." with ✏️ Make Changes and ✅ Approve.
-    No approval of the appeals is asked for, and the round is still awaiting appeal verdicts
-    (#783, withdrawing #750's clear saved with the approval)."""
-    db_path = await _make_db(tmp_path, name="appeals_clear")
-    state = _state(db_path, appeals=[_penalty()])
-    state.approval_message_id = None
-    view, asking = await _clear_asked(state, _staging_press(state))
+    state.is_amendment = amendment
+    before = list(state.staged_appeals)
+    interaction = _staging_press(state)
     channel = _submission_channel(state)
-    assert [button.label for button in view.children] == [_APPEALS_CLEAR, "Keep it"]
-    press = _pressed_after(asking)
     p1, p2 = _refreshers()
 
     with _manager(), p1, p2:
-        await _press(view, "confirm", press)
+        await _press(AppealsReviewView(state=state), "no_changes_btn", interaction)
+        await settle_background()
+        asked = await change_rows(state.db_path)
         await run_queue(state.bot)
-    await settle_background()
 
-    assert state.staged_appeals == []
-    assert await _appeals_approvals_asked(db_path) == []
-    [question] = channel.posted
-    assert question.content == NO_CORRECTIONS_QUESTION
-    assert type(question.view).__name__ == APPEALS_APPROVAL
-    assert state.approval_message_id == question.id
-    assert await _round_status(db_path) == "AWAITING_APPEAL_VERDICTS"
-    assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
-        CLEAR_CONFIRMED
+    [reply] = interaction.response.send_message.await_args_list
+    assert reply.args == (refusal,)
+    assert reply.kwargs["ephemeral"] is True
+    assert "view" not in reply.kwargs, "a panel was offered"
+    assert updated_reply(interaction) == ""
+    assert state.staged_appeals == before
+    assert asked == []
+    assert channel.posted == []
+    assert _logged(state) == [
+        f"⛔ the “No Changes / Confirm” button {_OF_THE_APPEALS_REVIEW} refused for "
+        f"`Alex` (<@77>) — {refusal.removeprefix('⚠️ ')}"
     ]
-
-
-async def test_going_back_keeps_the_corrections(tmp_path):
-    """The whole purpose of the question: a steward who pressed Confirm by habit gets their
-    work back.
-
-    Round 3's appeals review (division Pro) has one correction staged, and Alex is asked whether
-    to clear it. Alex presses "Keep it". The correction stays staged, nothing is approved, the
-    confirmation itself reads "↩️ Kept. Nothing was done from this confirmation.", the shared
-    panel's kept line (#830), its buttons gone and no separate message sent (#750), and exactly
-    one cancel line records it, naming the review and Alex, with the same and what to press again
-    beneath it."""
-    db_path = await _make_db(tmp_path, name="appeals_goback")
-    state = _state(db_path, appeals=[_penalty()])
-    view, asking = await _clear_asked(state)
-    interaction = _interaction()
-
-    p1, p2 = _refreshers()
-
-    with _manager(True), p1, p2:
-        await _press(view, "cancel", interaction)
-    await settle_background()
-
-    assert len(state.staged_appeals) == 1
-    assert _asked(interaction, state) == []
-    assert panel_closings(interaction.response.edit_message, asking.edit_original_response) == [
-        CLEAR_KEPT
-    ]
-    assert _replied(interaction) == "", "a separate message was sent"
-    (line,) = _all_lines(interaction, state)
-    _assert_appeals_clear_abandoned(line, "cancelled by `Alex` (<@77>)")
 
 
 # ---------------------------------------------------------------------------
@@ -944,53 +794,45 @@ _NOTHING_TO_APPROVE = (
     "⚠️ No corrections are staged. Use **No Changes / Confirm** to finalise without corrections."
 )
 _APPEALS_BUTTONS = ["➕ Add Correction", "No Changes / Confirm", "✅ Approve"]
-#: The clear confirmation's act button, beside the shared "Keep it" (#830).
-_APPEALS_CLEAR = "\U0001f5d1\ufe0f Clear and proceed with no corrections"
 
 
-def _appeals_refusal(case_id, kind, label, reply, *, manager=True, staged=1, remaining=None,
+def _appeals_refusal(case_id, label, reply, *, manager=True, staged=1, remaining=None,
                      marks=()):
     return pytest.param(
-        kind, label, reply, manager, staged, remaining,
+        label, reply, manager, staged, remaining,
         id=case_id, marks=marks,
     )
 
 
 _APPEALS_REFUSALS = [
     *(
-        _appeals_refusal(f"not-a-manager-{label}", "review", label, _APPEALS_NOT_A_MANAGER,
+        _appeals_refusal(f"not-a-manager-{label}", label, _APPEALS_NOT_A_MANAGER,
                          manager=False)
         for label in [*_APPEALS_BUTTONS, "Remove #1"]
     ),
-    _appeals_refusal("not-a-manager-clear", "clear", _APPEALS_CLEAR, _APPEALS_NOT_A_MANAGER,
-                     manager=False),
-    _appeals_refusal("entry-gone-Remove #1", "review", "Remove #1", _ENTRY_GONE, remaining=0),
-    _appeals_refusal("nothing-staged-Approve", "review", "✅ Approve", _NOTHING_TO_APPROVE,
+    _appeals_refusal("entry-gone-Remove #1", "Remove #1", _ENTRY_GONE, remaining=0),
+    _appeals_refusal("nothing-staged-Approve", "✅ Approve", _NOTHING_TO_APPROVE,
                      staged=0),
 ]
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, manager, staged, remaining", _APPEALS_REFUSALS
+    "label, reply, manager, staged, remaining", _APPEALS_REFUSALS
 )
 async def test_every_refused_press_of_the_appeals_review_is_recorded(
-    tmp_path, kind, label, reply, manager, staged, remaining
+    tmp_path, label, reply, manager, staged, remaining
 ):
     """Alex presses a button of round 3's appeals review (division Pro, awaiting appeal
-    verdicts, one correction staged) — the review itself or the clear confirmation — and is
-    refused: without the tier, on a Remove whose correction has already gone, or approving with
-    nothing staged. The reply is today's, nothing is staged, removed or approved, and exactly one
-    line records the refusal, naming the button, the review, Alex and the reason.
+    verdicts, one correction staged) and is refused: without the tier, on a Remove whose correction
+    has already gone, or approving with nothing staged. The reply is today's, nothing is staged,
+    removed or approved, and exactly one line records the refusal, naming the button, the review,
+    Alex and the reason.
 
     A button left over a restart is answered by no view of the review's: the bot's shared answer
     to a press no view answers refuses it (#750, `test_penalty_wizard.py`)."""
     db_path = await _make_db(tmp_path, name="appeals_refusals")
     state = _state(db_path, appeals=[_penalty()] * staged)
-    asking = None
-    if kind == "clear":
-        view, asking = await _clear_asked(state)
-    else:
-        view = AppealsReviewView(state=state)
+    view = AppealsReviewView(state=state)
     press = next(
         item for item in view.children if getattr(item, "label", None) == label
     ).callback
@@ -1011,11 +853,6 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
         call.args[0] for call in interaction.response.send_message.await_args_list
     ] + [call.args[0] for call in interaction.followup.send.await_args_list]
     assert replied == reply
-    if asking is not None:
-        # Not Alex's to answer: the confirmation is left as it is, its buttons still there (#750).
-        assert panel_closings(
-            interaction.response.edit_message, asking.edit_original_response
-        ) == []
     reason = reply.split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line == (
@@ -1027,7 +864,6 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     "kind, label",
     [
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
-        ("clear", _APPEALS_CLEAR),
         *(
             pytest.param("approval", label)
             for label in ["✏️ Make Changes", "✅ Approve"]
@@ -1038,17 +874,13 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
     tmp_path, kind, label
 ):
     """**D3.** Round 3's appeals (division Pro) have been approved and the round is FINAL, but
-    the appeals prompt and its clear confirmation, asked for before the approval, are still on
-    screen with one correction staged, as is an approval question of the appeals review (#783).
-    Alex, a league manager, presses one of their buttons. It is refused: nothing is staged,
-    removed, cleared or approved, and exactly one line records the refusal, naming the button, the
-    review, Alex and the reason. The clear confirmation is closed in place with the refusal's
-    words, its buttons gone (#750)."""
+    the appeals prompt is still on screen with one correction staged, as is an approval question of
+    the appeals review (#783). Alex, a league manager, presses one of their buttons. It is refused:
+    nothing is staged, removed or approved, and exactly one line records the refusal, naming the
+    button, the review, Alex and the reason."""
     db_path = await _make_db(tmp_path, name="appeals_approved")
     state = _state(db_path, appeals=[_penalty()])
-    if kind == "clear":
-        view, asking = await _clear_asked(state)
-    elif kind == "approval":
+    if kind == "approval":
         view = _view_class(APPEALS_APPROVAL)(state=state)
     else:
         view = AppealsReviewView(state=state)
@@ -1067,16 +899,11 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
     refresh_appeals.assert_not_awaited()
     assert len(state.staged_appeals) == 1
     assert _sent_view(interaction) is None
-    if kind == "clear":
-        (replied,) = panel_closings(
-            interaction.response.edit_message, asking.edit_original_response
-        )
-    else:
-        (replied,) = [
-            str(call.args[0])
-            for call in interaction.response.send_message.await_args_list
-            + interaction.followup.send.await_args_list
-        ]
+    (replied,) = [
+        str(call.args[0])
+        for call in interaction.response.send_message.await_args_list
+        + interaction.followup.send.await_args_list
+    ]
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line == (
@@ -1088,7 +915,7 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
 # Every press is recorded (#482)
 #
 # The owner's decision "Every press": each press that changes the appeals review writes one line
-# in the success form, naming the member, the review and what was removed or cleared.
+# in the success form, naming the member, the review and what was removed.
 # ---------------------------------------------------------------------------
 
 
@@ -1102,23 +929,11 @@ def _logged(state: PenaltyReviewState) -> list[str]:
     ]
 
 
-def _all_lines(interaction, state) -> list[str]:
-    """Every line written, through the press's client or through the review's bot."""
-    return [
-        call.args[0]
-        for call in interaction.client.output_router.post_log.await_args_list
-        + state.bot.output_router.post_log.await_args_list
-    ]
-
-
 @pytest.mark.parametrize(
     "kind, label, staged, said, left",
     [
         pytest.param(
             "review", "Remove #1", [101, 102], ["+5s", "<@101>"], [102], id="remove-correction"
-        ),
-        pytest.param(
-            "clear", _APPEALS_CLEAR, [101, 102], ["+5s", "<@101>", "<@102>"], [], id="clear"
         ),
         pytest.param(
             "review", "No Changes / Confirm", [], ["posted the approval question"], [],
@@ -1134,27 +949,19 @@ async def test_every_press_of_the_appeals_review_writes_one_line(
     tmp_path, kind, label, staged, said, left
 ):
     """Round 3's appeals review (division Pro) has two +5s corrections staged, for drivers 101
-    and 102. Alex, a league manager, presses Remove #1, or "🗑️ Clear and proceed with no
-    corrections". With nothing staged, he presses No Changes / Confirm, or ✏️ Make Changes on the
-    approval question it posted (#783). Each is a change on the round's lane, which the test runs
-    (#439, C55; #750, S2-3). The press does what it does, and exactly one line records it, naming
-    Alex, the button, the review and what was removed or cleared, or that the approval question
-    was posted or withdrawn: the change's own line, written once the queue runs it, not at the
-    press."""
+    and 102. Alex, a league manager, presses Remove #1. With nothing staged, he presses No
+    Changes / Confirm, or ✏️ Make Changes on the approval question it posted (#783). Each is a
+    change on the round's lane, which the test runs (#439, C55; #750, S2-3). The press does what
+    it does, and exactly one line records it, naming Alex, the button, the review and what was
+    removed, or that the approval question was posted or withdrawn: the change's own line,
+    written once the queue runs it, not at the press."""
     db_path = await _make_db(tmp_path, name=f"appeals_press_{kind}_{len(staged)}")
     state = _state(db_path, appeals=[_penalty(driver) for driver in staged])
     if label == "No Changes / Confirm":
         state.approval_message_id = None
-    if kind == "clear":
-        view, asking = await _clear_asked(state, _staging_press(state))
-        interaction = _pressed_after(asking)
-        # The review's lines reach the same log channel as the queue's, so a line written at the
-        # press would be seen.
-        state.router = asking.client.output_router
-    else:
-        view_cls = AppealsReviewView if kind == "review" else _view_class(APPEALS_APPROVAL)
-        view = view_cls(state=state)
-        interaction = _staging_press(state)
+    view_cls = AppealsReviewView if kind == "review" else _view_class(APPEALS_APPROVAL)
+    view = view_cls(state=state)
+    interaction = _staging_press(state)
     _submission_channel(state)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
     p1, p2 = _refreshers()
@@ -1168,78 +975,9 @@ async def test_every_press_of_the_appeals_review_writes_one_line(
     await settle_background()
 
     assert [p.driver_user_id for p in state.staged_appeals] == left
-    # The approval question the clear is followed by writes no line naming a correction.
     (line,) = [
         line for line in _logged(state) if all(part in line for part in (label, *said))
     ]
     assert not line.startswith(("⛔", "↩️", "⌛")), line
     for fragment in ("`Alex` (<@77>)", label, "appeals review of round 3 (Pro)", *said):
         assert fragment in line, (fragment, line)
-
-
-# ---------------------------------------------------------------------------
-# The clear confirmation's cancel and lapse are recorded (#482)
-# ---------------------------------------------------------------------------
-
-#: What the log says beneath the cancel or the lapse: nothing of how the staged list stands (#979).
-_APPEALS_NOT_CLEARED = (
-    "  Nothing was done from this confirmation. "
-    "Press “No Changes / Confirm” again if it is still needed."
-)
-
-
-def _assert_appeals_clear_abandoned(line: str, ending: str) -> None:
-    """*line* is one cancel or lapse line of the clear confirmation of round 3's appeals review
-    (Pro), ending its first line with *ending*, and saying beneath that nothing was done from
-    this confirmation and what to press again."""
-    first, *detail = line.splitlines()
-    assert first.startswith(("↩️ ", "⌛ ")), line
-    assert "appeals review of round 3 (Pro)" in first, line
-    assert first.endswith(ending), line
-    assert detail == [_APPEALS_NOT_CLEARED], line
-
-
-async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path):
-    """Round 3's appeals review (division Pro) has one correction staged. Alex presses No
-    Changes / Confirm and is asked whether to clear it, then answers nothing until the question
-    lapses. The correction stays staged, nothing is approved, the confirmation itself reads
-    "⏱️ This confirmation lapsed. Nothing was done from it. Press “No Changes / Confirm” again
-    if it is still needed.", its buttons gone (#750), and exactly one lapse line records it,
-    naming the review and Alex as the one who started it, with the same beneath it. The confirmation noted itself open on the queue as it was posted,
-    naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
-    have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
-    db_path = await _make_db(tmp_path, name="appeals_clear_lapse")
-    state = _state(db_path, appeals=[_penalty()])
-    asked, interaction = await _clear_asked(state)
-
-    p1, p2 = _refreshers()
-
-    with _manager(True), p1, p2:
-        await asked.on_timeout()
-    await settle_background()
-
-    assert len(state.staged_appeals) == 1
-    assert _asked(interaction, state) == []
-    assert panel_closings(interaction.edit_original_response) == [CLEAR_LAPSED]
-    (line,) = _all_lines(interaction, state)
-    assert line.startswith("⌛ "), line
-    _assert_appeals_clear_abandoned(line, "lapsed unconfirmed (started by `Alex` (<@77>))")
-    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
-
-
-async def test_an_appeals_clear_confirmation_asked_again_replaces_the_older(tmp_path):
-    """Round 3's appeals review holds one staged correction. Alex presses No Changes / Confirm,
-    then Sam does, neither answering the question asked: Alex's closes in place saying a newer
-    confirmation has replaced it, Sam's stays live, and the correction stays staged (#922)."""
-    from tests.support.change_queue import another_manager, assert_only_the_newer_stands
-
-    state = _state(await _make_db(tmp_path, name="appeals_clear_again"), appeals=[_penalty()])
-
-    older, first = await _clear_asked(state)
-    second = _interaction()
-    second.user = another_manager()
-    newer, _second = await _clear_asked(state, second)
-    await settle_background()
-
-    assert_only_the_newer_stands(older, newer, first.edit_original_response)
-    assert len(state.staged_appeals) == 1
