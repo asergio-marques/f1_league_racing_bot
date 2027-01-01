@@ -9,8 +9,11 @@ the QUEUED one with the lowest id, and nothing on the lane overtakes it, save a 
 marked `ChangeType.overtakes_a_stop` once the head is stopped. The kind itself says whether it is
 marked so: no list of kinds is kept.
 
-A lane's jobs run one at a time in the order asked, and one stopped on a failure holds those behind
-it.
+**Saves** are one line across every lane, oldest turn first (`next_save`); one that waits for a try
+steps aside.
+
+A lane's posts and work on Discord run one at a time in the order asked, and one stopped on a failure
+holds those behind it.
 
 The jobs of a change, and the jobs the queue is stopped at, are read here too (`read_steps`,
 `stopped_jobs`): the queue and its stop notices both read them.
@@ -40,9 +43,13 @@ async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite
     return list(await cursor.fetchall())
 
 
+#: The name of the one worker that does every save, whichever lane it was asked in.
+SAVES = "saves"
+
+
 def worker_of(change: aiosqlite.Row) -> str:
-    """The worker that carries *change* out, by name: its lane's."""
-    return str(change["lane"])
+    """The worker that carries *change* out, by name: `SAVES` for a save, else its lane's."""
+    return SAVES if change["work"] == WorkKind.SAVE.value else str(change["lane"])
 
 
 async def stopped_jobs(
@@ -133,27 +140,41 @@ class QueueOrder:
         return heads
 
     async def next_jobs(self, db: aiosqlite.Connection) -> list[aiosqlite.Row]:
-        """The job each queue runs now (`next_in_queue`), for every queue that has one."""
+        """The job each worker runs now: the next save (`next_save`), and the post or work on
+        Discord of every lane that has one (`next_in_queue`)."""
         cursor = await db.execute(
-            "SELECT DISTINCT lane FROM queued_changes WHERE work <> ? "
-            "AND state IN ('QUEUED', 'RUNNING')",
-            (WorkKind.STEPS.value,),
+            "SELECT DISTINCT lane FROM queued_changes WHERE work IN ('POST', 'DISCORD') "
+            "AND state IN ('QUEUED', 'RUNNING')"
         )
         lanes = [row["lane"] for row in await cursor.fetchall()]
-        found = [await self.next_in_queue(db, lane) for lane in lanes]
+        found = [await self.next_save(db)]
+        found += [await self.next_in_queue(db, lane) for lane in lanes]
         return [change for change in found if change is not None]
+
+    async def next_save(self, db: aiosqlite.Connection) -> aiosqlite.Row | None:
+        """The save to do now: the oldest turn, across every lane, among those that do not wait
+        for a try; None where there is none."""
+        cursor = await db.execute(
+            "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
+            "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
+            "WHERE c.work = 'SAVE' AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.turn, c.id"
+        )
+        for change in await cursor.fetchall():
+            if not self.waits_for_a_try(change):
+                return change
+        return None
 
     async def next_in_queue(
         self, db: aiosqlite.Connection, lane: str
     ) -> aiosqlite.Row | None:
-        """The job *lane* runs now: its oldest not over, None where it has none or that one waits
-        for a try."""
+        """The post or work on Discord *lane* runs now: its oldest not over, None where it has
+        none or that one waits for a try."""
         cursor = await db.execute(
             "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
             "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
-            "WHERE c.lane = ? AND c.work <> ? AND c.state IN ('QUEUED', 'RUNNING') "
-            "ORDER BY c.id LIMIT 1",
-            (lane, WorkKind.STEPS.value),
+            "WHERE c.lane = ? AND c.work IN ('POST', 'DISCORD') "
+            "AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.id LIMIT 1",
+            (lane,),
         )
         change = await cursor.fetchone()
         return None if change is None or self.waits_for_a_try(change) else change

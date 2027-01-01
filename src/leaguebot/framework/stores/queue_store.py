@@ -37,15 +37,16 @@ async def insert_change(
     lane: str,
     job: JobColumns,
 ) -> int:
-    """Queue a change, with no job yet (`insert_job`); its id."""
+    """Queue a change, with no job yet (`insert_job`); its id. A save takes the next turn."""
     cursor = await db.execute(
         "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, turn) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+        "CASE WHEN ? = 'SAVE' THEN (SELECT COALESCE(MAX(turn), 0) + 1 FROM queued_changes) END)",
         (
             kind, dedup_key, json.dumps(payload), origin.value, actor_id, actor_name, actor_display,
             what, lane, job.work.value, job.name, int(job.holds_up), job.due_at, job.place,
-            job.part,
+            job.part, job.work.value,
         ),
     )
     return inserted_id(cursor)

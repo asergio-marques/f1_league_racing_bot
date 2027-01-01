@@ -17,9 +17,16 @@ own writes, its audit records and its log lines, so a stop leaves a step wholly 
 and a restart carries the change on from its first step not done. A step marked done is never run
 again.
 
-**A job is a change with one step** (`job_kinds`), carried out on the lane its queue names, one
-at a time and apart from the lane's changes with a chain of steps, which it neither holds nor is
-held by.
+**A job is a change with one step** (`job_kinds`). Posts and work on Discord are carried out on the
+lane their queue names, one at a time and apart from the lane's changes with a chain of steps, which
+they neither hold nor are held by.
+
+**One worker does every save** (`SaveJob`), oldest turn first across the lanes, so that a stuck post
+holds none and Discord never holds up anybody's save. A save is checked again inside its own
+transaction and starts no other way. One that meets a busy database is tried `SAVE_TRIES` times at
+once. A member's save that fails is undone and they are told to ask again, never tried later; one of
+the bot's own stops and is tried as any job is, holding no other save. Pinned by
+`tests/framework/test_queue_saves.py`.
 
 **One change runs at a time on a lane, in the order asked.** One dispatcher task,
 `ChangeQueue._task`, is kept on the instance and started by `start()` (idempotent), from `start_up`
@@ -209,9 +216,10 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
 )
 from leaguebot.framework.services.queue.discards import Discards
-from leaguebot.framework.services.queue.job_kinds import Job, job_type
+from leaguebot.framework.services.queue.job_kinds import Job, JobType, SaveJob, job_type
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import (
+    SAVES,
     QueueOrder,
     read_steps,
     stopped_jobs,
@@ -226,6 +234,7 @@ from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
     UPLOAD_FAULTS,
     failure_line,
+    failure_reply,
 )
 from leaguebot.framework.utils.log_lines import (
     PictureLines,
@@ -266,6 +275,9 @@ class _StoodStill(Exception):
 #: How long the worker pauses after a fault outside any change (a locked database, say) before it
 #: looks again, so that it neither ends nor spins.
 WORKER_PAUSE_AFTER_FAULT = 5.0
+
+#: How many times in all a save that meets a busy database is tried at once.
+SAVE_TRIES = 3
 
 #: How many conversations' lanes have a task at once. No other lane waits for a slot.
 CONVERSATION_LANES_AT_ONCE = 3
@@ -886,7 +898,10 @@ class ChangeQueue:
                 self._replies.adopt_kept(change_id, change_type.kind, change_type.key(payload))
                 return
             try:
-                stopped = await stopped_jobs(self._db_path, lane=lane, steps_only=True)
+                # A job waits behind no stopped change with a chain of steps, so none is named.
+                stopped = [] if isinstance(change_type, JobType) else await stopped_jobs(
+                    self._db_path, lane=lane, steps_only=True
+                )
             except Exception:  # noqa: BLE001 — the change is saved and goes ahead whatever this does
                 log.error(
                     "could not tell whether the queue is stopped ahead of change %s; it is "
@@ -1241,14 +1256,14 @@ class ChangeQueue:
 
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
-                "SELECT c.lane, s.next_try_at FROM queued_change_steps s "
+                "SELECT c.lane, c.work, s.next_try_at FROM queued_change_steps s "
                 "JOIN queued_changes c ON c.id = s.change_id "
                 "WHERE s.done_at IS NULL AND s.next_try_at IS NOT NULL "
                 "AND c.state IN ('QUEUED', 'RUNNING')"
             )
             rows = list(await cursor.fetchall())
         times = [datetime.fromisoformat(row["next_try_at"]) for row in rows
-                 if _counts(row["lane"])]
+                 if _counts(worker_of(row))]
         times += [
             self._notices.due(job) for change, _steps, job in
             await stopped_jobs(self._db_path, without_notice=True) if _counts(change["lane"])
@@ -1337,12 +1352,13 @@ class ChangeQueue:
                       exc_info=unknown)
             await self._stop(change, pending, unknown)
             return False
-        # A post or work on Discord has no check to make before it starts.
-        unchecked = change["work"] in (WorkKind.POST.value, WorkKind.DISCORD.value)
-        if change["state"] == ChangeState.QUEUED.value and not (unchecked and pending is None):
-            if not unchecked:
+        work = WorkKind(change["work"])
+        if change["state"] == ChangeState.QUEUED.value:
+            if work is WorkKind.STEPS:
                 return await self._start(change, change_type, pending)
-            if not await self._take(change):
+            # A save is checked in its own transaction, and a post or work on Discord has no
+            # check to make before it starts.
+            if work is not WorkKind.SAVE and pending is not None and not await self._take(change):
                 return False
         if pending is None:
             await self._finish(change, step_rows)
@@ -1366,6 +1382,8 @@ class ChangeQueue:
         if self._standstill_reason is not None:
             return None
         change = await self._choose_change(db, lane)
+        if lane == SAVES:
+            return await self._order.next_save(db)
         if lane is not None:
             return change or await self._order.next_in_queue(db, lane)
         found = [change, *await self._order.next_jobs(db)]
@@ -1454,13 +1472,20 @@ class ChangeQueue:
                 await self._drop_ended(change, pending, verdict)
                 return False
 
+        await self._turn_away(change, verdict, pending)
+        return False
+
+    async def _turn_away(
+        self, change: aiosqlite.Row, verdict: Verdict, pending: aiosqlite.Row | None
+    ) -> None:
+        """Act on a check that is not GO as a change comes up: a member's is refused, the bot's
+        dropped where it is no longer due, and otherwise stopped, to be tried again."""
         if change["origin"] == ChangeOrigin.MEMBER.value:
             await self._refuse(change, verdict, pending)
         elif verdict.kind is VerdictKind.NOT_DUE:
             await self._drop(change, verdict.reason, pending, line=verdict.line)
         else:
             await self._stop(change, pending, ChangeRefused(verdict.reason or verdict.reply))
-        return False
 
     async def _end_on_check_fault(
         self, change: aiosqlite.Row, change_type: ChangeType, pending: aiosqlite.Row | None,
@@ -1762,31 +1787,18 @@ class ChangeQueue:
                     ended = self._with_owed(change, row, recheck.ended, ctx.kept)
                     return await self._complete(change, row, ended, stopped_as)
             if step.kind is StepKind.SAVE:
-                async with self._locks.writing:
-                    # Asked again with the lock held: a save of another lane may have landed
-                    # since the check above, and none can land between this one and the save.
-                    due_again = recheck.due is None or await recheck.due()
-                    async with get_connection(self._db_path) as db:
-                        await db.execute("BEGIN IMMEDIATE")
-                        try:
-                            due_again = due_again and (
-                                recheck.still_open is None or await recheck.still_open(db)
-                            )
-                            if due_again:
-                                await _confine(db, change_type.writes)
-                            if due_again:
-                                with running_job(row["id"]):
-                                    result = await step.run(db, ctx)
-                            else:
-                                result = recheck.ended
-                            saved = await self._save_result(db, change, row, result, stopped_as)
-                            if saved is None:
-                                await db.rollback()
-                            else:
-                                await db.commit()
-                        except BaseException:
-                            await db.rollback()
+                for attempt in range(1, SAVE_TRIES + 1):
+                    try:
+                        saved, turned = await self._save_once(
+                            change, change_type, step, ctx, row, recheck, stopped_as
+                        )
+                        break
+                    except sqlite3.OperationalError as error:
+                        if not self._tried_again_at_once(change, error, attempt):
                             raise
+                if turned is not None:
+                    await self._turn_away(change, turned, row)
+                    return False
                 return await self._delivered(change, saved, row)
             with running_job(row["id"]):
                 produced = await step.run(ctx)
@@ -1822,6 +1834,88 @@ class ChangeQueue:
                 await record(db, ctx, result)
 
         return _record
+
+    async def _save_once(
+        self,
+        change: aiosqlite.Row,
+        change_type: ChangeType,
+        step: Step,
+        ctx: StepContext,
+        row: aiosqlite.Row,
+        recheck: _Recheck,
+        stopped_as: str | None,
+    ) -> tuple[SavedLines | None, Verdict | None]:
+        """Run the `SAVE` step *row* in one save, the write lock held: what was saved, as
+        `_save_result` gives it, and None. A save job is checked again first, on the same
+        connection; where that check is not GO, nothing is saved and its verdict is given."""
+        async with self._locks.writing:
+            # Asked again with the lock held: a save of another lane may have landed since the
+            # check before it, and none can land between this one and the save.
+            due_again = recheck.due is None or await recheck.due()
+            async with get_connection(self._db_path) as db:
+                await db.execute("BEGIN IMMEDIATE")
+                try:
+                    turned = await self._check_save(db, change, change_type)
+                    if turned is not None:
+                        await db.rollback()
+                        return None, turned
+                    due_again = due_again and (
+                        recheck.still_open is None or await recheck.still_open(db)
+                    )
+                    if due_again:
+                        await _confine(db, change_type.writes)
+                        with running_job(row["id"]):
+                            result = await step.run(db, ctx)
+                    else:
+                        result = recheck.ended
+                    saved = await self._save_result(db, change, row, result, stopped_as)
+                    if saved is None:
+                        await db.rollback()
+                    else:
+                        await db.commit()
+                except BaseException:
+                    await db.rollback()
+                    raise
+        return saved, None
+
+    async def _check_save(
+        self, db: aiosqlite.Connection, change: aiosqlite.Row, change_type: ChangeType
+    ) -> Verdict | None:
+        """What a save job's check finds on *db*, whose transaction is open, where it is not GO;
+        None where it is, and for every other change."""
+        if not isinstance(change_type, JobType) or not isinstance(change_type.job, SaveJob):
+            return None
+        verdict = await change_type.job.check(
+            db,
+            CheckContext(
+                json.loads(change["payload"]), self._bot, self._db_path,
+                ChangeOrigin(change["origin"]), change["id"],
+            ),
+        )
+        return None if verdict.kind is VerdictKind.GO else verdict
+
+    def _tried_again_at_once(
+        self, change: aiosqlite.Row, error: sqlite3.OperationalError, attempt: int
+    ) -> bool:
+        """Whether the save job that met *error* on its *attempt*-th try is tried again at once:
+        a busy database, and tries left."""
+        return (
+            change["work"] == WorkKind.SAVE.value and attempt < SAVE_TRIES
+            and self._sorter.sort(error).kind is FaultKind.TEMPORARY
+        )
+
+    async def _end_failed_save(self, change: aiosqlite.Row, error: Exception) -> None:
+        """End a member's save that failed, its writes rolled back: REFUSED, with the failure
+        line, and the reply saying that nothing was saved [COR-QUE-043, COR-FLT-002]."""
+        ids = await self._end(
+            change, ChangeState.REFUSED,
+            failure_line(change["what"], self._named(change), error),
+        )
+        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
+        await self._replies.update(
+            change, failure_reply(change["what"], "Nothing was saved. Try it again.")
+        )
+        self._release(change)
 
     async def _recheck(
         self, change: aiosqlite.Row, change_type: ChangeType, step: Step, ctx: StepContext,
@@ -1975,7 +2069,8 @@ class ChangeQueue:
         A hook that raises stops the lane, on the job's own fault.
 
         A job (`job_kinds`) that raises `NoLongerNeeded` is over, not failed: a member's save is
-        refused with its words, and every other job is marked done as dropped.
+        refused with its words, and every other job is marked done as dropped. A member's save
+        that fails is ended (`_end_failed_save`) and stops nothing.
         """
         if isinstance(error, NoLongerNeeded) and change["work"] != WorkKind.STEPS.value:
             if change["origin"] == ChangeOrigin.MEMBER.value and change["work"] == WorkKind.SAVE.value:
@@ -1985,6 +2080,9 @@ class ChangeQueue:
                 change, row, StepResult(result={"dropped": True}),
                 await self._stopped_as(change, row, ctx),
             )
+        if change["work"] == WorkKind.SAVE.value and change["origin"] == ChangeOrigin.MEMBER.value:
+            await self._end_failed_save(change, error)
+            return False
         if self._already_gone(step, error, produced):
             lines: tuple[str, ...] = ()
             if step.kind is StepKind.EDIT and step.gone_line is not None:

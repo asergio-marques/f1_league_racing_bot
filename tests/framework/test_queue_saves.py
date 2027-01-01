@@ -51,7 +51,6 @@ def _told_nothing_was_saved(interaction: Any) -> bool:
             and "recorded in the log channel" in reply)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_save_goes_through_past_a_stuck_post_of_its_own_queue(env):
     """A division's calendar is stuck. A member's save in the same queue, asked after it, is saved
     at once, and the calendar stays stuck."""
@@ -67,7 +66,6 @@ async def test_a_save_goes_through_past_a_stuck_post_of_its_own_queue(env):
     assert await unfinished(env) == ["calendar"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_save_goes_through_while_discord_is_slow_to_take_a_post_of_its_queue(env):
     """The calendar is being sent and Discord has not answered. A save asked meanwhile in the same
     queue is saved before it does."""
@@ -86,7 +84,6 @@ async def test_a_save_goes_through_while_discord_is_slow_to_take_a_post_of_its_q
     await until(lambda: "calendar" in world.done)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_save_is_checked_again_in_its_own_transaction(env):
     """A member's save passes its check as it is asked. As it comes up to run it is checked again,
     on the connection that saves and inside its transaction."""
@@ -135,7 +132,6 @@ async def test_a_member_s_save_refused_as_it_runs_saves_nothing_and_holds_nothin
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_save_that_meets_a_busy_database_is_tried_three_times_at_once(env):
     """The database is busy at the first two tries of a member's save. The third, made at once, goes
     through: it is saved once, and the log channel says nothing of a failure."""
@@ -157,7 +153,6 @@ async def test_a_save_that_meets_a_busy_database_is_tried_three_times_at_once(en
     assert not any("❌" in line for line in await _lines(env))
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 @pytest.mark.parametrize("where, error, tries, fault", [
     pytest.param("fails", busy_database(), 3, "the bot could not read or write its database",
                  id="the database still busy at the third try"),
