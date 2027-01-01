@@ -9,8 +9,10 @@ written it for the event.
 **The last issue of a post says what may happen to it.** One discarded or deleted by hand comes
 back only for a fact that needs a new post, one left never, and one closed at once, whatever it
 showed. An earlier issue still standing comes down only once the last one is up, so a post that
-cannot go up leaves the one before it in place. One that a later issue up has already replaced
-comes down whatever became of the posts after.
+cannot go up leaves the one before it in place. While the last is discarded, the latest one still up
+before it is the post the league holds (`edited`): it is edited, and keeps its own facts that need
+a new post. One that a later issue up has already replaced comes down whatever became of the posts
+after.
 
 **A post standing in another channel than its queue's moves** (`to_move`), whatever is to become of
 it besides, save that one about to be posted anew is posted in the new channel instead.
@@ -67,6 +69,18 @@ def superseded(records: Sequence[PostRecord]) -> list[PostRecord]:
     return [record for record in records[:up[-1]] if stands(record)] if up else []
 
 
+def edited(records: Sequence[PostRecord]) -> PostRecord | None:
+    """The issue of *records*, oldest first, that an edit is to change: the last one that is not
+    waiting, where it is up, or, where it was discarded, the latest one up before it. None where
+    there is no such issue."""
+    for record in reversed(records):
+        if record.state is PostState.UP:
+            return record
+        if record.state not in (PostState.WAITING, PostState.DISCARDED):
+            return None
+    return None
+
+
 def to_move(records: Sequence[PostRecord], channel_id: int | None) -> PostRecord | None:
     """The issue of *records*, oldest first, that stands as the post and is not in *channel_id*,
     the channel its queue now posts to (None: none is set, and nothing moves).
@@ -109,7 +123,8 @@ def work_for(
         return []
     if _differs(wanted.new, last.facts):
         return [Work.PUT_UP]
-    if last.state is PostState.UP and _differs(wanted.edit, last.facts):
+    shown = edited(records)
+    if shown is not None and _differs(wanted.edit, shown.facts):
         move.append(Work.EDIT)
     if superseded(records):
         move.append(Work.TAKE_DOWN)

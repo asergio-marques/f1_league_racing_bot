@@ -26,7 +26,9 @@ as Discord refuses that of a message deleted. The job notes that it is sending b
 note still there at the next try means the bot stopped, and past the few minutes Discord knows a
 tag for, the log channel says a second copy may stand.
 
-**An edit changes the messages that are up,** where they are, and notifies nobody. It swaps the
+**An edit changes the messages that are up,** where they are, and notifies nobody. Where the
+issue after them was discarded, they are still the post, and keep their own facts that need a new
+one. It swaps the
 picture, or puts the text in its place where the picture fails and the picture back once it can.
 One that finds a message deleted by somebody else records the post as gone and puts nothing back.
 
@@ -63,6 +65,7 @@ from leaguebot.framework.models.posts import (
 )
 from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.comparer import (
+    edited,
     stands,
     superseded,
     to_move,
@@ -457,9 +460,13 @@ class Poster:
             kind, records, answer = await self._looked(db, ctx)
         if not isinstance(answer, Wanted) or Work.EDIT not in work_for(records, answer):
             return StepResult(result={"dropped": True})
-        up = [each for each in records if each.state is not PostState.WAITING][-1]
+        up = edited(records)
+        assert up is not None  # or no edit is owed
         called = ctx.payload["called"]
-        facts = _facts(answer)
+        # An earlier issue, edited after a later one was discarded, keeps the facts of its own
+        # that need a new post.
+        latest = [each for each in records if each.state is not PostState.WAITING][-1]
+        facts = _facts(answer) if up is latest else {**up.facts, **answer.edit}
         kept = dict(ctx.kept or {})
         kept["tags"] = dict(kept.get("tags") or {})
         channel: discord.TextChannel | None = None
