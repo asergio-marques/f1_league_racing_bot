@@ -366,9 +366,10 @@ the bot still, nothing is to be expected before a restart.
 
 - **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
   no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
-  follows. The save worker stands still as the lanes do. The call waits up to its limit for the lanes to end and says whether they did; it never
-  cancels the job in hand, which would leave a change half done, so a caller that gives up on a
-  late finish resumes. *Rejected:* cancelling the lanes.
+  follows. The save worker stands still as the lanes do. The call waits up to its limit for the
+  lanes to end and says whether they did; it never cancels the job in hand, which would leave a
+  change half done, so a caller that gives up on a late finish resumes. *Rejected:* cancelling the
+  lanes.
 - **An ask is answered by who made it.** A member's request that carries its interaction, admitted
   just before the standstill, is refused with the standstill's reason and recorded: saved, it would
   be lost at the restart and leave the member on "thinking...". A typed message (a kind that
@@ -837,16 +838,16 @@ worker's own line falls back to the host's log.
 
 **`describe_fault`** (`framework/utils/interaction_errors.py`) words the kind of a fault in plain
 words [ARC-ERR-007], taking them from `FaultSorter` (`framework/utils/fault_sorter.py`), which the
-queue sorts by too [ARC-CHG-044], so that there is one set of words: that the bot could not read or write its database, that Discord refused or
-failed a request, that Discord could not be reached or did not answer (an `aiohttp.ClientError`, a
-`ConnectionError` or a `TimeoutError`, and no other `OSError`, which can be the host's own), or that
-the bot hit an internal fault. `UPLOAD_FAULTS` beside it names what sending a file can raise; a
-picture file that cannot be opened is kept out of the handlers that catch them, so that it is not
-blamed on Discord.
-`failure_line`, `event_failure_line`, `job_failure_line` and `start_up_failure_line` each print it
-in place of the exception, so that a command's, a button's, a form's, a setting's, a change's, an
-event's, a timed job's and a start-up step's lines read alike and no Python class reaches the log
-channel (core specification [COR-FLT-004]); the detail is the host's log's
+queue sorts by too [ARC-CHG-044], so that there is one set of words: that the bot could not read or
+write its database, that Discord refused or failed a request, that Discord could not be reached or
+did not answer (an `aiohttp.ClientError`, a `ConnectionError` or a `TimeoutError`, and no other
+`OSError`, which can be the host's own), or that the bot hit an internal fault. `UPLOAD_FAULTS`
+beside it names what sending a file can raise; a picture file that cannot be opened is kept out of
+the handlers that catch them, so that it is not blamed on Discord. `failure_line`,
+`event_failure_line`, `job_failure_line` and `start_up_failure_line` each print it in place of the
+exception, so that a command's, a button's, a form's, a setting's, a change's, an event's, a timed
+job's and a start-up step's lines read alike and no Python class reaches the log channel (core
+specification [COR-FLT-004]); the detail is the host's log's
 (`test_a_job_failure_line_names_the_job_and_the_kind_of_fault`). `BOT_FAULT` sits beside it: the
 words a line that sends a manager to the host uses for a fault in the bot, which a picture's remedy
 reuses (core's `picture_remedy`; the framework holds no rule of what a picture's fault asks, and so

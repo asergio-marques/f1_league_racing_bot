@@ -143,10 +143,10 @@ class Discards:
         A press that is not refused at once is acknowledged, then waits for the stopped lane's own
         lock (`QueueLocks.working`, before the lock its worker chooses under, `QueueLocks.choosing`,
         as the lock order has it), which a repair running past the stop may hold for a while. The
-        job is read again and saved under both; `asking` is let go, and the lines are delivered with the lane's lock still held, so that the lane's
-        worker cannot finish the change, and write its reply, before the lines are in the log
-        channel, while no other lane's request waits for it. A save's are delivered with its
-        worker's lock let go. Pinned by
+        job is read again and saved under both; `asking` is let go, and the lines are delivered with
+        the lane's lock still held, so that the lane's worker cannot finish the change, and write
+        its reply, before the lines are in the log channel, while no other lane's request waits for
+        it. A save's are delivered with its worker's lock let go. Pinned by
         `test_a_discard_does_not_hold_up_another_lane_while_it_tells_the_log` and
         `test_a_discard_pressed_while_a_repair_runs_past_the_stop_is_answered_at_once`
         (`tests/framework/test_change_queue_drawn.py`).

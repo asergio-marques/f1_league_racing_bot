@@ -1,12 +1,12 @@
-"""Every write to the stop notices (`stop_notices`), one row for each problem the log channel is told
-of: which notice it is, where it stands, what it says and whether it mentioned the admins. A
+"""Every write to the stop notices (`stop_notices`), one row for each problem the log channel is
+told of: which notice it is, where it stands, what it says and whether it mentioned the admins. A
 notice is named for what it is of (`job_notice`, `queue_notice`, `edits_notice`). A queue's and a
 channel's rows go once no job of theirs is stopped; a job's outlives its stop, and is deleted where
 its tries start afresh.
 
-Each write is made on the caller's connection, inside the caller's transaction, and none commits. The
-change queue reads the rows itself (`queue_order`, `stop_notice`), as does `queue_records`, through
-which a restore and a pack empty the table. The store imports no service.
+Each write is made on the caller's connection, inside the caller's transaction, and none commits.
+The change queue reads the rows itself (`queue_order`, `stop_notice`), as does `queue_records`,
+through which a restore and a pack empty the table. The store imports no service.
 """
 from __future__ import annotations
 

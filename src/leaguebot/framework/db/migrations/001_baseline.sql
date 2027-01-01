@@ -1124,19 +1124,20 @@ CREATE TABLE open_confirmations (
 -- `overtook_a_stop` marks a change of a kind the queue lets run past its lane's own stopped head
 -- (`ChangeType.overtakes_a_stop`): it is RUNNING beside that head, which stays RUNNING and
 -- stopped, so the one-RUNNING-per-lane rule below is theirs alone and does not hold between them.
--- `work` says which kind of job the row is (`WorkKind`): a change with its chain of steps (`STEPS`),
--- or a save, a post or work on Discord, each with one step. `lane` is then the queue it goes
--- through, and the one-RUNNING-per-lane rule holds for `STEPS` alone. `name` is the job's own name,
--- `holds_up` whether anything waits behind it, and `due_at`, `place` and `part` a post's order.
--- One job waits for each post: a second asked while one waits adds none, and a post being tried is
--- `RUNNING`, so one asked then waits behind it. A try that fails puts the post back to `QUEUED`.
--- `turn` is a save's place in the one line of saves, across the queues, given once it is ready; NULL
--- for a save that still waits and for every other kind. `waits_for` is a JSON list of the job names
--- a save or a post waits for, NULL where it waits for none: the wait is over when no unfinished job
--- of such a name holds anything up. `needed_by` is the save a piece of work on Discord is done for,
--- which that save waits for, and NULL for every other row. `tell` is a JSON list of the saves whose
--- replies speak of a post, NULL where none does. `about` is what a post is about, and `called` what
--- the lines call it; both are plain words to the queue, NULL for every other row.
+-- `work` says which kind of job the row is (`WorkKind`): a change with its chain of steps
+-- (`STEPS`), or a save, a post or work on Discord, each with one step. `lane` is then the queue it
+-- goes through, and the one-RUNNING-per-lane rule holds for `STEPS` alone. `name` is the job's own
+-- name, `holds_up` whether anything waits behind it, and `due_at`, `place` and `part` a post's
+-- order. One job waits for each post: a second asked while one waits adds none, and a post being
+-- tried is `RUNNING`, so one asked then waits behind it. A try that fails puts the post back to
+-- `QUEUED`. `turn` is a save's place in the one line of saves, across the queues, given once it is
+-- ready; NULL for a save that still waits and for every other kind. `waits_for` is a JSON list of
+-- the job names a save or a post waits for, NULL where it waits for none: the wait is over when no
+-- unfinished job of such a name holds anything up. `needed_by` is the save a piece of work on
+-- Discord is done for, which that save waits for, and NULL for every other row. `tell` is a JSON
+-- list of the saves whose replies speak of a post, NULL where none does. `about` is what a post is
+-- about, and `called` what the lines call it; both are plain words to the queue, NULL for every
+-- other row.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1206,11 +1207,11 @@ CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at
 -- One row for each problem the log channel is told of. `name` says what the notice is of
 -- (`queue:<queue>` for the stuck post of a queue, `edits:<channel id>` for the failed edits of a
 -- channel, `job:<id>` for any other job), `channel_id` and `message_id` where it stands (no message
--- while the log channel has not taken it), `words` what it says, and `mentioned` whether it mentioned
--- the league admins. A queue's and a channel's rows are deleted once no job of theirs is stopped, so
--- that the next problem there has a notice of its own; a job's outlives its stop, and is deleted
--- where its tries start afresh. `link` is a link to the message. A pack clears the table, and a
--- restore brings back none of it.
+-- while the log channel has not taken it), `words` what it says, and `mentioned` whether it
+-- mentioned the league admins. A queue's and a channel's rows are deleted once no job of theirs is
+-- stopped, so that the next problem there has a notice of its own; a job's outlives its stop, and
+-- is deleted where its tries start afresh. `link` is a link to the message. A pack clears the
+-- table, and a restore brings back none of it.
 CREATE TABLE stop_notices (
     name       TEXT    PRIMARY KEY,
     channel_id INTEGER,
@@ -1221,8 +1222,8 @@ CREATE TABLE stop_notices (
 );
 
 -- ending_marks
--- One row for each name being ended, with the words a save about it is refused with. Lifted when the
--- ending is over; a pack clears the table, and a restore brings back none of it.
+-- One row for each name being ended, with the words a save about it is refused with. Lifted when
+-- the ending is over; a pack clears the table, and a restore brings back none of it.
 CREATE TABLE ending_marks (
     name  TEXT PRIMARY KEY,
     words TEXT NOT NULL

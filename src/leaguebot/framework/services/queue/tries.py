@@ -3,10 +3,10 @@
 `Tries` holds nothing and reads no database: it answers from the kind of the failure, the kind of
 the failure before it, and the times it is given. `ChangeQueue` keeps them on the job.
 
-A job is tried a minute after it first fails and then every five, for as long as it takes. *Rejected:*
-giving up after an hour, which left a league's queue stopped long after the cause was put right. A
-fault in the bot is the exception: tried once more, as the same code is likely to fail the same way,
-then left for Retry or the next restart.
+A job is tried a minute after it first fails and then every five, for as long as it takes.
+*Rejected:* giving up after an hour, which left a league's queue stopped long after the cause was
+put right. A fault in the bot is the exception: tried once more, as the same code is likely to fail
+the same way, then left for Retry or the next restart.
 """
 
 from __future__ import annotations

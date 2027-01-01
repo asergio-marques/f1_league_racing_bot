@@ -1016,10 +1016,10 @@ raised as it is, for the sweep to report: nothing is caught up, and nothing says
 Pinned by `test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is` and
 `test_a_clean_up_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is`.
 
-**What a stop leaves** is `architecture.md`'s ("A job that fails is stuck until it is cleared"). The sync's roles
-are the one exception: they end on a fault, the sanction stands, and the fault goes to the host's
-log (the specification's "Resynchronising attendance"). A call that cannot be posted stops the
-queue, the stop notice saying what is left for the round (`left_for_the_queue`).
+**What a stop leaves** is `architecture.md`'s ("A job that fails is stuck until it is cleared"). The
+sync's roles are the one exception: they end on a fault, the sanction stands, and the fault goes to
+the host's log (the specification's "Resynchronising attendance"). A call that cannot be posted
+stops the queue, the stop notice saying what is left for the round (`left_for_the_queue`).
 
 **The catch-alls** of attendance sit in the places [ARC-ERR-014] allows, and each is named for good
 in `CATCH_ALLS_ALLOWED` where the shape does not tell its place: the four drawings of a graphic

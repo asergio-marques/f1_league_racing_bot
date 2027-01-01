@@ -1252,10 +1252,10 @@ up. Each change type gives `overtakes_a_stop=True` (`Setting.repairs_the_bot`, s
 setting and read once by `setting_change`, never a list of kinds kept by the queue). Where a lane's
 head is stopped and not yet due for a try, and a queued change behind it is of such a kind,
 `QueueOrder.heads` and `_choose` take that change instead: the lane still works one change at a time,
-and the choice is still deterministic, but a repair jumps the queue behind a stop rather than wait with everything
-else. The stopped head itself stays stopped, and every ordinary change still waits its turn behind
-it. Every other setting, the module switches and the base and driver roles among them, keeps the
-plain rule, one change at a time in the order asked.
+and the choice is still deterministic, but a repair jumps the queue behind a stop rather than wait
+with everything else. The stopped head itself stays stopped, and every ordinary change still waits
+its turn behind it. Every other setting, the module switches and the base and driver roles among
+them, keeps the plain rule, one change at a time in the order asked.
 
 - [ARC-CHG-031] A change that can stop its lane shall claim no channel.
   *Held by:* none.
@@ -1319,9 +1319,9 @@ reporting through `post_log`), and leave the swap unrecorded on the change's job
   `test_amendment_revert.py::test_the_sweep_skips_an_amendment_whose_stage_is_in_hand`.
 
 No other change with a chain of steps on its lane overtakes a stopped one, so what runs outside the
-queue asks the queue what is in hand (`unfinished` or `in_hand`). Where Discord answers that a message is already gone, a job that
-deletes it is done, and one that edits it is done too, with a line in the log channel saying the
-message was gone [ARC-CHG-029].
+queue asks the queue what is in hand (`unfinished` or `in_hand`). Where Discord answers that a
+message is already gone, a job that deletes it is done, and one that edits it is done too, with a
+line in the log channel saying the message was gone [ARC-CHG-029].
 
 ### Clearing a stopped job
 
@@ -2327,8 +2327,8 @@ job, and could be stale by the time it went out. The old retry queue is kept for
 The stop notice is the one log line that must keep its buttons, so it is not put on that queue,
 which would send it again without them. It is posted through the router after the stop is saved, the
 message it lands as is kept in `stop_notices`, and the worker posts it again while none has landed,
-at the times a job is tried (`Tries.repost_due`). The member is told where it fails, as for any log line the log
-channel cannot take.
+at the times a job is tried (`Tries.repost_due`). The member is told where it fails, as for any log
+line the log channel cannot take.
 
 *Rejected:* the retry queue re-sending its stored text and writing the new message's id back itself.
 *Rejected:* no longer retrying these posts. *Rejected:* keeping the retry queue for posts beside the
@@ -2693,9 +2693,10 @@ stand aside, for it is a fault in the bot's assembly and not a fingerprint that 
   (`Discards._discard_follow_ons`) puts the error in the host's log alone, with no line to the
   log channel, and asks no follow-on, because a Discard is the queue's last way past a stop and a
   callback that raises must not hold it. The reader that says what dropping an undiscardable job
-  would leave (`Discards._undiscardable_refusal` and `StopNotice.follows_without`) names the job in place of the reason, and the
-  Discard is refused all the same, its refusal recorded in the log channel as any refused press is,
-  because an undiscardable job is never dropped for want of its reason.
+  would leave (`Discards._undiscardable_refusal` and `StopNotice.follows_without`) names the job in
+  place of the reason, and the Discard is refused all the same, its refusal recorded in the log
+  channel as any refused press is, because an undiscardable job is never dropped for want of its
+  reason.
 - The queue's own telling, of a change's outcome, of its stop or of a press on a stop notice
   (`ChangeQueue._acknowledge_saved`, `_name_job`, `_tell`, `_finish`, `_tell_finished` and
   `_taken_down_now`, `Replies.acknowledge`, `tell_origin` and `update`, `StopNotice.post`, and

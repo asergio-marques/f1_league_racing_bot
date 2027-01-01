@@ -285,10 +285,11 @@ async def record_failed_try(
     notice: str,
     logged: str,
 ) -> bool:
-    """Record a job's failed try: how many it has had, since when it fails, on what and of which kind, what
-    puts it right (*fix*), the *notice* that speaks of it, the digest of the failure the host's log
-    has had in full (*logged*), and when the bot tries it next, None where it does not. *partial* is what the try did before it failed; empty or None keeps what
-    an earlier one left. Whether the job was still to do."""
+    """Record a job's failed try: how many it has had, since when it fails, on what and of which
+    kind, what puts it right (*fix*), the *notice* that speaks of it, the digest of the failure the
+    host's log has had in full (*logged*), and when the bot tries it next, None where it does not.
+    *partial* is what the try did before it failed; empty or None keeps what an earlier one left.
+    Whether the job was still to do."""
     cursor = await db.execute(
         "UPDATE queued_change_steps SET tries = ?, failing_since = ?, "
         "last_failure = ?, fault_kind = ?, fix = ?, notice = ?, logged = ?, next_try_at = ?, "

@@ -297,7 +297,8 @@ async def notice_message_ids_on(db: aiosqlite.Connection) -> frozenset[int]:
     A notice stands while its job is stopped: not done, failing, and its change queued or running
     (a stopped change keeps its state). The notice of a job since cleared, and of a change since
     discarded, dropped or done, is no longer one the queue relies on and is not given. One the log
-    channel has not taken yet has no message. It only reads: a caller that must leave the queue's own posts alone, as a purge does, asks it which.
+    channel has not taken yet has no message. It only reads: a caller that must leave the queue's
+    own posts alone, as a purge does, asks it which.
     """
     cursor = await db.execute(
         "SELECT n.message_id FROM stop_notices n "

@@ -338,9 +338,9 @@ class Replies:
         stop instead, which stays as it was.
 
         The change is already saved, so a failed acknowledgement is not the request's failure:
-        it is logged with its details, nothing is held (`settle`) and `acknowledged_at` stays unset, and the
-        change runs all the same, its outcome standing in the log channel alone. The queue's own
-        telling of a change's outcome never fails the change.
+        it is logged with its details, nothing is held (`settle`) and `acknowledged_at` stays unset,
+        and the change runs all the same, its outcome standing in the log channel alone. The queue's
+        own telling of a change's outcome never fails the change.
         """
         text = (
             f"⏳ {change_type.doing(payload)}. This message will be updated when it is "
@@ -455,8 +455,9 @@ class Replies:
     ) -> None:
         """Add the note a follow-on has for the reply of the change that asked for it
         (`ChangeType.tell_origin`, handed as *word_note*, None for a kind with none), while that
-        reply can still be updated. A reply not yet updated carries the note when it is. A note that cannot be worded is logged and left: the
-        queue's own telling of a change's outcome never fails the change.
+        reply can still be updated. A reply not yet updated carries the note when it is. A note that
+        cannot be worded is logged and left: the queue's own telling of a change's outcome never
+        fails the change.
 
         A reply lent by a command (`send_lent`) is noted as a change's is. One gone with the
         channel its change took down (`Held.gone`) is left alone, the note standing in the log
@@ -518,11 +519,11 @@ class Replies:
         its own and leaves the reply as it stands. *change* is None only for a lent reply
         (`send_lent`).
 
-        **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
-        it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
-        covers every caller at once, a stop after the channel was deleted included; the outcome is
-        told in the interaction channel instead (`_finish`). A hook that raises is logged and the
-        reply is updated as for any other change. Pinned by
+        **A reply whose channel the change took down is left alone**
+        (`ChangeType.reply_taken_down`): it went with the channel, so an edit of it could only fail
+        with `404 Unknown Message`. That covers every caller at once, a stop after the channel was
+        deleted included; the outcome is told in the interaction channel instead (`_finish`). A hook
+        that raises is logged and the reply is updated as for any other change. Pinned by
         `test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone`.
         """
         held = onto

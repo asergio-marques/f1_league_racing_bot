@@ -45,17 +45,17 @@ and never from an interaction, so that it inherits no interaction's context. It 
 or when the next try falls due and starts one task per lane that has something to do, kept in
 `_workers`: every lane's but a conversation's at once (the league's, each division's, the hub's),
 and at most `CONVERSATION_LANES_AT_ONCE` conversations' besides, the oldest change first, the rest
-waiting for a slot. A league's repair settings (the ones that let it back into the bot, and every setting that
-points the bot at a channel; `setting_change` says which) run on the league lane too, and may
-overtake a stopped head there [ARC-CHG-028]. A lane's task holds that lane's lock (`QueueLocks.working`) while
-it drains the lane, and has a catch-all of its own, so that a fault outside any change pauses only
-its lane (`WORKER_PAUSE_AFTER_FAULT`); the dispatcher holds no lane's lock. The league lane's task
-runs once when the queue starts, so that a fault there is met at once. `run_until_idle` is the
-tests' loop: serial, one change at a time across lanes, the lowest change id first, taking each
-lane's lock as it runs that lane's head, so that a test's drain and the production task never drain
-one lane at once. A due time the dispatcher cannot act on, because its lane has a task already or
-every conversation slot is taken, is not waited for (`_seconds_to_next_try`): the task ending wakes
-it, so it neither spins nor sleeps through.
+waiting for a slot. A league's repair settings (the ones that let it back into the bot, and every
+setting that points the bot at a channel; `setting_change` says which) run on the league lane too,
+and may overtake a stopped head there [ARC-CHG-028]. A lane's task holds that lane's lock
+(`QueueLocks.working`) while it drains the lane, and has a catch-all of its own, so that a fault
+outside any change pauses only its lane (`WORKER_PAUSE_AFTER_FAULT`); the dispatcher holds no lane's
+lock. The league lane's task runs once when the queue starts, so that a fault there is met at once.
+`run_until_idle` is the tests' loop: serial, one change at a time across lanes, the lowest change id
+first, taking each lane's lock as it runs that lane's head, so that a test's drain and the
+production task never drain one lane at once. A due time the dispatcher cannot act on, because its
+lane has a task already or every conversation slot is taken, is not waited for
+(`_seconds_to_next_try`): the task ending wakes it, so it neither spins nor sleeps through.
 
 **A conversation the league ends is found no longer due.** A change type of a conversation's lane
 says, through `conversation_open`, whether its conversation still stands, and the worker asks it
@@ -90,11 +90,11 @@ named. A member's
 request is acknowledged once and is made of jobs that run one after another: `_choose` takes, of
 each lane, the RUNNING change, or else the QUEUED change with the lowest id, and nothing on that
 lane overtakes it — save a queued or already-running change of a kind marked
-`ChangeType.overtakes_a_stop` (`QueueOrder.heads`), which `_choose` takes instead of a stopped head and
-runs to its own end before the head is tried again, every ordinary change still waiting behind
+`ChangeType.overtakes_a_stop` (`QueueOrder.heads`), which `_choose` takes instead of a stopped head
+and runs to its own end before the head is tried again, every ordinary change still waiting behind
 the head. Whether a kind overtakes a stop is read from the kind itself, `Setting.repairs_the_bot`
-set once by `setting_change`, and the queue keeps no list of kinds of its own. Of the lanes that
-can run, the head asked first goes first.
+set once by `setting_change`, and the queue keeps no list of kinds of its own. Of the lanes that can
+run, the head asked first goes first.
 
 **A job that fails stops its lane's chain of changes,** but for the jobs of a settings change
 (below), and an overtaking change still runs past its lane's own stopped head; a stuck post holds
@@ -131,9 +131,9 @@ Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try` and
 
 **A restart tries a stopped job at once.** `start()` makes it due, one stopped on a fault in the
 bot and tried for the last time included, as the restart may bring the correction; it writes no
-line, posts no notice already standing and mentions no one again. A change cut off by the stop, with no job
-failed, carries on from its first job not done. Where recording a stop itself fails, nothing is
-marked: the worker's catch-all logs it and the job runs again, its failure recorded then.
+line, posts no notice already standing and mentions no one again. A change cut off by the stop, with
+no job failed, carries on from its first job not done. Where recording a stop itself fails, nothing
+is marked: the worker's catch-all logs it and the job runs again, its failure recorded then.
 
 **The queue forms no standard line of its own.** A refusal is `log_lines.refusal_line`, a stop
 `log_lines.stop_line` and so on for each of its lines: each standard line is formed in one place. Every line the queue
@@ -299,9 +299,9 @@ _in_the_sweep: ContextVar[bool] = ContextVar("in_the_sweep", default=False)
 
 
 class _StoodStill(Exception):
-    """Raised under `QueueLocks.asking` by an ask that meets the standstill there, to leave the lock and be
-    answered as `_stood_against` answers it; caught by `ask` and `ask_after`, which never let it
-    out."""
+    """Raised under `QueueLocks.asking` by an ask that meets the standstill there, to leave the lock
+    and be answered as `_stood_against` answers it; caught by `ask` and `ask_after`, which never let
+    it out."""
 
 
 #: How long the worker pauses after a fault outside any change (a locked database, say) before it
@@ -1576,10 +1576,10 @@ class ChangeQueue:
 
         A lane whose head's next job is stopped and not yet due (its `next_try_at` in the future,
         or none left) is not runnable and holds only itself, save for a queued change behind it
-        that overtakes a stop (`QueueOrder.heads`), which is taken instead; the stopped head stays stopped
-        and nothing else on the lane runs meanwhile. Of the runnable lanes' heads the one asked
-        first, the lowest id, is taken, so that one runner carrying out one change at a time is
-        deterministic.
+        that overtakes a stop (`QueueOrder.heads`), which is taken instead; the stopped head stays
+        stopped and nothing else on the lane runs meanwhile. Of the runnable lanes' heads the one
+        asked first, the lowest id, is taken, so that one runner carrying out one change at a time
+        is deterministic.
         """
         for change, job in await self._order.runnable(db, lane):
             if (
@@ -2475,15 +2475,15 @@ class ChangeQueue:
         A job that fails is stuck until it is cleared, whatever the kind of the failure.
         The failure is saved in one save, then the stop notice is brought up to date
         (`StopNotice.keep`, which says when it is posted and what it says), and the member's
-        acknowledgement is told, where it can still be updated, once that notice is owed. The caller has put the
-        traceback in the host's log, as the catch-all it is. When the job is tried next is
-        `Tries.next_try`'s, counted from this failure, and a try that fails writes no line.
-        A Retry's try that fails (`retry`) writes one line naming the presser and the kind of
-        fault instead, and leaves the schedule as it stood. A partial result a failure carries
-        is kept on the job, as is the result of a step whose record raised (*partial*); the record a
-        failure carries (`StepFailedOnDiscord.record`) is written in the same save. *row* is the job, or for a check
-        that fails before the change starts, the change's first job not done; *job* names it,
-        the change's own words where none is given.
+        acknowledgement is told, where it can still be updated, once that notice is owed. The caller
+        has put the traceback in the host's log, as the catch-all it is. When the job is tried next
+        is `Tries.next_try`'s, counted from this failure, and a try that fails writes no line. A
+        Retry's try that fails (`retry`) writes one line naming the presser and the kind of fault
+        instead, and leaves the schedule as it stood. A partial result a failure carries is kept on
+        the job, as is the result of a step whose record raised (*partial*); the record a failure
+        carries (`StepFailedOnDiscord.record`) is written in the same save. *row* is the job, or for
+        a check that fails before the change starts, the change's first job not done; *job* names
+        it, the change's own words where none is given.
 
         **The kind of fault a line names** is the sorter's words for *error* (`FaultSorter`), never
         an exception's type or message: for a bot change its check refused, the check's reason;
