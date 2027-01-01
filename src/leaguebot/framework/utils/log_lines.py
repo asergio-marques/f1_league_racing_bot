@@ -884,6 +884,12 @@ def unworked_post_line(called: str) -> str:
     )
 
 
-def deleted_by_hand_line(called: str) -> str:
-    """The log channel's line for the post *called*, found deleted by somebody else."""
+def deleted_by_hand_line(called: str, *, rest_up: bool = False) -> str:
+    """The log channel's line for the post *called*, found deleted by somebody else; *rest_up*
+    where other messages of it still stand."""
+    if rest_up:
+        return (
+            f"⚠️ Somebody deleted part of {called}. The rest stays up, and nothing is put back "
+            "until something on it changes."
+        )
     return f"⚠️ Somebody deleted {called}, so it stays down until something on it changes."

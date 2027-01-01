@@ -1405,6 +1405,7 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.core.cogs.team_cog import TeamCog
     from leaguebot.core.cogs.module_cog import ModuleCog
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
+    from leaguebot.framework.cogs.deletions_cog import DeletionsCog
     from leaguebot.framework.cogs.retry_cog import RetryCog
     from leaguebot.results.cogs.results_cog import ResultsCog
     from leaguebot.weather.cogs.weather_cog import WeatherCog
@@ -1426,6 +1427,7 @@ async def build(settings: Settings) -> LeagueBot:
     await bot.add_cog(AdminReviewCog(bot))
     retry_cog = RetryCog(bot)
     await bot.add_cog(retry_cog)
+    await bot.add_cog(DeletionsCog(bot))
     bot.start_retry_loop = retry_cog.start_loop
     await bot.add_cog(ResultsCog(bot))
     await bot.add_cog(WeatherCog(bot))

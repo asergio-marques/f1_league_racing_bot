@@ -78,7 +78,6 @@ async def test_a_post_deleted_by_hand_stays_deleted_and_is_told_once(posting_env
     assert standing(posting_env.pro) == ["No 4: sun (by hand)"]
 
 
-@_NOT_HEARD
 async def test_several_posts_deleted_at_once_are_each_recorded(posting_env):  # noqa: F811
     """Another bot clears two of Pro's three bulletins in one go. Both are recorded as gone, with a
     line for each, and the third is still up."""
@@ -93,7 +92,6 @@ async def test_several_posts_deleted_at_once_are_each_recorded(posting_env):  # 
         assert await _told_of(posting_env, subject) == lines
 
 
-@_NOT_HEARD
 @pytest.mark.parametrize("part", [0, 1, 2])
 async def test_what_is_left_of_a_post_deleted_in_part_comes_down_with_its_replacement(posting_env, part):  # noqa: F811
     """Somebody deletes one message of a bulletin that stands in three. The part is not put back, and
@@ -111,7 +109,6 @@ async def test_what_is_left_of_a_post_deleted_in_part_comes_down_with_its_replac
     assert await asked(posting_env) == []
 
 
-@_NOT_HEARD
 async def test_every_post_of_a_deleted_channel_is_gone(posting_env):  # noqa: F811
     """Somebody deletes Pro's channel, with two bulletins in it. Both are recorded as gone, and Am's
     is still up. Pro is given another channel, and the two are not brought back there."""
@@ -128,7 +125,6 @@ async def test_every_post_of_a_deleted_channel_is_gone(posting_env):  # noqa: F8
     assert await asked(posting_env) == []
 
 
-@_NOT_HEARD
 @pytest.mark.parametrize("words", ["rain", LONG], ids=["one message", "three messages"])
 async def test_the_bot_does_not_take_its_own_deletion_for_somebody_else_s(posting_env, words):  # noqa: F811
     """A bulletin is replaced, and another is no longer wanted. Discord tells the bot of each message
@@ -146,7 +142,6 @@ async def test_the_bot_does_not_take_its_own_deletion_for_somebody_else_s(postin
     assert await _lines(posting_env) == []
 
 
-@_NOT_HEARD
 @pytest.mark.parametrize("where", ["another message of the channel", "another server"])
 async def test_a_deletion_that_is_not_of_the_bot_s_posts_is_passed_over(posting_env, where):  # noqa: F811
     """A message the bot never posted is deleted in Pro's channel, or Discord tells the bot of a
@@ -164,7 +159,6 @@ async def test_a_deletion_that_is_not_of_the_bot_s_posts_is_passed_over(posting_
     assert await _lines(posting_env) == []
 
 
-@_NOT_HEARD
 async def test_a_post_deleted_by_hand_while_its_replacement_is_being_sent(posting_env):  # noqa: F811
     """Discord is slow to take the bulletin that is to replace another, and somebody deletes the old
     one meanwhile. The new one goes up once, is recorded as up, and nothing is stuck."""

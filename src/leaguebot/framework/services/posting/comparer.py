@@ -53,8 +53,10 @@ _STANDING = (PostState.UP, PostState.COMING_DOWN, PostState.CLOSED)
 
 
 def stands(record: PostRecord) -> bool:
-    """Whether messages of *record* stand that the bot is still to delete."""
-    return bool(record.message_ids) and record.state in _STANDING
+    """Whether messages of *record* stand that the bot is still to delete: those somebody else
+    left of a post in several among them."""
+    return bool(record.message_ids) and (
+        record.state in _STANDING or (record.state is PostState.GONE and record.in_part))
 
 
 def _differs(facts: Mapping[str, Any], shown: Mapping[str, Any]) -> bool:

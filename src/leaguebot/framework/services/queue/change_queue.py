@@ -225,7 +225,12 @@ from leaguebot.framework.services.posting.channel_tell_change import KIND as CHA
 from leaguebot.framework.services.posting.comparer import Comparer
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.posting.wake_up import MARK, STEP, WakeUp
-from leaguebot.framework.services.posting.poster import Poster, bring_back
+from leaguebot.framework.services.posting.poster import (
+    DELETED,
+    Poster,
+    bring_back,
+    deletion_to_record,
+)
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -2807,6 +2812,17 @@ class ChangeQueue:
         """Discard on the stop notice *notice_message_id*, pressed through *interaction*: a press
         on the notice's button, which `Discards` carries out or refuses."""
         await self._discards.discard(notice_message_id, interaction)
+
+    async def messages_deleted(
+        self, channel_id: int, message_ids: Collection[int] | None
+    ) -> None:
+        """Somebody deleted *message_ids* of *channel_id*, or, None, the channel itself. Where a
+        post stands in them, a save of the bot's own is asked to record it."""
+        async with get_connection(self._db_path) as db:
+            payload = await deletion_to_record(db, channel_id, message_ids)
+        if payload is not None:
+            await self.ask(
+                DELETED, payload, what="Recording a deleted post", origin=ChangeOrigin.BOT)
 
     async def _save_result(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, row: aiosqlite.Row,

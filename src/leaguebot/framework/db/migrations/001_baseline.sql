@@ -1245,7 +1245,9 @@ CREATE TABLE posts (
     due_at      TEXT,
     first_up_at TEXT,
     state       TEXT    NOT NULL CHECK (state IN
-                ('WAITING', 'UP', 'DISCARDED', 'GONE', 'COMING_DOWN', 'LEFT', 'CLOSED'))
+                ('WAITING', 'UP', 'DISCARDED', 'GONE', 'COMING_DOWN', 'LEFT', 'CLOSED')),
+    -- Whether somebody else deleted some messages of it, `message_ids` naming those that stand.
+    in_part     INTEGER NOT NULL DEFAULT 0 CHECK (in_part IN (0, 1))
 );
 CREATE INDEX posts_by_subject ON posts (kind, subject);
 

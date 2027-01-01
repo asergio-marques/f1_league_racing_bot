@@ -26,6 +26,12 @@ as Discord refuses that of a message deleted. The job notes that it is sending b
 note still there at the next try means the bot stopped, and past the few minutes Discord knows a
 tag for, the log channel says a second copy may stand.
 
+**A post somebody else deletes is recorded as gone** and said so once (`_record_deleted`), in a
+save of the bot's own. The bot's own deletions are told apart by the record: what it takes down is
+marked as coming down first, and what an edit no longer needs is out of the record once the edit is
+saved, which the save of a deletion heard meanwhile waits for. Where one message of a post in
+several is deleted, the rest stands until the post is replaced or due to come down.
+
 **An edit changes the messages that are up,** where they are, and notifies nobody. Where the
 issue after them was discarded, they are still the post, and keep their own facts that need a new
 one. It swaps the
@@ -53,7 +59,12 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import StepFailedOnDiscord, StepResult, left_standing
+from leaguebot.framework.models.change import (
+    StepFailedOnDiscord,
+    StepResult,
+    Verdict,
+    left_standing,
+)
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix
 from leaguebot.framework.models.posts import (
     NOTHING,
@@ -79,8 +90,8 @@ from leaguebot.framework.services.posting.standing_post_handler import (
     edit_standing,
     post_standing,
 )
-from leaguebot.framework.services.queue.change_types import StepContext
-from leaguebot.framework.services.queue.job_kinds import Payload, PostJob
+from leaguebot.framework.services.queue.change_types import CheckContext, StepContext
+from leaguebot.framework.services.queue.job_kinds import Payload, PostJob, SaveJob
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import post_store, queue_store, step_store
 from leaguebot.framework.utils.channels import as_text_channel
@@ -92,6 +103,9 @@ from leaguebot.framework.utils.log_lines import (
     posted_as_text_line,
     second_copy_line,
 )
+
+#: The save that records what somebody else deleted.
+DELETED = "post.deleted"
 
 #: What the bot needs in a channel to post there.
 _NEEDS = ("view_channel", "send_messages")
@@ -116,6 +130,24 @@ async def clear_records(db: aiosqlite.Connection) -> None:
     await step_store.clear(db)
 
 
+async def deletion_to_record(
+    db: aiosqlite.Connection, channel_id: int, message_ids: Collection[int] | None
+) -> dict[str, Any] | None:
+    """What the save `DELETED` is asked with where *message_ids* of *channel_id* (None: the
+    channel itself) were deleted; None where no post stands in them. It waits for an edit of each
+    such post, whose record then no longer names what the edit itself deleted."""
+    posts = await post_store.standing_in(db, channel_id, message_ids)
+    if not posts:
+        return None
+    return {
+        "channel_id": channel_id,
+        "message_ids": None if message_ids is None else sorted(message_ids),
+        "waits_for": [
+            _named(Work.EDIT)({"kind": each.kind, "subject": each.subject}) for each in posts
+        ],
+    }
+
+
 async def _channel(bot: LeagueBot, channel_id: int) -> discord.TextChannel | None:
     """The channel *channel_id*, asked of Discord where the bot does not hold it; None where it
     is gone from the server."""
@@ -136,10 +168,11 @@ class Poster:
         self._locks = locks
         self._sorter = sorter
 
-    def jobs(self) -> tuple[PostJob, ...]:
-        """The jobs, for the queue to register. Each is asked with a payload naming the post's
+    def jobs(self) -> tuple[PostJob | SaveJob, ...]:
+        """The jobs, for the queue to register. Each on a post is asked with a payload naming its
         `kind`, `subject` and `queue`, what the lines call it (`called`), the `place` of its kind
-        and when it was due (`due_at`, None: as asked)."""
+        and when it was due (`due_at`, None: as asked); the save `DELETED` with what
+        `deletion_to_record` gives."""
         return (
             PostJob(
                 kind=Work.PUT_UP.value, before=self._mark_waiting, run=self._put_up,
@@ -166,7 +199,39 @@ class Poster:
                 called=_called, doing=_doing("deleting"), place=_place,
                 due_at=_due, waits_for=_waits_for,
             ),
+            SaveJob(
+                kind=DELETED, check=self._check_deleted, run=self._record_deleted,
+                doing=lambda _payload: "Recording a deleted post",
+                queue=lambda _payload: "league", repeatable=True, waits_for=_waits_for,
+                name=lambda payload: (
+                    f"{DELETED}:{payload['channel_id']}:{payload['message_ids']}"),
+            ),
         )
+
+    async def _check_deleted(self, _db: aiosqlite.Connection, _ctx: CheckContext) -> Verdict:
+        return Verdict.go()
+
+    async def _record_deleted(self, db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+        """Record as gone each post the deletion took from, keeping the messages of it still
+        standing, and say so once for each."""
+        gone: list[int] | None = ctx.payload["message_ids"]
+        records = await post_store.standing_in(db, ctx.payload["channel_id"], gone)
+        lines: list[str] = []
+        queues: set[str] = set()
+        for record in records:
+            left = [] if gone is None else [each for each in record.message_ids if each not in gone]
+            await post_store.gone(db, record.id, left=left)
+            queues.add(record.queue)
+            # Gone already, it has been said.
+            if record.state is PostState.UP:
+                kind = self._register.every_post()[record.kind]
+                read = await kind.read(db, (record.queue,), ctx.now)
+                called = (
+                    kind.called(read, record.subject) if record.subject in kind.subjects(read)
+                    else f"the {record.kind} post of {record.subject}"
+                )
+                lines.append(deleted_by_hand_line(called, rest_up=bool(left)))
+        return StepResult(touches=tuple(sorted(queues)), lines=tuple(lines))
 
     async def _looked(
         self, db: aiosqlite.Connection, ctx: StepContext
@@ -445,7 +510,7 @@ class Poster:
         replaces stays the newest, so that a post discarded is not brought back by the move."""
         made = result.result
         if "gone" in made:
-            await post_store.mark(db, made["gone"], PostState.GONE, message_ids=[])
+            await post_store.gone(db, made["gone"], left=())
         await self._record_put_up(db, ctx, result)
         if "moved" not in made:
             return
@@ -542,7 +607,7 @@ class Poster:
             await post_store.shows(
                 db, made["edited"], facts=made["facts"], message_ids=made["message_ids"])
         elif "gone" in made:
-            await post_store.mark(db, made["gone"], PostState.GONE, message_ids=made["standing"])
+            await post_store.gone(db, made["gone"], left=made["standing"])
 
     async def _mark_coming_down(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
         """Record as coming down every issue whose messages are to stand no longer: all of them
@@ -646,7 +711,8 @@ def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
     """The end of an edit that found a message of the issue *post_id* deleted, those in
     *standing* still there."""
     return StepResult(
-        result={"gone": post_id, "standing": standing}, lines=(deleted_by_hand_line(called),))
+        result={"gone": post_id, "standing": standing},
+        lines=(deleted_by_hand_line(called, rest_up=bool(standing)),))
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:

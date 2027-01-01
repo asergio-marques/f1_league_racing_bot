@@ -91,6 +91,8 @@ class PostRecord:
     due_at: datetime | None
     first_up_at: datetime | None
     state: PostState
+    #: Whether somebody else deleted some of its messages, those it still names standing.
+    in_part: bool = False
 
 
 @dataclass(frozen=True)

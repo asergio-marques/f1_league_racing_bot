@@ -5,7 +5,7 @@ commits. The store imports no service.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -24,7 +24,8 @@ def _stored(moment: datetime | None) -> str | None:
 
 
 _COLUMNS = (
-    "id, kind, subject, queue, channel_id, message_ids, facts, due_at, first_up_at, state")
+    "id, kind, subject, queue, channel_id, message_ids, facts, due_at, first_up_at, state, "
+    "in_part")
 
 
 def _records(rows: Iterable[aiosqlite.Row]) -> list[PostRecord]:
@@ -35,6 +36,7 @@ def _records(rows: Iterable[aiosqlite.Row]) -> list[PostRecord]:
             message_ids=tuple(json.loads(row["message_ids"])),
             facts=json.loads(row["facts"]), due_at=_moment(row["due_at"]),
             first_up_at=_moment(row["first_up_at"]), state=PostState(row["state"]),
+            in_part=bool(row["in_part"]),
         )
         for row in rows
     ]
@@ -63,6 +65,21 @@ async def of_subject(db: aiosqlite.Connection, subject: str) -> dict[str, list[P
     for record in _records(await cursor.fetchall()):
         found.setdefault(record.kind, []).append(record)
     return found
+
+
+async def standing_in(
+    db: aiosqlite.Connection, channel_id: int, message_ids: Collection[int] | None
+) -> list[PostRecord]:
+    """The issues up, or gone in part, in *channel_id* that name any of *message_ids* (None: any
+    message), oldest first."""
+    cursor = await db.execute(
+        f"SELECT {_COLUMNS} FROM posts WHERE channel_id = ? AND state IN (?, ?) ORDER BY id",
+        (channel_id, PostState.UP.value, PostState.GONE.value))
+    return [
+        record for record in _records(await cursor.fetchall())
+        if record.message_ids
+        and (message_ids is None or not set(message_ids).isdisjoint(record.message_ids))
+    ]
 
 
 async def issue(
@@ -124,6 +141,14 @@ async def mark(
         await db.execute(
             "UPDATE posts SET message_ids = ? WHERE id = ?",
             (json.dumps(list(message_ids)), post_id))
+
+
+async def gone(db: aiosqlite.Connection, post_id: int, *, left: Sequence[int]) -> None:
+    """Record the issue *post_id* as deleted by somebody else, the messages *left* of it still
+    standing."""
+    await db.execute(
+        "UPDATE posts SET state = ?, message_ids = ?, in_part = ? WHERE id = ?",
+        (PostState.GONE.value, json.dumps(list(left)), bool(left), post_id))
 
 
 async def put_last(db: aiosqlite.Connection, post_id: int) -> None:
