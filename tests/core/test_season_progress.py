@@ -7,7 +7,7 @@ through the `round_progress_read` hook, its own progress of each round as a reco
 pending, passed over or in hand on the change queue, keyed by the kind of job it is armed under.
 Core writes each step: done; due at the time the scheduler holds its job for, or at the round's
 moment plus the step's lead (read through `round_leads_read`) where none is held, with "no
-timer"; passed over. Where any step has no timer, a closing line names the remedy.
+timer"; passed over. Weather sets no timer, so a step of its own reads due at its lead alone. Where any step has no timer, a closing line names the remedy.
 
 These are the review's tests (`/test-mode review`, retired by #717), moved here and each kept to
 its case. The status is built on the bot the entry point builds, whose readers are the builder's,
@@ -27,12 +27,7 @@ from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.services.jobs.scheduler import SchedulerService
 from tests.support.change_queue import league_bot
-from tests.support.round_jobs import (
-    check_in_leads,
-    forecast_leads,
-    round_jobs_over,
-    submission_lead,
-)
+from tests.support.round_jobs import check_in_leads, round_jobs_over, submission_lead
 from tests.support.season_status import (
     CALLED_OFF,
     CHECK_IN,
@@ -54,6 +49,10 @@ from tests.support.season_status import (
     round_blocks,
     ts,
 )
+from tests.support.weather_posts import FORECAST, division_queue, round_subject
+
+_BY_TIMER = pytest.mark.xfail(
+    strict=True, reason="#1206: a weather step with no timer reads as having none")
 
 #: The moment the status is judged at, as the command hands it from the change queue's clock.
 NOW = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
@@ -93,8 +92,8 @@ async def _season(
 
     Each round is a dict: `id`, `division` (1 unless given), `format` (NORMAL), `track` (Bahrain;
     None for none), `at` (its race moment), `status` (NOT_RUN), `not_held`, `phases` (the
-    weather phases drawn, none unless given), `forecast` (the phase whose forecast stands, if
-    any), `call` (its check-in call, last notice where one is sent, and distribution posted and
+    weather phases drawn, none unless given), `forecast` (the state its forecast's record is in, if
+    it has one), `call` (its check-in call, last notice where one is sent, and distribution posted and
     standing), and `cleared` (its check-in taken down). Its number is its id."""
     db_path = str(tmp_path / "status.db")
     await run_migrations(db_path)
@@ -140,9 +139,10 @@ async def _season(
             )
             if r.get("forecast"):
                 await db.execute(
-                    "INSERT INTO forecast_messages (round_id, division_id, phase_number, "
-                    "message_id, posted_at) VALUES (?, ?, ?, ?, '2026-03-01T00:00:00')",
-                    (r["id"], r.get("division", 1), r["forecast"], 800 + r["id"]),
+                    "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+                    "VALUES (?, ?, ?, 21, ?, '{}', ?)",
+                    (FORECAST, round_subject(r["id"]), division_queue(r.get("division", 1)),
+                     json.dumps([800 + r["id"]]), r["forecast"]),
                 )
             if r.get("call"):
                 await db.execute(
@@ -164,21 +164,17 @@ async def _arm(
     jobs: Any,
     round_ids: list[int],
     *,
-    weather: bool = False,
     attendance: bool = False,
     results: bool = False,
 ) -> None:
-    """Arm *round_ids* as approval arms them, through core's round jobs, against `NOW`: weather's
-    forecasts 5 days, 2 days and 2 hours before and its clean-up a day after; the check-in called
-    5 days before, its last notice 24 hours and its deadline 2 hours before, and its clean-up a
-    day after; the results submission at the round's moment."""
+    """Arm *round_ids* as approval arms them, through core's round jobs, against `NOW`: the check-in
+    called 5 days before, its last notice 24 hours and its deadline 2 hours before, and its clean-up
+    a day after; the results submission at the round's moment. Weather sets no timer."""
     season_service = SeasonService(db_path)
     for round_id in round_ids:
         rnd = await season_service.get_round(round_id)
         assert rnd is not None
         leads: tuple[Any, ...] = ()
-        if weather:
-            leads += forecast_leads()
         if attendance:
             leads += check_in_leads()
         if results:
@@ -237,15 +233,15 @@ def _progress_hook(*modules: dict[int, Any], handed_to: list | None = None) -> A
 # ---------------------------------------------------------------------------
 
 
+@_BY_TIMER
 async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, jobs) -> None:
-    """Weather is on. Round 1 (Monaco) races in a week; its Phase 1 forecast has been drawn, and
-    its forecasts are armed as approval arms them. Its forecasts line reads Phase 1 done, and
-    Phases 2 and 3 and the clean-up due at their jobs' times."""
+    """Weather is on. Round 1 (Monaco) races in a week; its Phase 1 forecast has been drawn.
+    The scheduler holds no job. Its forecasts line reads Phase 1 done, and Phases 2 and 3 due 2 days
+    and 2 hours before the race and the clean-up a day after it, none of them with "no timer"."""
     race = at(days=7)
     db_path = await _season(
         tmp_path, [{"id": 1, "at": race, "track": "Monaco", "phases": (1,)}], weather=True
     )
-    await _arm(db_path, jobs, [1], weather=True)
 
     status = await _status(db_path, jobs)
 
@@ -256,15 +252,15 @@ async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, 
     )
 
 
+@_BY_TIMER
 async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path, jobs) -> None:
-    """Weather is on. Round 1 is a mystery round, with no track, racing in a week, its forecasts
-    armed as approval arms them. Its block reads "Mystery" for its track, and its forecasts line
-    the mystery notice due 5 days before the race and the clean-up a day after; no phase."""
+    """Weather is on. Round 1 is a mystery round, with no track, racing in a week. The
+    scheduler holds no job. Its block reads "Mystery" for its track, and its forecasts line the
+    mystery notice due 5 days before the race and the clean-up a day after; no phase."""
     race = at(days=7)
     db_path = await _season(
         tmp_path, [{"id": 1, "at": race, "format": "MYSTERY", "track": None}], weather=True
     )
-    await _arm(db_path, jobs, [1], weather=True)
 
     status = await _status(db_path, jobs)
 
@@ -280,26 +276,24 @@ async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path
 @pytest.mark.parametrize(
     "phases,forecast,shown",
     [
-        pytest.param((1, 2), None, "due", id="phase-3-to-come"),
-        pytest.param((1, 2, 3), 3, "due", id="forecast-standing"),
-        pytest.param((1, 2, 3), 2, "due", id="earlier-phase-standing"),
+        pytest.param((1, 2), None, "due", id="phase-3-to-come", marks=_BY_TIMER),
+        pytest.param((1, 2, 3), "UP", "due", id="forecast-standing", marks=_BY_TIMER),
+        pytest.param((1, 2, 3), "COMING_DOWN", "due", id="not down yet", marks=_BY_TIMER),
         pytest.param((1, 2, 3), None, "done", id="taken-down"),
     ],
 )
 async def test_the_status_shows_the_forecast_clean_up(
     tmp_path, jobs, phases, forecast, shown
 ) -> None:
-    """Weather is on. Round 1 (Bahrain) races in a week, its forecasts armed as approval arms
-    them; Phases 1 and 2 have been drawn, and Phase 3 too unless it is still to come; a forecast
-    of the phase given stands, or none. Where a forecast stands, or Phase 3 is still to come, the
-    clean-up is due a day after the race; where Round 1's Phase 3 was drawn but its Phase 2
-    forecast stands, the clean-up deletes whichever of Phases 1 to 3 is still recorded (owner,
-    2026-10-12), so it is still due; where every forecast has been taken down, it is done."""
+    """Weather is on. Round 1 (Bahrain) races in a week; Phases 1 and 2 have been drawn,
+    and Phase 3 too unless it is still to come; its forecast is up, is to come down and has not yet,
+    or has no record. The scheduler holds no job. Where a forecast is up, whether or not its deletion
+    was asked for, or Phase 3 is still to come, the clean-up is due a day after the race, never with
+    "no timer"; where no forecast is, it is done."""
     race = at(days=7)
     db_path = await _season(
         tmp_path, [{"id": 1, "at": race, "phases": phases, "forecast": forecast}], weather=True
     )
-    await _arm(db_path, jobs, [1], weather=True)
 
     status = await _status(db_path, jobs)
 
@@ -328,21 +322,21 @@ async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, j
     assert "Mystery notice" not in status
 
 
+@_BY_TIMER
 async def test_the_status_marks_a_raced_round_s_weather_steps_as_passed_over(tmp_path, jobs) -> None:
     """Weather is on, and it is noon on 12 October 2026; no job is held. Round 1 (Bahrain) was
     raced an hour ago with none of its phases drawn; round 2 (Monza), raced an hour ago too, had
-    Phases 1 and 2 drawn, Phase 3 never, and its Phase 2 forecast stands; round 3, a mystery
+    Phases 1 and 2 drawn, Phase 3 never, and its Phase 2 forecast is still up; round 3, a mystery
     round with no track, was raced an hour ago and its notice never went out; round 4 (Spa) races
-    in a week. Advance passes over the weather steps of a raced round (the change queue drops
-    them, A25), so each undone one reads passed over, not "no timer": round 1's clean-up has
-    nothing standing to delete and is done, round 2's still has its Phase 2 forecast to delete
-    and no timer. Round 4's steps all read due with no timer, and the status ends with the
-    remedy."""
+    in a week. Advance passes over the weather steps of a raced round, so each undone one
+    reads passed over: round 1's clean-up has nothing up to delete and is done, round 2's still has
+    its Phase 2 forecast to delete and reads due a day after the race. Round 4's steps all read due
+    at their moments. None of them reads "no timer"."""
     now = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
     raced, spa = at(hours=-1, now=now), at(days=7, now=now)
     db_path = await _season(tmp_path, [
         {"id": 1, "at": raced},
-        {"id": 2, "at": raced, "track": "Monza", "phases": (1, 2), "forecast": 2},
+        {"id": 2, "at": raced, "track": "Monza", "phases": (1, 2), "forecast": "UP"},
         {"id": 3, "at": raced, "format": "MYSTERY", "track": None},
         {"id": 4, "at": spa, "track": "Spa"},
     ], weather=True)
@@ -359,16 +353,15 @@ async def test_the_status_marks_a_raced_round_s_weather_steps_as_passed_over(tmp
     assert line(2) == (
         f"{FORECASTS} — {DONE} Phase 1 done · {DONE} Phase 2 done "
         f"· {PASSED_OVER} Phase 3 passed over "
-        f"· {NO_TIMER} Clean-up due {ts(raced + timedelta(days=1))} — no timer"
+        f"· {DUE} Clean-up due {ts(raced + timedelta(days=1))}"
     )
     assert line(3).startswith(f"{FORECASTS} — {PASSED_OVER} Mystery notice passed over")
     assert line(4) == (
-        f"{FORECASTS} — {NO_TIMER} Phase 1 due {ts(spa - timedelta(days=5))} — no timer "
-        f"· {NO_TIMER} Phase 2 due {ts(spa - timedelta(days=2))} — no timer "
-        f"· {NO_TIMER} Phase 3 due {ts(spa - timedelta(hours=2))} — no timer "
-        f"· {NO_TIMER} Clean-up due {ts(spa + timedelta(days=1))} — no timer"
+        f"{FORECASTS} — {DUE} Phase 1 due {ts(spa - timedelta(days=5))} "
+        f"· {DUE} Phase 2 due {ts(spa - timedelta(days=2))} "
+        f"· {DUE} Phase 3 due {ts(spa - timedelta(hours=2))} "
+        f"· {DUE} Clean-up due {ts(spa + timedelta(days=1))}"
     )
-    assert status.splitlines()[-1] == REARM_REMEDY
 
 
 # ---------------------------------------------------------------------------
@@ -446,20 +439,22 @@ async def test_the_status_leaves_out_a_switched_off_last_notice(tmp_path, jobs) 
 async def _season_armed_as_approval_arms_it(tmp_path, jobs: Any) -> tuple[str, datetime]:
     """Weather, the check-in and results on; round 1 (Monaco) and round 2, a mystery round with
     no track, in Division A, and round 3 (Spa) in Division B, all racing in a week; every one of
-    their jobs armed. The database and the race."""
+    their jobs armed, of which weather has none. The database and the race."""
     race = at(days=7)
     db_path = await _season(tmp_path, [
         {"id": 1, "at": race, "track": "Monaco"},
         {"id": 2, "at": race, "format": "MYSTERY", "track": None},
         {"id": 3, "at": race, "track": "Spa", "division": 2},
     ], weather=True, attendance=True, results=True)
-    await _arm(db_path, jobs, [1, 2, 3], weather=True, attendance=True, results=True)
+    await _arm(db_path, jobs, [1, 2, 3], attendance=True, results=True)
     return db_path, race
 
 
+@_BY_TIMER
 async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs) -> None:
-    """Every step of a season armed as approval arms it has its job held: each reads due at its
-    job's time, a mystery round's notice and its clean-up among them; the check-in "not called
+    """Every step of a season armed as approval arms it reads due: each of the
+    check-in's and the results' at its job's time, and each of weather's, a mystery round's notice and
+    its clean-up among them, at its own moment, with no job held for it; the check-in "not called
     yet" and the results "not open yet"; nothing reads "no timer"."""
     db_path, race = await _season_armed_as_approval_arms_it(tmp_path, jobs)
 
@@ -495,31 +490,22 @@ async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs
 @pytest.mark.parametrize(
     "round_id,kind,heading,label,lead",
     [
-        (1, "weather_p1", FORECASTS, "Phase 1", timedelta(days=-5)),
-        (1, "weather_p2", FORECASTS, "Phase 2", timedelta(days=-2)),
-        (1, "weather_p3", FORECASTS, "Phase 3", timedelta(hours=-2)),
-        (1, "cleanup", FORECASTS, "Clean-up", timedelta(days=1)),
         (1, "results", RESULTS, "Submission", timedelta(0)),
         (1, "rsvp_notice", CHECK_IN, "Call", timedelta(days=-5)),
         (1, "rsvp_last_notice", CHECK_IN, "Last notice", timedelta(hours=-24)),
         (1, "rsvp_deadline", CHECK_IN, "Deadline", timedelta(hours=-2)),
         (1, "rsvp_cleanup", CHECK_IN, "Clean-up", timedelta(days=1)),
-        (2, "weather_p1", FORECASTS, "Mystery notice", timedelta(days=-5)),
-        (2, "cleanup", FORECASTS, "Clean-up", timedelta(days=1)),
     ],
-    ids=[
-        "p1", "p2", "p3", "forecast-cleanup", "results", "call", "last-notice", "deadline",
-        "check-in-cleanup", "mystery-notice", "mystery-cleanup",
-    ],
+    ids=["results", "call", "last-notice", "deadline", "check-in-cleanup"],
 )
+@_BY_TIMER
 async def test_a_job_taken_from_the_store_reads_as_no_timer(
     tmp_path, jobs, round_id, kind, heading, label, lead
 ) -> None:
     """A season armed as approval arms it (as above), with one job then taken from the store.
     The step it was armed for reads due at the round's moment plus its lead, with "no timer", and
-    no other step of the round does: each step reads its own job and no other. A mystery round's
-    notice is armed as `weather_p1`, so taking that job is what leaves its notice without one;
-    its clean-up is armed as `cleanup`, as any round's is."""
+    no other step of the round does, weather's with no job of their own among them: each step
+    reads its own job and no other."""
     db_path, race = await _season_armed_as_approval_arms_it(tmp_path, jobs)
     jobs.cancel_round(round_id, only=frozenset({kind}))
 

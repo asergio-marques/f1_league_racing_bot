@@ -24,12 +24,7 @@ from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.services.jobs.scheduler import SchedulerService
 from tests.support.change_queue import league_bot, league_queue
-from tests.support.round_jobs import (
-    check_in_leads,
-    forecast_leads,
-    round_jobs_over,
-    submission_lead,
-)
+from tests.support.round_jobs import check_in_leads, round_jobs_over, submission_lead
 from tests.support.season_status import (
     BY_ADVANCE,
     CALLED_OFF,
@@ -167,21 +162,17 @@ async def _arm(
     jobs: Any,
     round_id: int,
     *,
-    weather: bool = False,
     attendance: bool = False,
     results: bool = False,
     notice_days: int = 4,
 ) -> None:
     """Arm *round_id*'s jobs as approval arms them, through core's round jobs, against `NOW`:
-    weather's forecasts at 5 days, 2 days and 2 hours and its clean-up a day after; the check-in
-    called *notice_days* before, its last notice 24 hours and its deadline 2 hours before, and
+    the check-in called *notice_days* before, its last notice 24 hours and its deadline 2 hours before, and
     its clean-up a day after; the results submission at the round's moment, which approval arms
     whatever the modules, save under test mode with results on and weather off."""
     rnd = await SeasonService(db_path).get_round(round_id)
     assert rnd is not None
     leads: tuple[Any, ...] = ()
-    if weather:
-        leads += forecast_leads()
     if attendance:
         leads += check_in_leads(notice_days=notice_days)
     if results:
