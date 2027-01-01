@@ -18,7 +18,7 @@ import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from tests.support.change_queue import Account, button_rows
+from tests.support.change_queue import Account, button_rows, record_stop_notice
 from tests.support.channel_uses import setting_channels_given
 from tests.support.held_messages import held_messages_given, held_on
 from tests.support.session_posts import record_session_post
@@ -29,31 +29,31 @@ from tests.support.session_posts import record_session_post
 async def test_notice_message_ids_on_returns_standing_stop_notices(tmp_path):
     """A stop notice stands while its job is stopped, and the purge must leave it.
 
-    A job stopped on a running change keeps its notice; a job since cleared, and a job of a
-    change since discarded, keep only a stale record of theirs, which is not a notice standing.
+    Two jobs are stopped. The notice of one stands in the log channel, which has not taken the
+    other's yet; a third job waits its turn. The purge is given the one message that stands.
     """
     from leaguebot.framework.services.queue.queue_records import notice_message_ids_on
 
     path = str(tmp_path / "league.db")
     await run_migrations(path)
     async with get_connection(path) as db:
-        for change_id, state, done_at, notice in (
-            (1, "RUNNING", None, 9001),
-            (2, "DONE", "2026-12-01T10:00:00+00:00", 9002),
-            (3, "DISCARDED", None, 9003),
-            (4, "QUEUED", None, None),
+        for change_id, lane, state, failing_since in (
+            (1, "league", "RUNNING", _POSTED_AT),
+            (2, "channel:7", "RUNNING", _POSTED_AT),
+            (3, "league", "QUEUED", None),
         ):
             await db.execute(
-                "INSERT INTO queued_changes (id, kind, dedup_key, payload, origin, state, what) "
-                "VALUES (?, 'core.test', 'core.test', '{}', 'MEMBER', ?, 'a test change')",
-                (change_id, state),
+                "INSERT INTO queued_changes (id, kind, dedup_key, payload, origin, state, what, "
+                "lane) VALUES (?, 'core.test', 'core.test', '{}', 'MEMBER', ?, 'a test change', ?)",
+                (change_id, state, lane),
             )
             await db.execute(
-                "INSERT INTO queued_change_steps (change_id, position, name, done_at, tries, "
-                "failing_since, last_failure, notice_message_id, notice_channel_id) "
-                "VALUES (?, 0, 'post', ?, 1, '2026-12-01T09:00:00+00:00', 'refused', ?, ?)",
-                (change_id, done_at, notice, None if notice is None else 500),
+                "INSERT INTO queued_change_steps (id, change_id, position, name, failing_since) "
+                "VALUES (?, ?, 0, 'post', ?)",
+                (change_id, change_id, failing_since),
             )
+        await record_stop_notice(db, "job:1", 9001, 500)
+        await record_stop_notice(db, "job:2", None, 500)
         await db.commit()
 
         standing = await notice_message_ids_on(db)
@@ -100,21 +100,16 @@ async def _core_messages(db) -> frozenset[int]:
         "'[1032, 1033]', ?)",
         (_POSTED_AT,),
     )
-    for change_id, state, done_at, notice in (
-        (1, "RUNNING", None, 1041),
-        (2, "DONE", _POSTED_AT, 1042),
-    ):
-        await db.execute(
-            "INSERT INTO queued_changes (id, kind, dedup_key, payload, origin, state, what) "
-            "VALUES (?, 'core.test', 'core.test', '{}', 'MEMBER', ?, 'a test change')",
-            (change_id, state),
-        )
-        await db.execute(
-            "INSERT INTO queued_change_steps (change_id, position, name, done_at, tries, "
-            "failing_since, last_failure, notice_message_id, notice_channel_id) "
-            "VALUES (?, 0, 'post', ?, 1, ?, 'refused', ?, 500)",
-            (change_id, done_at, _POSTED_AT, notice),
-        )
+    await db.execute(
+        "INSERT INTO queued_changes (id, kind, dedup_key, payload, origin, state, what) "
+        "VALUES (1, 'core.test', 'core.test', '{}', 'MEMBER', 'RUNNING', 'a test change')"
+    )
+    await db.execute(
+        "INSERT INTO queued_change_steps (id, change_id, position, name, tries, failing_since, "
+        "last_failure) VALUES (1, 1, 0, 'post', 1, ?, 'refused')",
+        (_POSTED_AT,),
+    )
+    await record_stop_notice(db, "job:1", 1041, 500)
     return frozenset({1001, 1011, 1012, 1013, 1021, 1022, 1031, 1032, 1033, 1041})
 
 
@@ -295,7 +290,7 @@ _MESSAGE_COLUMNS = {
     ("divisions", "calendar_message_ids"): "core",
     ("season_review_prompts", "message_id"): "core",
     ("season_review_prompts", "report_message_ids"): "core",
-    ("queued_change_steps", "notice_message_id"): "core",
+    ("stop_notices", "message_id"): "core",
     ("forecast_messages", "message_id"): "weather",
     ("forecast_messages", "message_ids"): "weather",
     ("session_results_posts", "results_message_id"): "results",
@@ -337,6 +332,7 @@ _MESSAGE_COLUMNS = {
 }
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: a stop notice is still kept on its job, not in a table")
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

@@ -51,6 +51,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import DEFAULT, AsyncMock, MagicMock
 
+import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
@@ -1033,8 +1034,53 @@ async def change_rows(db_path: str) -> list[dict[str, Any]]:
         return [dict(row) for row in await cursor.fetchall()]
 
 
+async def _notices_in_their_table(db: aiosqlite.Connection) -> bool:
+    """Whether the stop notices have their own table, `stop_notices` (#1206), rather than two
+    columns of each job."""
+    cursor = await db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'stop_notices'")
+    return await cursor.fetchone() is not None
+
+
+async def record_stop_notice(db: aiosqlite.Connection, name: str, message_id: int | None,
+                             channel_id: int = LOG_CHANNEL_ID) -> None:
+    """Record, on *db*, the notice *name* as the message *message_id* of *channel_id*, or as one
+    the log channel has not taken yet, with no *message_id*. A notice is named for what it is of:
+    "job:<id>", "queue:<queue>" for the stuck post of a queue, or "edits:<channel id>" for the
+    failed edits of a channel. `words` is what it says; any other column of the table can be left
+    out. The caller commits."""
+    if await _notices_in_their_table(db):
+        await db.execute(
+            "INSERT INTO stop_notices (name, channel_id, message_id, words) VALUES (?, ?, ?, ?)",
+            (name, channel_id, message_id, "stopped"),
+        )
+        return
+    await db.execute(
+        "UPDATE queued_change_steps SET notice_message_id = ?, notice_channel_id = ? WHERE id = ?",
+        (message_id, channel_id, int(name.removeprefix("job:"))),
+    )
+
+
+async def _add_notices(db: aiosqlite.Connection, rows: list[dict[str, Any]]) -> None:
+    """Give each of *rows*, jobs, the message its stop notice is, as `notice_message_id` and
+    `notice_channel_id`: its own notice, or its queue's where it is the post stuck there."""
+    if not await _notices_in_their_table(db):
+        return
+    cursor = await db.execute("SELECT name, message_id, channel_id FROM stop_notices")
+    notices = {row["name"]: row for row in await cursor.fetchall()}
+    cursor = await db.execute("SELECT id, lane FROM queued_changes")
+    queues = {row["id"]: row["lane"] for row in await cursor.fetchall()}
+    for row in rows:
+        notice = notices.get(f"job:{row['id']}")
+        if notice is None and row["done_at"] is None and row["failing_since"] is not None:
+            notice = notices.get(f"queue:{queues[row['change_id']]}")
+        row["notice_message_id"] = None if notice is None else notice["message_id"]
+        row["notice_channel_id"] = None if notice is None else notice["channel_id"]
+
+
 async def step_rows(db_path: str, change_id: int | None = None) -> list[dict[str, Any]]:
-    """The steps of *change_id*, or of every change, in order; `result` read back from JSON."""
+    """The steps of *change_id*, or of every change, in order; `result` read back from JSON, and
+    each with the message its stop notice is (`notice_message_id`, `notice_channel_id`)."""
     async with get_connection(db_path) as db:
         if change_id is None:
             cursor = await db.execute(
@@ -1046,6 +1092,7 @@ async def step_rows(db_path: str, change_id: int | None = None) -> list[dict[str
                 (change_id,),
             )
         rows = [dict(row) for row in await cursor.fetchall()]
+        await _add_notices(db, rows)
     for row in rows:
         row["result"] = json.loads(row["result"]) if row["result"] else None
     return rows
@@ -1132,14 +1179,17 @@ async def refuse_notice_records(db_path: str, refusing: bool) -> None:
     is, so that the notice lands in the log channel and its id goes unrecorded; otherwise the fault
     is lifted. Clearing the id, as a stop that clears does, is still saved."""
     async with get_connection(db_path) as db:
-        if refusing:
-            await db.execute(
-                "CREATE TRIGGER refuse_notice_records BEFORE UPDATE OF notice_message_id "
-                "ON queued_change_steps WHEN NEW.notice_message_id IS NOT NULL "
-                "BEGIN SELECT RAISE(ABORT, 'disk fault'); END"
-            )
+        if await _notices_in_their_table(db):
+            table, column, writes = "stop_notices", "message_id", ("INSERT", "UPDATE")
         else:
-            await db.execute("DROP TRIGGER refuse_notice_records")
+            table, column, writes = "queued_change_steps", "notice_message_id", ("UPDATE",)
+        for write in writes:
+            trigger = f"refuse_notice_records_{write.lower()}"
+            await db.execute(
+                f"CREATE TRIGGER {trigger} BEFORE {write} ON {table} "
+                f"WHEN NEW.{column} IS NOT NULL BEGIN SELECT RAISE(ABORT, 'disk fault'); END"
+                if refusing else f"DROP TRIGGER {trigger}"
+            )
         await db.commit()
 
 

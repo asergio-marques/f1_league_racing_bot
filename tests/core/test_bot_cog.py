@@ -50,6 +50,7 @@ import pytest
 from leaguebot.core.cogs.bot_cog import BotCog
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
+from tests.support.change_queue import record_stop_notice
 from tests.support.channel_faults import answer_attachments, league_server, server_holding
 from tests.support.channel_uses import sign_up_channel_uses_read, sign_up_setting_channels_read
 from tests.support.division_roles import held_by_an_ended_season
@@ -2169,10 +2170,11 @@ async def _seed_pending_job(db_path: str, *, stopped: bool) -> int:
             )
             await db.execute(
                 "INSERT INTO queued_change_steps (id, change_id, position, name, tries, "
-                "failing_since, last_failure, notice_message_id, notice_channel_id) "
-                "VALUES (34, ?, 1, 'b', 7, '2026-10-01T12:00:00+00:00', 'Forbidden', 9001, ?)",
-                (change_id, CONFIGURED_LOG),
+                "failing_since, last_failure) "
+                "VALUES (34, ?, 1, 'b', 7, '2026-10-01T12:00:00+00:00', 'Forbidden')",
+                (change_id,),
             )
+            await record_stop_notice(db, "job:34", 9001, CONFIGURED_LOG)
         else:
             await db.execute(
                 "INSERT INTO queued_change_steps (id, change_id, position, name) "
@@ -2257,18 +2259,19 @@ async def _seed_job_on_lane(db_path: str, lane: str, *, stopped: bool) -> int:
         )
         cursor = await db.execute(
             "INSERT INTO queued_change_steps (change_id, position, name, tries, failing_since, "
-            "last_failure, notice_message_id, notice_channel_id) VALUES (?, 0, 'a', ?, ?, ?, ?, ?)",
+            "last_failure) VALUES (?, 0, 'a', ?, ?, ?)",
             (
                 cursor.lastrowid,
                 7 if stopped else 0,
                 "2026-10-01T12:00:00+00:00" if stopped else None,
                 "Forbidden" if stopped else None,
-                9001 if stopped else None,
-                CONFIGURED_LOG if stopped else None,
             ),
         )
+        job = int(cursor.lastrowid)
+        if stopped:
+            await record_stop_notice(db, f"job:{job}", 9001, CONFIGURED_LOG)
         await db.commit()
-        return int(cursor.lastrowid)
+        return job
 
 
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
