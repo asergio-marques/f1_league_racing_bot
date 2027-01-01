@@ -56,6 +56,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.queue_jobs import World, ask_job, post_kind, save_kind, until, work_kind
 
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
@@ -1528,6 +1529,31 @@ async def test_a_change_cut_off_by_a_stop_carries_on_from_the_first_step_not_don
 
     assert ran == ["a", "b", "c"]
     assert await _states(env) == ["DONE"]
+
+
+@pytest.mark.xfail(strict=True, reason="#1206: the queue has no saves, posts or work on Discord")
+@pytest.mark.parametrize("kind", ["save", "post", "work"])
+async def test_a_save_a_post_or_work_on_discord_cut_off_by_a_restart_is_finished(env, kind):
+    """A member's save, a post or a role is in hand as the bot stops, with another of its kind
+    behind it in Pro's queue. After the restart it is finished, and then the one behind it; a save's
+    row is written once, and nothing is told as having failed [COR-QUE-004]."""
+    world = World()
+    _queue(env, save_kind(world), post_kind(world), work_kind(world))
+    for name in ("first", "second"):
+        await ask_job(env, kind, name, queue="division:1", by_bot=kind != "save")
+    in_hand = world.hold("first")
+    await restart_queue(env.bot)
+    await until(in_hand.entered.is_set)
+    assert world.done == []
+
+    await restart_queue(env.bot)
+    await run_queue(env.bot)
+
+    assert world.tried == ["first", "first", "second"]
+    assert world.done == ["first", "second"]
+    assert await _states(env) == ["DONE", "DONE"]
+    assert await _scratch(env) == (["first", "second"] if kind == "save" else [])
+    assert not any("❌" in line for line in await _lines(env))
 
 
 async def test_a_step_marked_done_is_not_run_again_after_a_restart(env):
