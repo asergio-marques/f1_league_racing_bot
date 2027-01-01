@@ -32,6 +32,9 @@ CLEARED = {
         "when each stop notice was last tried; `forget_held` clears it with the interactions",
     ("framework/services/queue/change_queue.py", "_retrying"):
         "each Retry under way; `forget_held` clears it with the interactions",
+    ("framework/services/queue/change_queue.py", "_tellings"):
+        "what is still to be told of the saves made, in their order; `forget_held` drops it and the telling "
+        "under way",
     ("framework/services/queue/stop_notice.py", "_unsaved_notices"):
         "each stop notice that landed and whose message id is not yet saved; `forget_held` clears it with "
         "the interactions",

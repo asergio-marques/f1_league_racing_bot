@@ -176,6 +176,7 @@ import hashlib
 import json
 import logging
 import sqlite3
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -431,7 +432,7 @@ class ChangeQueue:
         self._retrying: dict[int, tuple[str, str | None]] = {}
         # What the save worker has saved and Discord is still to be told, in the order of the
         # saves, and the task telling it.
-        self._tellings: asyncio.Queue[Callable[[], Awaitable[None]]] = asyncio.Queue()
+        self._tellings: deque[Callable[[], Awaitable[None]]] = deque()
         self._teller: asyncio.Task[None] | None = None
         # The hold (`hold`): None until the entry point holds the queue, set when released.
         self._hold: asyncio.Event | None = None
@@ -1232,9 +1233,15 @@ class ChangeQueue:
         )
 
     def forget_held(self) -> None:
-        """Drop every interaction held to update, and what is remembered of stopped jobs (when
-        each notice was tried, and each Retry made), for a pack or a factory reset, which delete
-        the changes they belong to."""
+        """Drop every interaction held to update, what is still to be told of the saves made, the
+        telling under way with it, and what is remembered of stopped jobs (when each notice was
+        tried, and each Retry made), for a pack or a factory reset, which delete the changes they
+        belong to. A factory reset gives the changes' ids out again, so a telling left to run
+        would write the old league's outcome into the new one's reply."""
+        self._tellings.clear()
+        if self._teller is not None:
+            self._teller.cancel()
+            self._teller = None
         self._replies.forget()
         self._notices.forget()
         self._retrying.clear()
@@ -1244,7 +1251,7 @@ class ChangeQueue:
         change where it stood for the next start, which delivers the lines never tried."""
         task, self._task = self._task, None
         teller, self._teller = self._teller, None
-        self._tellings = asyncio.Queue()
+        self._tellings.clear()
         tasks = [each for each in (task, teller) if each is not None]
         tasks += self._workers.values()
         for each in tasks:
@@ -1350,11 +1357,11 @@ class ChangeQueue:
             await telling()
             return
         self._signal.set()
-        self._tellings.put_nowait(telling)
+        self._tellings.append(telling)
         self._start_teller()
 
     def _start_teller(self) -> None:
-        if self._tellings.empty() or (self._teller is not None and not self._teller.done()):
+        if not self._tellings or (self._teller is not None and not self._teller.done()):
             return
         self._teller = start_background(self._tell_in_turn(), name="change-queue:telling")
         # One telling that raises ends the task, which the helper logs; the rest still go.
@@ -1363,8 +1370,8 @@ class ChangeQueue:
 
     async def _tell_in_turn(self) -> None:
         _OFF_THE_WORKER.set(False)
-        while not self._tellings.empty():
-            await self._tellings.get_nowait()()
+        while self._tellings:
+            await self._tellings.popleft()()
 
     async def _seconds_to_next_try(self) -> float | None:
         """How long until the earliest stopped job is due for a try, or the earliest stop notice

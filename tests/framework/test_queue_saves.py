@@ -464,6 +464,45 @@ async def test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlie
     await until(lambda: bool(arrived))
 
 
+async def test_a_cleared_league_is_told_nothing_more_of_the_saves_made_before_it(env):
+    """Discord is slow to take the edit of a saved change's reply, and a second save, which fails,
+    waits to be told after it. The league's state is then cleared, as a factory reset clears it.
+    Neither is told any more: the edit under way is given up and the failure's line is not sent. A
+    save asked afterwards is told as ever [ARC-MOD-030]."""
+    import asyncio
+
+    world = World(fails={"second": RuntimeError("boom")})
+    _queue(env, save_kind(world))
+    await restart_queue(env.bot)
+    first, third = member_interaction(env.bot), member_interaction(env.bot)
+    held, release, arrived = asyncio.Event(), asyncio.Event(), []
+
+    async def _hold(*args: Any, **kwargs: Any) -> None:
+        held.set()
+        await release.wait()
+        arrived.append(True)
+
+    first.edit_original_response.side_effect = _hold
+    await ask_job(env, "save", "first", queue=PRO, interaction=first)
+    await until(held.is_set)
+    await ask_job(env, "save", "second", queue=AM)
+    await until(lambda: "second" in world.tried)
+    # The second save has failed once it is over.
+    for _ in range(200):
+        if not await unfinished(env):
+            break
+        await asyncio.sleep(0.01)
+    assert await unfinished(env) == []
+
+    env.bot.change_queue.forget_held()
+    release.set()
+    await ask_job(env, "save", "third", queue=PRO, interaction=third)
+    await until(lambda: bool(third.edit_original_response.await_args_list))
+
+    assert not arrived
+    assert not any("❌" in line for line in env.bot.log_channel.sent)
+
+
 async def test_the_same_save_asked_twice_before_it_starts_is_refused_the_second_time(env):
     """A member's save is asked, then asked again before it has started: the second is refused as a
     repeat. Once another save has been asked for in its queue, the same one is accepted again
