@@ -178,7 +178,8 @@ async def test_a_mystery_notice_without_its_picture_goes_up_as_text_at_once(
     tmp_path, monkeypatch, why,
 ):
     """The notice's picture cannot be drawn, or Discord refuses it as too large. The text goes up in the
-    same try. One line in the log channel names it the mystery round notice, and never a phase."""
+    same try. One line in the log channel names it the mystery round notice, and never a phase, and
+    gives the reason: what the drawing gave, or that the picture is too large."""
     env = await weather_league(tmp_path, mystery=True)
     if why == "it cannot be drawn":
         pictures_due(env, monkeypatch, line="⚠️ Weather image — round 3 in **Pro**, the mystery "
@@ -194,6 +195,7 @@ async def test_a_mystery_notice_without_its_picture_goes_up_as_text_at_once(
     [line] = await said(env)
     assert "round 3" in line and "mystery round notice" in line
     assert "phase" not in line.lower()
+    assert ("the template file is too small" if why == "it cannot be drawn" else "too large") in line
 
 
 @_NOT_COMPARED

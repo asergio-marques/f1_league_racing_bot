@@ -116,21 +116,30 @@ async def test_a_forecast_s_picture_shows_what_its_text_would_say(tmp_path, monk
 
 
 @_NOT_COMPARED
-@pytest.mark.parametrize("why", ["it cannot be drawn", "Discord refuses it", "pictures are off"])
+@pytest.mark.parametrize("why", ["it cannot be drawn", "Discord refuses it",
+                                 "the bot may not attach files", "pictures are off"])
 async def test_a_forecast_without_its_picture_goes_up_as_text_at_once(tmp_path, monkeypatch, why):
     """Phase 1 falls due, and its picture cannot be drawn, its template being too small, or is refused
-    by Discord as too large. The text goes up in the same try, and nothing is stuck. One line in the
-    log channel names the round and the phase, with the reason the picture gave. Where the league has
-    pictures off, the text goes up and no line is written."""
+    by Discord as too large, or the bot lacks Attach Files in Pro's forecast channel. The text goes up
+    in the same try, and nothing is stuck. One line in the log channel names the round and the phase,
+    with the reason: what the drawing gave, that the picture is too large, or the permission missing
+    and the channel. Where the league has pictures off, the text goes up and no line is written."""
     env = await weather_league(tmp_path)
-    reason = "the template file is too small"
+    reasons = {"it cannot be drawn": ["the template file is too small"],
+               "Discord refuses it": ["too large"],
+               "the bot may not attach files": ["Attach Files", env.pro.mention]}
     if why == "it cannot be drawn":
         pictures_due(env, monkeypatch,
-                     line=f"⚠️ Weather image — round 3 in **Pro**, phase 1: {reason}")
+                     line=f"⚠️ Weather image — round 3 in **Pro**, phase 1: {reasons[why][0]}")
     elif why == "Discord refuses it":
         pictures_due(env, monkeypatch)
         env.pro.fails = only_a_picture(
             http_error(status=413, text="Request entity too large", code=40005))
+    elif why == "the bot may not attach files":
+        pictures_due(env, monkeypatch)
+        env.pro.permissions_for.return_value = discord.Permissions(
+            view_channel=True, send_messages=True)
+        env.pro.fails = only_a_picture(missing_access())
 
     await fall_due(env, 1)
 
@@ -142,7 +151,7 @@ async def test_a_forecast_without_its_picture_goes_up_as_text_at_once(tmp_path, 
     else:
         [line] = told
         assert "round 3" in line.lower() and "phase 1" in line.lower()
-        assert why != "it cannot be drawn" or reason in line
+        assert all(reason in line for reason in reasons[why])
 
 
 @_NOT_COMPARED

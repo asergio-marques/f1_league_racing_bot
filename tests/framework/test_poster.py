@@ -99,7 +99,8 @@ async def test_a_new_post_goes_up_before_the_old_one_comes_down(posting_env):  #
 async def test_a_picture_that_fails_goes_up_as_text_in_the_same_try(posting_env, fault):  # noqa: F811
     """A bulletin has a picture, and it cannot be drawn, is too big for Discord, or the bot may not
     attach files in the channel. Its text goes up at once, under the tag the picture had; nothing is
-    stuck, and one line in the log channel names the bulletin."""
+    stuck, and one line in the log channel names the bulletin, with the reason where Discord refused
+    the picture: it is too large, or the bot lacks Attach Files in that channel."""
     world = Bulletins(picture="drawn")
     if fault == "it cannot be drawn":
         world.picture = RuntimeError("no such template")
@@ -118,7 +119,10 @@ async def test_a_picture_that_fails_goes_up_as_text_in_the_same_try(posting_env,
     assert len(tags) == 1 and None not in tags
     assert await states(posting_env) == ["UP"]
     assert await stopped_job(posting_env.db_path, PRO) is None
-    assert len([line for line in await _lines(posting_env) if "the bulletin of round:3" in line]) == 1
+    [line] = [line for line in await _lines(posting_env) if "the bulletin of round:3" in line]
+    reasons = {"Discord refuses it": ["too large"],
+               "the bot may not attach files": ["Attach Files", posting_env.pro.mention]}
+    assert all(reason in line for reason in reasons.get(fault, []))
 
 
 @_NOT_POSTED
