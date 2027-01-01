@@ -26,6 +26,10 @@ as Discord refuses that of a message deleted. The job notes that it is sending b
 note still there at the next try means the bot stopped, and past the few minutes Discord knows a
 tag for, the log channel says a second copy may stand.
 
+**An edit changes the messages that are up,** where they are, and notifies nobody. It swaps the
+picture, or puts the text in its place where the picture fails and the picture back once it can.
+One that finds a message deleted by somebody else records the post as gone and puts nothing back.
+
 **A post that mentions nobody is sent silently**, and one that has been up before with the same
 facts mentions nobody: it is the same news brought back.
 """
@@ -58,6 +62,7 @@ from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.posting.standing_post_handler import (
     delete_standing,
     delete_standings,
+    edit_standing,
     post_standing,
 )
 from leaguebot.framework.services.queue.change_types import StepContext
@@ -68,6 +73,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import (
+    deleted_by_hand_line,
     picture_notices_line,
     posted_as_text_line,
     second_copy_line,
@@ -127,6 +133,11 @@ class Poster:
                 name=_named(Work.PUT_UP), queue=_queue,
                 called=lambda payload: f"posting {payload['called']}", place=_place,
                 due_at=_due,
+            ),
+            PostJob(
+                kind=Work.EDIT.value, run=self._edit, record=self._record_edit, holds_up=False,
+                name=_named(Work.EDIT), queue=_queue,
+                called=lambda payload: f"editing {payload['called']}", place=_place, due_at=_due,
             ),
             PostJob(
                 kind=Work.TAKE_DOWN.value, before=self._mark_coming_down, run=self._take_down,
@@ -224,15 +235,8 @@ class Poster:
             if notify else discord.AllowedMentions.none()
         )
 
-        def _tag(place: int) -> str:
-            places.append(place)
-            return f"{ctx.change_id}-{place}-{kept['tags'].get(str(place), 0)}"
-
-        try:
-            picture, said = await kind.picture(facts)
-        except Exception:  # noqa: BLE001 — a picture that cannot be drawn becomes text
-            log.exception("could not draw the picture of %s", called)
-            picture, said = None, ("it could not be drawn",)
+        _tag = self._tags(ctx, kept, places)
+        picture, said = await self._drawn(kind, facts, called)
         if picture is None:
             missed.extend(said)
         else:
@@ -251,6 +255,29 @@ class Poster:
         sent = await post_standing(
             channel, kind.text(facts), mentions=mentions, silent=not notify, nonce=_tag)
         return sent, [posted_as_text_line(called, missed)] if missed else []
+
+    def _tags(
+        self, ctx: StepContext, kept: Mapping[str, Any], places: list[int], first: int = 0
+    ) -> Callable[[int], str]:
+        """The tag of each message the job sends, by its place in the post counted from *first*,
+        each place tried being left in *places*."""
+
+        def _tag(index: int) -> str:
+            place = first + index
+            places.append(place)
+            return f"{ctx.change_id}-{place}-{kept['tags'].get(str(place), 0)}"
+
+        return _tag
+
+    async def _drawn(
+        self, kind: PostKind, facts: Mapping[str, Any], called: str
+    ) -> tuple[discord.File | None, Sequence[str]]:
+        """The picture of *facts*, or None with why it was not drawn."""
+        try:
+            return await kind.picture(facts)
+        except Exception:  # noqa: BLE001 — a picture that cannot be drawn becomes text
+            log.exception("could not draw the picture of %s", called)
+            return None, ("it could not be drawn",)
 
     async def _may_post(
         self, bot: LeagueBot, kind: PostKind, channel_id: int | None
@@ -333,6 +360,92 @@ class Poster:
             if each.state is PostState.WAITING:
                 await post_store.mark(db, each.id, PostState.DISCARDED)
 
+    async def _edit(self, ctx: StepContext) -> StepResult:
+        """Change the messages that are up to show what they should."""
+        async with get_connection(ctx.db_path) as db:
+            kind, records, answer = await self._looked(db, ctx)
+        if not isinstance(answer, Wanted) or Work.EDIT not in work_for(records, answer):
+            return StepResult(result={"dropped": True})
+        up = [each for each in records if each.state is not PostState.WAITING][-1]
+        called = ctx.payload["called"]
+        facts = _facts(answer)
+        kept = dict(ctx.kept or {})
+        kept["tags"] = dict(kept.get("tags") or {})
+        channel: discord.TextChannel | None = None
+        places: list[int] = []
+        missed: list[str] = []
+        try:
+            channel = None if up.channel_id is None else await _channel(ctx.bot, up.channel_id)
+            if channel is None:
+                return _found_gone(called, up.id, [])
+            try:
+                ids, surplus, lines = await self._change(
+                    ctx, kind, channel, up.message_ids, facts, kept, places, missed)
+            except discord.NotFound:
+                return _found_gone(called, up.id, await _still_there(channel, up.message_ids))
+            left, failures = await delete_several(
+                channel, surplus, now=ctx.now, one=delete_standing, together=delete_standings)
+        except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
+            # What the edit sent beyond the messages that stood has been taken down again.
+            for place in places:
+                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            raise self._failed(
+                error, channel, f"{called} could not be edited", kept,
+                notice=(
+                    "its picture and its text both failed, and the next try may be a picture again"
+                    if missed else None
+                ),
+            )
+        if left:
+            standing = [*ids, *left]
+            raise self._failed(
+                failures[0], channel, f"a message of {called} could not be deleted", kept,
+                lambda db: post_store.shows(db, up.id, facts=up.facts, message_ids=standing),
+            )
+        return StepResult(
+            result={"edited": up.id, "message_ids": ids, "facts": facts}, lines=tuple(lines))
+
+    async def _change(
+        self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
+        message_ids: Sequence[int], facts: dict[str, Any], kept: dict[str, Any],
+        places: list[int], missed: list[str],
+    ) -> tuple[list[int], Sequence[int], list[str]]:
+        """Edit the post in *message_ids* to show *facts*, as the picture or else as text, and
+        give the ids it now stands in, those it no longer needs and the lines for the log
+        channel."""
+        called = ctx.payload["called"]
+        nobody = discord.AllowedMentions.none()
+        tag = self._tags(ctx, kept, places, first=len(message_ids))
+        picture, said = await self._drawn(kind, facts, called)
+        if picture is None:
+            missed.extend(said)
+        else:
+            try:
+                ids, _ = await edit_standing(
+                    channel, message_ids[:1], kind.caption(facts), mentions=nobody,
+                    attachments=[picture], silent=True, nonce=tag)
+            except discord.HTTPException as error:
+                refused = self._sorter.picture_alone(error, Where(channel, _NEEDS))
+                if refused is None:
+                    raise
+                missed.append(refused)
+            else:
+                return ids, message_ids[1:], [picture_notices_line(called, said)] if said else []
+        ids, surplus = await edit_standing(
+            channel, message_ids, kind.text(facts), mentions=nobody, attachments=[],
+            silent=True, nonce=tag)
+        return ids, surplus, [posted_as_text_line(called, missed)] if missed else []
+
+    async def _record_edit(
+        self, db: aiosqlite.Connection, _ctx: StepContext, result: StepResult
+    ) -> None:
+        made = result.result
+        if "edited" in made:
+            await post_store.shows(
+                db, made["edited"], facts=made["facts"], message_ids=made["message_ids"])
+        elif "gone" in made:
+            await post_store.mark(db, made["gone"], PostState.GONE, message_ids=made["standing"])
+
     async def _mark_coming_down(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
         """Record as coming down every issue whose messages are to stand no longer: all of them
         where nothing should be up, and else those before the one that is."""
@@ -401,6 +514,25 @@ class Poster:
             await post_store.issue(
                 db, kind=last.kind, subject=last.subject, queue=last.queue, facts=last.facts,
                 due_at=last.due_at, state=PostState.CLOSED)
+
+
+async def _still_there(channel: discord.TextChannel, message_ids: Sequence[int]) -> list[int]:
+    """Those of *message_ids* Discord still holds."""
+    found: list[int] = []
+    for message_id in message_ids:
+        try:
+            await channel.fetch_message(message_id)
+        except discord.NotFound:
+            continue
+        found.append(message_id)
+    return found
+
+
+def _found_gone(called: str, post_id: int, standing: list[int]) -> StepResult:
+    """The end of an edit that found a message of the issue *post_id* deleted, those in
+    *standing* still there."""
+    return StepResult(
+        result={"gone": post_id, "standing": standing}, lines=(deleted_by_hand_line(called),))
 
 
 def _stopped_long_ago(ctx: StepContext) -> bool:

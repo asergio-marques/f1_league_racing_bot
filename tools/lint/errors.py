@@ -273,7 +273,7 @@ CATCH_ALLS_ALLOWED = {
         "place 6, around reading the switch of a graphic that rides on a post: a switch that "
         "cannot be read is a reason like any other, handed back as a line for the log channel, "
         "and the forecast goes out as text",
-    ("framework/services/posting/poster.py", "Poster._send"):
+    ("framework/services/posting/poster.py", "Poster._drawn"):
         "place 6, around the drawing alone of a graphic that rides on a post: a fault goes to the "
         "host's log and the post goes up as text",
     ("results/services/submission/result_submission_service.py", "_ConfigSelectView._put_back"):

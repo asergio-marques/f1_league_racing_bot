@@ -89,6 +89,16 @@ async def put_up(
          PostState.UP.value, post_id))
 
 
+async def shows(
+    db: aiosqlite.Connection, post_id: int, *, facts: Mapping[str, Any],
+    message_ids: Sequence[int],
+) -> None:
+    """Record that the issue *post_id*, edited, shows *facts* in *message_ids*."""
+    await db.execute(
+        "UPDATE posts SET facts = ?, message_ids = ? WHERE id = ?",
+        (json.dumps(dict(facts)), json.dumps(list(message_ids)), post_id))
+
+
 async def mark(
     db: aiosqlite.Connection, post_id: int, state: PostState,
     *, message_ids: Sequence[int] | None = None,

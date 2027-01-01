@@ -874,3 +874,8 @@ def second_copy_line(called: str, channel: str) -> str:
         f"⚠️ The bot stopped while it was posting {called}, so a second copy may stand in "
         f"{channel}: delete it by hand if there is one."
     )
+
+
+def deleted_by_hand_line(called: str) -> str:
+    """The log channel's line for the post *called*, found deleted by somebody else."""
+    return f"⚠️ Somebody deleted {called}, so it stays down until something on it changes."

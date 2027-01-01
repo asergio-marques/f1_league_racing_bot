@@ -81,6 +81,9 @@ async def edit_standing(
     *,
     mentions: discord.AllowedMentions,
     view: discord.ui.View | None = MISSING,
+    attachments: list[discord.File] = MISSING,
+    silent: bool = False,
+    nonce: Callable[[int], str] | None = None,
 ) -> tuple[list[int], list[int]]:
     """Edit the standing post in the messages *message_ids* of *channel* to show *content*,
     notifying only whom *mentions* names, and give the ids it now stands in and those it no
@@ -88,14 +91,25 @@ async def edit_standing(
     raises, a message already gone (``discord.NotFound``) included.
 
     *view* left out leaves the buttons as they stand; given as ``None``, they are taken off, as
-    the hub panel's are when nothing is offered.
+    the hub panel's are when nothing is offered. *attachments* left out leaves the files as they
+    stand; given, each message edited holds those and no other, none where it is empty.
+
+    *silent* and *nonce* are for the messages the edit has to send beyond those that stand, as
+    `post_standing` has them.
     """
+    places = count()
+    plain: dict = {"allowed_mentions": mentions}
+    if silent:
+        plain["silent"] = True
+    files: dict = {} if attachments is MISSING else {"attachments": attachments}
     return await edit_whole(
         channel, message_ids, content, view,
         send=lambda text, buttons: channel.send(
-            text, allowed_mentions=mentions, **({} if buttons is None else {"view": buttons})
+            text, **plain, **({} if buttons is None else {"view": buttons}),
+            **({} if nonce is None else {"nonce": nonce(next(places))}),
         ),
-        edit=lambda message, changes: message.edit(allowed_mentions=mentions, **changes),
+        edit=lambda message, changes: message.edit(
+            allowed_mentions=mentions, **changes, **files),
         delete=delete_standing,
     )
 
