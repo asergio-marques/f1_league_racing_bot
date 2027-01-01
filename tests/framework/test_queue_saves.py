@@ -6,6 +6,7 @@ migrations. Which save is next is in `test_queue_order.py`.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,7 +18,9 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
     _scratch,
     env,
 )
+from tests.framework.test_change_queue_controls import _admin, _buttons, _press_on
 from tests.support.change_queue import (
+    change_rows,
     member_interaction,
     restart_queue,
     run_queue,
@@ -38,6 +41,7 @@ from tests.support.queue_jobs import (
 )
 
 PRO = "division:1"
+AM = "division:2"
 
 
 def _told_nothing_was_saved(interaction: Any) -> bool:
@@ -295,3 +299,56 @@ async def test_a_member_s_save_whose_work_on_discord_fails_is_dropped_without_an
     assert _told_nothing_was_saved(interaction)
     [line] = [line for line in await _lines(env) if "❌" in line]
     assert all(named in line for named in (WHAT, NAMED, "Discord refused"))
+
+
+async def test_work_still_under_way_when_a_member_s_save_fails_is_undone_once_it_is_done(env):
+    """A member's save needs a channel made in one queue and a role given in another. The channel is
+    still being made when Discord refuses the role: nothing is saved, and the member is told so and
+    to ask again. The channel is then made, and undone by a job of its own; the role is not tried
+    again."""
+    world = World(fails={"role": missing_access()})
+    making, giving = world.hold("channel"), world.hold("role")
+    work = replace(work_kind(world),
+                   queue=lambda payload: AM if payload["name"] == "role" else PRO)
+    _queue(env, save_kind(world), work)
+    await restart_queue(env.bot)
+    interaction = member_interaction(env.bot)
+    await ask_job(env, "save", "placement", first=["channel", "role"], interaction=interaction)
+    await until(lambda: making.entered.is_set() and giving.entered.is_set())
+
+    giving.release.set()
+    await until(lambda: _told_nothing_was_saved(interaction))
+    assert world.done == []
+    assert await unfinished(env) == ["channel"]
+
+    making.release.set()
+    await until(lambda: "undo channel" in world.done)
+    world.fails.clear()
+    env.clock.advance(minutes=10)
+    await run_queue(env.bot)
+
+    assert world.done == ["channel", "undo channel"]
+    assert world.tried.count("role") == 1
+    assert await _scratch(env) == []
+    assert await unfinished(env) == []
+
+
+async def test_discarding_a_stuck_save_of_the_bot_s_own_undoes_the_work_done_for_it(env):
+    """The bot asks for a save that needs a role given first. The role is given, and the save fails
+    and stops. A league admin presses Discard on its notice: the save ends discarded, the role is
+    taken back by a job of its own, and nothing is left unfinished."""
+    world = World(fails={"placement": missing_access()})
+    _queue(env, save_kind(world), work_kind(world))
+    asked = await ask_job(env, "save", "placement", by_bot=True, first=["role"])
+    await run_queue(env.bot)
+    assert world.done == ["role"]
+    assert await unfinished(env) == ["placement"]
+    [notice] = [message for message in env.bot.log_channel.posted if _buttons(message)]
+
+    await _press_on(env, "discard", notice.id, _admin())
+
+    [save] = [row for row in await change_rows(env.db_path) if row["id"] == asked]
+    assert save["state"] == "DISCARDED"
+    assert world.done == ["role", "undo role"]
+    assert await _scratch(env) == []
+    assert await unfinished(env) == []
