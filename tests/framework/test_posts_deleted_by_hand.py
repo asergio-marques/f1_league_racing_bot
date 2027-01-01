@@ -6,8 +6,6 @@ bot of every message deleted, the bot's own deletions included.
 """
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 
 from tests.framework.test_change_queue import _lines
@@ -183,6 +181,8 @@ async def test_the_bot_s_deletions_in_an_edit_are_heard_before_the_edit_is_recor
     the edit puts the picture in the first and deletes the other two. The bot hears of those
     deletions while the edit is still being tried. The bulletin is not taken for deleted by
     somebody else: it is recorded as up in its one message, and the log channel says nothing."""
+    import asyncio
+
     world = Bulletins()
     post_queue(posting_env, bulletin_kind(world))
     await save_rows(posting_env, row("round:3", words=LONG))
