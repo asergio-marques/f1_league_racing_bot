@@ -282,21 +282,3 @@ async def test_a_member_s_save_whose_work_on_discord_fails_is_dropped_without_an
     assert await _scratch(env) == []
     assert await unfinished(env) == []
     assert _told_nothing_was_saved(interaction)
-
-
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
-async def test_a_save_of_the_bot_s_own_waits_while_its_work_on_discord_is_tried_again(env):
-    """The bot's own save needs a role given first, which Discord refuses. Nothing is saved yet; a
-    minute later the role is given and the save goes through."""
-    world = World(fails={"role": missing_access()})
-    _queue(env, save_kind(world), work_kind(world))
-    await ask_job(env, "save", "placement", by_bot=True, first=["role"])
-    await run_queue(env.bot)
-    assert await _scratch(env) == []
-
-    world.fails.clear()
-    env.clock.advance(minutes=1)
-    await run_queue(env.bot)
-
-    assert world.done == ["role", "placement"]
-    assert await _scratch(env) == ["placement"]

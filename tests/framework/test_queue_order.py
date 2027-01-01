@@ -56,7 +56,8 @@ async def test_saves_are_done_oldest_first_whichever_queue_they_were_asked_in(en
 ])
 async def test_a_save_made_ready_late_joins_the_back_of_the_line(env, needs):
     """The first save asked needs a role given first, or a post up, and that fails for a minute. The
-    saves asked after it go ahead; once it is ready, it goes behind one asked just before then."""
+    saves asked after it go ahead; once that is done, once and for good, the save is ready and goes
+    behind one asked just before then."""
     world = World(fails={"role": missing_access()})
     _queue(env, save_kind(world), post_kind(world), work_kind(world))
     if "waits_for" in needs:
@@ -74,6 +75,8 @@ async def test_a_save_made_ready_late_joins_the_back_of_the_line(env, needs):
     assert [name for name in world.done if name != "role"] == [
         "second asked", "third asked", "first asked",
     ]
+    assert world.done.count("role") == 1
+    assert world.done.index("role") < world.done.index("first asked")
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_ORDER)
