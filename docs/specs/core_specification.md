@@ -339,7 +339,7 @@
   - [COR-QUE-016] A change meant to be repeated shall not be refused, a calendar or a division's results posted again on demand among them.
   - [COR-QUE-017] Where a specification says a change can be done only once at a time, a press asking for it while it is queued, running or stopped shall be refused, whatever stage it has reached.
 
-### The league's lane and the conversations'
+### The lanes
 - [COR-QUE-018] There shall be a lane for the league, one for each division, one for the hub and one for each conversation the bot keeps with members in a channel of its own: a driver's signup channel, a round's submission channel and an amendment. In every specification "the change queue" is the league's lane unless another is named.
 - [COR-QUE-019] A division's lane carries its check-in answers and its posts: forecasts, check-in calls, the calendar, the lineup, attendance sheets, results, standings and verdicts. The hub's lane carries the hub alone. The league's lane carries everything else: the season and its review, signups, settings, whatever touches several divisions at once, every job of a button that is not an answer in a conversation, the creation of a conversation's channel, and its deletion where a league change ends it. What touches several divisions is saved once, on the league's lane, and the posts that follow join each division's own.
 - [COR-QUE-020] A conversation's lane carries the answers typed or pressed in its channel, what is posted there for them, and its own timers [SGN-WIZ-053, SGN-WIZ-062, RES-CON-028].
@@ -371,7 +371,7 @@
 #### The kinds of failure
 - [COR-QUE-091] A failure shall be taken as one of five kinds: not allowed; no longer needed; for the league to fix, such as a channel not set or deleted, or a missing permission; temporary, such as a network fault or a busy database; or the bot's own fault.
   - [COR-QUE-097] A request that is not allowed is refused, saying why. One no longer needed is refused where a member asked for it, and dropped where the bot did. A job that fails in one of the other three ways is tried and told as "Clearing a stop" has it, save a member's save.
-- [COR-QUE-092] A member's change whose save fails, or whose work on Discord needed first fails, shall be undone, never left waiting on later tries. The member shall be told that nothing was saved, that the fault lies in the bot and not in anything they entered, to try again, and where it is recorded [COR-FLT-001, COR-FLT-014]. A busy database is tried three times first. What had been done on Discord for a save that is refused, fails or is discarded is taken back by a job of its own.
+- [COR-QUE-092] A member's change whose save fails, or whose work on Discord needed first fails, shall be undone, never left waiting on later tries. The member shall be told that nothing was saved, that the fault lies in the bot and not in anything they entered, to try again, and where it is recorded [COR-FLT-001, COR-FLT-014]. A busy database is tried three times first. What had been done on Discord for a save that will not go through (a member's that is refused or fails, or the bot's own that is dropped or discarded) is taken back by a job of its own.
 
 #### Waiting, and what is ending
 - [COR-QUE-093] A job may wait for another, on any lane. A post that is waiting steps aside and lets the posts behind it go, and no two kinds of post wait for each other.
