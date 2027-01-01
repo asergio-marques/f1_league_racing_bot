@@ -109,6 +109,31 @@ async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
     assert world.shown == ["old date", "new date"]
 
 
+async def test_a_post_asked_for_while_being_sent_leaves_one_job_where_that_try_fails(env):
+    """The calendar is being sent when it is asked for again, so a second job waits. Discord then
+    refuses the first try: one job waits for the calendar while it is stuck. Once the cause is put
+    right, it goes up once."""
+    world = World(fails={"calendar": missing_access()})
+    sending = world.hold("calendar")
+    _queue(env, post_kind(world))
+    await restart_queue(env.bot)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await until(sending.entered.is_set)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    assert await unfinished(env) == ["calendar", "calendar"]
+
+    sending.release.set()
+    await until(lambda: bool(env.bot.log_channel.posted))
+    assert await unfinished(env) == ["calendar"]
+    assert await stopped_job(env.db_path, PRO) is not None
+
+    world.fails.clear()
+    env.clock.advance(minutes=1)
+    await run_queue(env.bot)
+    assert world.done == ["calendar"]
+    assert await unfinished(env) == []
+
+
 @pytest.mark.parametrize("stuck, says_so", [
     pytest.param(False, False, id="not yet tried"),
     pytest.param(True, False, id="stuck"),
