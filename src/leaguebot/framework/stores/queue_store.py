@@ -57,11 +57,14 @@ async def insert_change(
 def waiting(change: str) -> str:
     """SQL true where the change of the alias *change* still waits: for a job it names, one of that
     name being unfinished and holding something up, as work on Discord does for what names it; or
-    for the work on Discord it needs first, unfinished."""
+    for the work on Discord it needs first, unfinished. A save also waits for a job it names while
+    that job is being tried, whatever it holds up: so the record of a deletion waits for the edit
+    whose own deletion it may have heard of."""
     return (
         f"(EXISTS (SELECT 1 FROM json_each({change}.waits_for) n JOIN queued_changes w "
         f"ON w.name = n.value WHERE w.id <> {change}.id AND w.state IN ('QUEUED', 'RUNNING') "
-        "AND (w.holds_up = 1 OR w.work = 'DISCORD')) "
+        "AND (w.holds_up = 1 OR w.work = 'DISCORD' "
+        f"OR ({change}.work = 'SAVE' AND w.state = 'RUNNING'))) "
         f"OR EXISTS (SELECT 1 FROM queued_changes f WHERE f.needed_by = {change}.id "
         "AND f.state IN ('QUEUED', 'RUNNING')))"
     )
@@ -250,6 +253,7 @@ async def wait_again(db: aiosqlite.Connection, change_id: int, name: str) -> Non
         "UPDATE queued_changes SET state = 'QUEUED' WHERE id = ? AND state = 'RUNNING'",
         (change_id,),
     )
+    await give_turns(db)
 
 
 async def set_state(db: aiosqlite.Connection, change_id: int, state: ChangeState) -> bool:

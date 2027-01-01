@@ -6,6 +6,8 @@ bot of every message deleted, the bot's own deletions included.
 """
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from tests.framework.test_change_queue import _lines
@@ -177,4 +179,44 @@ async def test_a_post_deleted_by_hand_while_its_replacement_is_being_sent(postin
     assert [this.content for this in posting_env.pro.tries] == [RAIN, SUN]
     up = [each["message_ids"] for each in await post_rows(posting_env) if each["state"] == "UP"]
     assert up == [[posting_env.pro.posted[0].id]]
+    assert await asked(posting_env) == []
+
+
+async def test_the_bot_s_deletions_in_an_edit_are_heard_before_the_edit_is_recorded(posting_env):  # noqa: F811
+    """A bulletin stands as text in three messages, and a picture can be had when its number changes:
+    the edit puts the picture in the first and deletes the other two. The bot hears of those
+    deletions while the edit is still being tried. The bulletin is not taken for deleted by
+    somebody else: it is recorded as up in its one message, and the log channel says nothing."""
+    world = Bulletins()
+    post_queue(posting_env, bulletin_kind(world))
+    await save_rows(posting_env, row("round:3", words=LONG))
+    await run_queue(posting_env.bot)
+    listen(posting_env)
+    channel = posting_env.pro
+    assert len(channel.posted) == 3
+    kept = channel.posted[0].id
+    deleted, record = asyncio.Event(), asyncio.Event()
+    last = channel.posted[-1]
+    delete = last.delete.side_effect
+
+    async def _delete_then_wait():
+        await delete()
+        deleted.set()
+        await record.wait()
+
+    last.delete.side_effect = _delete_then_wait
+    world.picture = "drawn"
+    await restart_queue(posting_env.bot)
+    await save_bulletin(posting_env, number=4)
+    await until(deleted.is_set)
+    await heard(posting_env, run=False)
+    await asyncio.sleep(0.1)
+    record.set()
+    await until(lambda: ("edit", channel.id, kept) in posting_env.events)
+    for _ in range(50):
+        await asyncio.sleep(0.01)
+
+    [up] = await post_rows(posting_env)
+    assert (up["state"], up["message_ids"]) == ("UP", [kept])
+    assert await _lines(posting_env) == []
     assert await asked(posting_env) == []
