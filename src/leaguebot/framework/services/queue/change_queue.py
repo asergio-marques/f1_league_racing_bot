@@ -2121,7 +2121,9 @@ class ChangeQueue:
                 done.append(row)
         return tuple(
             piece.undo for row in done for piece in first
-            if piece.do.kind == row["kind"] and piece.do.payload == json.loads(row["payload"])
+            if piece.do.kind == row["kind"]
+            # Compared as each was kept: a tuple or a number as a key is read back otherwise.
+            and json.loads(json.dumps(piece.do.payload)) == json.loads(row["payload"])
         )
 
     async def _recheck(

@@ -372,6 +372,27 @@ async def test_work_discarded_before_its_save_is_dropped_is_not_undone(env):
     assert await unfinished(env) == []
 
 
+async def test_work_whose_payload_holds_a_tuple_is_undone(env):
+    """A member's save needs a role given, asked with the roles as a tuple. The role is given and
+    the save then fails: the role is taken back."""
+    world = World(fails={"placement": RuntimeError("boom")})
+    kind = save_kind(world)
+
+    def _first(payload):
+        return tuple(
+            replace(piece, do=replace(piece.do, payload={**piece.do.payload, "roles": (1, 2)}))
+            for piece in kind.first(payload)
+        )
+
+    _queue(env, replace(kind, first=_first), work_kind(world))
+    await ask_job(env, "save", "placement", first=["role"])
+
+    await run_queue(env.bot)
+
+    assert world.done == ["role", "undo role"]
+    assert await unfinished(env) == []
+
+
 async def test_a_save_waiting_for_work_dropped_with_another_save_is_saved(env):
     """A member's save needs two roles given. Another save waits for the second by name. Discord
     refuses the first, so the first save is undone and the second role is never given; the save
