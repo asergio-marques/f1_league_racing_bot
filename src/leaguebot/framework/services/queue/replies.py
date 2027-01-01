@@ -18,7 +18,10 @@ they are being posted, then that they are up, or why one is not. Each post keeps
 (`queued_changes.tell`), and the reply is worded afresh from what stands each time, so that one save
 told of two posts, and two saves told of one, both read true. A save that ends with a post still to
 go up keeps its reply held until that post is over or the fourteen minutes run out. A post is said
-to be stuck once its notice is owed, not before.
+to be stuck once its notice is owed, not before, and one behind it to wait from then too, naming the
+stuck one's job. Posts are named up to `NAMED` of them and counted past it, so that a save that
+touches a whole calendar still reads at a glance. A command with words of its own for its reply, one
+of today's chains of steps, keeps them once it is done, with the posts beneath.
 
 **A reply that is not a change's can be lent to one.** A command that words and sends its own
 reply after asking (`/test-mode advance`) lends it (`lend_reply`) with the ask, which registers it
@@ -46,7 +49,7 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import LEAGUE_LANE, ChangeState
+from leaguebot.framework.models.change import LEAGUE_LANE, ChangeState, WorkKind
 from leaguebot.framework.models.fault import FaultKind
 from leaguebot.framework.services.queue.change_types import ChangeType, TakenDown
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
@@ -60,12 +63,16 @@ log = logging.getLogger(__name__)
 #: Discord's token lasts.
 UPDATABLE_FOR = timedelta(minutes=14)
 
+#: How many posts a reply names, or gives a line each, before it counts the rest.
+NAMED = 3
+
 
 class PostStands(Enum):
     """How a post that a save's reply speaks of stands."""
 
     PENDING = auto()
     STUCK = auto()
+    WAITING = auto()
     POSTED = auto()
     DISCARDED = auto()
     UNNEEDED = auto()
@@ -73,13 +80,15 @@ class PostStands(Enum):
 
 @dataclass(frozen=True)
 class FollowedPost:
-    """One post a save's reply speaks of: what it is *called*, how it *stands*, and for a stuck one
-    the kind of its fault and the words for it."""
+    """One post a save's reply speaks of: what it is *called*, how it *stands*, for a stuck one the
+    kind of its fault and the words for it, and for one waiting the number of the stuck job ahead of
+    it (*behind*)."""
 
     called: str
     stands: PostStands
     fault_kind: FaultKind | None = None
     fault: str = ""
+    behind: int | None = None
 
 
 def _row_of(names: list[str]) -> str:
@@ -87,11 +96,16 @@ def _row_of(names: list[str]) -> str:
 
 
 def _why_not(post: FollowedPost) -> str:
-    """The sentence saying why *post*, stuck, discarded or no longer needed, is not up."""
+    """The sentence saying why *post*, stuck, waiting, discarded or no longer needed, is not up."""
     if post.stands is PostStands.DISCARDED:
         return f"⚠️ Saved, but {post.called} was discarded, so it was not posted."
+    called = post.called[:1].upper() + post.called[1:]
+    if post.stands is PostStands.WAITING:
+        return (
+            f"⚠️ Saved. {called} is waiting behind another post that's stuck. See the notice of "
+            f"job #{post.behind} in the log channel."
+        )
     if post.stands is PostStands.UNNEEDED:
-        called = post.called[:1].upper() + post.called[1:]
         return f"✅ Saved. {called} is no longer needed, so it was not posted."
     if post.fault_kind is FaultKind.BOT_FAULT:
         return (
@@ -106,16 +120,20 @@ def _why_not(post: FollowedPost) -> str:
 
 def followed_text(posts: list[FollowedPost]) -> str:
     """What a save's reply says of the *posts* that follow it: a line for each that is not up and
-    why, and where there is none, that they are being posted or are posted."""
-    not_up = [
-        _why_not(post) for post in posts
-        if post.stands not in (PostStands.PENDING, PostStands.POSTED)
-    ]
+    why, and where there is none, that they are being posted or are posted. Past `NAMED` of them,
+    the further lines and the names give way to a count."""
+    not_up = [post for post in posts if post.stands not in (PostStands.PENDING, PostStands.POSTED)]
     if not_up:
-        return "\n".join(not_up)
+        lines = [_why_not(post) for post in not_up[:NAMED]]
+        if len(not_up) > NAMED:
+            lines.append(f"and {len(not_up) - NAMED} more, in the log channel")
+        return "\n".join(lines)
     pending = [post.called for post in posts if post.stands is PostStands.PENDING]
     if pending:
-        return f"Saved. Posting {_row_of(pending)}…"
+        names = f"{len(posts)} posts" if len(posts) > NAMED else _row_of(pending)
+        return f"Saved. Posting {names}…"
+    if len(posts) > NAMED:
+        return f"✅ Saved, and all {len(posts)} posts are up."
     posted = [post.called for post in posts]
     are = "is" if len(posted) == 1 else "are"
     return f"✅ Saved, and {_row_of(posted)} {are} posted."
@@ -144,6 +162,10 @@ class Held:
     *gone* is set once the change has taken down the channel the reply stood in, for a follow-on's
     note to leave it alone too: the follow-on's own steps say nothing of that channel.
 
+    *own* is the words of a command made of steps, once it is done (`keep_own_words`), which the
+    lines about its posts stand beneath; None until then, and for a save, whose lines are all its
+    reply says.
+
     *following* is set while a post the reply speaks of is still to go up, which holds it past its
     change (`follow`).
 
@@ -160,6 +182,7 @@ class Held:
     kept: bool = False
     log_links: dict[int, str] = field(default_factory=dict)
     gone: bool = False
+    own: str | None = None
     following: bool = False
     sending: asyncio.Event | None = None
 
@@ -434,17 +457,26 @@ class Replies:
             if link is not None:
                 held.log_links[job_id] = link
 
+    def keep_own_words(self, change: aiosqlite.Row, text: str) -> None:
+        """Keep *text*, what the command made of steps *change* says now it is done, for the lines
+        about its posts to stand beneath (`follow`)."""
+        held = self.updatable(change)
+        if held is not None:
+            held.own = text
+
     async def follow(self, save: aiosqlite.Row, posts: list[FollowedPost]) -> None:
         """Have the reply of the save *save* say how the *posts* that follow it stand, where it can
         still be updated and does not say so already. It is held until none of them is still to go
-        up, and let go then where the save is over."""
+        up, and let go then where the save is over. A command made of steps is told only once done,
+        beneath its own words (`keep_own_words`): until then its reply is its own."""
         held = self.updatable(save)
-        if held is None:
+        if held is None or (save["work"] == WorkKind.STEPS.value and held.own is None):
             return
         held.following = any(
-            post.stands in (PostStands.PENDING, PostStands.STUCK) for post in posts
+            post.stands in (PostStands.PENDING, PostStands.STUCK, PostStands.WAITING)
+            for post in posts
         )
-        text = followed_text(posts)
+        text = "\n".join(part for part in (held.own, followed_text(posts)) if part)
         if held.told != "\n".join([text, *held.notes]):
             await self.update(save, text)
         if not held.following and save["state"] == ChangeState.DONE.value:

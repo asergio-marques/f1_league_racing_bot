@@ -2696,7 +2696,9 @@ class ChangeQueue:
                 await self._notices.keep(name)
             # A job's reply speaks of the stop once its notice is owed.
             if change["work"] == WorkKind.POST.value:
-                await self._tell_saves(change["id"])
+                # Those waiting behind it are told of the wait once its notice is owed.
+                await self._tell_saves(
+                    change["id"], behind=change["lane"] if change["holds_up"] else None)
             tried = {"tries": row["tries"] + 1, "fault_kind": fault.kind.value}
             told_before = not first and self._notices.told(change, row)
             if not told_before and self._notices.told(change, tried):
@@ -2904,7 +2906,8 @@ class ChangeQueue:
         """Compare, on the save's *db* and before it commits, the posts of the queues *touches*
         (None: every queue) with those that are up, and ask for what puts each right. A post that
         already waits is not asked for again, and one that failed is tried at once where its
-        channel has changed. A save job's reply speaks of what it asked for or freed. The bugs met
+        channel has changed. The reply of a save job, or of a command made of steps, speaks of what
+        it asked for or freed. The bugs met
         are returned, with whether anything was asked for or freed."""
         await self.wake_up.forget_moved(db, touches)
         for payload in await self.wake_up.steps_to_ask(db):
@@ -2948,7 +2951,8 @@ class ChangeQueue:
                 assert name is not None  # a post job always has one
                 to_read.setdefault(difference.queue, []).append(name)
             asked = True
-            if change["work"] == WorkKind.SAVE.value:
+            # A member's save, or one of today's commands, is told of what it asked for.
+            if change["work"] in (WorkKind.SAVE.value, WorkKind.STEPS.value):
                 await queue_store.add_tell(db, change_id, change["id"])
         return found.unworked, asked
 
@@ -3083,7 +3087,13 @@ class ChangeQueue:
                       change["id"], exc_info=True)
             self._release(change)
             return
-        await self._replies.update(change, text)
+        # A command made of steps keeps its own words, with the posts it asked for beneath.
+        posts_told = False
+        if change["work"] == WorkKind.STEPS.value:
+            self._replies.keep_own_words(change, text)
+            posts_told = await self._tell_posts(change["id"])
+        if not posts_told:
+            await self._replies.update(change, text)
         tell = change_type.tell_origin
         await self._replies.tell_origin(
             change,
@@ -3103,10 +3113,16 @@ class ChangeQueue:
         )
         self._release(change)
 
-    async def _tell_saves(self, post_id: int) -> None:
-        """Bring up to date the reply of each save that speaks of the post *post_id*."""
+    async def _tell_saves(self, post_id: int, *, behind: str | None = None) -> None:
+        """Bring up to date the reply of each save that speaks of the post *post_id*, and with
+        *behind*, a lane's name, of each that speaks of a post of that lane."""
         async with get_connection(self._db_path) as db:
             saves = await queue_store.told_saves(db, post_id)
+            if behind is not None:
+                saves += [
+                    each for each in await queue_store.told_saves_of(db, behind)
+                    if each not in saves
+                ]
         for save_id in saves:
             await self._tell_posts(save_id)
 
@@ -3116,14 +3132,31 @@ class ChangeQueue:
         async with get_connection(self._db_path) as db:
             save = await queue_store.change_row(db, save_id)
             posts = await queue_store.posts_told_to(db, save_id)
-        if save is None or not posts:
-            return False
-        await self._replies.follow(save, [self._followed(post) for post in posts])
+            if save is None or not posts:
+                return False
+            followed = [
+                self._followed(post, await self._stuck_ahead(db, post)) for post in posts
+            ]
+        await self._replies.follow(save, followed)
         return True
 
-    def _followed(self, post: aiosqlite.Row) -> FollowedPost:
-        """How the post of the row *post* (`queue_store.posts_told_to`) stands. It is stuck once
-        its notice is owed (`StopNotice.told`)."""
+    async def _stuck_ahead(self, db: aiosqlite.Connection, post: aiosqlite.Row) -> int | None:
+        """The number of the stuck job the post of the change *post* waits behind, once that job
+        has its notice; None where it waits behind none, or is itself tried or done."""
+        if (post["state"] != ChangeState.QUEUED.value or not post["holds_up"]
+                or post["failing_since"] is not None):
+            return None
+        for each in await queue_store.posts_in_order(db, post["lane"]):
+            if each["id"] == post["id"]:
+                return None
+            if each["failing_since"] is not None and self._notices.told(each, each):
+                return int(each["job_id"])
+        return None
+
+    def _followed(self, post: aiosqlite.Row, ahead: int | None) -> FollowedPost:
+        """How the post of the row *post* (`queue_store.posts_told_to`) stands, *ahead* being the
+        stuck job it waits behind (`_stuck_ahead`). It is stuck once its notice is owed
+        (`StopNotice.told`)."""
         called = post["called"] or str(post["what"])
         result = json.loads(post["job_result"]) if post["job_result"] else {}
         if post["state"] == ChangeState.DISCARDED.value or (
@@ -3136,6 +3169,8 @@ class ChangeQueue:
             return FollowedPost(called, PostStands.UNNEEDED)
         if post["job_done_at"] is not None:
             return FollowedPost(called, PostStands.POSTED)
+        if ahead is not None:
+            return FollowedPost(called, PostStands.WAITING, behind=ahead)
         if post["failing_since"] is None or not self._notices.told(post, post):
             return FollowedPost(called, PostStands.PENDING)
         return FollowedPost(

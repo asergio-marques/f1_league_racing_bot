@@ -55,13 +55,6 @@ POSTED = "✅ Saved, and the calendar is posted."
 WAITING = ("⚠️ Saved. {called} is waiting behind another post that's stuck. See the notice of job "
            "#{job} in the log channel.")
 
-_NOT_TOLD_OF_A_WAIT = pytest.mark.xfail(
-    strict=True, reason="#1206: no reply says that its post waits behind a stuck one yet")
-_NOT_COUNTED = pytest.mark.xfail(
-    strict=True, reason="#1206: a reply names every one of its posts, however many, still")
-_NOT_COMPARED = pytest.mark.xfail(
-    strict=True, reason="#1206: no save compares the posts, so no reply speaks of them yet")
-
 
 def _reads(interaction: Any) -> str:
     """What the member's reply reads now: its last update, each of these replies being one line."""
@@ -210,7 +203,6 @@ async def test_a_post_that_goes_up_too_late_for_the_reply_is_told_in_the_log_cha
     assert any(line.startswith("✅") and CALENDAR in line for line in await _lines(env))
 
 
-@_NOT_TOLD_OF_A_WAIT
 @pytest.mark.parametrize("error, goes", [
     pytest.param(missing_access(), "up", id="stuck already, then put right"),
     pytest.param(ConnectionResetError(104, "Connection reset by peer"), "up",
@@ -252,7 +244,7 @@ async def test_the_reply_says_its_post_waits_behind_a_stuck_one_and_changes_once
     pytest.param(3, "Saved. Posting sheet 1, sheet 2 and sheet 3…",
                  "✅ Saved, and sheet 1, sheet 2 and sheet 3 are posted.", id="three are named"),
     pytest.param(6, "Saved. Posting 6 posts…", "✅ Saved, and all 6 posts are up.",
-                 marks=_NOT_COUNTED, id="six are counted"),
+                 id="six are counted"),
 ])
 async def test_a_reply_names_up_to_three_posts_and_counts_more(env, posts, posting, posted):
     """A member's save is followed by three posts, or by six. While the first is being sent the
@@ -270,7 +262,6 @@ async def test_a_reply_names_up_to_three_posts_and_counts_more(env, posts, posti
     await until(lambda: _reads(interaction) == posted)
 
 
-@_NOT_TOLD_OF_A_WAIT
 @pytest.mark.parametrize("posts, last", [
     pytest.param(3, None, id="three"), pytest.param(6, "and 3 more, in the log channel", id="six"),
 ])
@@ -308,7 +299,6 @@ async def test_a_save_s_reply_speaks_of_the_post_that_comparing_asked_for(postin
     await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
 
 
-@_NOT_COMPARED
 async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(posting_env):  # noqa: F811
     """One of today's commands, with words of its own for its reply, adds a bulletin while the bot
     may not post in the channel. Its reply keeps those words, and beneath them says that the bulletin

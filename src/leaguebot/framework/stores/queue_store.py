@@ -187,6 +187,31 @@ async def posts_told_to(db: aiosqlite.Connection, save_id: int) -> list[aiosqlit
     return list(await cursor.fetchall())
 
 
+async def posts_in_order(db: aiosqlite.Connection, lane: str) -> list[aiosqlite.Row]:
+    """The unfinished posts of *lane* that hold up those behind them, in the order they go up
+    (`queue_order.QueueOrder.next_in_queue`): each change with its job's number (`job_id`) and stop
+    (`failing_since`, `fault_kind`, `tries`)."""
+    cursor = await db.execute(
+        "SELECT c.*, s.id AS job_id, s.failing_since, s.fault_kind, s.tries FROM queued_changes c "
+        "JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
+        "WHERE c.lane = ? AND c.work = 'POST' AND c.holds_up = 1 "
+        "AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.due_at, c.place, c.part, c.id",
+        (lane,),
+    )
+    return list(await cursor.fetchall())
+
+
+async def told_saves_of(db: aiosqlite.Connection, lane: str) -> list[int]:
+    """The saves whose replies speak of any unfinished post of *lane*."""
+    cursor = await db.execute(
+        "SELECT DISTINCT t.value FROM queued_changes c, json_each(c.tell) t "
+        "WHERE c.lane = ? AND c.work = 'POST' AND c.state IN ('QUEUED', 'RUNNING') "
+        "ORDER BY t.value",
+        (lane,),
+    )
+    return [int(row["value"]) for row in await cursor.fetchall()]
+
+
 async def insert_job(
     db: aiosqlite.Connection, change_id: int, position: int, name: str, payload: Mapping[str, Any]
 ) -> int:
