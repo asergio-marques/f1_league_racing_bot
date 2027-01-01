@@ -122,6 +122,9 @@ class PostJob(_Job):
     deletes: bool = False
     channel: Callable[[Payload], int | None] = _nothing
     needs: tuple[str, ...] = ()
+    #: What the lines say the job is doing, where *called* is the post's own name alone, as a
+    #: save's reply needs it; None where the lines use *called*.
+    doing: Callable[[Payload], str] | None = None
     before: Callable[[aiosqlite.Connection, StepContext], Awaitable[None]] | None = None
     record: Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]] | None = None
     discarded: Callable[[aiosqlite.Connection, Payload, datetime], Awaitable[None]] | None = None
@@ -227,7 +230,7 @@ def job_type(job: Job) -> JobType:
             async with get_connection(ctx.db_path) as db:
                 return await check_save(db, job, ctx)
     else:
-        called = job.called
+        called = (job.doing if isinstance(job, PostJob) else None) or job.called
         step_kind = StepKind.ACT
 
         async def _check(ctx: CheckContext) -> Verdict:

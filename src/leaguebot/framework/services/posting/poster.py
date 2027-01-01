@@ -142,25 +142,25 @@ class Poster:
                 kind=Work.PUT_UP.value, before=self._mark_waiting, run=self._put_up,
                 record=self._record_put_up, discarded=self._discarded_put_up,
                 name=_named(Work.PUT_UP), queue=_queue,
-                called=lambda payload: f"posting {payload['called']}", place=_place,
+                called=_called, doing=_doing("posting"), place=_place,
                 due_at=_due,
             ),
             PostJob(
                 kind=Work.MOVE.value, before=self._mark_moving, run=self._move,
                 record=self._record_move, discarded=self._discarded_put_up,
                 name=_named(Work.MOVE), queue=_queue,
-                called=lambda payload: f"moving {payload['called']}", place=_place, due_at=_due,
+                called=_called, doing=_doing("moving"), place=_place, due_at=_due,
             ),
             PostJob(
                 kind=Work.EDIT.value, run=self._edit, record=self._record_edit, holds_up=False,
                 name=_named(Work.EDIT), queue=_queue,
-                called=lambda payload: f"editing {payload['called']}", place=_place, due_at=_due,
+                called=_called, doing=_doing("editing"), place=_place, due_at=_due,
             ),
             PostJob(
                 kind=Work.TAKE_DOWN.value, before=self._mark_coming_down, run=self._take_down,
                 record=self._record_take_down, discarded=self._discarded_take_down,
                 holds_up=False, deletes=True, name=_named(Work.TAKE_DOWN), queue=_queue,
-                called=lambda payload: f"deleting {payload['called']}", place=_place,
+                called=_called, doing=_doing("deleting"), place=_place,
                 due_at=_due,
             ),
         )
@@ -649,6 +649,14 @@ async def _mark_deleted(
 
 def _named(work: Work) -> Any:
     return lambda payload: f"{work.value}:{payload['kind']}:{payload['subject']}"
+
+
+def _called(payload: Payload) -> str:
+    return str(payload["called"])
+
+
+def _doing(verb: str) -> Callable[[Payload], str]:
+    return lambda payload: f"{verb} {payload['called']}"
 
 
 def _queue(payload: Payload) -> str:

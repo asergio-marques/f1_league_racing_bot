@@ -292,7 +292,6 @@ async def test_each_post_that_is_not_up_has_a_line_of_its_own_up_to_three(env, p
         [last] if last else [])
 
 
-@_NOT_COMPARED
 async def test_a_save_s_reply_speaks_of_the_post_that_comparing_asked_for(posting_env):  # noqa: F811
     """A member's save changes what a bulletin shows and asks for no post itself: comparing does.
     The reply says that the bulletin is being posted while Discord takes it, then that it is."""
