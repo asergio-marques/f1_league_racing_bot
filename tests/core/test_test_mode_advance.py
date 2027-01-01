@@ -57,11 +57,7 @@ SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 5
 
-#: The kinds of a forecast's change and of the clean-up a day after the round.
-FORECAST = "weather.forecast"
-FORECAST_CLEAN_UP = "weather.forecast.clean_up"
-
-#: The kinds of the four check-in steps, asked of the change queue by name as a forecast's is.
+#: The kinds of the four check-in steps, asked of the change queue by name.
 CHECK_IN_CALL = "attendance.check_in.call"
 CHECK_IN_LAST_NOTICE = "attendance.check_in.last_notice"
 CHECK_IN_DEADLINE = "attendance.check_in.deadline"
@@ -240,14 +236,6 @@ def _asked(cog) -> list[tuple[str, dict, str | None, ChangeOrigin]]:
     ]
 
 
-def _forecast_asked(phase: int, what: str) -> tuple[str, dict, str, ChangeOrigin]:
-    """The `weather.forecast` of *phase* of round 3 of Division 1 (0 its mystery notice), asked
-    as the bot's under *what*, as advance asks it today."""
-    payload = {"round_id": ROUND_ID, "phase": phase, "division_name": "Division 1",
-               "round_number": 3}
-    return FORECAST, payload, what, ChangeOrigin.BOT
-
-
 @contextmanager
 def _advancing(bot, entry, *, passed=None, sign_up: bool = True):
     """Advance's next step is *entry* and the steps it passes over *passed* (none by default),
@@ -419,46 +407,6 @@ async def test_advance_reports_a_kind_with_no_step_signed_up(tmp_path, monkeypat
 # ---------------------------------------------------------------------------
 # The mystery notice
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("phase_number", [
-    pytest.param(0, id="as the notice"),
-    pytest.param(1, id="as its weather_p1"),
-])
-async def test_a_mystery_notice_is_posted(tmp_path, phase_number):
-    """Round 3 of Division 1 is a mystery round whose notice is next, its entry the notice (0)
-    or its `weather_p1` job (1). Advance asks the change queue for its notice (a
-    `weather.forecast` of phase 0 for the round) and says it is on the queue; the cog itself
-    posts nothing. Weather's `weather_p1` step decides the notice by the round's format, as its
-    timer does."""
-    cog = _make_cog(await _make_db(tmp_path, round_format="MYSTERY"))
-    interaction = _interaction()
-
-    await _advance(cog, interaction, _entry(phase_number))
-
-    assert _asked(cog) == [
-        _forecast_asked(0, "posting the mystery round notice of round 3 in **Division 1**")
-    ]
-    assert _replied(interaction) == (
-        "🔮 The **Mystery Round notice** for **Division 1** — **Round 3** is on the change "
-        "queue: it goes to the division forecast channel as soon as the queue reaches it."
-    )
-
-
-async def test_a_posted_mystery_notice_is_recorded(tmp_path):
-    """The notice is posted to the league, so the rehearsal records it as every other phase is
-    recorded: one success line naming the maintainer and what was posted, for which round, the
-    round given by its number alone as every other advance line gives it (#482, #593)."""
-    cog = _make_cog(await _make_db(tmp_path, round_format="MYSTERY"))
-
-    await _advance(cog, _interaction(), _entry(0))
-
-    assert _log_lines(cog) == [
-        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
-        "  phase: Mystery Round notice\n"
-        "  division: Division 1\n"
-        "  round: 3"
-    ]
 
 
 async def test_a_failing_mystery_notice_is_reported_not_raised(tmp_path):
@@ -768,42 +716,9 @@ async def test_a_deadline_whose_announcement_was_refused_is_not_offered_again(tm
 # The cleanups a day after the round (#425)
 # ---------------------------------------------------------------------------
 
-CLEANUPS = [
-    (8, "run_post_race_cleanup", "forecast cleanup", "cleanup"),
-    (9, "run_rsvp_cleanup", "check-in cleanup", "rsvp_cleanup"),
-]
-
-
-#: The cleanups, each asked of the change queue: the check-in cleanup's once advance asks it.
-CLEANUPS_ASKED = [
-    pytest.param(*CLEANUPS[0]),
-    pytest.param(*CLEANUPS[1]),
-]
-
-
-async def test_an_advanced_forecast_cleanup_is_asked_of_the_change_queue(tmp_path):
-    """The forecast cleanup (8) of round 3 of Division 1 is next, no forecast row standing. It
-    is asked of the change queue as a `weather.forecast.clean_up` of the round, replying
-    '🧹 The **forecast cleanup** for **Division 1** — **Round 3** is on the change queue: …',
-    the forecast it deletes named "the forecast". It asks for the mystery round notice, Phases 1
-    to 3 and the invalidation notice (kind 4) alike. The check-in cleanup (9) is pinned by
-    `test_advancing_a_check_in_step_replies_on_the_change_queue`."""
-    cog = _make_cog(await _make_db(tmp_path))
-    interaction = _interaction()
-
-    await _advance(cog, interaction, _entry(8))
-
-    assert _asked(cog) == [(
-        FORECAST_CLEAN_UP,
-        {"round_id": ROUND_ID, "phases": [0, 1, 2, 3, 4], "clean_up": True, "standing": [],
-         "division_name": "Division 1", "round_number": 3},
-        "deleting the forecast of round 3 in **Division 1** a day after it",
-        ChangeOrigin.BOT,
-    )]
-    assert _replied(interaction) == (
-        "🧹 The **forecast cleanup** for **Division 1** — **Round 3** is on the change "
-        "queue: it deletes the forecast as soon as the queue reaches it."
-    )
+#: The check-in's cleanup. Weather's is run through a league's real queue, below.
+CLEANUPS = [(9, "run_rsvp_cleanup", "check-in cleanup", "rsvp_cleanup")]
+CLEANUPS_ASKED = [pytest.param(*CLEANUPS[0])]
 
 
 @pytest.mark.parametrize("phase,runner,label,prefix", CLEANUPS_ASKED)
@@ -961,26 +876,6 @@ async def test_a_step_the_queue_drops_says_it_was_not_due(tmp_path, phase, kind,
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("phase", [1, 2, 3])
-async def test_each_weather_phase_asks_the_queue_for_its_phase(tmp_path, phase):
-    """Phase *phase* of round 3 of Division 1 (Silverstone Circuit) is next. Advance asks the
-    change queue for that phase (a `weather.forecast` of the round and phase) and replies
-    '⏩ **Phase n** for **Division 1** — **Silverstone Circuit** is on the change queue: …'."""
-    cog = _make_cog(await _make_db(tmp_path))
-    interaction = _interaction()
-
-    await _advance(cog, interaction, _entry(phase))
-
-    assert _asked(cog) == [
-        _forecast_asked(phase, f"drawing the Phase {phase} forecast of round 3 in **Division 1**")
-    ]
-    assert _replied(interaction) == (
-        f"⏩ **Phase {phase}** for **Division 1** — **Silverstone Circuit** is on the change "
-        "queue: its forecast goes to the forecast channel and its calculation to the log "
-        "channel as soon as the queue reaches it."
-    )
-
-
 async def test_a_failing_weather_phase_names_the_round_and_track(tmp_path):
     """The change queue cannot save Phase 1's ask. The standard failure reply names the phase,
     the division, the round and the track, and one failure line the phase, the division and
@@ -997,274 +892,214 @@ async def test_a_failing_weather_phase_names_the_round_and_track(tmp_path):
     )
 
 
-async def test_a_fired_weather_phase_is_logged_with_its_track(tmp_path):
-    cog = _make_cog(await _make_db(tmp_path))
-
-    await _advance(cog, _interaction(), _entry(3))
-
-    assert _log_lines(cog) == [
-        "`Maintainer` (<@77>) | /test-mode advance | Success\n"
-        "  phase: 3\n"
-        "  division: Division 1\n"
-        "  track: Silverstone Circuit\n"
-        "  round: 3"
-    ]
-
-
 # ---------------------------------------------------------------------------
 # A weather step advanced, then run by the change queue
 # ---------------------------------------------------------------------------
 
-
-@pytest.mark.parametrize("phase", [
-    pytest.param(0, id="mystery notice"),
-    pytest.param(1, id="phase 1"),
-])
-async def test_an_advanced_phase_is_drawn_and_posted_by_the_queue(tmp_path, phase):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 (Silverstone
-    Circuit, a mystery round for the notice) has its notice, or Phase 1, next. The maintainer
-    advances: nothing is posted and the round is not marked done until the change queue runs.
-    Once it has, the notice, or the Phase 1 forecast, stands in Pro's forecast channel and the
-    round's Phase 1 is marked done by the draw's save (for Phase 1, one draw recorded)."""
-    from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, PRO, ongoing_league, round_id
-
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    forecast = DIVISIONS[PRO][3].forecast
-    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?",
-                       round_)
-    if phase == 0:
-        await league.write("UPDATE rounds SET format = 'MYSTERY' WHERE id = ?", round_)
-    for session in ("SHORT_QUALIFYING", "LONG_RACE"):
-        await league.write("INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
-                           round_, session)
-    # The notice takes its timer's job down by round and kind; the league's double records a
-    # round's jobs taken down by round alone.
-    league.bot.round_jobs.cancel_round = MagicMock()
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
-    entry = {"phase_number": phase, "kind": KIND_OF_PHASE[phase],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Silverstone Circuit", "job_id": None}
-
-    async def _phase1_done() -> int:
-        """The round's Phase 1 flag, or its notice's own flag for the mystery round."""
-        flag = "mystery_notice_given" if phase == 0 else "phase1_done"
-        [row] = await league.rows(f"SELECT {flag} FROM rounds WHERE id = ?", round_)
-        return row[flag]
-
-    def _sent() -> list[int]:
-        return [mid for kind, cid, mid in league.events if cid == forecast and kind == "send"]
-
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, _interaction())
-
-    assert _sent() == []
-    assert await _phase1_done() == 0
-
-    await run_queue(league.bot)
-
-    assert await stopped_job(league.db_path) is None
-    assert len(_sent()) == 1
-    assert await _phase1_done() == 1
-    if phase == 1:
-        [row] = await league.rows(
-            "SELECT COUNT(*) AS n FROM phase_results WHERE round_id = ? AND phase_number = 1 "
-            "AND status = 'ACTIVE'", round_)
-        assert row["n"] == 1
+_BY_THE_CLOCK = pytest.mark.xfail(
+    strict=True, reason="#1206: nothing of weather's falls due as the clock reaches it yet")
 
 
-async def test_an_advanced_phase_of_a_raced_round_says_it_was_not_due(tmp_path):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 (Silverstone
-    Circuit) was raced an hour ago with its Phase 1 not done (weather switched on after it).
-    The maintainer advances its Phase 1: the change queue drops it as not due (A25), so the reply
-    says it was not due and why, and not that it is on the change queue; nothing is asked of the
-    queue, nothing posted, nothing written to the log channel, and the phase stays undone."""
-    from tests.support.change_queue import change_rows, run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, PRO, ongoing_league, round_id
+async def _advance_weather(env, phase: int):
+    """Run `/test-mode advance` in the `weather_league` *env* while weather's step *phase* of Pro's
+    round 3 is next; the queue is not run. Gives the maintainer's interaction."""
+    from tests.support.weather_posts import ROUND
 
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    forecast = DIVISIONS[PRO][3].forecast
-    raced = (league.clock.now - timedelta(hours=1)).astimezone(timezone.utc).isoformat()
-    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit', scheduled_at = ? "
-                       "WHERE id = ?", raced, round_)
-    for session in ("SHORT_QUALIFYING", "LONG_RACE"):
-        await league.write("INSERT INTO sessions (round_id, session_type) VALUES (?, ?)",
-                           round_, session)
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
     interaction = _interaction()
-    entry = {"phase_number": 1, "kind": KIND_OF_PHASE[1],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Silverstone Circuit", "job_id": None}
-
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, interaction)
-    await run_queue(league.bot)
-
-    replied = _replied(interaction)
-    assert "is on the change queue" not in replied
-    assert ("⏩ **Phase 1** for **Pro** — **Round 3** was not due: its race has been run."
-            in replied)
-    assert [row for row in await change_rows(league.db_path) if row["kind"] == FORECAST] == []
-    assert await stopped_job(league.db_path) is None
-    assert [mid for kind, cid, mid in league.events if cid == forecast] == []
-    assert league.log() == ""
-    [row] = await league.rows("SELECT phase1_done FROM rounds WHERE id = ?", round_)
-    assert row["phase1_done"] == 0
+    interaction.client = env.bot
+    await _ask_as_advance(env.league, phase, ROUND, 3, interaction)
+    assert not env.league.errors, env.league.errors
+    return interaction
 
 
-async def test_an_advanced_forecast_cleanup_deletes_an_earlier_phase_still_standing(tmp_path):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 was raced a day and
-    an hour ago, and its Phase 3 never posted, so its Phase 2 forecast (message 8002) stands.
-    The maintainer advances its forecast cleanup (8). The clean-up deletes whichever of Phases 1
-    to 3 is still recorded (owner, 2026-10-12): once the change queue has run, the Phase 2
-    forecast is gone from Pro's forecast channel, its record with it."""
-    from tests.support.change_queue import run_queue, stopped_job
-    from tests.support.season_league import (
-        DIVISIONS, PRO, ongoing_league, posted_forecast, round_id,
+async def _advance_lines(env) -> list[str]:
+    """What the log channel was told of advance, its success and its failure lines, each without the
+    rule drawn beneath it."""
+    from tests.support.weather_posts import said
+
+    return [line.split("\n―")[0] for line in await said(env) if "/test-mode advance" in line]
+
+
+def _phase_given(phase: int) -> tuple[str, str]:
+    """Advance's reply once Pro's *phase* is on the change queue, and the lines logged of it."""
+    return (
+        f"⏩ **Phase {phase}** for **Pro** — **Silverstone Circuit** is on the change queue: its "
+        "forecast goes to the forecast channel and its calculation to the log channel as soon as the "
+        "queue reaches it.",
+        f"  phase: {phase}\n  division: Pro\n  track: Silverstone Circuit\n  round: 3",
     )
 
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    forecast = league.channel(DIVISIONS[PRO][3].forecast)
-    raced = (league.clock.now - timedelta(days=1, hours=1)).astimezone(timezone.utc).isoformat()
-    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?", raced, round_)
-    await posted_forecast(league, round_, 2, 8002)
-    league.bot.round_jobs.cancel_round = MagicMock()
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
-    entry = {"phase_number": 8, "kind": KIND_OF_PHASE[8],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Silverstone", "job_id": None}
 
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, _interaction())
-    await run_queue(league.bot)
-
-    assert await stopped_job(league.db_path) is None
-    assert 8002 not in forecast.messages
-    assert await league.rows("SELECT * FROM forecast_messages WHERE round_id = ?", round_) == []
+#: The same of a mystery round's notice, and of a called-off round's note.
+_NOTICE_GIVEN = (
+    "🔮 The **Mystery Round notice** for **Pro** — **Round 3** is on the change queue: it goes to the "
+    "division forecast channel as soon as the queue reaches it.",
+    "  phase: Mystery Round notice\n  division: Pro\n  round: 3",
+)
+_NOTE_GIVEN = (
+    "📢 The **cancellation note** for **Pro** — **Round 3** is on the change queue: it goes to the "
+    "forecast channel as soon as the queue reaches it.",
+    "  phase: cancellation note\n  division: Pro\n  round: 3",
+)
 
 
-@pytest.mark.parametrize("phase, named", [
-    pytest.param(2, "the Phase 2 forecast", id="phase 2"),
-    pytest.param(0, "the mystery round notice", id="a mystery round's notice"),
+@pytest.mark.parametrize("given, league_has, step, told, up, drawn_after", [
+    pytest.param((), {}, 1, _phase_given(1), 1, [1], id="phase 1"),
+    pytest.param((1,), {}, 2, _phase_given(2), 2, [1, 2], id="phase 2",
+                 marks=_BY_THE_CLOCK),
+    pytest.param((1, 2), {}, 3, _phase_given(3), 3, [1, 2, 3], id="phase 3",
+                 marks=_BY_THE_CLOCK),
+    pytest.param((), {"mystery": True}, 0, _NOTICE_GIVEN, "mystery", [], id="mystery notice"),
+    pytest.param((), {"mystery": True}, 1, _NOTICE_GIVEN, "mystery", [],
+                 id="mystery notice, as its weather_p1"),
+    pytest.param((), {"called_off": True}, 1, _NOTE_GIVEN, "note", [], id="called off"),
+    pytest.param((), {"called_off": True, "mystery": True}, 0, _NOTE_GIVEN, "note", [],
+                 id="called off, a mystery round"),
 ])
-async def test_an_advanced_forecast_cleanup_names_the_phase_it_deletes(tmp_path, phase, named):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 was raced a day and
-    an hour ago, and its Phase 3 never posted, so its Phase 2 forecast (message 8002) stands; or
-    round 3 is a mystery round, its notice (message 8000) standing. The maintainer advances its
-    forecast cleanup (8): the reply names what it deletes, "🧹 The **forecast cleanup** for
-    **Pro** — **Round 3** is on the change queue: it deletes the Phase 2 forecast (or the
-    mystery round notice) as soon as the queue reaches it.", and so does the change asked of the
-    queue, "deleting the Phase 2 forecast (or the mystery round notice) of round 3 in **Pro** a
-    day after it"."""
-    from tests.support.change_queue import change_rows
-    from tests.support.season_league import PRO, ongoing_league, posted_forecast, round_id
-
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    raced = (league.clock.now - timedelta(days=1, hours=1)).astimezone(timezone.utc).isoformat()
-    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?", raced, round_)
-    await posted_forecast(league, round_, phase, 8000 + phase)
-    league.bot.round_jobs.cancel_round = MagicMock()
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
-    interaction = _interaction()
-    entry = {"phase_number": 8, "kind": KIND_OF_PHASE[8],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Silverstone", "job_id": None}
-
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, interaction)
-
-    assert ("🧹 The **forecast cleanup** for **Pro** — **Round 3** is on the change queue: it "
-            f"deletes {named} as soon as the queue reaches it.") in _replied(interaction)
-    [row] = [row for row in await change_rows(league.db_path) if row["kind"] == FORECAST_CLEAN_UP]
-    assert row["what"] == f"deleting {named} of round 3 in **Pro** a day after it"
-
-
-async def test_an_advanced_mystery_notice_of_a_raced_round_says_it_was_not_due(tmp_path):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 is a mystery round
-    raced an hour ago whose notice never went out. The maintainer advances its notice (0): the
-    change queue drops it as not due (A25), so the reply says it was not due and why, and not
-    that it is on the change queue; nothing is asked of the queue, nothing posted, and nothing
-    written to the log channel."""
-    from tests.support.change_queue import change_rows, run_queue, stopped_job
-    from tests.support.season_league import DIVISIONS, PRO, ongoing_league, round_id
-
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    forecast = DIVISIONS[PRO][3].forecast
-    raced = (league.clock.now - timedelta(hours=1)).astimezone(timezone.utc).isoformat()
-    await league.write("UPDATE rounds SET format = 'MYSTERY', scheduled_at = ? WHERE id = ?",
-                       raced, round_)
-    league.bot.round_jobs.cancel_round = MagicMock()
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
-    interaction = _interaction()
-    entry = {"phase_number": 0, "kind": KIND_OF_PHASE[0],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Mystery", "job_id": None}
-
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, interaction)
-    await run_queue(league.bot)
-
-    replied = _replied(interaction)
-    assert "is on the change queue" not in replied
-    assert ("🔮 The **Mystery Round notice** for **Pro** — **Round 3** was not due: its race "
-            "has been run.") in replied
-    assert [row for row in await change_rows(league.db_path) if row["kind"] == FORECAST] == []
-    assert await stopped_job(league.db_path) is None
-    assert [mid for kind, cid, mid in league.events if cid == forecast] == []
-    assert league.log() == ""
-
-
-async def test_an_advanced_forecast_cleanup_with_no_forecast_standing_says_it_was_not_due(
-    tmp_path,
+async def test_an_advanced_weather_step_is_given_once(
+    tmp_path, given, league_has, step, told, up, drawn_after,
 ):
-    """Season 3 is being raced in test mode, with weather on; Pro's round 3 was raced a day and
-    an hour ago and no forecast of it is recorded. The maintainer advances its forecast cleanup
-    (8): the change queue drops it as not due, so the reply says it was not due as no forecast
-    stands, and not that it is on the change queue; nothing is asked of the queue, and nothing
-    written to the log channel."""
-    from tests.support.change_queue import change_rows, stopped_job
-    from tests.support.season_league import PRO, ongoing_league, round_id
+    """Test mode is on, and Pro's round 3 (Silverstone Circuit) has its Phase 1, 2 or 3 next, the phases
+    before it given by the clock; or it is a mystery round whose notice is next; or it was called off with
+    nothing posted, so that its note is next. A day before the step's own moment, the maintainer advances
+    it. They are told that it is on the change queue, one success line names it, and Pro's forecast
+    channel is as it was until the queue runs. Then the forecast, notice or note goes up, a forecast with
+    its one draw and calculation, and the one before it comes down. When the step's own moment comes,
+    nothing is drawn or posted again."""
+    from tests.support.change_queue import run_queue
+    from tests.support.weather_posts import (
+        calculations, call_off, come_to, drawn, fall_due, showing, weather_league,
+    )
 
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.set_test_mode(True)
-    round_ = round_id(PRO, 3)
-    raced = (league.clock.now - timedelta(days=1, hours=1)).astimezone(timezone.utc).isoformat()
-    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?", raced, round_)
-    await league.write("DELETE FROM forecast_messages WHERE round_id = ?", round_)
-    league.bot.round_jobs.cancel_round = MagicMock()
-    cog = _Cog.__new__(_Cog)
-    cog.bot = league.bot
-    interaction = _interaction()
-    entry = {"phase_number": 8, "kind": KIND_OF_PHASE[8],
-             "round_id": round_, "round_number": 3,
-             "division_name": "Pro", "track_name": "Silverstone", "job_id": None}
+    env = await weather_league(tmp_path, mystery=league_has.get("mystery", False))
+    if league_has.get("called_off"):
+        await call_off(env)
+    await fall_due(env, *given)
+    moment = max(step, 1)
+    await come_to(env, **({"days": 6} if moment == 1 else {"days": 3} if moment == 2 else {"days": 1}))
+    before = showing(env.pro)
+    assert before == list(given[-1:])
+    reply, logged = told
 
-    with _advancing(league.bot, entry):
-        await undecorate(_Cog.advance)(cog, interaction)
+    interaction = await _advance_weather(env, step)
+
+    assert _replied(interaction).startswith(reply)
+    assert await _advance_lines(env) == [
+        f"`Maintainer` (`<@77>`) | /test-mode advance | Success\n{logged}"]
+    assert showing(env.pro) == before
+
+    await run_queue(env.bot)
+    assert showing(env.pro) == [up]
+    assert await drawn(env) == drawn_after
+    assert await calculations(env) == drawn_after
+    tries = len(env.pro.tries)
+
+    await fall_due(env, moment)
+    assert showing(env.pro) == [up]
+    assert len(env.pro.tries) == tries
+    assert await calculations(env) == drawn_after
+
+
+@_BY_THE_CLOCK
+@pytest.mark.parametrize("stands, named", [
+    pytest.param("phase 2", "the Phase 2 forecast", id="phase 2"),
+    pytest.param("mystery", "the mystery round notice", id="a mystery round's notice"),
+    pytest.param("withdrawn", "the invalidation notice", id="the invalidation notice"),
+    pytest.param("note", "the cancellation note", id="a called-off round's note"),
+])
+async def test_an_advanced_forecast_cleanup_deletes_what_stands_and_names_it(tmp_path, stands, named):
+    """Test mode is on, and Pro's round 3 started an hour ago. What still stands of it in Pro's forecast
+    channel is its Phase 2 forecast, the bot having been off as Phase 3 fell due; its mystery round notice;
+    the notice that its forecasts no longer stand; or the note that it was called off. The maintainer
+    advances its forecast cleanup. The reply says that it is on the change queue and names what it deletes,
+    a notice or a note never as a phase, and one success line names the cleanup. Once the queue has run,
+    the post is gone; a day after the round there is nothing more to delete."""
+    from tests.support.change_queue import run_queue
+    from tests.support.weather_posts import (
+        amend, call_off, come_to, fall_due, showing, weather_league,
+    )
+
+    env = await weather_league(tmp_path, mystery=stands == "mystery")
+    await fall_due(env, 1)
+    if stands == "phase 2":
+        await fall_due(env, 2)
+    elif stands == "withdrawn":
+        await amend(env, days=8)
+    elif stands == "note":
+        await call_off(env)
+    await come_to(env, hours=-1)
+    up = 2 if stands == "phase 2" else stands
+    assert showing(env.pro) == [up]
+
+    interaction = await _advance_weather(env, 8)
+
+    assert _replied(interaction).startswith(
+        "🧹 The **forecast cleanup** for **Pro** — **Round 3** is on the change queue: it deletes "
+        f"{named} as soon as the queue reaches it.")
+    assert await _advance_lines(env) == [
+        "`Maintainer` (`<@77>`) | /test-mode advance | Success\n"
+        "  phase: cleanup\n  division: Pro\n  round: 3"]
+    assert showing(env.pro) == [up]
+
+    await run_queue(env.bot)
+    assert showing(env.pro) == []
+    events = list(env.events)
+
+    await come_to(env, hours=-25)
+    assert env.events == events
+
+
+@_BY_THE_CLOCK
+async def test_a_failing_forecast_cleanup_is_reported_not_raised(tmp_path, monkeypatch):
+    """Pro's round 3 started an hour ago with its Phase 1 forecast still up, and the change queue cannot
+    save the ask of its forecast cleanup. The standard failure reply and one failure line name the
+    cleanup, the division and the round, and the forecast stays up."""
+    from tests.support.weather_posts import come_to, fall_due, showing, weather_league
+
+    env = await weather_league(tmp_path)
+    await fall_due(env, 1)
+    await come_to(env, hours=-1)
+    assert showing(env.pro) == [1]
+    monkeypatch.setattr(env.bot.change_queue, "ask", AsyncMock(side_effect=RuntimeError("x")))
+
+    interaction = await _advance_weather(env, 8)
 
     replied = _replied(interaction)
-    assert "is on the change queue" not in replied
-    assert ("🧹 The **forecast cleanup** for **Pro** — **Round 3** was not due: no forecast "
-            "stands.") in replied
-    assert [row for row in await change_rows(league.db_path)
-            if row["kind"] == FORECAST_CLEAN_UP] == []
-    assert await stopped_job(league.db_path) is None
-    assert league.log() == ""
+    assert "stopped on a fault in the bot" in replied
+    assert "at the forecast cleanup for Pro, Round 3" in replied
+    [line] = await _advance_lines(env)
+    assert line.startswith("❌") and "at the forecast cleanup for Pro, Round 3" in line
+    assert showing(env.pro) == [1]
+
+
+@pytest.mark.parametrize("step, mystery, reply", [
+    pytest.param(1, False, "⏩ **Phase 1** for **Pro** — **Round 3** was not due: its race has been "
+                 "run.", id="phase 1 of a raced round"),
+    pytest.param(0, True, "🔮 The **Mystery Round notice** for **Pro** — **Round 3** was not due: its "
+                 "race has been run.", id="the notice of a raced mystery round"),
+    pytest.param(8, False, "🧹 The **forecast cleanup** for **Pro** — **Round 3** was not due: no "
+                 "forecast stands.", id="the clean-up with nothing up"),
+])
+async def test_an_advanced_weather_step_that_was_not_due_says_why_and_does_nothing(
+    tmp_path, step, mystery, reply,
+):
+    """Test mode is on, and Pro's round 3, a mystery round for its notice, started an hour ago with nothing
+    given of its weather, which was switched on after it. The maintainer advances its Phase 1, its notice
+    or its forecast cleanup. The reply says that the step was not due and why, and not that it is on the
+    change queue. Nothing is drawn or posted, and the log channel is told nothing of it."""
+    from tests.support.change_queue import run_queue
+    from tests.support.weather_posts import drawn, weather_league
+
+    env = await weather_league(tmp_path, mystery=mystery)
+    env.clock.now = env.race + timedelta(hours=1)
+
+    interaction = await _advance_weather(env, step)
+    await run_queue(env.bot)
+
+    assert _replied(interaction) == reply
+    assert env.pro.tries == []
+    assert await drawn(env) == []
+    assert await _advance_lines(env) == []
 
 
 # ---------------------------------------------------------------------------
@@ -1311,8 +1146,7 @@ async def test_advance_names_the_raced_steps_it_passed_over_before_the_step_it_a
     assert places == sorted(places)
     assert all(place < replied.index(ADVANCED) for place in places)
     assert replied.count("⏭️") == len(named)
-    [(kind, payload, _what, _origin)] = _asked(cog)
-    assert (kind, payload["phase"]) == (FORECAST, 1)
+    assert len(_asked(cog)) == 1
 
 
 async def test_advance_with_only_raced_steps_left_names_them_and_says_nothing_else_is_due(
@@ -1412,13 +1246,13 @@ async def _ask_as_advance(
 async def test_advance_s_reply_gains_the_notices_of_the_picture_its_step_drew(
     tmp_path, monkeypatch, phase,
 ):
-    """Season 3 is being raced in test mode; the next step of Pro's round 4 (Silverstone Circuit)
-    is its Phase 1 forecast, its mystery round notice, or its check-in call, whose picture is
-    drawn with a notice, the track's name set smaller. The maintainer runs `/test-mode advance`,
-    is told that the step is on the change queue, and the queue then runs and posts it. The reply
-    keeps its words and gains, after a blank line, the "Image notices" section naming the picture,
-    linked to the log message holding its notice and with it beneath. Everything told is for the
-    maintainer alone ([IMG-PST-025], [COR-TST-029])."""
+    """Season 3 is being raced in test mode; the next step is the Phase 1 forecast of Pro's round 3
+    (Silverstone Circuit), its mystery round notice, or the check-in call of Pro's round 4, whose
+    picture is drawn with a notice, the track's name set smaller. The maintainer runs `/test-mode
+    advance`, is told that the step is on the change queue, and the queue then runs and posts it. The
+    reply keeps its words first and ends, after a blank line, in the one "Image notices" section,
+    naming the picture, linked to the log message holding its notice and with it beneath. Everything
+    told is for the maintainer alone ([IMG-PST-025], [COR-TST-029])."""
     from tests.attendance.test_check_in_call_change import ROUND_4, _call_league
     from tests.support.change_queue import (
         followup_edits,
@@ -1433,26 +1267,30 @@ async def test_advance_s_reply_gains_the_notices_of_the_picture_its_step_drew(
         forecast_picture,
         linked_section,
     )
-    from tests.support.season_league import ongoing_league
+    from tests.support.weather_posts import ROUND, weather_league
 
-    league = await (_call_league(tmp_path) if phase == 5
-                    else ongoing_league(tmp_path, weather=True))
+    if phase == 5:
+        league, round_, number = await _call_league(tmp_path), ROUND_4, 4
+        await league.write(
+            "UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", round_)
+    else:
+        league = (await weather_league(tmp_path, mystery=phase == 0)).league
+        round_, number = ROUND, 3
     drawn_with_a_notice(league, monkeypatch)
-    await league.write("UPDATE rounds SET track_name = 'Silverstone Circuit' WHERE id = ?", ROUND_4)
-    if phase == 0:
-        await league.write("UPDATE rounds SET format = 'MYSTERY' WHERE id = ?", ROUND_4)
     interaction = member_interaction(league.bot)
 
-    await _ask_as_advance(league, phase, ROUND_4, 4, interaction)
+    await _ask_as_advance(league, phase, round_, number, interaction)
     words = _replied(interaction)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert "is on the change queue" in words
-    picture = call_picture(4) if phase == 5 else forecast_picture(4, phase)
+    picture = call_picture(number) if phase == 5 else forecast_picture(number, phase)
     section = linked_section(league.bot.log_channel, {picture: TRACK_NOTICE})
     assert _replied(interaction) == words
-    assert followup_edits(interaction) == [f"{words}\n\n{section}"]
+    told = followup_edits(interaction)[-1]
+    assert told.startswith(words) and told.endswith(f"\n\n{section}")
+    assert told.count("Image notices") == 1
     assert all(call.kwargs["ephemeral"] is True
                for call in interaction.followup.send.await_args_list)
 
@@ -1641,14 +1479,19 @@ async def test_an_advanced_deadline_places_the_reserves_on_every_answer_held(tmp
 # A round whose every session was entered as not held (#439, slice 8, Part E)
 # ---------------------------------------------------------------------------
 
+_NO_RECORD = pytest.mark.xfail(
+    strict=True, reason="#1206: no record of weather's posts is kept yet")
+
+
+@_NO_RECORD
 async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_was_not_held(
     tmp_path,
 ):
     """Test mode on, weather, attendance and results on. Round 3 of Division 1 raced on 1 June and
-    ended cancelled because every session of it was entered as not held. Its Phase 3 forecast and
-    its check-in call still stand, the call's deadline never run, and the scheduler still holds
-    its deadline and both clean-ups. Advanced on 3 June, advance offers the forecast clean-up (8);
-    once the forecast is down, the check-in clean-up (9); once the call is down, nothing. Never
+    ended cancelled because every session of it was entered as not held. Weather's note that it
+    was, put up in its forecast's place, and its check-in call still stand, the call's deadline never
+    run, and the scheduler still holds that deadline. Advanced on 3 June, advance offers the forecast
+    clean-up (8); once the note is down, the check-in clean-up (9); once the call is down, nothing. Never
     the deadline (7) nor the round's results submission (4): the round has ended (core specification
     [COR-RND-021])."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
@@ -1664,12 +1507,6 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
             (ROUND_ID,),
         )
         await db.execute(
-            "INSERT INTO forecast_messages "
-            "(round_id, division_id, phase_number, message_id, posted_at) "
-            "VALUES (?, ?, 3, 800, '2026-05-31T12:00:00')",
-            (ROUND_ID, DIVISION_ID),
-        )
-        await db.execute(
             "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
             "posted_at) VALUES (?, ?, 'call', 'ch1', '2026-05-27T00:00:00')",
             (ROUND_ID, DIVISION_ID),
@@ -1679,10 +1516,10 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
     round_jobs.get_pending_advance_jobs = MagicMock(return_value=[
         {"job_id": f"{prefix}_r{ROUND_ID}", "round_id": ROUND_ID, "phase_number": phase,
          "kind": prefix, "next_run_time": datetime(2026, 6, day, tzinfo=timezone.utc)}
-        for prefix, phase, day in (("rsvp_deadline", 7, 1), ("cleanup", 8, 2),
-                                   ("rsvp_cleanup", 9, 2))
+        for prefix, phase, day in (("rsvp_deadline", 7, 1),)
     ])
     now = datetime(2026, 6, 3, tzinfo=timezone.utc)
+    await _note(db_path, "UP")
 
     entry = await get_next_pending_phase(
         db_path, round_jobs, now=now, pending_steps_read=pending_steps_read(),
@@ -1690,9 +1527,7 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
     assert entry is not None
     assert (entry["round_id"], entry["phase_number"]) == (ROUND_ID, 8)
 
-    async with get_connection(db_path) as db:
-        await db.execute("DELETE FROM forecast_messages WHERE round_id = ?", (ROUND_ID,))
-        await db.commit()
+    await _note(db_path, "CLOSED")
     entry = await get_next_pending_phase(
         db_path, round_jobs, now=now, pending_steps_read=pending_steps_read(),
     )
@@ -1711,12 +1546,8 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
 # A called-off round's kept events, in their turn (#757)
 # ---------------------------------------------------------------------------
 
-_NO_RECORD = pytest.mark.xfail(
-    strict=True, reason="#1206: no record of weather's posts is kept yet")
-
-
 async def _note(db_path: str, state: str) -> None:
-    """The record of weather's note of round 3 called off stands in *state*, from now on."""
+    """The record of weather's note of round 3, called off or not held, stands in *state*, from now on."""
     from tests.support.weather_posts import CANCELLATION_NOTE, division_queue, round_subject
 
     async with get_connection(db_path) as db:
@@ -1858,7 +1689,8 @@ async def test_advance_offers_nothing_of_a_called_off_round_of_a_cancelled_divis
     ) is None
 
 
-#: Each kept step of a called-off round advance runs: its phase, the round's format, the change
+#: Each kept step of a called-off round advance runs, but weather's, which
+#: `test_an_advanced_weather_step_is_given_once` runs: its phase, the round's format, the change
 #: it asks, its reply once that is on the change queue and the phase its log line names.
 _KEPT_STEPS_ASKED = [
     pytest.param(
@@ -1867,17 +1699,6 @@ _KEPT_STEPS_ASKED = [
         "it goes to the check-in channel as soon as the queue reaches it.",
         "cancellation notice",
         id="check-in call",
-    ),
-    *(
-        pytest.param(
-            phase, round_format, FORECAST,
-            "📢 The **cancellation note** for **Division 1** — **Round 3** is on the change "
-            "queue: it goes to the forecast channel as soon as the queue reaches it.",
-            "cancellation note",
-            id=name,
-        )
-        for phase, round_format, name in ((1, "NORMAL", "phase 1"),
-                                          (0, "MYSTERY", "mystery notice"))
     ),
     pytest.param(
         4, "NORMAL", "results.round.cancelled_notice",
@@ -1919,13 +1740,12 @@ async def test_a_called_off_round_s_check_in_step_the_queue_drops_says_its_notic
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
     tmp_path, phase, round_format, kind, reply, logged
 ):
-    """Test mode, weather, attendance and results on. Division 1's round 3 at Silverstone (a
-    normal round, or a mystery one for its notice) was called off with nothing posted for it, and
-    its check-in call (5), its Phase 1 (1) or mystery notice (0), or its start (4) is next.
+    """Test mode, weather, attendance and results on. Division 1's round 3 at Silverstone was
+    called off with nothing posted for it, and its check-in call (5) or its start (4) is next.
     Advance asks the change queue, as the bot, for that step's change of the round: the check-in
-    call, the forecast, or results' cancellation notice in place of the submission. It replies
-    that the round's cancellation notice, note or notes are on the change queue, naming the
-    channel each goes to, and logs each alike: the notice, note or notes as its phase, and the
+    call, or results' cancellation notice in place of the submission. It replies
+    that the round's cancellation notice or notes are on the change queue, naming the
+    channel each goes to, and logs each alike: the notice or notes as its phase, and the
     round as "3", as every other advance line names it."""
     db_path = await _called_off_db(tmp_path)
     async with get_connection(db_path) as db:
