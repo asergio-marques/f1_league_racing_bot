@@ -438,7 +438,7 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
     says otherwise. Each message it posts has an id no other channel's has.
 
     `tries` is each message sent to it, refused ones included: its `content`, its `file`'s name,
-    the roles it notifies (`notifies`) and its `nonce`. As on Discord, a message sent again with the
+    the roles it notifies (`notifies`), whether it is `silent` and its `nonce`. As on Discord, a message sent again with the
     nonce of one it took in the last `NONCE_KEPT` is not posted: the earlier one is given back, or,
     where that one has been deleted since, the message is refused as `discord.NotFound`. The test sets:
 
@@ -470,7 +470,7 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
         this = SimpleNamespace(
             content=content or "", file=getattr(given.get("file"), "filename", None),
             notifies=[each.id for each in notified] if notified is not True else True,
-            nonce=given.get("nonce"))
+            silent=bool(given.get("silent")), nonce=given.get("nonce"))
         channel.tries.append(this)
         if gates:
             gate = gates.pop(0)

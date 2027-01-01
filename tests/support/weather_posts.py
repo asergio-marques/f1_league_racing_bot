@@ -18,8 +18,8 @@ divisions' forecast channels, as `bulletin_channel` makes them, so that the help
 `pictures_due` turns them on.
 
 `come_to` moves the clock to a time before the race and runs what can run, and `fall_due` to the
-moment of each phase in turn. `amend`, `rearmed`, `race_too`, `set_channel` and `change` change the
-league. `drawn`, `calculations`, `said` and `showing` are what came of it.
+moment of each phase in turn. `amend`, `call_off`, `rearmed`, `race_too`, `set_channel` and `change`
+change the league. `drawn`, `calculations`, `said` and `showing` are what came of it.
 """
 from __future__ import annotations
 
@@ -40,6 +40,7 @@ from tests.support.season_league import (
     PRO,
     PRO_ROLE,
     amend_round,
+    cancel_round,
     ongoing_league,
     round_id,
     run_division_channel_command,
@@ -142,6 +143,17 @@ async def amend(env: Any, *, track: str = "", format: str = "", **away: float) -
     assert press is not None, "the amendment was refused before its confirmation"
     assert not env.league.errors, env.league.errors
     await run_queue(env.bot)
+
+
+async def call_off(env: Any, division: str = "Pro") -> None:
+    """A league admin calls round 3 of *division* off with `/round cancel`; the bot does what it
+    can."""
+    await cancel_round(env.league, division, 3)
+    assert not env.league.errors, env.league.errors
+    await run_queue(env.bot)
+    [round_] = await env.league.rows(
+        "SELECT status FROM rounds WHERE id = ?", ROUND if division == "Pro" else AM_ROUND)
+    assert round_["status"] == "CANCELLED", "the round was not called off"
 
 
 async def rearmed(env: Any) -> None:
