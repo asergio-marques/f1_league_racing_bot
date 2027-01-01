@@ -842,35 +842,6 @@ async def test_a_second_invalidation_notice_discord_refuses_leaves_the_first_sta
     assert await _forecasts(league) == {4: notice}
 
 
-@pytest.mark.parametrize("case", ["a forecast stands beside the notice", "nothing changed"])
-async def test_no_second_invalidation_notice_is_posted_where_nothing_new_was_withdrawn(
-    tmp_path, case,
-):
-    """Weather on; Pro's round 3 has an earlier amendment's notice (message 8004) standing. Either
-    its phase 1 forecast (message 8001) is up beside it, a league admin having discarded the
-    notice's deletion, and the round, three days out, is moved to four days out, which withdraws
-    nothing; or no forecast is up and the round is amended to Suzuka, which another amendment has
-    made its circuit by the time this one runs, so that it changes nothing. No notice is posted,
-    and what stood still stands with its record."""
-    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
-    await posted_forecast(league, R3, 4, 8004)
-    standing = {4: 8004}
-    if case == "nothing changed":
-        await _amended(league, track=SUZUKA)
-        await league.write("UPDATE rounds SET track_name = ? WHERE id = ?", SUZUKA, R3)
-    else:
-        await _place_r3(league, days=3)
-        await posted_forecast(league, R3, 1, 8001)
-        standing[1] = 8001
-        await _amended(league, scheduled_at=_at(league, days=4))
-
-    await run_queue(league.bot)
-
-    assert (await _change(league))["state"] == "DONE"
-    assert _forecast_events(league) == []
-    assert await _forecasts(league) == standing
-
-
 async def test_a_withdrawn_forecast_left_recorded_does_not_stop_the_notice_being_replaced(
     tmp_path,
 ):
@@ -1153,20 +1124,21 @@ async def test_an_amendment_judged_again_when_it_runs_is_refused_in_today_s_word
 
 
 async def test_a_track_amendment_whose_first_forecast_is_posted_while_it_waits_is_refused(tmp_path):
-    """Weather and attendance on; Pro's round 3 is three days out, its first forecast not yet
-    drawn, and the queue is stopped at Am's round 3 cancellation. Pro's round 3 is moved to the Hungaroring and
-    confirmed, and waits. While it waits, its Phase 1 forecast is posted (message 8001). Once the
-    queue goes on, the amendment is refused in today's words, that the first forecast was drawn
+    """Weather and attendance on; Pro's round 3 is five minutes short of its first forecast, which is
+    due five days before it, and the queue is stopped at Am's round 3 cancellation. Pro's round 3 is moved to the
+    Hungaroring and confirmed, and waits. Ten minutes pass while it waits, and its Phase 1 forecast
+    is posted (message 8001). Once the queue goes on, the amendment is refused in today's words, that the first forecast was drawn
     for its present circuit, nothing of it written: the phases drawn are asked of weather when the
     amendment runs, not taken from when it was asked."""
     league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
     await league.write(
         "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
-        (league.clock.now + timedelta(days=3)).astimezone(timezone.utc).isoformat(), R3,
+        (league.clock.now + timedelta(days=5, minutes=5)).astimezone(timezone.utc).isoformat(), R3,
     )
     await _stopped_blocker(league)
     [before] = await league.rows("SELECT track_name FROM rounds WHERE id = ?", R3)
     press = await _amended(league, 3, track="Hungaroring")
+    league.clock.now += timedelta(minutes=10)
     await posted_forecast(league, R3, 1, 8001)
 
     await _clear_blocker(league)
@@ -3333,8 +3305,16 @@ def _forecast_events(league: Any) -> list[tuple[str, int]]:
     return [(kind, mid) for kind, cid, mid in league.events if cid == PRO_CH.forecast]
 
 
-async def _forecasts(league: Any) -> dict[int, int]:
-    """Round 3's forecasts recorded: each phase's message id."""
+async def _forecasts(league: Any) -> dict[Any, Any]:
+    """Round 3's forecasts recorded: each phase's message id. Once weather's old changes are gone
+    (`waiting_for_slice`), its posts that are up instead: each kind's messages."""
+    from tests.support.waiting_for_slice import waiting
+    from tests.support.weather_posts import round_subject
+
+    if waiting():
+        return {row["kind"]: json.loads(row["message_ids"]) for row in await league.rows(
+            "SELECT kind, message_ids FROM posts WHERE subject = ? AND state = 'UP'",
+            round_subject(R3))}
     return {row["phase_number"]: int(row["message_id"]) for row in await league.rows(
         "SELECT phase_number, message_id FROM forecast_messages WHERE round_id = ?", R3)}
 

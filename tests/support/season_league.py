@@ -1364,9 +1364,9 @@ async def cancellation_changes(league: SeasonLeague) -> list[dict[str, Any]]:
 #: The kind of a round's amendment on the change queue.
 ROUND_AMEND_KIND = "season.round.amend"
 #: Each phase's flag, set by a statement of its own; phase 0, a mystery round's notice, makes the
-#: round a mystery round and marks its notice given.
+#: round a mystery round.
 _PHASE_DONE = {
-    0: "UPDATE rounds SET format = 'MYSTERY', mystery_notice_given = 1 WHERE id = ?",
+    0: "UPDATE rounds SET format = 'MYSTERY' WHERE id = ?",
     1: "UPDATE rounds SET phase1_done = 1 WHERE id = ?",
     2: "UPDATE rounds SET phase2_done = 1 WHERE id = ?",
     3: "UPDATE rounds SET phase3_done = 1 WHERE id = ?",
@@ -1413,26 +1413,33 @@ async def posted_forecast(league: SeasonLeague, round_: int, phase: int, message
     """Phase *phase*'s forecast for round *round_* was posted as *message_id* in its division's
     forecast channel, and the phase is marked performed; Discord refuses to delete the message
     while its id is in `league.undeletable`. Phase 0 is a mystery round's notice: the round is
-    made a mystery round, its notice marked given. Kind 4 is the notice that the round's forecasts
-    no longer stand: it marks no phase performed and leaves the round as it is.
+    made a mystery round. Kind 4 is the notice that the round's forecasts no longer stand: it marks no
+    phase performed and leaves the round as it is.
 
-    The record names the channel it was posted in, as every forecast's does once
-    `forecast_messages` carries its channel (#439, slice 6b); until then it is written without."""
+    The record is a row of `posts`, as weather's posts are recorded (#1206). While weather's old changes
+    are still there, which read their own record of it, it is theirs instead (`waiting_for_slice`)."""
+    from tests.support.waiting_for_slice import waiting
+    from tests.support.weather_posts import (
+        FORECAST, MYSTERY_NOTICE, WITHDRAWN_NOTICE, division_queue, round_subject,
+    )
+
     division = round_ // 10
-    channel = DIVISIONS[division][3].forecast
-    columns = {row["name"] for row in await league.rows("PRAGMA table_info(forecast_messages)")}
-    if "channel_id" in columns:
+    channel, now = DIVISIONS[division][3].forecast, league.clock.now.isoformat()
+    if waiting():
         await league.write(
-            "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
-            "channel_id, posted_at) VALUES (?, ?, ?, ?, ?, ?)",
-            round_, division, phase, message_id, channel, league.clock.now.isoformat(),
+            "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, first_up_at, "
+            "state) VALUES (?, ?, ?, ?, ?, '{}', ?, 'UP')",
+            {0: MYSTERY_NOTICE, 4: WITHDRAWN_NOTICE}.get(phase, FORECAST), round_subject(round_),
+            division_queue(division), channel, json.dumps([message_id]), now,
         )
     else:
         await league.write(
             "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
-            "posted_at) VALUES (?, ?, ?, ?, ?)",
-            round_, division, phase, message_id, league.clock.now.isoformat(),
+            "channel_id, posted_at) VALUES (?, ?, ?, ?, ?, ?)",
+            round_, division, phase, message_id, channel, now,
         )
+        if phase == 0:
+            await league.write("UPDATE rounds SET mystery_notice_given = 1 WHERE id = ?", round_)
     if phase in _PHASE_DONE:
         await league.write(_PHASE_DONE[phase], round_)
     forecast = league.channel(DIVISIONS[division][3].forecast)

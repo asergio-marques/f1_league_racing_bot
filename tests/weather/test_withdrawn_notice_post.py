@@ -11,10 +11,10 @@ from __future__ import annotations
 import pytest
 
 from leaguebot.utils.messages import discord_ts
-from tests.support.change_queue import discard_job
+from tests.support.change_queue import discard_job, run_queue
 from tests.support.posts import start_again
 from tests.support.queue_jobs import missing_access
-from tests.support.season_league import PRO, PRO_ROLE
+from tests.support.season_league import PRO, PRO_ROLE, amend_round
 from tests.support.weather_posts import (
     MENTION,
     ROUND,
@@ -156,6 +156,24 @@ async def test_a_later_amendment_replaces_the_notice_beside_a_forecast_too(tmp_p
     assert notice.content == _notice(
         f"Round 3 ({TRACK})", f"**Date:** {discord_ts(was)} → {discord_ts(env.race)}", FOLLOWS)
     assert env.pro.tries[-1].notifies == [PRO_ROLE]
+
+
+@_NOT_COMPARED
+async def test_an_amendment_that_changes_nothing_by_the_time_it_runs_leaves_the_notice(tmp_path):
+    """The notice is up, and no forecast. A league admin confirms an amendment of the round to another
+    circuit, and the round has been given that circuit by the time it runs, so that it changes
+    nothing. The notice stays as it is, and nothing is posted."""
+    env = await weather_league(tmp_path)
+    await _withdrawn(env)
+    [notice], tried = env.pro.posted, len(env.pro.tries)
+
+    press = await amend_round(env.league, "Pro", 3, track=OTHER_TRACK)
+    assert press is not None
+    await env.league.write("UPDATE rounds SET track_name = ? WHERE id = ?", OTHER_TRACK, ROUND)
+    await run_queue(env.bot)
+
+    assert env.pro.posted == [notice]
+    assert len(env.pro.tries) == tried
 
 
 @_NOT_COMPARED
