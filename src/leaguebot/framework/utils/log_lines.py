@@ -278,15 +278,6 @@ def held_behind_text(job_id: int, lane: str = LEAGUE_LANE, *, overtaking: bool =
     )
 
 
-def hour_line(job_id: int, job: str) -> str:
-    """The log channel's line for job *job_id* still failing after an hour: the bot tries no more
-    on its own."""
-    return (
-        f"❌ Job #{job_id} ({job}) still fails after an hour. The bot has stopped trying on its "
-        f"own: press Retry on its notice, or Discard."
-    )
-
-
 def restart_line(job_id: int, job: str, lane: str = LEAGUE_LANE) -> str:
     """The log channel's line for *lane* still stopped at job *job_id* after a restart: the bot
     no longer tries it on its own."""

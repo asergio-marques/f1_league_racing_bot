@@ -11,8 +11,6 @@ from typing import Any
 
 import pytest
 
-_NO_TRIES = "#1206: the schedule of the tries does not yet depend on the kind of failure"
-
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 
@@ -28,7 +26,6 @@ def _kind(name: str | None) -> Any:
     return None if name is None else FaultKind[name]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_TRIES)
 @pytest.mark.parametrize("before, kind, minutes", [
     pytest.param(None, "LEAGUE_TO_FIX", 1, id="for the league, the first time"),
     pytest.param("LEAGUE_TO_FIX", "LEAGUE_TO_FIX", 5, id="for the league, again"),
@@ -51,7 +48,6 @@ def test_the_next_try_falls_after_one_minute_then_every_five_and_a_bug_is_tried_
     assert due == (None if minutes is None else NOW + timedelta(minutes=minutes))
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_TRIES)
 @pytest.mark.parametrize("before, kind, due", [
     pytest.param(None, "LEAGUE_TO_FIX", True, id="for the league"),
     pytest.param(None, "BOT_FAULT", True, id="a bug"),
@@ -65,7 +61,6 @@ def test_the_notice_is_due_at_once_save_for_a_short_temporary_fault(before, kind
     assert _tries().notice_due(_kind(kind), before=_kind(before)) is due
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_TRIES)
 @pytest.mark.parametrize("kind, minutes, mentioned, due", [
     pytest.param("LEAGUE_TO_FIX", 0, False, True, id="for the league, at once"),
     pytest.param("BOT_FAULT", 0, False, True, id="a bug, at once"),

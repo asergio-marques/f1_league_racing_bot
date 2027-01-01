@@ -2253,7 +2253,6 @@ async def test_a_change_asked_while_the_queue_is_stopped_joins_the_back_and_says
     assert await _states(env) == ["DONE", "DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_job_stuck_on_a_fault_of_the_bot_is_tried_once_more_and_then_waits(env):
     """A job fails on a bug in the bot. It is tried again a minute later, and fails again: no try
     follows, a day on included, and nothing says so in a line of its own."""
@@ -2277,7 +2276,6 @@ async def test_a_job_stuck_on_a_fault_of_the_bot_is_tried_once_more_and_then_wai
     assert await _lines(env) == lines
 
 
-@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_failed_automatic_try_writes_no_line_of_its_own(env):
     """Only the stop is told: a job Discord refuses is tried a minute after it first failed and then
     every five, past the hour, and each try that fails adds nothing to the log channel and leaves

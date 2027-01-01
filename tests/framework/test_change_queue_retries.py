@@ -36,8 +36,6 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import channel as fake_channel
 
-_OLD_SCHEDULE = "#1206: a stopped job is still tried at six marks within the hour and no more"
-
 
 def _flaky(name: str, holder: dict, *, kind=None, ran: list | None = None, **step) -> Any:
     """A step that is not a `SAVE`, failing with `holder["fail"]` while it is set and succeeding
@@ -76,7 +74,6 @@ async def _try_when_due(env) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 async def test_a_discord_failure_stops_the_queue_and_holds_a_later_change_through_every_try(env):
     """A job Discord fails stops the queue: it is tried again a minute after its first failure and
     then every five minutes, past the hour and for as long as it fails, each counted from the try

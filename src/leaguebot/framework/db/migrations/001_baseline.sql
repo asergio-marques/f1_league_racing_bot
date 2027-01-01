@@ -1148,7 +1148,8 @@ CREATE UNIQUE INDEX "queued_changes_one_running" ON "queued_changes" (lane)
 -- queued_change_steps
 -- A change's steps in order, each a job of its own. `id` is the job's number, never renumbered:
 -- `position` moves as later jobs are planned before it. `done_at` is the mark, saved with the
--- step's own changes. `notice_message_id` and `notice_channel_id` locate the notice of a stop in
+-- step's own changes. `fault_kind` is the kind of the last failure (`FaultKind`), which says when
+-- the next try falls. `notice_message_id` and `notice_channel_id` locate the notice of a stop in
 -- the log channel, kept until the job clears.
 CREATE TABLE "queued_change_steps" (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1162,6 +1163,7 @@ CREATE TABLE "queued_change_steps" (
     next_try_at   TEXT,
     failing_since TEXT,
     last_failure  TEXT,
+    fault_kind    TEXT,
     notice_message_id INTEGER,
     notice_channel_id INTEGER,
     UNIQUE (change_id, position)

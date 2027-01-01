@@ -157,7 +157,6 @@ async def test_retry_by_a_league_manager_or_admin_tries_the_job_at_once(env, pre
     assert _buttons(notice) == set()
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: a bug is still tried six times within the hour")
 async def test_once_the_bot_stops_trying_a_failed_retry_schedules_no_try_and_one_that_works_goes_on(env):
     """A job stuck on a bug in the bot has been tried once more, and no try is left but a Retry's.
     A Retry that fails leaves the queue stopped with no try scheduled; one that goes through sets
@@ -898,7 +897,6 @@ async def test_discard_saves_the_partial_result_a_try_kept_while_the_press_waite
     assert await _states(env) == ["DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: the second try still falls five minutes after the first failure")
 async def test_a_retry_of_a_job_being_tried_is_refused_and_the_try_s_outcome_stands(env):
     """A Retry pressed while the worker tries the stopped job, or the check of a change stopped at
     its check, is refused privately as being tried now, with a ⛔ line naming the manager, and the

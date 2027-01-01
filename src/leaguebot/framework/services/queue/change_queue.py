@@ -80,10 +80,9 @@ failure, from Discord or from the bot, and whether in a job or in a bot change's
 change: `_choose` runs nothing else of a lane while its head's next job is
 stopped and not yet due, and the other lanes carry on. A stop
 is the job's own record (`failing_since`, `tries`, `last_failure`, `next_try_at`), the change's
-state staying as it was. The bot tries a stopped job again on `RETRY_AFTER`, counted from the first
-failure, and says nothing of a try that fails but the last, which says the bot has stopped trying
-on its own. A request made while the queue is stopped is queued at the back and says where the
-queue is stopped.
+state staying as it was. `Tries` says when the bot tries a stopped job again, from the kind of the
+failure (`fault_kind`) and of the one before it, and a try that fails says nothing. A request made
+while the queue is stopped is queued at the back and says where the queue is stopped.
 
 **A stop is cleared in three ways:** a try that goes through (the bot's own, or Retry), which
 writes one line saying so, or finds the job no longer due, or the change's request refused at its
@@ -157,7 +156,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Optional
 
 import aiosqlite
@@ -185,6 +184,7 @@ from leaguebot.framework.models.change import (
     VerdictKind,
     left_standing,
 )
+from leaguebot.framework.models.fault import FaultKind
 from leaguebot.framework.stores import queue_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
@@ -206,7 +206,8 @@ from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import QueueOrder, read_steps, stopped_jobs
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import LentReply, Replies
-from leaguebot.framework.services.queue.stop_notice import RETRY_AFTER, StopNotice
+from leaguebot.framework.services.queue.stop_notice import StopNotice
+from leaguebot.framework.services.queue.tries import Tries
 from leaguebot.framework.utils.fault_sorter import FaultSorter
 from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
@@ -218,7 +219,6 @@ from leaguebot.framework.utils.log_lines import (
     cleared_line,
     conversation_ended_line,
     held_behind_text,
-    hour_line,
     refusal_line,
     refuse,
     reply_reason,
@@ -333,9 +333,11 @@ class ChangeQueue:
         notices: StopNotice,
         discards: Discards,
         sorter: FaultSorter,
+        tries: Tries,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._sorter = sorter
+        self._tries = tries
         self._locks = locks
         self._replies = replies
         self._order = order
@@ -1999,10 +2001,8 @@ class ChangeQueue:
         The first failure is saved in one save, then posted to the log channel as the stop notice
         (`log_lines.stop_line`, with the Retry and Discard buttons: `StopNotice.post`), and the
         member's acknowledgement is told, where it can still be updated. The caller has put the
-        traceback in the host's log, as the catch-all it is. The job is tried again on the
-        schedule, `RETRY_AFTER`, counted from that first failure; a try that fails moves it to
-        the next mark and writes no line, but for the last, which writes one saying the bot has
-        stopped trying on its own, and leaves no try.
+        traceback in the host's log, as the catch-all it is. When the job is tried next is
+        `Tries.next_try`'s, counted from this failure, and a try that fails writes no line.
         A Retry's try that fails (`retry`) writes one line naming the presser and the kind of
         fault instead, and leaves the schedule as it stood. A partial result a failure carries
         is kept on the job, as is the result of a step whose record raised (*partial*); the record a
@@ -2031,8 +2031,9 @@ class ChangeQueue:
         first = row["failing_since"] is None
         now = self._clock()
         since = now if first else datetime.fromisoformat(row["failing_since"])
-        marks = (since + timedelta(minutes=minutes) for minutes in RETRY_AFTER)
-        next_try = next((mark for mark in marks if mark > now), None)
+        fault = self._sorter.sort(error)
+        before = None if first or row["fault_kind"] is None else FaultKind(row["fault_kind"])
+        next_try = self._tries.next_try(fault.kind, before=before, now=now)
         if partial is None and isinstance(error, StepFailedOnDiscord):
             partial = error.result
         # What the job keeps once this try is recorded (`queue_store.record_failed_try`): formed
@@ -2040,17 +2041,17 @@ class ChangeQueue:
         before_this = json.loads(row["result"]) if row["result"] else None
         held = partial or before_this
         notice = error.notice if isinstance(error, StepFailedOnDiscord) else None
-        kind = stop_fault(self._sorter.sort(error).words, drawn_kept(held).missed, notice)
+        failure = stop_fault(fault.words, drawn_kept(held).missed, notice)
         named = job if job is not None else what
-        line = hour_line(row["id"], named) if not first and next_try is None else None
+        line = None
         # Read, not popped: the entry goes once the save has committed, so a save that raises
         # leaves it for the try the worker makes again, which is still the Retry's.
         retried = self._retrying.get(row["id"])
         if retried is not None:
             # A Retry's try that fails is no mark of the schedule: it leaves it as it was.
-            presser, before = retried
-            next_try = None if before is None else datetime.fromisoformat(before)
-            line = retry_failed_line(presser, row["id"], named, kind, change["lane"])
+            presser, stood = retried
+            next_try = None if stood is None else datetime.fromisoformat(stood)
+            line = retry_failed_line(presser, row["id"], named, failure, change["lane"])
         # What has been told stays marked through the try, and a failed Retry's line tells what
         # this try gave.
         if held is not None:
@@ -2064,8 +2065,8 @@ class ChangeQueue:
             await db.execute("BEGIN IMMEDIATE")
             try:
                 recorded = await queue_store.record_failed_try(
-                    db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=kind,
-                    next_try=next_try, partial=partial,
+                    db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=failure,
+                    fault_kind=fault.kind, next_try=next_try, partial=partial,
                 )
                 if recorded and line is not None:
                     line_id = await self._router.queue_log_on(db, line)
@@ -2084,7 +2085,7 @@ class ChangeQueue:
         self._retrying.pop(row["id"], None)
         await self._router.deliver_queued(ids, interaction=await self._replies.answerable_in_place(change))
         if first:
-            await self._notices.post(change, row["id"], named, kind, reasons_of(held))
+            await self._notices.post(change, row["id"], named, failure, reasons_of(held))
             await self._replies.update(
                 change,
                 f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
@@ -2423,6 +2424,7 @@ def make_change_queue(
         return queue.now()
 
     locks = QueueLocks()
+    tries = Tries()
     order = QueueOrder(now=_now, type_of=lambda kind: queue._types.get(kind))
     replies = Replies(
         db_path, now=_now, locks=locks,
@@ -2430,7 +2432,7 @@ def make_change_queue(
     )
     notices = StopNotice(
         db_path, router=output_router, config_service=config_service, locks=locks,
-        replies=replies, now=_now, type_of=lambda kind: queue._types.get(kind),
+        replies=replies, tries=tries, now=_now, type_of=lambda kind: queue._types.get(kind),
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
         view=lambda: QueueStopView(queue),
     )
@@ -2450,6 +2452,6 @@ def make_change_queue(
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
         replies=replies, order=order, notices=notices, discards=discards, sorter=FaultSorter(),
-        clock=clock,
+        tries=tries, clock=clock,
     )
     return queue

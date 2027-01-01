@@ -477,7 +477,6 @@ async def test_the_serial_runner_takes_the_lowest_runnable_change_first(env):
     assert await _states(env) == ["RUNNING", "DONE", "DONE", "DONE", "DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: the tries are still counted from the first failure")
 async def test_a_lane_s_retry_falls_due_on_its_own_schedule(env):
     """A turn in channel 7 stops at noon, and a league change stops thirty seconds later. Each job
     is tried again on its own schedule, counted from its own first failure: at 12:01 only the

@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import aiosqlite
@@ -34,6 +34,7 @@ from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import stopped_jobs
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import Replies
+from leaguebot.framework.services.queue.tries import Tries
 from leaguebot.framework.stores import queue_store
 from leaguebot.framework.utils.log_lines import stop_line
 from leaguebot.framework.utils.member_names import member_named
@@ -43,16 +44,6 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
 
 log = logging.getLogger(__name__)
-
-#: When the bot tries a stopped job again, in minutes after its first failure. After the last the
-#: bot no longer tries on its own, and only Retry or Discard moves the queue. A notice that has
-#: not landed is posted again at the same marks.
-RETRY_AFTER = (1, 5, 10, 15, 30, 60)
-
-#: How often the stop notice is posted again, once the marks of `RETRY_AFTER` are spent and it has
-#: still not landed.
-NOTICE_REPOST_EVERY = timedelta(hours=1)
-
 
 class StopNotice:
     """The notices of the jobs the queue is stopped at; see the module."""
@@ -65,6 +56,7 @@ class StopNotice:
         config_service: "LeagueSettings",
         locks: QueueLocks,
         replies: Replies,
+        tries: Tries,
         now: Callable[[], datetime],
         type_of: Callable[[str], ChangeType | None],
         name_job: Callable[
@@ -77,6 +69,7 @@ class StopNotice:
         self._config = config_service
         self._locks = locks
         self._replies = replies
+        self._tries = tries
         self._now = now
         # The change type registered under a kind, None for one the queue does not know.
         self._type_of = type_of
@@ -187,7 +180,7 @@ class StopNotice:
         burst of conversations notifies them once. Asked only of a notice that has not landed, so a
         re-post, which is the first landing where the first post was refused, mentions them. A
         notice that has landed but whose save failed (`_unsaved_notices`) stands, as a saved one
-        does. A retried save, like the hour's and the restart's lines, mentions nobody.
+        does. A retried save, like the restart's line, mentions nobody.
         """
         config = await self._config.get_server_config()
         role = None if config is None else config.league_admin_role_id
@@ -208,20 +201,20 @@ class StopNotice:
 
     def due(self, job: aiosqlite.Row) -> datetime:
         """When the stop notice of *job*, which has not landed, is next to be posted: at once where
-        it has not been tried since the bot started, then at the first retry mark after the last
-        attempt, and hourly once the marks are spent."""
+        it has not been tried since the bot started, then at the times a job is tried
+        (`Tries.repost_due`), whether or not this one is still tried."""
         tried = self._notice_tried.get(job["id"])
         if tried is None:
             return self._now()
-        since = datetime.fromisoformat(job["failing_since"])
-        marks = (since + timedelta(minutes=minutes) for minutes in RETRY_AFTER)
-        return next((mark for mark in marks if mark > tried), tried + NOTICE_REPOST_EVERY)
+        return self._tries.repost_due(
+            failing_since=datetime.fromisoformat(job["failing_since"]), tried=tried
+        )
 
     async def post_missing(self, lane: str | None = None) -> None:
         """Post again the stop notice of every stopped job whose notice is not saved, where it
         is due (a job whose notice landed but is not saved has only its save tried again, through
-        `post`): at start-up and at the end of each pass of a lane's worker, no more often
-        than the retry marks (`due`) and hourly once they are spent.
+        `post`): at start-up and at the end of each pass of a lane's worker, no sooner than
+        `due` says.
 
         On *lane*, that lane's alone, the caller holding its lock; without one, every lane's, which
         only the start does, before any lane has a task."""
