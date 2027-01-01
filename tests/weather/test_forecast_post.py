@@ -222,6 +222,23 @@ async def test_a_forecast_takes_down_whichever_earlier_one_is_up(tmp_path):
 
 
 @_NOT_COMPARED
+async def test_a_replaced_forecast_that_cannot_be_deleted_is_named_by_its_own_phase(tmp_path):
+    """Phase 2's forecast has replaced Phase 1's, which Discord refuses to delete, and a league admin
+    discards that deletion. The log channel's line names the Phase 1 forecast of round 3, which is
+    the one left up, and not Phase 2's."""
+    env = await weather_league(tmp_path)
+    await fall_due(env, 1)
+    env.pro.fails_delete = missing_access()
+    await fall_due(env, 2)
+    assert showing(env.pro) == [1, 2]
+
+    await discard_job(env.bot, lane=division_queue(PRO))
+
+    [line] = [each.lower() for each in await said(env) if "| Discarded" in each]
+    assert "phase 1 forecast of round 3" in line and "phase 2" not in line
+
+
+@_NOT_COMPARED
 @pytest.mark.parametrize("given, hours_before, away, left, discarded", [
     pytest.param((1, 2), 24, {"days": 4}, 1, False, id="Phase 1, which Phase 2 had replaced"),
     pytest.param((1, 2, 3), 1, {"days": 1}, 2, False, id="Phase 2, which Phase 3 had replaced"),

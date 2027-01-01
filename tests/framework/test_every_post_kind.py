@@ -191,8 +191,8 @@ async def test_a_post_is_not_brought_back_from_a_deleted_channel(tmp_path, kind)
 @_NO_KINDS
 @every_kind
 async def test_a_post_deleted_by_hand_stays_deleted(tmp_path, kind):
-    """Somebody deletes the post. It is recorded as gone, one line in the log channel says what it was of,
-    and a restart neither puts it up again nor says so twice."""
+    """Somebody deletes the post. It is recorded as gone, one line in the log channel names it, a notice or
+    a note never as a phase, and a restart neither puts it up again nor says so twice."""
     sample = SAMPLES[kind]
     env = await sample.league(tmp_path)
     await sample.falls_due(env)
@@ -207,6 +207,29 @@ async def test_a_post_deleted_by_hand_stays_deleted(tmp_path, kind):
     assert tried(sample, env.pro) == 1
     [line] = (await said(env))[before:]
     assert sample.named in line.lower()
+    assert ("phase" in line.lower()) == ("phase" in sample.named)
+
+
+@_NO_KINDS
+@every_kind
+async def test_a_post_whose_deletion_is_discarded_is_named_with_its_link(tmp_path, kind):
+    """The post is due to come down, Discord refuses to delete it, and a league admin discards the
+    deletion. The post stays. The log channel's line names it, a notice or a note never as a phase,
+    and links to it."""
+    sample = SAMPLES[kind]
+    env = await sample.league(tmp_path)
+    await sample.falls_due(env)
+    [up] = [each for each in env.pro.posted if sample.words in each.content]
+    env.pro.fails_delete = missing_access()
+    await sample.is_over(env)
+
+    await discard_job(env.bot, lane=sample.queue)
+
+    assert shown(sample, env.pro) == 1
+    [line] = [each for each in await said(env) if "| Discarded" in each]
+    assert sample.named in line.lower()
+    assert ("phase" in line.lower()) == ("phase" in sample.named)
+    assert f"/{env.pro.id}/{up.id}" in line
 
 
 @_NO_KINDS

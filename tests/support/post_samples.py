@@ -39,8 +39,9 @@ from tests.support.weather_posts import (
 class PostSample:
     """One post of a kind: `league(tmp_path)` is the league it is of, whose `env.pro` is the channel it
     goes to, and `falls_due(env)` has it fall due, the bot doing what it can. `words` are in its text
-    and in no other post's, `named` is in every log line about it, and `queue` is the queue it goes
-    through. Its channel is set with `command`; `no_channel(env)` leaves it without one and
+    and in no other post's. `named`, in lower case, is what every log line about it calls it: what the
+    message shows, whatever of the round is due by then. `queue` is the queue it goes through, and
+    `is_over(env)` has it due to come down. Its channel is set with `command`; `no_channel(env)` leaves it without one and
     `send_to(env, channel_id)` runs the command. `drawn_by(env, monkeypatch, draw)` has its picture be
     what *draw*, called with nothing, gives or raises: None for a kind that is text alone."""
 
@@ -50,6 +51,7 @@ class PostSample:
     named: str
     queue: str
     command: str
+    is_over: Callable[[Any], Awaitable[None]]
     no_channel: Callable[[Any], Awaitable[None]]
     send_to: Callable[[Any, int], Awaitable[Any]]
     drawn_by: Callable[[Any, Any, Callable[[], Any]], None] | None = None
@@ -107,11 +109,17 @@ async def _no_forecast_channel(env: Any) -> None:
     await change(env, "UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
 
 
-def _weather(league: Any, falls_due: Any, words: str, drawn_by: Any = None) -> PostSample:
+async def _a_day_after(env: Any) -> None:
+    await come_to(env, hours=-24)
+
+
+def _weather(
+    league: Any, falls_due: Any, words: str, called: str, drawn_by: Any = None,
+) -> PostSample:
     return PostSample(
-        league=league, falls_due=falls_due, words=words, named="round 3", queue=division_queue(PRO),
-        command="/weather channel", no_channel=_no_forecast_channel, send_to=set_channel,
-        drawn_by=drawn_by)
+        league=league, falls_due=falls_due, words=words, named=f"{called} of round 3",
+        queue=division_queue(PRO), command="/weather channel", is_over=_a_day_after,
+        no_channel=_no_forecast_channel, send_to=set_channel, drawn_by=drawn_by)
 
 
 def _forecast_drawn_by(env: Any, monkeypatch: Any, draw: Callable[[], Any]) -> None:
@@ -120,8 +128,11 @@ def _forecast_drawn_by(env: Any, monkeypatch: Any, draw: Callable[[], Any]) -> N
 
 
 SAMPLES: dict[str, PostSample] = {
-    FORECAST: _weather(weather_league, _phase_1, TITLES[1], _forecast_drawn_by),
-    MYSTERY_NOTICE: _weather(_mystery_round, _phase_1, TITLES["mystery"], _forecast_drawn_by),
-    WITHDRAWN_NOTICE: _weather(_forecast_up, _moved_later, TITLES["withdrawn"]),
-    CANCELLATION_NOTE: _weather(_called_off, _phase_1, TITLES["note"]),
+    FORECAST: _weather(weather_league, _phase_1, TITLES[1], "phase 1 forecast",
+                       _forecast_drawn_by),
+    MYSTERY_NOTICE: _weather(_mystery_round, _phase_1, TITLES["mystery"],
+                             "mystery round notice", _forecast_drawn_by),
+    WITHDRAWN_NOTICE: _weather(_forecast_up, _moved_later, TITLES["withdrawn"],
+                               "invalidation notice"),
+    CANCELLATION_NOTE: _weather(_called_off, _phase_1, TITLES["note"], "cancellation note"),
 }
