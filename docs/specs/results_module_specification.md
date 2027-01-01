@@ -119,7 +119,7 @@
   - [RES-CHN-023] where the channel has been moved again, the later move carries them from where they stand; and
   - [RES-CHN-024] where the division is gone, nothing more is owed.
 - [RES-CHN-025] A channel set back to the one the posts stand in shall carry nothing.
-- [RES-CHN-026] A carry whose new channel has gone, or lacks what the bot needs of it, shall stop the queue, until the league sets the channel and presses Retry.
+- [RES-CHN-026] A carry whose new channel has gone, or lacks what the bot needs of it, shall stop the queue, until the league sets the channel and the job is tried again, by Retry or by the bot [COR-QUE-059].
 - [RES-CHN-027] A post Discord refuses shall stop the lane and be tried again. One a league admin discards shall be named in the log channel, the carry being recorded `Incomplete`, with the posts not carried and the sync command that posts them.
 - [RES-CHN-028] A carry that is whole shall be recorded `Success`, naming both channels. The notices of a sync apply to its pictures.
 - [RES-CHN-029] Where the carry could not be asked for, the channel shall stay set, and the reply shall say that the posts were not moved and name the sync command that posts them.
@@ -302,7 +302,7 @@
 - [RES-SUB-007] The opening shall mention the manager role, and no other role.
   - [RES-SUB-008] It shall name the round, the division, the round's format and its sessions, and say how results are given.
 - [RES-SUB-009] The channel is created as a job of the queue when the round's start comes, and its first session asked for in it. A round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue reaches it.
-  - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. Only Retry moves it.
+  - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. It moves on by Retry or by one of the bot's own tries [COR-QUE-059].
   - [RES-SUB-011] The job shall stop where the division has no results channel, or its results channel is gone from the server, naming the command that sets one, until the channel is set and the job retried.
 - [RES-SUB-012] The channel shall be deleted once the round is settled.
 - [RES-SUB-013] Where the channel is deleted before the last session is entered, the bot shall at once open the submission again in a fresh one, and say so in the log channel. The sessions entered so far are cleared, and every session given again, as after a restart.
@@ -581,7 +581,7 @@
 - [RES-REV-022] Discard shall be refused on the jobs that ask for the review again, on those that close its opening, either approval or the opening of the appeals review, and on the one that marks a resubmission. Discarding one would leave the round in its review with no prompt until the bot restarts. It shall likewise be refused on the jobs that replace a deleted submission channel: without them the round would have no submission channel, or, before its last session is entered, take no results, until the bot restarts.
 - [RES-REV-023] Where a table's post or the prompt's is discarded, the opening shall be recorded `Incomplete` rather than `Success`, naming each table not posted, with the commands that post it, and the prompt as being posted again. Where both were, the tables shall be named as posted again with the review, and no command given.
   - [RES-REV-134] So shall an opening whose results and standings were held back, saying that they were not posted, which round is being amended, and that approving the reports posts them. A review that a restart brings back in its own channel adds no such line. Where the submission channel is replaced meanwhile, the log channel shall say it once: in the replacement's entry, or in that of a manager's opening that found the channel deleted.
-- [RES-REV-024] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel deleted shall have it replaced, as set out above, and one that finds it unusable shall stop the queue, for the channel to be put right and Retry pressed.
+- [RES-REV-024] An opening the round no longer needs, since it is cancelled or final, its submission channel has been closed or it has moved on, shall be dropped. One that finds that channel deleted shall have it replaced, as set out above, and one that finds it unusable shall stop the queue, until the channel is put right and the job is tried again, by Retry or by the bot [COR-QUE-059].
 
 ### The penalty review
 - [RES-REV-025] The prompt shall carry the staged penalties, the staged pardons, and the buttons "Add Penalty", "No Penalties / Confirm", "Approve", "Resubmit Initial Results" and "Attendance Pardon", with one to remove each entry staged.
@@ -923,7 +923,7 @@
 - [RES-STA-064] A division with nothing raced, or with no standings channel, is left as it stands.
 - [RES-STA-065] A division with an amendment open is left to the amendment's rebuild, which applies the setting. The log channel shall say so, and that "results standings sync" applies it once the amendment ends.
 - [RES-STA-066] A job reached once the module is off, the setting has been switched again or its division is gone shall be dropped, the log channel saying why.
-- [RES-STA-067] A standings channel that is gone, or that the bot cannot post in, stops the queue until the league puts it right and presses Retry.
+- [RES-STA-067] A standings channel that is gone, or that the bot cannot post in, stops the queue until the league puts it right and the job is tried again, by Retry or by the bot [COR-QUE-059].
 
 ### When something is cancelled
 - [RES-STA-068] Where a round, a division or a season is cancelled, or a round ends cancelled for every session being entered as not held, the standings of the latest raced round of each division told shall be posted again, as a picture or as text, a cancelled round being shown cancelled in the picture.
