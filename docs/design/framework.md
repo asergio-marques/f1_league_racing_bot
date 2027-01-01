@@ -29,7 +29,7 @@ service by its file, not its folder.
 
 | Folder | Services | Owns |
 |---|---|---|
-| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`, `ending_marks`; `audit_entries` (`audit_service`, the record of what changed) |
+| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `queue_locks`, `queue_order`, `tries`, `stop_notice`, `discards`, `replies`, `job_kinds`, `discord_work`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`, `ending_marks`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
 | `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
@@ -43,13 +43,15 @@ reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the 
 `LeagueBot` does, for the type checker [ARC-LAY-005].
 
 **The framework's models** (`framework/models/`) are plain data: the change queue's vocabulary
-(`change.py`), the refusal a member reads (`Refused`, `refusal.py`), what a start-up step's error
+(`change.py`), the kinds of failure (`fault.py`), the refusal a member reads (`Refused`,
+`refusal.py`), what a start-up step's error
 carries for its rounds (`RoundsFailed`, `recovery.py`), the league's settings row as the framework
 reads it (`league_settings.py`) and a log line waiting to be delivered (`pending_message.py`).
 
 **The framework's helpers** (`framework/utils/`) are the bot's type (`league_bot.py`), the
 one-league claim and the base classes of the command tree, views and modals (`league_server.py`),
-the hook types (`hooks.py`), the failure paths (`interaction_errors.py`, `answering.py`, the job
+the hook types (`hooks.py`), the failure paths (`interaction_errors.py`, `fault_sorter.py`,
+`answering.py`, the job
 runner `job_runner.py`), the helper that starts background work and holds it (`background.py`), the
 standard log lines, the words a reply uses to link to a logged line and to list the notices of the
 pictures its work drew, the heading and body a job puts round those notices and the opening it puts
@@ -75,6 +77,8 @@ the entry point's (`core.md`, "The entry point").
 | Store | Looks after |
 |---|---|
 | `queue_store` | the changes asked for and their jobs, and the numbering of the jobs, which SQLite keeps |
+| `stop_notice_store` | the notice of each problem the log channel is told of |
+| `ending_mark_store` | the marks of what is being ended |
 | `audit_store` | the record of what was changed |
 | `log_line_store` | the log channel's lines waiting for delivery |
 | `open_confirmation_store` | the confirmations left open |
@@ -134,13 +138,27 @@ types core registers.
 
 ### The queue's code
 
-The queue is `ChangeQueue` (`framework/services/queue/change_queue.py`), and it is one class:
-asking, the dispatcher, a change's start and end, a step's run, the stop and its notice, Retry and
-Discard, the audit and the held reply are one state machine around one lock order (`_working[lane]`,
-then `_asking`, then `_writing`) and the attributes they share. *Rejected:* mixins, which would
-split the file and leave one state machine whose lock order no single class states; and collaborator
-objects, which would reach into the queue's private state or be handed all of it (`ChangeQueue`'s
-docstring). What reads none of that state is out of the file.
+`ChangeQueue` (`framework/services/queue/change_queue.py`) asks, runs and finishes: the
+dispatcher, a change's start and end, a step's run, its stop and Retry. Each other part is a class
+of its own [ARC-CHG-045], made and handed to it by `make_change_queue`:
+
+| Part | Its one job |
+|---|---|
+| `QueueLocks` | the three locks, their one order, and which job is in hand [ARC-CHG-046] |
+| `QueueOrder` | which save is next, and which job is next in a lane; it reads only |
+| `StopNotice` | posts, edits, replaces and closes the one notice of each problem |
+| `Discards` | carries out Discard, or refuses it |
+| `Replies` | holds the member's reply and updates it with what really happened |
+| `Tries` | when a job is tried next, when its notice is due and when admins are mentioned; it holds nothing |
+| `FaultSorter` | which of the five kinds a failure is, its words and what fixes it |
+
+The three kinds of job besides a change with its chain of steps are `job_kinds`' (`SaveJob`,
+`PostJob`, `DiscordJob`), and the work on Discord a job does, a role given or taken and a channel
+made, locked or deleted, is `discord_work`'s, which `TeamRoleService` calls too. *Rejected:* one
+class for all of it, one state machine around one lock order, which had grown past reading; and
+mixins, which split the file and leave that one state machine. The price of the parts is that the
+lock order is no single class's to state: `QueueLocks` states it, and each part takes its locks
+from there and reaches into no other's state.
 `framework/services/queue/change_types.py` holds the types a change is made of, `Step` and
 `ChangeType` with the contexts a check, a step, an outcome and the refusal and discard hooks are
 handed, `StepView` among them, and `drawn_notices_of` and `drawn_notices_in`, which gather the
@@ -151,11 +169,13 @@ alone, so that none is listed twice), with `image_notices_section`, `with_image_
 note added to one; and the decisions that govern them (a post's id saved with its mark, a step's
 four kinds, a job that ends on a fault); `framework/services/queue/queue_records.py` holds the
 bookkeeping over the queue's tables, what is in hand, what was ever asked, the stop notices still
-standing, the job numbering and the emptying of a restored database, which a check, a recovery, a
-restore, a factory reset and the test-mode purge (which spares the notices) call without a queue.
-The queue file keeps the constants the class reads: `RETRY_AFTER`, the bot's own tries;
-`CONVERSATION_LANES_AT_ONCE`; `UPDATABLE_FOR`, how long a reply may be updated;
-`WORKER_PAUSE_AFTER_FAULT`; and `NOTICE_REPOST_EVERY`; with `_confine` and `QUEUE_TABLES`. The plain
+standing, the posts still waiting to go up, the marks of what is being ended, the job numbering and
+the emptying of a restored database, which a check, a recovery, a restore, a factory reset and the
+test-mode purge (which spares the notices) call without a queue.
+The queue file keeps the constants the class reads: `SAVE_TRIES`, how often a save that meets a
+busy database is tried at once; `CONVERSATION_LANES_AT_ONCE`; and `WORKER_PAUSE_AFTER_FAULT`; with
+`_confine` and `QUEUE_TABLES`. The schedule of a failed job's tries is `Tries`', and
+`UPDATABLE_FOR`, how long a reply may be updated, is `replies`'. The plain
 data is in `framework/models/change.py`: `StepKind` (`SAVE`, `ACT`, `DELETE`, `EDIT`), `Verdict`,
 `StepResult`, `DrawnNotices` (one picture's notices, as a reply lists them), `NoticeBlock` (a
 picture's notices marked as such, so the job that drew it can open them), `DrawnKept` and
@@ -170,10 +190,31 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
 `tests/framework/test_change_queue.py`, `test_change_queue_lanes.py`,
 `test_change_queue_controls.py` or `test_change_queue_drawn.py`. Among them:
 
-- **One save at a time across lanes**, under an in-process lock (`ChangeQueue._writing`) held for
+- **One save at a time across lanes**, under an in-process lock (`QueueLocks.writing`) held for
   the save alone, with a fixed lock order. *Rejected:* one worker for every lane, which holds a
   conversation behind the league's Discord calls; and SQLite's own busy wait, which gives up where
-  a save is held longer (the module docstring; `test_two_lanes_saves_never_overlap`).
+  a save is held longer (`queue_locks`' docstring; `test_two_lanes_saves_never_overlap`).
+- **A job is a change with one step** [ARC-CHG-039], one row of `queued_changes` with one of
+  `queued_change_steps`, so it keeps a change's numbering, lines, notice and dispatcher.
+  *Rejected:* a table of its own for jobs, which would need its own numbering, stops and restart.
+- **One worker does every save**, oldest turn first across the lanes, and what a save came to is
+  told off that worker, which waits for nothing on Discord [ARC-CHG-041]. A save gets its turn once
+  nothing it waits for is left. The price is that a long save holds every other save.
+- **A job waits for another by name**, until no unfinished job of that name holds anything up.
+  Names, and what a job is about, are plain words the framework reads no meaning into
+  [ARC-CHG-047]. The builder refuses two kinds of post that wait for each other [ARC-CHG-043].
+- **Work on Discord a save needs first is a job of its own** that the save waits for, and what was
+  done is undone by a further job where the save is refused, fails or is discarded, so that the
+  save never calls Discord.
+- **When a job is tried follows from the kind of its fault** [ARC-CHG-044]: a minute after it first
+  fails and then every five, for as long as it takes, a fault of the bot's own once more and then
+  at a restart or a Retry. A member's save is not tried later at all: it is undone and they are
+  told. *Rejected:* giving up after an hour, which left a queue stopped long after its cause was
+  put right.
+- **One notice for each problem**, kept in `stop_notices`: a lane's for its stuck post, a channel's
+  for its failed edits, a job's for any other. A mention that falls due later goes on a new notice
+  that replaces the old, as Discord notifies nobody of an edit. *Rejected:* a notice for each job,
+  which floods the log channel where one cause stops many.
 - **A failed post's job keeps what it left standing.** The messages noted on a failure are added
   to `new`, beside their `channel_id` and whatever else the job keeps, and a try that removes an
   earlier one's messages takes them out again, so a Discard's line links each message still standing
@@ -238,16 +279,16 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
 - **A follow-on is lent the reply of the change that asked for it,** and what its
   `ChangeType.tell_origin` words is added to that reply while it can be updated [COR-QUE-008]. Only
   a kind with the hook is lent one. A follow-on of a change that was itself lent a reply is lent
-  that same one, as of the first acknowledgement (`ChangeQueue._reply_to_lend`), so a member's
+  that same one, as of the first acknowledgement (`Replies.to_lend`), so a member's
   reply reaches a change asked two changes on; the change between them declares the hook even
   where it draws nothing
   (`test_a_reply_lent_to_a_follow_on_is_passed_to_the_one_it_asks`). A reply gone with the channel
-  its change took down is left alone by the follow-on too (`_Held.gone`,
+  its change took down is left alone by the follow-on too (`Held.gone`,
   `test_a_follow_on_s_note_leaves_a_reply_gone_with_its_channel_alone`).
 - **A reply that is not a change's can be lent to one** (`ChangeQueue.lend_reply`, `ask`'s *lent*,
   `send_lent`). A command that words and sends its own reply after asking (`/test-mode advance`)
   lends it with the ask, which registers it on the change under the asking lock
-  (`ChangeQueue._asking`), once the save has committed and before the worker can choose the change,
+  (`QueueLocks.asking`), once the save has committed and before the worker can choose the change,
   so the change cannot finish unnoted. A note that arrives before the reply is sent goes with it,
   and one that arrives while it is being sent is added once it is. A refused send raises to the
   command's own failure report, and a change refused or dropped at the ask is lent nothing.
@@ -303,7 +344,8 @@ and the retry posts the whole line. It is also how the queue tells the interacti
 outcome of a change that deleted the channel its reply, or its message to the member, stood in
 (`ChangeType.reply_taken_down`; `architecture.md`, "One queue"). The press of a change that deleted
 the channel it stood in is not followed up on: where the log channel fails, neither the stop notice
-nor the delivery of a job's lines falls back on a follow-up to the press (`_answerable_in_place`),
+nor the delivery of a job's lines falls back on a follow-up to the press
+(`Replies.answerable_in_place`),
 which could only fail.
 
 ### The standstill
@@ -323,7 +365,7 @@ the bot still, nothing is to be expected before a restart.
 
 - **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
   no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
-  follows. The call waits up to its limit for the lanes to end and says whether they did; it never
+  follows. The save worker stands still as the lanes do. The call waits up to its limit for the lanes to end and says whether they did; it never
   cancels the job in hand, which would leave a change half done, so a caller that gives up on a
   late finish resumes. *Rejected:* cancelling the lanes.
 - **An ask is answered by who made it.** A member's request that carries its interaction, admitted
@@ -421,15 +463,15 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns six tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
+The framework owns seven tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
 only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
 `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
 `schema_migrations` is the migrations' own record, written by `run_migrations` alone.
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `queued_changes` | one change asked of the queue | CHECKs on `origin` and `state`; `queued_changes_one_running` |
-| `queued_change_steps` | one job: a step of a change | `UNIQUE (change_id, position)` |
+| `queued_changes` | one change asked of the queue: one with a chain of steps, or a save, a post or work on Discord (`work`) | CHECKs on `origin`, `state` and `work`; `queued_changes_one_running`, one running change with a chain of steps to a lane; `queued_changes_one_waiting_post`, one waiting job to a post |
+| `queued_change_steps` | one job: a step of a change, the only one of a save, a post or work on Discord | `UNIQUE (change_id, position)` |
 | `stop_notices` | one problem the log channel is told of | `name` its primary key |
 | `ending_marks` | one name being ended | `name` its primary key |
 | `audit_entries` | one recorded change | — |
@@ -443,9 +485,9 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a waiting change dropped; every change deleted from a restored database |
+| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a save's turn; a post put back to wait, and the saves it tells; a waiting change dropped; every change deleted from a restored database |
 | `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
-| `stop_notices` | `stop_notice_store` | a notice recorded where it landed; deleted as its job's tries start afresh, and from a restored database or a packed one |
+| `stop_notices` | `stop_notice_store` | a notice recorded where it landed, with what it says; a job's deleted as its tries start afresh, a lane's or a channel's once no job of theirs is stopped or as a new problem starts there, and every one from a restored database or a packed one |
 | `ending_marks` | `ending_mark_store` | a name marked as being ended, and its mark lifted; every mark deleted from a restored database or a packed one |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
@@ -520,8 +562,8 @@ before it, from reading the settings to connecting, is the entry point's (`core.
 - **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
   log channel, an abandoned restore among them, and posts each once, contained like a step, before
   the scheduler starts (`architecture.md`, "Start-up", step 2).
-- **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
-  leaves every stopped job stopped, delivers lines never tried, posts any stop notice not
+- **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notices' views,
+  makes every stopped job due at once, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.
 - **A guard of its own** makes a second ready, after a network drop, run nothing.
 
@@ -553,7 +595,7 @@ The framework posts two things of its own:
 | Post | Kind | Channel | Posted by | Found again by |
 |---|---|---|---|---|
 | A log line | log line | the log channel the league's settings name (`LeagueSettings`) | `OutputRouter.post_log`, or `queue_log_on` in a step's save, delivered with the link of each line handed back | `pending_messages`, until delivered |
-| The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `stop_notices.message_id`, or the queue's memory until that save lands (lost at a restart) |
+| The stop notice | log line with buttons | the log channel | `StopNotice.keep` → `OutputRouter.post_notice`; edited through `edit_notice`, and replaced for a late mention, the old one going through `delete_notice` | `stop_notices.message_id`, or the queue's memory until that save lands (lost at a restart) |
 
 A text too long for one message is posted as several [ARC-PST-020]. `long_posts` serves the three
 handlers that post: it is handed each handler's own send, edit and delete of one message and calls
@@ -622,7 +664,7 @@ that a nickname holding a mention is shown whole
 with its mentions bare: `reply_reason` leaves bare a code span of a reply that is nothing but a
 mention (`bare_mentions`). The writer and `bare_mentions` read spans with the one pattern
 (`CODE_SPAN`, in `utils/messages.py`). The stop notice's mention is decided by
-`ChangeQueue._admins_to_notify`.
+`StopNotice._admins_to_notify`, and when it is due by `Tries.mention_due`.
 
 **`OneShotView`** (`framework/services/posting/one_shot_view.py`) is the base of a private panel
 offering one decision [ARC-PST-018]. Whatever ends it (a press, its lapse, a newer panel on the same
@@ -751,7 +793,7 @@ through the real `parse_interaction_create`, so that a library whose dispatch mo
 not a league.
 
 **The framework's posts off the queue** are the exceptions of [ARC-PST-004], in `OutputRouter`,
-`ChangeQueue._update_reply`, which edits a member's acknowledgement or a command's reply lent to a
+`Replies.update`, which edits a member's acknowledgement or a command's reply lent to a
 change, and `typed_turns`. A handler's post made outside a job is refused
 (`posts_in_a_job`, raising `PostedOutsideAJob`, `framework/utils/in_a_job.py`).
 
@@ -793,7 +835,8 @@ never queues; the ids of the lines that faulted stay in the host's log. The catc
 worker's own line falls back to the host's log.
 
 **`describe_fault`** (`framework/utils/interaction_errors.py`) words the kind of a fault in plain
-words [ARC-ERR-007]: that the bot could not read or write its database, that Discord refused or
+words [ARC-ERR-007], taking them from `FaultSorter` (`framework/utils/fault_sorter.py`), which the
+queue sorts by too [ARC-CHG-044], so that there is one set of words: that the bot could not read or write its database, that Discord refused or
 failed a request, that Discord could not be reached or did not answer (an `aiohttp.ClientError`, a
 `ConnectionError` or a `TimeoutError`, and no other `OSError`, which can be the host's own), or that
 the bot hit an internal fault. `UPLOAD_FAULTS` beside it names what sending a file can raise; a
