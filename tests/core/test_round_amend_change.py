@@ -2247,15 +2247,14 @@ async def test_an_amendment_s_discarded_clean_up_delete_is_named_by_its_link(tmp
 async def test_the_clean_ups_that_fell_due_while_the_save_stood_stopped_are_run_once_it_is_discarded(
     tmp_path,
 ):
-    """Weather and attendance on. Pro's round 3 is thirty minutes out, its Phase 3 forecast
-    (message 8003) posted and its call standing (7001 to 7003). It is moved a day later; the save
-    stops, and a day and forty minutes on, past the clean-ups due a day after the old moment, a
-    league admin discards it. The round stands at its old moment: its Phase 3 forecast is deleted
-    and its check-in taken down, as a restart takes them down."""
-    league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
+    """Attendance on. Pro's round 3 is thirty minutes out, its call standing (7001 to 7003). It is
+    moved a day later; the save stops, and a day and forty minutes on, past the clean-up due a day
+    after the old moment, a league admin discards it. The round stands at its old moment, and its
+    check-in is taken down, as a restart takes it down. Its forecast comes down by itself, a day
+    after the round (`tests/weather/test_forecast_post.py`)."""
+    league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     await _place_r3(league, minutes=30)
-    await posted_forecast(league, R3, 3, 8003)
     before = await _moment(league)
     await _amended(league, scheduled_at=_at(league, days=1))
     with _renumbering_fails():
@@ -2266,7 +2265,6 @@ async def test_the_clean_ups_that_fell_due_while_the_save_stood_stopped_are_run_
 
     assert await stopped_job(league.db_path) is None
     assert await _moment(league) == before
-    assert 8003 not in league.channel(PRO_CH.forecast).messages
     checkin = league.channel(PRO_CH.checkin)
     assert all(mid not in checkin.messages for mid in CALL_MESSAGES)
     assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
