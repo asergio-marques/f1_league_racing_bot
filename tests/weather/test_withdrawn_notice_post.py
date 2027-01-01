@@ -283,18 +283,27 @@ async def test_a_notice_still_stuck_as_the_race_starts_promises_nothing(tmp_path
 
 
 @_NOT_COMPARED
-async def test_the_notice_up_is_edited_where_the_round_s_number_changes(tmp_path):
-    """The notice is up, and the round's number changes from 3 to 7. The same message is edited to name
-    round 7, and nobody is notified."""
+@pytest.mark.parametrize("sql, value, number, mention", [
+    pytest.param("UPDATE rounds SET round_number = ? WHERE id = ?", (7, ROUND), 7, MENTION,
+                 id="the round's number"),
+    pytest.param("UPDATE divisions SET mention_role_id = ? WHERE id = ?", (899, PRO), 3, "<@&899>",
+                 id="the division's role"),
+])
+async def test_the_notice_up_is_edited_where_the_round_s_number_changes(
+    tmp_path, sql, value, number, mention,
+):
+    """The notice is up. The round's number changes from 3 to 7, or Pro's role is replaced. The same
+    message is edited to name round 7, or to begin with the mention of the role Pro now has, the rest
+    of it as it was. Nothing is posted, so nobody is notified."""
     env = await weather_league(tmp_path)
     await _withdrawn(env)
     [up] = env.pro.posted
-    before = len(env.events)
+    was, before = up.content, len(env.events)
 
-    await change(env, "UPDATE rounds SET round_number = 7 WHERE id = ?", ROUND)
+    await change(env, sql, *value)
 
     assert env.pro.posted == [up]
-    assert f"Round 7 ({TRACK}) has been amended" in up.content
+    assert up.content == was.replace("Round 3", f"Round {number}").replace(MENTION, mention)
     assert [what for what, _channel, _message in env.events[before:]] == ["edit"]
 
 
