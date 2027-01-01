@@ -320,8 +320,8 @@
 
 ## How a change is carried out
 - [COR-QUE-001] Every change to what the league holds shall go through the change queue, whoever or whatever asks for it: a command, a button, a timer or the bot's start.
-- [COR-QUE-002] A **change** is what was asked for; a **job** is one step of it. Each job has a number of its own, never reused, and a restored state and a factory reset carry the numbering on.
-- [COR-QUE-003] The jobs stand on **lanes**, each carried out in order, one change at a time.
+- [COR-QUE-002] A **change** is what was asked for; a **job** is one piece of it: the saving of what was asked, a message put up or put right, or a role or a channel given, taken, made, locked or deleted. Each job has a number of its own, never reused, and a restored state and a factory reset carry the numbering on.
+- [COR-QUE-003] The jobs stand on **lanes**. A lane's posts are made in the order they fell due, and saves are carried out one at a time across all the lanes [COR-QUE-090].
 - [COR-QUE-004] A change cut off by the bot stopping shall be finished when it starts again, as [COR-RST-003] has it.
 - [COR-QUE-005] "bot pack", "bot factory-reset" and the "test-mode backup" commands are carried out off the queue. Each has rules of its own on what the queue holds meanwhile [COR-PAK-003] [COR-FAC-003] [COR-SAV-014].
 
@@ -340,12 +340,13 @@
   - [COR-QUE-017] Where a specification says a change can be done only once at a time, a press asking for it while it is queued, running or stopped shall be refused, whatever stage it has reached.
 
 ### The league's lane and the conversations'
-- [COR-QUE-018] There shall be a lane for the league and one for each conversation the bot keeps with members in a channel of its own: a driver's signup channel, a round's submission channel and an amendment. In every specification "the change queue" is the league's lane unless a conversation's is named.
-- [COR-QUE-019] Every job a command or a timer starts, and every change of a driver's status, of a season or of anything else the league holds, runs on the league's lane. So does every job of a button that is not an answer in a conversation, the creation of a conversation's channel, and its deletion where a league change ends it.
+- [COR-QUE-018] There shall be a lane for the league, one for each division, one for the hub and one for each conversation the bot keeps with members in a channel of its own: a driver's signup channel, a round's submission channel and an amendment. In every specification "the change queue" is the league's lane unless another is named.
+- [COR-QUE-019] A division's lane carries its check-in answers and its posts: forecasts, check-in calls, the calendar, the lineup, attendance sheets, results, standings and verdicts. The hub's lane carries the hub alone. The league's lane carries everything else: the season and its review, signups, settings, whatever touches several divisions at once, every job of a button that is not an answer in a conversation, the creation of a conversation's channel, and its deletion where a league change ends it. What touches several divisions is saved once, on the league's lane, and the posts that follow join each division's own.
 - [COR-QUE-020] A conversation's lane carries the answers typed or pressed in its channel, what is posted there for them, and its own timers [SGN-WIZ-053, SGN-WIZ-062, RES-CON-028].
   - [COR-QUE-021] What it hands the league, such as a signup sent for review or an approval, is asked of the league's lane, the member seeing only the mark on their message until that work arrives [SGN-WIZ-063], save the line of [RES-SUB-053].
   - [COR-QUE-022] One that ends itself deletes its channel on its own lane.
-- [COR-QUE-023] A lane stops alone. A stop of the league's leaves every conversation to carry on, and a conversation's holds only that conversation.
+- [COR-QUE-023] A lane stops alone. A stuck job of one lane holds back nothing of another's, save what waits for it [COR-QUE-093].
+- [COR-QUE-090] Saves shall be carried out one at a time, oldest first across all the lanes among those that are ready. A save that first needs something done on Discord, or posts put up, is ready once that is finished, and is judged again then. No stuck post holds up a save.
 - [COR-QUE-024] A change that ends a conversation, such as a season's end returning a driver mid-signup, shall mark it ended. Its waiting turns are then dropped as no longer due, and one already stopped stays stopped until Retry or Discard finds it so.
   - [COR-QUE-025] A round's cancellation closes its submission: a paste whose turn comes before the channel is deleted is refused there [RES-SUB-044], and one whose turn comes after is dropped.
   - [COR-QUE-026] A conversation's waiting or stopped turns do not hold off a league change that ends it.
@@ -354,18 +355,28 @@
   - [COR-QUE-029] A timed window runs from when the bot showed the question, so an answer typed in time counts though its turn waits.
 
 ### What stops a lane
-- [COR-QUE-030] A job that fails, whether because Discord failed or for any other reason, shall stop its lane until it is cleared, and nothing behind it on that lane shall run.
-  - [COR-QUE-031] A change asked for meanwhile shall be acknowledged, added to the back of the lane, and told at which job the lane is stopped.
-  - [COR-QUE-032] The member whose change stopped shall be told so while their acknowledgement can be updated.
-  - [COR-QUE-033] A change the bot asked for whose check refuses it or cannot be made shall stop its lane as a failed job does.
-  - [COR-QUE-034] So shall a member's change whose check cannot be made, one of a league's settings apart.
-- [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, and one that fails shall stop its lane, save:
+- [COR-QUE-030] A post that fails, whether because Discord failed or for any other reason, shall be stuck until it goes up, is discarded or is no longer needed, and shall hold back the later posts of its lane. It shall hold back no save.
+  - [COR-QUE-031] A change asked for meanwhile shall be acknowledged and saved all the same, and its posts shall wait their turn.
+  - [COR-QUE-032] The member whose saved change is followed by a stuck post shall be told so while their acknowledgement can be updated [COR-QUE-096].
+  - [COR-QUE-033] A save the bot asked for that fails, whose check cannot be made, or whose check refuses it for a reason the league can put right, shall be tried again as a post is, and holds back only what waits for it.
+  - [COR-QUE-034] A member's change whose check cannot be made is not tried again: nothing is saved, as [COR-QUE-092] has it.
+- [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, tried and cleared as "Clearing a stop" has it. An edit or a deletion that fails holds back nothing but what waits for it, and nothing holds it back. So it is with a role or a channel that cannot be given, taken, made, locked or deleted. The messages that are not such jobs are:
   - [COR-QUE-036] a line of the log channel [COR-LOG-021];
   - [COR-QUE-037] a reply to a member's command, button or form;
   - [COR-QUE-038] the notice of a stop [COR-QUE-075];
   - [COR-QUE-039] a factory reset's clean-up and its messages; and
   - [COR-QUE-040] the note of [COR-QUE-028] with its deletion, and the mark on a typed message.
 - [COR-QUE-041] A line of the log channel and the notice of a stop are kept and posted again. The others, once Discord refuses them, are not tried again.
+
+#### The kinds of failure
+- [COR-QUE-091] A failure shall be taken as one of five kinds: not allowed; no longer needed; for the league to fix, such as a channel not set or deleted, or a missing permission; temporary, such as a network fault or a busy database; or the bot's own fault.
+  - A request that is not allowed is refused, saying why. One no longer needed is refused where a member asked for it, and dropped where the bot did. A job that fails in one of the other three ways is tried and told as "Clearing a stop" has it, save a member's save.
+- [COR-QUE-092] A member's change whose save fails, or whose work on Discord needed first fails, shall be undone, never left waiting on later tries. The member shall be told that nothing was saved, that the fault lies in the bot and not in anything they entered, to try again, and where it is recorded [COR-FLT-001, COR-FLT-014]. A busy database is tried three times first. What had been done on Discord for a save that is refused, fails or is discarded is taken back by a job of its own.
+
+#### Waiting, and what is ending
+- [COR-QUE-093] A job may wait for another, on any lane. A post that is waiting steps aside and lets the posts behind it go, and no two kinds of post wait for each other.
+- [COR-QUE-094] A post is **still waiting** for a round or a season until it is up, is discarded, is deleted by hand or is no longer needed. Where a specification holds a step back for posts still waiting, the refusal shall name each such post, with its job's number and its notice. An edit, a role and a channel are never among them.
+- [COR-QUE-095] While something the league holds is being ended, a change to it shall be refused, saying so, save one whose specification says it may still be made. One the bot asked for is dropped.
 
 #### What does not stop it
 - [COR-QUE-042] A change to one of a league's settings shall not stop its lane when it fails. It shall be recorded as a failure naming the kind of fault, and the lane goes on:
@@ -389,10 +400,10 @@
   - [COR-QUE-058] What follows it as a change of its own, such as the hub's panel posted again, waits behind the stop.
 
 ### Clearing a stop
-- [COR-QUE-059] The bot shall try a stopped job again 1, 5, 10, 15, 30 and 60 minutes after it first failed. After the last it shall not try on its own, and a line shall say so.
+- [COR-QUE-059] The bot shall try a stuck job again one minute after it first failed and then every five minutes, for as long as it is needed, and at once when it starts again. A job stuck on a fault of the bot's own shall be tried once more, a minute after, and then only when the bot starts again. A turn of a conversation that has since ended gets no try of the bot's own [COR-QUE-024]. Where the bot can see that what the league must fix still stands, it shall send nothing.
   - [COR-QUE-088] A notice posted once the bot has stopped trying shall not promise that it will.
-- [COR-QUE-060] A league manager or a league admin may press **Retry** on its notice at any time, the hour having passed or not.
-- [COR-QUE-061] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done.
+- [COR-QUE-060] A league manager or a league admin may press **Retry** on its notice at any time.
+- [COR-QUE-061] A league admin may press **Discard** on its notice, which drops that one job. The request's later jobs shall run on, each judging whether it is still due, and the request's outcome shall say what was not done. The notice of a failed edit offers Retry alone.
   - [COR-QUE-062] Where a change's check failed before it started, Discard shall drop the whole change, unless its first job is one that may not be discarded.
   - [COR-QUE-063] Where that change is a confirmation of placements whose member can no longer be told, the channel the review was read in shall be told that nothing was confirmed.
   - [COR-QUE-064] A discarded job that a results review stands on has the review asked for again at once [RES-REV-019, RES-REV-069, RES-REV-093, RES-REV-123, RES-REV-130].
@@ -417,13 +428,13 @@
 - [COR-QUE-071] Arming a round's timed work again [COR-REA-011] may be discarded, since the command puts right what that leaves.
 
 #### The notice of a stop
-- [COR-QUE-072] A stop shall be recorded in one message in the log channel, with the Retry and Discard buttons, naming the job by its number, what it was, the request, who asked, the kind of fault, and the channel where the lane is a conversation's.
-  - [COR-QUE-073] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that Discord could not be reached or did not answer, that the bot hit an internal fault, or the reason the job gave.
+- [COR-QUE-072] Each problem shall have one notice in the log channel: one for the stuck post of a lane, one for the failed edits of a channel, and one for each other job. It names the job by its number, what it was, the request, who asked, the kind of fault, what puts it right, what waits for it, what the bot does next, and the channel where the lane is a conversation's. It has the Retry and Discard buttons, save that of a failed edit [COR-QUE-061]. It is changed only where the reason or what waits changes. A temporary fault is given a notice only if the second try fails too.
+  - [COR-QUE-073] The kind of fault is in plain words, never the exception's type or message: that the bot could not read or write its database, that Discord refused or failed a request, that Discord could not be reached or did not answer, that the bot hit an internal fault, or the reason the job gave. It may name the permission missing, the channel and what puts it right.
   - [COR-QUE-089] Where the job was to post a picture that could not be drawn, the notice, and the record of a Retry that fails, shall also say why in plain words, with what to correct or whose the fault is save where a season's cancellation posted it, and, where a text was sent in its place, whether that was refused too, was not confirmed by Discord or could not be recorded. Where it was the picture Discord did not take, they shall say so, and that a further try posts the text or, where none is to be tried, draws the picture again; or, once the text has been sent, what became of that.
-- [COR-QUE-074] The notice of a stop of the league's lane shall mention the league admin role. So shall a conversation's, where no other conversation's stands. The lines that follow it mention nobody.
+- [COR-QUE-074] The league admin role shall be mentioned once for each problem: at once where it is for the league to fix or the bot's own fault, and where it is temporary after an hour, on a new notice that takes the old one's place. A conversation's notice mentions it only where no other conversation's stands. The lines that follow a notice mention nobody, and a restart mentions nobody again.
 - [COR-QUE-075] A notice the log channel cannot take shall be kept and posted again, mentioning the role once, and the member warned as for any line.
-- [COR-QUE-076] A later try of the bot's own that fails shall write no line, save the last. A Retry that fails shall be recorded, naming who pressed it.
-- [COR-QUE-077] A stopped job that goes through shall say so in the log channel, as shall a stop that clears of itself, and the buttons shall come off.
+- [COR-QUE-076] A later try of the bot's own that fails shall write no line in the log channel. A Retry that fails shall be recorded, naming who pressed it.
+- [COR-QUE-077] A stuck job that goes through shall say so in the log channel, as shall a stop that clears of itself, and the buttons shall come off. Where no notice was owed, no such line is written.
 - [COR-QUE-078] A Discard shall be recorded, naming the admin, the job and what was not done, and shall be audited.
 
 ### Posts that stand
@@ -435,6 +446,7 @@
 - [COR-QUE-084] A post a league admin discards shall leave the message it would have replaced standing, and a deletion discarded shall leave both, each earlier message named for deletion by hand.
 - [COR-QUE-085] A message the bot would delete that was already deleted by hand shall be left gone. One it would edit and finds gone is recorded in the log channel, or posted again where the bot keeps it up to date.
 - [COR-QUE-086] While the posts of a season's review, of the first confirmation of its placements, or of an approval in the results flow are being made, a notice saying so shall stand where the person waiting is, and be deleted after the last: in the interaction channel for the first two, and in the round's submission channel for the third. It never stands where the posts go.
+- [COR-QUE-096] Where a change is saved and posts follow it, its reply shall say that it is saved and what is being posted, and then that it is posted. Once a stuck post has its notice, the reply shall say that the change is saved, what is not up, why, and what happens next: that it will go up once the fault is fixed, that the bot will keep trying, or that a league manager can press Retry. A post then discarded, or found no longer needed, is said to be so, and not to have been posted. Where the reply can no longer be updated [COR-QUE-008], the log channel alone tells it [COR-QUE-009].
 
 ## Modules
 - [COR-MOD-001] Five modules shall be available: signup, results and standings, attendance, weather, and image generation.
@@ -479,7 +491,7 @@
 - [COR-RST-001] The bot is a program somebody shall keep running. While it is stopped nothing happens.
 - [COR-RST-002] When it starts again it shall catch up with what came due meanwhile. A connection lost and found again is no restart, and catches up nothing.
 - [COR-RST-003] A change cut off by the stop shall be finished, from the first step it had not done. No step done is done twice.
-- [COR-RST-004] A job stopped on a failure shall stay stopped, on its own lane. The bot shall make no try of its own: only Retry or Discard shall move it, or Retry alone where it may not be discarded, and a line in the log channel shall say so.
+- [COR-RST-004] A job stuck when the bot stopped shall be tried at once when it starts again, save a turn of a conversation that has since ended [COR-QUE-024]. Its notice stands as it was, and nobody is mentioned again.
 - [COR-RST-005] The catch-up shall end no season that a league admin did not ask to end. A completion, cancellation or abort cut off by the stop is finished as any change is.
 
 ### What the catch-up takes up
