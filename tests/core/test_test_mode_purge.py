@@ -86,8 +86,8 @@ async def _seed_league(db) -> None:
 
 async def _core_messages(db) -> frozenset[int]:
     """Core's: the hub panel, each division's lineup and calendar, the calendar of division 1
-    standing in two messages (division 3 has posted neither), a review prompt and the reports beneath it, and the stop notices. A stopped job's
-    notice is held; a cleared job's is a stale record, not held."""
+    standing in two messages (division 3 has posted neither), a review prompt and the reports
+    beneath it, and the stop notice of a stopped job."""
     await db.execute("INSERT INTO server_configs (id, hub_message_id) VALUES (1, 1001)")
     for division_id, lineup, calendar in ((1, 1011, "[1012, 1013]"), (2, 1021, "[1022]")):
         await db.execute(
