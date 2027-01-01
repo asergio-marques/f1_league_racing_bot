@@ -2107,14 +2107,18 @@ class ChangeQueue:
         self, db: aiosqlite.Connection, save: aiosqlite.Row, work: aiosqlite.Row | None = None
     ) -> tuple[FollowOn, ...]:
         """What undoes the work on Discord done for *save*, which does not go through: of each
-        piece done, or of *work* alone, one that finished after the save had ended."""
+        piece done, or of *work* alone, one that finished after the save had ended. A piece
+        discarded, or no longer needed, is over without having been done, and is not undone."""
         first = first_work_of(self._types.get(save["kind"]), json.loads(save["payload"]))
         if not first:
             return ()
-        done = [work] if work is not None else [
-            row for row in await queue_store.first_work(db, save["id"])
-            if row["state"] == ChangeState.DONE.value
-        ]
+        done = []
+        for row in await queue_store.first_work(db, save["id"]):
+            result = json.loads(row["result"]) if row["result"] else {}
+            if (row["state"] == ChangeState.DONE.value
+                    and (work is None or row["id"] == work["id"])
+                    and not (result.get("discarded") or result.get("dropped"))):
+                done.append(row)
         return tuple(
             piece.undo for row in done for piece in first
             if piece.do.kind == row["kind"] and piece.do.payload == json.loads(row["payload"])

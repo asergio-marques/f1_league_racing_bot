@@ -354,6 +354,24 @@ async def test_discarding_a_stuck_save_of_the_bot_s_own_undoes_the_work_done_for
     assert await unfinished(env) == []
 
 
+async def test_work_discarded_before_its_save_is_dropped_is_not_undone(env):
+    """The bot asks for a save that needs a role given first. Discord refuses the role, a league
+    admin discards it, and the save is then found no longer needed: no role is taken back, as none
+    was given."""
+    world = World(fails={"role": missing_access()})
+    _queue(env, save_kind(world), work_kind(world))
+    await ask_job(env, "save", "placement", by_bot=True, first=["role"])
+    await run_queue(env.bot)
+    [notice] = [message for message in env.bot.log_channel.posted if _buttons(message)]
+    world.unneeded.add("placement")
+
+    await _press_on(env, "discard", notice.id, _admin())
+
+    assert world.done == []
+    assert await _scratch(env) == []
+    assert await unfinished(env) == []
+
+
 async def test_a_save_waiting_for_work_dropped_with_another_save_is_saved(env):
     """A member's save needs two roles given. Another save waits for the second by name. Discord
     refuses the first, so the first save is undone and the second role is never given; the save

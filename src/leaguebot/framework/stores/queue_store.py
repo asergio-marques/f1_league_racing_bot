@@ -68,9 +68,10 @@ def waiting(change: str) -> str:
 
 async def first_work(db: aiosqlite.Connection, save_id: int) -> list[aiosqlite.Row]:
     """The work on Discord asked for the save *save_id* to be done before it: each one's id, kind,
-    payload and state."""
+    payload and state, and what its job came to (`result`)."""
     cursor = await db.execute(
-        "SELECT id, kind, payload, state FROM queued_changes WHERE needed_by = ? ORDER BY id",
+        "SELECT c.id, c.kind, c.payload, c.state, s.result FROM queued_changes c "
+        "JOIN queued_change_steps s ON s.change_id = c.id WHERE c.needed_by = ? ORDER BY c.id",
         (save_id,),
     )
     return list(await cursor.fetchall())
