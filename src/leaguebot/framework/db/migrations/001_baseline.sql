@@ -1177,7 +1177,8 @@ CREATE UNIQUE INDEX "queued_changes_one_waiting_post" ON "queued_changes" (name)
 -- A change's steps in order, each a job of its own. `id` is the job's number, never renumbered:
 -- `position` moves as later jobs are planned before it. `done_at` is the mark, saved with the
 -- step's own changes. `fault_kind` is the kind of the last failure (`FaultKind`), which says when
--- the next try falls.
+-- the next try falls, and `logged` a digest of the failure the host's log last had in full, so
+-- that a try failing the same way writes one line.
 CREATE TABLE "queued_change_steps" (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     change_id     INTEGER NOT NULL REFERENCES "queued_changes"(id) ON DELETE CASCADE,
@@ -1195,6 +1196,7 @@ CREATE TABLE "queued_change_steps" (
     -- name of the stop notice that speaks of this job (`stop_notices.name`).
     fix           TEXT,
     notice        TEXT,
+    logged        TEXT,
     UNIQUE (change_id, position)
 );
 CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at)

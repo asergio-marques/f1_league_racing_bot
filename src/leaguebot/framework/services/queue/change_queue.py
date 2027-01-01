@@ -168,6 +168,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
 import json
 import logging
 import sqlite3
@@ -351,6 +352,14 @@ class _Recheck:
     due: Callable[[], Awaitable[bool]] | None
     still_open: Callable[[aiosqlite.Connection], Awaitable[bool]] | None
     ended: StepResult
+
+
+def _digest(error: BaseException) -> str:
+    """What tells one failure from another for the host's log: the exception's class and its own
+    words, which may give a new reason where the fault a league reads is the same (the earlier
+    try's messages left standing, after a send that failed). A digest, as a job's row keeps no
+    exception's text."""
+    return hashlib.sha256(f"{type(error).__qualname__}: {error}".encode()).hexdigest()
 
 
 class ChangeQueue:
@@ -1905,7 +1914,8 @@ class ChangeQueue:
             return False
         fault = self._sorter.sort(error, self._where(change, change_type))
         return (fault.kind.value == row["fault_kind"]
-                and str(row["last_failure"]).startswith(fault.words))
+                and str(row["last_failure"]).startswith(fault.words)
+                and row["logged"] == _digest(error))
 
     @staticmethod
     def _recording(
@@ -2379,7 +2389,7 @@ class ChangeQueue:
                 recorded = await queue_store.record_failed_try(
                     db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=failure,
                     fault_kind=fault.kind, next_try=next_try, partial=partial, fix=fault.fix,
-                    notice=name,
+                    notice=name, logged=_digest(error),
                 )
                 # A problem that starts where an earlier one was has a notice of its own.
                 if (recorded and first and not name.startswith("job:")
