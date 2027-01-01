@@ -517,7 +517,6 @@ async def test_a_discard_whose_answer_to_the_presser_fails_is_still_carried_out(
                for r in caplog.records)
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: a notice posted late still promises every try")
 async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_buttons(env):
     """A notice the log channel refuses is kept, never put on the log lines' retry queue, and the
     member is warned; it is posted again, with its buttons, five minutes after the last time it was
@@ -1102,9 +1101,6 @@ CANNOT_DISCARD = (
 )
 
 
-_OFFERS_DISCARD = "#1206: what is posted of a job nobody may discard still offers Discard"
-
-
 def _offers_retry_alone(text: str) -> bool:
     """Whether *text* says that the undiscardable job can't be discarded and what would follow
     without it, and offers Retry and not Discard."""
@@ -1187,7 +1183,6 @@ async def test_retry_still_clears_an_undiscardable_job(env):
     assert await _states(env) == ["DONE", "DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason=_OFFERS_DISCARD)
 async def test_the_stop_notice_of_an_undiscardable_job_keeps_both_buttons(env):
     """The stop notice of an undiscardable job says that it can't be discarded and what would
     follow without it, and its words offer Retry alone [COR-QUE-087]. It carries both buttons all
@@ -1205,7 +1200,6 @@ async def test_the_stop_notice_of_an_undiscardable_job_keeps_both_buttons(env):
     assert _buttons(notice) == {"queue:retry", "queue:discard"}
 
 
-@pytest.mark.xfail(strict=True, reason=_OFFERS_DISCARD)
 async def test_the_line_of_a_failed_retry_of_an_undiscardable_job_offers_retry_alone(env):
     """A league manager's Retry of an undiscardable job fails. The line that records it names them,
     and says as the notice does that the job can't be discarded and what would follow without it,

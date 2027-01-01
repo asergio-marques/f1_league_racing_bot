@@ -69,10 +69,6 @@ STOPPED_AT = "❌ The queue is stopped at job #{id}: {job} for {request} ({asker
 #: The lines of a stopped job, its number and what it was filled in.
 WENT_THROUGH = "✅ Job #{id} ({job}) went through. The queue runs on."
 
-#: Why the tests of the tries fail before the change.
-_OLD_SCHEDULE = "#1206: a stopped job is still tried at six marks within the hour, whatever failed"
-
-
 def _acknowledges(text: str) -> bool:
     """Whether *text* is the member's acknowledgement: the change under way, to be updated when it
     is done. The job number it also names is pinned by its own test."""
@@ -276,7 +272,6 @@ _TRIES_ON = (("one minute", "every five minutes"), ("once more", "60 minutes"))
 _TRIES_ONCE_MORE = (("once more", "restart"), ("every five minutes", "60 minutes"))
 
 
-@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 @pytest.mark.parametrize(
     ("kind", "error", "fault", "tries"),
     [

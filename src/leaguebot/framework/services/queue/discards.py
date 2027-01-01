@@ -37,7 +37,6 @@ from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     DiscardedContext,
     SavedLines,
-    StepContext,
 )
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.replies import Replies
@@ -76,9 +75,6 @@ class Discards:
         name_job: Callable[
             [aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row], Awaitable[str]
         ],
-        step_context: Callable[
-            [aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row], StepContext
-        ],
         owed_pictures: Callable[
             [aiosqlite.Row, aiosqlite.Row, dict[str, Any] | None], PictureLines
         ],
@@ -98,10 +94,8 @@ class Discards:
         self._now = now
         # The change type registered under a kind, None for one the queue does not know.
         self._type_of = type_of
-        # What the job a change is stopped at is doing, as a line names it, and what its step
-        # is handed.
+        # What the job a change is stopped at is doing, as a line names it.
         self._name_job = name_job
-        self._step_context = step_context
         # What the log is still owed of the pictures of a job that will post nothing more.
         self._owed_pictures = owed_pictures
         # Queues a follow-on of a change in the caller's save.
@@ -225,21 +219,14 @@ class Discards:
     async def _undiscardable_refusal(
         self, change: aiosqlite.Row, steps: list[aiosqlite.Row], job: aiosqlite.Row
     ) -> str | None:
-        """The refusal of a Discard on *job*, or None where its step may be discarded.
-
-        A reader that raises is logged on the host and the press is still refused, the job named
-        in its place: an undiscardable job is never dropped for want of its reason.
+        """The refusal of a Discard on *job*, or None where its step may be discarded
+        (`StopNotice.follows_without`). Where what would follow can't be read, the press is still
+        refused, the job named in its place.
         """
-        change_type = self._type_of(change["kind"])
-        step = None if change_type is None else change_type.steps.get(job["name"])
-        if step is None or step.undiscardable is None:
+        follows = await self._notices.follows_without(change, job["id"])
+        if follows is None:
             return None
-        ctx = self._step_context(change, steps, job)
-        try:
-            follows = await step.undiscardable(ctx)
-        except Exception:  # noqa: BLE001 — the press is refused whatever the reader does
-            log.error("could not say what dropping job %r of %s would leave", job["name"],
-                      change["what"], exc_info=True)
+        if not follows:
             name = await self._name_job(change, steps, job)
             return (f"⛔ Job #{job['id']} ({name}) can't be discarded. Fix what stopped it and "
                     f"press **Retry**.")

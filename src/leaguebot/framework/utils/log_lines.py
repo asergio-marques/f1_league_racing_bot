@@ -48,6 +48,7 @@ from typing import Any
 
 import discord
 
+from leaguebot.framework.models.fault import FaultKind
 from leaguebot.framework.models.change import (
     LEAGUE_LANE,
     RESULT_DRAWN,
@@ -189,14 +190,38 @@ def lane_name(lane: str) -> str:
     return _Lane(lane).the
 
 
+def _next_try(kind: FaultKind | None, tried_again: bool) -> str:
+    """What a stop notice says the bot does next at a job whose last failure was of *kind*,
+    *tried_again* being whether a try of the bot's own is still to come (`Tries.next_try`)."""
+    if kind is FaultKind.BOT_FAULT:
+        if tried_again:
+            return ("The bot tries again once more, one minute after the first failure, and after "
+                    "that only when it restarts")
+        return "The bot tries again only when it restarts"
+    if tried_again:
+        return "The bot tries again one minute after the first failure and then every five minutes"
+    return "The bot makes no further try of its own"
+
+
+def _cannot_be_discarded(follows_without: str) -> str:
+    """What is said of a job that can't be discarded, *follows_without* being what would follow
+    without it, empty where that could not be read [COR-QUE-087]."""
+    if not follows_without:
+        return "This job can't be discarded."
+    return f"This job can't be discarded: without it {follows_without}."
+
+
 def stop_line(
     job_id: int, job: str, request: str, asker: str, fault: str, lane: str = LEAGUE_LANE,
-    *, admins: int | None = None, discard_warning: str | None = None,
+    *, kind: FaultKind | None, tried_again: bool, follows_without: str | None = None,
+    admins: int | None = None, discard_warning: str | None = None,
 ) -> str:
     """The log channel's line for the queue stopping at job *job_id*, *job* being what it does,
     *request* the change it belongs to, *asker* who asked and *fault* the kind of fault and what
-    follows it (`stop_fault`).
-    *discard_warning*, where the job has one (`Step.discard_warning`), is said after the Discard.
+    follows it (`stop_fault`). It says what the bot does next, from the *kind* of the failure and
+    whether it is *tried_again*. Where the job can't be discarded, *follows_without* is what would
+    follow without it, and no Discard is offered; else it is None, and *discard_warning*, where the
+    job has one (`Step.discard_warning`), is said after the Discard.
 
     *lane* is the lane it stopped: "The queue" for the league's, "The turns in <#channel>" for a
     conversation's. *admins*, where given, is the league admins' role, mentioned on a line of its
@@ -207,12 +232,15 @@ def stop_line(
     who = _Lane(lane)
     line = (
         f"❌ {who.The} {who.is_} stopped at job #{job_id}: {job} for {request} ({asker}) failed "
-        f"({fault}). The bot tries again 1, 5, 10, 15, 30 and 60 minutes after this; a league "
-        f"manager or admin may press Retry at any time, and a league admin may press Discard "
-        f"to drop it."
+        f"({fault}). {_next_try(kind, tried_again)}; a league manager or admin may press Retry at "
+        f"any time"
     )
-    if discard_warning:
-        line = f"{line} {discard_warning}"
+    if follows_without is not None:
+        line = f"{line}. {_cannot_be_discarded(follows_without)}"
+    else:
+        line = f"{line}, and a league admin may press Discard to drop it."
+        if discard_warning:
+            line = f"{line} {discard_warning}"
     return line if admins is None else f"{line}\n<@&{admins}>"
 
 
@@ -308,16 +336,22 @@ def retried_line(named: str, job_id: int, job: str, request: str) -> str:
 
 
 def retry_failed_line(
-    named: str, job_id: int, job: str, fault: str, lane: str = LEAGUE_LANE
+    named: str, job_id: int, job: str, fault: str, lane: str = LEAGUE_LANE,
+    *, follows_without: str | None = None,
 ) -> str:
     """The log channel's line for the try *named* asked of job *job_id* failing, *fault* being the
     kind of fault and what follows it (`stop_fault`): the lane stays stopped, on the schedule it
-    was on."""
+    was on. Where the job can't be discarded, *follows_without* is what would follow without it,
+    and the line says so, offering Retry alone [COR-QUE-087]."""
     who = _Lane(lane)
-    return (
+    line = (
         f"❌ Retry of job #{job_id} ({job}) by {named} failed ({fault}). {who.The} {who.stays} "
         f"stopped."
     )
+    if follows_without is None:
+        return line
+    return (f"{line} {_cannot_be_discarded(follows_without)} Fix what stopped it and press "
+            f"Retry.")
 
 
 def discarded_line(

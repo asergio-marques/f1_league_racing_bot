@@ -2045,7 +2045,10 @@ class ChangeQueue:
             # A Retry's try that fails is no mark of the schedule: it leaves it as it was.
             presser, stood = retried
             next_try = None if stood is None else datetime.fromisoformat(stood)
-            line = retry_failed_line(presser, row["id"], named, failure, change["lane"])
+            line = retry_failed_line(
+                presser, row["id"], named, failure, change["lane"],
+                follows_without=await self._notices.follows_without(change, row["id"]),
+            )
         # What has been told stays marked through the try, and a failed Retry's line tells what
         # this try gave.
         if held is not None:
@@ -2429,13 +2432,13 @@ def make_change_queue(
         replies=replies, tries=tries, now=_now, type_of=lambda kind: queue._types.get(kind),
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
         view=lambda: QueueStopView(queue),
+        step_context=lambda change, steps, job: queue._step_context(change, steps, job),
     )
     discards = Discards(
         db_path, router=output_router, config_service=config_service, tiers=tiers, locks=locks,
         replies=replies, notices=notices, now=_now,
         type_of=lambda kind: queue._types.get(kind),
         name_job=lambda change, steps, job: queue._name_stopped(change, steps, job),
-        step_context=lambda change, steps, job: queue._step_context(change, steps, job),
         owed_pictures=lambda change, row, kept: queue._owed_pictures(change, row, kept),
         ask_on=lambda db, change, follow_on: queue._ask_on(db, change, follow_on),
         tell=ChangeQueue._tell,

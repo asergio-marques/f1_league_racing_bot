@@ -29,9 +29,10 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import LEAGUE_LANE, reasons_of, with_reasons_told
-from leaguebot.framework.services.queue.change_types import ChangeType
+from leaguebot.framework.models.fault import FaultKind
+from leaguebot.framework.services.queue.change_types import ChangeType, StepContext
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
-from leaguebot.framework.services.queue.queue_order import stopped_jobs
+from leaguebot.framework.services.queue.queue_order import read_steps, stopped_jobs
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import Replies
 from leaguebot.framework.services.queue.tries import Tries
@@ -63,6 +64,9 @@ class StopNotice:
             [aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row], Awaitable[str]
         ],
         view: Callable[[], QueueStopView],
+        step_context: Callable[
+            [aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row], StepContext
+        ],
     ) -> None:
         self._db_path = db_path
         self._router = router
@@ -77,6 +81,8 @@ class StopNotice:
         self._name_job = name_job
         # The buttons of a notice, which press the queue's Retry and Discard.
         self._view = view
+        # What the step of a job is handed, for what it says would follow without the job.
+        self._step_context = step_context
         # When each stopped job's notice was last attempted, for the job whose notice has not
         # landed: the schedule of its re-posting. Lost at a restart, which posts it at once.
         self._notice_tried: dict[int, datetime] = {}
@@ -118,9 +124,16 @@ class StopNotice:
                     "the bot" if change["actor_id"] is None
                     else member_named(change["actor_display"], change["actor_id"])
                 )
-                words = stop_line(job_id, job, change["what"], asker, fault,
-                                  change["lane"], admins=admins,
-                                  discard_warning=await self._discard_warning(change, job_id))
+                _steps, row = await self._job(change["id"], job_id)
+                words = stop_line(
+                    job_id, job, change["what"], asker, fault, change["lane"],
+                    kind=(None if row is None or row["fault_kind"] is None
+                          else FaultKind(row["fault_kind"])),
+                    tried_again=row is not None and row["next_try_at"] is not None,
+                    follows_without=await self.follows_without(change, job_id),
+                    admins=admins,
+                    discard_warning=self._discard_warning(change, row),
+                )
                 message = await self._router.post_notice(
                     words,
                     self._view(),
@@ -137,19 +150,42 @@ class StopNotice:
             log.error("could not post the stop notice of job %s (change %s)", job_id,
                       change["id"], exc_info=True)
 
-    async def _discard_warning(self, change: aiosqlite.Row, job_id: int) -> str | None:
-        """The stop notice's warning of what a Discard of the job *job_id* leaves, where its step
+    async def _job(
+        self, change_id: int, job_id: int
+    ) -> tuple[list[aiosqlite.Row], aiosqlite.Row | None]:
+        """The jobs of the change *change_id*, and among them the job *job_id*, None where it is
+        gone."""
+        async with get_connection(self._db_path) as db:
+            steps = await read_steps(db, change_id)
+        return steps, next((row for row in steps if row["id"] == job_id), None)
+
+    def _discard_warning(self, change: aiosqlite.Row, row: aiosqlite.Row | None) -> str | None:
+        """The stop notice's warning of what a Discard of the job *row* leaves, where its step
         has one (`Step.discard_warning`), else None."""
+        change_type = self._type_of(change["kind"])
+        step = None if change_type is None or row is None else change_type.steps.get(row["name"])
+        return None if step is None else step.discard_warning
+
+    async def follows_without(self, change: aiosqlite.Row, job_id: int) -> str | None:
+        """What would follow without the job *job_id* of *change*, where its step can't be
+        discarded (`Step.undiscardable`), and "" where the reading of it fails; None where the job
+        may be discarded.
+
+        A reader that raises is logged on the host: an undiscardable job is never taken for a
+        discardable one for want of its reason."""
         change_type = self._type_of(change["kind"])
         if change_type is None:
             return None
-        async with get_connection(self._db_path) as db:
-            cursor = await db.execute(
-                "SELECT name FROM queued_change_steps WHERE id = ?", (job_id,)
-            )
-            row = await cursor.fetchone()
+        steps, row = await self._job(change["id"], job_id)
         step = None if row is None else change_type.steps.get(row["name"])
-        return None if step is None else step.discard_warning
+        if row is None or step is None or step.undiscardable is None:
+            return None
+        try:
+            return await step.undiscardable(self._step_context(change, steps, row))
+        except Exception:  # noqa: BLE001 — what is said and refused stands whatever the reader does
+            log.error("could not say what dropping job %r of %s would leave", row["name"],
+                      change["what"], exc_info=True)
+            return ""
 
     async def _keep_notice(
         self, job_id: int, channel_id: int, message_id: int,
