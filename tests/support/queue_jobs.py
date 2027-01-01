@@ -22,8 +22,14 @@ whether it was undone.
   gives the `FirstWork(do, undo)` done on Discord before the save, each a `FollowOn`; where the
   save does not go through, the `undo` of each one done is asked as a job of its own;
 - `PostJob(kind, run(ctx), called, name, queue, place, due_at, part, waits_for, waits_for_kinds,
-  still_due, holds_up)`;
+  still_due, holds_up, deletes, channel, needs)`, where `holds_up=False` is an edit, or a deletion
+  with `deletes=True`, and `channel` and `needs` are the channel it is for and the permissions the
+  bot must hold there;
 - `DiscordJob(kind, run(ctx), called, name, queue)`.
+
+Each of the three also takes `undiscardable`, what would follow without the job where it may not be
+discarded, and `by_hand`, what is left to do by hand where it is discarded, each None where there is
+nothing to say.
 
 Where a field takes a payload it is a callable of it, as on `ChangeType`. They are registered and
 asked as a change type is, through `ChangeQueue.register`, which refuses a kind of post that closes a
@@ -42,11 +48,13 @@ from typing import Any
 
 import discord
 
-from tests.support.change_queue import change_rows, http_error, member_interaction
+from tests.support.change_queue import change_rows, http_error, member_interaction, text_channel
 
 WHAT = "`/made-up`"
 #: How a save's acknowledgement and replies say what it does.
 DOING = "Doing the made-up thing"
+#: What the bot needs in the channel a made-up post is for.
+NEEDS = ("view_channel", "send_messages")
 
 
 def missing_access() -> discord.HTTPException:
@@ -57,6 +65,18 @@ def missing_access() -> discord.HTTPException:
 def busy_database() -> sqlite3.OperationalError:
     """What SQLite raises while another save holds the database: a temporary fault."""
     return sqlite3.OperationalError("database is locked")
+
+
+def post_channel(env: Any, channel_id: int, **granted: bool) -> Any:
+    """A channel of the league's server, found by its id, in which Discord has told the bot that it
+    holds the permissions *granted* and no other."""
+    channel = text_channel(channel_id)
+    channel.mention = f"<#{channel_id}>"
+    channel.permissions_for.return_value = discord.Permissions(**granted)
+    others = env.bot.get_channel.side_effect
+    env.bot.get_channel.side_effect = (
+        lambda asked: channel if asked == channel_id else others(asked))
+    return channel
 
 
 @dataclass
@@ -105,6 +125,12 @@ def _waits_for(payload: dict[str, Any]) -> tuple[str, ...]:
     return tuple(payload.get("waits_for", ()))
 
 
+def _discard_words() -> dict[str, Any]:
+    """How a job of any kind says what its discard would leave, each read from its payload."""
+    return {"undiscardable": lambda payload: payload.get("undiscardable"),
+            "by_hand": lambda payload: payload.get("by_hand")}
+
+
 def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
     """A kind of save. Its payload may name the work on Discord it needs first (`first`), each
     piece done by a job of the kind `work` and undone by another, named "undo <name>"."""
@@ -140,13 +166,14 @@ def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
         )
 
     return SaveJob(kind=kind, check=_check, run=_run, doing=lambda _payload: DOING,
-                   queue=_queue_of, name=_name_of, waits_for=_waits_for, first=_first, **more)
+                   queue=_queue_of, name=_name_of, waits_for=_waits_for, first=_first,
+                   **_discard_words(), **more)
 
 
 def post_kind(world: World, kind: str = "post", **more: Any) -> Any:
-    """A kind of post, due at its payload's `due` and then by its `part`. *more* may give its
-    `place`, the kinds it may wait for (`waits_for_kinds`), or `holds_up=False` for an edit or a
-    deletion."""
+    """A kind of post, due at its payload's `due` and then by its `part`, for its payload's
+    `channel` where it names one. *more* may give its `place`, the kinds it may wait for
+    (`waits_for_kinds`), or `holds_up=False` for an edit, with `deletes=True` for a deletion."""
     from leaguebot.framework.models.change import StepResult
     from leaguebot.framework.services.queue.job_kinds import PostJob
 
@@ -166,7 +193,8 @@ def post_kind(world: World, kind: str = "post", **more: Any) -> Any:
 
     return PostJob(kind=kind, run=_run, called=_name_of, name=_name_of, queue=_queue_of,
                    due_at=_due_at, part=lambda payload: int(payload.get("part", 0)),
-                   waits_for=_waits_for, still_due=_still_due, **more)
+                   waits_for=_waits_for, still_due=_still_due, needs=NEEDS,
+                   channel=lambda payload: payload.get("channel"), **_discard_words(), **more)
 
 
 def work_kind(world: World, kind: str = "work", **more: Any) -> Any:
@@ -180,7 +208,8 @@ def work_kind(world: World, kind: str = "work", **more: Any) -> Any:
         world.done.append(name)
         return StepResult()
 
-    return DiscordJob(kind=kind, run=_run, called=_name_of, name=_name_of, queue=_queue_of, **more)
+    return DiscordJob(kind=kind, run=_run, called=_name_of, name=_name_of, queue=_queue_of,
+                      **_discard_words(), **more)
 
 
 async def ask_job(env: Any, kind: str, name: str, *, queue: str = "league", by_bot: bool = False,
