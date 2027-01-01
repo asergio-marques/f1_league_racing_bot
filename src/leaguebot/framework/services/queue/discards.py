@@ -38,7 +38,7 @@ from leaguebot.framework.services.queue.change_types import (
     DiscardedContext,
     SavedLines,
 )
-from leaguebot.framework.services.queue.job_kinds import JobType, PostJob
+from leaguebot.framework.services.queue.job_kinds import JobType, PostJob, SaveJob
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
@@ -298,13 +298,14 @@ class Discards:
                       change["id"], exc_info=True)
             return ()
 
-    async def _record_of_post(
+    async def _record_discarded(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, now: datetime
     ) -> None:
-        """Write, in the Discard's save, what the post job of *change* leaves to be remembered
-        (`PostJob.discarded`). Nothing for any other change."""
+        """Write, in the Discard's save, what the post or save job of *change* leaves to be
+        remembered (`PostJob.discarded`, `SaveJob.discarded`). Nothing for any other change."""
         change_type = self._type_of(change["kind"])
-        if not isinstance(change_type, JobType) or not isinstance(change_type.job, PostJob):
+        if not isinstance(change_type, JobType) or not isinstance(
+                change_type.job, PostJob | SaveJob):
             return
         if change_type.job.discarded is not None:
             await change_type.job.discarded(db, json.loads(change["payload"]), now)
@@ -372,12 +373,13 @@ class Discards:
                     # count as the post waiting, and asking for it again would add nothing.
                     if dropped and change["work"] == WorkKind.POST.value:
                         await queue_store.set_state(db, change["id"], ChangeState.DISCARDED)
-                        await self._record_of_post(db, change, now)
+                        await self._record_discarded(db, change, now)
                 else:
                     dropped = await queue_store.discard_change(db, change["id"])
                     if dropped and change["work"] == WorkKind.SAVE.value:
                         await queue_store.drop_first_work(db, change["id"], failed=None)
                         follow_ons = (*follow_ons, *await self._undoing(db, change))
+                        await self._record_discarded(db, change, now)
                 if dropped:
                     line_id = await self._router.queue_log_on(
                         db,

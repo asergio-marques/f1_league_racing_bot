@@ -122,6 +122,14 @@ async def waiting_post(db: aiosqlite.Connection, name: str) -> int | None:
     return None if row is None else int(row["id"])
 
 
+async def unfinished_save(db: aiosqlite.Connection, name: str) -> bool:
+    """Whether a save of the name *name* is still to be done."""
+    cursor = await db.execute(
+        "SELECT 1 FROM queued_changes WHERE work = 'SAVE' AND name = ? "
+        "AND state IN ('QUEUED', 'RUNNING')", (name,))
+    return await cursor.fetchone() is not None
+
+
 async def free_post(
     db: aiosqlite.Connection, change_id: int, *, bound_for: int | None, at: datetime
 ) -> bool:

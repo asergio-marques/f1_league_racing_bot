@@ -44,9 +44,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import missing_access, until
 
-_NOT_POSTED = pytest.mark.xfail(
-    strict=True, reason="#1206: nothing puts a post up or takes it down from its record yet")
-
 RAIN = "No 1: rain (by hand)"
 SUN = "No 1: sun (by hand)"
 #: Words too long for one message: three messages, beginning with "No 1", b and c.
@@ -345,7 +342,6 @@ async def test_a_refused_deletion_holds_nothing_up_and_its_discard_links_to_each
     assert [message.id for message in posting_env.pro.posted[:3]] == ids
 
 
-@_NOT_POSTED
 async def test_a_rearming_brings_back_a_discarded_post_and_none_deleted_by_hand(posting_env):  # noqa: F811
     """Round 3's bulletin was discarded and round 4's deleted by hand. One save brings back what was
     discarded of both rounds, as a re-arming does. Round 3's goes up, and round 4's does not."""

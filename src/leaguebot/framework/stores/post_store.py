@@ -55,6 +55,16 @@ async def of_post(db: aiosqlite.Connection, kind: str, subject: str) -> list[Pos
     return _records(await cursor.fetchall())
 
 
+async def of_subject(db: aiosqlite.Connection, subject: str) -> dict[str, list[PostRecord]]:
+    """Every issue of every post of *subject*, by kind, each oldest first."""
+    cursor = await db.execute(
+        f"SELECT {_COLUMNS} FROM posts WHERE subject = ? ORDER BY id", (subject,))
+    found: dict[str, list[PostRecord]] = {}
+    for record in _records(await cursor.fetchall()):
+        found.setdefault(record.kind, []).append(record)
+    return found
+
+
 async def issue(
     db: aiosqlite.Connection, *, kind: str, subject: str, queue: str,
     facts: Mapping[str, Any], due_at: datetime | None, state: PostState,

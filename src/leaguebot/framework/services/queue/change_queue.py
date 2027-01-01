@@ -220,11 +220,12 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
 from leaguebot.framework.models.posts import Unworked
-from leaguebot.framework.stores import queue_store, stop_notice_store
+from leaguebot.framework.stores import queue_store, step_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.posting.comparer import Comparer
 from leaguebot.framework.services.posting.post_register import PostRegister
-from leaguebot.framework.services.posting.poster import Poster
+from leaguebot.framework.services.posting.wake_up import MARK, STEP, WakeUp
+from leaguebot.framework.services.posting.poster import Poster, bring_back
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -424,11 +425,16 @@ class ChangeQueue:
         tries: Tries,
         post_register: PostRegister,
         comparer: Comparer,
+        wake_up: WakeUp,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         #: Every kind of post and timed step, which each module's wiring adds its own to.
         self.post_register = post_register
         self._comparer = comparer
+        #: Marks what falls due, and what the advance command reaches before its time.
+        self.wake_up = wake_up
+        # When something next falls due, as last worked out; None where nothing is to be woken for.
+        self._next_due: datetime | None = None
         self._sorter = sorter
         self._tries = tries
         self._locks = locks
@@ -544,6 +550,7 @@ class ChangeQueue:
         the queue is not held or is released already."""
         if self._hold is not None:
             self._hold.set()
+        self._signal.set()
 
     async def stand_still(self, reason: str, *, limit: float) -> bool:
         """Take nothing more until `resume()`, and say whether the lanes have gone quiet: wait up
@@ -1358,6 +1365,7 @@ class ChangeQueue:
         stands still, none."""
         if self._standstill_reason is not None:
             return
+        await self._ask_what_fell_due()
         async with get_connection(self._db_path) as db:
             heads = await self._order.runnable(db, None)
             jobs = await self._order.next_jobs(db)
@@ -1460,9 +1468,47 @@ class ChangeQueue:
             self._notices.due(job) for change, _steps, job in
             await self._notices.missing() if _counts(change["lane"])
         ]
+        if self._next_due is not None:
+            times.append(self._next_due)
         if not times:
             return None
         return max((min(times) - self._clock()).total_seconds(), 0.05)
+
+    async def _ask_what_fell_due(self) -> bool:
+        """Where something has fallen due and is not marked, ask for the save that marks it, and
+        say whether it was asked; note when something next falls due.
+
+        Nothing is marked while the queue stands still, so that a copy taken then holds no mark
+        of what it did not carry out, nor while it is held, so that nothing lands on a lane ahead
+        of what the start-up sweep asks. While the marking save is still to be done there is
+        nothing to wake for: its end wakes the dispatcher."""
+        self._next_due = None
+        hold = self._hold
+        if self._standstill_reason is not None or (hold is not None and not hold.is_set()):
+            return False
+        async with get_connection(self._db_path) as db:
+            if await queue_store.unfinished_save(db, MARK):
+                return False
+            due = await self.wake_up.next_due(db)
+        now = self._clock()
+        if due is None or due > now:
+            self._next_due = due
+            return False
+        async with (
+            self._locks.asking, self._locks.taking_saves, self._locks.writing,
+            get_connection(self._db_path) as db,
+        ):
+            await db.execute("BEGIN IMMEDIATE")
+            if await queue_store.unfinished_save(db, MARK):
+                await db.rollback()
+                return False
+            await self._write_change(
+                db, self._type(MARK), {}, origin=ChangeOrigin.BOT, actor_id=None,
+                actor_name=None, actor_display=None,
+                what=self._type(MARK).doing({}), now=now,
+            )
+            await db.commit()
+        return True
 
     async def run_until_idle(self, *, steps: int | None = None, lane: str | None = None) -> None:
         """Carry out what can run now, in order: until nothing can, or *steps* steps are done.
@@ -1477,9 +1523,13 @@ class ChangeQueue:
                     await self._notices.keep_up(lane)
             return
         done = 0
+        await self._ask_what_fell_due()
         while True:
             head = await self._next_lane()
             if head is None:
+                # What was just done may itself have made something due.
+                if await self._ask_what_fell_due():
+                    continue
                 break
             async with self._locks.working(head):
                 progress = await self._advance(head)
@@ -2820,6 +2870,14 @@ class ChangeQueue:
         already waits is not asked for again, and one that failed is tried at once where its
         channel has changed. A save job's reply speaks of what it asked for or freed. The bugs met
         are returned, with whether anything was asked for or freed."""
+        await self.wake_up.forget_moved(db, touches)
+        for payload in await self.wake_up.steps_to_ask(db):
+            await self._write_change(
+                db, self._type(STEP), payload, origin=ChangeOrigin.BOT,
+                actor_id=change["actor_id"], actor_name=change["actor_name"],
+                actor_display=change["actor_display"],
+                what=self._type(STEP).doing(payload), now=now,
+            )
         found = await self._comparer.compare(db, touches, now)
         asked = False
         for difference in found.differences:
@@ -2900,6 +2958,14 @@ class ChangeQueue:
             now=self._clock(),
             division_id=audit.division_id,
         )
+
+    async def bring_back_discarded(
+        self, db: aiosqlite.Connection, subjects: Collection[str]
+    ) -> None:
+        """Let every post and timed step of *subjects* that was discarded come back, in the save
+        of *db*, as a re-arming has it: that save's comparison and marking then ask for them."""
+        await step_store.forget_discarded(db, subjects)
+        await bring_back(db, subjects)
 
     # ------------------------------------------------------------------
     # Finishing, and the member's reply
@@ -3131,11 +3197,15 @@ def make_change_queue(
     )
     post_register = PostRegister()
     sorter = FaultSorter()
+    wake_up = WakeUp(post_register, now=_now)
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
         replies=replies, order=order, notices=notices, discards=discards, sorter=sorter,
-        tries=tries, post_register=post_register, comparer=Comparer(post_register), clock=clock,
+        tries=tries, post_register=post_register, comparer=Comparer(post_register),
+        wake_up=wake_up, clock=clock,
     )
     for job in Poster(post_register, locks, sorter).jobs():
         queue.register(job)
+    for own in wake_up.jobs():
+        queue.register(own)
     return queue

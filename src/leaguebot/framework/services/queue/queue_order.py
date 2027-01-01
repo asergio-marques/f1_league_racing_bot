@@ -10,7 +10,9 @@ marked `ChangeType.overtakes_a_stop` once the head is stopped. The kind itself s
 marked so: no list of kinds is kept.
 
 **Saves** are one line across every lane, oldest turn first (`next_save`); one that waits for a try
-steps aside. One that still waits for a job it names has no turn, and gets it once it is ready
+steps aside. One marked `SaveJob.gives_way` that has failed is tried only behind the saves not
+failed, so that what they change is judged first: a timed step's moment may have moved. One that
+still waits for a job it names has no turn, and gets it once it is ready
 (`queue_store.give_turns`).
 
 **A post that waits for a job it names steps aside** (`queue_store.waiting`): it holds nothing
@@ -35,6 +37,7 @@ import aiosqlite
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import WorkKind
 from leaguebot.framework.services.queue.change_types import ChangeType
+from leaguebot.framework.services.queue.job_kinds import JobType, SaveJob
 from leaguebot.framework.stores import queue_store
 
 
@@ -156,17 +159,27 @@ class QueueOrder:
 
     async def next_save(self, db: aiosqlite.Connection) -> aiosqlite.Row | None:
         """The save to do now: the oldest turn, across every lane, among those that do not wait
-        for a try; None where there is none."""
+        for a try, a failed one that gives way only where there is no other; None where there is
+        none."""
         cursor = await db.execute(
             "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
             "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
             "WHERE c.work = 'SAVE' AND c.state IN ('QUEUED', 'RUNNING') AND c.turn IS NOT NULL "
             "ORDER BY c.turn, c.id"
         )
+        gave_way: aiosqlite.Row | None = None
         for change in await cursor.fetchall():
-            if not self.waits_for_a_try(change):
+            if self.waits_for_a_try(change):
+                continue
+            if change["failing_since"] is None or not self._gives_way(change):
                 return change
-        return None
+            gave_way = gave_way or change
+        return gave_way
+
+    def _gives_way(self, change: aiosqlite.Row) -> bool:
+        change_type = self._type_of(change["kind"])
+        return (isinstance(change_type, JobType) and isinstance(change_type.job, SaveJob)
+                and change_type.job.gives_way)
 
     async def next_in_queue(
         self, db: aiosqlite.Connection, lane: str

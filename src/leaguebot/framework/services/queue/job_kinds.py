@@ -82,7 +82,11 @@ class SaveJob(_Job):
     *works_while_ending* says its saves go through while what they are about is being ended.
     *repeatable* says the same save may be asked again before it has started; else it is refused
     as a repeat. Two saves of one *name* are the same save, so a save's name must carry whatever
-    tells two requests apart, such as the answer given as well as who gave it."""
+    tells two requests apart, such as the answer given as well as who gave it.
+
+    *discarded(db, payload, now)* writes what a Discard of the save leaves to be remembered, in
+    the Discard's own save. With *gives_way*, a failed save's next try waits behind every save not
+    failed."""
 
     work: ClassVar[WorkKind] = WorkKind.SAVE
     check: Callable[[aiosqlite.Connection, CheckContext], Awaitable[Verdict]]
@@ -92,6 +96,8 @@ class SaveJob(_Job):
     first: Callable[[Payload], tuple[FirstWork, ...]] = lambda _payload: ()
     works_while_ending: bool = False
     repeatable: bool = False
+    gives_way: bool = False
+    discarded: Callable[[aiosqlite.Connection, Payload, datetime], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

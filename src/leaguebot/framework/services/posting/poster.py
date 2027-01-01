@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -604,6 +604,23 @@ class Poster:
             await post_store.issue(
                 db, kind=last.kind, subject=last.subject, queue=last.queue, facts=last.facts,
                 due_at=last.due_at, state=PostState.CLOSED)
+
+
+async def bring_back(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
+    """Let each discarded post of *subjects* come back, in the save of *db*. The issue discarded is
+    closed, and stays as what has been shown, so that it comes back mentioning nobody. Where an
+    earlier issue up shows the same, it was a move that was discarded, and it is forgotten so that
+    the one standing moves."""
+    for subject in subjects:
+        for records in (await post_store.of_subject(db, subject)).values():
+            issued = [each for each in records if each.state is not PostState.WAITING]
+            if not issued or issued[-1].state is not PostState.DISCARDED:
+                continue
+            last = issued[-1]
+            if any(each.state is PostState.UP and each.facts == last.facts for each in issued):
+                await post_store.forget(db, last.id)
+            else:
+                await post_store.mark(db, last.id, PostState.CLOSED)
 
 
 async def _still_there(channel: discord.TextChannel, message_ids: Sequence[int]) -> list[int]:

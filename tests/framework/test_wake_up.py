@@ -54,7 +54,6 @@ class _RunningClock(Clock):
         return self.now + timedelta(seconds=time.monotonic() - self._began)
 
 
-@_NOTHING_WAKES
 async def test_the_bot_wakes_by_itself_for_the_earliest_moment_also_one_just_saved(posting_env):  # noqa: F811
     """One bell is due in an hour, and the bot sleeps. A save then adds another, due in a fraction of a
     second: the bot wakes for it by itself and rings it, and the first has not rung."""
@@ -74,7 +73,6 @@ async def test_the_bot_wakes_by_itself_for_the_earliest_moment_also_one_just_sav
     assert await _scratch(posting_env) == ["soon"]
 
 
-@_NOTHING_WAKES
 @pytest.mark.parametrize("moves, rings_at", [
     pytest.param([], [60], id="not moved"),
     pytest.param([(30, 180)], [180], id="later, before it came"),
@@ -103,7 +101,6 @@ async def test_a_step_is_done_once_for_each_time_its_moment_comes(posting_env, m
     assert rang == rings_at
 
 
-@_NOTHING_WAKES
 async def test_a_post_goes_up_as_its_moment_comes(posting_env):  # noqa: F811
     """A bulletin is to go up in an hour. It is not posted before, and is posted then, with no save
     of anybody's in between."""
@@ -154,7 +151,6 @@ async def test_a_stop_between_a_moment_s_mark_and_its_step_loses_no_step(posting
     assert await step_states(posting_env, "bell") == ["DONE"]
 
 
-@_NOTHING_WAKES
 async def test_nothing_is_marked_while_the_bot_stands_still(posting_env):  # noqa: F811
     """The bot stands still for a restore as a bell's moment passes. The moment is not marked, so that
     the copy taken holds no mark of it. Once the bot goes on, the bell rings."""
@@ -198,7 +194,6 @@ async def test_a_step_called_by_the_advance_command_is_not_done_again_by_the_clo
     assert await step_states(posting_env, "bell") == ["DONE"]
 
 
-@_NOTHING_WAKES
 async def test_a_stuck_step_moved_later_waits_for_its_new_moment(posting_env):  # noqa: F811
     """A bell fails on a bug as its moment comes, and is stuck. A save moves it two hours later, and the
     bug is gone. It does not ring before its new moment, and then rings once."""
