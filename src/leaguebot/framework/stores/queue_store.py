@@ -52,6 +52,17 @@ async def insert_change(
     return inserted_id(cursor)
 
 
+async def waiting_post(db: aiosqlite.Connection, name: str) -> int | None:
+    """The id of the job that waits for the post *name*, not yet being tried; None where none
+    does."""
+    cursor = await db.execute(
+        "SELECT id FROM queued_changes WHERE work = 'POST' AND name = ? AND state = 'QUEUED'",
+        (name,),
+    )
+    row = await cursor.fetchone()
+    return None if row is None else int(row["id"])
+
+
 async def insert_job(
     db: aiosqlite.Connection, change_id: int, position: int, name: str, payload: Mapping[str, Any]
 ) -> int:
@@ -96,6 +107,20 @@ async def start_change(db: aiosqlite.Connection, change_id: int, *, overtaking: 
         (int(overtaking), change_id),
     )
     return cursor.rowcount == 1
+
+
+async def wait_again(db: aiosqlite.Connection, change_id: int, name: str) -> None:
+    """Have the post *name*, whose try in change *change_id* failed, wait once more. A job asked
+    for it while it was tried is dropped, as the one that failed does its work."""
+    await db.execute(
+        "UPDATE queued_changes SET state = 'DROPPED' "
+        "WHERE work = 'POST' AND name = ? AND state = 'QUEUED' AND id <> ?",
+        (name, change_id),
+    )
+    await db.execute(
+        "UPDATE queued_changes SET state = 'QUEUED' WHERE id = ? AND state = 'RUNNING'",
+        (change_id,),
+    )
 
 
 async def set_state(db: aiosqlite.Connection, change_id: int, state: ChangeState) -> bool:

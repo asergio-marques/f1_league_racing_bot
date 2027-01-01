@@ -1128,6 +1128,8 @@ CREATE TABLE open_confirmations (
 -- or a save, a post or work on Discord, each with one step. `lane` is then the queue it goes
 -- through, and the one-RUNNING-per-lane rule holds for `STEPS` alone. `name` is the job's own name,
 -- `holds_up` whether anything waits behind it, and `due_at`, `place` and `part` a post's order.
+-- One job waits for each post: a second asked while one waits adds none, and a post being tried is
+-- `RUNNING`, so one asked then waits behind it. A try that fails puts the post back to `QUEUED`.
 -- `turn` is a save's place in the one line of saves, across the queues; NULL for every other kind.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1157,6 +1159,8 @@ CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');
 CREATE UNIQUE INDEX "queued_changes_one_running" ON "queued_changes" (lane)
     WHERE state = 'RUNNING' AND overtook_a_stop = 0 AND work = 'STEPS';
+CREATE UNIQUE INDEX "queued_changes_one_waiting_post" ON "queued_changes" (name)
+    WHERE work = 'POST' AND state = 'QUEUED';
 
 -- queued_change_steps
 -- A change's steps in order, each a job of its own. `id` is the job's number, never renumbered:

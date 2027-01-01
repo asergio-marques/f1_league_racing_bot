@@ -68,7 +68,6 @@ async def test_every_division_s_queue_works_at_the_same_time(env):
     await until(lambda: len(world.done) == 5)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 @pytest.mark.parametrize("stuck", [
     pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
 ])
@@ -91,7 +90,6 @@ async def test_a_post_already_waiting_is_not_added_again(env, stuck):
     assert world.done == ["calendar"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
     """The calendar is being sent as it stood when its try began. A round moves, and the calendar is
     asked for twice more: it goes up once more, showing the new date."""

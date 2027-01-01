@@ -12,8 +12,10 @@ marked so: no list of kinds is kept.
 **Saves** are one line across every lane, oldest turn first (`next_save`); one that waits for a try
 steps aside.
 
-A lane's posts and work on Discord run one at a time in the order asked, and one stopped on a failure
-holds those behind it.
+**A lane's posts go up by the time each was due, then the place of its kind, then its part**
+(`next_in_queue`), all saved with the job, so that a restart changes nothing. One stopped on a
+failure and not yet due holds the later posts of its lane. An edit, a deletion and work on Discord
+(`holds_up` false) neither hold a post nor are held by one.
 
 The jobs of a change, and the jobs the queue is stopped at, are read here too (`read_steps`,
 `stopped_jobs`): the queue and its stop notices both read them.
@@ -167,17 +169,47 @@ class QueueOrder:
     async def next_in_queue(
         self, db: aiosqlite.Connection, lane: str
     ) -> aiosqlite.Row | None:
-        """The post or work on Discord *lane* runs now: its oldest not over, None where it has
-        none or that one waits for a try."""
+        """The post or work on Discord *lane* runs now: one whose work is done and is yet to be
+        closed, else the first in the order of the queue that neither waits for a try nor is held
+        behind one that does; None where there is none."""
         cursor = await db.execute(
             "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
             "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
             "WHERE c.lane = ? AND c.work IN ('POST', 'DISCORD') "
-            "AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.id LIMIT 1",
+            "AND c.state IN ('QUEUED', 'RUNNING') "
+            "ORDER BY s.id IS NOT NULL, c.due_at, c.place, c.part, c.id",
             (lane,),
         )
-        change = await cursor.fetchone()
-        return None if change is None or self.waits_for_a_try(change) else change
+        held = False
+        for change in await cursor.fetchall():
+            if held and change["holds_up"]:
+                continue
+            if self.waits_for_a_try(change):
+                held = held or bool(change["holds_up"])
+                continue
+            return change
+        return None
+
+    async def tries_due(self, db: aiosqlite.Connection) -> list[tuple[str, datetime]]:
+        """When each stopped job the bot will try again is due, with the worker that tries it. A
+        post held behind an earlier stuck one of its lane is left out: its own time starts
+        nothing."""
+        cursor = await db.execute(
+            "SELECT c.lane, c.work, c.holds_up, s.next_try_at FROM queued_change_steps s "
+            "JOIN queued_changes c ON c.id = s.change_id "
+            "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
+            "AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.due_at, c.place, c.part, c.id"
+        )
+        held: set[str] = set()
+        due: list[tuple[str, datetime]] = []
+        for row in await cursor.fetchall():
+            if row["work"] == WorkKind.POST.value and row["holds_up"]:
+                if row["lane"] in held:
+                    continue
+                held.add(row["lane"])
+            if row["next_try_at"] is not None:
+                due.append((worker_of(row), datetime.fromisoformat(row["next_try_at"])))
+        return due
 
     async def _overtake_in_progress(self, db: aiosqlite.Connection, head: aiosqlite.Row) -> bool:
         """Whether *head*'s lane carries a change already RUNNING past the stop

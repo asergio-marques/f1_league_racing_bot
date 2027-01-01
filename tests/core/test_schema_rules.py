@@ -27,9 +27,6 @@ from lint.tables import TABLE_OWNER  # noqa: E402
 
 LEAGUE = 2540
 
-#: Why the tests of the queue's kinds of job fail before the change.
-_ONE_KIND_OF_JOB = "#1206: the queue holds one kind of job, a change with its chain of steps"
-
 
 @pytest.fixture
 async def db_path(tmp_path):
@@ -556,7 +553,6 @@ async def test_a_job_s_kinds_of_work_match_the_enum(db_path):
     db.close()
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
 async def test_only_one_job_waits_for_each_post(db_path):
     """Pro's calendar is being posted and one more job waits for it: a second waiting one is
     refused. A job for the sheet waits beside it, and two saves of one name both wait."""

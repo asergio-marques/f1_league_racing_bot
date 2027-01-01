@@ -18,8 +18,13 @@ and a restart carries the change on from its first step not done. A step marked 
 again.
 
 **A job is a change with one step** (`job_kinds`). Posts and work on Discord are carried out on the
-lane their queue names, one at a time and apart from the lane's changes with a chain of steps, which
-they neither hold nor are held by.
+lane their queue names, one at a time, in `queue_order`'s order, and apart from the lane's changes
+with a chain of steps, which they neither hold nor are held by.
+
+**One job waits for each post.** Asking for a post that already waits adds nothing; asking while it
+is being tried adds one more, as that try has read what it shows. A post being tried is `RUNNING`,
+and one whose try fails waits again, `QUEUED` (`queue_store.wait_again`). Pinned by
+`tests/framework/test_queue_posts.py`.
 
 **One worker does every save** (`SaveJob`), oldest turn first across the lanes, so that a stuck post
 holds none and Discord never holds up anybody's save. A save is checked again inside its own
@@ -815,12 +820,17 @@ class ChangeQueue:
         what: str,
     ) -> tuple[int, int | None]:
         """Write the row of *change_type*'s change and its opening steps on *db*: its id and the id
-        of its first job."""
+        of its first job. A post that already waits is not written again: the id of the change
+        that waits for it is given, with no job."""
+        columns = change_type.job_columns(payload, self._clock())
+        if columns.work is WorkKind.POST and columns.name is not None:
+            waiting = await queue_store.waiting_post(db, columns.name)
+            if waiting is not None:
+                return waiting, None
         change_id = await queue_store.insert_change(
             db, kind=change_type.kind, dedup_key=change_type.key(payload), payload=payload,
             origin=origin, actor_id=actor_id, actor_name=actor_name, actor_display=actor_display,
-            what=what, lane=change_type.lane(payload),
-            job=change_type.job_columns(payload, self._clock()),
+            what=what, lane=change_type.lane(payload), job=columns,
         )
         first_job: int | None = None
         for position, planned in enumerate(change_type.opening_steps(payload)):
@@ -1255,15 +1265,8 @@ class ChangeQueue:
             return not _is_conversation(lane) or conversations < CONVERSATION_LANES_AT_ONCE
 
         async with get_connection(self._db_path) as db:
-            cursor = await db.execute(
-                "SELECT c.lane, c.work, s.next_try_at FROM queued_change_steps s "
-                "JOIN queued_changes c ON c.id = s.change_id "
-                "WHERE s.done_at IS NULL AND s.next_try_at IS NOT NULL "
-                "AND c.state IN ('QUEUED', 'RUNNING')"
-            )
-            rows = list(await cursor.fetchall())
-        times = [datetime.fromisoformat(row["next_try_at"]) for row in rows
-                 if _counts(worker_of(row))]
+            tries = await self._order.tries_due(db)
+        times = [due for worker, due in tries if _counts(worker)]
         times += [
             self._notices.due(job) for change, _steps, job in
             await stopped_jobs(self._db_path, without_notice=True) if _counts(change["lane"])
@@ -2245,6 +2248,8 @@ class ChangeQueue:
                     db, row["id"], tries=row["tries"] + 1, failing_since=since, failure=failure,
                     fault_kind=fault.kind, next_try=next_try, partial=partial,
                 )
+                if recorded and change["work"] == WorkKind.POST.value:
+                    await queue_store.wait_again(db, change["id"], change["name"])
                 if recorded and line is not None:
                     line_id = await self._router.queue_log_on(db, line)
                     if line_id is not None:

@@ -78,7 +78,6 @@ async def test_a_save_made_ready_late_joins_the_back_of_the_line(env, needs):
     assert world.done.index("role") < world.done.index("first asked")
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 @pytest.mark.parametrize("restarted", [
     pytest.param(False, id="at once"), pytest.param(True, id="after a restart"),
 ])
@@ -133,7 +132,6 @@ async def test_a_post_that_waits_for_another_steps_aside_until_that_one_is_up(en
     assert world.done == ["sheet", "results", "review"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 async def test_an_edit_or_a_deletion_goes_past_a_stuck_post(env):
     """A division's calendar is stuck. An edit and a deletion asked after it, due later, are made
     all the same."""
@@ -150,7 +148,6 @@ async def test_an_edit_or_a_deletion_goes_past_a_stuck_post(env):
     assert await unfinished(env) == ["calendar"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 @pytest.mark.parametrize("deletes", [
     pytest.param(False, id="an edit"), pytest.param(True, id="a deletion"),
 ])
