@@ -3,10 +3,8 @@
 Written against [IMG-PST-001, IMG-PST-007, IMG-PST-009, IMG-MOD-009].
 
 **Produce before destroy** [COR-QUE-079, ARC-CHG-020] is what stops a failed phase 3 render leaving
-a division with no forecast two hours before its race. The forecast's post and the deletion of the
-one it supersedes are now two jobs of the change queue (#439), so the ordering is pinned where those
-jobs are, in ``tests/weather/test_forecast_changes.py``, and no longer by reading this path's
-source.
+a division with no forecast two hours before its race. The ordering is pinned where a forecast is
+posted and the one before it taken down, in ``tests/weather/test_forecast_post.py``.
 """
 from __future__ import annotations
 

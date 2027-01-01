@@ -8,12 +8,19 @@ phase is drawn is in `test_draw_step.py`, the notice that the forecasts no longe
 """
 from __future__ import annotations
 
+import io
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import discord
 import pytest
 
 from tests.support.change_queue import discard_job, http_error, stopped_job
+from tests.support.post_samples import recorded
 from tests.support.posts import only_a_picture, start_again
 from tests.support.queue_jobs import missing_access
 from tests.support.season_league import DIVISIONS, PRO, PRO_ROLE, SEASON_ID, round_id
+from tests.support.switches import answer_switch
 from tests.support.weather_posts import (
     AM_ROUND,
     FORECAST,
@@ -139,6 +146,67 @@ async def test_a_forecast_without_its_picture_goes_up_as_text_at_once(tmp_path, 
 
 
 @_NOT_COMPARED
+async def test_a_host_without_inkscape_is_told_what_puts_the_forecast_s_picture_right(tmp_path):
+    """The league has weather's pictures on, and Inkscape, which draws them, is not installed on the
+    machine running the bot. Phase 1's forecast goes up as text. One line in the log channel names the
+    round and the phase, and says that the host must install Inkscape and that the next forecast then
+    has its picture."""
+    from leaguebot.image.models.image_module import Problem, RenderOutcome
+
+    absent = "Inkscape is not installed on this host."
+    env = await weather_league(tmp_path)
+    answer_switch(env.bot.module_service, "images", True)
+    env.bot.image_config_service.get_toggles = AsyncMock(return_value={"weather": True})
+    env.bot.image_validity_service.template_reports = AsyncMock(return_value={
+        "weather_p1_template": SimpleNamespace(valid=True, reason=None)})
+    env.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
+        problem=Problem(kind="CONVERTER_ABSENT", detail=absent)))
+
+    await fall_due(env, 1)
+
+    assert showing(env.pro) == [1]
+    assert await recorded(env, FORECAST) == ["UP"]
+    [line] = [each for each in await said(env) if absent in each]
+    assert "⚠️ Weather image — round 3 in **Pro**, phase 1" in line
+    assert ("the host must install it; once it has, the next forecast is posted with its picture"
+            in line)
+
+
+@_NOT_COMPARED
+@pytest.mark.parametrize("picture", ["drawn with a stand-in image", "not drawn"])
+async def test_what_a_picture_has_to_say_is_told_once_however_often_the_forecast_is_refused(
+    tmp_path, monkeypatch, picture,
+):
+    """Phase 1's picture is drawn with a stand-in for an image the league has not given, or cannot be
+    drawn, and its line says so. Pro's forecast channel refuses the forecast, picture and text, try
+    after try; where the picture was not drawn, the notice of the stuck forecast says that too. Two
+    hours later the channel takes it, as the picture where there is one. The picture's own line is in
+    the log channel once."""
+    line = f"⚠️ Weather image — round 3 in **Pro**, phase 1: {picture}"
+    env = await weather_league(tmp_path)
+
+    async def _attach(*_args, **_kwargs):
+        file = discord.File(io.BytesIO(b"png"), filename="forecast.png")
+        return (file if picture != "not drawn" else None), (line,)
+
+    monkeypatch.setattr(env.bot.image_drawing, "attach_forecast", _attach)
+    env.pro.fails = missing_access()
+    await fall_due(env, 1)
+    await come_to(env, days=4, hours=23)
+    await come_to(env, days=4, hours=22, minutes=30)
+    if picture == "not drawn":
+        assert any("picture could not be drawn" in each for each in await said(env)
+                   if line not in each)
+
+    env.pro.fails = None
+    await come_to(env, days=4, hours=22)
+
+    [up] = env.pro.posted
+    assert up.file == (None if picture == "not drawn" else "forecast.png")
+    assert len([each for each in await said(env) if line in each]) == 1
+
+
+@_NOT_COMPARED
 async def test_a_forecast_takes_down_whichever_earlier_one_is_up(tmp_path):
     """#1025: Phase 1's forecast is up. Phase 2's is refused, and a league admin discards it: Phase 1's
     stays. Phase 3's then goes up, and Phase 1's comes down after it."""
@@ -239,6 +307,26 @@ async def test_a_forecast_still_stuck_as_the_race_starts_is_never_posted(tmp_pat
     assert await stopped_job(env.db_path) is None
     assert showing(env.pro) == [2]
     assert await drawn(env) == [1, 2, 3]
+
+
+@_NOT_COMPARED
+async def test_a_forecast_stuck_as_its_draw_is_withdrawn_is_never_posted(tmp_path):
+    """Phase 1 is drawn, and Pro's forecast channel refuses its forecast. The round is moved to eight days
+    away, so that the draw no longer stands. The channel takes posts again: the forecast is not
+    posted, and nothing is stuck."""
+    env = await weather_league(tmp_path)
+    env.pro.fails = missing_access()
+    await fall_due(env, 1)
+    await come_to(env, days=4)
+    assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+    await amend(env, days=8)
+
+    env.pro.fails = None
+    await come_to(env, days=7)
+
+    assert 1 not in showing(env.pro)
+    assert await drawn(env) == []
+    assert await stopped_job(env.db_path) is None
 
 
 @_NOT_COMPARED

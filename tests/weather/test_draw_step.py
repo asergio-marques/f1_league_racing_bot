@@ -61,14 +61,16 @@ async def test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_aft
     tmp_path, monkeypatch,
 ):
     """A fault in the bot strikes once Phase 1's draw has been written and before its save ends.
-    There is no draw, no calculation in the log channel and no forecast. The fault mended, the phase
-    is drawn when the bot next starts, once."""
+    There is no draw, no calculation in the log channel and no forecast, and the log channel names the
+    phase and the round that are stuck. The fault mended, the phase is drawn when the bot next starts,
+    once."""
     env = await weather_league(tmp_path)
     fails = breaking_draws(monkeypatch)
     fails[1] = RuntimeError("a fault in recording the draw")
     await fall_due(env, 1)
     assert await stopped_job(env.db_path, division_queue(PRO)) is not None
     assert await drawn(env) == await calculations(env) == showing(env.pro) == []
+    assert any("phase 1" in line.lower() and "round 3" in line.lower() for line in await said(env))
 
     fails.clear()
     await start_again(env)
@@ -140,13 +142,15 @@ async def test_a_phase_that_cannot_be_drawn_says_so_and_holds_nothing_up(
 @_NOT_A_STEP
 @pytest.mark.parametrize("why", [
     "the race has started", "the round is cancelled", "its division is cancelled",
-    "weather is off", "it is a mystery round",
+    "weather is off", "it is a mystery round", "it was stuck until the race had started",
 ])
-async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, why):
+async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, monkeypatch, why):
     """Phase 1 is drawn five days before the race. Then the bot is off until an hour after the race's
     start, or the round or its division is cancelled, weather is switched off or the round becomes a
-    mystery round. Neither Phase 2 nor Phase 3 is drawn or logged."""
+    mystery round; or Phase 2's draw is stuck on a fault in the bot, mended only an hour after the
+    race's start. Neither Phase 2 nor Phase 3 is drawn or logged, and nothing is stuck."""
     env = await weather_league(tmp_path)
+    fails = breaking_draws(monkeypatch)
     await fall_due(env, 1)
     assert await drawn(env) == [1]
 
@@ -159,9 +163,16 @@ async def test_a_phase_no_longer_due_is_not_drawn(tmp_path, why):
         await env.league.write(*written[why])
     elif why == "weather is off":
         await env.league.switch("weather", False)
-    else:
+    elif why == "the race has started":
         await come_to(env, hours=-1)
-    if why != "the race has started":
+    else:
+        fails[2] = RuntimeError("a fault in recording the draw")
+        await fall_due(env, 2)
+        assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+        fails.clear()
+        await come_to(env, hours=-1)
+        await start_again(env)
+    if env.clock.now < env.race:
         await fall_due(env, 2, 3)
 
     assert await drawn(env) == await calculations(env) == [1]

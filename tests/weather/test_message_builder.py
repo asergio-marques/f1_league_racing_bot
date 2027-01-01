@@ -383,3 +383,15 @@ def test_the_calculation_log_shows_its_payload_s_characters_as_written():
     assert '"slots_display": "Clear → Overcast"' in body
     assert chr(92) + "u" not in logged
     assert json.loads(body) == payload
+
+
+@pytest.mark.parametrize("phase", [1, 2, 3])
+def test_a_forecast_with_no_division_role_writes_no_mention(phase):
+    """A phase's forecast text is composed for a division with no role set: it names the track and
+    mentions no role at all, rather than the role `<@&0>`."""
+    from leaguebot.weather.utils.message_builder import forecast_text
+
+    text = forecast_text(phase, None, RECORDED[phase][0])
+
+    assert "Spa" in text
+    assert "<@&" not in text
