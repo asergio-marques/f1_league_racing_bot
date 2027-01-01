@@ -1,10 +1,63 @@
-"""The record of the posts on the shared part, as the rest of the bot asks of it."""
+"""Puts one post right (`Poster`), and the record of the posts on the shared part as the rest of
+the bot asks of it.
+
+**Each job looks again as it runs.** What is asked for a post says only which post. What is done
+is what the record and the kind say at the time, by the comparer's own rule (`work_for`), so that
+a job whose post is no longer wanted, or is already right, does nothing. The channel is read then
+too, so that a post stuck on one goes to the channel set since.
+
+**A post is recorded as waiting before anything is sent** (`PostJob.before`), with the facts it is
+to show, and as up in the save that marks its job done. A post waiting for a channel or a
+permission, and one discarded, are thereby known without a message. A message is recorded as
+coming down before it is deleted, so that the bot's own deletion is not taken for somebody else's.
+The poster saves nothing of its own: each write is made in a save of the queue's.
+
+**A post in several messages is posted whole or not at all:** where one part is refused, the parts
+already up come down before the next try (`long_posts.post_whole`).
+
+**A post that mentions nobody is sent silently**, and one that has been up before with the same
+facts mentions nobody: it is the same news brought back.
+"""
 from __future__ import annotations
 
+import json
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import datetime
+from typing import Any
+
 import aiosqlite
+import discord
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.models.change import StepFailedOnDiscord, StepResult, left_standing
+from leaguebot.framework.models.fault import FaultKind, LeagueToFix
+from leaguebot.framework.models.posts import (
+    LEAVE,
+    NoPost,
+    PostRecord,
+    PostState,
+    Wanted,
+    Work,
+)
+from leaguebot.framework.services.posting.bulk_delete import delete_several
+from leaguebot.framework.services.posting.comparer import stands, work_for
+from leaguebot.framework.services.posting.post_kinds import PostKind
+from leaguebot.framework.services.posting.post_register import PostRegister
+from leaguebot.framework.services.posting.standing_post_handler import (
+    delete_standing,
+    delete_standings,
+    post_standing,
+)
+from leaguebot.framework.services.queue.change_types import StepContext
+from leaguebot.framework.services.queue.job_kinds import Payload, PostJob
+from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.stores import post_store, step_store
+from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
+from leaguebot.framework.utils.league_bot import LeagueBot
+
+#: What the bot needs in a channel to post there.
+_NEEDS = ("view_channel", "send_messages")
 
 
 async def held_messages(db_path: str) -> frozenset[int]:
@@ -19,3 +72,288 @@ async def clear_records(db: aiosqlite.Connection) -> None:
     records while no job is held. Written on the caller's connection and transaction."""
     await post_store.clear(db)
     await step_store.clear(db)
+
+
+async def _channel(bot: LeagueBot, channel_id: int) -> discord.TextChannel | None:
+    """The channel *channel_id*, asked of Discord where the bot does not hold it; None where it
+    is gone from the server."""
+    found: object = bot.get_channel(channel_id)
+    if found is None:
+        try:
+            found = await bot.fetch_channel(channel_id)
+        except discord.NotFound:
+            return None
+    return as_text_channel(found)
+
+
+class Poster:
+    """Carries out the jobs that put a post right; see the module."""
+
+    def __init__(self, register: PostRegister, locks: QueueLocks, sorter: FaultSorter) -> None:
+        self._register = register
+        self._locks = locks
+        self._sorter = sorter
+
+    def jobs(self) -> tuple[PostJob, ...]:
+        """The jobs, for the queue to register. Each is asked with a payload naming the post's
+        `kind`, `subject` and `queue`, what the lines call it (`called`), the `place` of its kind
+        and when it was due (`due_at`, None: as asked)."""
+        return (
+            PostJob(
+                kind=Work.PUT_UP.value, before=self._mark_waiting, run=self._put_up,
+                record=self._record_put_up, discarded=self._discarded_put_up,
+                name=_named(Work.PUT_UP), queue=_queue,
+                called=lambda payload: f"posting {payload['called']}", place=_place,
+                due_at=_due,
+            ),
+            PostJob(
+                kind=Work.TAKE_DOWN.value, before=self._mark_coming_down, run=self._take_down,
+                record=self._record_take_down, discarded=self._discarded_take_down,
+                holds_up=False, deletes=True, name=_named(Work.TAKE_DOWN), queue=_queue,
+                called=lambda payload: f"deleting {payload['called']}", place=_place,
+                due_at=_due,
+            ),
+        )
+
+    async def _looked(
+        self, db: aiosqlite.Connection, ctx: StepContext
+    ) -> tuple[PostKind, list[PostRecord], Wanted | NoPost]:
+        """The kind, the record and what should be up of the post a job is for, as they stand."""
+        payload = ctx.payload
+        kind = self._register.posts[payload["kind"]]
+        records = await post_store.of_post(db, kind.kind, payload["subject"])
+        read = await kind.read(db, (payload["queue"],), ctx.now)
+        return kind, records, kind.wanted(read, payload["subject"])
+
+    async def _mark_waiting(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
+        """Record as waiting the post about to be put up, with what it is to show."""
+        payload = ctx.payload
+        kind, records, answer = await self._looked(db, ctx)
+        if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
+            return
+        facts = _facts(answer)
+        due_at = answer.due_at or _due(payload)
+        waiting = [each for each in records if each.state is PostState.WAITING]
+        if waiting:
+            await post_store.reword(
+                db, waiting[-1].id, queue=payload["queue"], facts=facts, due_at=due_at)
+        else:
+            await post_store.issue(
+                db, kind=kind.kind, subject=payload["subject"], queue=payload["queue"],
+                facts=facts, due_at=due_at, state=PostState.WAITING)
+
+    async def _put_up(self, ctx: StepContext) -> StepResult:
+        """Post what should be up, where it still is not."""
+        async with get_connection(ctx.db_path) as db:
+            kind, records, answer = await self._looked(db, ctx)
+            if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
+                return StepResult(result={"dropped": True})
+            channel_id = await kind.channel.read(db, ctx.payload["queue"])
+        await self._remove_kept(ctx)
+        channel = await self._may_post(ctx.bot, kind, channel_id)
+        facts = _facts(answer)
+        notify = () if _shown_before(records, answer) else answer.notify
+        mentions = (
+            discord.AllowedMentions(
+                everyone=False, users=False, roles=[discord.Object(role) for role in notify])
+            if notify else discord.AllowedMentions.none()
+        )
+        try:
+            sent = await post_standing(
+                channel, kind.text(facts), mentions=mentions, silent=not notify)
+        except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
+            raise self._failed(
+                error, channel, f"{ctx.payload['called']} could not be posted",
+                {"new": left_standing(error).get("new", []), "channel_id": channel.id},
+            )
+        return StepResult(result={"posted": sent, "channel_id": channel.id, "facts": facts})
+
+    async def _may_post(
+        self, bot: LeagueBot, kind: PostKind, channel_id: int | None
+    ) -> discord.TextChannel:
+        """The channel of *channel_id*, where the bot may post in it; else what the league has
+        to put right."""
+        called, command = kind.channel.called, kind.channel.command
+        if channel_id is None:
+            raise LeagueToFix(f"no {called} is set", f"set one with `{command}`")
+        channel = await _channel(bot, channel_id)
+        if channel is None:
+            raise LeagueToFix(
+                f"the {called} is no longer on the server", f"set another with `{command}`")
+        lacking = self._sorter.lacking(Where(channel, _NEEDS))
+        if lacking is not None:
+            raise LeagueToFix(lacking.words, lacking.fix)
+        return channel
+
+    def _failed(
+        self, error: BaseException, channel: discord.TextChannel, words: str,
+        kept: dict[str, Any], record: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None,
+    ) -> StepFailedOnDiscord:
+        """*error*, met in *channel*, as the failure of its job, keeping *kept* and leaving
+        *record* to be written. A refusal the league can lift is worded here, where the channel
+        is known."""
+        fault = self._sorter.sort(error, Where(channel, _NEEDS))
+        failure = StepFailedOnDiscord(words, result=kept, record=record)
+        failure.__cause__ = (
+            LeagueToFix(fault.words, fault.fix)
+            if fault.kind is FaultKind.LEAGUE_TO_FIX else error
+        )
+        return failure
+
+    async def _remove_kept(self, ctx: StepContext) -> None:
+        """Delete what the last try sent and could not take down, before this one posts."""
+        kept = ctx.kept or {}
+        ids, channel_id = kept.get("new"), kept.get("channel_id")
+        if not ids or channel_id is None:
+            return
+        channel = await _channel(ctx.bot, channel_id)
+        if channel is None:
+            return
+        left, failures = await delete_several(
+            channel, [int(each) for each in ids], now=ctx.now, one=delete_standing,
+            together=delete_standings)
+        if left:
+            raise self._failed(
+                failures[0], channel,
+                f"what the earlier try sent of {ctx.payload['called']} could not be removed",
+                {**kept, "new": left},
+            )
+
+    async def _record_put_up(
+        self, db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        payload = ctx.payload
+        waiting = [
+            each for each in await post_store.of_post(db, payload["kind"], payload["subject"])
+            if each.state is PostState.WAITING
+        ]
+        made = result.result
+        if "posted" not in made:
+            for each in waiting:
+                await post_store.forget(db, each.id)
+            return
+        # Recorded even where the waiting issue has gone meanwhile, so that it can be taken down.
+        post_id = waiting[-1].id if waiting else await post_store.issue(
+            db, kind=payload["kind"], subject=payload["subject"], queue=payload["queue"],
+            facts=made["facts"], due_at=_due(payload), state=PostState.WAITING)
+        await post_store.put_up(
+            db, post_id, channel_id=made["channel_id"], message_ids=made["posted"],
+            facts=made["facts"], at=ctx.now)
+
+    async def _discarded_put_up(
+        self, db: aiosqlite.Connection, payload: Payload, _now: datetime
+    ) -> None:
+        for each in await post_store.of_post(db, payload["kind"], payload["subject"]):
+            if each.state is PostState.WAITING:
+                await post_store.mark(db, each.id, PostState.DISCARDED)
+
+    async def _mark_coming_down(self, db: aiosqlite.Connection, ctx: StepContext) -> None:
+        """Record as coming down every issue whose messages are to stand no longer: all of them
+        where nothing should be up, and else those before the one that is."""
+        _kind, records, answer = await self._looked(db, ctx)
+        wanted = answer if isinstance(answer, Wanted) else None
+        if answer is LEAVE or Work.TAKE_DOWN not in work_for(records, wanted):
+            return
+        issued = [each for each in records if each.state is not PostState.WAITING]
+        for each in issued if wanted is None else issued[:-1]:
+            if stands(each):
+                await post_store.mark(db, each.id, PostState.COMING_DOWN)
+
+    async def _take_down(self, ctx: StepContext) -> StepResult:
+        """Delete what is recorded as coming down."""
+        payload = ctx.payload
+        async with get_connection(ctx.db_path) as db:
+            records = await post_store.of_post(db, payload["kind"], payload["subject"])
+        targets = [
+            each for each in records
+            if each.state is PostState.COMING_DOWN and each.message_ids
+        ]
+        if not targets:
+            return StepResult(result={"dropped": True})
+        #: The messages still standing of each issue, by its id.
+        standing: dict[int, list[int]] = {}
+        links: list[str] = []
+        refused: tuple[discord.HTTPException, discord.TextChannel] | None = None
+        for each in targets:
+            left: list[int] = []
+            channel = None if each.channel_id is None else await _channel(ctx.bot, each.channel_id)
+            if channel is not None:
+                left, failures = await delete_several(
+                    channel, each.message_ids, now=ctx.now, one=delete_standing,
+                    together=delete_standings)
+                if left:
+                    links.extend(channel.get_partial_message(one).jump_url for one in left)
+                    refused = refused or (failures[0], channel)
+            standing[each.id] = left
+        if refused is not None:
+            error, channel = refused
+            raise self._failed(
+                error, channel, f"{payload['called']} could not be deleted",
+                {"standing_links": links}, lambda db: _mark_deleted(db, standing),
+            )
+        return StepResult(result={"deleted": list(standing)})
+
+    async def _record_take_down(
+        self, db: aiosqlite.Connection, _ctx: StepContext, result: StepResult
+    ) -> None:
+        await _mark_deleted(db, {post_id: [] for post_id in result.result.get("deleted", ())})
+
+    async def _discarded_take_down(
+        self, db: aiosqlite.Connection, payload: Payload, _now: datetime
+    ) -> None:
+        """Leave standing what the bot was to delete. Where that is the post's last issue, a
+        closed one with no message follows it, so that the post can go up again."""
+        records = [
+            each for each in await post_store.of_post(db, payload["kind"], payload["subject"])
+            if each.state is not PostState.WAITING
+        ]
+        for each in records:
+            if each.state is PostState.COMING_DOWN:
+                await post_store.mark(db, each.id, PostState.LEFT)
+        if records and records[-1].state is PostState.COMING_DOWN:
+            last = records[-1]
+            await post_store.issue(
+                db, kind=last.kind, subject=last.subject, queue=last.queue, facts=last.facts,
+                due_at=last.due_at, state=PostState.CLOSED)
+
+
+def _facts(wanted: Wanted) -> dict[str, Any]:
+    """The facts a post of *wanted* is drawn from."""
+    return {**wanted.new, **wanted.edit, **wanted.shown}
+
+
+async def _mark_deleted(
+    db: aiosqlite.Connection, standing: Mapping[int, Sequence[int]]
+) -> None:
+    """Record each issue of *standing* as closed, or, where messages of it are left, as still
+    coming down in those."""
+    for post_id, left in standing.items():
+        await post_store.mark(
+            db, post_id, PostState.COMING_DOWN if left else PostState.CLOSED, message_ids=left)
+
+
+def _named(work: Work) -> Any:
+    return lambda payload: f"{work.value}:{payload['kind']}:{payload['subject']}"
+
+
+def _queue(payload: Payload) -> str:
+    return str(payload["queue"])
+
+
+def _place(payload: Payload) -> int:
+    return int(payload["place"])
+
+
+def _due(payload: Payload) -> datetime | None:
+    due = payload.get("due_at")
+    return None if due is None else datetime.fromisoformat(due)
+
+
+def _shown_before(records: Sequence[PostRecord], wanted: Wanted) -> bool:
+    """Whether an issue among *records* has shown, or was to show, what *wanted* shows."""
+    new = json.loads(json.dumps(dict(wanted.new)))
+    return any(
+        each.state is not PostState.WAITING
+        and all(each.facts.get(name) == value for name, value in new.items())
+        for each in records
+    )

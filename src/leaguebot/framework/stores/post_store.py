@@ -5,10 +5,13 @@ commits. The store imports no service.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
+from typing import Any
 
 import aiosqlite
 
+from leaguebot.framework.db.database import inserted_id
 from leaguebot.framework.models.posts import PostRecord, PostState
 
 
@@ -16,11 +19,15 @@ def _moment(stored: str | None) -> datetime | None:
     return None if stored is None else datetime.fromisoformat(stored)
 
 
-async def of_kind(db: aiosqlite.Connection, kind: str) -> list[PostRecord]:
-    """Every issue of every post of *kind*, oldest first."""
-    cursor = await db.execute(
-        "SELECT id, kind, subject, queue, channel_id, message_ids, facts, due_at, first_up_at, "
-        "state FROM posts WHERE kind = ? ORDER BY id", (kind,))
+def _stored(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.isoformat()
+
+
+_COLUMNS = (
+    "id, kind, subject, queue, channel_id, message_ids, facts, due_at, first_up_at, state")
+
+
+def _records(rows: Iterable[aiosqlite.Row]) -> list[PostRecord]:
     return [
         PostRecord(
             id=row["id"], kind=row["kind"], subject=row["subject"], queue=row["queue"],
@@ -29,8 +36,75 @@ async def of_kind(db: aiosqlite.Connection, kind: str) -> list[PostRecord]:
             facts=json.loads(row["facts"]), due_at=_moment(row["due_at"]),
             first_up_at=_moment(row["first_up_at"]), state=PostState(row["state"]),
         )
-        for row in await cursor.fetchall()
+        for row in rows
     ]
+
+
+async def of_kind(db: aiosqlite.Connection, kind: str) -> list[PostRecord]:
+    """Every issue of every post of *kind*, oldest first."""
+    cursor = await db.execute(
+        f"SELECT {_COLUMNS} FROM posts WHERE kind = ? ORDER BY id", (kind,))
+    return _records(await cursor.fetchall())
+
+
+async def of_post(db: aiosqlite.Connection, kind: str, subject: str) -> list[PostRecord]:
+    """Every issue of the post of *kind* for *subject*, oldest first."""
+    cursor = await db.execute(
+        f"SELECT {_COLUMNS} FROM posts WHERE kind = ? AND subject = ? ORDER BY id",
+        (kind, subject))
+    return _records(await cursor.fetchall())
+
+
+async def issue(
+    db: aiosqlite.Connection, *, kind: str, subject: str, queue: str,
+    facts: Mapping[str, Any], due_at: datetime | None, state: PostState,
+) -> int:
+    """Record a new issue of a post, with no message of it yet, and give its id."""
+    cursor = await db.execute(
+        "INSERT INTO posts (kind, subject, queue, message_ids, facts, due_at, state) "
+        "VALUES (?, ?, ?, '[]', ?, ?, ?)",
+        (kind, subject, queue, json.dumps(dict(facts)), _stored(due_at), state.value))
+    return inserted_id(cursor)
+
+
+async def reword(
+    db: aiosqlite.Connection, post_id: int, *, queue: str, facts: Mapping[str, Any],
+    due_at: datetime | None,
+) -> None:
+    """Have the waiting issue *post_id* show *facts*, due at *due_at* in *queue*."""
+    await db.execute(
+        "UPDATE posts SET queue = ?, facts = ?, due_at = ? WHERE id = ?",
+        (queue, json.dumps(dict(facts)), _stored(due_at), post_id))
+
+
+async def put_up(
+    db: aiosqlite.Connection, post_id: int, *, channel_id: int,
+    message_ids: Sequence[int], facts: Mapping[str, Any], at: datetime,
+) -> None:
+    """Record the issue *post_id* as up, standing in *message_ids* of *channel_id* since *at*."""
+    await db.execute(
+        "UPDATE posts SET channel_id = ?, message_ids = ?, facts = ?, first_up_at = ?, "
+        "state = ? WHERE id = ?",
+        (channel_id, json.dumps(list(message_ids)), json.dumps(dict(facts)), _stored(at),
+         PostState.UP.value, post_id))
+
+
+async def mark(
+    db: aiosqlite.Connection, post_id: int, state: PostState,
+    *, message_ids: Sequence[int] | None = None,
+) -> None:
+    """Record the issue *post_id* as in *state*, and, where given, the *message_ids* it now
+    stands in."""
+    await db.execute("UPDATE posts SET state = ? WHERE id = ?", (state.value, post_id))
+    if message_ids is not None:
+        await db.execute(
+            "UPDATE posts SET message_ids = ? WHERE id = ?",
+            (json.dumps(list(message_ids)), post_id))
+
+
+async def forget(db: aiosqlite.Connection, post_id: int) -> None:
+    """Forget the issue *post_id*."""
+    await db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
 
 
 async def message_ids(db: aiosqlite.Connection) -> frozenset[int]:

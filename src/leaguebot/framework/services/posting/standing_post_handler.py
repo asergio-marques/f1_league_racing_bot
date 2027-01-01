@@ -37,6 +37,7 @@ async def post_standing(
     embed: discord.Embed | None = None,
     file: discord.File | None = None,
     view: discord.ui.View | None = None,
+    silent: bool = False,
 ) -> list[int]:
     """Post a standing post to *channel*, notifying only whom *mentions* names, and give the
     id of every message sent, in order, raising whatever Discord raises.
@@ -44,6 +45,8 @@ async def post_standing(
     The post is whichever of *content*, *embed*, *file* and *view* are given. *content* is one
     string or the pieces of one (`messages_of`), posted as several messages where it is too long
     for one, the embed, picture and buttons on the last.
+
+    *silent* sends it without a notification.
     """
     parts: dict = {}
     if embed is not None:
@@ -52,9 +55,12 @@ async def post_standing(
         parts["file"] = file
     if view is not None:
         parts["view"] = view
+    plain: dict = {"allowed_mentions": mentions}
+    if silent:
+        plain["silent"] = True
     sent = await post_whole(
         channel, content, parts,
-        send=lambda text, given: channel.send(text, allowed_mentions=mentions, **given),
+        send=lambda text, given: channel.send(text, **plain, **given),
         delete=delete_standing,
     )
     return [message.id for message in sent]

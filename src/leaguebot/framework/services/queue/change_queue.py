@@ -219,6 +219,7 @@ from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.posting.comparer import Comparer
 from leaguebot.framework.services.posting.post_register import PostRegister
+from leaguebot.framework.services.posting.poster import Poster
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -2016,6 +2017,8 @@ class ChangeQueue:
                     await self._turn_away(change, turned, row)
                     return False
                 return await self._delivered(change, saved, row)
+            if step.before is not None:
+                await self._save_before(step.before, ctx, change_type.writes, row["id"])
             with running_job(row["id"]):
                 produced = await step.run(ctx)
             return await self._complete(
@@ -2034,6 +2037,23 @@ class ChangeQueue:
                 log.log(self._failure_level(row), "job %s (%r) of %s raised (change %s)",
                         row["id"], row["name"], change["what"], change["id"], exc_info=error)
             return await self._step_failed(change, step, ctx, row, error, produced)
+
+    async def _save_before(
+        self, before: Callable[[aiosqlite.Connection, StepContext], Awaitable[None]],
+        ctx: StepContext, writes: Collection[str] | None, job_id: int,
+    ) -> None:
+        """Save what job *job_id* has recorded before it does anything on Discord
+        (`Step.before`), on a connection confined to *writes*."""
+        async with self._locks.writing, get_connection(self._db_path) as db:
+            await db.execute("BEGIN IMMEDIATE")
+            try:
+                await _confine(db, writes)
+                with running_job(job_id):
+                    await before(db, ctx)
+                await db.commit()
+            except BaseException:
+                await db.rollback()
+                raise
 
     def _where(self, change: aiosqlite.Row, change_type: ChangeType | None) -> Where | None:
         """The channel the post of *change* is for, with what the bot needs there; None for
@@ -3060,9 +3080,12 @@ def make_change_queue(
         wake=lambda: queue._signal.set(),
     )
     post_register = PostRegister()
+    sorter = FaultSorter()
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
-        replies=replies, order=order, notices=notices, discards=discards, sorter=FaultSorter(),
+        replies=replies, order=order, notices=notices, discards=discards, sorter=sorter,
         tries=tries, post_register=post_register, comparer=Comparer(post_register), clock=clock,
     )
+    for job in Poster(post_register, locks, sorter).jobs():
+        queue.register(job)
     return queue

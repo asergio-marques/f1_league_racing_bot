@@ -45,7 +45,8 @@ log = logging.getLogger(__name__)
 _STANDING = (PostState.UP, PostState.COMING_DOWN, PostState.CLOSED)
 
 
-def _stands(record: PostRecord) -> bool:
+def stands(record: PostRecord) -> bool:
+    """Whether messages of *record* stand that the bot is still to delete."""
     return bool(record.message_ids) and record.state in _STANDING
 
 
@@ -55,15 +56,19 @@ def _differs(facts: Mapping[str, Any], shown: Mapping[str, Any]) -> bool:
     return any(name not in shown or shown[name] != value for name, value in as_saved.items())
 
 
-def _work(records: Sequence[PostRecord], wanted: Wanted | None) -> list[Work]:
+def work_for(records: Sequence[PostRecord], wanted: Wanted | None) -> list[Work]:
     """What a post with the issues *records*, oldest first, needs where *wanted* should be up
-    (None: nothing should)."""
+    (None: nothing should).
+
+    An issue still waiting is passed over: nothing of it is up, and judged by it a stuck post
+    whose facts came back to what is already up would be posted again."""
+    records = [each for each in records if each.state is not PostState.WAITING]
     if wanted is None:
-        return [Work.TAKE_DOWN] if any(_stands(each) for each in records) else []
+        return [Work.TAKE_DOWN] if any(stands(each) for each in records) else []
     if not records:
         return [Work.PUT_UP]
     last = records[-1]
-    if last.state in (PostState.WAITING, PostState.CLOSED, PostState.COMING_DOWN):
+    if last.state in (PostState.CLOSED, PostState.COMING_DOWN):
         return [Work.PUT_UP]
     if last.state in (PostState.DISCARDED, PostState.GONE):
         return [Work.PUT_UP] if _differs(wanted.new, last.facts) else []
@@ -72,7 +77,7 @@ def _work(records: Sequence[PostRecord], wanted: Wanted | None) -> list[Work]:
     if _differs(wanted.new, last.facts):
         return [Work.PUT_UP]
     found = [Work.EDIT] if _differs(wanted.edit, last.facts) else []
-    if any(_stands(each) for each in records[:-1]):
+    if any(stands(each) for each in records[:-1]):
         found.append(Work.TAKE_DOWN)
     return found
 
@@ -122,7 +127,7 @@ class Comparer:
                         differences.extend(
                             Difference(
                                 work, kind.kind, subject, queue, called, kind.place, due_at)
-                            for work in _work(records.get(subject, ()), wanted)
+                            for work in work_for(records.get(subject, ()), wanted)
                         )
                 except Exception:  # noqa: BLE001 — that post is left as it is
                     log.exception("could not work out the %s post of %s", kind.kind, subject)

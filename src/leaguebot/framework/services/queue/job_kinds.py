@@ -97,21 +97,22 @@ class SaveJob(_Job):
 @dataclass(frozen=True, kw_only=True)
 class PostJob(_Job):
     """A post put right. `run(ctx)` reads what should be up as it runs; *called* is what the lines
-    call the job. Posts of a queue go up by *due_at* (None: when asked for), then *place*, then
-    *part*. *waits_for* names the jobs it waits for and *waits_for_kinds* the kinds it may wait
+    call the job. Posts of a queue go up by *due_at* (None: when asked for), then *place*, which
+    the payload gives where one job serves posts of several places, then *part*. *waits_for* names the jobs it waits for and *waits_for_kinds* the kinds it may wait
     for. Where `still_due(ctx)` says no, it is dropped. *holds_up* False is an edit, or a deletion
     where *deletes* too. *channel* and *needs* are the channel it is for and the permissions the
     bot must hold there.
 
-    *record(db, ctx, result)* writes what `run` did, in the save that marks the job done
-    (`Step.record`). *discarded(db, payload, now)* writes what a Discard of the job leaves to be
+    *before(db, ctx)* records what must be recorded before `run` does anything on Discord
+    (`Step.before`), and *record(db, ctx, result)* writes what `run` did, in the save that marks
+    the job done (`Step.record`). *discarded(db, payload, now)* writes what a Discard of the job leaves to be
     remembered, in the Discard's own save, so that a post nobody wants is never asked for
     again."""
 
     work: ClassVar[WorkKind] = WorkKind.POST
     run: Callable[[StepContext], Awaitable[StepResult]]
     called: Callable[[Payload], str]
-    place: int = 0
+    place: int | Callable[[Payload], int] = 0
     due_at: Callable[[Payload], datetime | None] = _nothing
     part: Callable[[Payload], int] = lambda _payload: 0
     waits_for: Callable[[Payload], tuple[str, ...]] = _no_names
@@ -121,6 +122,7 @@ class PostJob(_Job):
     deletes: bool = False
     channel: Callable[[Payload], int | None] = _nothing
     needs: tuple[str, ...] = ()
+    before: Callable[[aiosqlite.Connection, StepContext], Awaitable[None]] | None = None
     record: Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]] | None = None
     discarded: Callable[[aiosqlite.Connection, Payload, datetime], Awaitable[None]] | None = None
 
@@ -150,9 +152,10 @@ class JobType(ChangeType):
         name = job.name(payload)
         if isinstance(job, PostJob):
             due = job.due_at(payload) or now
+            place = job.place(payload) if callable(job.place) else job.place
             return JobColumns(
                 job.work, name, job.holds_up, due.astimezone(timezone.utc).isoformat(),
-                job.place, job.part(payload), job.waits_for(payload),
+                place, job.part(payload), job.waits_for(payload),
                 about=job.about(payload), called=job.called(payload),
             )
         if isinstance(job, SaveJob):
@@ -240,6 +243,7 @@ def job_type(job: Job) -> JobType:
         job.kind, step_kind, job.run,
         still_due=job.still_due if isinstance(job, PostJob) else None, describe=_describe,
         record=job.record if isinstance(job, PostJob) else None,
+        before=job.before if isinstance(job, PostJob) else None,
     )
     return JobType(
         kind=job.kind, opening=(PlannedStep(job.kind),), steps={job.kind: step}, check=_check,

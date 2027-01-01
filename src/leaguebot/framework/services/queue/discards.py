@@ -321,8 +321,11 @@ class Discards:
         """A link to each message the job *job* keeps as left standing (`new`, one id or a list,
         in `channel_id`), for its Discard's line and for the change's outcome to name. They are
         formed once and saved in the discard mark, so that the log and the reply name the same
-        messages."""
+        messages. A job whose messages may stand in more than one channel keeps the links
+        themselves (`standing_links`)."""
         kept = json.loads(job["result"]) if job["result"] else {}
+        if kept.get("standing_links"):
+            return tuple(str(each) for each in kept["standing_links"])
         raw, channel_id = kept.get("new"), kept.get("channel_id")
         if not raw or channel_id is None:
             return ()

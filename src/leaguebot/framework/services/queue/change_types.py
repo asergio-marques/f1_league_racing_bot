@@ -238,6 +238,11 @@ class Step:
     where a `DELETE` or `EDIT` completes because its message is gone, and not for a job found no
     longer due. A record that raises stops the queue at the job, and *result* is kept on it.
 
+    *before(db, ctx)*, on a step that is not a `SAVE`, is awaited in a save of its own before
+    `run`, and writes on *db* without committing: what must be recorded before anything is done
+    on Discord, such as that a message is about to be deleted. It runs again with each try, so it
+    must be safe to run twice.
+
     *undiscardable*, where set, marks a job that cannot be discarded because dropping it could stop
     a season from being started or completed, or leave the league no way to put it right (the
     arming of a round's timed work, a cancellation's save once its timed work is removed). It gives
@@ -272,6 +277,7 @@ class Step:
     on_fault: Callable[[StepContext, BaseException], StepResult] | None = None
     not_done: Callable[[StepView], str | None] | None = None
     discard_warning: str | None = None
+    before: Callable[[aiosqlite.Connection, StepContext], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True)
