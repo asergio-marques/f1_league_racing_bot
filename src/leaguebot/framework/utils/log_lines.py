@@ -854,3 +854,23 @@ async def record_abandoned(
         await bot.output_router.post_log(line)
     except Exception:  # noqa: BLE001 — the confirmation has already ended
         log.warning("could not record in the log channel that %s ended", what, exc_info=True)
+
+
+def posted_as_text_line(called: str, reasons: Sequence[str]) -> str:
+    """The log channel's line for the post *called* going up as text, its picture not posted for
+    *reasons*."""
+    return f"⚠️ The picture of {called} was not posted, so it went up as text: {'; '.join(reasons)}."
+
+
+def picture_notices_line(called: str, notices: Sequence[str]) -> str:
+    """The log channel's line for the picture of the post *called*, drawn with *notices*."""
+    return f"⚠️ The picture of {called} was drawn with notices: {'; '.join(notices)}."
+
+
+def second_copy_line(called: str, channel: str) -> str:
+    """The log channel's line where the bot stopped while posting *called*, and was gone too long
+    for Discord to know the message again: it may stand twice in *channel*."""
+    return (
+        f"⚠️ The bot stopped while it was posting {called}, so a second copy may stand in "
+        f"{channel}: delete it by hand if there is one."
+    )

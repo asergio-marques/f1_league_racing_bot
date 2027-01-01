@@ -27,6 +27,8 @@ BOT_FAULT_WORDS = "the bot hit an internal fault"
 
 #: Discord's codes for a refusal the league can lift: missing access, and missing permissions.
 _NOT_GRANTED = frozenset({50001, 50013})
+#: Discord's code for a request too large, as an attachment can make it.
+_TOO_LARGE = 40005
 #: Discord's codes for a thing that is no longer there, and what it is.
 _GONE = {10003: "channel", 10011: "role"}
 #: Discord's codes for a message it calls malformed: an empty one, and an invalid form body.
@@ -96,6 +98,18 @@ class FaultSorter:
         if all(getattr(granted, need) for need in where.needs):
             return None
         return self._not_granted(where)
+
+    def picture_alone(self, error: discord.HTTPException, where: Where) -> str | None:
+        """Why Discord refused a picture, where the same post without it could go through: it is
+        too large, or the bot may post in the channel of *where* and not attach files there. None
+        where the refusal is not the picture's own."""
+        if error.status == 413 or error.code == _TOO_LARGE:
+            return "it is too large for Discord"
+        if error.code in _NOT_GRANTED:
+            granted = where.channel.permissions_for(where.channel.guild.me)
+            if not granted.attach_files and all(getattr(granted, need) for need in where.needs):
+                return f"the bot lacks Attach Files in {where.channel.mention}"
+        return None
 
     def _refused_by_discord(
         self, error: discord.HTTPException, where: Where | None

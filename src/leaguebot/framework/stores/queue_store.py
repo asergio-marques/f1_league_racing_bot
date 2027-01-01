@@ -311,6 +311,14 @@ async def record_failed_try(
     return cursor.rowcount == 1
 
 
+async def keep_result(db: aiosqlite.Connection, change_id: int, result: Mapping[str, Any]) -> None:
+    """Keep *result* on the job of change *change_id* not yet done, for its next try to read."""
+    await db.execute(
+        "UPDATE queued_change_steps SET result = ? WHERE change_id = ? AND done_at IS NULL",
+        (json.dumps(dict(result)), change_id),
+    )
+
+
 async def start_tries_afresh(db: aiosqlite.Connection, job_id: int) -> None:
     """Clear a job's stop, so that a failure of it from now is a first one, with a notice of its own."""
     await db.execute(

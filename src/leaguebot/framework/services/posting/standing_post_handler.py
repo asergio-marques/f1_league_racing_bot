@@ -19,7 +19,8 @@ cannot go through it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from itertools import count
 
 import discord
 from discord.utils import MISSING
@@ -38,6 +39,7 @@ async def post_standing(
     file: discord.File | None = None,
     view: discord.ui.View | None = None,
     silent: bool = False,
+    nonce: Callable[[int], str] | None = None,
 ) -> list[int]:
     """Post a standing post to *channel*, notifying only whom *mentions* names, and give the
     id of every message sent, in order, raising whatever Discord raises.
@@ -46,7 +48,9 @@ async def post_standing(
     string or the pieces of one (`messages_of`), posted as several messages where it is too long
     for one, the embed, picture and buttons on the last.
 
-    *silent* sends it without a notification.
+    *silent* sends it without a notification. *nonce*, where given, is the tag of each message
+    sent, by its place in the post (0, 1, ...): Discord gives back the message it already took
+    under a tag, so that a try whose answer was lost posts no second copy.
     """
     parts: dict = {}
     if embed is not None:
@@ -58,9 +62,12 @@ async def post_standing(
     plain: dict = {"allowed_mentions": mentions}
     if silent:
         plain["silent"] = True
+    places = count()
     sent = await post_whole(
         channel, content, parts,
-        send=lambda text, given: channel.send(text, **plain, **given),
+        send=lambda text, given: channel.send(
+            text, **plain, **given,
+            **({} if nonce is None else {"nonce": nonce(next(places))})),
         delete=delete_standing,
     )
     return [message.id for message in sent]

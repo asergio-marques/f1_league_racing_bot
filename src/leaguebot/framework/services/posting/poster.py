@@ -15,14 +15,26 @@ The poster saves nothing of its own: each write is made in a save of the queue's
 **A post in several messages is posted whole or not at all:** where one part is refused, the parts
 already up come down before the next try (`long_posts.post_whole`).
 
+**A picture that fails becomes text in the same try,** where it cannot be drawn or Discord refuses
+it for its own sake (`FaultSorter.picture_alone`). Where the text fails too, the next try draws
+the picture afresh.
+
+**Each message of a post is sent under a tag**, its job, its place in the post and how often that
+place has been deleted again, so that every try of it is the same message to Discord, which gives
+back the one it took where its answer was lost. A part the bot took down again gets a new tag,
+as Discord refuses that of a message deleted. The job notes that it is sending before it does: a
+note still there at the next try means the bot stopped, and past the few minutes Discord knows a
+tag for, the log channel says a second copy may stand.
+
 **A post that mentions nobody is sent silently**, and one that has been up before with the same
 facts mentions nobody: it is the same news brought back.
 """
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import aiosqlite
@@ -51,13 +63,23 @@ from leaguebot.framework.services.posting.standing_post_handler import (
 from leaguebot.framework.services.queue.change_types import StepContext
 from leaguebot.framework.services.queue.job_kinds import Payload, PostJob
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
-from leaguebot.framework.stores import post_store, step_store
+from leaguebot.framework.stores import post_store, queue_store, step_store
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.log_lines import (
+    picture_notices_line,
+    posted_as_text_line,
+    second_copy_line,
+)
 
 #: What the bot needs in a channel to post there.
 _NEEDS = ("view_channel", "send_messages")
+
+#: Past this long after a stop, Discord may not know a message again by its tag.
+_TAG_KNOWN_FOR = timedelta(minutes=2)
+
+log = logging.getLogger(__name__)
 
 
 async def held_messages(db_path: str) -> frozenset[int]:
@@ -133,6 +155,8 @@ class Poster:
             return
         facts = _facts(answer)
         due_at = answer.due_at or _due(payload)
+        await queue_store.keep_result(
+            db, ctx.change_id, {**(ctx.kept or {}), "sending": ctx.now.isoformat()})
         waiting = [each for each in records if each.state is PostState.WAITING]
         if waiting:
             await post_store.reword(
@@ -149,24 +173,84 @@ class Poster:
             if not isinstance(answer, Wanted) or Work.PUT_UP not in work_for(records, answer):
                 return StepResult(result={"dropped": True})
             channel_id = await kind.channel.read(db, ctx.payload["queue"])
-        await self._remove_kept(ctx)
-        channel = await self._may_post(ctx.bot, kind, channel_id)
+        # What the job keeps for its next try. A note that it was sending is left off: a try
+        # that fails says so itself.
+        kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
+        kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
+        kept["tags"] = dict(kept.get("tags") or {})
+        await self._remove_kept(ctx, kept)
         facts = _facts(answer)
         notify = () if _shown_before(records, answer) else answer.notify
+        channel: discord.TextChannel | None = None
+        places: list[int] = []
+        missed: list[str] = []
+        try:
+            channel = await self._may_post(ctx.bot, kind, channel_id)
+            sent, lines = await self._send(ctx, kind, channel, facts, notify, kept, places, missed)
+        except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
+            # The places before the last one tried were sent, and have been taken down again or
+            # are about to be: Discord refuses the tag of a message deleted.
+            for place in places[:-1]:
+                kept["tags"][str(place)] = kept["tags"].get(str(place), 0) + 1
+            kept["new"] = left_standing(error).get("new", [])
+            if channel is not None:
+                kept["channel_id"] = channel.id
+            raise self._failed(
+                error, channel, f"{ctx.payload['called']} could not be posted", kept,
+                notice=(
+                    "its picture and its text both failed, and the next try may be a picture again"
+                    if missed else None
+                ),
+            )
+        if kept["doubt"]:
+            lines.append(second_copy_line(ctx.payload["called"], channel.mention))
+        return StepResult(
+            result={"posted": sent, "channel_id": channel.id, "facts": facts},
+            lines=tuple(lines),
+        )
+
+    async def _send(
+        self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
+        facts: dict[str, Any], notify: Sequence[int], kept: dict[str, Any],
+        places: list[int], missed: list[str],
+    ) -> tuple[list[int], list[str]]:
+        """Post *facts* to *channel*, as the picture or else as text, and give the ids of the
+        messages and the lines for the log channel. *places* is left holding the places of the
+        messages tried in the last form, and *missed* why the picture was not posted."""
+        called = ctx.payload["called"]
         mentions = (
             discord.AllowedMentions(
                 everyone=False, users=False, roles=[discord.Object(role) for role in notify])
             if notify else discord.AllowedMentions.none()
         )
+
+        def _tag(place: int) -> str:
+            places.append(place)
+            return f"{ctx.change_id}-{place}-{kept['tags'].get(str(place), 0)}"
+
         try:
-            sent = await post_standing(
-                channel, kind.text(facts), mentions=mentions, silent=not notify)
-        except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
-            raise self._failed(
-                error, channel, f"{ctx.payload['called']} could not be posted",
-                {"new": left_standing(error).get("new", []), "channel_id": channel.id},
-            )
-        return StepResult(result={"posted": sent, "channel_id": channel.id, "facts": facts})
+            picture, said = await kind.picture(facts)
+        except Exception:  # noqa: BLE001 — a picture that cannot be drawn becomes text
+            log.exception("could not draw the picture of %s", called)
+            picture, said = None, ("it could not be drawn",)
+        if picture is None:
+            missed.extend(said)
+        else:
+            try:
+                sent = await post_standing(
+                    channel, kind.caption(facts), file=picture, mentions=mentions,
+                    silent=not notify, nonce=_tag)
+            except discord.HTTPException as error:
+                refused = self._sorter.picture_alone(error, Where(channel, _NEEDS))
+                if refused is None:
+                    raise
+                missed.append(refused)
+                places.clear()
+            else:
+                return sent, [picture_notices_line(called, said)] if said else []
+        sent = await post_standing(
+            channel, kind.text(facts), mentions=mentions, silent=not notify, nonce=_tag)
+        return sent, [posted_as_text_line(called, missed)] if missed else []
 
     async def _may_post(
         self, bot: LeagueBot, kind: PostKind, channel_id: int | None
@@ -186,23 +270,25 @@ class Poster:
         return channel
 
     def _failed(
-        self, error: BaseException, channel: discord.TextChannel, words: str,
-        kept: dict[str, Any], record: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None,
+        self, error: BaseException, channel: discord.TextChannel | None, words: str,
+        kept: dict[str, Any],
+        record: Callable[[aiosqlite.Connection], Awaitable[None]] | None = None,
+        notice: str | None = None,
     ) -> StepFailedOnDiscord:
         """*error*, met in *channel*, as the failure of its job, keeping *kept* and leaving
         *record* to be written. A refusal the league can lift is worded here, where the channel
         is known."""
-        fault = self._sorter.sort(error, Where(channel, _NEEDS))
-        failure = StepFailedOnDiscord(words, result=kept, record=record)
+        fault = self._sorter.sort(error, None if channel is None else Where(channel, _NEEDS))
+        failure = StepFailedOnDiscord(words, result=kept, record=record, notice=notice)
         failure.__cause__ = (
             LeagueToFix(fault.words, fault.fix)
             if fault.kind is FaultKind.LEAGUE_TO_FIX else error
         )
         return failure
 
-    async def _remove_kept(self, ctx: StepContext) -> None:
-        """Delete what the last try sent and could not take down, before this one posts."""
-        kept = ctx.kept or {}
+    async def _remove_kept(self, ctx: StepContext, kept: dict[str, Any]) -> None:
+        """Delete what the last try sent and could not take down (*kept*), before this one
+        posts."""
         ids, channel_id = kept.get("new"), kept.get("channel_id")
         if not ids or channel_id is None:
             return
@@ -315,6 +401,13 @@ class Poster:
             await post_store.issue(
                 db, kind=last.kind, subject=last.subject, queue=last.queue, facts=last.facts,
                 due_at=last.due_at, state=PostState.CLOSED)
+
+
+def _stopped_long_ago(ctx: StepContext) -> bool:
+    """Whether the bot stopped while the last try was sending, too long ago for Discord to know
+    the message again."""
+    noted = (ctx.kept or {}).get("sending")
+    return noted is not None and ctx.now - datetime.fromisoformat(noted) > _TAG_KNOWN_FOR
 
 
 def _facts(wanted: Wanted) -> dict[str, Any]:
