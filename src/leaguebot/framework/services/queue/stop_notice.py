@@ -353,19 +353,24 @@ class StopNotice:
 
     async def _save(self, name: str, landed: _Landed) -> None:
         """Save the notice *name* as it stands in the log channel, and forget that it was not
-        saved. Raises where the save fails: the caller, `post`, answers for it."""
-        await self._keep_notice(name, landed)
+        saved. Where no job of its name is stuck any more, as where a save went through on the save
+        worker while its notice was being sent, its buttons are taken off instead. Raises where the
+        save fails: the caller, `post`, answers for it."""
+        kept = await self._keep_notice(name, landed)
         self._unsaved_notices.pop(name, None)
         self._notice_tried.pop(name, None)
+        if not kept:
+            await self._router.strip_view(landed.channel_id, landed.message_id)
 
-    async def _keep_notice(self, name: str, landed: _Landed | None) -> None:
+    async def _keep_notice(self, name: str, landed: _Landed | None) -> bool:
         """Save, in one save, where the notice *name* stands and what it says, and mark the
         reasons for undrawn pictures it gave as told; forget the notice, where *landed* is None.
-        One whose jobs are all done or gone is not saved."""
+        One whose jobs are all done or gone is not saved. Whether the notice was saved."""
+        kept = False
         async with self._locks.writing, get_connection(self._db_path) as db:
             if landed is None:
                 await stop_notice_store.forget(db, name)
-            elif await self.shared(db, name, 0):
+            elif kept := await self.shared(db, name, 0):
                 await stop_notice_store.record(
                     db, name, channel_id=landed.channel_id, message_id=landed.message_id,
                     words=landed.words, mentioned=landed.mentioned, link=landed.link,
@@ -381,6 +386,7 @@ class StopNotice:
                             db, job_id, with_reasons_told(json.loads(row["result"]), reasons)
                         )
             await db.commit()
+        return kept
 
     async def strip(self, job: aiosqlite.Row) -> None:
         """Take account of the stop of *job*, as read before it cleared: its notice loses its

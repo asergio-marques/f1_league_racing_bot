@@ -214,6 +214,46 @@ async def test_a_post_asked_for_behind_one_no_longer_tried_is_named_on_its_notic
     assert world.tried == ["calendar"] * 2
 
 
+async def test_a_notice_that_lands_after_its_save_went_through_offers_no_buttons(env):
+    """A save of the bot's own is stuck and the log channel does not take its notice. At the next
+    try the notice is still being sent when the save goes through. The notice that then lands
+    offers no button."""
+    import asyncio
+
+    world = World(fails={"lineup": missing_access()})
+    _queue(env, save_kind(world))
+    env.bot.log_channel.fails = missing_access()
+    await ask_job(env, "save", "lineup", by_bot=True)
+    await run_queue(env.bot)
+
+    env.bot.log_channel.fails = None
+    world.fails.clear()
+    saving = world.hold("lineup")
+    sending, sent = asyncio.Event(), asyncio.Event()
+    send = env.bot.log_channel.send.side_effect
+
+    async def _slow(*args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("view") is not None:
+            sending.set()
+            await sent.wait()
+        return await send(*args, **kwargs)
+
+    env.bot.log_channel.send.side_effect = _slow
+    env.clock.advance(minutes=1)
+    # The save is tried by the save worker, and its missing notice posted by its queue's.
+    saves = asyncio.create_task(env.bot.change_queue.run_until_idle(lane="saves"))
+    await asyncio.wait_for(saving.entered.wait(), 5)
+    queue = asyncio.create_task(env.bot.change_queue.run_until_idle(lane="league"))
+    await asyncio.wait_for(sending.wait(), 5)
+    saving.release.set()
+    await until(lambda: "lineup" in world.done)
+    sent.set()
+    await asyncio.wait_for(asyncio.gather(saves, queue), 5)
+
+    assert await unfinished(env) == []
+    assert _standing(env) == []
+
+
 async def test_a_short_network_fault_says_nothing(env):
     """Discord is down as the calendar is posted, and back a minute later. The calendar goes up, and
     the log channel never hears of it, nor that it is over [COR-QUE-077]."""
