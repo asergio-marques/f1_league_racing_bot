@@ -1824,8 +1824,8 @@ async def test_recovery_leaves_alone_a_round_whose_appeals_approval_is_in_hand(t
 async def test_recovery_leaves_alone_a_round_whose_appeals_approval_is_stopped(tmp_path):
     """Round 3's appeals approval stopped at its save, the points failing to recalculate (the
     session scored by a points configuration, so the recalculation is reached), and failing still as
-    the bot restarts. Restart recovery asks no reopening of the appeals review: the approval stays stopped at `apply` and no new
-    appeals prompt is posted."""
+    the bot restarts. Restart recovery asks no reopening of the appeals review: the approval stays
+    stopped at `apply` and no new appeals prompt is posted."""
     league = await _league(tmp_path, name="recover_appeals_stopped", in_review=True,
                            results_posted=True, appeals_prompt=OLD_APPEALS_PROMPT,
                            round_status=RoundStatus.AWAITING_APPEAL_VERDICTS.value)
