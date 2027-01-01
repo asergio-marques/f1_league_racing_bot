@@ -101,3 +101,45 @@ class StepMark:
     subject: str
     due_at: datetime
     state: StepState
+
+
+class Work(str, Enum):
+    """What is to be done to a post; each value names the kind of job that does it."""
+
+    PUT_UP = "post.put_up"
+    EDIT = "post.edit"
+    MOVE = "post.move"
+    TAKE_DOWN = "post.take_down"
+
+
+@dataclass(frozen=True)
+class Difference:
+    """One post that is not as it should be: the *work* it needs, and what its job is asked with.
+    *called* is what the lines call it and *place* where it falls among posts due at one moment."""
+
+    work: Work
+    kind: str
+    subject: str
+    queue: str
+    called: str
+    place: int
+    due_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Unworked:
+    """A bug met in working out the post of *kind* for *subject* (None: every post of the kind),
+    which the lines call *called*."""
+
+    kind: str
+    subject: str | None
+    called: str
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """What a comparison found: the posts that are not as they should be, and the bugs met that
+    the log channel has not been told of."""
+
+    differences: tuple[Difference, ...] = ()
+    unworked: tuple[Unworked, ...] = ()

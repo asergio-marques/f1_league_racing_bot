@@ -217,6 +217,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
 from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
+from leaguebot.framework.services.posting.comparer import Comparer
 from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
@@ -414,10 +415,12 @@ class ChangeQueue:
         sorter: FaultSorter,
         tries: Tries,
         post_register: PostRegister,
+        comparer: Comparer,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         #: Every kind of post and timed step, which each module's wiring adds its own to.
         self.post_register = post_register
+        self._comparer = comparer
         self._sorter = sorter
         self._tries = tries
         self._locks = locks
@@ -1285,8 +1288,8 @@ class ChangeQueue:
     def forget_held(self) -> None:
         """Drop every interaction held to update, what is still to be told of the saves made, the
         telling under way with it, and what is remembered of stopped jobs (when each notice was
-        tried, and each Retry made), for a pack or a factory reset, which delete the changes they
-        belong to. A factory reset gives the changes' ids out again, so a telling left to run
+        tried, and each Retry made), with the bugs the comparison of posts has told of, for a pack
+        or a factory reset, which delete the changes they belong to. A factory reset gives the changes' ids out again, so a telling left to run
         would write the old league's outcome into the new one's reply."""
         self._tellings.clear()
         if self._teller is not None:
@@ -1295,6 +1298,7 @@ class ChangeQueue:
         self._replies.forget()
         self._notices.forget()
         self._retrying.clear()
+        self._comparer.forget()
 
     async def stop(self) -> None:
         """Stop the dispatcher, every lane's task and the telling of what was saved, leaving any
@@ -3055,9 +3059,10 @@ def make_change_queue(
         release=lambda change: queue._release(change),
         wake=lambda: queue._signal.set(),
     )
+    post_register = PostRegister()
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
         replies=replies, order=order, notices=notices, discards=discards, sorter=FaultSorter(),
-        tries=tries, post_register=PostRegister(), clock=clock,
+        tries=tries, post_register=post_register, comparer=Comparer(post_register), clock=clock,
     )
     return queue

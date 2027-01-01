@@ -32,6 +32,9 @@ CLEARED = {
         "when each stop notice was last tried; `forget_held` clears it with the interactions",
     ("framework/services/queue/change_queue.py", "_retrying"):
         "each Retry under way; `forget_held` clears it with the interactions",
+    ("framework/services/posting/comparer.py", "_told"):
+        "the bugs in working out a post that the log channel has been told of, by kind and subject, "
+        "which the next league's ids would meet again; `forget_held` clears it",
     ("framework/services/queue/change_queue.py", "_tellings"):
         "what is still to be told of the saves made, in their order; `forget_held` drops it and the telling "
         "under way",
