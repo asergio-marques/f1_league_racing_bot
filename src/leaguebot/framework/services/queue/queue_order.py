@@ -10,7 +10,11 @@ marked `ChangeType.overtakes_a_stop` once the head is stopped. The kind itself s
 marked so: no list of kinds is kept.
 
 **Saves** are one line across every lane, oldest turn first (`next_save`); one that waits for a try
-steps aside.
+steps aside. One that still waits for a job it names has no turn, and gets it once it is ready
+(`queue_store.give_turns`).
+
+**A post that waits for a job it names steps aside** (`queue_store.waiting`): it holds nothing
+while it waits, so that it never blocks the one it waits for, wherever that one is.
 
 **A lane's posts go up by the time each was due, then the place of its kind, then its part**
 (`next_in_queue`), all saved with the job, so that a restart changes nothing. One stopped on a
@@ -31,6 +35,7 @@ import aiosqlite
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import WorkKind
 from leaguebot.framework.services.queue.change_types import ChangeType
+from leaguebot.framework.stores import queue_store
 
 
 async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite.Row]:
@@ -159,7 +164,8 @@ class QueueOrder:
         cursor = await db.execute(
             "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
             "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
-            "WHERE c.work = 'SAVE' AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.turn, c.id"
+            "WHERE c.work = 'SAVE' AND c.state IN ('QUEUED', 'RUNNING') AND c.turn IS NOT NULL "
+            "ORDER BY c.turn, c.id"
         )
         for change in await cursor.fetchall():
             if not self.waits_for_a_try(change):
@@ -170,10 +176,11 @@ class QueueOrder:
         self, db: aiosqlite.Connection, lane: str
     ) -> aiosqlite.Row | None:
         """The post or work on Discord *lane* runs now: one whose work is done and is yet to be
-        closed, else the first in the order of the queue that neither waits for a try nor is held
-        behind one that does; None where there is none."""
+        closed, else the first in the order of the queue that waits for no job it names nor for a
+        try, and is not held behind one that waits for a try; None where there is none."""
         cursor = await db.execute(
-            "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
+            "SELECT c.*, s.failing_since, s.next_try_at, s.id AS step_id, "  # noqa: S608
+            f"{queue_store.waiting('c')} AS blocked FROM queued_changes c "
             "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
             "WHERE c.lane = ? AND c.work IN ('POST', 'DISCORD') "
             "AND c.state IN ('QUEUED', 'RUNNING') "
@@ -182,6 +189,8 @@ class QueueOrder:
         )
         held = False
         for change in await cursor.fetchall():
+            if change["step_id"] is not None and change["blocked"]:
+                continue
             if held and change["holds_up"]:
                 continue
             if self.waits_for_a_try(change):
@@ -192,10 +201,11 @@ class QueueOrder:
 
     async def tries_due(self, db: aiosqlite.Connection) -> list[tuple[str, datetime]]:
         """When each stopped job the bot will try again is due, with the worker that tries it. A
-        post held behind an earlier stuck one of its lane is left out: its own time starts
-        nothing."""
+        post held behind an earlier stuck one of its lane is left out, as is a job that waits for
+        one it names: its own time starts nothing."""
         cursor = await db.execute(
-            "SELECT c.lane, c.work, c.holds_up, s.next_try_at FROM queued_change_steps s "
+            "SELECT c.lane, c.work, c.holds_up, s.next_try_at, "  # noqa: S608
+            f"{queue_store.waiting('c')} AS blocked FROM queued_change_steps s "
             "JOIN queued_changes c ON c.id = s.change_id "
             "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
             "AND c.state IN ('QUEUED', 'RUNNING') ORDER BY c.due_at, c.place, c.part, c.id"
@@ -203,6 +213,8 @@ class QueueOrder:
         held: set[str] = set()
         due: list[tuple[str, datetime]] = []
         for row in await cursor.fetchall():
+            if row["blocked"] and row["work"] != WorkKind.SAVE.value:
+                continue
             if row["work"] == WorkKind.POST.value and row["holds_up"]:
                 if row["lane"] in held:
                     continue

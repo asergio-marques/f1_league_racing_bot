@@ -61,9 +61,9 @@ class WorkKind(str, Enum):
 @dataclass(frozen=True)
 class JobColumns:
     """What a row of `queued_changes` holds of the job it is; the defaults are a change with its
-    chain of steps. *name* is the job's own name, *holds_up* whether anything waits behind it, and
-    *due_at*, *place* and *part* a post's order. The framework reads no meaning into a name
-    [ARC-LAY-006]."""
+    chain of steps. *name* is the job's own name, *holds_up* whether anything waits behind it,
+    *due_at*, *place* and *part* a post's order, and *waits_for* the names of the jobs it waits for.
+    The framework reads no meaning into a name [ARC-LAY-006]."""
 
     work: WorkKind = WorkKind.STEPS
     name: str | None = None
@@ -71,6 +71,7 @@ class JobColumns:
     due_at: str | None = None
     place: int = 0
     part: int = 0
+    waits_for: tuple[str, ...] = ()
 
 
 class StepKind(str, Enum):

@@ -1130,7 +1130,10 @@ CREATE TABLE open_confirmations (
 -- `holds_up` whether anything waits behind it, and `due_at`, `place` and `part` a post's order.
 -- One job waits for each post: a second asked while one waits adds none, and a post being tried is
 -- `RUNNING`, so one asked then waits behind it. A try that fails puts the post back to `QUEUED`.
--- `turn` is a save's place in the one line of saves, across the queues; NULL for every other kind.
+-- `turn` is a save's place in the one line of saves, across the queues, given once it is ready; NULL
+-- for a save that still waits and for every other kind. `waits_for` is a JSON list of the job names
+-- a save or a post waits for, NULL where it waits for none: the wait is over when no unfinished job
+-- of such a name holds anything up.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1153,7 +1156,8 @@ CREATE TABLE "queued_changes" (
     due_at          TEXT,
     place           INTEGER NOT NULL DEFAULT 0,
     part            INTEGER NOT NULL DEFAULT 0,
-    turn            INTEGER
+    turn            INTEGER,
+    waits_for       TEXT
 );
 CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');

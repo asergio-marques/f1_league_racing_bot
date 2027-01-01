@@ -221,7 +221,13 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
 )
 from leaguebot.framework.services.queue.discards import Discards
-from leaguebot.framework.services.queue.job_kinds import Job, JobType, SaveJob, job_type
+from leaguebot.framework.services.queue.job_kinds import (
+    Job,
+    JobType,
+    SaveJob,
+    job_type,
+    waiting_circle,
+)
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
 from leaguebot.framework.services.queue.queue_order import (
     SAVES,
@@ -442,9 +448,13 @@ class ChangeQueue:
     def register(self, change_type: ChangeType | Job) -> None:
         """Make *change_type* known, a job as the change type it is kept as (`job_type`). A `SAVE` step carrying a `record` is refused: it writes in
         its own run. So is a step that both ends on a fault and is undiscardable: it never stops
-        a lane to be discarded."""
+        a lane to be discarded. So is a kind of post that would close a circle of kinds waiting
+        for each other, neither of which would ever go up."""
         if not isinstance(change_type, ChangeType):
             change_type = job_type(change_type)
+        circle = waiting_circle(self._types, change_type)
+        if circle:
+            raise ValueError(f"kinds of post wait for each other: {', '.join(circle)}")
         for step in change_type.steps.values():
             if step.on_fault is not None and step.undiscardable is not None:
                 raise ValueError(

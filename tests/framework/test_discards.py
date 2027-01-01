@@ -88,7 +88,6 @@ async def test_a_discarded_post_is_not_posted_and_the_next_of_its_queue_goes_up(
     assert await _discard_audits(env) == [{"actor_id": ADMIN["member_id"]}]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 @pytest.mark.parametrize("kind", ["post", "save"])
 async def test_discarding_a_job_ends_the_wait_of_what_waits_for_it_by_name(env, kind):
     """A post, or a save of the bot's own, is stuck, and a save waits for it by name. Discarding it

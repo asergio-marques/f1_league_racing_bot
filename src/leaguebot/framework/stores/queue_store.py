@@ -17,7 +17,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.framework.db.database import inserted_id
-from leaguebot.framework.models.change import ChangeOrigin, ChangeState, JobColumns
+from leaguebot.framework.models.change import ChangeOrigin, ChangeState, JobColumns, WorkKind
 from leaguebot.framework.models.fault import FaultKind
 
 # ── Asked for ───────────────────────────────────────────────────────────────────────────────────
@@ -37,19 +37,47 @@ async def insert_change(
     lane: str,
     job: JobColumns,
 ) -> int:
-    """Queue a change, with no job yet (`insert_job`); its id. A save takes the next turn."""
+    """Queue a change, with no job yet (`insert_job`); its id. A save that waits for nothing takes
+    the next turn (`give_turns`)."""
     cursor = await db.execute(
         "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, turn) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-        "CASE WHEN ? = 'SAVE' THEN (SELECT COALESCE(MAX(turn), 0) + 1 FROM queued_changes) END)",
+        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, waits_for) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             kind, dedup_key, json.dumps(payload), origin.value, actor_id, actor_name, actor_display,
             what, lane, job.work.value, job.name, int(job.holds_up), job.due_at, job.place,
-            job.part, job.work.value,
+            job.part, json.dumps(job.waits_for) if job.waits_for else None,
         ),
     )
-    return inserted_id(cursor)
+    change_id = inserted_id(cursor)
+    if job.work is WorkKind.SAVE:
+        await give_turns(db)
+    return change_id
+
+
+def waiting(change: str) -> str:
+    """SQL true where the change of the alias *change* still waits for a job it names: one of that
+    name is unfinished and holds something up, as work on Discord does for what names it."""
+    return (
+        f"EXISTS (SELECT 1 FROM json_each({change}.waits_for) n JOIN queued_changes w "
+        f"ON w.name = n.value WHERE w.id <> {change}.id AND w.state IN ('QUEUED', 'RUNNING') "
+        "AND (w.holds_up = 1 OR w.work = 'DISCORD'))"
+    )
+
+
+async def give_turns(db: aiosqlite.Connection) -> None:
+    """Give each save that has become ready the next turn, in the order asked. Run where a save is
+    asked and in the save that ends a job, so that none asked later gets ahead of it."""
+    cursor = await db.execute(
+        "SELECT c.id FROM queued_changes c WHERE c.work = 'SAVE' AND c.state = 'QUEUED' "  # noqa: S608
+        f"AND c.turn IS NULL AND NOT {waiting('c')} ORDER BY c.id"
+    )
+    for row in await cursor.fetchall():
+        await db.execute(
+            "UPDATE queued_changes SET turn = (SELECT COALESCE(MAX(turn), 0) + 1 "
+            "FROM queued_changes) WHERE id = ?",
+            (row["id"],),
+        )
 
 
 async def waiting_post(db: aiosqlite.Connection, name: str) -> int | None:
@@ -128,7 +156,9 @@ async def set_state(db: aiosqlite.Connection, change_id: int, state: ChangeState
     cursor = await db.execute(
         "UPDATE queued_changes SET state = ? WHERE id = ?", (state.value, change_id)
     )
-    return cursor.rowcount == 1
+    changed = cursor.rowcount == 1
+    await give_turns(db)
+    return changed
 
 
 async def discard_change(db: aiosqlite.Connection, change_id: int) -> bool:
@@ -137,7 +167,9 @@ async def discard_change(db: aiosqlite.Connection, change_id: int) -> bool:
         "UPDATE queued_changes SET state = ? WHERE id = ? AND state = 'QUEUED'",
         (ChangeState.DISCARDED.value, change_id),
     )
-    return cursor.rowcount == 1
+    changed = cursor.rowcount == 1
+    await give_turns(db)
+    return changed
 
 
 async def finish_job(
@@ -253,7 +285,9 @@ async def drop_waiting(db: aiosqlite.Connection, keys: Sequence[str]) -> int:
         f"AND {unstopped('queued_changes.id')}",
         keys,
     )
-    return cursor.rowcount
+    dropped = cursor.rowcount
+    await give_turns(db)
+    return dropped
 
 
 def empty_sync(db: sqlite3.Connection, tables: Collection[str]) -> None:

@@ -107,7 +107,6 @@ async def test_the_posts_of_a_queue_go_up_by_due_time_then_place_then_part(env, 
                           "later sheet", "later results"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 @pytest.mark.parametrize("queue", [
     pytest.param(PRO, id="behind it in its own queue"), pytest.param(AM, id="in another queue"),
 ])

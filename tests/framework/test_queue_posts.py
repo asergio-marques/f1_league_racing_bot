@@ -151,7 +151,6 @@ async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 @pytest.mark.parametrize("waits", [
     pytest.param({"review": ("results",), "results": ("review",)}, id="two for each other"),
     pytest.param({"review": ("results",), "results": ("sheet",), "sheet": ("review",)},

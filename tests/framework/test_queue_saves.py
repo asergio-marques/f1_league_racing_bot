@@ -187,7 +187,6 @@ async def test_a_member_s_save_that_fails_is_undone_and_they_are_told_to_ask_aga
     assert all(named in line for named in (WHAT, NAMED, fault))
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 @pytest.mark.parametrize("where, error", [
     pytest.param("fails", busy_database(), id="a busy database"),
     pytest.param("refuses", "the team has no role", id="refused for what the league can put right"),

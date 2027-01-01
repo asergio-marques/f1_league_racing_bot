@@ -150,7 +150,6 @@ async def test_deleting_a_channel_already_gone_counts_as_done():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WORK)
 async def test_a_refused_role_holds_only_what_names_it_and_is_tried_again(env):
     """Discord refuses a role in Pro's queue. Another role, a save and a post of the same queue go
     ahead; a post that waits for the role by name waits. A minute later the role is given, and that

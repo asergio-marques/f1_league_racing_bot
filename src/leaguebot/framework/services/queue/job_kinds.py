@@ -13,7 +13,7 @@ each is plain words to the framework, which reads no meaning into it [ARC-LAY-00
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, ClassVar
@@ -139,9 +139,35 @@ class JobType(ChangeType):
             due = job.due_at(payload) or now
             return JobColumns(
                 job.work, name, job.holds_up, due.astimezone(timezone.utc).isoformat(),
-                job.place, job.part(payload),
+                job.place, job.part(payload), job.waits_for(payload),
             )
-        return JobColumns(job.work, name, holds_up=isinstance(job, SaveJob))
+        if isinstance(job, SaveJob):
+            return JobColumns(job.work, name, waits_for=job.waits_for(payload))
+        return JobColumns(job.work, name, holds_up=False)
+
+
+def waiting_circle(
+    known: Mapping[str, ChangeType], new: ChangeType
+) -> tuple[str, ...]:
+    """The kinds of post that would wait for each other in a circle once *new* is known beside
+    *known*, in the order they wait; empty where there is none. A kind that may wait for another
+    post of its own kind is no circle."""
+    after = {
+        kind: each.job.waits_for_kinds
+        for kind, each in {**known, new.kind: new}.items()
+        if isinstance(each, JobType) and isinstance(each.job, PostJob)
+    }
+    paths: list[tuple[str, ...]] = [(new.kind,)]
+    seen: set[str] = set()
+    while paths:
+        path = paths.pop()
+        for kind in after.get(path[-1], ()):
+            if kind == new.kind and len(path) > 1:
+                return path
+            if kind not in path and kind not in seen:
+                seen.add(kind)
+                paths.append((*path, kind))
+    return ()
 
 
 def job_type(job: Job) -> JobType:
