@@ -7,7 +7,7 @@ change is made of, a step's four kinds, its record and a fault's ending, are in 
 which holds `Step` and `ChangeType`. What is read of the queue's tables by a function of its own,
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
 restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
-`replies`'.
+`replies`'. Which change is next on a lane is `queue_order`'s.
 `make_change_queue` makes the queue with every part it is made of.
 
 **A change is a row, and so is each of its steps.** `queued_changes` and `queued_change_steps`
@@ -67,7 +67,7 @@ named. A member's
 request is acknowledged once and is made of jobs that run one after another: `_choose` takes, of
 each lane, the RUNNING change, or else the QUEUED change with the lowest id, and nothing on that
 lane overtakes it — save a queued or already-running change of a kind marked
-`ChangeType.overtakes_a_stop` (`_heads`), which `_choose` takes instead of a stopped head and
+`ChangeType.overtakes_a_stop` (`QueueOrder.heads`), which `_choose` takes instead of a stopped head and
 runs to its own end before the head is tried again, every ordinary change still waiting behind
 the head. Whether a kind overtakes a stop is read from the kind itself, `Setting.repairs_the_bot`
 set once by `setting_change`, and the queue keeps no list of kinds of its own. Of the lanes that
@@ -232,6 +232,7 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
 )
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
+from leaguebot.framework.services.queue.queue_order import QueueOrder
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import LentReply, Replies
 from leaguebot.framework.utils.in_a_job import running_job
@@ -377,10 +378,12 @@ class ChangeQueue:
         tiers: "AuthorityTiers",
         locks: QueueLocks,
         replies: Replies,
+        order: QueueOrder,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._locks = locks
         self._replies = replies
+        self._order = order
         self._db_path = db_path
         self._bot = bot
         self._router = output_router
@@ -1204,8 +1207,8 @@ class ChangeQueue:
         if self._standstill_reason is not None:
             return
         async with get_connection(self._db_path) as db:
-            heads = await self._heads(db, None)
-        wanted = [change["lane"] for change, job in heads if not self._waits_for_a_try(job)]
+            heads = await self._order.runnable(db, None)
+        wanted = [change["lane"] for change, _job in heads]
         for change, _steps, job in await self._stopped_jobs(without_notice=True):
             if self._notice_due(job) <= self._clock():
                 wanted.append(change["lane"])
@@ -1385,85 +1388,6 @@ class ChangeQueue:
             return False
         return await self._run_step(change, change_type, step_rows, pending)
 
-    async def _heads(
-        self, db: aiosqlite.Connection, lane: str | None
-    ) -> list[tuple[aiosqlite.Row, aiosqlite.Row | None]]:
-        """The head of each lane (or of *lane* alone), oldest first, each with its next job not
-        done. A lane's head is its RUNNING change, as one resumed after a stop, else its QUEUED
-        change with the lowest id, which nothing on that lane overtakes — save a change of a kind
-        marked `ChangeType.overtakes_a_stop`, listed ahead of the head so `_choose` takes it
-        first (the head and every ordinary change still wait behind it): a QUEUED one once the
-        head is stopped and not yet due, or one already RUNNING past the stop
-        (`overtook_a_stop`), whether or not the head is due by now. Looking for the latter
-        whenever the head's own lane carries a RUNNING `overtook_a_stop` change, due or not,
-        keeps that change from being interleaved with the head's own jobs once the head's try
-        falls due in turn: the head waits for the overtaking change to finish, exactly as every
-        other change behind it does."""
-        on_lane = "" if lane is None else " AND c.lane = ?"
-        cursor = await db.execute(
-            "SELECT * FROM queued_changes c WHERE c.state IN ('RUNNING', 'QUEUED') AND c.id = ("
-            "SELECT h.id FROM queued_changes h WHERE h.lane = c.lane "
-            "AND h.state IN ('RUNNING', 'QUEUED') ORDER BY h.state = 'RUNNING' DESC, h.id LIMIT 1)"
-            f"{on_lane} ORDER BY c.id",
-            () if lane is None else (lane,),
-        )
-        heads = []
-        for change in await cursor.fetchall():
-            job = await self._next_job(db, change["id"])
-            if self._waits_for_a_try(job) or await self._overtake_in_progress(db, change):
-                overtaking = await self._overtaking_change(db, change)
-                if overtaking is not None:
-                    heads.append((overtaking, await self._next_job(db, overtaking["id"])))
-            heads.append((change, job))
-        return heads
-
-    async def _overtake_in_progress(self, db: aiosqlite.Connection, head: aiosqlite.Row) -> bool:
-        """Whether *head*'s lane carries a change already RUNNING past the stop
-        (`overtook_a_stop`): it must be let finish before the head is tried again, so that its
-        own jobs are never interleaved with the head's."""
-        cursor = await db.execute(
-            "SELECT 1 FROM queued_changes WHERE lane = ? AND id > ? "
-            "AND state = 'RUNNING' AND overtook_a_stop = 1 LIMIT 1",
-            (head["lane"], head["id"]),
-        )
-        return await cursor.fetchone() is not None
-
-    async def _next_job(self, db: aiosqlite.Connection, change_id: int) -> aiosqlite.Row | None:
-        cursor = await db.execute(
-            "SELECT id, failing_since, next_try_at FROM queued_change_steps "
-            "WHERE change_id = ? AND done_at IS NULL ORDER BY position LIMIT 1",
-            (change_id,),
-        )
-        return await cursor.fetchone()
-
-    async def _overtaking_change(
-        self, db: aiosqlite.Connection, head: aiosqlite.Row
-    ) -> aiosqlite.Row | None:
-        """The oldest change behind *head*, stopped, on *head*'s lane, that is QUEUED or already
-        running past the stop (`overtook_a_stop`), whose kind overtakes a stop; None where there
-        is none, or its own next job also waits for a try."""
-        cursor = await db.execute(
-            "SELECT * FROM queued_changes WHERE lane = ? AND id > ? "
-            "AND (state = 'QUEUED' OR (state = 'RUNNING' AND overtook_a_stop = 1)) "
-            "ORDER BY id",
-            (head["lane"], head["id"]),
-        )
-        for change in await cursor.fetchall():
-            change_type = self._types.get(change["kind"])
-            if change_type is None or not change_type.overtakes_a_stop:
-                continue
-            job = await self._next_job(db, change["id"])
-            return None if self._waits_for_a_try(job) else change
-        return None
-
-    def _waits_for_a_try(self, job: aiosqlite.Row | None) -> bool:
-        """Whether a head's next job is stopped and not yet due: its lane runs nothing."""
-        if job is None or job["failing_since"] is None:
-            return False
-        return job["next_try_at"] is None or (
-            datetime.fromisoformat(job["next_try_at"]) > self._clock()
-        )
-
     async def _choose(
         self, db: aiosqlite.Connection, lane: str | None = None
     ) -> aiosqlite.Row | None:
@@ -1472,16 +1396,14 @@ class ChangeQueue:
 
         A lane whose head's next job is stopped and not yet due (its `next_try_at` in the future,
         or none left) is not runnable and holds only itself, save for a queued change behind it
-        that overtakes a stop (`_heads`), which is taken instead; the stopped head stays stopped
+        that overtakes a stop (`QueueOrder.heads`), which is taken instead; the stopped head stays stopped
         and nothing else on the lane runs meanwhile. Of the runnable lanes' heads the one asked
         first, the lowest id, is taken, so that one runner carrying out one change at a time is
         deterministic. None while the queue stands still (`stand_still`).
         """
         if self._standstill_reason is not None:
             return None
-        for change, job in await self._heads(db, lane):
-            if self._waits_for_a_try(job):
-                continue
+        for change, job in await self._order.runnable(db, lane):
             if (
                 job is not None and job["failing_since"] is not None
                 and job["id"] not in self._retrying and await self._conversation_over(db, change)
@@ -2991,12 +2913,13 @@ def make_change_queue(
         return queue.now()
 
     locks = QueueLocks()
+    order = QueueOrder(now=_now, type_of=lambda kind: queue._types.get(kind))
     replies = Replies(
         db_path, now=_now, locks=locks,
         taken_down=lambda change: queue._taken_down_now(change),
     )
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
-        replies=replies, clock=clock,
+        replies=replies, order=order, clock=clock,
     )
     return queue

@@ -33,7 +33,7 @@ it. The other is every setting that points the bot at a channel, whichever modul
 notice for a channel gone tells the league to set the channel and press Retry, and a setting
 waiting behind the stop it is meant to clear could never do it, a stopped post not being one a
 league can always discard. A setting of either kind sets the flag itself, and a channel setting
-added later must. The queue (`_heads`, `_choose`) lets such a change run ahead of its lane's
+added later must. The queue (`QueueOrder.heads`, `_choose`) lets such a change run ahead of its lane's
 stopped head, which stays stopped, while every ordinary change still waits behind it: the lane
 still runs one change at a time, never two of its jobs interleaved — a repair simply jumps the
 queue behind a stop, runs to its own end, and only then is the stopped head tried again.

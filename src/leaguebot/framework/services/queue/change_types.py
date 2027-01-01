@@ -332,7 +332,7 @@ class ChangeType:
     *overtakes_a_stop*, set on a kind marked `Setting.repairs_the_bot` (through `setting_change`,
     which says which settings are), lets a queued change of this kind run ahead of its lane's own
     head while that head is stopped on a failure: the stopped job stays stopped and everything
-    else on the lane still waits behind it, but a repair asked meanwhile need not. See `_heads`
+    else on the lane still waits behind it, but a repair asked meanwhile need not. See `QueueOrder.heads`
     and "A job that fails stops its lane".
 
     *conversation_open*, on a change type of a conversation's lane, says from the payload whether
