@@ -347,6 +347,27 @@ async def test_a_forecast_stuck_as_its_draw_is_withdrawn_is_never_posted(tmp_pat
 
 
 @_NOT_COMPARED
+async def test_a_discarded_forecast_whose_phase_falls_due_again_goes_up(tmp_path, monkeypatch):
+    """Phase 1's forecast is refused, and a league admin discards it. Four days before the race the
+    round is moved to eight days away, so that its draw is withdrawn, and Phase 1's new moment then
+    comes. The chance of rain drawn is the same as before, so that the forecast reads word for word
+    like the one discarded. It goes up all the same, notifying Pro's role."""
+    monkeypatch.setattr("random.betavariate", lambda _alpha, _beta: 0.42)
+    env = await weather_league(tmp_path)
+    await _refused_and_discarded(env, 1)
+    discarded, drew = env.pro.tries[0].content, await payload_of(env, 1)
+    await come_to(env, days=4)
+    await amend(env, days=8)
+    assert 1 not in showing(env.pro)
+
+    await fall_due(env, 1)
+
+    assert showing(env.pro) == [1]
+    assert (env.pro.tries[-1].content, env.pro.tries[-1].notifies) == (discarded, [PRO_ROLE])
+    assert await payload_of(env, 1) == drew
+
+
+@_NOT_COMPARED
 @pytest.mark.parametrize("ended", ["raced", "no session held"])
 @pytest.mark.parametrize("latest", [1, 3])
 async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest, ended):
