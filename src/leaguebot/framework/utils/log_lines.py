@@ -278,16 +278,6 @@ def held_behind_text(job_id: int, lane: str = LEAGUE_LANE, *, overtaking: bool =
     )
 
 
-def restart_line(job_id: int, job: str, lane: str = LEAGUE_LANE) -> str:
-    """The log channel's line for *lane* still stopped at job *job_id* after a restart: the bot
-    no longer tries it on its own."""
-    who = _Lane(lane)
-    return (
-        f"❌ {who.The} {who.is_} still stopped at job #{job_id} ({job}). After the restart the bot "
-        f"no longer tries it on its own: press Retry or Discard on its notice."
-    )
-
-
 def went_through_line(job_id: int, job: str, lane: str = LEAGUE_LANE) -> str:
     """The log channel's line for a stopped job *job_id* going through, on a try or a Retry: the
     lane runs on."""

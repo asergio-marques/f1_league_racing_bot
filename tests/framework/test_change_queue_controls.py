@@ -393,7 +393,6 @@ async def test_a_press_on_a_notice_whose_job_is_gone_is_refused_and_logged(env):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: a restart still leaves a stopped job untried")
 async def test_the_stop_notice_s_buttons_work_after_a_restart(env):
     """At start-up the queue registers the notice's view, persistent, with its fixed ids. The bot's
     own try at the restart fails; Retry pressed on the notice, posted before the restart, then

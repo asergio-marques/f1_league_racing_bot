@@ -1577,7 +1577,6 @@ async def test_a_conversation_stop_notice_mentions_the_role_only_where_no_other_
     assert [_pings_the_admins(call) for call in _notices(env)] == [True, True, False, True]
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: an hour on and a restart still write a line each")
 async def test_the_first_notice_to_land_pings_the_admins_once_and_nothing_more_is_sent(env):
     """The league admins are pinged when a stop's notice first lands (decision 28, "League always";
     A28): where the first post of the notice is refused, the re-post is that first landing and pings
@@ -1609,7 +1608,6 @@ async def test_the_first_notice_to_land_pings_the_admins_once_and_nothing_more_i
     assert _pings_the_admins(landed)
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: a restart still leaves a stopped job untried")
 async def test_a_conversation_s_lines_say_the_turns_in_its_channel_and_the_league_s_say_the_queue(env):
     """A turn in channel 7 and a league change, each of two jobs, both stop at their first job.
     A member then asks a second turn in channel 7, and a second league change: the first is told

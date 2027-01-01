@@ -39,7 +39,7 @@ says, through `conversation_open`, whether its conversation still stands, and th
 before every job, and again in the save of a `SAVE` step or of a record. A job whose conversation
 has ended is marked done as dropped, with a line saying so; what a job already sent stands. A job
 the lane is already stopped at stays stopped: the bot makes no scheduled try of it once its
-conversation has ended (`_choose` clears its `next_try_at`, as a restart does), and a Retry makes a
+conversation has ended (`_choose` clears its `next_try_at`), and a Retry makes a
 try that finds it no longer due and clears the stop, a Discard dropping it (unless the job cannot be
 discarded, which a Discard refuses all the same). The conversation's other
 changes are then found no longer due in turn.
@@ -104,8 +104,9 @@ Pinned by `test_a_discard_tells_a_reason_that_first_arose_on_a_silent_try` and
 `test_a_stopped_post_no_longer_due_still_tells_its_picture_s_notices`
 (`tests/framework/test_change_queue_drawn.py`).
 
-**A restart leaves a stopped job stopped.** `start()` clears its `next_try_at`, so that only Retry
-or Discard moves the queue, and writes one line saying so. A change cut off by the stop, with no job
+**A restart tries a stopped job at once.** `start()` makes it due, one stopped on a fault in the
+bot and tried for the last time included, as the restart may bring the correction; it writes no
+line, posts no second notice and mentions no one again. A change cut off by the stop, with no job
 failed, carries on from its first job not done. Where recording a stop itself fails, nothing is
 marked: the worker's catch-all logs it and the job runs again, its failure recorded then.
 
@@ -222,7 +223,6 @@ from leaguebot.framework.utils.log_lines import (
     refusal_line,
     refuse,
     reply_reason,
-    restart_line,
     retried_line,
     retry_failed_line,
     stop_fault,
@@ -1005,8 +1005,7 @@ class ChangeQueue:
         """Start the worker, once: a second call does nothing.
 
         A change a stop cut off, with no job failed, carries on as it was. A job that was stopped
-        on a failure stays stopped: its `next_try_at` is cleared, so that after a restart only
-        Retry or Discard moves the queue, and one line says so. Every log line saved and never
+        on a failure is tried at once (`_try_stopped_jobs_at_once`). Every log line saved and never
         tried, which the stop came between the save and the delivery of, is delivered, with no
         interaction to tell if it fails. Any stop notice not saved is posted again, and the view of
         its buttons is registered, so that a notice posted before the restart still works.
@@ -1014,7 +1013,7 @@ class ChangeQueue:
         if self._task is not None and not self._task.done():
             return
         self._bot.add_view(QueueStopView(self))
-        await self._leave_stopped_jobs_stopped()
+        await self._try_stopped_jobs_at_once()
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
                 "SELECT id FROM pending_messages WHERE failure_reason = '' ORDER BY id"
@@ -1026,25 +1025,17 @@ class ChangeQueue:
         self._task = asyncio.create_task(self._work(), name="change-queue")
         self._task.add_done_callback(self._worker_ended)
 
-    async def _leave_stopped_jobs_stopped(self) -> None:
-        """Clear the `next_try_at` of every stopped job, and queue the line saying the queue is
-        still stopped, in one save; the line is delivered with the rest at start-up."""
-        lines: list[tuple[int, str]] = []
-        for change, steps, job in await stopped_jobs(self._db_path):
-            name = await self._name_stopped(change, steps, job)
-            lines.append((job["id"], restart_line(job["id"], name, change["lane"])))
-        if not lines:
+    async def _try_stopped_jobs_at_once(self) -> None:
+        """Make every stopped job due now, in one save, so that the start tries each again. A
+        job whose conversation has ended is set back by `_choose`, which makes no try of it."""
+        stopped = await stopped_jobs(self._db_path)
+        if not stopped:
             return
+        now = self._clock()
         async with self._locks.writing, get_connection(self._db_path) as db:
-            await db.execute("BEGIN IMMEDIATE")
-            try:
-                for job_id, line in lines:
-                    await queue_store.stop_trying(db, job_id)
-                    await self._router.queue_log_on(db, line)
-                await db.commit()
-            except BaseException:
-                await db.rollback()
-                raise
+            for _change, _steps, job in stopped:
+                await queue_store.set_next_try(db, job["id"], at=now)
+            await db.commit()
 
     async def _name_job(
         self, change: aiosqlite.Row, row: aiosqlite.Row, ctx: StepContext
@@ -1331,8 +1322,8 @@ class ChangeQueue:
                 and job["id"] not in self._retrying and await self._conversation_over(db, change)
             ):
                 # Due for a try of its own, but its conversation has ended: no try is made, so
-                # that it cannot post into a conversation the league has taken down. It waits,
-                # as a stop does after a restart, for Retry or Discard.
+                # that it cannot post into a conversation the league has taken down. It waits
+                # for Retry or Discard.
                 async with self._locks.writing:
                     await queue_store.stop_trying(db, job["id"])
                     await db.commit()

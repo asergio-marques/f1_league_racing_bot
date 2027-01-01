@@ -180,7 +180,7 @@ class StopNotice:
         burst of conversations notifies them once. Asked only of a notice that has not landed, so a
         re-post, which is the first landing where the first post was refused, mentions them. A
         notice that has landed but whose save failed (`_unsaved_notices`) stands, as a saved one
-        does. A retried save, like the restart's line, mentions nobody.
+        does. A retried save mentions nobody.
         """
         config = await self._config.get_server_config()
         role = None if config is None else config.league_admin_role_id

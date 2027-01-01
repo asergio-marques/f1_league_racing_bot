@@ -71,7 +71,6 @@ WENT_THROUGH = "✅ Job #{id} ({job}) went through. The queue runs on."
 
 #: Why the tests of the tries fail before the change.
 _OLD_SCHEDULE = "#1206: a stopped job is still tried at six marks within the hour, whatever failed"
-_NO_TRY_AT_A_RESTART = "#1206: a restart still leaves a stopped job untried"
 
 
 def _acknowledges(text: str) -> bool:
@@ -2325,7 +2324,6 @@ async def test_a_stopped_job_that_goes_through_says_so_and_the_queue_runs_on(env
     assert await _states(env) == ["DONE", "DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_TRY_AT_A_RESTART)
 async def test_a_restart_tries_a_stopped_job_at_once_and_repeats_nothing(env):
     """A job stuck on a bug in the bot has been tried once more and waits, a change behind it. The
     bot restarts: the job is tried at once, before any press. It fails again: no line is written,
