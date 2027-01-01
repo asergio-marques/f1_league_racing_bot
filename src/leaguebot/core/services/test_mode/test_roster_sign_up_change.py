@@ -20,7 +20,8 @@ against what the save then sees: test mode not on, the faults the database shows
 (`judge_bulk_on`), a nationality given while the image module's nationality switch is off, and
 what the signup module answers. Every fault is named in one reply, and nothing is written. A fault the text shows on
 its own is the form's. **After the first write nothing is turned into a refusal**: a fault in a
-subscriber raises and rolls the save back, the lane stopping until a league admin discards the job.
+subscriber raises and rolls the save back, the lane stopping until a later try goes through or a league
+admin discards the job.
 
 **One SAVE** writes each driver not held, each driver's signup and approval, a `TEST_DRIVER_ADDED`
 audit entry for each driver created, then those the signup module hands back (the start and the

@@ -13,6 +13,7 @@ no longer.
 for none of them. It chooses its next save under `taking_saves`, which no one holds across such a
 call: an ask holds it while it saves the request and holds its reply, and a Retry or a Discard
 while it saves the press on a save. Pinned by
+`test_a_save_waiting_to_be_done_goes_through_while_a_change_s_acknowledgement_is_slow`,
 `test_a_save_goes_through_while_discord_is_slow_to_take_an_acknowledgement` and
 `test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line`
 (`tests/framework/test_queue_saves.py`).

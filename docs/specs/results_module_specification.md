@@ -302,7 +302,7 @@
 - [RES-SUB-007] The opening shall mention the manager role, and no other role.
   - [RES-SUB-008] It shall name the round, the division, the round's format and its sessions, and say how results are given.
 - [RES-SUB-009] The channel is created as a job of the queue when the round's start comes, and its first session asked for in it. A round whose start falls while the queue is stopped stays not run, and can be cancelled, until the queue reaches it.
-  - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. It moves on by Retry or by one of the bot's own tries [COR-QUE-059].
+  - [RES-SUB-010] Discard shall be refused on that job, as on every job without which a round could never take results. The job moves on by Retry or by one of the bot's own tries [COR-QUE-059].
   - [RES-SUB-011] The job shall stop where the division has no results channel, or its results channel is gone from the server, naming the command that sets one, until the channel is set and the job retried.
 - [RES-SUB-012] The channel shall be deleted once the round is settled.
 - [RES-SUB-013] Where the channel is deleted before the last session is entered, the bot shall at once open the submission again in a fresh one, and say so in the log channel. The sessions entered so far are cleared, and every session given again, as after a restart.

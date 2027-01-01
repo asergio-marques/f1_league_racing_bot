@@ -1008,7 +1008,8 @@ started; a change that must also be refused while the first is under way, or sto
   its own and never take the asking lock, and no one shall hold its own across a call to Discord.
   *Held by:* in part: `test_change_queue_lanes.py::test_two_lanes_saves_never_overlap`,
   `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_an_acknowledgement`,
-  `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line`.
+  `test_queue_saves.py::test_a_save_goes_through_while_discord_is_slow_to_take_a_retry_s_line`,
+  `test_queue_saves.py::test_a_save_waiting_to_be_done_goes_through_while_a_change_s_acknowledgement_is_slow`.
 - [ARC-CHG-047] The framework shall read no meaning into a job's name, what it is about or what it
   waits for; of the lanes' names it knows only the league's and a conversation's [ARC-LAY-006].
   *Held by:* none.
@@ -1016,8 +1017,8 @@ started; a change that must also be refused while the first is under way, or sto
 A save, a post or work on Discord is filled in as a `SaveJob`, a `PostJob` or a `DiscordJob` and
 registered and asked for as a change type is (`job_kinds`), so a job keeps a change's numbering,
 lines, notice and dispatcher. A save that first needs something done on Discord, such as a channel
-made, asks it as a job of its own that it waits for; where the save is then refused, fails or is
-discarded, what was done is undone by a further job, so that the save worker never calls Discord. A
+made, asks it as a job of its own that it waits for; where the save is then refused, fails, is
+dropped or is discarded, what was done is undone by a further job, so that the save worker never calls Discord. A
 save may be marked as refused while what it is about is being ended (`queue_records.mark_ending`),
 the mark saved with the change that begins the ending. *Rejected:* a second table of jobs, which
 would need its own numbering, stops and restart; and one worker for saves and posts together, which
@@ -1230,7 +1231,8 @@ later on the lane waits on, but its step carries no `Step.on_fault`: it catches 
 the permissions itself and ends with the problem in its result, so the queue goes on, and any other
 fault in it stops the lane as any job's does; what the member and the log channel are told is the
 core specification's [COR-ACC-020]. *Rejected:* stopping the lane on a refused role, as other jobs
-do, which would hold every change behind one lost permission until Retry or Discard was pressed.
+do, which would hold every change behind one lost permission until it was given back or the job
+discarded.
 
 Taking a driver's signup buttons down is the same kind of work: the signup is saved before it, and
 nothing later on the lane waits on it. Its step catches `discord.HTTPException` by name, as the

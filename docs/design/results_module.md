@@ -432,10 +432,10 @@ driver from a second team meanwhile. *Rejected:* refusing the save so that the p
 which refuses a paste already accepted.
 
 A job left stopped on the lane of a channel since deleted and replaced keeps its notice until
-Retry, Discard or one of the bot's own tries. It refuses no Approve and keeps no restart from
-putting the review back, both counting only the lane of the channel the submission row names ("A
-submission channel deleted by hand"). A review's prompt stopped there still holds the division
-against an amendment (`division_job_in_hand`) until then.
+Retry or Discard: its conversation has ended, so the bot makes no try of its own [COR-QUE-024]. It
+refuses no Approve and keeps no restart from putting the review back, both counting only the lane of
+the channel the submission row names ("A submission channel deleted by hand"). A review's prompt
+stopped there still holds the division against an amendment (`division_job_in_hand`) until then.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
@@ -1121,7 +1121,7 @@ deletion leaves the channel standing, so the hook answers nothing and the reply 
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
 made off the queue for it. A stop after the deletion leaves the reply alone, its notice going to the
 log channel as any stop's does, and the change tells its line once it ends, whichever way it does
-(Retry, Discard or a restart). What follows the deletion differs by change: the appeals approval's
+(Retry, Discard or a try of the bot's own). What follows the deletion differs by change: the appeals approval's
 `close` follows it and cannot be discarded, so a stop at it ends only through Retry or one of the
 bot's own tries, a restart's included; the amendment's appeals stage's `close` follows it and can be
 discarded; Cancel Amendment has no job after it.
