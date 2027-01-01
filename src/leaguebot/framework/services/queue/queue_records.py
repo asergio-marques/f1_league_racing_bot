@@ -229,9 +229,9 @@ async def pending_job_on(
     """The job the queue holds, as (number, stopped, lane), or None where no lane holds one.
 
     Read on *db*, the caller's connection and transaction. Every lane is read, the league's and
-    each conversation's. A job *stopped* (failed, holding its lane until Retry or Discard) comes
-    first; else the first job not yet done of the oldest change still queued or running, which is
-    the one its lane's worker runs next.
+    each conversation's. A job *stopped* (failed, holding its lane until Retry, Discard or a try of
+    the bot's own clears it) comes first; else the first job not yet done of the oldest change
+    still queued or running, which is the one its lane's worker runs next.
 
     *passing_over* names, by the key each change was asked under, changes the caller will drop in
     the transaction it reads in (`drop_queued_on`): a change **still queued** under one of them,

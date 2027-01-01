@@ -431,11 +431,11 @@ is about to restore, which is seen and cleared by pasting again; the cross-sessi
 driver from a second team meanwhile. *Rejected:* refusing the save so that the paste is sent again,
 which refuses a paste already accepted.
 
-A job left stopped on the lane of a channel since deleted and replaced keeps its notice until Retry
-or Discard. It refuses no Approve and keeps no restart from putting the review back, both counting
-only the lane of the channel the submission row names ("A submission channel deleted by hand"). A
-review's prompt stopped there still holds the division against an amendment
-(`division_job_in_hand`) until then.
+A job left stopped on the lane of a channel since deleted and replaced keeps its notice until
+Retry, Discard or one of the bot's own tries. It refuses no Approve and keeps no restart from
+putting the review back, both counting only the lane of the channel the submission row names ("A
+submission channel deleted by hand"). A review's prompt stopped there still holds the division
+against an amendment (`division_job_in_hand`) until then.
 
 A division has no lane of its own. What must wait on a division reads the queue instead:
 `review_changes.division_job_in_hand` and `round_in_hand` give a review's, an approval's, an
@@ -1122,8 +1122,9 @@ any change. The hooks read what the steps' results hold and post nothing, so no 
 made off the queue for it. A stop after the deletion leaves the reply alone, its notice going to the
 log channel as any stop's does, and the change tells its line once it ends, whichever way it does
 (Retry, Discard or a restart). What follows the deletion differs by change: the appeals approval's
-`close` follows it and cannot be discarded, so a stop at it ends only through Retry; the amendment's
-appeals stage's `close` follows it and can be discarded; Cancel Amendment has no job after it.
+`close` follows it and cannot be discarded, so a stop at it ends only through Retry or one of the
+bot's own tries, a restart's included; the amendment's appeals stage's `close` follows it and can be
+discarded; Cancel Amendment has no job after it.
 
 `results.amend.close`, the close of an amendment ending itself on a refusal, deletes its channel
 too, and answers no press: it holds no reply, and the refusal said in the channel is what goes. Its

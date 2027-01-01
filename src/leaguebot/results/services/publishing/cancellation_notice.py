@@ -5,9 +5,9 @@ to the standings channel that the standings do not change for it, each sent as a
 **silent** message: it sits in the channel for anyone reading it and pings nobody. Each is a job of
 its own on the change queue
 (`cancellation_changes`): a channel set and gone, or a send Discord refuses, raises
-`StepFailedOnDiscord`, so that the queue stops until the channel stands again and Retry is
-pressed; a channel never set is answered "no channel is set", which the cancellation names; and a
-fault of the bot's own is raised as it is.
+`StepFailedOnDiscord`, so that the queue stops until the channel stands again and the job
+is tried again, by Retry or by the bot; a channel never set is answered "no channel is set", which
+the cancellation names; and a fault of the bot's own is raised as it is.
 
 `notices_on` is results' subscriber to core's `cancellation_notices` hook, handing back the job
 (`notify_results_steps`'s `NOTIFY_RESULTS`) that posts this note for the division told, inside the

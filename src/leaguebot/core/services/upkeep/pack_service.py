@@ -112,8 +112,8 @@ class PackRefused(Exception):
     The league has a current season: *season_number* and *stage* say which, the stage as the
     service parsed it where it read it (None for a season with no stage). Or the queue
     holds a job: *job_id* is the job the pack would wait on, *lane* the lane it is on, and
-    *stopped* says it failed and holds that lane until Retry or Discard. The other pair is then
-    None (or False).
+    *stopped* says it failed and holds that lane until Retry, Discard or a try of the bot's own
+    clears it. The other pair is then None (or False).
     """
 
     def __init__(

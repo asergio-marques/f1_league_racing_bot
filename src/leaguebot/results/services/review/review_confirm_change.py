@@ -20,8 +20,8 @@ entry staged ahead of it on the lane refuses it then. A staged pardon holds neit
 stage, posts the new question first and records it; a step of its own, `withdraw_approval`, then
 deletes the parts of the one it replaced, the state's and the row's, so that both stand until it
 has run. A post Discord refuses leaves the old question standing, still the one the row names, and
-a deletion it refuses stops the lane there with both standing, until Retry. The old one's Approve
-is refused meanwhile, as it is no longer the recorded one.
+a deletion it refuses stops the lane there with both standing, until Retry or one of the bot's own
+tries. The old one's Approve is refused meanwhile, as it is no longer the recorded one.
 
 An amendment's review is confirmed alike, in its amend channel, its message kept in memory alone.
 

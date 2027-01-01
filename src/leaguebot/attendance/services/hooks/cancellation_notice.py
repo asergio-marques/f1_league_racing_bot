@@ -5,9 +5,9 @@ racing and so where they learn they need not. A division's or a season's mention
 role as the check-in call does, the one notification of the cancellation; a round's, called off or
 ended as not held, mentions nobody and is posted silently, telling the drivers being the league's
 to do (#757). It is a job of its own on the change queue (`cancellation_changes`): a channel set and gone, or a send Discord refuses,
-raises `StepFailedOnDiscord`, so that the queue stops until the channel stands again and Retry is
-pressed; a channel never set is answered "no channel is set", which the cancellation names; and a
-fault of the bot's own is raised as it is.
+raises `StepFailedOnDiscord`, so that the queue stops until the channel stands again and the job
+is tried again, by Retry or by the bot; a channel never set is answered "no channel is set", which
+the cancellation names; and a fault of the bot's own is raised as it is.
 
 `notices_on` is attendance's subscriber to core's `cancellation_notices` hook, handing back the
 job (`notify_checkin_steps`'s `NOTIFY_CHECKIN`) that posts this notice for the division told,

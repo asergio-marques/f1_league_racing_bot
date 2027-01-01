@@ -95,7 +95,7 @@ nothing asks today: every opening that publishes (a last paste, a swap, a restar
 channel, a discarded approval, a discarded opening or prompt) is the queue's own, and a cancel
 publishes nothing. So its review is still owed, and `open` holds its tables back. The check does not
 judge whether the channel can be posted in: one that stands and cannot be stops the queue at the
-prompt's post, until it is set right and someone presses Retry.
+prompt's post, until it is set right and the job is tried again, by Retry or by the bot.
 
 **A channel found gone is replaced, not refused** [RES-REV-024]: one deleted with no deletion
 heard. Here, in `results.review.prompt` and in `results.appeals.open`, the results and standings
