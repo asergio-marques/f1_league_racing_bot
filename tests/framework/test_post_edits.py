@@ -14,7 +14,7 @@ from leaguebot.core.services.upkeep import backup_service
 from leaguebot.core.services.upkeep.pack_service import pack
 from leaguebot.framework.db.database import get_connection
 from tests.framework.test_change_queue import _lines
-from tests.support.change_queue import http_error, run_queue, stopped_job
+from tests.support.change_queue import discard_job, http_error, run_queue, stopped_job
 from tests.support.connections import close_lent_connections
 from tests.support.pack_hook import pack_hook
 from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
@@ -116,6 +116,28 @@ async def test_an_edit_never_brings_a_post_back(posting_env):  # noqa: F811
     assert await states(posting_env) == ["GONE"]
     assert await asked(posting_env) == []
     assert len([line for line in await _lines(posting_env) if "the bulletin of round:3" in line]) == 1
+
+
+async def test_a_post_left_up_by_a_discarded_replacement_is_still_edited(posting_env):  # noqa: F811
+    """A bulletin is up with the words "rain". Its words become "sun", Discord refuses the new one,
+    and a league admin discards it. Its number then changes. The message that is up is edited to show
+    the new number with its own words, so nobody is notified, and "sun" is not asked for again."""
+    await _up(posting_env, Bulletins(), role=900)
+    [message] = posting_env.pro.posted
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+    await discard_job(posting_env.bot, lane=PRO)
+    posting_env.pro.fails = None
+    tried, done = len(posting_env.pro.tries), len(posting_env.events)
+
+    await save_bulletin(posting_env, number=4)
+    await run_queue(posting_env.bot)
+
+    assert standing(posting_env.pro) == ["<@&900> No 4: rain (by hand)"]
+    assert posting_env.events[done:] == [("edit", posting_env.pro.id, message.id)]
+    assert len(posting_env.pro.tries) == tried
+    assert await asked(posting_env) == []
 
 
 @pytest.mark.parametrize("words", ["rain", LONG], ids=["a text of one message", "a text of three"])

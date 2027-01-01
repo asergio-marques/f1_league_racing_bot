@@ -9,7 +9,7 @@ import asyncio
 
 import pytest
 
-from tests.support.change_queue import restart_queue, run_queue, stopped_job
+from tests.support.change_queue import discard_job, restart_queue, run_queue, stopped_job
 from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     OTHER_CHANNEL,
     PRO,
@@ -19,7 +19,10 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     bulletin_channel,
     bulletin_kind,
     channel_row,
+    delete_by_hand,
     delete_channel,
+    heard,
+    listen,
     post_queue,
     post_rows,
     posting_env,
@@ -35,6 +38,10 @@ from tests.support.queue_jobs import missing_access, until
 
 _NOT_MOVED = pytest.mark.xfail(
     strict=True, reason="#1206: no post moves when its channel is changed yet")
+_LEFT_BEHIND = pytest.mark.xfail(
+    strict=True, reason="#1206: what is left of a post somebody deleted a part of does not move yet")
+_NOT_COMPARED = pytest.mark.xfail(
+    strict=True, reason="#1206: the bot does not compare its posts as it starts yet")
 
 RAIN = "No 1: rain (by hand)"
 SUN = "No 1: sun (by hand)"
@@ -241,3 +248,111 @@ async def test_a_stop_as_a_post_moves_leaves_one_copy(posting_env, other):  # no
     await start_again(posting_env)
 
     assert (standing(posting_env.pro), standing(other)) == ([], [RAIN])
+
+
+async def test_a_move_does_not_bring_back_a_discarded_replacement(posting_env, other):  # noqa: F811
+    """A bulletin is up. Its words change, the new one is refused, and a league admin discards it.
+    Pro's channel is then changed. The old bulletin moves as it stood and comes down from the old
+    channel, and the discarded words are posted nowhere."""
+    await _up(posting_env, role=900)
+    posting_env.pro.fails = missing_access()
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+    await discard_job(posting_env.bot, lane=PRO)
+    posting_env.pro.fails = None
+    tried = len(posting_env.pro.tries)
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    assert [(this.content, this.notifies) for this in other.tries] == [(f"<@&900> {RAIN}", [])]
+    assert standing(posting_env.pro) == []
+    assert len(posting_env.pro.tries) == tried
+    assert await asked(posting_env) == []
+
+
+@_NOT_COMPARED
+async def test_a_discarded_move_is_not_asked_for_again(posting_env, other):  # noqa: F811
+    """A bulletin is up, and Pro's channel is changed to one the bot may not post in. A league admin
+    discards the move. With the permission back, neither another save nor a restart moves the
+    bulletin. Pro's channel is changed to a third one, and the bulletin moves there."""
+    third = bulletin_channel(posting_env, 504)
+    await _up(posting_env)
+    await _move_discarded(posting_env, other)
+    tried = len(other.tries)
+
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+    await start_again(posting_env)
+    assert (standing(posting_env.pro), len(other.tries)) == ([RAIN], tried)
+    assert await asked(posting_env) == []
+
+    await save_rows(posting_env, channel_row(PRO, 504))
+    await run_queue(posting_env.bot)
+    assert (standing(posting_env.pro), standing(other), standing(third)) == ([], [], [RAIN])
+
+
+async def test_a_post_left_in_the_old_channel_by_a_discarded_move_is_still_edited(posting_env, other):  # noqa: F811
+    """A bulletin is up, Pro's channel is changed, the new one refuses it, and the move is discarded.
+    One save then changes the bulletin's number, and another its role. The message in the old channel
+    is edited to show each, so nobody is notified. Nothing more goes to the new channel, the move is
+    not asked for again and nothing is stuck."""
+    await _up(posting_env, role=900)
+    [message] = posting_env.pro.posted
+    await _move_discarded(posting_env, other)
+    tried, done = len(other.tries), len(posting_env.events)
+
+    shown = []
+    for changed in ({"number": 4}, {"role": 901}):
+        await save_bulletin(posting_env, **changed)
+        await run_queue(posting_env.bot)
+        assert await asked(posting_env) == []
+        shown += standing(posting_env.pro)
+
+    assert shown == ["<@&900> No 4: rain (by hand)", "<@&901> No 4: rain (by hand)"]
+    assert posting_env.events[done:] == [("edit", PRO_CHANNEL, message.id)] * 2
+    assert len(other.tries) == tried
+    assert await stopped_job(posting_env.db_path, PRO) is None
+
+
+@_LEFT_BEHIND
+@pytest.mark.parametrize("part", [0, 1, 2])
+async def test_what_is_left_of_a_post_deleted_in_part_moves_with_its_channel(posting_env, other, part):  # noqa: F811
+    """Somebody deletes one message of a bulletin that stands in three, and Pro's channel is then
+    changed. The two left are posted in the new channel in their order, notifying nobody, and then
+    deleted from the old one. The deleted part is not brought back, then or by another save. Once the
+    bulletin's words change, the new one goes up and both come down."""
+    await _up(posting_env, words=LONG, role=900)
+    listen(posting_env)
+    await delete_by_hand(posting_env, posting_env.pro, posting_env.pro.posted[part].id)
+    left, put_up = standing(posting_env.pro), len(posting_env.events)
+    assert len(left) == 2
+
+    await save_rows(posting_env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(posting_env.bot)
+    await heard(posting_env)
+    await save_bulletin(posting_env)
+    await run_queue(posting_env.bot)
+
+    assert (standing(posting_env.pro), standing(other)) == ([], left)
+    assert [(this.content, this.notifies) for this in other.tries] == [(each, []) for each in left]
+    assert [(what, where) for what, where, _message in posting_env.events[put_up:]] == [
+        *[("post", OTHER_CHANNEL)] * 2, *[("delete", PRO_CHANNEL)] * 2]
+    assert await asked(posting_env) == []
+
+    await save_bulletin(posting_env, words="sun")
+    await run_queue(posting_env.bot)
+    assert standing(other) == [f"<@&900> {SUN}"]
+    assert await asked(posting_env) == []
+
+
+async def _move_discarded(env, other) -> None:
+    """Change Pro's channel to *other*, which refuses the bulletin that stands, and have a league
+    admin discard the move. The channel then takes what it is sent."""
+    other.fails = missing_access()
+    await save_rows(env, channel_row(PRO, OTHER_CHANNEL))
+    await run_queue(env.bot)
+    await discard_job(env.bot, lane=PRO)
+    other.fails = None
