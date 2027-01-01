@@ -158,14 +158,14 @@ class Comparer:
                     called = kind.called(read, subject)
                     answer = kind.wanted(read, subject)
                     issued = records.get(subject, [])
-                    channel_id = None
-                    if any(each.state is PostState.UP for each in issued):
-                        if queue not in channels:
-                            channels[queue] = await kind.channel.read(db, queue)
-                        channel_id = channels[queue]
+                    if queue not in channels:
+                        channels[queue] = await kind.channel.read(db, queue)
+                    channel_id = channels[queue]
                     due_at = answer.due_at if isinstance(answer, Wanted) else None
                     differences.extend(
-                        Difference(work, kind.kind, subject, queue, called, kind.place, due_at)
+                        Difference(
+                            work, kind.kind, subject, queue, called, kind.place, due_at,
+                            channel_id)
                         for work in work_for(issued, answer, channel_id)
                     )
                 except Exception:  # noqa: BLE001 — that post is left as it is

@@ -18,6 +18,10 @@ own writes, its audit records and its log lines, so a stop leaves a step wholly 
 and a restart carries the change on from its first step not done. A step marked done is never run
 again.
 
+**Every save compares the posts** of the queues it touched (`StepResult.touches`) with those that
+are up, after its writes and before it commits (`_compare_in`), and saves the jobs that put them
+right with the change, so that a stop can't fall between the two.
+
 **A job is a change with one step** (`job_kinds`). Posts and work on Discord are carried out on the
 lane their queue names, one at a time, in `queue_order`'s order, and apart from the lane's changes
 with a chain of steps, which they neither hold nor are held by.
@@ -215,6 +219,7 @@ from leaguebot.framework.models.change import (
     WorkKind,
 )
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
+from leaguebot.framework.models.posts import Unworked
 from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.posting.comparer import Comparer
@@ -283,6 +288,7 @@ from leaguebot.framework.utils.log_lines import (
     retry_failed_line,
     stop_fault,
     unposted_picture_lines,
+    unworked_post_line,
     went_through_line,
 )
 from leaguebot.framework.utils.member_names import interaction_member, member_named
@@ -337,7 +343,8 @@ async def _confine(db: aiosqlite.Connection, writes: Collection[str] | None) -> 
     tables alone."""
     if writes is None:
         return
-    allowed = {name.lower() for name in writes} | QUEUE_TABLES
+    # Every save may write the record of the posts and of the moments reached.
+    allowed = {name.lower() for name in writes} | QUEUE_TABLES | {"posts", "timed_steps"}
 
     def _authorise(
         action: int, table: str | None, _arg2: str | None, _database: str | None,
@@ -2359,6 +2366,11 @@ class ChangeQueue:
         if saved is None:
             return False
         lines = saved
+        # Only now that the save is committed: a bug whose line was rolled back is told again,
+        # and a lane given a post, or whose failed one is due, is seen.
+        self._comparer.told(saved.unworked)
+        if saved.asked:
+            self._signal.set()
 
         async def _told() -> None:
             links = await self._router.deliver_queued(
@@ -2792,7 +2804,45 @@ class ChangeQueue:
         await self._plan_steps(db, change, row, result.then)
         for follow_on in result.follow_ons:
             await self._ask_on(db, change, follow_on, now=now)
-        return SavedLines(ids, linked_id)
+        unworked, asked = await self._compare_in(db, change, result.touches, now)
+        for each in unworked:
+            line_id = await self._router.queue_log_on(db, unworked_post_line(each.called))
+            if line_id is not None:
+                ids.append(line_id)
+        return SavedLines(ids, linked_id, unworked, asked)
+
+    async def _compare_in(
+        self, db: aiosqlite.Connection, change: aiosqlite.Row,
+        touches: tuple[str, ...] | None, now: datetime,
+    ) -> tuple[tuple[Unworked, ...], bool]:
+        """Compare, on the save's *db* and before it commits, the posts of the queues *touches*
+        (None: every queue) with those that are up, and ask for what puts each right. A post that
+        already waits is not asked for again, and one that failed is tried at once where its
+        channel has changed. A save job's reply speaks of what it asked for or freed. The bugs met
+        are returned, with whether anything was asked for or freed."""
+        found = await self._comparer.compare(db, touches, now)
+        asked = False
+        for difference in found.differences:
+            change_type = self._type(difference.work.value)
+            payload = {
+                "kind": difference.kind, "subject": difference.subject,
+                "queue": difference.queue, "called": difference.called,
+                "place": difference.place,
+                "due_at": None if difference.due_at is None else difference.due_at.isoformat(),
+            }
+            change_id, first_job = await self._write_change(
+                db, change_type, payload, origin=ChangeOrigin.BOT,
+                actor_id=change["actor_id"], actor_name=change["actor_name"],
+                actor_display=change["actor_display"], what=change_type.doing(payload), now=now,
+            )
+            if first_job is None and not await queue_store.free_post(
+                db, change_id, bound_for=difference.channel_id, at=now
+            ):
+                continue
+            asked = True
+            if change["work"] == WorkKind.SAVE.value:
+                await queue_store.add_tell(db, change_id, change["id"])
+        return found.unworked, asked
 
     @staticmethod
     async def _plan_steps(

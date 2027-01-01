@@ -122,6 +122,20 @@ async def waiting_post(db: aiosqlite.Connection, name: str) -> int | None:
     return None if row is None else int(row["id"])
 
 
+async def free_post(
+    db: aiosqlite.Connection, change_id: int, *, bound_for: int | None, at: datetime
+) -> bool:
+    """Make the failed post *change_id* due at *at*, where it was last tried for another channel
+    than *bound_for*, the one it would go to now. Whether it was."""
+    cursor = await db.execute(
+        "UPDATE queued_change_steps SET next_try_at = ? WHERE change_id = ? AND done_at IS NULL "
+        "AND failing_since IS NOT NULL AND json_type(result, '$.bound_for') IS NOT NULL "
+        "AND json_extract(result, '$.bound_for') IS NOT ?",
+        (at.isoformat(), change_id, bound_for),
+    )
+    return cursor.rowcount == 1
+
+
 async def add_tell(db: aiosqlite.Connection, change_id: int, save_id: int) -> None:
     """Have the reply of the save *save_id* speak of the post *change_id*."""
     await db.execute(

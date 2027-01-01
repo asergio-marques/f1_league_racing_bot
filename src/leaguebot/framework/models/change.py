@@ -180,6 +180,9 @@ class StepResult:
     follow_ons: tuple[FollowOn, ...] = ()
     linked: int | None = None
     drawn: DrawnKept | None = None
+    #: The queues the step's writes touched, whose posts alone the save compares; empty for none,
+    #: None where the step does not say, and every queue is compared.
+    touches: tuple[str, ...] | None = None
 
 
 #: The keys under which a job that drew a picture puts, on its result, the notices the picture came

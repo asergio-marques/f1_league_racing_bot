@@ -70,6 +70,7 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.framework.models.fault import LeagueToFix
+from leaguebot.framework.models.posts import Unworked
 from leaguebot.framework.utils.log_lines import drawn_notices_section
 
 if TYPE_CHECKING:
@@ -461,3 +462,7 @@ class SavedLines:
 
     ids: list[int]
     linked: int | None = None
+    #: The bugs met in comparing the posts, told by these lines.
+    unworked: tuple[Unworked, ...] = ()
+    #: Whether the comparison asked for a post, or freed one that waited.
+    asked: bool = False

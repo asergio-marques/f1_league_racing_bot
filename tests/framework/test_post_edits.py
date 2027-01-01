@@ -54,7 +54,6 @@ async def _up(env, world: Bulletins, **columns) -> None:
     assert await states(env) == ["UP"]
 
 
-@_NOT_EDITED
 async def test_a_changed_number_changes_the_message_that_is_up(posting_env):  # noqa: F811
     """A bulletin is up, mentioning its role. Its number changes twice, in two saves close together.
     The same message is edited once, to the last number; nothing is posted, so nobody is notified."""
@@ -71,7 +70,6 @@ async def test_a_changed_number_changes_the_message_that_is_up(posting_env):  # 
     assert (record["state"], record["message_ids"]) == ("UP", [before.id])
 
 
-@_NOT_EDITED
 async def test_an_edit_no_longer_needed_by_the_time_it_runs_is_not_made(posting_env):  # noqa: F811
     """A bulletin's number changes, and changes back before the edit is made. Nothing is edited."""
     await _up(posting_env, Bulletins())
@@ -84,7 +82,6 @@ async def test_an_edit_no_longer_needed_by_the_time_it_runs_is_not_made(posting_
     assert await asked(posting_env) == []
 
 
-@_NOT_EDITED
 async def test_a_stuck_edit_gives_way_to_a_new_post(posting_env):  # noqa: F811
     """A bulletin's edit is stuck for a permission, and then its words change. The new one goes up
     with the new number, the old one comes down, and the edit is not tried again."""
@@ -105,7 +102,6 @@ async def test_a_stuck_edit_gives_way_to_a_new_post(posting_env):  # noqa: F811
     assert await asked(posting_env) == []
 
 
-@_NOT_EDITED
 async def test_an_edit_never_brings_a_post_back(posting_env):  # noqa: F811
     """Somebody deletes a bulletin while the bot is off, so the bot finds out only as it goes to edit
     its number. Nothing is posted and nothing is stuck. The bulletin is recorded as gone, and one line
@@ -122,7 +118,6 @@ async def test_an_edit_never_brings_a_post_back(posting_env):  # noqa: F811
     assert len([line for line in await _lines(posting_env) if "the bulletin of round:3" in line]) == 1
 
 
-@_NOT_EDITED
 @pytest.mark.parametrize("words", ["rain", LONG], ids=["a text of one message", "a text of three"])
 @pytest.mark.parametrize("fault", ["it cannot be drawn", "Discord refuses it"])
 async def test_an_edit_swaps_a_picture_turns_it_into_text_and_back(posting_env, words, fault):  # noqa: F811

@@ -124,6 +124,8 @@ class Difference:
     called: str
     place: int
     due_at: datetime | None = None
+    #: The channel the post's queue posts to now, None where none is set.
+    channel_id: int | None = None
 
 
 @dataclass(frozen=True)

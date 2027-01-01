@@ -75,7 +75,6 @@ def _kinds_of(events) -> list[str]:
     return [what for what, _channel, _message in events]
 
 
-@_NOT_POSTED
 async def test_a_new_post_goes_up_before_the_old_one_comes_down(posting_env):  # noqa: F811
     """A bulletin is up and its words change. The new one is posted, mentioning the role again, and
     the old one is deleted after it; the record names the message now up."""
@@ -93,7 +92,6 @@ async def test_a_new_post_goes_up_before_the_old_one_comes_down(posting_env):  #
     assert [(each["message_ids"], each["channel_id"]) for each in up] == [([left.id], PRO_CHANNEL)]
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("fault", ["it cannot be drawn", "Discord refuses it",
                                    "the bot may not attach files"])
 async def test_a_picture_that_fails_goes_up_as_text_in_the_same_try(posting_env, fault):  # noqa: F811
@@ -125,7 +123,6 @@ async def test_a_picture_that_fails_goes_up_as_text_in_the_same_try(posting_env,
     assert all(reason in line for reason in reasons.get(fault, []))
 
 
-@_NOT_POSTED
 async def test_a_post_whose_picture_and_text_both_fail_is_tried_as_a_picture_again(posting_env):  # noqa: F811
     """A bulletin's picture cannot be drawn and its text is refused, the bot lacking a permission. A
     minute later both are put right, and it goes up as a picture."""
@@ -145,7 +142,6 @@ async def test_a_post_whose_picture_and_text_both_fail_is_tried_as_a_picture_aga
     assert await states(posting_env) == ["UP"]
 
 
-@_NOT_POSTED
 async def test_a_post_in_several_messages_is_recorded_replaced_and_deleted_whole(posting_env):  # noqa: F811
     """A bulletin too long for one message goes up as three, all of them recorded. A shorter one
     replaces it, and all three come down."""
@@ -162,7 +158,6 @@ async def test_a_post_in_several_messages_is_recorded_replaced_and_deleted_whole
     assert standing(posting_env.pro) == [SUN]
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("restarted", [
     pytest.param(False, id="the bot runs on"), pytest.param(True, id="a restart in between"),
 ])
@@ -187,7 +182,6 @@ async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(po
     assert record["message_ids"] == [message.id for message in posting_env.pro.posted]
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("picture", [None, "drawn"])
 async def test_a_post_discord_took_without_saying_so_is_not_posted_twice(posting_env, picture):  # noqa: F811
     """Discord posts a bulletin and its answer is lost on the way. The bot tries again a minute later
@@ -205,7 +199,6 @@ async def test_a_post_discord_took_without_saying_so_is_not_posted_twice(posting
     assert (record["state"], record["message_ids"]) == ("UP", [stands.id])
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("minutes, copies", [
     pytest.param(1, 1, id="back within a minute"), pytest.param(10, 2, id="back after ten"),
 ])
@@ -232,7 +225,6 @@ async def test_a_stop_after_posting_and_before_recording_loses_no_post(posting_e
     assert len(said) == copies - 1
 
 
-@_NOT_POSTED
 async def test_a_change_while_a_post_is_being_sent_brings_one_more(posting_env):  # noqa: F811
     """Discord is slow to take a bulletin, and its words change twice meanwhile; both saves go
     through before Discord answers. It then goes up once more, with the last words, and the first
@@ -253,7 +245,6 @@ async def test_a_change_while_a_post_is_being_sent_brings_one_more(posting_env):
     assert [this.content for this in posting_env.pro.tries] == [RAIN, SUN]
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("stuck", [
     pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
 ])
@@ -276,7 +267,6 @@ async def test_a_post_no_longer_wanted_by_the_time_it_runs_is_not_posted(posting
     assert not any(_buttons(message) for message in posting_env.bot.log_channel.posted)
 
 
-@_NOT_POSTED
 async def test_a_post_with_no_channel_set_waits_and_goes_up_as_soon_as_it_is_set(posting_env):  # noqa: F811
     """Pro has no bulletin channel. Its bulletin waits, with a notice naming the command that sets
     one. A save sets it, and the bulletin goes up at once, without waiting for the bot's next try."""
@@ -293,7 +283,6 @@ async def test_a_post_with_no_channel_set_waits_and_goes_up_as_soon_as_it_is_set
     assert standing(posting_env.pro) == [RAIN]
 
 
-@_NOT_POSTED
 async def test_a_discarded_post_is_recorded_and_the_one_it_would_replace_stays(posting_env):  # noqa: F811
     """A bulletin is up, and the one that would replace it is stuck. A league admin discards it: the
     old one stays up and is still recorded as up, and a later save that changes nothing on it
@@ -315,7 +304,6 @@ async def test_a_discarded_post_is_recorded_and_the_one_it_would_replace_stays(p
     assert await asked(posting_env) == []
 
 
-@_NOT_POSTED
 @pytest.mark.parametrize("gone", [0, 1, 2])
 async def test_a_deletion_passes_over_what_is_gone_already(posting_env, gone):  # noqa: F811
     """A bulletin in three messages is to come down, and one of them is no longer there. The other
@@ -333,7 +321,6 @@ async def test_a_deletion_passes_over_what_is_gone_already(posting_env, gone):  
     assert await _lines(posting_env) == []
 
 
-@_NOT_POSTED
 async def test_a_refused_deletion_holds_nothing_up_and_its_discard_links_to_each_message(posting_env):  # noqa: F811
     """Discord refuses to delete a bulletin that stands in three messages. The next bulletin goes up
     all the same. A league admin discards the deletion: the line names the bulletin and links to

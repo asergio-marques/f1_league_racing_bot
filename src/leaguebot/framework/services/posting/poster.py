@@ -223,6 +223,8 @@ class Poster:
         kept = {name: value for name, value in (ctx.kept or {}).items() if name != "sending"}
         kept["doubt"] = bool(kept.get("doubt")) or _stopped_long_ago(ctx)
         kept["tags"] = dict(kept.get("tags") or {})
+        # A try that fails is made again at once when the queue's posts go elsewhere.
+        kept["bound_for"] = channel_id
         await self._remove_kept(ctx, kept)
         channel: discord.TextChannel | None = None
         places: list[int] = []

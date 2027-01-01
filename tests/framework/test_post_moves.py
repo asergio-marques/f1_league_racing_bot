@@ -56,7 +56,6 @@ async def _up(env, **columns) -> None:
     assert await states(env) == ["UP"]
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("words", ["rain", LONG], ids=["one message", "three messages"])
 async def test_a_post_moves_whole_as_it_stood_and_notifies_nobody(posting_env, other, words):  # noqa: F811
     """A bulletin is up, in one message or in three, mentioning its role. One save changes Pro's
@@ -80,7 +79,6 @@ async def test_a_post_moves_whole_as_it_stood_and_notifies_nobody(posting_env, o
         OTHER_CHANNEL, [each.id for each in other.posted])
 
 
-@_NOT_MOVED
 async def test_a_post_that_changes_as_its_channel_does_goes_up_new_in_the_new_channel(posting_env, other):  # noqa: F811
     """One save changes Pro's channel and the bulletin's words. The new one goes up once, in the new
     channel, mentioning the role; the old one never moves, and comes down."""
@@ -93,7 +91,6 @@ async def test_a_post_that_changes_as_its_channel_does_goes_up_new_in_the_new_ch
     assert standing(posting_env.pro) == []
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("state", ["DISCARDED", "GONE", "LEFT"])
 async def test_a_post_that_is_not_up_does_not_move(posting_env, other, state):  # noqa: F811
     """The last bulletin of a round was discarded, deleted by hand, or left as its season was
@@ -110,7 +107,6 @@ async def test_a_post_that_is_not_up_does_not_move(posting_env, other, state):  
     assert await states(posting_env) == [state]
 
 
-@_NOT_MOVED
 async def test_a_post_that_is_to_come_down_comes_down_where_it_stands(posting_env, other):  # noqa: F811
     """A bulletin is no longer wanted, and Discord refuses to delete it. Pro's channel is changed:
     it is not posted in the new one, and is deleted from the old one once Discord allows it."""
@@ -130,7 +126,6 @@ async def test_a_post_that_is_to_come_down_comes_down_where_it_stands(posting_en
     assert await asked(posting_env) == []
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("replaces", [
     pytest.param(False, id="nothing up before it"), pytest.param(True, id="one up before it"),
 ])
@@ -156,7 +151,6 @@ async def test_a_post_stuck_in_the_old_channel_goes_up_at_once_in_the_new(postin
     assert await asked(posting_env) == []
 
 
-@_NOT_MOVED
 async def test_where_the_old_channel_is_gone_there_is_nothing_to_move(posting_env, other):  # noqa: F811
     """Pro's channel is deleted from the server while the bot is off, and Pro is given another. The
     bulletin that stood in it is not brought back and nothing is stuck. Once its words change, it
@@ -175,7 +169,6 @@ async def test_where_the_old_channel_is_gone_there_is_nothing_to_move(posting_en
     assert standing(other) == [SUN]
 
 
-@_NOT_MOVED
 async def test_a_post_stays_in_the_old_channel_until_the_new_one_takes_it(posting_env, other):  # noqa: F811
     """Pro's channel is changed to one the bot may not post in. The bulletin stays up in the old
     channel. Once the permission is there, it moves."""
@@ -192,7 +185,6 @@ async def test_a_post_stays_in_the_old_channel_until_the_new_one_takes_it(postin
     assert (standing(posting_env.pro), standing(other)) == ([], [RAIN])
 
 
-@_NOT_MOVED
 @pytest.mark.parametrize("last, stands_in", [
     pytest.param(504, 504, id="to a third channel"),
     pytest.param(PRO_CHANNEL, PRO_CHANNEL, id="and back"),
@@ -215,7 +207,6 @@ async def test_two_moves_close_together_make_one_or_none(posting_env, other, las
     assert len(posting_env.pro.tries) == 1
 
 
-@_NOT_MOVED
 async def test_a_channel_changed_again_while_a_post_is_moving_has_it_follow(posting_env, other):  # noqa: F811
     """Discord is slow to take a bulletin in its new channel, and the channel is changed again
     meanwhile. The bulletin ends up in the last one alone."""

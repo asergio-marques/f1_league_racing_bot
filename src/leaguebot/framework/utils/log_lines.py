@@ -876,6 +876,14 @@ def second_copy_line(called: str, channel: str) -> str:
     )
 
 
+def unworked_post_line(called: str) -> str:
+    """The log channel's line where a bug stopped the bot working out what *called* should show."""
+    return (
+        f"⚠️ A fault of the bot's own stopped it working out {called}, so what is up stays as it "
+        f"is. The host's log has the details."
+    )
+
+
 def deleted_by_hand_line(called: str) -> str:
     """The log channel's line for the post *called*, found deleted by somebody else."""
     return f"⚠️ Somebody deleted {called}, so it stays down until something on it changes."

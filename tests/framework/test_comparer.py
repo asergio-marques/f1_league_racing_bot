@@ -29,8 +29,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
     states,
 )
 
-_NOTHING_COMPARES = pytest.mark.xfail(
-    strict=True, reason="#1206: nothing compares what is up with what should be yet")
 
 #: A change of a fact that needs a new post, of each that needs an edit, and of one only shown.
 NEW_FACT = {"words": "sun"}
@@ -54,7 +52,6 @@ async def _up(env, *subjects: str, **columns) -> None:
         assert await states(env, subject) == ["UP"]
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("changed, asks", [
     pytest.param(NEW_FACT, [("post", "round:3")], id="a fact that needs a new post"),
     pytest.param(EDIT_FACT, [("edit", "round:3")], id="a fact that needs an edit"),
@@ -72,7 +69,6 @@ async def test_what_a_changed_fact_asks_for(posting_env, changed, asks):  # noqa
     assert await _save_alone(posting_env, row("round:3", **changed)) == asks
 
 
-@_NOTHING_COMPARES
 async def test_posts_are_compared_one_by_one_and_never_by_their_total(posting_env):  # noqa: F811
     """Round 3's bulletin says rain and round 4's sun. One save swaps them, so as many say each as
     before: both are posted again."""
@@ -86,7 +82,6 @@ async def test_posts_are_compared_one_by_one_and_never_by_their_total(posting_en
     assert sorted(found) == [("post", "round:3"), ("post", "round:4")]
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("state, same, edited, new", [
     pytest.param("DISCARDED", [], [], [("post", "round:3")], id="discarded"),
     pytest.param("GONE", [], [], [("post", "round:3")], id="deleted by hand"),
@@ -110,7 +105,6 @@ async def test_a_post_no_longer_up_comes_back_only_as_its_state_allows(  # noqa:
             await run_queue(posting_env.bot)
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("state, asks", [
     pytest.param("UP", [("delete", "round:3")], id="up"),
     pytest.param("DISCARDED", [], id="discarded"),
@@ -127,7 +121,6 @@ async def test_where_nothing_should_be_up_only_what_is_up_comes_down(posting_env
     assert await _save_alone(posting_env, row("round:3", state="nothing")) == asks
 
 
-@_NOTHING_COMPARES
 async def test_where_what_is_there_is_to_be_left_nothing_is_asked(posting_env):  # noqa: F811
     """Round 3's bulletin is up and round 4 has none. Both are to be left as they are, with new
     words: neither is posted, edited nor deleted."""
@@ -139,7 +132,6 @@ async def test_where_what_is_there_is_to_be_left_nothing_is_asked(posting_env): 
     ) == []
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("touches, asks", [
     pytest.param((PRO,), ["round:3"], id="it names Pro's"),
     pytest.param((), [], id="it names none of them"),
@@ -160,7 +152,6 @@ async def test_only_the_queues_a_save_says_it_touched_are_compared(posting_env, 
     assert world.reads == ([] if touches == () else [None if touches is None else [PRO]])
 
 
-@_NOTHING_COMPARES
 async def test_posts_due_together_go_up_by_when_each_was_due_and_then_by_the_fixed_order(posting_env):  # noqa: F811
     """One save makes four posts due in Pro: two kinds due at noon, whose places in the fixed order
     are 2 and 6, and one of each kind due an hour earlier. The earlier two go up first, and of those
@@ -182,7 +173,6 @@ async def test_posts_due_together_go_up_by_when_each_was_due_and_then_by_the_fix
         "verdict at 11", "forecast at 11", "verdict at noon", "forecast at noon"]
 
 
-@_NOTHING_COMPARES
 async def test_a_bug_in_working_out_one_post_leaves_that_post_alone_and_holds_up_nothing(posting_env):  # noqa: F811
     """Round 3's bulletin is up, and working it out now fails on a bug. A save that changes its words
     and adds round 4's goes through: round 4's goes up, round 3's stays as it was, no queue stops,
@@ -203,7 +193,6 @@ async def test_a_bug_in_working_out_one_post_leaves_that_post_alone_and_holds_up
     assert "RuntimeError" not in told[0]
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("between, lines", [
     pytest.param("nothing", 1, id="it goes on failing"),
     pytest.param("it works", 2, id="it worked in between"),
@@ -232,7 +221,6 @@ async def test_a_bug_in_working_out_a_post_is_told_once(posting_env, between, li
     assert len(told) == lines
 
 
-@_NOTHING_COMPARES
 async def test_a_bug_in_what_a_whole_kind_reads_leaves_that_kind_alone(posting_env):  # noqa: F811
     """Two kinds are up, and what the first reads fails on a bug. A save that changes both goes
     through: the first kind's post stays as it was, neither posted again nor deleted, the second's

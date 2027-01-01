@@ -32,9 +32,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import until
 
-_NOTHING_COMPARES = pytest.mark.xfail(
-    strict=True, reason="#1206: no save compares the posts before it is committed yet")
-
 
 async def _bulletins(env: Any) -> list[str]:
     async with get_connection(env.db_path) as db:
@@ -42,7 +39,6 @@ async def _bulletins(env: Any) -> list[str]:
         return [row["subject"] for row in await cursor.fetchall()]
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("fault", ["in the save", "as a post is asked for"])
 async def test_a_change_and_the_posts_it_asks_for_are_saved_together_or_not_at_all(posting_env, fault):  # noqa: F811
     """A member's save adds a bulletin, and a fault meets it in the save itself, or in the database
@@ -75,7 +71,6 @@ async def test_a_change_and_the_posts_it_asks_for_are_saved_together_or_not_at_a
     assert await states(posting_env) == ["UP"]
 
 
-@_NOTHING_COMPARES
 async def test_a_stop_straight_after_the_save_loses_no_post(posting_env):  # noqa: F811
     """The bot stops as soon as a save is committed, before anything is posted. It starts again, and
     the bulletin goes up, once."""
@@ -91,7 +86,6 @@ async def test_a_stop_straight_after_the_save_loses_no_post(posting_env):  # noq
     assert standing(posting_env.pro) == ["No 1: rain (by hand)"]
 
 
-@_NOTHING_COMPARES
 async def test_two_saves_close_together_make_one_post(posting_env):  # noqa: F811
     """Two saves change a bulletin's words before the first has been posted. It goes up once, with
     the later words."""
@@ -133,7 +127,6 @@ def _old_command(step: str, writes: frozenset[str] | None) -> Any:
     )
 
 
-@_NOTHING_COMPARES
 @pytest.mark.parametrize("step, writes", [
     pytest.param("a save", None, id="a saving step"),
     pytest.param("a record", None, id="a record"),
@@ -152,7 +145,6 @@ async def test_a_saving_step_of_today_s_commands_compares_too(posting_env, step,
     assert standing(posting_env.pro) == ["No 1: rain (by hand)"]
 
 
-@_NOTHING_COMPARES
 async def test_what_a_post_records_as_it_goes_up_is_compared_too(posting_env):  # noqa: F811
     """A second bulletin is wanted only once the first is up. One save adds both: the second goes up
     after the first, with no further save."""
