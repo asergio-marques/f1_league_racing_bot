@@ -24,8 +24,6 @@ from tests.support.queue_jobs import (
     until,
 )
 
-_NO_POSTS = "#1206: the queue has no posts of its own, and no queue for each division"
-
 PRO = "division:1"
 AM = "division:2"
 
