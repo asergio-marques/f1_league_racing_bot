@@ -161,7 +161,6 @@ async def test_the_reply_no_longer_promises_a_post_that_will_not_go_up(env, ends
     assert _reads(interaction) == says
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 @pytest.mark.parametrize("restarted", [
     pytest.param(False, id="fourteen minutes on"), pytest.param(True, id="after a restart"),
 ])

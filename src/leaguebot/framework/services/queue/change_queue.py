@@ -6,7 +6,8 @@ each pinned by a test in `tests/framework/test_change_queue.py`. The decisions t
 change is made of, a step's four kinds, its record and a fault's ending, are in `change_types`,
 which holds `Step` and `ChangeType`. What is read of the queue's tables by a function of its own,
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
-restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
+restored database), is in `queue_records`. The three kinds of job besides, a save, a post and work
+on Discord, are `job_kinds`'. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
 `replies`'. Which change is next on a lane is `queue_order`'s. The stop notice is `stop_notice`'s. Discard is `discards`'.
 The words for a failure are `FaultSorter`'s. `make_change_queue` makes the queue with every part it is made of.
 
@@ -16,13 +17,17 @@ own writes, its audit records and its log lines, so a stop leaves a step wholly 
 and a restart carries the change on from its first step not done. A step marked done is never run
 again.
 
+**A job is a change with one step** (`job_kinds`), carried out on the lane its queue names, one
+at a time and apart from the lane's changes with a chain of steps, which it neither holds nor is
+held by.
+
 **One change runs at a time on a lane, in the order asked.** One dispatcher task,
 `ChangeQueue._task`, is kept on the instance and started by `start()` (idempotent), from `start_up`
 and never from an interaction, so that it inherits no interaction's context. It wakes on the signal
 or when the next try falls due and starts one task per lane that has something to do, kept in
-`_workers`: `ALWAYS_RUN_LANES`' always (the league's own changes), and at most
-`CONVERSATION_LANES_AT_ONCE` conversations' besides, the oldest change first, the rest waiting for
-a slot. A league's repair settings (the ones that let it back into the bot, and every setting that
+`_workers`: every lane's but a conversation's at once (the league's, each division's, the hub's),
+and at most `CONVERSATION_LANES_AT_ONCE` conversations' besides, the oldest change first, the rest
+waiting for a slot. A league's repair settings (the ones that let it back into the bot, and every setting that
 points the bot at a channel; `setting_change` says which) run on the league lane too, and may
 overtake a stopped head there [ARC-CHG-028]. A lane's task holds that lane's lock (`QueueLocks.working`) while
 it drains the lane, and has a catch-all of its own, so that a fault outside any change pauses only
@@ -184,8 +189,9 @@ from leaguebot.framework.models.change import (
     Verdict,
     VerdictKind,
     left_standing,
+    WorkKind,
 )
-from leaguebot.framework.models.fault import FaultKind
+from leaguebot.framework.models.fault import FaultKind, NoLongerNeeded
 from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
@@ -203,8 +209,14 @@ from leaguebot.framework.services.queue.change_types import (
     TakenDown,
 )
 from leaguebot.framework.services.queue.discards import Discards
+from leaguebot.framework.services.queue.job_kinds import Job, job_type
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
-from leaguebot.framework.services.queue.queue_order import QueueOrder, read_steps, stopped_jobs
+from leaguebot.framework.services.queue.queue_order import (
+    QueueOrder,
+    read_steps,
+    stopped_jobs,
+    worker_of,
+)
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import LentReply, Replies
 from leaguebot.framework.services.queue.stop_notice import StopNotice
@@ -255,8 +267,12 @@ class _StoodStill(Exception):
 #: looks again, so that it neither ends nor spins.
 WORKER_PAUSE_AFTER_FAULT = 5.0
 
-#: How many conversations' lanes have a task at once, beside the league's, which always has its slot.
+#: How many conversations' lanes have a task at once. No other lane waits for a slot.
 CONVERSATION_LANES_AT_ONCE = 3
+
+
+def _is_conversation(lane: str) -> bool:
+    return lane.startswith("channel:")
 
 #: The queue's own tables: a conversation lane's save may always write them, since the job's mark,
 #: its audit records, its log lines and the changes it asks are the queue's, not the lane's.
@@ -395,7 +411,9 @@ class ChangeQueue:
             cursor = await db.execute("SELECT lane FROM queued_changes WHERE id = ?", (change_id,))
             row = await cursor.fetchone()
         first = next((row["id"] for row in steps if row["done_at"] is None), None)
-        stopped = await stopped_jobs(self._db_path, lane=row["lane"] if row is not None else None)
+        stopped = await stopped_jobs(
+            self._db_path, lane=row["lane"] if row is not None else None, steps_only=True
+        )
         return first, (stopped[0][2]["id"] if stopped else None)
 
     @property
@@ -404,10 +422,12 @@ class ChangeQueue:
         a channel (`typed_turns.turn_waiting`)."""
         return tuple(self._types.values())
 
-    def register(self, change_type: ChangeType) -> None:
-        """Make *change_type* known. A `SAVE` step carrying a `record` is refused: it writes in
+    def register(self, change_type: ChangeType | Job) -> None:
+        """Make *change_type* known, a job as the change type it is kept as (`job_type`). A `SAVE` step carrying a `record` is refused: it writes in
         its own run. So is a step that both ends on a fault and is undiscardable: it never stops
         a lane to be discarded."""
+        if not isinstance(change_type, ChangeType):
+            change_type = job_type(change_type)
         for step in change_type.steps.values():
             if step.on_fault is not None and step.undiscardable is not None:
                 raise ValueError(
@@ -764,12 +784,31 @@ class ChangeQueue:
         caller has made that check already, as `ask_after` does before it writes the first of two."""
         if check_repeat and await self._repeats(db, change_type, payload):
             return None
-        change_id = await queue_store.insert_change(
-            db, kind=change_type.kind, dedup_key=change_type.key(payload), payload=payload,
-            origin=origin, actor_id=getattr(member, "id", None),
+        return await self._write_change(
+            db, change_type, payload, origin=origin, actor_id=getattr(member, "id", None),
             actor_name=None if member is None else str(member),
             actor_display=getattr(member, "display_name", None), what=what,
-            lane=change_type.lane(payload),
+        )
+
+    async def _write_change(
+        self,
+        db: aiosqlite.Connection,
+        change_type: ChangeType,
+        payload: dict[str, Any],
+        *,
+        origin: ChangeOrigin,
+        actor_id: int | None,
+        actor_name: str | None,
+        actor_display: str | None,
+        what: str,
+    ) -> tuple[int, int | None]:
+        """Write the row of *change_type*'s change and its opening steps on *db*: its id and the id
+        of its first job."""
+        change_id = await queue_store.insert_change(
+            db, kind=change_type.kind, dedup_key=change_type.key(payload), payload=payload,
+            origin=origin, actor_id=actor_id, actor_name=actor_name, actor_display=actor_display,
+            what=what, lane=change_type.lane(payload),
+            job=change_type.job_columns(payload, self._clock()),
         )
         first_job: int | None = None
         for position, planned in enumerate(change_type.opening_steps(payload)):
@@ -786,12 +825,14 @@ class ChangeQueue:
         """Whether *change_type*'s change repeats the last asked on its lane, not yet started.
 
         A bookkeeping change (`ChangeType.bookkeeping`) is not "asked for after" anything: the bot
-        notes it between two identical requests of a member, which must still be one request.
+        notes it between two identical requests of a member, which must still be one request. Nor
+        is a post or work on Discord, the bot's own too.
         """
         skipped = sorted(kind for kind, known in self._types.items() if known.bookkeeping)
         cursor = await db.execute(
             "SELECT dedup_key, state FROM queued_changes WHERE lane = ? "
-            f"AND kind NOT IN ({', '.join('?' * len(skipped))}) ORDER BY id DESC LIMIT 1",
+            f"AND kind NOT IN ({', '.join('?' * len(skipped))}) "
+            "AND work NOT IN ('POST', 'DISCORD') ORDER BY id DESC LIMIT 1",
             (change_type.lane(payload), *skipped),
         )
         last = await cursor.fetchone()
@@ -845,7 +886,7 @@ class ChangeQueue:
                 self._replies.adopt_kept(change_id, change_type.kind, change_type.key(payload))
                 return
             try:
-                stopped = await stopped_jobs(self._db_path, lane=lane)
+                stopped = await stopped_jobs(self._db_path, lane=lane, steps_only=True)
             except Exception:  # noqa: BLE001 — the change is saved and goes ahead whatever this does
                 log.error(
                     "could not tell whether the queue is stopped ahead of change %s; it is "
@@ -1124,26 +1165,28 @@ class ChangeQueue:
                 pass
 
     async def _dispatch(self) -> None:
-        """Start a task for each lane that has something to do and none: `ALWAYS_RUN_LANES`'
-        always, and a conversation's while fewer than `CONVERSATION_LANES_AT_ONCE` have one, the
-        oldest change first. A lane has something to do where its head can run now, or a stop
+        """Start a task for each lane that has something to do and none: a conversation's while
+        fewer than `CONVERSATION_LANES_AT_ONCE` have one, the oldest change first, and every other
+        lane's always. A lane has something to do where its head or its job can run now, or a stop
         notice of its own is due to be posted again. While the queue stands still, none."""
         if self._standstill_reason is not None:
             return
         async with get_connection(self._db_path) as db:
             heads = await self._order.runnable(db, None)
+            jobs = await self._order.next_jobs(db)
         wanted = [change["lane"] for change, _job in heads]
+        wanted += [worker_of(change) for change in jobs]
         for change, _steps, job in await stopped_jobs(self._db_path, without_notice=True):
             if self._notices.due(job) <= self._clock():
                 wanted.append(change["lane"])
         if self._first_pass:
             self._first_pass = False
             wanted.insert(0, LEAGUE_LANE)
-        conversations = sum(1 for lane in self._workers if lane not in ALWAYS_RUN_LANES)
+        conversations = sum(1 for lane in self._workers if _is_conversation(lane))
         for lane in dict.fromkeys(sorted(wanted, key=lambda each: each not in ALWAYS_RUN_LANES)):
             if lane in self._workers:
                 continue
-            if lane not in ALWAYS_RUN_LANES:
+            if _is_conversation(lane):
                 if conversations >= CONVERSATION_LANES_AT_ONCE:
                     continue
                 conversations += 1
@@ -1189,12 +1232,12 @@ class ChangeQueue:
         """
         if self._standstill_reason is not None:
             return None
-        conversations = sum(1 for lane in self._workers if lane not in ALWAYS_RUN_LANES)
+        conversations = sum(1 for lane in self._workers if _is_conversation(lane))
 
         def _counts(lane: str) -> bool:
             if lane in self._workers:
                 return False
-            return lane in ALWAYS_RUN_LANES or conversations < CONVERSATION_LANES_AT_ONCE
+            return not _is_conversation(lane) or conversations < CONVERSATION_LANES_AT_ONCE
 
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
@@ -1258,7 +1301,7 @@ class ChangeQueue:
         """The lane of the change to work on next, across lanes; None where nothing can run."""
         async with self._locks.asking, get_connection(self._db_path) as db:
             change = await self._choose(db)
-        return None if change is None else str(change["lane"])
+        return None if change is None else worker_of(change)
 
     async def _advance(self, lane: str) -> bool | None:
         """Do the next unit of work on *lane*, its lock held: start a change, run a job, or finish
@@ -1271,16 +1314,16 @@ class ChangeQueue:
             change = await self._choose(db, lane)
             if change is None:
                 return None
-            self._locks.take_in_hand(change["lane"], change["id"])
+            self._locks.take_in_hand(lane, change["id"])
             try:
                 step_rows = await read_steps(db, change["id"])
             except BaseException:
-                self._locks.let_go(change["lane"])
+                self._locks.let_go(lane)
                 raise
         try:
             return await self._carry_out(change, step_rows)
         finally:
-            self._locks.let_go(change["lane"])
+            self._locks.let_go(lane)
 
     async def _carry_out(
         self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row]
@@ -1294,28 +1337,56 @@ class ChangeQueue:
                       exc_info=unknown)
             await self._stop(change, pending, unknown)
             return False
-        if change["state"] == ChangeState.QUEUED.value:
-            return await self._start(change, change_type, pending)
+        # A post or work on Discord has no check to make before it starts.
+        unchecked = change["work"] in (WorkKind.POST.value, WorkKind.DISCORD.value)
+        if change["state"] == ChangeState.QUEUED.value and not (unchecked and pending is None):
+            if not unchecked:
+                return await self._start(change, change_type, pending)
+            if not await self._take(change):
+                return False
         if pending is None:
             await self._finish(change, step_rows)
             return False
         return await self._run_step(change, change_type, step_rows, pending)
 
+    async def _take(self, change: aiosqlite.Row) -> bool:
+        """Mark a post or work on Discord as running, so that a request for the same post made
+        from now adds another; False where it was ended or removed meanwhile."""
+        async with self._locks.writing, get_connection(self._db_path) as db:
+            started = await queue_store.start_change(db, change["id"], overtaking=False)
+            await db.commit()
+        return started
+
     async def _choose(
         self, db: aiosqlite.Connection, lane: str | None = None
     ) -> aiosqlite.Row | None:
-        """The change to work on next, in strict order within each lane, on *lane* or across
-        lanes.
+        """What to work on next on *lane*, its change with a chain of steps before its job
+        (`QueueOrder.next_in_queue`), or across lanes, the one asked first. None while the queue
+        stands still (`stand_still`)."""
+        if self._standstill_reason is not None:
+            return None
+        change = await self._choose_change(db, lane)
+        if lane is not None:
+            return change or await self._order.next_in_queue(db, lane)
+        found = [change, *await self._order.next_jobs(db)]
+        return min(
+            (each for each in found if each is not None), key=lambda each: each["id"],
+            default=None,
+        )
+
+    async def _choose_change(
+        self, db: aiosqlite.Connection, lane: str | None
+    ) -> aiosqlite.Row | None:
+        """The change with a chain of steps to work on next, in strict order within each lane, on
+        *lane* or across lanes.
 
         A lane whose head's next job is stopped and not yet due (its `next_try_at` in the future,
         or none left) is not runnable and holds only itself, save for a queued change behind it
         that overtakes a stop (`QueueOrder.heads`), which is taken instead; the stopped head stays stopped
         and nothing else on the lane runs meanwhile. Of the runnable lanes' heads the one asked
         first, the lowest id, is taken, so that one runner carrying out one change at a time is
-        deterministic. None while the queue stands still (`stand_still`).
+        deterministic.
         """
-        if self._standstill_reason is not None:
-            return None
         for change, job in await self._order.runnable(db, lane):
             if (
                 job is not None and job["failing_since"] is not None
@@ -1902,7 +1973,18 @@ class ChangeQueue:
         What a post left standing is kept there too (`_kept_of`), and such a `NotFound` completes
         nothing: the job stops the queue, so that the messages are not lost with it.
         A hook that raises stops the lane, on the job's own fault.
+
+        A job (`job_kinds`) that raises `NoLongerNeeded` is over, not failed: a member's save is
+        refused with its words, and every other job is marked done as dropped.
         """
+        if isinstance(error, NoLongerNeeded) and change["work"] != WorkKind.STEPS.value:
+            if change["origin"] == ChangeOrigin.MEMBER.value and change["work"] == WorkKind.SAVE.value:
+                await self._refuse(change, Verdict.not_due(str(error)), row)
+                return False
+            return await self._complete(
+                change, row, StepResult(result={"dropped": True}),
+                await self._stopped_as(change, row, ctx),
+            )
         if self._already_gone(step, error, produced):
             lines: tuple[str, ...] = ()
             if step.kind is StepKind.EDIT and step.gone_line is not None:
@@ -2132,7 +2214,7 @@ class ChangeQueue:
         # behind once the try had cleared the stop, and a later failure would be read as the
         # Retry's.
         async with self._locks.asking:
-            if self._locks.in_hand(found[0]["lane"], found[0]["id"]):
+            if self._locks.in_hand(worker_of(found[0]), found[0]["id"]):
                 await refuse(
                     interaction,
                     f"⛔ Job #{found[2]['id']} is being tried now. Press Retry again once the "
@@ -2268,17 +2350,14 @@ class ChangeQueue:
         for is wanted whatever was asked for before.
         """
         change_type = self._type(follow_on.kind)
-        change_id = await queue_store.insert_change(
-            db, kind=follow_on.kind, dedup_key=change_type.key(follow_on.payload),
-            payload=follow_on.payload, origin=ChangeOrigin.BOT, actor_id=change["actor_id"],
-            actor_name=change["actor_name"], actor_display=change["actor_display"],
-            what=follow_on.what, lane=change_type.lane(follow_on.payload),
+        change_id, _first_job = await self._write_change(
+            db, change_type, follow_on.payload, origin=ChangeOrigin.BOT,
+            actor_id=change["actor_id"], actor_name=change["actor_name"],
+            actor_display=change["actor_display"], what=follow_on.what,
         )
         lendable = self._replies.to_lend(change)
         if lendable is not None:
             self._replies.lend(change_id, change_type, *lendable)
-        for position, planned in enumerate(change_type.opening_steps(follow_on.payload)):
-            await queue_store.insert_job(db, change_id, position, planned.name, planned.payload)
 
     async def _audit(
         self, db: aiosqlite.Connection, change: aiosqlite.Row, audit: AuditRecord

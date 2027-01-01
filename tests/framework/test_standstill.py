@@ -79,7 +79,6 @@ async def test_restating_the_reason_keeps_the_bot_still_and_tells_the_queue():
     queue.restate.assert_called_once_with(STOOD)
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: the queue has no saves, posts or work on Discord")
 @pytest.mark.parametrize("kind", ["save", "post", "work"])
 async def test_each_kind_of_job_stands_still_until_the_queue_is_resumed(env, kind):  # noqa: F811
     """One job is in hand and another is behind it in the same queue: two saves, two posts or two

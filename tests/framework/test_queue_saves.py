@@ -102,7 +102,6 @@ async def test_a_save_is_checked_again_in_its_own_transaction(env):
     assert checked_on is world.saves[-1]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 @pytest.mark.parametrize("turned_away, why", [
     pytest.param("refused", "The round is over.", id="refused when checked again"),
     pytest.param("unneeded", "the round was cancelled", id="no longer needed when checked again"),
@@ -226,7 +225,6 @@ async def test_a_save_of_the_bot_s_own_that_fails_is_tried_again_and_holds_only_
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SAVES)
 async def test_a_save_of_the_bot_s_own_no_longer_needed_is_dropped(env):
     """The bot asks for a save, and its round is cancelled before it runs. The save is dropped:
     nothing is saved, nothing is stuck, and what waited for it goes ahead."""

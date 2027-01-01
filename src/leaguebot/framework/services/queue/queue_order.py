@@ -1,10 +1,16 @@
 """Which change is next on each lane of the change queue (#1206). It reads only: what is saved of
 the choice is the queue's.
 
+A lane is a queue: the league's, a division's, the hub's or a conversation's, known by its name. It
+holds changes with a chain of steps and jobs (`job_kinds`), each chosen apart from the other.
+
 A lane's changes run one at a time, in the order asked. Its head is its RUNNING change, or else
 the QUEUED one with the lowest id, and nothing on the lane overtakes it, save a change of a kind
 marked `ChangeType.overtakes_a_stop` once the head is stopped. The kind itself says whether it is
 marked so: no list of kinds is kept.
+
+A lane's jobs run one at a time in the order asked, and one stopped on a failure holds those behind
+it.
 
 The jobs of a change, and the jobs the queue is stopped at, are read here too (`read_steps`,
 `stopped_jobs`): the queue and its stop notices both read them.
@@ -18,6 +24,7 @@ from datetime import datetime
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.models.change import WorkKind
 from leaguebot.framework.services.queue.change_types import ChangeType
 
 
@@ -33,23 +40,31 @@ async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite
     return list(await cursor.fetchall())
 
 
+def worker_of(change: aiosqlite.Row) -> str:
+    """The worker that carries *change* out, by name: its lane's."""
+    return str(change["lane"])
+
+
 async def stopped_jobs(
-    db_path: str, *, without_notice: bool = False, lane: str | None = None
+    db_path: str, *, without_notice: bool = False, lane: str | None = None,
+    steps_only: bool = False,
 ) -> list[tuple[aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row]]:
     """Every job the queue is stopped at, in job order, each with its change and the change's
     steps; with *without_notice*, only those whose stop notice is not saved (not landed, or
-    landed with its save failed), and with *lane*, only those on that lane."""
+    landed with its save failed), with *lane*, only those on that lane, and with *steps_only*, only
+    those of a change with a chain of steps."""
     missing = (
         " AND NOT EXISTS (SELECT 1 FROM stop_notices n WHERE n.name = 'job:' || s.id "
         "AND n.message_id IS NOT NULL)" if without_notice else ""
     )
     on_lane = "" if lane is None else " AND c.lane = ?"
+    of_steps = " AND c.work = 'STEPS'" if steps_only else ""
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "SELECT c.*, s.id AS job_id FROM queued_change_steps s "
             "JOIN queued_changes c ON c.id = s.change_id "
             "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
-            f"AND c.state IN ('QUEUED', 'RUNNING'){missing}{on_lane} ORDER BY s.id",
+            f"AND c.state IN ('QUEUED', 'RUNNING'){missing}{of_steps}{on_lane} ORDER BY s.id",
             () if lane is None else (lane,),
         )
         changes = list(await cursor.fetchall())
@@ -87,8 +102,8 @@ class QueueOrder:
     async def heads(
         self, db: aiosqlite.Connection, lane: str | None
     ) -> list[tuple[aiosqlite.Row, aiosqlite.Row | None]]:
-        """The head of each lane (or of *lane* alone), oldest first, each with its next job not
-        done. A lane's head is its RUNNING change, as one resumed after a stop, else its QUEUED
+        """The head of each lane's changes with a chain of steps (or of *lane*'s alone), oldest
+        first, each with its next job not done. A lane's head is its RUNNING change, as one resumed after a stop, else its QUEUED
         change with the lowest id, which nothing on that lane overtakes — save a change of a kind
         marked `ChangeType.overtakes_a_stop`, listed ahead of the head so it is taken
         first (the head and every ordinary change still wait behind it): a QUEUED one once the
@@ -100,8 +115,9 @@ class QueueOrder:
         other change behind it does."""
         on_lane = "" if lane is None else " AND c.lane = ?"
         cursor = await db.execute(
-            "SELECT * FROM queued_changes c WHERE c.state IN ('RUNNING', 'QUEUED') AND c.id = ("
-            "SELECT h.id FROM queued_changes h WHERE h.lane = c.lane "
+            "SELECT * FROM queued_changes c WHERE c.work = 'STEPS' "
+            "AND c.state IN ('RUNNING', 'QUEUED') AND c.id = ("
+            "SELECT h.id FROM queued_changes h WHERE h.lane = c.lane AND h.work = 'STEPS' "
             "AND h.state IN ('RUNNING', 'QUEUED') ORDER BY h.state = 'RUNNING' DESC, h.id LIMIT 1)"
             f"{on_lane} ORDER BY c.id",
             () if lane is None else (lane,),
@@ -115,6 +131,32 @@ class QueueOrder:
                     heads.append((overtaking, await self._next_job(db, overtaking["id"])))
             heads.append((change, job))
         return heads
+
+    async def next_jobs(self, db: aiosqlite.Connection) -> list[aiosqlite.Row]:
+        """The job each queue runs now (`next_in_queue`), for every queue that has one."""
+        cursor = await db.execute(
+            "SELECT DISTINCT lane FROM queued_changes WHERE work <> ? "
+            "AND state IN ('QUEUED', 'RUNNING')",
+            (WorkKind.STEPS.value,),
+        )
+        lanes = [row["lane"] for row in await cursor.fetchall()]
+        found = [await self.next_in_queue(db, lane) for lane in lanes]
+        return [change for change in found if change is not None]
+
+    async def next_in_queue(
+        self, db: aiosqlite.Connection, lane: str
+    ) -> aiosqlite.Row | None:
+        """The job *lane* runs now: its oldest not over, None where it has none or that one waits
+        for a try."""
+        cursor = await db.execute(
+            "SELECT c.*, s.failing_since, s.next_try_at FROM queued_changes c "
+            "LEFT JOIN queued_change_steps s ON s.change_id = c.id AND s.done_at IS NULL "
+            "WHERE c.lane = ? AND c.work <> ? AND c.state IN ('QUEUED', 'RUNNING') "
+            "ORDER BY c.id LIMIT 1",
+            (lane, WorkKind.STEPS.value),
+        )
+        change = await cursor.fetchone()
+        return None if change is None or self.waits_for_a_try(change) else change
 
     async def _overtake_in_progress(self, db: aiosqlite.Connection, head: aiosqlite.Row) -> bool:
         """Whether *head*'s lane carries a change already RUNNING past the stop
@@ -142,7 +184,7 @@ class QueueOrder:
         running past the stop (`overtook_a_stop`), whose kind overtakes a stop; None where there
         is none, or its own next job also waits for a try."""
         cursor = await db.execute(
-            "SELECT * FROM queued_changes WHERE lane = ? AND id > ? "
+            "SELECT * FROM queued_changes WHERE lane = ? AND id > ? AND work = 'STEPS' "
             "AND (state = 'QUEUED' OR (state = 'RUNNING' AND overtook_a_stop = 1)) "
             "ORDER BY id",
             (head["lane"], head["id"]),

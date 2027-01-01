@@ -1124,6 +1124,10 @@ CREATE TABLE open_confirmations (
 -- `overtook_a_stop` marks a change of a kind the queue lets run past its lane's own stopped head
 -- (`ChangeType.overtakes_a_stop`): it is RUNNING beside that head, which stays RUNNING and
 -- stopped, so the one-RUNNING-per-lane rule below is theirs alone and does not hold between them.
+-- `work` says which kind of job the row is (`WorkKind`): a change with its chain of steps (`STEPS`),
+-- or a save, a post or work on Discord, each with one step. `lane` is then the queue it goes
+-- through, and the one-RUNNING-per-lane rule holds for `STEPS` alone. `name` is the job's own name,
+-- `holds_up` whether anything waits behind it, and `due_at`, `place` and `part` a post's order.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1138,12 +1142,19 @@ CREATE TABLE "queued_changes" (
     what            TEXT    NOT NULL,
     acknowledged_at TEXT,
     lane            TEXT    NOT NULL DEFAULT 'league',
-    overtook_a_stop INTEGER NOT NULL DEFAULT 0
+    overtook_a_stop INTEGER NOT NULL DEFAULT 0,
+    work            TEXT    NOT NULL DEFAULT 'STEPS' CHECK (work IN
+                    ('SAVE', 'POST', 'DISCORD', 'STEPS')),
+    name            TEXT,
+    holds_up        INTEGER NOT NULL DEFAULT 1,
+    due_at          TEXT,
+    place           INTEGER NOT NULL DEFAULT 0,
+    part            INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');
 CREATE UNIQUE INDEX "queued_changes_one_running" ON "queued_changes" (lane)
-    WHERE state = 'RUNNING' AND overtook_a_stop = 0;
+    WHERE state = 'RUNNING' AND overtook_a_stop = 0 AND work = 'STEPS';
 
 -- queued_change_steps
 -- A change's steps in order, each a job of its own. `id` is the job's number, never renumbered:

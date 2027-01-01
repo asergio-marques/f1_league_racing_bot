@@ -58,6 +58,7 @@ from leaguebot.framework.models.change import (
     ChangeOrigin,
     DrawnNotices,
     FollowOn,
+    JobColumns,
     LEAGUE_LANE,
     PlannedStep,
     DRAWN_PICTURES,
@@ -421,6 +422,11 @@ class ChangeType:
         """The steps saved when the change is asked for with *payload*: *opening*, or where the
         kind opens by what it was asked (*plan*), what *plan* says of the payload."""
         return self.opening if self.plan is None else self.plan(payload)
+
+    def job_columns(self, payload: dict[str, Any], now: datetime) -> JobColumns:
+        """What the row of a change asked with *payload* at *now* holds of the job it is: a change
+        with its chain of steps, unless the kind is a job's (`job_kinds.JobType`)."""
+        return JobColumns()
 
 
 class ChangeRefused(LeagueToFix):

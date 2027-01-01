@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import LEAGUE_LANE, reasons_of, with_reasons_told
+from leaguebot.framework.models.change import reasons_of, with_reasons_told
 from leaguebot.framework.models.fault import FaultKind
 from leaguebot.framework.services.queue.change_types import ChangeType, StepContext
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
@@ -214,7 +214,7 @@ class StopNotice:
     async def _admins_to_notify(self, lane: str) -> int | None:
         """The league admins' role, where a stop notice of *lane* is to mention it, else None.
 
-        A league stop always mentions them; a conversation's only where no other conversation's
+        A stop of the league's, a division's or the hub's queue always mentions them; a conversation's only where no other conversation's
         stop notice stands (one that has landed, saved or not, on a job still stopped), so that a
         burst of conversations notifies them once. Asked only of a notice that has not landed, so a
         re-post, which is the first landing where the first post was refused, mentions them. A
@@ -223,7 +223,7 @@ class StopNotice:
         """
         config = await self._config.get_server_config()
         role = None if config is None else config.league_admin_role_id
-        if role is None or lane == LEAGUE_LANE:
+        if role is None or not lane.startswith("channel:"):
             return role
         unsaved = list(self._unsaved_notices)
         async with get_connection(self._db_path) as db:
@@ -233,8 +233,8 @@ class StopNotice:
                 "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
                 f"AND (n.message_id IS NOT NULL OR s.id IN ({','.join('?' * len(unsaved))})) "
                 "AND c.state IN ('QUEUED', 'RUNNING') "
-                "AND c.lane <> ? AND c.lane <> ? LIMIT 1",
-                (*unsaved, LEAGUE_LANE, lane),
+                "AND c.lane LIKE 'channel:%' AND c.lane <> ? LIMIT 1",
+                (*unsaved, lane),
             )
             standing = await cursor.fetchone()
         return None if standing is not None else role

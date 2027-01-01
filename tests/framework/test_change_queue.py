@@ -1525,7 +1525,6 @@ async def test_a_change_cut_off_by_a_stop_carries_on_from_the_first_step_not_don
     assert await _states(env) == ["DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: the queue has no saves, posts or work on Discord")
 @pytest.mark.parametrize("kind", ["save", "post", "work"])
 async def test_a_save_a_post_or_work_on_discord_cut_off_by_a_restart_is_finished(env, kind):
     """A member's save, a post or a role is in hand as the bot stops, with another of its kind

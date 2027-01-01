@@ -34,7 +34,6 @@ PRO = "division:1"
 AM = "division:2"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ORDER)
 async def test_saves_are_done_oldest_first_whichever_queue_they_were_asked_in(env):
     """Saves asked in two divisions' queues, the league's and a conversation's are done in the
     order they were asked, not queue by queue."""

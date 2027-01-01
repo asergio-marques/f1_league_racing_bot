@@ -45,6 +45,34 @@ class ChangeOrigin(str, Enum):
     BOT = "BOT"
 
 
+class WorkKind(str, Enum):
+    """What kind of job a row of `queued_changes` is, which says how the queue carries it out."""
+
+    #: Checks again and saves, in one transaction.
+    SAVE = "SAVE"
+    #: Puts a post right.
+    POST = "POST"
+    #: Gives or takes a role, or makes, locks or deletes a channel.
+    DISCORD = "DISCORD"
+    #: A change with its chain of steps. Deleted in slice 8 of #1206.
+    STEPS = "STEPS"
+
+
+@dataclass(frozen=True)
+class JobColumns:
+    """What a row of `queued_changes` holds of the job it is; the defaults are a change with its
+    chain of steps. *name* is the job's own name, *holds_up* whether anything waits behind it, and
+    *due_at*, *place* and *part* a post's order. The framework reads no meaning into a name
+    [ARC-LAY-006]."""
+
+    work: WorkKind = WorkKind.STEPS
+    name: str | None = None
+    holds_up: bool = True
+    due_at: str | None = None
+    place: int = 0
+    part: int = 0
+
+
 class StepKind(str, Enum):
     """What a step does, which fixes how the worker runs it and how it treats a failure.
 

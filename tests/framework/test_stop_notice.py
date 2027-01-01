@@ -321,7 +321,6 @@ async def test_a_shared_notice_is_over_once_its_last_edit_is_done(env):
     assert over.startswith("✅")
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_the_post_that_gets_stuck_next_has_a_notice_and_a_mention_of_its_own(env):
     """The calendar is stuck and then goes up, and the sheet behind it fails in its turn. One line
     says that the calendar is over, and the sheet, another problem, has a new notice, which mentions
@@ -368,7 +367,6 @@ async def test_the_notice_of_a_job_that_cannot_be_discarded_says_so_and_offers_r
     assert _buttons(notice) == BOTH
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_the_notice_of_a_bug_promises_only_the_tries_the_bot_will_make(env):
     """A post hits a bug in the bot. Its notice says the bot tries once more and then waits for Retry
     or the next restart. Where the log channel takes the notice only after that second try, it

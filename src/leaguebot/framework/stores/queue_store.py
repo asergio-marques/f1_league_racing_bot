@@ -17,7 +17,7 @@ from typing import Any
 import aiosqlite
 
 from leaguebot.framework.db.database import inserted_id
-from leaguebot.framework.models.change import ChangeOrigin, ChangeState
+from leaguebot.framework.models.change import ChangeOrigin, ChangeState, JobColumns
 from leaguebot.framework.models.fault import FaultKind
 
 # ── Asked for ───────────────────────────────────────────────────────────────────────────────────
@@ -35,15 +35,17 @@ async def insert_change(
     actor_display: str | None,
     what: str,
     lane: str,
+    job: JobColumns,
 ) -> int:
     """Queue a change, with no job yet (`insert_job`); its id."""
     cursor = await db.execute(
         "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-        "actor_name, actor_display, what, lane) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             kind, dedup_key, json.dumps(payload), origin.value, actor_id, actor_name, actor_display,
-            what, lane,
+            what, lane, job.work.value, job.name, int(job.holds_up), job.due_at, job.place,
+            job.part,
         ),
     )
     return inserted_id(cursor)

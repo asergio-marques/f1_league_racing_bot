@@ -542,7 +542,6 @@ def _queue_job(db: sqlite3.Connection, work: str, name: str, state: str) -> None
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
 async def test_a_job_s_kinds_of_work_match_the_enum(db_path):
     """Written twice, in the CHECK list and in `WorkKind`, and must not drift. A change that says
     nothing of its work is one of today's, with its chain of steps."""
@@ -572,7 +571,6 @@ async def test_only_one_job_waits_for_each_post(db_path):
     db.close()
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_KIND_OF_JOB)
 async def test_a_running_change_keeps_out_only_another_of_today_s_kind(db_path):
     """In one queue, a change with its chain of steps, a save and a post are all running: a second
     change with a chain of steps is refused."""

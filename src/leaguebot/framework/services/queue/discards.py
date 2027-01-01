@@ -31,7 +31,7 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import ChangeOrigin, ChangeState, FollowOn
+from leaguebot.framework.models.change import ChangeOrigin, ChangeState, FollowOn, WorkKind
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -39,6 +39,7 @@ from leaguebot.framework.services.queue.change_types import (
     SavedLines,
 )
 from leaguebot.framework.services.queue.queue_locks import QueueLocks
+from leaguebot.framework.services.queue.queue_order import worker_of
 from leaguebot.framework.services.queue.replies import Replies
 from leaguebot.framework.services.queue.stop_notice import StopNotice
 from leaguebot.framework.stores import queue_store
@@ -162,7 +163,7 @@ class Discards:
         gone = "⛔ That job no longer stops the queue, so there is nothing to discard."
         # Under the asking lock, which the worker holds as it chooses a change and takes it in hand.
         async with self._locks.asking:
-            if self._locks.in_hand(change["lane"], change["id"]):
+            if self._locks.in_hand(worker_of(change), change["id"]):
                 await refuse(
                     interaction,
                     f"⛔ Job #{found[2]['id']} is being tried now. Press Discard again once the "
@@ -171,7 +172,7 @@ class Discards:
                 )
                 return
         await self._hold_the_press(interaction)
-        async with self._locks.working(change["lane"]):
+        async with self._locks.working(worker_of(change)):
             async with self._locks.asking:
                 # Read again under the locks: a try that ended while this press waited for them
                 # may have kept more of its partial result, and the discard is saved from what
@@ -180,7 +181,10 @@ class Discards:
                 if found is not None:
                     change, steps, job = found
                     name = await self._name_job(change, steps, job)
-                    started = change["state"] == ChangeState.RUNNING.value
+                    # A job that waits to be tried again reads as not started, and is its
+                    # step's to discard all the same.
+                    started = (change["state"] == ChangeState.RUNNING.value
+                               or change["work"] != WorkKind.STEPS.value)
                     now = self._now()
                     follow_ons = () if started else self._discard_follow_ons(change)
                     saved = await self._save_discard(

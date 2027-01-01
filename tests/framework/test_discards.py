@@ -65,7 +65,6 @@ async def _stuck(env, kind: Any, name: str, **payload: Any) -> Any:
     return notice
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 async def test_a_discarded_post_is_not_posted_and_the_next_of_its_queue_goes_up(env):
     """Pro's calendar is stuck, with a sheet behind it. A league admin presses Discard: the sheet
     goes up, one line names the admin and the calendar, the discard is audited, and the buttons come
@@ -89,7 +88,6 @@ async def test_a_discarded_post_is_not_posted_and_the_next_of_its_queue_goes_up(
     assert await _discard_audits(env) == [{"actor_id": ADMIN["member_id"]}]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 @pytest.mark.parametrize("kind", ["post", "save"])
 async def test_discarding_a_job_ends_the_wait_of_what_waits_for_it_by_name(env, kind):
     """A post, or a save of the bot's own, is stuck, and a save waits for it by name. Discarding it
@@ -175,7 +173,6 @@ async def test_retry_on_the_notice_of_failed_edits_tries_each_of_them_and_works_
     assert await unfinished(env) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 @pytest.mark.parametrize("action, presser", [
     pytest.param("discard", _manager, id="a league manager discards"),
     pytest.param("discard", _nobody, id="a driver discards"),
@@ -200,7 +197,6 @@ async def test_a_press_by_who_may_not_make_it_changes_nothing(env, kind, action,
     assert len(_buttons(notice)) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 @pytest.mark.parametrize("goes_up", [
     pytest.param(True, id="the try posts it"), pytest.param(False, id="the try fails"),
 ])
@@ -246,7 +242,6 @@ async def test_a_press_while_the_post_is_being_tried_is_refused_and_the_try_s_ou
     assert len(world.tried) == (2 if goes_up else 3)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 @pytest.mark.parametrize("over", ["it went up", "it was discarded", "it is no longer needed"])
 async def test_a_press_on_the_notice_of_a_post_that_is_over_is_refused(env, over):
     """Pro's calendar was stuck, and has since gone up, been discarded, or been dropped as no longer
@@ -276,7 +271,6 @@ async def test_a_press_on_the_notice_of_a_post_that_is_over_is_refused(env, over
     assert await _discard_audits(env) == audits
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_DISCARDS)
 async def test_a_retry_of_a_stuck_post_that_fails_is_recorded_and_moves_no_later_try(env):
     """Pro's calendar has failed twice, and is next tried at six minutes. A league manager's Retry
     at three minutes fails too: one line says so, naming them, the calendar and the kind of fault,

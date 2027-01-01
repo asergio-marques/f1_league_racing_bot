@@ -30,7 +30,6 @@ PRO = "division:1"
 AM = "division:2"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 async def test_a_stuck_post_holds_the_later_posts_of_its_queue_and_of_no_other(env):
     """Pro's calendar is stuck: Pro's sheet waits behind it, while Am's sheet, the hub and a league
     notice go up. Once the calendar is up, Pro's sheet follows."""
@@ -50,7 +49,6 @@ async def test_a_stuck_post_holds_the_later_posts_of_its_queue_and_of_no_other(e
     assert world.done[3:] == ["pro calendar", "pro sheet"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 async def test_every_division_s_queue_works_at_the_same_time(env):
     """Five divisions each have a post that Discord is slow to take: all five are being sent at
     once, none waiting for another's queue."""
@@ -115,7 +113,6 @@ async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
     assert world.shown == ["old date", "new date"]
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
 @pytest.mark.parametrize("stuck, says_so", [
     pytest.param(False, False, id="not yet tried"),
     pytest.param(True, False, id="stuck"),
