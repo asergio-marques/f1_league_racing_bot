@@ -25,6 +25,7 @@ from tests.support.weather_posts import (
     rearmed,
     said,
     showing,
+    switch_off,
     weather_league,
 )
 
@@ -143,6 +144,32 @@ async def test_a_mystery_notice_still_stuck_as_the_race_starts_is_never_posted(t
 
     assert await stopped_job(env.db_path) is None
     assert showing(env.pro) == []
+
+
+@_NOT_COMPARED
+@pytest.mark.parametrize("then, shows", [
+    pytest.param("another format", [1], id="the round is given another format"),
+    pytest.param("weather off", [], id="weather is switched off"),
+])
+async def test_a_stuck_mystery_notice_no_longer_due_is_never_posted(tmp_path, then, shows):
+    """Pro's forecast channel refuses the notice. Four days before the race the round is given the Normal
+    format and a circuit, or weather is switched off. The channel takes posts again: the notice is not
+    posted, the round's forecast is where it now has one, and nothing is stuck."""
+    env = await weather_league(tmp_path, mystery=True)
+    env.pro.fails = missing_access()
+    await fall_due(env, 1)
+    await come_to(env, days=4)
+    assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+    if then == "another format":
+        await amend(env, format="NORMAL", track=OTHER_TRACK)
+    else:
+        await switch_off(env)
+
+    env.pro.fails = None
+    await come_to(env, days=3)
+
+    assert showing(env.pro) == shows
+    assert await stopped_job(env.db_path) is None
 
 
 @_NOT_COMPARED

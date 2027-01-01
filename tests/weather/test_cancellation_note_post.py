@@ -14,7 +14,7 @@ import pytest
 from tests.support.change_queue import discard_job, stopped_job
 from tests.support.posts import start_again
 from tests.support.queue_jobs import missing_access
-from tests.support.season_league import DIVISIONS, PRO
+from tests.support.season_league import DIVISIONS, PRO, cancel_division
 from tests.support.weather_posts import (
     ROUND,
     TRACK,
@@ -28,6 +28,7 @@ from tests.support.weather_posts import (
     said,
     set_channel,
     showing,
+    switch_off,
     weather_league,
 )
 
@@ -185,6 +186,25 @@ async def test_a_note_due_while_the_bot_was_off_goes_up_only_before_the_race(tmp
     await start_again(env)
 
     assert showing(env.pro) == shows
+
+
+@pytest.mark.parametrize("then", ["weather is switched off", "its division is cancelled"])
+async def test_a_note_not_yet_due_is_not_owed_once_weather_or_the_division_is_over(tmp_path, then):
+    """The round is called off six days before it, with nothing up, so that its note waits for Phase 1's
+    moment. Weather is switched off before then, or Pro is cancelled. The round's note never goes up."""
+    env = await weather_league(tmp_path)
+    await come_to(env, days=6)
+    await call_off(env)
+    if then == "weather is switched off":
+        await switch_off(env)
+    else:
+        await cancel_division(env.league, "Pro")
+        assert not env.league.errors, env.league.errors
+
+    await fall_due(env, 1, 2, 3)
+
+    assert "note" not in showing(env.pro)
+    assert await stopped_job(env.db_path) is None
 
 
 @_NOT_COMPARED
