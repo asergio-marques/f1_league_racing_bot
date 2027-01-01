@@ -7,12 +7,14 @@ today's kinds of change are in `test_change_queue_controls.py` and `test_change_
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import discord
 import pytest
 
 from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the fixture
+    NAMED,
     _lines,
     _queue,
     _try_at,
@@ -20,14 +22,22 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
 )
 from tests.framework.test_change_queue_controls import _buttons
 from tests.framework.test_change_queue_lanes import _notices, _pings_the_admins, _sends
-from tests.support.change_queue import http_error, restart_queue, run_queue
+from tests.support.change_queue import (
+    change_rows,
+    http_error,
+    restart_queue,
+    run_queue,
+    step_rows,
+)
 from tests.support.queue_jobs import (
     NEEDS,
+    WHAT,
     World,
     ask_job,
     missing_access,
     post_channel,
     post_kind,
+    save_kind,
     unfinished,
     work_kind,
 )
@@ -52,6 +62,14 @@ def _standing(env) -> list[Any]:
     return [message for message in env.bot.log_channel.posted if _buttons(message)]
 
 
+async def _number(env, name: str) -> str:
+    """The number of the job *name*, as the log channel writes it."""
+    [asked] = [row["id"] for row in await change_rows(env.db_path)
+               if json.loads(row["payload"])["name"] == name]
+    [job] = await step_rows(env.db_path, asked)
+    return f"#{job['id']}"
+
+
 def _rewritten(message: Any) -> int:
     """How many times the text of *message* was edited."""
     return sum("content" in call.kwargs for call in message.edit.await_args_list)
@@ -63,21 +81,35 @@ def _rewritten(message: Any) -> int:
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
-async def test_a_stuck_post_s_notice_says_what_is_wrong_what_fixes_it_what_waits_and_what_is_next(env):
+@pytest.mark.parametrize("by_bot, request_named, asker", [
+    pytest.param(True, "the start of the season", "the bot", id="posts the bot asked for"),
+    pytest.param(False, WHAT, NAMED, id="posts that follow a member's save"),
+])
+async def test_a_stuck_post_s_notice_says_what_is_wrong_what_fixes_it_what_waits_and_what_is_next(
+    env, by_bot, request_named, asker,
+):
     """The bot may not send messages in Pro's calendar channel, and a sheet and a lineup wait behind
-    the calendar. Pro's queue has one notice: it names the calendar, the channel and the permission,
-    the two that wait, and that the bot goes on trying every five minutes; it has both buttons."""
+    the calendar; the bot asked for the three, or they follow a member's save. Pro's queue has one
+    notice: it names the calendar by its job's number, the request and who asked, the channel and
+    the permission, the two that wait, and that the bot goes on trying every five minutes; it has
+    both buttons [COR-QUE-072]."""
     world = World(fails={"calendar": missing_access()})
     post_channel(env, CALENDAR, view_channel=True)
-    _queue(env, post_kind(world))
-    for name in ("calendar", "sheet", "lineup"):
-        await ask_job(env, "post", name, queue=PRO, by_bot=True, channel=CALENDAR)
+    _queue(env, save_kind(world), post_kind(world))
+    names = ("calendar", "sheet", "lineup")
+    if by_bot:
+        for name in names:
+            await ask_job(env, "post", name, queue=PRO, by_bot=True, what=request_named,
+                          channel=CALENDAR)
+    else:
+        await ask_job(env, "save", "move", queue=PRO, posts=names, channel=CALENDAR)
 
     await run_queue(env.bot)
 
     [notice] = _standing(env)
-    for said in ("calendar", f"<#{CALENDAR}>", "Send Messages", "sheet", "lineup",
-                 "every five minutes", "Retry", "Discard"):
+    for said in (await _number(env, "calendar"), f"calendar for {request_named} ({asker})",
+                 f"<#{CALENDAR}>", "Send Messages", "sheet", "lineup", "every five minutes",
+                 "Retry", "Discard"):
         assert said in notice.content
     assert _buttons(notice) == BOTH
 
@@ -85,8 +117,9 @@ async def test_a_stuck_post_s_notice_says_what_is_wrong_what_fixes_it_what_waits
 @pytest.mark.xfail(strict=True, reason=_NO_NOTICE)
 async def test_the_failed_edits_of_a_channel_share_one_notice_and_every_other_job_has_its_own(env):
     """Two edits fail in the check-in channel, one of them in another division's queue, and one in
-    the calendar's; two roles are refused. There is one notice for the first two edits, naming both,
-    one for the third, and one for each role. Those of the edits have Retry alone."""
+    the calendar's; two roles are refused. There is one notice for the first two edits, naming each
+    with its job's number, one for the third, and one for each role. Those of the edits have Retry
+    alone."""
     world = World(fails={name: missing_access() for name in (
         "check-in of round 3", "check-in of round 4", "calendar", "team role", "driver role")})
     _queue(env, post_kind(world, "edit", holds_up=False), work_kind(world))
@@ -104,8 +137,11 @@ async def test_the_failed_edits_of_a_channel_share_one_notice_and_every_other_jo
         return notice
 
     assert len(_standing(env)) == 4
-    assert _naming("check-in of round 3") is _naming("check-in of round 4")
-    assert _buttons(_naming("check-in of round 3")) == RETRY_ALONE
+    shared = _naming("check-in of round 3")
+    assert shared is _naming("check-in of round 4")
+    for name in ("check-in of round 3", "check-in of round 4"):
+        assert await _number(env, name) in shared.content
+    assert _buttons(shared) == RETRY_ALONE
     assert _buttons(_naming("calendar")) == RETRY_ALONE
     assert _buttons(_naming("team role")) == _buttons(_naming("driver role")) == BOTH
 

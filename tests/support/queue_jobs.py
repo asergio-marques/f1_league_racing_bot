@@ -139,8 +139,8 @@ def _common() -> dict[str, Any]:
 def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
     """A kind of save. Its payload may name the work on Discord it needs first (`first`), each
     piece done by a job of the kind `work` and undone by another, named "undo <name>", and the
-    posts that follow it (`posts`), each of the kind `post`, in the save's own queue and for its
-    payload's `channel`. *more* may give `works_while_ending`."""
+    posts that follow it (`posts`), each of the kind `post`, in the save's own queue, for its
+    payload's `channel` and for the same request. *more* may give `works_while_ending`."""
     from leaguebot.framework.models.change import FollowOn, StepResult, Verdict
     from leaguebot.framework.services.queue.job_kinds import FirstWork, SaveJob
 
@@ -163,7 +163,7 @@ def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
         world.done.append(name)
         return StepResult(follow_ons=tuple(
             FollowOn("post", {"name": post, "queue": ctx.payload["queue"],
-                              "channel": ctx.payload.get("channel")}, post)
+                              "channel": ctx.payload.get("channel")}, WHAT)
             for post in ctx.payload.get("posts", ())
         ))
 
@@ -224,18 +224,22 @@ def work_kind(world: World, kind: str = "work", **more: Any) -> Any:
 
 
 async def ask_job(env: Any, kind: str, name: str, *, queue: str = "league", by_bot: bool = False,
-                  interaction: Any = None, **payload: Any) -> int | None:
+                  interaction: Any = None, what: str | None = None,
+                  **payload: Any) -> int | None:
     """Ask for the job *name* of *kind* in *queue*: the bot's own where *by_bot*, else a member's,
-    through *interaction* where given. *payload* is the rest of what it is asked with."""
+    through *interaction* where given. *what* is the request as the log channel names it, by
+    default the job's name for the bot's own and `WHAT` for a member's. *payload* is the rest of
+    what it is asked with."""
     from leaguebot.framework.models.change import ChangeOrigin
 
     asked = {"name": name, "queue": queue, **payload}
     if isinstance(asked.get("due"), datetime):
         asked["due"] = asked["due"].isoformat()
     if by_bot:
-        return await env.bot.change_queue.ask(kind, asked, what=name, origin=ChangeOrigin.BOT)
+        return await env.bot.change_queue.ask(
+            kind, asked, what=what or name, origin=ChangeOrigin.BOT)
     return await env.bot.change_queue.ask(
-        kind, asked, what=WHAT, interaction=interaction or member_interaction(env.bot))
+        kind, asked, what=what or WHAT, interaction=interaction or member_interaction(env.bot))
 
 
 async def unfinished(env: Any) -> list[str]:
