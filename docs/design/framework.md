@@ -200,9 +200,10 @@ step's kinds, its record and a fault's ending in `change_types`', each pinned by
 - **One worker does every save**, oldest turn first across the lanes, and what a save came to is
   told off that worker, which waits for nothing on Discord [ARC-CHG-041]. A save gets its turn once
   nothing it waits for is left. The price is that a long save holds every other save.
-- **A job waits for another by name**, until no unfinished job of that name holds anything up.
-  Names, and what a job is about, are plain words the framework reads no meaning into
-  [ARC-CHG-047]. The builder refuses two kinds of post that wait for each other [ARC-CHG-043].
+- **A job waits for another by name**, until no unfinished post that holds its lane, save or work
+  on Discord has that name. Names, and what a job is about, are plain words the framework reads no
+  meaning into [ARC-CHG-047]. The builder refuses two kinds of post that wait for each other
+  [ARC-CHG-043].
 - **Work on Discord a save needs first is a job of its own** that the save waits for, and what was
   done is undone by a further job where the save is refused, fails or is discarded, so that the
   save never calls Discord.

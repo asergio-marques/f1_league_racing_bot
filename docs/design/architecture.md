@@ -905,8 +905,9 @@ try. Its posts and its work on Discord are chosen apart from those changes, whic
 nor are held by. Posts go up by the time each was due, then the place of its kind, then its part,
 all saved with the job, so that a restart changes nothing. A stuck post holds the later posts of
 its lane; an edit, a deletion and work on Discord neither hold a post nor are held by one. A job
-that waits for another by name steps aside until no unfinished job of that name holds anything up,
-so that it never blocks the one it waits for, on whatever lane that stands.
+that waits for another by name steps aside until no unfinished post that holds its lane, save or
+work on Discord has that name, so that it never blocks the one it waits for, on whatever lane that
+stands.
 
 Lanes run side by side: every lane that is not a conversation's at once, and at most three
 conversation lanes with them, the rest waiting oldest change first. One worker besides does every
@@ -1100,20 +1101,22 @@ the latest correction choices are kept, but to tell a press on a replaced messag
 its buttons. *Rejected:* keeping each message's id to find its buttons by, which would add a stored
 id for every question and every earlier set of choices.
 
-A deletion that fails stops its lane like any other job. A deletion that follows a post which was
-discarded deletes nothing, since the post left no new message for the old one to give way to. A
-deletion that is discarded leaves both messages standing.
+A deletion that is a step of a chain stops its lane where it fails, like any other step. A deletion
+that follows a post which was discarded deletes nothing, since the post left no new message for the
+old one to give way to. A deletion that is discarded leaves both messages standing.
 
 ### A job that fails is stuck until it is cleared
 
 - [ARC-CHG-023] A job that fails shall be stuck until it is cleared, save as beneath. A change with
   a chain of steps shall stop the later such changes of its lane, and a post its later posts; a
-  save, an edit, a deletion and work on Discord shall hold only what waits for them by name.
+  save and work on Discord shall hold only what waits for them by name, and an edit or a deletion
+  shall hold nothing.
   *Held by:*
   `test_change_queue.py::test_a_fault_stops_the_change_and_keeps_what_earlier_steps_saved`,
   `test_queue_posts.py::test_a_stuck_post_holds_the_later_posts_of_its_queue_and_of_no_other`,
   `test_queue_saves.py::test_a_save_of_the_bot_s_own_that_fails_is_tried_again_and_holds_only_what_names_it`,
-  `test_discord_work.py::test_a_refused_role_holds_only_what_names_it_and_is_tried_again`.
+  `test_discord_work.py::test_a_refused_role_holds_only_what_names_it_and_is_tried_again`,
+  `test_queue_order.py::test_a_failed_edit_or_deletion_holds_back_no_post_even_one_that_waits_for_its_name`.
   - [ARC-CHG-024] A league's setting shall end on a fault and let its lane go on, except one that
     recalculates and posts as `/attendance sync` does.
     *Held by:*

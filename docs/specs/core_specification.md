@@ -360,7 +360,7 @@
   - [COR-QUE-032] The member whose saved change is followed by a stuck post shall be told so while their acknowledgement can be updated [COR-QUE-096].
   - [COR-QUE-033] A save the bot asked for that fails, whose check cannot be made, or whose check refuses it for a reason the league can put right, shall be tried again as a post is, and holds back only what waits for it.
   - [COR-QUE-034] A member's change whose check cannot be made is not tried again: nothing is saved, as [COR-QUE-092] has it.
-- [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, tried and cleared as "Clearing a stop" has it. An edit or a deletion that fails holds back nothing but what waits for it, and nothing holds it back. So it is with a role or a channel that cannot be given, taken, made, locked or deleted. The messages that are not such jobs are:
+- [COR-QUE-035] Every message the bot posts, edits or deletes is a job of a change, tried and cleared as "Clearing a stop" has it. An edit or a deletion that fails holds back nothing, and nothing holds it back. A role or a channel that cannot be given, taken, made, locked or deleted holds back nothing but what waits for it. The messages that are not such jobs are:
   - [COR-QUE-036] a line of the log channel [COR-LOG-021];
   - [COR-QUE-037] a reply to a member's command, button or form;
   - [COR-QUE-038] the notice of a stop [COR-QUE-075];
