@@ -79,7 +79,9 @@ class SaveJob(_Job):
     """A save: checked again and written in one transaction. `check(db, ctx)` and `run(db, ctx)`
     read and write on *db* alone and await nothing else [ARC-DAT-006]; *doing* says what it does.
     *waits_for* names the jobs it waits for, *first* the work on Discord it needs before it, and
-    *works_while_ending* says its saves go through while what they are about is being ended."""
+    *works_while_ending* says its saves go through while what they are about is being ended.
+    *repeatable* says the same save may be asked again before it has started; else it is refused
+    as a repeat."""
 
     work: ClassVar[WorkKind] = WorkKind.SAVE
     check: Callable[[aiosqlite.Connection, CheckContext], Awaitable[Verdict]]
@@ -88,6 +90,7 @@ class SaveJob(_Job):
     waits_for: Callable[[Payload], tuple[str, ...]] = _no_names
     first: Callable[[Payload], tuple[FirstWork, ...]] = lambda _payload: ()
     works_while_ending: bool = False
+    repeatable: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -224,5 +227,6 @@ def job_type(job: Job) -> JobType:
     )
     return JobType(
         kind=job.kind, opening=(PlannedStep(job.kind),), steps={job.kind: step}, check=_check,
-        key=job.name, doing=called, outcome=_outcome, repeatable=True, lane=job.queue, job=job,
+        key=job.name, doing=called, outcome=_outcome, lane=job.queue, job=job,
+        repeatable=job.repeatable if isinstance(job, SaveJob) else True,
     )

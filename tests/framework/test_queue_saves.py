@@ -445,3 +445,21 @@ async def test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlie
 
     release.set()
     await until(lambda: bool(arrived))
+
+
+async def test_the_same_save_asked_twice_before_it_starts_is_refused_the_second_time(env):
+    """A member's save is asked, then asked again before it has started: the second is refused as a
+    repeat. Once another save has been asked for in its queue, the same one is accepted again
+    [COR-QUE-015]."""
+    world = World()
+    _queue(env, save_kind(world))
+    again = member_interaction(env.bot)
+    await ask_job(env, "save", "move")
+
+    assert await ask_job(env, "save", "move", interaction=again) is None
+    assert "has already been asked for" in str(again.response.send_message.call_args)
+    await ask_job(env, "save", "other")
+    assert await ask_job(env, "save", "move") is not None
+    await run_queue(env.bot)
+
+    assert world.done == ["move", "other", "move"]
