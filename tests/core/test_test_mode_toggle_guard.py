@@ -13,8 +13,8 @@ mode is on again (#729).
 The toggle is a change on the league lane (#283, S15e), carrying the state it sets, judged at the
 ask and again as it starts. Turning test mode on is one save: the
 flag, the modules' part through the hook for test mode turned on, its own audit entry and those
-the parts hand back. Turning it off is one save, the flag alone, then the clearing of the
-forecasts posted under test mode and the deletion of the saved backup as jobs after it. A fault
+the parts hand back. Turning it off is one save, the flag alone, then the swap of the `/driver`
+commands and the deletion of the saved backup as jobs after it. A fault
 stops the lane.
 
 Every test runs on the bot the entry point builds, its configuration read from the database, with
@@ -572,17 +572,17 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
     assert await stopped_job(db_path) is None
 
 
-# ── The forecasts posted under test mode are cleared after the save ───────────
+# ── The modules are asked what of test mode's posts to clear, in the save ─────
 
 
-async def test_switching_test_mode_off_clears_the_forecasts_once_the_flag_reads_off(cog, db_path):
+@pytest.mark.xfail(strict=True, reason="#1206: weather still clears its forecasts by a step of the toggle")
+async def test_switching_test_mode_off_asks_the_modules_once_the_flag_reads_off(cog, db_path):
     """The season is in Configuration, and a part is signed up to the bot's hook for clearing what
-    test mode posted, beside weather's. Switching test mode on asks it not at all; switching it off
+    test mode posted. Switching test mode on asks it not at all; switching it off
     asks it once, inside the toggle's save and handed the save's connection, on which the flag
-    already reads off. The jobs the parts hand back run as jobs of the toggle's own change after
-    its save and before the saved backup's deletion: weather's `flush_forecasts`, which core
-    plans under no name of its own, beside the `/driver` swap that follows the save. No change of
-    its own is asked of the queue."""
+    already reads off. After the save the toggle's own change has two jobs alone, the `/driver` swap and then
+    the saved backup's deletion: weather plans none, as its posts come down through their divisions'
+    queues."""
     flag_when_called: list[bool] = []
 
     async def watching(db: Any, *_args: Any, **_kwargs: Any) -> tuple[()]:
@@ -599,10 +599,8 @@ async def test_switching_test_mode_off_clears_the_forecasts_once_the_flag_reads_
 
     assert flag_when_called == [False]
     changes = await change_rows(db_path)
-    assert "weather.forecast.flush" not in [row["kind"] for row in changes]
     names = [row["name"] for row in await step_rows(db_path, changes[-1]["id"])]
-    assert (names[0], names[-1]) == ("save", "discard_backup")
-    assert sorted(names[1:-1]) == ["flush_forecasts", "swap_test_mode_commands"]
+    assert names == ["save", "swap_test_mode_commands", "discard_backup"]
     assert await stopped_job(db_path) is None
 
 

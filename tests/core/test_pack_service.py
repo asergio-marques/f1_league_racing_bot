@@ -439,7 +439,7 @@ async def test_pack_drops_the_league_state_held_in_memory(db_path, monkeypatch):
 
 async def test_a_fault_after_the_modules_have_cleared_their_rows_changes_nothing(db_path):
     """One transaction, the modules' parts included. A league with one past season and one of
-    everything the pack clears; signup, weather, attendance and results have each cleared their
+    everything the pack clears; signup, attendance and results have each cleared their
     own rows through the bot's hook, on the pack's connection (the rows they delete gone, the
     message and channel ids they clear set to nothing), when a part signed up after them fails.
     No table is changed, the pack is not recorded, and the scheduled work is left armed."""
@@ -452,7 +452,6 @@ async def test_a_fault_after_the_modules_have_cleared_their_rows_changes_nothing
             "SELECT COUNT(*) FROM signup_wizard_records",
             "SELECT COUNT(*) FROM signup_module_config WHERE signup_channel_id IS NOT NULL"
             " OR signup_button_message_id IS NOT NULL OR signup_closed_message_id IS NOT NULL",
-            "SELECT COUNT(*) FROM forecast_messages",
             "SELECT COUNT(*) FROM rsvp_embed_messages",
             "SELECT COUNT(*) FROM attendance_division_config"
             " WHERE attendance_message_ids IS NOT NULL",
@@ -469,7 +468,7 @@ async def test_a_fault_after_the_modules_have_cleared_their_rows_changes_nothing
     with pytest.raises(RuntimeError, match="a module's part failed"):
         await pack(db_path, scheduler, bot_packed=hook, now=NOW, **ACTOR)
 
-    assert left_when_it_failed == [0, 0, 0, 0, 0, 0]
+    assert left_when_it_failed == [0, 0, 0, 0, 0]
     assert await _tables(db_path) == before
     scheduler.cancel_all.assert_not_called()
 

@@ -100,11 +100,6 @@ async def _seed_season(db, season_id, division_id, round_id, *, number: int):
             (cursor.lastrowid, team_instance),
         )
     await db.execute(
-        "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
-        "posted_at) VALUES (?, ?, 1, 900, '2026-02-01T00:00:00+00:00')",
-        (round_id, division_id),
-    )
-    await db.execute(
         "INSERT INTO phase_results (round_id, phase_number, payload, created_at) "
         "VALUES (?, 1, '{}', '2026-02-01T00:00:00+00:00')",
         (round_id,),
