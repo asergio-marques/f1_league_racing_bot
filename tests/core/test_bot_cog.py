@@ -2152,7 +2152,7 @@ async def _seed_pending_job(db_path: str, *, stopped: bool) -> int:
 
     Not *stopped*: the change waits its turn, its first job, #12, not yet run. *stopped*: its
     first job, #33, went through; its second, #34, failed on Discord more than an hour ago, its
-    stop notice stands in the log channel and the bot no longer tries it on its own.
+    stop notice stands in the log channel and no try of it is due.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(

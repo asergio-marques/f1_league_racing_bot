@@ -9,8 +9,9 @@ or channel then takes it down; a closing job counts what went. The hub refresh a
 wind-down are changes of their own, asked for in the switch-off's save.
 
 A job that fails stops the queue until it is cleared (owner, 2026-10-02): the bot tries it again
-after 1, 5, 10, 15, 30 and 60 minutes, then only Retry moves it on, and a league admin's Discard
-drops it. A removal discarded is named to the league with its link and not counted.
+after one minute, then every five for as long as it is needed, a league manager's Retry tries it at
+once, and a league admin's Discard drops it. A removal discarded is named to the league with its
+link and not counted.
 
 These run the real change types the builder registers, through the confirmation the league presses,
 on a database built by the migrations, with "now" pinned. Discord is a fake server whose channels

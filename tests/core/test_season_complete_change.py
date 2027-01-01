@@ -2601,7 +2601,8 @@ async def test_a_signup_channel_kept_after_a_refused_notice_is_not_reached_by_th
     closing notice, so the turns in their signup channel stand stopped at `signup_notice`. The
     completion then closes the window: it plans no `signup_notice` and no `close_signup` for
     105, locks nothing of theirs and arms no deletion; their channel is told nothing more, and
-    their stopped job is left stopped for Retry or Discard (decision 24)."""
+    their stopped job is left stopped, with no try of the bot's own, until Retry or Discard
+    finds it so [COR-QUE-024]."""
     league = await pending_completion_league(tmp_path, signups_open=True)
     kept = await _withdrew_with_the_notice_refused(league)
     await _asked(league)
