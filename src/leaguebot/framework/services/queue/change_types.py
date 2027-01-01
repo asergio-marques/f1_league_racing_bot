@@ -68,6 +68,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.framework.models.fault import LeagueToFix
 from leaguebot.framework.utils.log_lines import drawn_notices_section
 
 if TYPE_CHECKING:
@@ -422,9 +423,10 @@ class ChangeType:
         return self.opening if self.plan is None else self.plan(payload)
 
 
-class ChangeRefused(Exception):
+class ChangeRefused(LeagueToFix):
     """A bot change's check refused when the change started: the bot asked for what it may not
-    do, which is a fault in the bot and is handled as one."""
+    do. Its words are the check's reason, and the fault sorter reads it as one the league has to
+    put right (#1206)."""
 
 
 @dataclass(frozen=True)

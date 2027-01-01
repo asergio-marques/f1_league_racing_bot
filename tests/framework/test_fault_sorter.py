@@ -19,8 +19,6 @@ from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.change_types import ChangeRefused
 from tests.support.change_queue import http_error
 
-_NO_SORTER = "#1206: failures are not yet sorted into five kinds"
-
 DATABASE = "the bot could not read or write its database"
 REFUSED_BY_DISCORD = "Discord refused or failed a request from the bot"
 UNREACHED = "Discord could not be reached or did not answer"
@@ -53,7 +51,6 @@ def _calendar_channel(**granted: bool) -> Any:
     return channel
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 @pytest.mark.parametrize("error, kind, words", [
     pytest.param(Refused("⛔ Only a league manager may do that."), "NOT_ALLOWED",
                  "⛔ Only a league manager may do that.", id="refused"),
@@ -93,7 +90,6 @@ def test_a_failure_is_sorted_into_its_kind_with_the_words_to_show(error, kind, w
     assert (fault.kind.name, fault.words) == (kind, words)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 @pytest.mark.parametrize("code, named", [
     pytest.param(10003, "channel", id="a channel that is gone"),
     pytest.param(10011, "role", id="a role that is gone"),
@@ -108,13 +104,11 @@ def test_a_channel_or_role_that_is_gone_is_the_league_s_to_fix_and_is_named_as_s
     assert fault.fix
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 def test_a_server_not_loaded_yet_is_temporary():
     """The bot has just connected and Discord has not yet sent it the server: it waits."""
     assert _sorted(GuildUnavailable("the league's server is not in the cache")).kind.name == "TEMPORARY"
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 def test_a_job_may_say_itself_that_it_is_no_longer_needed_or_what_the_league_must_fix():
     """A job raises that it is no longer needed, or that the league must fix something, giving the
     words and what fixes it: both are kept as given."""
@@ -130,7 +124,6 @@ def test_a_job_may_say_itself_that_it_is_no_longer_needed_or_what_the_league_mus
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 @pytest.mark.parametrize("cause, kind", [
     pytest.param(http_error(discord.DiscordServerError, status=503, text="Unavailable"),
                  "TEMPORARY", id="Discord down"),
@@ -144,7 +137,6 @@ def test_a_job_s_failure_raised_from_another_error_is_sorted_by_that_error(cause
     assert _sorted(_caused("the calendar could not be posted", cause)).kind.name == kind
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 @pytest.mark.parametrize("granted, missing, held", [
     pytest.param({"view_channel": True}, ["Send Messages"], ["View Channel"], id="one missing"),
     pytest.param({}, ["View Channel", "Send Messages"], [], id="both missing"),
@@ -174,7 +166,6 @@ def test_a_missing_permission_is_named_with_its_channel_where_the_channel_is_kno
     assert not any(name in fault.words for name in held)
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 @pytest.mark.parametrize("error", [
     pytest.param(RuntimeError("raw detail"), id="a bug"),
     pytest.param(sqlite3.IntegrityError("raw detail"), id="the database"),
@@ -196,7 +187,6 @@ def test_neither_the_words_nor_the_fix_give_the_exception_s_name_or_message(erro
         assert raw not in shown
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_SORTER)
 def test_a_database_another_save_holds_is_temporary(tmp_path):
     """One connection holds the database's write lock and another asks for it: the error SQLite
     itself raises is sorted as temporary."""

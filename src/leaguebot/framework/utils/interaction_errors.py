@@ -48,7 +48,6 @@ and returns before any `on_error` runs; see `framework/utils/log_filters.py`.
 from __future__ import annotations
 
 import logging
-import sqlite3
 from typing import Any, Protocol
 
 import aiohttp
@@ -57,6 +56,7 @@ from discord import app_commands
 
 from leaguebot.framework.db.database import AUTOCOMPLETE_TIMEOUT_SECONDS
 from leaguebot.framework.models.recovery import RoundsFailed
+from leaguebot.framework.utils.fault_sorter import plain_words
 from leaguebot.framework.utils.member_names import interaction_member
 
 log = logging.getLogger(__name__)
@@ -175,22 +175,11 @@ BOT_FAULT = "the fault is in the bot, and its detail is in the host's log"
 
 
 def describe_fault(error: BaseException) -> str:
-    """The kind of fault *error* is, in plain words, never the exception itself.
-
-    A dropped connection or a timeout is Discord not being reached. No other `OSError` is, as it
-    can be a fault of the host's own files.
-
-    It does not follow a cause, so an error that gathers several faults reads as an internal
-    fault."""
+    """The kind of fault *error* is, in plain words, never the exception itself: the words of
+    `fault_sorter.plain_words`, a command's error unwrapped to the one beneath it."""
     if isinstance(error, app_commands.CommandInvokeError):
         error = error.original
-    if isinstance(error, sqlite3.Error):
-        return "the bot could not read or write its database"
-    if isinstance(error, discord.HTTPException):
-        return "Discord refused or failed a request from the bot"
-    if isinstance(error, (aiohttp.ClientError, ConnectionError, TimeoutError)):
-        return "Discord could not be reached or did not answer"
-    return "the bot hit an internal fault"
+    return plain_words(error)
 
 
 def describe(interaction: discord.Interaction, item: Any = None) -> str:
