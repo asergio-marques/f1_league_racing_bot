@@ -189,3 +189,22 @@ async def test_kinds_of_post_that_wait_for_each_other_stop_the_bot_from_starting
         _queue(env, *kinds)
 
     assert all(kind in str(refused.value) for kind in waits)
+
+
+@pytest.mark.parametrize("kind", ["post", "work"])
+async def test_a_member_can_ask_for_no_post_nor_work_on_discord_by_itself(env, kind):
+    """A post, or work on Discord, is asked for with a member's interaction: it is refused before
+    anything is saved or said to the member, so that no reply is left to promise it."""
+    from tests.support.change_queue import member_interaction
+    from tests.support.queue_jobs import work_kind
+
+    world = World()
+    _queue(env, post_kind(world), work_kind(world))
+    interaction = member_interaction(env.bot)
+
+    with pytest.raises(ValueError, match="is not a save"):
+        await ask_job(env, kind, "calendar", queue=PRO, interaction=interaction)
+
+    assert await unfinished(env) == []
+    interaction.response.send_message.assert_not_called()
+

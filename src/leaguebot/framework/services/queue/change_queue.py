@@ -714,6 +714,24 @@ class ChangeQueue:
         )
         return True
 
+    def _ask_a_save_alone(
+        self, kind: str, interaction: discord.Interaction | None
+    ) -> None:
+        """Raise where *kind* is a post or work on Discord and is asked with an *interaction*: a
+        member asks for a save, and its reply speaks of the posts that follow it. Such a job holds
+        no reply of its own, which would promise what a Discard takes away, and which a second
+        member asking for a post already waiting would take over."""
+        change_type = self._types.get(kind)
+        if (
+            interaction is not None
+            and isinstance(change_type, JobType)
+            and not isinstance(change_type.job, SaveJob)
+        ):
+            raise ValueError(
+                f"{kind} is not a save, so no member's interaction can ask for it: ask for a "
+                f"save whose posts follow it"
+            )
+
     async def ask(
         self,
         kind: str,
@@ -744,7 +762,10 @@ class ChangeQueue:
 
         *lent* is a command's own reply (`lend_reply`), for a change of a kind with a
         `tell_origin` to add its note to; a change refused, dropped or not saved is lent nothing.
+
+        A post or work on Discord asked with an interaction raises (`_ask_a_save_alone`).
         """
+        self._ask_a_save_alone(kind, interaction)
         while True:
             if await self._stood_against(
                 kind, payload, interaction=interaction, what=what, refusal_what=refusal_what,
@@ -1026,6 +1047,7 @@ class ChangeQueue:
         (`stand_still`), it is answered as `_stood_against` says, before the hold and again under
         the asking lock.
         """
+        self._ask_a_save_alone(kind, interaction)
         while True:
             if await self._stood_against(
                 kind, payload, interaction=interaction, what=what, refusal_what=refusal_what,
