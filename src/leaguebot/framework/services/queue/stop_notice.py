@@ -78,6 +78,7 @@ class _Landed:
     message_id: int
     words: str
     mentioned: bool
+    link: str | None
     reasons: tuple[tuple[int, tuple[tuple[str, str], ...]], ...] = ()
 
 
@@ -291,7 +292,7 @@ class StopNotice:
             ):
                 await self._save(name, _Landed(
                     notice["channel_id"], notice["message_id"], words, bool(notice["mentioned"]),
-                    self._reasons(found),
+                    notice["link"], self._reasons(found),
                 ))
         except Exception:  # noqa: BLE001 — the stop stands; the notice, or its save, is tried again
             log.error("could not post the stop notice %s", name, exc_info=True)
@@ -313,7 +314,8 @@ class StopNotice:
         if message is None:
             return False
         landed = _Landed(
-            message.channel.id, message.id, words, admins is not None, self._reasons(found)
+            message.channel.id, message.id, words, admins is not None, message.jump_url,
+            self._reasons(found),
         )
         self._unsaved_notices[name] = landed
         await self._save(name, landed)
@@ -336,7 +338,7 @@ class StopNotice:
             elif await self.shared(db, name, 0):
                 await stop_notice_store.record(
                     db, name, channel_id=landed.channel_id, message_id=landed.message_id,
-                    words=landed.words, mentioned=landed.mentioned,
+                    words=landed.words, mentioned=landed.mentioned, link=landed.link,
                 )
                 for job_id, reasons in landed.reasons:
                     cursor = await db.execute(

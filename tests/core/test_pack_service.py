@@ -301,7 +301,6 @@ async def test_pack_clears_the_confirmations_left_open(db_path):
     assert await _count(db_path, "open_confirmations") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: no table holds the stop notices or what is ending")
 async def test_pack_clears_the_stop_notices_and_what_is_being_ended(db_path):
     """A stop notice was never closed and a season's ending never lifted, with no job left that
     would do either. The pack clears both, so that the next league meets neither."""

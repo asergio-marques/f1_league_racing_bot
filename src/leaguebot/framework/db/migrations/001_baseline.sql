@@ -1135,7 +1135,8 @@ CREATE TABLE open_confirmations (
 -- a save or a post waits for, NULL where it waits for none: the wait is over when no unfinished job
 -- of such a name holds anything up. `needed_by` is the save a piece of work on Discord is done for,
 -- which that save waits for, and NULL for every other row. `tell` is a JSON list of the saves whose
--- replies speak of a post, NULL where none does.
+-- replies speak of a post, NULL where none does. `about` is what a post is about, and `called` what
+-- the lines call it; both are plain words to the queue, NULL for every other row.
 CREATE TABLE "queued_changes" (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     kind            TEXT    NOT NULL,
@@ -1161,7 +1162,9 @@ CREATE TABLE "queued_changes" (
     turn            INTEGER,
     waits_for       TEXT,
     needed_by       INTEGER,
-    tell            TEXT
+    tell            TEXT,
+    about           TEXT,
+    called          TEXT
 );
 CREATE INDEX "queued_changes_open" ON "queued_changes" (lane, id)
     WHERE state IN ('QUEUED', 'RUNNING');
@@ -1204,13 +1207,23 @@ CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at
 -- while the log channel has not taken it), `words` what it says, and `mentioned` whether it mentioned
 -- the league admins. A queue's and a channel's rows are deleted once no job of theirs is stopped, so
 -- that the next problem there has a notice of its own; a job's outlives its stop, and is deleted
--- where its tries start afresh. A pack clears the table, and a restore brings back none of it.
+-- where its tries start afresh. `link` is a link to the message. A pack clears the table, and a
+-- restore brings back none of it.
 CREATE TABLE stop_notices (
     name       TEXT    PRIMARY KEY,
     channel_id INTEGER,
     message_id INTEGER,
     words      TEXT    NOT NULL,
-    mentioned  INTEGER NOT NULL DEFAULT 0
+    mentioned  INTEGER NOT NULL DEFAULT 0,
+    link       TEXT
+);
+
+-- ending_marks
+-- One row for each name being ended, with the words a save about it is refused with. Lifted when the
+-- ending is over; a pack clears the table, and a restore brings back none of it.
+CREATE TABLE ending_marks (
+    name  TEXT PRIMARY KEY,
+    words TEXT NOT NULL
 );
 
 -- season_review_prompts

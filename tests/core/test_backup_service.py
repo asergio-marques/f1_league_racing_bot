@@ -1059,7 +1059,6 @@ async def test_a_restored_state_brings_back_no_queue(tmp_path):
     assert counts == (0, 0)
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: no table holds the stop notices or what is ending")
 async def test_a_restored_state_brings_back_no_stop_notice_and_nothing_being_ended(tmp_path):
     """A state is saved while a queue is stopped, its notice up, and a season is being ended. The
     restored state has neither the notice nor the mark of the ending, whose jobs are gone."""

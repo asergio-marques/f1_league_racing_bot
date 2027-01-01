@@ -22,6 +22,7 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
+    ChangeOrigin,
     FollowOn,
     JobColumns,
     PlannedStep,
@@ -37,6 +38,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.framework.stores import ending_mark_store
 
 Payload = dict[str, Any]
 
@@ -140,10 +142,26 @@ class JobType(ChangeType):
             return JobColumns(
                 job.work, name, job.holds_up, due.astimezone(timezone.utc).isoformat(),
                 job.place, job.part(payload), job.waits_for(payload),
+                about=job.about(payload), called=job.called(payload),
             )
         if isinstance(job, SaveJob):
             return JobColumns(job.work, name, waits_for=job.waits_for(payload))
         return JobColumns(job.work, name, holds_up=False)
+
+
+async def check_save(db: aiosqlite.Connection, job: SaveJob, ctx: CheckContext) -> Verdict:
+    """What the check of the save *job* finds on *db*: first that what it is about is not being
+    ended (`queue_records.mark_ending`), unless its kind works while ending, and then the job's own
+    check. A member's save about what is ending is refused with the mark's words, and the bot's own
+    is dropped."""
+    about = job.about(ctx.payload)
+    if about is not None and not job.works_while_ending:
+        words = await ending_mark_store.words_of(db, about)
+        if words is not None:
+            if ctx.origin is ChangeOrigin.MEMBER:
+                return Verdict.refuse(words)
+            return Verdict.not_due(words)
+    return await job.check(db, ctx)
 
 
 def first_work_of(change_type: ChangeType | None, payload: Payload) -> tuple[FirstWork, ...]:
@@ -186,7 +204,7 @@ def job_type(job: Job) -> JobType:
 
         async def _check(ctx: CheckContext) -> Verdict:
             async with get_connection(ctx.db_path) as db:
-                return await job.check(db, ctx)
+                return await check_save(db, job, ctx)
     else:
         called = job.called
         step_kind = StepKind.ACT

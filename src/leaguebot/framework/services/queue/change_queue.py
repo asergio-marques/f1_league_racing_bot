@@ -227,6 +227,7 @@ from leaguebot.framework.services.queue.job_kinds import (
     JobType,
     PostJob,
     SaveJob,
+    check_save,
     first_work_of,
     job_type,
     waiting_circle,
@@ -1975,8 +1976,9 @@ class ChangeQueue:
         None where it is, and for every other change."""
         if not isinstance(change_type, JobType) or not isinstance(change_type.job, SaveJob):
             return None
-        verdict = await change_type.job.check(
+        verdict = await check_save(
             db,
+            change_type.job,
             CheckContext(
                 json.loads(change["payload"]), self._bot, self._db_path,
                 ChangeOrigin(change["origin"]), change["id"],
@@ -2726,12 +2728,7 @@ class ChangeQueue:
     def _followed(self, post: aiosqlite.Row) -> FollowedPost:
         """How the post of the row *post* (`queue_store.posts_told_to`) stands. It is stuck once
         its notice is owed (`StopNotice.told`)."""
-        change_type = self._types.get(post["kind"])
-        called = (
-            change_type.job.called(json.loads(post["payload"]))
-            if isinstance(change_type, JobType) and isinstance(change_type.job, PostJob)
-            else str(post["what"])
-        )
+        called = post["called"] or str(post["what"])
         result = json.loads(post["job_result"]) if post["job_result"] else {}
         if post["state"] == ChangeState.DISCARDED.value or (
             post["job_done_at"] is not None and result.get("discarded")

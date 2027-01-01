@@ -51,7 +51,8 @@ effect is recorded, and a refused one records nothing.
 on is read with `queue_records.pending_job_on`, the log lines still waiting for delivery are
 cleared with `retry_service.clear_pending_on`, the confirmations left open with
 `open_confirmations.clear_open_confirmations_on`, recording no lapse for them, the stop notices by
-`queue_records.clear_stop_notices_on`, and the audit entry is written by
+`queue_records.clear_stop_notices_on`, the marks of what is being ended by
+`queue_records.clear_ending_marks_on`, and the audit entry is written by
 `audit_service.record_change_on`, each on the pack's one connection and so in its one
 transaction. The pack holds no SQL of its own against `queued_changes`, `queued_change_steps`,
 `pending_messages`, `open_confirmations` or `audit_entries`.
@@ -76,6 +77,7 @@ from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
+    clear_ending_marks_on,
     clear_stop_notices_on,
     drop_queued_on,
     pending_job_on,
@@ -286,6 +288,7 @@ async def pack(
             queued = await clear_pending_on(db)
             await clear_open_confirmations_on(db)
             await clear_stop_notices_on(db)
+            await clear_ending_marks_on(db)
             await season_store.clear_questions(db)
             # No change is open (refused above, the panel's own note dropped), so the queue holds only
             # history, which stays.

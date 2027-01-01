@@ -36,9 +36,6 @@ from tests.support.queue_jobs import (
     work_kind,
 )
 
-_NO_WAITING = "#1206: nothing says yet whether a post is still to go up for a round or a season"
-_NO_ENDING = "#1206: nothing can be marked yet as being ended"
-
 PRO = "division:1"
 ROUND = "round:3"
 SEASON = "season:1"
@@ -65,7 +62,6 @@ async def _mark(env, name: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WAITING)
 async def test_each_post_of_a_round_not_up_yet_is_given_with_its_job_and_its_notice(env):
     """The results of round 3 are stuck in Pro's queue, its standings wait behind them, and round
     4's results behind those. Asked about round 3, the queue gives the first two, each with its job
@@ -85,7 +81,6 @@ async def test_each_post_of_a_round_not_up_yet_is_given_with_its_job_and_its_not
     assert waiting[0].notice_link.endswith(f"/{notice.id}")
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_WAITING)
 @pytest.mark.parametrize("kind, fails, discarded", [
     pytest.param("post", False, False, id="a post that is up"),
     pytest.param("post", True, True, id="a post that was discarded"),
@@ -115,7 +110,6 @@ async def test_nothing_else_of_a_round_counts_as_still_waiting_to_go_up(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ENDING)
 @pytest.mark.parametrize("asked_first", [
     pytest.param(False, id="asked once it is ending"),
     pytest.param(True, id="asked before, and not run yet"),
@@ -146,7 +140,6 @@ async def test_a_member_s_save_about_what_is_ending_is_refused_with_its_words(en
     assert ENDING.removeprefix("⛔ ") in told
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ENDING)
 async def test_a_save_of_the_bot_s_own_about_what_is_ending_is_dropped(env):
     """The bot asks for a save about a season, which is then marked as being ended. The save is
     dropped: nothing is saved, and the log channel has no notice of it."""
@@ -162,7 +155,6 @@ async def test_a_save_of_the_bot_s_own_about_what_is_ending_is_dropped(env):
     assert [message for message in env.bot.log_channel.posted if message.view is not None] == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_ENDING)
 async def test_the_mark_of_what_is_ending_survives_a_restart_and_is_lifted(env):
     """A season is marked as being ended and the bot restarts: a save about it is still refused.
     Once the mark is lifted, such a save goes through."""

@@ -1,14 +1,14 @@
 """The queue's bookkeeping: what is in hand, what was ever asked, and the numbering of its jobs.
 
-Module-level functions over the queue's own tables, `queued_changes`, `queued_change_steps` and
-`stop_notices`,
-which read none of `ChangeQueue`'s state: a change type's check, a restart's recovery, a restore
+Module-level functions over the queue's own tables, `queued_changes`, `queued_change_steps`,
+`stop_notices` and `ending_marks`, which read none of `ChangeQueue`'s state: a change type's check, a restart's recovery, a restore
 and a factory reset call them without a queue. `empty_queue_in` and `carry_job_numbering` write,
 on a staged file nothing else holds open, so each commits and is named in the write check's
 allowance (`SAVES_ALLOWED`) as the queue's own record. The decision that governs the reads is
 below, pinned by a test in `tests/framework/test_change_queue.py`. `pending_job_on`, `in_hand_on`
-and `step_done_at_on` read, and `drop_queued_on` writes, on the caller's connection, inside the
-caller's transaction, for a caller that asks the queue while it saves.
+`step_done_at_on` and `still_waiting` read, and `drop_queued_on`, `mark_ending` and `clear_ending`
+write, on the caller's connection, inside the caller's transaction, for a caller that asks the
+queue while it saves.
 
 **What is still in hand is read, not remembered** (`unfinished`). A module-level read gives the
 payloads of the changes of the kinds asked that are QUEUED or RUNNING, a stopped one included
@@ -31,7 +31,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.stores import queue_store, stop_notice_store
+from leaguebot.framework.stores import ending_mark_store, queue_store, stop_notice_store
 from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_sync
 
 if TYPE_CHECKING:
@@ -39,8 +39,8 @@ if TYPE_CHECKING:
 
 
 def empty_queue_in(path: str | os.PathLike[str]) -> None:
-    """Delete every change, and its steps, every stop notice and every confirmation left open,
-    from the league database at *path*.
+    """Delete every change, and its steps, every stop notice, every mark of an ending and every
+    confirmation left open, from the league database at *path*.
 
     Synchronous, for the restore: it runs at start-up before the swap, on the staged file, when
     nothing holds a connection. Where the tables are not there (a file
@@ -53,12 +53,15 @@ def empty_queue_in(path: str | os.PathLike[str]) -> None:
             row[0]
             for row in db.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table' "
-                "AND name IN ('queued_changes', 'queued_change_steps', 'stop_notices')"
+                "AND name IN ('queued_changes', 'queued_change_steps', 'stop_notices', "
+                "'ending_marks')"
             )
         }
         queue_store.empty_sync(db, tables)
         if "stop_notices" in tables:
             stop_notice_store.clear_sync(db)
+        if "ending_marks" in tables:
+            ending_mark_store.clear_sync(db)
         clear_open_confirmations_sync(db)
         db.commit()
     finally:
@@ -69,6 +72,49 @@ async def clear_stop_notices_on(db: aiosqlite.Connection) -> None:
     """Delete, on *db*, every stop notice recorded, for a caller that clears the league's records
     while no job is held. Written on the caller's connection and transaction."""
     await stop_notice_store.clear(db)
+
+
+async def clear_ending_marks_on(db: aiosqlite.Connection) -> None:
+    """Delete, on *db*, every mark of an ending, for a caller that clears the league's records
+    while no job is held. Written on the caller's connection and transaction."""
+    await ending_mark_store.clear(db)
+
+
+async def mark_ending(db: aiosqlite.Connection, name: str, words: str) -> None:
+    """Mark *name* as being ended, on *db*: from then on a save about it is refused with *words*,
+    unless its kind works while ending (`job_kinds.SaveJob`). Saved with the caller's change."""
+    await ending_mark_store.record(db, name, words)
+
+
+async def clear_ending(db: aiosqlite.Connection, name: str) -> None:
+    """Lift the mark of *name*, on *db*."""
+    await ending_mark_store.forget(db, name)
+
+
+@dataclass(frozen=True)
+class WaitingPost:
+    """A post still to go up: what the lines call it, its job's number, and a link to its stop
+    notice, None where it has none."""
+
+    called: str
+    job_id: int
+    notice_link: str | None
+
+
+async def still_waiting(db: aiosqlite.Connection, name: str) -> list[WaitingPost]:
+    """Each post about *name* still to go up, a stuck one included, as read on *db*, in the order
+    of its queue. An edit, a deletion, work on Discord and a job over are never among them."""
+    cursor = await db.execute(
+        "SELECT c.called, s.id, n.link FROM queued_changes c "
+        "JOIN queued_change_steps s ON s.change_id = c.id "
+        "LEFT JOIN stop_notices n ON s.failing_since IS NOT NULL "
+        "AND n.name = COALESCE(s.notice, 'job:' || s.id) "
+        "WHERE c.about = ? AND c.work = 'POST' AND c.holds_up = 1 "
+        "AND c.state IN ('QUEUED', 'RUNNING') AND s.done_at IS NULL "
+        "ORDER BY c.due_at, c.place, c.part, c.id",
+        (name,),
+    )
+    return [WaitingPost(str(row[0]), int(row[1]), row[2]) for row in await cursor.fetchall()]
 
 
 async def unfinished(

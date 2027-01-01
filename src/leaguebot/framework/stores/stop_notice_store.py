@@ -35,14 +35,14 @@ def edits_notice(channel_id: int) -> str:
 
 async def record(
     db: aiosqlite.Connection, name: str, *, channel_id: int, message_id: int, words: str,
-    mentioned: bool,
+    mentioned: bool, link: str | None,
 ) -> None:
     """Record the notice *name* as the message *message_id* of *channel_id*, saying *words*, and
     whether it *mentioned* the league admins."""
     await db.execute(
-        "INSERT OR REPLACE INTO stop_notices (name, channel_id, message_id, words, mentioned) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (name, channel_id, message_id, words, int(mentioned)),
+        "INSERT OR REPLACE INTO stop_notices "
+        "(name, channel_id, message_id, words, mentioned, link) VALUES (?, ?, ?, ?, ?, ?)",
+        (name, channel_id, message_id, words, int(mentioned), link),
     )
 
 

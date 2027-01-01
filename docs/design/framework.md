@@ -29,7 +29,7 @@ service by its file, not its folder.
 
 | Folder | Services | Owns |
 |---|---|---|
-| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`; `audit_entries` (`audit_service`, the record of what changed) |
+| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`, `ending_marks`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
 | `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
@@ -431,6 +431,7 @@ only through the framework's services (`queue_records`, `audit_service`, `retry_
 | `queued_changes` | one change asked of the queue | CHECKs on `origin` and `state`; `queued_changes_one_running` |
 | `queued_change_steps` | one job: a step of a change | `UNIQUE (change_id, position)` |
 | `stop_notices` | one problem the log channel is told of | `name` its primary key |
+| `ending_marks` | one name being ended | `name` its primary key |
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
 | `open_confirmations` | one private confirmation noted open and not yet ended | — |
@@ -445,6 +446,7 @@ code to it.
 | `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a waiting change dropped; every change deleted from a restored database |
 | `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
 | `stop_notices` | `stop_notice_store` | a notice recorded where it landed; deleted as its job's tries start afresh, and from a restored database or a packed one |
+| `ending_marks` | `ending_mark_store` | a name marked as being ended, and its mark lifted; every mark deleted from a restored database or a packed one |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
