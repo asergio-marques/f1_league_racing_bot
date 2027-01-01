@@ -1544,11 +1544,12 @@ async def test_a_notice_given_at_the_cancellation_is_not_given_again_when_its_ke
     assert await stopped_job(league.db_path) is None
 
 
-async def test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_rest(tmp_path):
+@pytest.mark.xfail(strict=True, reason="#1206: weather's steps are still a round's timers")
+async def test_the_round_keeps_its_call_and_start_timers_and_loses_the_rest(tmp_path):
     """Round 3 in Pro is cancelled with weather, attendance and results on. Its timed work is
-    removed once, of every kind of a round's job but the three kept when a round is called off:
-    its Phase 1 forecast (or mystery notice), its check-in call and its start stay armed, and its
-    Phase 2 and 3, last notice, deadline and both clean-ups go."""
+    removed once, of every kind of a round's job but the two kept when a round is called off: its
+    check-in call and its start stay armed, and its last notice, deadline and clean-up go. Weather
+    has no timer to keep or to lose."""
     from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
 
     league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)

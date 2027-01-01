@@ -1,6 +1,6 @@
 """Every job core's round jobs arm runs through the scheduler's one runner (#283, S7a; #544).
 
-`RoundJobs` arms a round's forecasts, check-in, clean-ups and results submission through the
+`RoundJobs` arms a round's check-in, its clean-up and the results submission through the
 framework's scheduler, under the ids each job has always had. Each is stored as a one-off timer is:
 its callable is the one runner, and its kind and the round id are its keywords, so that the
 runner calls the kind's handler with the round. Armed with no lateness limit, a round's job
@@ -75,11 +75,11 @@ def _a_round() -> Any:
 
 def _lead(kind: str) -> Any:
     """The lead a module answers for a round's *kind* of job, with its packaged settings, taken
-    from the shared helpers: weather's three phases and clean-up, armed whatever the hour, and the
-    check-in's call, last notice, deadline and clean-up, each armed only while ahead."""
-    from tests.support.round_jobs import check_in_leads, forecast_leads
+    from the shared helpers: the check-in's call, last notice, deadline and clean-up, each armed
+    only while ahead."""
+    from tests.support.round_jobs import check_in_leads
 
-    return {lead.kind: lead for lead in (*forecast_leads(), *check_in_leads())}[kind]
+    return {lead.kind: lead for lead in check_in_leads()}[kind]
 
 
 def _arm_lead(kind: str) -> Any:
@@ -107,14 +107,6 @@ def _arm_results_now(round_jobs: Any, rnd: Any) -> None:
 #: Every kind of round job, with the call of core's round jobs that arms it and the id it is
 #: stored under. A round job's kind is its id's prefix and its key the round id.
 EVERY_ROUND_JOB = [
-    pytest.param("weather_p1", _arm_lead("weather_p1"), f"weather_p1{_ROUND_SUFFIX}",
-                 id="weather_p1-arm_leads"),
-    pytest.param("weather_p2", _arm_lead("weather_p2"), f"weather_p2{_ROUND_SUFFIX}",
-                 id="weather_p2-arm_leads"),
-    pytest.param("weather_p3", _arm_lead("weather_p3"), f"weather_p3{_ROUND_SUFFIX}",
-                 id="weather_p3-arm_leads"),
-    pytest.param("cleanup", _arm_lead("cleanup"), f"cleanup{_ROUND_SUFFIX}",
-                 id="cleanup-arm_leads"),
     pytest.param("results", _arm_results_only, f"results{_ROUND_SUFFIX}",
                  id="results-arm_leads"),
     pytest.param("results", _arm_results_now, f"results{_ROUND_SUFFIX}",

@@ -1,7 +1,8 @@
 """Core's round jobs (`RoundJobs`) as the builder leaves them: every module's round kinds signed up.
 
-Each module's wiring signs its round kinds up with `RoundJobs` at build, each with the phase
-`/test-mode advance` numbers it by, results' with none (#544). `RoundJobs` reads that register to
+Each module that sets timers for a round signs its round kinds up with `RoundJobs` at build, each
+with the phase `/test-mode advance` numbers it by, results' with none (#544). Weather signs none up:
+what it does of a round falls due without a timer (#1206). `RoundJobs` reads that register to
 know a job is a round's and which phase it is, so a test reading a round's jobs back (a cancel, the
 pending read, the queued read) builds it here rather than bare.
 """
@@ -9,20 +10,18 @@ from __future__ import annotations
 
 from typing import Any
 
-#: Every round kind and its advance phase, as the three modules sign them up: weather's three
-#: forecast phases and clean-up, attendance's call, last notice, deadline and clean-up, and results'
-#: submission with no phase, which test mode reads from the round's state instead.
+#: Every round kind and its advance phase, as the two modules sign them up: attendance's call, last
+#: notice, deadline and clean-up, and results' submission with no phase, which test mode reads from
+#: the round's state instead.
 ROUND_KINDS: dict[str, int | None] = {
-    "weather_p1": 1, "weather_p2": 2, "weather_p3": 3, "cleanup": 8,
     "rsvp_notice": 5, "rsvp_last_notice": 6, "rsvp_deadline": 7, "rsvp_cleanup": 9,
     "results": None,
 }
 
-#: The round kinds a round called off keeps, as the three modules mark them when they sign them up:
-#: weather's Phase 1 (which also carries a mystery round's notice), attendance's call and results'
-#: submission. Each, falling due for a round called off, posts its module's cancellation notice in
+#: The round kinds a round called off keeps, as the two modules mark them when they sign them up:
+#: attendance's call and results' submission. Each, falling due for a round called off, posts its module's cancellation notice in
 #: place of its usual post (#757).
-KEPT_WHEN_CALLED_OFF: frozenset[str] = frozenset({"weather_p1", "rsvp_notice", "results"})
+KEPT_WHEN_CALLED_OFF: frozenset[str] = frozenset({"rsvp_notice", "results"})
 
 
 def round_jobs_over(scheduler: Any, db_path: str) -> Any:
@@ -37,7 +36,7 @@ def round_jobs_over(scheduler: Any, db_path: str) -> Any:
 
 def forecast_leads(phase_1_days: int = 5, phase_2_days: int = 2, phase_3_hours: int = 2) -> tuple[Any, ...]:
     """Weather's leads for a round at the given horizons, as it hands core to arm them: its three
-    phases before the round and its clean-up a day after, each armed whatever the hour. Without
+    phases before the round and its clean-up a day after, each marked as having no timer set. Without
     the date check's wording, which arming does not read."""
     from datetime import timedelta
 
@@ -45,11 +44,14 @@ def forecast_leads(phase_1_days: int = 5, phase_2_days: int = 2, phase_3_hours: 
     from leaguebot.core.services.rounds.round_moments import POST_RACE_CLEANUP_DELAY
 
     return (
-        RoundLead(kind="weather_p1", offset=-timedelta(days=phase_1_days), label="Weather P1"),
-        RoundLead(kind="weather_p2", offset=-timedelta(days=phase_2_days), label="Weather P2"),
-        RoundLead(kind="weather_p3", offset=-timedelta(hours=phase_3_hours), label="Weather P3"),
+        RoundLead(kind="weather_p1", offset=-timedelta(days=phase_1_days), label="Weather P1",
+                  without_timer=True),
+        RoundLead(kind="weather_p2", offset=-timedelta(days=phase_2_days), label="Weather P2",
+                  without_timer=True),
+        RoundLead(kind="weather_p3", offset=-timedelta(hours=phase_3_hours), label="Weather P3",
+                  without_timer=True),
         RoundLead(kind="cleanup", offset=POST_RACE_CLEANUP_DELAY, label="Forecast cleanup",
-                  clean_up=True),
+                  clean_up=True, without_timer=True),
     )
 
 

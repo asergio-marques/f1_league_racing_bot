@@ -29,7 +29,6 @@ WAITING_FOR_SLICE: dict[int, dict[str, tuple[str, ...]]] = {
     },
     7: {
         "tests/core/test_division_cancel_change.py": (
-            "test_a_division_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone[called_off]",
             "test_a_division_cancelled_reposts_in_order",
             "test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named",
             "test_a_forecast_up_is_deleted_after_the_division_s_note",
@@ -153,7 +152,6 @@ WAITING_FOR_SLICE: dict[int, dict[str, tuple[str, ...]]] = {
             "test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own[every module, forecast out and start passed]",
             "test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own[weather alone, mystery notice out]",
             "test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own[weather alone, two forecasts out]",
-            "test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_rest",
         ),
         "tests/core/test_round_rearm_change.py": (
             "test_a_discarded_catch_up_of_a_re_arming_is_named_in_the_log[bot]",
@@ -187,7 +185,6 @@ WAITING_FOR_SLICE: dict[int, dict[str, tuple[str, ...]]] = {
             "test_a_discarded_deletion_of_a_forecast_is_named_once[the last part of a forecast in two-the season ended]",
             "test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_success_line[flush_forecasts]",
             "test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_named_not_notified",
-            "test_a_season_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone[called_off]",
             "test_a_season_cancelled_reposts_each_running_division_in_order_before_end",
             "test_a_stop_part_way_is_finished_on_restart_telling_nobody_twice",
             "test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_in_the_reply_and_the_log",

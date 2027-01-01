@@ -11,7 +11,6 @@ from __future__ import annotations
 import inspect
 import logging
 from datetime import datetime, timedelta, timezone
-from unittest import mock
 
 import pytest
 
@@ -313,18 +312,28 @@ async def test_a_review_lineup_the_image_module_s_drawing_will_not_draw_raises_w
         assert raised.value.source is where["fault_source"]
 
 
-#: The kinds of the scheduler's own jobs, each signed up with its handler by the builder.
+#: The kinds of the scheduler's own jobs, each signed up with its handler by the builder. Weather has
+#: none: its steps fall due without a timer.
 _SCHEDULER_KINDS = {
-    "weather_p1", "weather_p2", "weather_p3", "cleanup", "results", "rsvp_notice",
-    "rsvp_last_notice", "rsvp_deadline", "rsvp_cleanup", "portrait_refresh", "amendment_sweep",
+    "results", "rsvp_notice", "rsvp_last_notice", "rsvp_deadline", "rsvp_cleanup",
+    "portrait_refresh", "amendment_sweep",
 }
 
+#: The kinds weather's steps are told to `/test-mode advance` by, none of them a timer's.
+_WEATHER_STEPS = {"weather_p1", "weather_p2", "weather_p3", "cleanup"}
 
+_STILL_TIMED = pytest.mark.xfail(
+    strict=True, reason="#1206: weather's steps are still a round's timers")
+_OLD_CHANGES = pytest.mark.xfail(
+    strict=True, reason="#1206: weather is still signed up through its old changes")
+
+
+@_STILL_TIMED
 async def test_every_kind_is_registered_before_the_scheduler_starts(tmp_path):
     """Straight after `build`, with the scheduler not yet started, every kind is signed up in the
-    one registry: the scheduler's own jobs (the three weather phases, the forecast clean-up, the
-    result submission, the four check-in jobs, the portrait refresh and the amendment sweep) and
-    every one-off timer kind, the signup close timer among them."""
+    one registry: the scheduler's own jobs (the result submission, the four check-in jobs, the
+    portrait refresh and the amendment sweep) and every one-off timer kind, the signup close timer
+    among them. None is weather's."""
     from leaguebot.core.services.seasons import season_review_changes
     from leaguebot.results.services.round_amendment.amend_changes import TIMER as AMEND_TIMER
     from leaguebot.results.services.review.review_lock_change import TIMER as LOCK_TIMER
@@ -339,21 +348,23 @@ async def test_every_kind_is_registered_before_the_scheduler_starts(tmp_path):
                                 CORRECTION_TIMER, season_review_changes.TIMER,
                                 "signup.close_timer"}
     assert sorted(kinds - set(scheduler._timer_callbacks)) == []
+    assert sorted(_WEATHER_STEPS & set(scheduler._timer_callbacks)) == []
 
 
+@_STILL_TIMED
 async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
-    """Straight after `build`, every kind of a round's jobs (the three weather phases, the
-    forecast clean-up, the result submission and the four check-in jobs) is signed up with core's
-    round jobs by the module whose job it is, with its advance phase (weather's 1, 2, 3 and 8,
-    attendance's 5, 6, 7 and 9, results' none), and has the step `/test-mode advance` runs for it
-    signed up on the bot's advance steps, which the builder makes, by that module."""
+    """Straight after `build`, every kind of a round's jobs (the result submission and the four
+    check-in jobs) is signed up with core's round jobs by the module whose job it is, with its
+    advance phase (attendance's 5, 6, 7 and 9, results' none), and has the step `/test-mode
+    advance` runs for it signed up on the bot's advance steps, which the builder makes, by that
+    module. So do weather's three phases and clean-up, which are no round's jobs."""
     from tests.support.round_jobs import ROUND_KINDS
 
     bot = await built_bot(tmp_path, now=_NOW)
 
     assert dict(bot.round_jobs.kinds) == ROUND_KINDS
     missing = []
-    for kind in sorted(bot.round_jobs.kinds):
+    for kind in sorted({*bot.round_jobs.kinds, *_WEATHER_STEPS}):
         try:
             bot.advance_steps.step_for(kind)
         except LookupError:
@@ -361,10 +372,11 @@ async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     assert missing == []
 
 
+@_STILL_TIMED
 async def test_each_module_marks_the_kind_a_called_off_round_keeps_after_build(tmp_path):
     """Straight after `build`, core's round jobs name as kept when a round is called off exactly
-    weather's Phase 1, attendance's check-in call and results' submission, each marked by the
-    module whose job it is as it signs its kinds up."""
+    attendance's check-in call and results' submission, each marked by the module whose job it is as
+    it signs its kinds up."""
     from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
 
     bot = await built_bot(tmp_path, now=_NOW)
@@ -385,7 +397,7 @@ _CANCELLATION_PARTS = (
      "notices_on", "attendance's check-in notice"),
     ("cancellation_notices", "leaguebot.attendance.services.sheet.sheet_redraw",
      "redraw_on", "attendance's sheet redraw"),
-    ("cancellation_notices", "leaguebot.weather.services.cancellation_notice",
+    ("cancellation_notices", "leaguebot.weather.services.cancellation_note_post",
      "notices_on", "weather's forecast note"),
     ("cancellation_notices", "leaguebot.results.services.publishing.cancellation_notice",
      "notices_on", "results' results note"),
@@ -419,12 +431,8 @@ _AMENDMENT_PARTS = (
      "attendance's reopening"),
     ("round_armed", "leaguebot.attendance.services.check_in.check_in_amendment", "amendment_posts",
      "attendance's posts"),
-    ("round_armed", "leaguebot.weather.services.forecast_amendment", "round_armed",
-     "weather's posts"),
     ("round_armed", "leaguebot.results.services.submission.round_start", "round_armed",
      "results' submission"),
-    ("round_clean_ups_due", "leaguebot.weather.services.forecast_changes", "amendment_clean_ups",
-     "weather's clean-ups"),
     ("round_clean_ups_due", "leaguebot.attendance.services.check_in.check_in_amendment",
      "amendment_clean_ups", "attendance's clean-ups"),
 )
@@ -443,8 +451,6 @@ _SEASON_END_PARTS = (
      "season_end_refusal", "results' refusal of a season's end"),
     ("drivers_returned", "leaguebot.signup.services.closing_steps", "drivers_returned_on",
      "signup's wizards ended"),
-    ("test_mode_flushed", "leaguebot.weather.services.forecast_changes", "test_mode_flushed_on",
-     "weather's forecast flush"),
     ("drivers_deleted", "leaguebot.image.services.portraits.driver_portrait_service", "discard_portraits",
      "image's portraits discarded"),
 )
@@ -458,7 +464,7 @@ _DELETE_PARTS = (
      "attendance's rounds"),
     ("rounds_deleted", "leaguebot.results.services.module.results_purge_service", "rounds_deleted_on",
      "results' rounds"),
-    ("rounds_deleted", "leaguebot.weather.services.forecast_cleanup_service", "rounds_deleted_on",
+    ("rounds_deleted", "leaguebot.weather.services.weather_records", "rounds_deleted_on",
      "weather's rounds"),
     ("divisions_deleted", "leaguebot.attendance.services.hooks.attendance_hooks",
      "divisions_deleted_on", "attendance's divisions"),
@@ -493,7 +499,7 @@ _DELETE_PAYLOADS = {
 #: rows tied to the server left behind, on the pack's connection.
 _PACK_PARTS = (
     ("leaguebot.signup.services.signup_module_service", "bot_packed_on", "signup's pack"),
-    ("leaguebot.weather.services.forecast_cleanup_service", "bot_packed_on", "weather's pack"),
+    ("leaguebot.weather.services.weather_records", "bot_packed_on", "weather's pack"),
     ("leaguebot.attendance.services.hooks.attendance_hooks", "bot_packed_on", "attendance's pack"),
     ("leaguebot.results.services.module.results_purge_service", "bot_packed_on", "results' pack"),
 )
@@ -577,6 +583,7 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
+@_OLD_CHANGES
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The
@@ -587,9 +594,8 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     division, each handed the save's connection, the scope and the division told, attendance's
     check-in notice, then weather's forecast note, then results' results note; and the steps the
     modules plan, by name: results' deletion of a submission channel, attendance's take-down of a
-    call, its reading of a round's check-in record and its check-in notice, weather's forecast note
-    and its deletions of a forecast and of a forecast's part, results' results and standings
-    notes (#757), and each module's reposts, attendance's of the latest sheet (#814) and of the
+    call, its reading of a round's check-in record and its check-in notice, results' results and
+    standings notes (#757), weather planning none, and each module's reposts, attendance's of the latest sheet (#814) and of the
     opening sheet, results' of the latest standings and of the opening classification (#930). A
     round's leads read: attendance's check-in, then
     weather's forecasts, then results' submission; no round's timing windows read is made. A round
@@ -597,20 +603,17 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     attendance's judgement of its check-in, then weather's of its forecasts, then results' of its sessions
     entered; inside the save, weather's withdrawal of the forecasts the amendment withdraws, then attendance's reopening
     of its check-in; as the round is armed again, the posts and timers each owes, attendance's then
-    weather's then results' submission, then the clean-ups due a day after the round, weather's then attendance's; the steps each
-    defines, weather's then attendance's, under the names the amendment gives them today; and the
-    words an outcome gives a step that was not done, weather's for a forecast, then attendance's
-    for its check-in. A division's
+    results' submission, then the clean-up of attendance's due a day after the round; the steps
+    attendance defines, under the names the amendment gives them today; and the words an outcome
+    gives a step that was not done, attendance's for its check-in. What weather posts and takes down
+    after an amendment is no step of it. A division's
     rounds changed, one cancelled or renumbered, handed the save's connection and the division's
     id: results' release of the next waiting round. A season's end: what
     stands in its way, results' refusal while a round is being amended; the drivers it returns,
     signup's ending of their wizards in the save, and the jobs signup plans for a driver returned;
     the jobs that close what a module holds open,
     signup's close of its window; the steps each module defines for it, signup's notice and close,
-    its window's close, the Sign Up button's deletion and the closed post, then weather's deletion
-    of a forecast, of a forecast's earlier part and the clearing of the forecasts posted under test
-    mode; the jobs that clear what test mode posted, weather's planning of that clearing; and the
-    drivers deleted,
+    its window's close, the Sign Up button's deletion and the closed post; and the drivers deleted,
     image's discard of their portraits. A season, division or round deleted, each module deleting
     its own rows: of the rounds, attendance's, results' then weather's; of the divisions,
     attendance's then results'; of the season, results', signup's then image's. A driver deleted, each module
@@ -640,7 +643,6 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     from leaguebot.results.services.review import review_state
     from leaguebot.signup.services import signup_views
     from leaguebot.attendance.services.check_in import check_in_amendment
-    from leaguebot.weather.services import forecast_changes
 
     called: list[str] = []
     for module, name, part in (
@@ -669,8 +671,6 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
             called.append(part)
         monkeypatch.setattr(importlib.import_module(module_name), name, amendment_spy,
                             raising=False)
-    monkeypatch.setattr(forecast_changes, "forecast_failure",
-                        lambda *_args, **_kwargs: called.append("weather's words"))
     monkeypatch.setattr(check_in_amendment, "check_in_failure",
                         lambda *_args, **_kwargs: called.append("attendance's words"),
                         raising=False)
@@ -708,10 +708,6 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
                         "driver_returned_jobs",
                         lambda *_args, **_kwargs: called.append("signup's jobs") or (),
                         raising=False)
-    weather_steps = sorted(
-        {*forecast_changes.forecast_steps(now=lambda: _NOW, drawing=mock.MagicMock()),
-         "clean_up_forecast", "notify_invalidation", "rerun_phase"}
-    )
 
     bot = await built_bot(tmp_path, now=_NOW)
     assert called == []
@@ -734,8 +730,7 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     # Each part is handed the save's connection, the scope, then the division told.
     assert cancellation_handed == [(None, SCOPE_ROUND, told)] * len(called)
     assert sorted(name for steps in bot.cancellation_steps.call() for name in steps) == [
-        "delete_channel", "delete_forecast", "delete_forecast_part", "delete_message",
-        "notify_checkin", "notify_forecast", "notify_results", "notify_standings",
+        "delete_channel", "delete_message", "notify_checkin", "notify_results", "notify_standings",
         "read_check_in", "redraw_opening_sheet", "redraw_opening_standings", "redraw_sheet",
         "redraw_standings", "take_down_call",
     ]
@@ -746,12 +741,10 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
         called.clear()
         await getattr(bot, hook).call(None, 0)
         assert called == [part for each, _module, _name, part in _AMENDMENT_PARTS if each == hook]
-    assert [sorted(steps) for steps in bot.amendment_steps.call()] == [
-        weather_steps, _ATTENDANCE_AMENDMENT_STEPS
-    ]
+    assert [sorted(steps) for steps in bot.amendment_steps.call()] == [_ATTENDANCE_AMENDMENT_STEPS]
     called.clear()
     bot.amendment_step_failure.call(None)
-    assert called == ["weather's words", "attendance's words"]
+    assert called == ["attendance's words"]
     called.clear()
     handed.clear()
     await bot.division_rounds_changed.call(None, 0)
@@ -773,7 +766,6 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
             "close_signup", "close_window", "delete_button", "disarm_timers", "post_closed",
             "signup_notice",
         ],
-        ["delete_forecast", "delete_forecast_part", "flush_forecasts"],
     ]
     assert not hasattr(bot, "season_end_untold")
     for hook in dict.fromkeys(each[0] for each in _DELETE_PARTS):
@@ -908,7 +900,11 @@ async def _leads_read(tmp_path, *, attendance_on, weather_on, attendance=_ATTEND
     return [lead for leads in await bot.round_leads_read.call() for lead in leads or ()]
 
 
-@pytest.mark.parametrize("weather_on", [False, True], ids=["weather off", "weather on"])
+@pytest.mark.parametrize("weather_on", [
+    pytest.param(False, id="weather off"),
+    pytest.param(True, id="weather on", marks=pytest.mark.xfail(
+        strict=True, reason="#1206: a lead cannot be marked as having no timer yet")),
+])
 @pytest.mark.parametrize("attendance_on", [False, True], ids=["attendance off", "attendance on"])
 async def test_the_leads_hook_hands_each_enabled_module_s_leads(
     tmp_path, attendance_on, weather_on
@@ -920,10 +916,10 @@ async def test_the_leads_hook_hands_each_enabled_module_s_leads(
     it is on (its call, last notice and deadline, each armed only while ahead and quoted by the
     approval's date check as "Check-in call" and the like with its lead time worded "3 days
     before", "12 hours before", "1 hour before", then its clean-up a day after the round, armed
-    only while ahead and never quoted); weather's only where it is on (its three phases, armed
-    whatever the hour and quoted as "Weather Phase 1" to 3 with "4 days before", "1 day before"
-    and "3 hours before", then its clean-up, never quoted); then results' submission, at the
-    round. Each timer keeps today's name."""
+    only while ahead and never quoted); weather's only where it is on (its three phases, marked
+    as having no timer and quoted as "Weather Phase 1" to 3 with "4 days before", "1 day before"
+    and "3 hours before", then its clean-up, with no timer either and never quoted); then
+    results' submission, at the round. Each timer keeps today's name."""
     from leaguebot.core.models.round import RoundLead
     from leaguebot.core.services.rounds.round_moments import POST_RACE_CLEANUP_DELAY
 
@@ -940,20 +936,21 @@ async def test_the_leads_hook_hands_each_enabled_module_s_leads(
         RoundLead(kind="rsvp_cleanup", offset=POST_RACE_CLEANUP_DELAY, label="RSVP cleanup",
                   ahead_only=True, clean_up=True),
     ]
-    forecasts = [
+    forecasts = [] if not weather_on else [
         RoundLead(kind="weather_p1", offset=-timedelta(days=4), label="Weather P1",
-                  check_label="Weather Phase 1", check_wording="4 days before"),
+                  check_label="Weather Phase 1", check_wording="4 days before", without_timer=True),
         RoundLead(kind="weather_p2", offset=-timedelta(days=1), label="Weather P2",
-                  check_label="Weather Phase 2", check_wording="1 day before"),
+                  check_label="Weather Phase 2", check_wording="1 day before", without_timer=True),
         RoundLead(kind="weather_p3", offset=-timedelta(hours=3), label="Weather P3",
-                  check_label="Weather Phase 3", check_wording="3 hours before"),
+                  check_label="Weather Phase 3", check_wording="3 hours before",
+                  without_timer=True),
         RoundLead(kind="cleanup", offset=POST_RACE_CLEANUP_DELAY, label="Forecast cleanup",
-                  clean_up=True),
+                  clean_up=True, without_timer=True),
     ]
     submission = RoundLead(kind="results", offset=timedelta(0), label="Result submission",
                            run_at_once=True, left_to_advance=True)
     assert handed == [
-        *(check_in if attendance_on else []), *(forecasts if weather_on else []), submission
+        *(check_in if attendance_on else []), *forecasts, submission
     ]
 
 
@@ -1072,14 +1069,14 @@ async def test_a_timed_job_s_failure_line_is_kept_when_the_log_channel_refuses_i
 _CORE_STEPS = ["expired review prompts", "hub", "confirmations left open"]
 
 #: Each module's start-up steps by name, in its own order, keyed by its switch key, the modules in
-#: the order the builder signs them up: the core specification's.
+#: the order the builder signs them up: the core specification's. Weather has none, as the posts are
+#: compared at the end of the sweep.
 _MODULE_STEPS = {
     "signup": ["signup close timer", "wizards", "held signup channels"],
     "results": ["amendment sweep", "orphaned amend channels", "orphaned submission channels",
                 "missed round starts"],
     "attendance": ["missed check-in calls", "RSVP views and deadlines",
                    "missed check-in clean-ups"],
-    "weather": ["missed phases", "missed forecast clean-ups"],
     "images": ["portrait refresh job"],
 }
 
@@ -1098,9 +1095,6 @@ _RECOVERIES_OF_THE_STEPS = {
                                      "recover_orphaned_submission_channels"),
     "missed round starts": ("leaguebot.results.services.submission.submission_recovery",
                             "recover_missed_round_starts"),
-    "missed phases": ("leaguebot.weather.services.forecast_recovery", "recover_missed_phases"),
-    "missed forecast clean-ups": ("leaguebot.weather.services.forecast_recovery",
-                                  "recover_missed_forecast_clean_ups"),
     "missed check-in calls": ("leaguebot.attendance.services.check_in.check_in_recovery",
                               "recover_missed_check_in_calls"),
     "RSVP views and deadlines": ("leaguebot.attendance.services.check_in.check_in_recovery",
@@ -1115,23 +1109,18 @@ _RECOVERIES_OF_THE_STEPS = {
 _RECOVERIES_GIVEN_THE_QUEUE = frozenset(
     {"signup close timer", "wizards", "held signup channels", "orphaned amend channels", "orphaned submission channels",
      "missed round starts",
-     "missed check-in calls", "RSVP views and deadlines", "missed check-in clean-ups",
-     "missed phases", "missed forecast clean-ups"}
+     "missed check-in calls", "RSVP views and deadlines", "missed check-in clean-ups"}
 )
 
 
-#: The steps whose recovery is handed the bot's database path in place of the bot: weather's two,
-#: which take nothing else of the bot (#287).
-_RECOVERIES_GIVEN_THE_DATABASE_PATH = frozenset({"missed phases", "missed forecast clean-ups"})
-
-
+@_OLD_CHANGES
 async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     """`build` on paths under `tmp_path` signs core's start-up steps and each module's up to
     `bot.starting`, and the sweep is then run over it with every module on, so the order is read
     from what start-up runs rather than from the source [ARC-TIM-020]. Core's three come first,
     the expired review prompts, the hub and then the confirmations left open at the last stop
     (#750); then each module's, the modules in the core specification's order (signup, results,
-    attendance, weather, image), each module's steps in its own order. Its rules, each within one
+    attendance, image; weather has no step), each module's steps in its own order. Its rules, each within one
     module:
 
     - **orphaned amend channels before orphaned submission channels** (#345): an amendment open at
@@ -1143,8 +1132,7 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
       round starts missed while the bot was down leaves it to that opening rather than ask another;
     - **missed check-in calls, then the RSVP deadlines, then the missed check-in clean-ups**: a call
       comes before its deadline, and a check-in whose deadline and clean-up both passed while the
-      bot was down is distributed before it is taken down;
-    - **missed phases before the missed forecast clean-ups**.
+      bot was down is distributed before it is taken down.
 
     The names are read from the builder's sign-ups (`StartingHook.subscribe` watched as it is
     called) and from the steps each module's wiring function gives; each module is signed up under
@@ -1163,9 +1151,7 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     amendment sweep hands results' own arming of it the bot's scheduler; and each other
     step hands its recovery the bot: results' three in results' services and attendance's three in
     `attendance.services.check_in.check_in_recovery`, each of these six also handed the bot's queue, since a
-    service does not look the queue up on the bot; each of the others in its module's wiring, but
-    weather's two, `recover_missed_phases` and `recover_missed_forecast_clean_ups` in
-    `weather.services.forecast_recovery`, each handed the bot's database path and its queue.
+    service does not look the queue up on the bot; each of the others in its module's wiring.
     The RSVP views' recovery is handed the way to build the check-in buttons too (`view_of`), made
     by attendance's wiring, so that `LeagueBot` declares no `check_in_view` for it to look up.
     Nothing is posted to the log channel.
@@ -1281,7 +1267,7 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
         "amendment sweep": ("schedule_amendment_sweep", (scheduler,), {}),
     } | {
         step: (function,
-               (bot.db_path,) if step in _RECOVERIES_GIVEN_THE_DATABASE_PATH else (bot,),
+               (bot,),
                {"queue": bot.change_queue} if step in _RECOVERIES_GIVEN_THE_QUEUE else {})
         for step, (_, function) in _RECOVERIES_OF_THE_STEPS.items()
     }

@@ -6,7 +6,7 @@ passed over in silence. Anything else — a job store that cannot be read or wri
 fault, and it is logged as a warning with its traceback. Neither raises, because the callers are
 teardown lists where one job that will not go must not stop the rest.
 
-`cancel_round` takes every job of the round, all nine kinds, unless it is handed the kinds to take
+`cancel_round` takes every job of the round, all five kinds, unless it is handed the kinds to take
 (`only=`): a module switched off takes its own kinds and leaves the others' work, and the filter
 narrows by kind, never by round. The round- and season-level cancels rely on the default (#117).
 
@@ -125,7 +125,7 @@ def test_cancel_rounds_removes_every_job_of_every_round_handed_and_no_other():
     season-end job and the amendment's timer alone."""
     jobs = [
         _round_job("results_r5", 5), _round_job("rsvp_cleanup_r5", 5),
-        _round_job("results_r6", 6), _round_job("cleanup_r6", 6),
+        _round_job("results_r6", 6), _round_job("rsvp_cleanup_r6", 6),
         _round_job("results_r7", 7),
         SimpleNamespace(id="season_end_3", kwargs={"kind": "season_end"}, next_run_time=None),
         _ONE_OFF_TIMER_KEYED_5,
@@ -135,7 +135,7 @@ def test_cancel_rounds_removes_every_job_of_every_round_handed_and_no_other():
     _round_jobs(service).cancel_rounds([5, 6])
 
     removed = [call.args[0] for call in service._scheduler.remove_job.call_args_list]
-    assert sorted(removed) == ["cleanup_r6", "results_r5", "results_r6", "rsvp_cleanup_r5"]
+    assert sorted(removed) == ["results_r5", "results_r6", "rsvp_cleanup_r5", "rsvp_cleanup_r6"]
     assert service._scheduler.get_jobs.call_count == 1
 
 
@@ -157,14 +157,14 @@ def test_cancel_round_gives_the_jobs_it_removed():
     stands. Cancelling round 5 gives the two jobs it removed, so that a refused cancellation
     knows what to arm again, and nothing of round 6 or of the amendment's timer, which stays."""
     jobs = [
-        _round_job("results_r5", 5), _round_job("cleanup_r5", 5), _round_job("results_r6", 6),
+        _round_job("results_r5", 5), _round_job("rsvp_cleanup_r5", 5), _round_job("results_r6", 6),
         _ONE_OFF_TIMER_KEYED_5,
     ]
     service = _service(jobs)
 
     removed = _round_jobs(service).cancel_round(5)
 
-    assert sorted(removed) == ["cleanup_r5", "results_r5"]
+    assert sorted(removed) == ["results_r5", "rsvp_cleanup_r5"]
     removed_ids = [call.args[0] for call in service._scheduler.remove_job.call_args_list]
     assert _ONE_OFF_TIMER_KEYED_5.id not in removed_ids
 
@@ -177,7 +177,7 @@ def test_cancel_rounds_gives_the_jobs_it_removed_of_each_round_and_leaves_out_th
     is not named."""
     jobs = [
         _round_job("results_r5", 5), _round_job("rsvp_cleanup_r5", 5),
-        _round_job("results_r6", 6), _round_job("cleanup_r6", 6),
+        _round_job("results_r6", 6), _round_job("rsvp_cleanup_r6", 6),
         _round_job("results_r7", 7),
         SimpleNamespace(id="season_end_3", kwargs={"kind": "season_end"}, next_run_time=None),
     ]
@@ -187,23 +187,21 @@ def test_cancel_rounds_gives_the_jobs_it_removed_of_each_round_and_leaves_out_th
 
     assert {round_id: sorted(ids) for round_id, ids in removed.items()} == {
         5: ["results_r5", "rsvp_cleanup_r5"],
-        6: ["cleanup_r6", "results_r6"],
+        6: ["results_r6", "rsvp_cleanup_r6"],
     }
     assert sorted(call.args[0] for call in service._scheduler.remove_job.call_args_list) == [
-        "cleanup_r6", "results_r5", "results_r6", "rsvp_cleanup_r5", "season_end_3",
+        "results_r5", "results_r6", "rsvp_cleanup_r5", "rsvp_cleanup_r6", "season_end_3",
     ]
     assert service._scheduler.get_jobs.call_count == 1
 
 
-#: The nine job kinds a round carries, and the four of them that are weather's.
-WEATHER_PREFIXES = ("weather_p1", "weather_p2", "weather_p3", "cleanup")
-ALL_PREFIXES = WEATHER_PREFIXES + (
-    "results", "rsvp_notice", "rsvp_last_notice", "rsvp_deadline", "rsvp_cleanup",
-)
+#: The five job kinds a round carries, and the four of them that are the check-in's.
+CHECK_IN_PREFIXES = ("rsvp_notice", "rsvp_last_notice", "rsvp_deadline", "rsvp_cleanup")
+ALL_PREFIXES = ("results", *CHECK_IN_PREFIXES)
 
 
 def _every_job_of(round_id: int, *, season: int, tier: int, rnum: int):
-    """All nine jobs a round carries, as the store holds them: each named by its kind and the
+    """All five jobs a round carries, as the store holds them: each named by its kind and the
     round's suffix, with the kind and the round id as its key."""
     suffix = f"_s{season}_d{tier}_r{rnum}"
     return [
@@ -216,7 +214,7 @@ def _every_job_of(round_id: int, *, season: int, tier: int, rnum: int):
 
 def test_cancel_round_without_a_filter_still_removes_every_job():
     """`/season cancel`, `/round cancel`, reset and amend all cancel a *round* and want
-    all nine of its jobs gone.  The new keyword must not have changed that."""
+    all five of its jobs gone.  The new keyword must not have changed that."""
     service = _service(_every_job_of(11, season=1, tier=1, rnum=1))
 
     _round_jobs(service).cancel_round(11)
@@ -228,31 +226,27 @@ def test_cancel_round_without_a_filter_still_removes_every_job():
 def test_cancel_round_with_a_filter_spares_other_rounds():
     """The filter narrows by job kind, never by round: a job of the same kind on another
     round is still left alone."""
-    from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
-
     service = _service(
         _every_job_of(11, season=1, tier=1, rnum=1) + _every_job_of(12, season=1, tier=1, rnum=2)
     )
 
-    _round_jobs(service).cancel_round(11, only=WEATHER_JOB_KINDS)
+    _round_jobs(service).cancel_round(11, only=frozenset(CHECK_IN_PREFIXES))
 
     removed = [c.args[0] for c in service._scheduler.remove_job.call_args_list]
-    assert set(removed) == {f"{prefix}_s1_d1_r1" for prefix in WEATHER_PREFIXES}
+    assert set(removed) == {f"{prefix}_s1_d1_r1" for prefix in CHECK_IN_PREFIXES}
 
 
 def test_the_kinds_kept_when_called_off_are_those_signed_up_so():
-    """Weather signs up its three phases and its clean-up, marking Phase 1 kept when a round is
-    called off; attendance its call, last notice, deadline and clean-up, marking the call kept;
-    results its submission, marked kept. The register names exactly those three kinds as kept,
-    and still every one of the nine as a round's. Removing round 11's jobs of every kind but the
-    kept ones takes its other six jobs and leaves Phase 1, the call and the submission standing."""
+    """Attendance signs up its call, last notice, deadline and clean-up, marking the call kept when
+    a round is called off; results its submission, marked kept. The register names exactly those
+    two kinds as kept, and still every one of the five as a round's. Removing round 11's jobs of
+    every kind but the kept ones takes its other three jobs and leaves the call and the submission
+    standing."""
     from leaguebot.core.services.rounds.round_jobs import RoundJobs
     from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
 
     service = _service(_every_job_of(11, season=1, tier=1, rnum=1))
     round_jobs = RoundJobs(service, "/tmp/not-read.db")
-    round_jobs.sign_up_kinds({"weather_p1": 1, "weather_p2": 2, "weather_p3": 3, "cleanup": 8},
-                             kept_when_called_off=frozenset({"weather_p1"}))
     round_jobs.sign_up_kinds({"rsvp_notice": 5, "rsvp_last_notice": 6, "rsvp_deadline": 7,
                               "rsvp_cleanup": 9}, kept_when_called_off=frozenset({"rsvp_notice"}))
     round_jobs.sign_up_kinds({"results": None}, kept_when_called_off=frozenset({"results"}))

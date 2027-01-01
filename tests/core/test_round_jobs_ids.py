@@ -4,8 +4,8 @@ Both are core's round jobs' (`RoundJobs`, #544): the identifiers are written and
 `leaguebot.core.services.rounds.round_jobs`, and the readers of pending jobs and queued events are
 its methods, over the framework's scheduler.
 
-Issue #208. `scheduler_service.py` was at 50.7%. Every timed thing the bot does — forecasts,
-check-in calls, deadlines, result submission — is a row in a job store keyed by one of these
+Issue #208. `scheduler_service.py` was at 50.7%. Most timed things the bot does — check-in
+calls, deadlines, result submission — are a row in a job store keyed by one of these
 identifiers, so the identifier scheme is load-bearing in a way nothing else in the bot is.
 
 **The round id in the suffix prevents a silent catastrophe**, and the function's own docstring
@@ -104,10 +104,6 @@ def test_a_stale_round_number_is_only_cosmetic():
 
 #: Every event type a round's jobs are armed under, from the modules' leads (`arm_leads`).
 _ROUND_EVENT_TYPES = (
-    "weather_p1",
-    "weather_p2",
-    "weather_p3",
-    "cleanup",
     "results",
     "rsvp_notice",
     "rsvp_last_notice",
@@ -136,7 +132,7 @@ def test_the_event_type_is_the_id_less_its_round_suffix(job_id, event_type):
 
 @pytest.mark.parametrize("event_type", _ROUND_EVENT_TYPES)
 def test_the_reader_undoes_the_writer(event_type):
-    """Whatever `_round_job_suffix` appends, the reader takes off again, for all nine."""
+    """Whatever `_round_job_suffix` appends, the reader takes off again, for all five."""
     job_id = f"{event_type}{_round_job_suffix(_round(42, 5), 3, 2)}"
 
     assert _job_event_type(job_id) == event_type
@@ -172,26 +168,21 @@ def _round_jobs(jobs: list):
 
 def test_each_event_type_maps_to_its_phase_number():
     """The advance command fires events by phase number, so a prefix mapped wrongly would
-    fire the wrong thing — a check-in deadline in place of a forecast. Each job comes back with
+    fire the wrong thing — a check-in deadline in place of its call. Each job comes back with
     its kind too, so test mode needs no map from phase to kind (#544)."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [
-        _job(f"weather_p1{suffix}", 42, minutes=1),
-        _job(f"weather_p2{suffix}", 42, minutes=2),
-        _job(f"weather_p3{suffix}", 42, minutes=3),
         _job(f"rsvp_notice{suffix}", 42, minutes=4),
         _job(f"rsvp_last_notice{suffix}", 42, minutes=5),
         _job(f"rsvp_deadline{suffix}", 42, minutes=6),
-        _job(f"cleanup{suffix}", 42, minutes=7),
         _job(f"rsvp_cleanup{suffix}", 42, minutes=8),
     ]
 
     pending = _round_jobs(jobs).get_pending_advance_jobs({42})
 
-    assert [p["phase_number"] for p in pending] == [1, 2, 3, 5, 6, 7, 8, 9]
+    assert [p["phase_number"] for p in pending] == [5, 6, 7, 9]
     assert [p["kind"] for p in pending] == [
-        "weather_p1", "weather_p2", "weather_p3", "rsvp_notice", "rsvp_last_notice",
-        "rsvp_deadline", "cleanup", "rsvp_cleanup",
+        "rsvp_notice", "rsvp_last_notice", "rsvp_deadline", "rsvp_cleanup",
     ]
 
 
@@ -200,20 +191,20 @@ def test_jobs_are_returned_in_the_order_they_will_fire():
     the call it closes."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [
-        _job(f"weather_p3{suffix}", 42, minutes=30),
-        _job(f"weather_p1{suffix}", 42, minutes=10),
-        _job(f"weather_p2{suffix}", 42, minutes=20),
+        _job(f"rsvp_deadline{suffix}", 42, minutes=30),
+        _job(f"rsvp_notice{suffix}", 42, minutes=10),
+        _job(f"rsvp_last_notice{suffix}", 42, minutes=20),
     ]
 
     pending = _round_jobs(jobs).get_pending_advance_jobs({42})
 
-    assert [p["phase_number"] for p in pending] == [1, 2, 3]
+    assert [p["phase_number"] for p in pending] == [5, 6, 7]
 
 
 def test_a_paused_job_is_not_pending():
     """`next_run_time is None` means it will not fire, and advance must not claim it will."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
-    jobs = [_job(f"weather_p1{suffix}", 42, paused=True)]
+    jobs = [_job(f"rsvp_notice{suffix}", 42, paused=True)]
 
     assert _round_jobs(jobs).get_pending_advance_jobs({42}) == []
 
@@ -222,8 +213,8 @@ def test_another_round_s_jobs_are_not_returned():
     suffix_mine = _round_job_suffix(_round(42, 5), 3, 2)
     suffix_theirs = _round_job_suffix(_round(43, 6), 3, 2)
     jobs = [
-        _job(f"weather_p1{suffix_mine}", 42),
-        _job(f"weather_p1{suffix_theirs}", 43),
+        _job(f"rsvp_notice{suffix_mine}", 42),
+        _job(f"rsvp_notice{suffix_theirs}", 43),
     ]
 
     pending = _round_jobs(jobs).get_pending_advance_jobs({42})
@@ -236,25 +227,12 @@ def test_season_end_jobs_are_excluded():
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [
         _job(f"season_end{suffix}", 42),
-        _job(f"weather_p1{suffix}", 42),
+        _job(f"rsvp_notice{suffix}", 42),
     ]
 
     pending = _round_jobs(jobs).get_pending_advance_jobs({42})
 
-    assert [p["phase_number"] for p in pending] == [1]
-
-
-def test_both_cleanups_are_replayed_as_events_of_their_own():
-    """A round's forecast and check-in come down a day after it, and advance fires both in
-    their turn (decided 2026-09-24, #425), the forecast's first where they fall together."""
-    suffix = _round_job_suffix(_round(42, 5), 3, 2)
-    jobs = [_job(f"rsvp_cleanup{suffix}", 42), _job(f"cleanup{suffix}", 42)]
-    for job in jobs:
-        job.next_run_time = jobs[0].next_run_time
-
-    pending = _round_jobs(jobs).get_pending_advance_jobs({42})
-
-    assert [p["phase_number"] for p in pending] == [8, 9]
+    assert [p["phase_number"] for p in pending] == [5]
 
 
 @pytest.mark.parametrize("minutes", [5, -5], ids=["ahead", "past"])
@@ -264,29 +242,31 @@ def test_a_results_job_is_never_returned(minutes):
     once listed it as phase 4 (issue #149). Results signs its kind up as a round's with no phase
     (#544), so neither a submission still ahead nor one whose moment has passed comes back."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
-    jobs = [_job(f"results{suffix}", 42, minutes=minutes), _job(f"weather_p1{suffix}", 42)]
+    jobs = [_job(f"results{suffix}", 42, minutes=minutes), _job(f"rsvp_notice{suffix}", 42)]
 
     pending = _round_jobs(jobs).get_pending_advance_jobs({42})
 
-    assert [p["job_id"] for p in pending] == [f"weather_p1{suffix}"]
+    assert [p["job_id"] for p in pending] == [f"rsvp_notice{suffix}"]
 
 
 def test_a_job_of_a_kind_no_module_signed_up_is_no_round_s():
     """Core's round jobs know a round's job by the kinds the modules signed up (#544), and by
-    nothing of their own. With weather's four signed up alone, round 42's first forecast phase
-    and check-in call are both queued: the phase is pending and queued, and the call, its kind
-    signed up by no module, is neither."""
+    nothing of their own. With attendance's four signed up alone, round 42's check-in call is
+    queued, and so is the timer of its first forecast that an older version of the bot left in the
+    store: the call is pending and queued, and the forecast's timer, its kind signed up by no
+    module, is neither."""
     from leaguebot.core.services.rounds.round_jobs import RoundJobs
 
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [_job(f"weather_p1{suffix}", 42, minutes=1), _job(f"rsvp_notice{suffix}", 42, minutes=2)]
     round_jobs = RoundJobs(_service(jobs), "/tmp/not-read.db")
-    round_jobs.sign_up_kinds({"weather_p1": 1, "weather_p2": 2, "weather_p3": 3, "cleanup": 8})
+    round_jobs.sign_up_kinds({"rsvp_notice": 5, "rsvp_last_notice": 6, "rsvp_deadline": 7,
+                              "rsvp_cleanup": 9})
 
     assert [p["job_id"] for p in round_jobs.get_pending_advance_jobs({42})] == [
-        f"weather_p1{suffix}"
+        f"rsvp_notice{suffix}"
     ]
-    assert set(round_jobs.get_queued_runs_for_rounds({42})) == {(42, "weather_p1")}
+    assert set(round_jobs.get_queued_runs_for_rounds({42})) == {(42, "rsvp_notice")}
 
 
 def test_a_job_with_no_round_is_ignored():
@@ -319,7 +299,7 @@ def test_every_queued_job_is_listed_by_its_round_and_event_type():
 def test_a_paused_job_is_not_queued():
     """A paused job will not fire, and is no more worth reporting as queued than a missing one."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
-    jobs = [_job(f"weather_p1{suffix}", 42, paused=True)]
+    jobs = [_job(f"rsvp_notice{suffix}", 42, paused=True)]
 
     assert set(_round_jobs(jobs).get_queued_runs_for_rounds({42})) == set()
 
@@ -329,15 +309,15 @@ def test_a_queued_job_is_found_by_its_round_not_the_numbers_in_its_id():
     renumbering. The round a job belongs to is its `round_id` kwarg, which an ID written before
     the round id was added to it carries as well."""
     jobs = [
-        _job("weather_p1_s1_d1_r5_id42", 42),
-        _job("weather_p1_s1_d1_r5_id43", 43),
+        _job("rsvp_notice_s1_d1_r5_id42", 42),
+        _job("rsvp_notice_s1_d1_r5_id43", 43),
         _job("results_s1_d1_r5", 42),
-        _job("weather_p2_s1_d1_r6_id44", 44),
+        _job("rsvp_deadline_s1_d1_r6_id44", 44),
     ]
 
     queued = set(_round_jobs(jobs).get_queued_runs_for_rounds({42, 43}))
 
-    assert queued == {(42, "weather_p1"), (43, "weather_p1"), (42, "results")}
+    assert queued == {(42, "rsvp_notice"), (43, "rsvp_notice"), (42, "results")}
 
 
 def test_a_job_whose_id_does_not_parse_is_not_listed():
@@ -374,11 +354,11 @@ def test_renumbering_does_not_destroy_a_sibling_rounds_jobs():
     the order of its rounds, and only the amended round is re-armed — so the sibling kept jobs
     named for a number it no longer held. The next amendment of *that* sibling then scheduled
     onto the same ID, and because every `add_job` passes ``replace_existing=True`` it silently
-    took over the other round's entire schedule: forecasts, result submission and check-in,
-    with nothing reporting it.
+    took over the other round's entire schedule: result submission and check-in, with nothing
+    reporting it.
     """
     from leaguebot.core.services.rounds.round_jobs import RoundJobs
-    from tests.support.round_jobs import forecast_leads, submission_lead
+    from tests.support.round_jobs import check_in_leads, submission_lead
 
     svc = SchedulerService.__new__(SchedulerService)
     svc._scheduler = MagicMock()
@@ -387,7 +367,7 @@ def test_renumbering_does_not_destroy_a_sibling_rounds_jobs():
 
     # Round 105 was fifth and is amended to fall fourth; the renumbering then makes round 104
     # the fifth. Both are scheduled as number 5, at different times in their lives.
-    leads = (*forecast_leads(), submission_lead())
+    leads = (*check_in_leads(), submission_lead())
     first_round = _round_at(105, 5)
     round_jobs.arm_leads(first_round, leads, 1, 1, first_round.scheduled_at - timedelta(days=30))
     first = {c.kwargs["id"] for c in svc._scheduler.add_job.call_args_list}
@@ -409,8 +389,8 @@ def test_a_job_id_written_before_the_round_id_existed_still_reports_its_module()
 
     Ownership is read by stripping the round suffix off the job ID, and that is what tells a
     module's disable which jobs are its own. A suffix pattern that insisted on the round id
-    would fail to parse the jobs already written without one — and weather's disable would stop
-    filtering and take results and the check-in down with it, which is issue #117 over again.
+    would fail to parse the jobs already written without one — and a module's disable would stop
+    filtering and take the other modules' jobs down with it, as weather's once did (issue #117).
     """
     from leaguebot.core.services.rounds.round_jobs import _JOB_SUFFIX_RE
 

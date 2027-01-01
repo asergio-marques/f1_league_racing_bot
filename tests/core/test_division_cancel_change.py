@@ -888,13 +888,14 @@ UNARM_CALLED_OFF = "unarm_called_off"
 
 
 @pytest.mark.parametrize("not_held", [
-    pytest.param(False, id="called_off"),
+    pytest.param(False, id="called_off", marks=pytest.mark.xfail(
+        strict=True, reason="#1206: a called-off round still keeps weather's Phase 1 timer")),
     pytest.param(True, id="not_held"),
 ])
 async def test_a_division_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone(
     tmp_path, not_held,
 ):
-    """Pro's round 4 is already cancelled: called off by `/round cancel`, so it keeps its Phase 1,
+    """Pro's round 4 is already cancelled: called off by `/round cancel`, so it keeps its
     check-in call and start timers to post its notices; or ended cancelled because every session
     was entered as not held, keeping its clean-ups. Pro is then cancelled. A round called off is
     left out of the removal before the save, and its kept timers are removed by a job of their own
