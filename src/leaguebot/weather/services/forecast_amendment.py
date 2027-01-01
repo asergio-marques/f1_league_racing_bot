@@ -198,17 +198,16 @@ async def round_armed(
     The steps, in order: the deletion of a mystery round's notice where the round is none now,
     whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
     deletion of each withdrawn forecast that was posted, the notice that
-    the forecasts no longer stand, and the draw of each phase due at once, or a mystery round's
-    notice where it is owed (phase 0, `phases_due`), planned last so that its post takes the
-    invalidation notice down. The notice that the forecasts no longer stand is planned
+    the forecasts no longer stand, and a mystery round's notice where it is owed at once
+    (phase 0, `phases_due`), planned last so that its post takes the invalidation notice down; a
+    phase due at once is drawn by its draw step. The notice that the forecasts no longer stand is planned
     where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
     forecast beside it and this one changed something, the new notice replacing it, save for a
     mystery round that stays one and whose own notice is posted. *kept* is what
     weather's part of the save kept (`phase_withdrawal.round_amended_on`) with what the amendment
     changed (``changed``), and is empty where the save was not made. The horizons are those the
-    judgement kept (`windows_kept`), read afresh where it kept none. The phases due are drawn by a
-    job of the amendment's, so the forecasts' timers skip them: armed with no lateness limit, a
-    timer would draw the phase a second time.
+    judgement kept (`windows_kept`), read afresh where it kept none. The phases due are drawn by
+    their draw step, so the forecasts' timers skip them.
 
     The forecasts are armed only while weather is on, and not for a mystery round inside its first
     horizon, whose notice is given already or is posted by the job planned here, so that no timer
@@ -230,7 +229,8 @@ async def round_armed(
     changed = kept.get("changed", [])
     if posted or (changed and await _notice_stands_alone(db, rnd, changed)):
         planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": changed}))
-    planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw]
+    # A phase due at once is its draw step's; a mystery round's notice (0) is planned here.
+    planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw if n == 0]
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
     jobs: tuple[RoundLead, ...] | None = None
     if armed:

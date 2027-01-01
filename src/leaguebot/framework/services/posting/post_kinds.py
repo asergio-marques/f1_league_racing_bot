@@ -22,7 +22,7 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.models.change import StepResult
-from leaguebot.framework.models.posts import Moment, NoPost, Wanted
+from leaguebot.framework.models.posts import Moment, NoPost, PostRecord, Wanted
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,11 @@ class PostKind(ABC):
     def called(self, read: Any, subject: str) -> str:
         """What the lines call the post of *subject*."""
 
+    def called_of(self, read: Any, record: PostRecord) -> str:
+        """What the lines call the post *record* is of. A kind answers from the record itself where
+        that post is not what its subject would have up now, or its subject is no longer there."""
+        return self.called(read, record.subject)
+
     @abstractmethod
     def moments(self, read: Any) -> Sequence[Moment]:
         """Every time at which something of the kind is due, past and future."""
@@ -81,6 +86,11 @@ class PostKind(ABC):
         self, facts: Mapping[str, Any]
     ) -> tuple[discord.File | None, Sequence[str]]:
         """The picture, or None with the lines saying why it was not drawn."""
+
+    def discard(self, picture: discord.File) -> None:
+        """Let go of a *picture* of the kind once it was sent, or failed to be. A kind whose
+        picture is a file of its own overrides it."""
+        picture.close()
 
 
 class TimedStep(ABC):

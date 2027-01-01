@@ -91,6 +91,13 @@ async def fall_due_again(db: aiosqlite.Connection, subjects: Collection[str]) ->
     await step_store.forget_subjects(db, subjects)
 
 
+async def awaited(db: aiosqlite.Connection, kind: str) -> frozenset[str]:
+    """The subjects of *kind* with a moment reached and not yet carried out or discarded, read on
+    *db*: for a post that is to wait for a timed step, so that it shows what the step leaves."""
+    return frozenset(
+        mark.subject for mark in await step_store.reached(db) if mark.kind == kind)
+
+
 class WakeUp:
     """Marks what every kind in the register has reached; see the module."""
 

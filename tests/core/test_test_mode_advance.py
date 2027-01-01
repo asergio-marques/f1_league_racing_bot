@@ -1049,7 +1049,6 @@ async def test_an_advanced_forecast_cleanup_deletes_what_stands_and_names_it(tmp
     assert env.events == events
 
 
-@_BY_THE_CLOCK
 async def test_a_failing_forecast_cleanup_is_reported_not_raised(tmp_path, monkeypatch):
     """Pro's round 3 started an hour ago with its Phase 1 forecast still up, and the change queue cannot
     save the ask of its forecast cleanup. The standard failure reply and one failure line name the

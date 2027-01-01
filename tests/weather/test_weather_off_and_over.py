@@ -214,7 +214,6 @@ async def test_a_cancellation_s_note_replaces_every_post_of_a_division_and_stays
     assert showing(env.pro) == [words]
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("over", ["the division", "the season"])
 async def test_a_cancellation_with_no_channel_set_only_takes_down(tmp_path, over):
     """Pro's forecast is up, and its forecast channel has since been unset. Pro is cancelled, or the

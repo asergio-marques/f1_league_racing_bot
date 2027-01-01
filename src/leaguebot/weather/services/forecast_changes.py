@@ -118,6 +118,7 @@ from leaguebot.weather.services import (
     phase3_service,
 )
 from leaguebot.weather.services.cancellation_notice import notify_forecast_steps, note_job
+from leaguebot.weather.services.forecast_post import forecast_values
 from leaguebot.weather.services.draw_guard import (
     Lapse,
     WeatherRound,
@@ -130,17 +131,11 @@ from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.round_phases import PhasesDrawn, phases_drawn_on, phases_due
 from leaguebot.weather.services.weather_config_service import windows_kept_or_read
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.image.models.forecast_values import ForecastSession, ForecastValues
 from leaguebot.weather.utils.message_builder import (
     NO_UPDATE_FOLLOWS,
-    PHASE_DESCRIPTIONS,
     UPDATE_FOLLOWS,
     forecast_text,
-    format_rain_probability,
-    format_session_weather_type,
-    format_slot_sequence,
     invalidation_message,
-    session_type_label,
 )
 
 if TYPE_CHECKING:
@@ -651,32 +646,6 @@ async def _active_payload(
     )
     found = await cursor.fetchone()
     return None if found is None else json.loads(found["payload"])
-
-
-def forecast_values(
-    phase: int, payload: dict[str, Any] | None, first: dict[str, Any] | None
-) -> ForecastValues:
-    """The words of *phase*'s forecast, composed as the text composes them, for its picture.
-
-    *payload* is the phase's own draw and *first* Phase 1's, whose likelihood of rain every phase
-    carries. The picture draws these and reads nothing of weather's tables. A mystery round's
-    notice (phase 0) is drawn from its template alone and carries none of them.
-    """
-    if phase == 0 or payload is None:
-        return ForecastValues(description=PHASE_DESCRIPTIONS.get(phase, ""))
-    rain = None if first is None or "rpc" not in first else format_rain_probability(first["rpc"])
-    sessions: list[ForecastSession] = []
-    for draw in payload.get("session_draws", ()) if phase >= 2 else ():
-        slots = tuple(draw.get("slots", ())) if phase == 3 else ()
-        sessions.append(ForecastSession(
-            label=session_type_label(draw["session_type"]),
-            weather_type=format_session_weather_type(draw["slot_type" if phase == 3 else "slot"]),
-            slots=slots,
-            summary=format_slot_sequence(list(slots)) if slots else None,
-        ))
-    return ForecastValues(
-        description=PHASE_DESCRIPTIONS[phase], rain_probability=rain, sessions=tuple(sessions),
-    )
 
 
 def _doing(payload: dict[str, Any]) -> str:

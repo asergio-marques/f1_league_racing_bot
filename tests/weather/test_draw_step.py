@@ -36,7 +36,6 @@ _NOT_A_STEP = pytest.mark.xfail(
     strict=True, reason="#1206: weather's phases are not drawn as timed steps yet")
 
 
-@_NOT_A_STEP
 @pytest.mark.parametrize("horizons", [
     pytest.param((5, 2, 2), id="the deadlines as they come"),
     pytest.param((7, 3, 4), id="the league's own deadlines"),
@@ -59,12 +58,12 @@ async def test_each_phase_is_drawn_once_as_its_moment_comes_whatever_is_stuck(tm
 
 
 @pytest.mark.parametrize("horizons, hours, mystery, phases, shows", [
-    pytest.param((7, 2, 2), 144, False, [1], [1], marks=_NOT_A_STEP,
+    pytest.param((7, 2, 2), 144, False, [1], [1],
                  id="overdue by the league's longer deadline"),
     pytest.param((3, 2, 2), 96, False, [], [], id="not yet due by the league's shorter deadline"),
-    pytest.param((7, 3, 12), 6, False, [1, 2, 3], [3], marks=_NOT_A_STEP,
+    pytest.param((7, 3, 12), 6, False, [1, 2, 3], [3],
                  id="every deadline of the league's passed"),
-    pytest.param(None, 96, False, [1], [1], marks=_NOT_A_STEP,
+    pytest.param(None, 96, False, [1], [1],
                  id="no deadline set, so the usual ones"),
     pytest.param((7, 3, 12), 6, True, [], ["mystery"], marks=_NOT_A_STEP,
                  id="a mystery round"),
@@ -87,7 +86,6 @@ async def test_a_restart_gives_what_fell_due_by_the_league_s_own_deadlines(
     assert showing(env.pro) == shows
 
 
-@_NOT_A_STEP
 async def test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_after_a_restart(
     tmp_path, monkeypatch,
 ):
@@ -109,7 +107,6 @@ async def test_a_draw_that_cannot_be_saved_leaves_nothing_behind_and_is_made_aft
     assert await drawn(env) == await calculations(env) == showing(env.pro) == [1]
 
 
-@_NOT_A_STEP
 @pytest.mark.parametrize("what_comes, given", [
     pytest.param("the next phase falls due", [1, 2], id="the next phase falls due"),
     pytest.param("the round is amended", [1], id="the round is amended"),

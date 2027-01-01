@@ -59,7 +59,6 @@ async def _refused_and_discarded(env, phase: int) -> None:
     env.pro.fails = None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("manner", ["text", "picture"])
 async def test_each_forecast_goes_up_as_it_is_drawn_and_the_one_before_it_comes_down(
     tmp_path, monkeypatch, manner,
@@ -85,7 +84,6 @@ async def test_each_forecast_goes_up_as_it_is_drawn_and_the_one_before_it_comes_
     assert [this.notifies for this in env.pro.tries] == [[PRO_ROLE]] * 3
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("phase", [1, 2, 3])
 async def test_a_forecast_s_picture_shows_what_its_text_would_say(tmp_path, monkeypatch, phase):
     """Pro's round 3 has a qualifying, then a race. Its *phase* falls due with pictures on. The picture
@@ -116,7 +114,6 @@ async def test_a_forecast_s_picture_shows_what_its_text_would_say(tmp_path, monk
     assert len(draws) == (0 if phase == 1 else 2)
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("why", ["it cannot be drawn", "Discord refuses it",
                                  "the bot may not attach files", "pictures are off"])
 async def test_a_forecast_without_its_picture_goes_up_as_text_at_once(tmp_path, monkeypatch, why):
@@ -155,7 +152,6 @@ async def test_a_forecast_without_its_picture_goes_up_as_text_at_once(tmp_path, 
         assert all(reason in line for reason in reasons[why])
 
 
-@_NOT_COMPARED
 async def test_a_host_without_inkscape_is_told_what_puts_the_forecast_s_picture_right(tmp_path):
     """The league has weather's pictures on, and Inkscape, which draws them, is not installed on the
     machine running the bot. Phase 1's forecast goes up as text. One line in the log channel names the
@@ -182,7 +178,6 @@ async def test_a_host_without_inkscape_is_told_what_puts_the_forecast_s_picture_
             in line)
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("picture", ["drawn with a stand-in image", "not drawn"])
 async def test_what_a_picture_has_to_say_is_told_once_however_often_the_forecast_is_refused(
     tmp_path, monkeypatch, picture,
@@ -216,7 +211,6 @@ async def test_what_a_picture_has_to_say_is_told_once_however_often_the_forecast
     assert len([each for each in await said(env) if line in each]) == 1
 
 
-@_NOT_COMPARED
 async def test_a_forecast_takes_down_whichever_earlier_one_is_up(tmp_path):
     """#1025: Phase 1's forecast is up. Phase 2's is refused, and a league admin discards it: Phase 1's
     stays. Phase 3's then goes up, and Phase 1's comes down after it."""
@@ -231,7 +225,6 @@ async def test_a_forecast_takes_down_whichever_earlier_one_is_up(tmp_path):
     assert [what for what, _channel, _message in env.events] == ["post", "post", "delete"]
 
 
-@_NOT_COMPARED
 async def test_a_replaced_forecast_that_cannot_be_deleted_is_named_by_its_own_phase(tmp_path):
     """Phase 2's forecast has replaced Phase 1's, which Discord refuses to delete, and a league admin
     discards that deletion. The log channel's line names the Phase 1 forecast of round 3, which is
@@ -248,7 +241,6 @@ async def test_a_replaced_forecast_that_cannot_be_deleted_is_named_by_its_own_ph
     assert "phase 1 forecast of round 3" in line and "phase 2" not in line
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("given, hours_before, away, left, discarded", [
     pytest.param((1, 2), 24, {"days": 4}, 1, False, id="Phase 1, which Phase 2 had replaced"),
     pytest.param((1, 2, 3), 1, {"days": 1}, 2, False, id="Phase 2, which Phase 3 had replaced"),
@@ -282,7 +274,6 @@ async def test_a_round_moved_later_gets_back_the_latest_forecast_that_still_hold
     assert await payload_of(env, left) == drew
 
 
-@_NOT_COMPARED
 async def test_a_discarded_forecast_comes_back_only_with_a_rearming(tmp_path):
     """Phase 1's forecast is refused, and a league admin discards it. Neither a restart nor an
     amendment that withdraws nothing, here an hour later, puts it up. Armed again, the round has it
@@ -300,7 +291,6 @@ async def test_a_discarded_forecast_comes_back_only_with_a_rearming(tmp_path):
     assert env.pro.tries[-1].notifies == []
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("how", ["the bot was off", "the round is brought forward"])
 async def test_of_several_phases_due_at_once_only_the_latest_is_posted(tmp_path, how):
     """Nothing was given yet, and an hour before the race all three phases are due: the bot had been
@@ -318,7 +308,6 @@ async def test_of_several_phases_due_at_once_only_the_latest_is_posted(tmp_path,
     assert [this.notifies for this in env.pro.tries] == [[PRO_ROLE]]
 
 
-@_NOT_COMPARED
 async def test_a_forecast_still_stuck_as_the_race_starts_is_never_posted(tmp_path):
     """Phase 2's forecast is up, and Phase 3's is refused until the race has started. It is then
     dropped, and nothing is stuck any more. Phase 2's stays up."""
@@ -336,7 +325,6 @@ async def test_a_forecast_still_stuck_as_the_race_starts_is_never_posted(tmp_pat
     assert await drawn(env) == [1, 2, 3]
 
 
-@_NOT_COMPARED
 async def test_a_forecast_stuck_as_its_draw_is_withdrawn_is_never_posted(tmp_path):
     """Phase 1 is drawn, and Pro's forecast channel refuses its forecast. The round is moved to eight days
     away, so that the draw no longer stands. The channel takes posts again: the forecast is not
@@ -377,7 +365,6 @@ async def test_a_discarded_forecast_whose_phase_falls_due_again_goes_up(tmp_path
     assert await payload_of(env, 1) == drew
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("latest, ended, bot_is", [
     (1, "raced", "running"),
     (1, "no session held", "running"),
@@ -414,7 +401,6 @@ async def test_the_forecast_up_comes_down_a_day_after_the_round(tmp_path, latest
     assert showing(env.pro) == []
 
 
-@_NOT_COMPARED
 async def test_a_forecast_with_no_channel_is_dropped_as_the_race_starts(tmp_path):
     """Pro has no forecast channel as Phase 1 falls due. The phase is drawn, and its forecast waits. An
     hour after the race has started `/weather channel` is run: the forecast does not go up, and
@@ -431,7 +417,6 @@ async def test_a_forecast_with_no_channel_is_dropped_as_the_race_starts(tmp_path
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 async def test_a_forecast_too_long_for_one_message_is_one_forecast(tmp_path):
     """The round's circuit has a name of some 1,900 characters, so that Phase 1's forecast takes
     several messages. All are of the one forecast: its record holds each, and when Phase 2's goes up
@@ -452,7 +437,6 @@ async def test_a_forecast_too_long_for_one_message_is_one_forecast(tmp_path):
     assert left and not set(left) & set(parts)
 
 
-@_NOT_COMPARED
 async def test_a_stuck_forecast_holds_back_its_own_division_alone(tmp_path):
     """Pro's round 3 and round 4 and Am's round 3 are raced at the same time. Pro's forecast channel
     refuses posts. Am's forecast goes up, a change to the league is saved, and Pro's two wait. Once
@@ -474,7 +458,6 @@ async def test_a_stuck_forecast_holds_back_its_own_division_alone(tmp_path):
     assert showing(env.pro) == [1, 1]
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("sql, value, mention", [
     pytest.param("UPDATE rounds SET round_number = ? WHERE id = ?", (7, ROUND), MENTION,
                  id="the round's number"),
@@ -500,7 +483,6 @@ async def test_a_forecast_up_is_edited_where_what_it_shows_changes(
     assert len(handed) == 2 or mention != MENTION
 
 
-@_NOT_COMPARED
 async def test_a_bug_in_one_round_s_forecast_leaves_it_and_the_others_alone(tmp_path):
     """Phase 1's forecast of Pro's round 3 is up, and what was drawn for it can no longer be read. Am's
     round 3 then falls due, and more is saved. Pro's forecast stays as it is, Am's goes up, every save
@@ -521,7 +503,6 @@ async def test_a_bug_in_one_round_s_forecast_leaves_it_and_the_others_alone(tmp_
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 async def test_no_weather_is_given_before_the_placements_are_confirmed(tmp_path):
     """The season is still in Placements as Phase 1's moment comes. Nothing is drawn or posted. A day
     later the round is moved to eight days away, and the placements are confirmed, every phase being

@@ -69,7 +69,6 @@ async def test_what_is_up_moves_with_the_channel(tmp_path, monkeypatch, up):
     assert len(moved) == 2 * len(stood)
 
 
-@_NOT_MOVED
 async def test_the_next_forecast_replaces_the_one_that_moved(tmp_path):
     """Phase 1's forecast has moved to another channel with `/weather channel`. Phase 2's goes up there,
     notifying Pro's role, and Phase 1's comes down. The old channel gets nothing more."""
@@ -85,7 +84,6 @@ async def test_the_next_forecast_replaces_the_one_that_moved(tmp_path):
     assert env.pro.posted == [] and len(env.pro.tries) == 1
 
 
-@_NOT_MOVED
 async def test_a_forecast_stuck_in_the_old_channel_goes_up_in_the_new_at_once(tmp_path):
     """Pro's forecast channel refuses Phase 1's forecast, which is stuck. `/weather channel` sends Pro's
     forecasts to another channel, the old one refusing still. The forecast goes up there without
@@ -107,7 +105,6 @@ async def test_a_forecast_stuck_in_the_old_channel_goes_up_in_the_new_at_once(tm
     assert "forecast of round 3" in beneath and "is posted" in beneath
 
 
-@_NOT_MOVED
 async def test_the_reply_says_that_the_new_channel_refuses_the_forecast(tmp_path):
     """Phase 1's forecast is stuck in Pro's old channel. `/weather channel` names another, which refuses
     it too. The manager's reply says that the channel is set and, beneath, that round 3's forecast
@@ -133,7 +130,6 @@ async def test_the_reply_says_that_the_new_channel_refuses_the_forecast(tmp_path
     assert "forecast of round 3" in beneath and "is posted" in beneath
 
 
-@_NOT_MOVED
 async def test_a_discarded_forecast_does_not_come_back_in_the_new_channel(tmp_path):
     """Phase 1's forecast was refused, and a league admin discarded it. `/weather channel` sends Pro's
     forecasts to another channel: nothing goes up there until Phase 2's does."""

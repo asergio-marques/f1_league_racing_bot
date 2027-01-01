@@ -7,8 +7,8 @@ clock, so that a test moving it moves every reading. Each asks the queue for wha
 undone and posts nothing itself; the queue runs what is asked once it starts. The sweep passes over
 a module switched off, so neither reads weather's switch.
 
-- `recover_missed_phases`: the phases, and the notice of a mystery round, whose horizon passed
-  while the bot was down for a round whose race is still ahead.
+- `recover_missed_phases`: the notice of a mystery round whose horizon passed while the bot was
+  down and whose race is still ahead.
 - `recover_missed_forecast_clean_ups`: the forecasts whose clean-up fell due while the bot was
   down.
 
@@ -66,13 +66,11 @@ async def _why_unreadable(db: aiosqlite.Connection, round_id: int) -> BaseExcept
 
 
 async def recover_missed_phases(db_path: str, *, queue: ChangeQueue) -> None:
-    """Ask the change queue for any weather phases whose horizon has passed but were not executed.
-
-    Every round is asked for alike, a mystery round included: the mystery rule is weather's
-    (`forecast_changes.ask_forecast`), which turns a mystery round's phase 1 into its notice and
-    asks nothing for its phases 2 and 3. A notice missed while the bot was down is therefore posted
-    on starting, while the round's race is still ahead. A request no longer due is dropped by its
-    change's check.
+    """Ask the change queue for the notice of each mystery round whose horizon has passed and whose
+    notice was not given. A notice missed while the bot was down is therefore posted on starting,
+    while the round's race is still ahead. A request no longer due is dropped by its change's
+    check. The phases of every other round are its draw step's (`draw_step`), which comes due as
+    the bot starts.
 
     The horizons are the league's own, read from ``weather_pipeline_config`` and placed by
     `forecast_moments`, not the packaged 5 / 2 / 2. Every other path that decides whether a
@@ -92,7 +90,10 @@ async def recover_missed_phases(db_path: str, *, queue: ChangeQueue) -> None:
     """
     now = queue.now()
     live, unreadable = await rounds_of_the_active_season(db_path)
-    rounds = [each for each in live if each.scheduled_at > now]
+    rounds = [
+        each for each in live
+        if each.scheduled_at > now and each.format == RoundFormat.MYSTERY
+    ]
     failures: dict[int, BaseException] = {}
     async with get_connection(db_path) as db:
         drawn = await phases_drawn_on(db, [each.id for each in rounds])
@@ -104,19 +105,14 @@ async def recover_missed_phases(db_path: str, *, queue: ChangeQueue) -> None:
         if config is None:
             config = await weather_config_service.get_weather_pipeline_config(db_path)
         moments = forecast_moments(each.scheduled_at, weather_config_service.windows_of(config))
-        for phase in (1, 2, 3):
-            done = (
-                drawn[each.id].first_done(mystery=each.format == RoundFormat.MYSTERY)
-                if phase == 1 else drawn[each.id][phase]
-            )
-            if done or now < moments[f"weather_p{phase}"]:
-                continue
-            log.info("Recovery: firing Phase %d for round %s", phase, each.id)
-            try:
-                await forecast_changes.ask_forecast(queue, db_path, each.id, phase)
-            except Exception as error:
-                log.exception("Recovery: Phase %d of round %s could not be asked", phase, each.id)
-                failures.setdefault(each.id, error)
+        if drawn[each.id].first_done(mystery=True) or now < moments["weather_p1"]:
+            continue
+        log.info("Recovery: giving the mystery round notice of round %s", each.id)
+        try:
+            await forecast_changes.ask_forecast(queue, db_path, each.id, 1)
+        except Exception as error:
+            log.exception("Recovery: the notice of round %s could not be asked", each.id)
+            failures.setdefault(each.id, error)
     if failures:
         raise RecoveryFailed(failures, await rounds_called(db_path, list(failures)))
 

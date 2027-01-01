@@ -9,3 +9,8 @@ from __future__ import annotations
 def division_queue(division_id: int) -> str:
     """The queue of the division *division_id*."""
     return f"division:{division_id}"
+
+
+def division_of(queue: str) -> int:
+    """The division whose queue *queue* is."""
+    return int(queue.removeprefix("division:"))

@@ -102,6 +102,15 @@ def to_move(records: Sequence[PostRecord], channel_id: int | None) -> PostRecord
     return None
 
 
+def to_take_down(records: Sequence[PostRecord], wanted: Wanted | NoPost) -> list[PostRecord]:
+    """The issues of *records*, oldest first, that a deletion is to take down where the answer of
+    their kind is *wanted*."""
+    up_or_not = [each for each in records if each.state is not PostState.WAITING]
+    if wanted is NOTHING:
+        return [each for each in up_or_not if stands(each)]
+    return superseded(up_or_not)
+
+
 def work_for(
     records: Sequence[PostRecord], wanted: Wanted | NoPost, channel_id: int | None = None
 ) -> list[Work]:
@@ -172,21 +181,29 @@ class Comparer:
                 called = f"the {kind.kind} post of {subject}"
                 # One post's bug holds up no save and no other post [ARC-ERR-016].
                 try:
-                    called = kind.called(read, subject)
-                    answer = kind.wanted(read, subject)
                     issued = records.get(subject, [])
+                    called = (
+                        kind.called(read, subject) if subject in kind.subjects(read)
+                        else kind.called_of(read, issued[-1])
+                    )
+                    answer = kind.wanted(read, subject)
                     if queue not in channels:
                         channels[queue] = await kind.channel.read(db, queue)
                     channel_id = channels[queue]
                     due_at = answer.due_at if isinstance(answer, Wanted) else None
                     read_first = isinstance(answer, Wanted) and bool(
                         answer.shown.get("read_first"))
-                    differences.extend(
-                        Difference(
-                            work, kind.kind, subject, queue, called, kind.place, due_at,
-                            channel_id, read_first)
-                        for work in work_for(issued, answer, channel_id)
-                    )
+                    for work in work_for(issued, answer, channel_id):
+                        named = called
+                        # A deletion is named by what it takes down, which may not be what
+                        # the subject would now have up.
+                        if work is Work.TAKE_DOWN:
+                            named = " and ".join(dict.fromkeys(
+                                kind.called_of(read, each)
+                                for each in to_take_down(issued, answer)))
+                        differences.append(Difference(
+                            work, kind.kind, subject, queue, named, kind.place, due_at,
+                            channel_id, read_first))
                 except Exception:  # noqa: BLE001 — that post is left as it is
                     log.exception("could not work out the %s post of %s", kind.kind, subject)
                     self._bug(kind.kind, subject, called, unworked)

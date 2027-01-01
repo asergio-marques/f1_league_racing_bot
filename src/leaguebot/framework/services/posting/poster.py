@@ -239,10 +239,7 @@ class Poster:
             if record.state is PostState.UP:
                 kind = self._register.every_post()[record.kind]
                 read = await kind.read(db, (record.queue,), ctx.now)
-                called = (
-                    kind.called(read, record.subject) if record.subject in kind.subjects(read)
-                    else f"the {record.kind} post of {record.subject}"
-                )
+                called = kind.called_of(read, record)
                 lines.append(deleted_by_hand_line(called, rest_up=bool(left)))
         return StepResult(touches=tuple(sorted(queues)), lines=tuple(lines))
 
@@ -310,9 +307,11 @@ class Poster:
         channel: discord.TextChannel | None = None
         places: list[int] = []
         missed: list[str] = []
+        undrawn: list[str] = []
         try:
             channel = await self._may_post(ctx.bot, kind, channel_id)
-            sent, lines = await self._send(ctx, kind, channel, facts, notify, kept, places, missed)
+            sent, lines = await self._send(
+                ctx, kind, channel, facts, notify, kept, places, missed, undrawn)
         except Exception as error:  # noqa: BLE001 — kept, and sorted by what raised it
             # The places before the last one tried were sent, and have been taken down again or
             # are about to be: Discord refuses the tag of a message deleted.
@@ -323,10 +322,7 @@ class Poster:
                 kept["channel_id"] = channel.id
             raise self._failed(
                 error, channel, f"{ctx.payload['called']} could not be {done}", kept,
-                notice=(
-                    "its picture and its text both failed, and the next try may be a picture again"
-                    if missed else None
-                ),
+                notice=_both_failed(missed, undrawn),
             )
         if kept["doubt"]:
             lines.append(second_copy_line(ctx.payload["called"], channel.mention))
@@ -338,11 +334,12 @@ class Poster:
     async def _send(
         self, ctx: StepContext, kind: PostKind, channel: discord.TextChannel,
         facts: dict[str, Any], notify: Sequence[int], kept: dict[str, Any],
-        places: list[int], missed: list[str],
+        places: list[int], missed: list[str], undrawn: list[str],
     ) -> tuple[list[int], list[str]]:
         """Post *facts* to *channel*, as the picture or else as text, and give the ids of the
         messages and the lines for the log channel. *places* is left holding the places of the
-        messages tried in the last form, and *missed* why the picture was not posted."""
+        messages tried in the last form, *missed* why the picture was not posted and *undrawn*
+        why it was not drawn, where it was not."""
         called = ctx.payload["called"]
         mentions = (
             discord.AllowedMentions(
@@ -354,6 +351,7 @@ class Poster:
         picture, said = await self._drawn(kind, facts, called)
         if picture is None:
             missed.extend(said)
+            undrawn.extend(said)
         else:
             try:
                 sent = await post_standing(
@@ -367,6 +365,8 @@ class Poster:
                 places.clear()
             else:
                 return sent, [picture_notices_line(called, said)] if said else []
+            finally:
+                kind.discard(picture)
         sent = await post_standing(
             channel, kind.text(facts), mentions=mentions, silent=not notify, nonce=_tag)
         return sent, [posted_as_text_line(called, missed)] if missed else []
@@ -607,6 +607,8 @@ class Poster:
                 missed.append(refused)
             else:
                 return ids, message_ids[1:], [picture_notices_line(called, said)] if said else []
+            finally:
+                kind.discard(picture)
         ids, surplus = await edit_standing(
             channel, message_ids, kind.text(facts), mentions=nobody, attachments=[],
             silent=True, nonce=tag)
@@ -689,6 +691,17 @@ class Poster:
             await post_store.issue(
                 db, kind=last.kind, subject=last.subject, queue=last.queue, facts=last.facts,
                 due_at=last.due_at, state=PostState.CLOSED)
+
+
+def _both_failed(missed: Sequence[str], undrawn: Sequence[str]) -> str | None:
+    """What the notice of a stuck post adds where its text failed as well as its picture."""
+    if not missed:
+        return None
+    first = (
+        "its picture could not be drawn and its text failed" if undrawn
+        else "its picture and its text both failed"
+    )
+    return f"{first}, and the next try may be a picture again"
 
 
 async def bring_back(db: aiosqlite.Connection, subjects: Collection[str]) -> None:

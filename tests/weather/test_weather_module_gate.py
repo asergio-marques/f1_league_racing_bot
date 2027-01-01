@@ -239,7 +239,6 @@ async def test_amend_round_posts_no_invalidation_notice_while_weather_is_disable
     assert len(_success_lines(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#1206: no forecast is put up as its phase is drawn yet")
 async def test_amend_round_posts_no_notice_when_every_forecast_still_stands(tmp_path):
     """Nothing withdrawn, nothing announced.
 
