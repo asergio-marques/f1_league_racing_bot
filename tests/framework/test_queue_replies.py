@@ -137,8 +137,10 @@ async def test_two_saves_that_wait_for_one_post_are_both_told_of_it(env):
 
 @pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
 @pytest.mark.parametrize("ends, says", [
-    pytest.param("discarded", "discarded", id="discarded"),
-    pytest.param("unneeded", "no longer needed", id="no longer needed"),
+    pytest.param("discarded", "⚠️ Saved, but the calendar was discarded, so it was not posted.",
+                 id="discarded"),
+    pytest.param("unneeded", "✅ Saved. The calendar is no longer needed, so it was not posted.",
+                 id="no longer needed"),
 ])
 async def test_the_reply_no_longer_promises_a_post_that_will_not_go_up(env, ends, says):
     """A member's save leaves the calendar stuck, and its reply says it will go up. A league admin
@@ -156,9 +158,7 @@ async def test_the_reply_no_longer_promises_a_post_that_will_not_go_up(env, ends
         env.clock.advance(minutes=1)
         await run_queue(env.bot)
 
-    reply = _reads(interaction)
-    assert "Saved" in reply and "calendar" in reply and says in reply
-    assert "It will go up" not in reply
+    assert _reads(interaction) == says
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_REPLIES)
