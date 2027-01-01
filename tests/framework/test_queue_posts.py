@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from tests.framework.test_change_queue import _queue, env  # noqa: F401 — `env` is the fixture
+from tests.framework.test_change_queue_controls import _buttons
 from tests.support.change_queue import restart_queue, run_queue, stopped_job
 from tests.support.queue_jobs import (
     World,
@@ -111,12 +112,15 @@ async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_POSTS)
-@pytest.mark.parametrize("stuck", [
-    pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
+@pytest.mark.parametrize("stuck, says_so", [
+    pytest.param(False, False, id="not yet tried"),
+    pytest.param(True, False, id="stuck"),
+    pytest.param(False, True, id="found as it is being posted"),
 ])
-async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck):
-    """A check-in call waits to go up, or is stuck, and its round is cancelled. The call is dropped
-    without being sent, and the sheet behind it goes up."""
+async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck, says_so):
+    """A check-in call waits to go up, or is stuck, and its round is cancelled; or the call itself
+    finds so as it is being posted. It is dropped, no notice of it stands, and the sheet behind it
+    goes up."""
     world = World(fails={"call": missing_access()})
     _queue(env, post_kind(world))
     await ask_job(env, "post", "call", queue=PRO, by_bot=True)
@@ -125,12 +129,20 @@ async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck
         await run_queue(env.bot)
         assert await unfinished(env) == ["call", "sheet"]
 
-    world.unneeded.add("call")
+    if says_so:
+        from leaguebot.framework.models.fault import NoLongerNeeded
+
+        world.fails["call"] = NoLongerNeeded("the round was cancelled")
+    else:
+        world.unneeded.add("call")
     env.clock.advance(minutes=1)
     await run_queue(env.bot)
 
-    assert world.tried == ["call"] * stuck + ["sheet"]
+    assert world.tried == ["call"] * (stuck or says_so) + ["sheet"]
     assert world.done == ["sheet"]
+    posted = env.bot.log_channel.posted
+    assert len(posted) >= stuck
+    assert not any(_buttons(message) for message in posted)
     assert await stopped_job(env.db_path, PRO) is None
     assert await unfinished(env) == []
 

@@ -103,19 +103,35 @@ async def test_a_save_is_checked_again_in_its_own_transaction(env):
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_SAVES)
-async def test_a_member_s_save_refused_as_it_runs_saves_nothing_and_holds_nothing(env):
-    """A save passes its check as it is asked, and is refused when checked again. The member is told
-    why, nothing is saved, and the save behind it goes through."""
+@pytest.mark.parametrize("turned_away, why", [
+    pytest.param("refused", "The round is over.", id="refused when checked again"),
+    pytest.param("unneeded", "the round was cancelled", id="no longer needed when checked again"),
+    pytest.param("says so", "the round was cancelled", id="no longer needed, found as it saves"),
+])
+async def test_a_member_s_save_refused_as_it_runs_saves_nothing_and_holds_nothing(
+    env, turned_away, why,
+):
+    """A save passes its check as it is asked. As it comes up it is refused when checked again, or is
+    no longer needed, by its check or as it saves. The member is told why, and of no fault; nothing
+    is saved, and the save behind it goes through [COR-QUE-014]."""
     world = World()
     _queue(env, save_kind(world))
     interaction = member_interaction(env.bot)
     await ask_job(env, "save", "move", interaction=interaction)
     await ask_job(env, "save", "later")
 
-    world.refuses["move"] = "⛔ The round is over."
+    if turned_away == "refused":
+        world.refuses["move"] = f"⛔ {why}"
+    elif turned_away == "unneeded":
+        world.unneeded.add("move")
+    else:
+        from leaguebot.framework.models.fault import NoLongerNeeded
+
+        world.fails["move"] = NoLongerNeeded(why)
     await run_queue(env.bot)
 
-    assert "The round is over." in updated_reply(interaction)
+    assert why in updated_reply(interaction)
+    assert "fault" not in updated_reply(interaction)
     assert await _scratch(env) == ["later"]
     assert await unfinished(env) == []
 
