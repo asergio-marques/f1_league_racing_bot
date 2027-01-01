@@ -519,10 +519,13 @@ async def test_a_discard_whose_answer_to_the_presser_fails_is_still_carried_out(
                for r in caplog.records)
 
 
+@pytest.mark.xfail(strict=True, reason="#1206: a notice posted late still promises every try")
 async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_buttons(env):
     """A notice the log channel refuses is kept, never put on the log lines' retry queue, and the
     member is warned; it is posted again, with its buttons, five minutes after the last time it was
-    refused. So also hours on, where the post raised after the stop was saved, and at start-up."""
+    refused. The bot has tried the job, stuck on a bug, for the last time by then, so the notice
+    promises no try of its own, only Retry or the next restart [COR-QUE-088]. It is posted again
+    also hours on, where the post raised after the stop was saved, and at start-up."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     forbidden = http_error(discord.Forbidden, status=403, text="Missing Access")
@@ -552,6 +555,9 @@ async def test_a_stop_notice_the_log_channel_refuses_is_posted_again_with_its_bu
     [notice] = [m for m in env.bot.log_channel.posted if m.content.startswith(stop)]
     assert job["notice_message_id"] == notice.id
     assert _buttons(notice) == {"queue:retry", "queue:discard"}
+    assert "press Retry" in notice.content and "restart" in notice.content
+    for promise in ("once more", "every five minutes", "60 minutes"):
+        assert promise not in notice.content
     await discard_job(env.bot)
 
     # The post raised after the stop was saved, and the channel refused it the whole hour.
@@ -1099,6 +1105,16 @@ CANNOT_DISCARD = (
 )
 
 
+_OFFERS_DISCARD = "#1206: what is posted of a job nobody may discard still offers Discard"
+
+
+def _offers_retry_alone(text: str) -> bool:
+    """Whether *text* says that the undiscardable job can't be discarded and what would follow
+    without it, and offers Retry and not Discard."""
+    return ("can't be discarded" in text and WOULD_NEVER_RUN in text and "press Retry" in text
+            and "press Discard" not in text)
+
+
 async def _would_never_run(_ctx) -> str:
     return WOULD_NEVER_RUN
 
@@ -1174,18 +1190,40 @@ async def test_retry_still_clears_an_undiscardable_job(env):
     assert await _states(env) == ["DONE", "DONE"]
 
 
+@pytest.mark.xfail(strict=True, reason=_OFFERS_DISCARD)
 async def test_the_stop_notice_of_an_undiscardable_job_keeps_both_buttons(env):
-    """The stop notice of an undiscardable job carries Retry and Discard, as every notice but a
-    failed edit's does, and keeps both after a Discard is refused."""
+    """The stop notice of an undiscardable job says that it can't be discarded and what would
+    follow without it, and its words offer Retry alone [COR-QUE-087]. It carries both buttons all
+    the same, as every notice but a failed edit's does, and keeps them after a Discard is
+    refused."""
     holder = {"fail": RuntimeError("boom")}
     ran: list[str] = []
     job = await _stop_undiscardable(env, holder, ran)
     notice = _notice(env, job)
     assert _buttons(notice) == {"queue:retry", "queue:discard"}
+    assert _offers_retry_alone(notice.content)
 
     await discard_job(env.bot, user=_admin())
 
     assert _buttons(notice) == {"queue:retry", "queue:discard"}
+
+
+@pytest.mark.xfail(strict=True, reason=_OFFERS_DISCARD)
+async def test_the_line_of_a_failed_retry_of_an_undiscardable_job_offers_retry_alone(env):
+    """A league manager's Retry of an undiscardable job fails. The line that records it names them,
+    and says as the notice does that the job can't be discarded and what would follow without it,
+    offering Retry alone [COR-QUE-087]."""
+    holder = {"fail": RuntimeError("boom")}
+    ran: list[str] = []
+    job = await _stop_undiscardable(env, holder, ran)
+
+    await retry_job(env.bot, user=_manager())
+
+    assert ran == ["first", "arm", "arm"]
+    [line] = [line for line in await _lines(env)
+              if line.startswith(f"❌ Retry of job #{job['id']}")]
+    assert MANAGER_NAMED in line
+    assert _offers_retry_alone(line)
 
 
 async def test_an_undiscardable_job_whose_reason_cannot_be_read_is_still_refused(env, caplog):

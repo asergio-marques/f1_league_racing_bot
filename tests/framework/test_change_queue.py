@@ -271,24 +271,33 @@ async def test_a_fault_stops_the_change_and_keeps_what_earlier_steps_saved(env):
     assert (await stopped_job(env.db_path))["name"] == "b"
 
 
+#: What a stop notice promises of the tries to come, by the kind of fault, and what it must not.
+_TRIES_ON = (("one minute", "every five minutes"), ("once more", "60 minutes"))
+_TRIES_ONCE_MORE = (("once more", "restart"), ("every five minutes", "60 minutes"))
+
+
+@pytest.mark.xfail(strict=True, reason=_OLD_SCHEDULE)
 @pytest.mark.parametrize(
-    ("kind", "error", "fault"),
+    ("kind", "error", "fault", "tries"),
     [
-        ("ACT", RuntimeError("boom"), "the bot hit an internal fault"),
+        ("ACT", RuntimeError("boom"), "the bot hit an internal fault", _TRIES_ONCE_MORE),
         # A delete or an edit failing for any reason but its message being gone is a fault,
         # logged as one: only `NotFound` is the quiet "already gone" case.
         ("DELETE", http_error(discord.Forbidden, status=403, text="Missing Access"),
-         "Discord refused or failed a request from the bot"),
+         "Discord refused or failed a request from the bot", _TRIES_ON),
         ("EDIT", http_error(status=503, text="Service Unavailable"),
-         "Discord refused or failed a request from the bot"),
+         "Discord refused or failed a request from the bot", _TRIES_ON),
     ],
 )
 async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(
-    env, caplog, kind, error, fault,
+    env, caplog, kind, error, fault, tries,
 ):
     """The stop notice is one ❌ message in the log channel naming job #N, what it was, the
-    request, who asked and the kind of fault, carrying the Retry and Discard buttons; the member's
-    acknowledgement says the request is stopped at that job; the traceback is in the host's log."""
+    request, who asked and the kind of fault, carrying the Retry and Discard buttons. It says when
+    the bot tries again: after one minute and then every five where Discord refused or failed, and
+    once more, then at Retry or the next restart, where the bot has a bug [COR-QUE-059]. The
+    member's acknowledgement says the request is stopped at that job; the traceback is in the
+    host's log."""
     caplog.set_level(logging.INFO)
     api = _api()
 
@@ -311,6 +320,9 @@ async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(
     [notice] = [m for m in env.bot.log_channel.posted if m.content.startswith(stop)]
     assert "a league manager or admin may press Retry" in notice.content
     assert "a league admin may press Discard" in notice.content
+    promised, not_promised = tries
+    assert all(words in notice.content for words in promised)
+    assert not any(words in notice.content for words in not_promised)
     assert {child.custom_id for child in notice.view.children} == {"queue:retry", "queue:discard"}
     assert job["notice_message_id"] == notice.id
     reply = updated_reply(interaction)
