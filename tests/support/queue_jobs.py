@@ -27,9 +27,12 @@ whether it was undone.
   bot must hold there;
 - `DiscordJob(kind, run(ctx), called, name, queue)`.
 
-Each of the three also takes `undiscardable`, what would follow without the job where it may not be
-discarded, and `by_hand`, what is left to do by hand where it is discarded, each None where there is
-nothing to say.
+Each of the three also takes `about`, the name of what it is about ("round:3"), `undiscardable`, what
+would follow without the job where it may not be discarded, and `by_hand`, what is left to do by hand
+where it is discarded, each None where there is nothing to say. `SaveJob` takes `works_while_ending`
+too, True where its saves go through though what they are about is marked as ending.
+
+A save asks for the posts that follow it as its result's `follow_ons`, and its reply speaks of them.
 
 Where a field takes a payload it is a callable of it, as on `ChangeType`. They are registered and
 asked as a change type is, through `ChangeQueue.register`, which refuses a kind of post that closes a
@@ -125,15 +128,19 @@ def _waits_for(payload: dict[str, Any]) -> tuple[str, ...]:
     return tuple(payload.get("waits_for", ()))
 
 
-def _discard_words() -> dict[str, Any]:
-    """How a job of any kind says what its discard would leave, each read from its payload."""
-    return {"undiscardable": lambda payload: payload.get("undiscardable"),
+def _common() -> dict[str, Any]:
+    """What a job of any kind says of itself: what it is about, and what its discard would leave.
+    Each is read from its payload."""
+    return {"about": lambda payload: payload.get("about"),
+            "undiscardable": lambda payload: payload.get("undiscardable"),
             "by_hand": lambda payload: payload.get("by_hand")}
 
 
 def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
     """A kind of save. Its payload may name the work on Discord it needs first (`first`), each
-    piece done by a job of the kind `work` and undone by another, named "undo <name>"."""
+    piece done by a job of the kind `work` and undone by another, named "undo <name>", and the
+    posts that follow it (`posts`), each of the kind `post`, in the save's own queue and for its
+    payload's `channel`. *more* may give `works_while_ending`."""
     from leaguebot.framework.models.change import FollowOn, StepResult, Verdict
     from leaguebot.framework.services.queue.job_kinds import FirstWork, SaveJob
 
@@ -154,7 +161,11 @@ def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
         await db.execute("INSERT INTO scratch (v) VALUES (?)", (name,))
         await world.meet(name)
         world.done.append(name)
-        return StepResult()
+        return StepResult(follow_ons=tuple(
+            FollowOn("post", {"name": post, "queue": ctx.payload["queue"],
+                              "channel": ctx.payload.get("channel")}, post)
+            for post in ctx.payload.get("posts", ())
+        ))
 
     def _work(name: str, payload: dict[str, Any]) -> Any:
         return FollowOn("work", {"name": name, "queue": payload["queue"]}, name)
@@ -167,7 +178,7 @@ def save_kind(world: World, kind: str = "save", **more: Any) -> Any:
 
     return SaveJob(kind=kind, check=_check, run=_run, doing=lambda _payload: DOING,
                    queue=_queue_of, name=_name_of, waits_for=_waits_for, first=_first,
-                   **_discard_words(), **more)
+                   **_common(), **more)
 
 
 def post_kind(world: World, kind: str = "post", **more: Any) -> Any:
@@ -194,7 +205,7 @@ def post_kind(world: World, kind: str = "post", **more: Any) -> Any:
     return PostJob(kind=kind, run=_run, called=_name_of, name=_name_of, queue=_queue_of,
                    due_at=_due_at, part=lambda payload: int(payload.get("part", 0)),
                    waits_for=_waits_for, still_due=_still_due, needs=NEEDS,
-                   channel=lambda payload: payload.get("channel"), **_discard_words(), **more)
+                   channel=lambda payload: payload.get("channel"), **_common(), **more)
 
 
 def work_kind(world: World, kind: str = "work", **more: Any) -> Any:
@@ -209,7 +220,7 @@ def work_kind(world: World, kind: str = "work", **more: Any) -> Any:
         return StepResult()
 
     return DiscordJob(kind=kind, run=_run, called=_name_of, name=_name_of, queue=_queue_of,
-                      **_discard_words(), **more)
+                      **_common(), **more)
 
 
 async def ask_job(env: Any, kind: str, name: str, *, queue: str = "league", by_bot: bool = False,
