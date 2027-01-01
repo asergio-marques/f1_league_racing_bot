@@ -41,7 +41,8 @@ async def insert_change(
     one (`give_turns`)."""
     cursor = await db.execute(
         "INSERT INTO queued_changes (kind, dedup_key, payload, origin, actor_id, "
-        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, waits_for, needed_by, about, called) "
+        "actor_name, actor_display, what, lane, work, name, holds_up, due_at, place, part, "
+        "waits_for, needed_by, about, called) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             kind, dedup_key, json.dumps(payload), origin.value, actor_id, actor_name, actor_display,

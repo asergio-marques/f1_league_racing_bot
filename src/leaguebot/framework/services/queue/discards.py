@@ -130,13 +130,14 @@ class Discards:
         one line in the log channel as any refused press has, says what would follow from
         dropping the job, and saves nothing, so that the job stays stopped and only Retry moves
         the queue on. Otherwise one save drops the job alone: it is marked done with the result
-        `{"discarded": {"by", "at"}}` and what a failure had kept of its partial result, so that the change's outcome tells what was not
-        done, the mark holding as `standing` a link to each message the job left standing, where
-        it left any (`StepView.left_standing`), and the request's later jobs run on; a change that had not started, which stopped
-        at its check, ends DISCARDED whole, as does a post's change, which holds that one job, so
-        that a post asked for again from then on is a new one. The same save writes the log line naming the admin,
-        job #N and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. A save is dropped
-        whole, and what was done on Discord for it is undone by jobs asked in the same save. Then the
+        `{"discarded": {"by", "at"}}` and what a failure had kept of its partial result, so that the
+        change's outcome tells what was not done, the mark holding as `standing` a link to each
+        message the job left standing, where it left any (`StepView.left_standing`), and the
+        request's later jobs run on; a change that had not started, which stopped at its check, ends
+        DISCARDED whole, as does a post's change, which holds that one job, so that a post asked for
+        again from then on is a new one. The same save writes the log line naming the admin, job #N
+        and what was not done, and the `CHANGE_JOB_DISCARDED` audit record. A save is dropped whole,
+        and what was done on Discord for it is undone by jobs asked in the same save. Then the
         worker is woken and the notice loses its buttons.
 
         A press that is not refused at once is acknowledged, then waits for the stopped lane's own

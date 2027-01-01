@@ -1,14 +1,14 @@
 """The queue's bookkeeping: what is in hand, what was ever asked, and the numbering of its jobs.
 
 Module-level functions over the queue's own tables, `queued_changes`, `queued_change_steps`,
-`stop_notices` and `ending_marks`, which read none of `ChangeQueue`'s state: a change type's check, a restart's recovery, a restore
-and a factory reset call them without a queue. `empty_queue_in` and `carry_job_numbering` write,
-on a staged file nothing else holds open, so each commits and is named in the write check's
-allowance (`SAVES_ALLOWED`) as the queue's own record. The decision that governs the reads is
-below, pinned by a test in `tests/framework/test_change_queue.py`. `pending_job_on`, `in_hand_on`
-`step_done_at_on` and `still_waiting` read, and `drop_queued_on`, `mark_ending` and `clear_ending`
-write, on the caller's connection, inside the caller's transaction, for a caller that asks the
-queue while it saves.
+`stop_notices` and `ending_marks`, which read none of `ChangeQueue`'s state: a change type's check,
+a restart's recovery, a restore and a factory reset call them without a queue. `empty_queue_in` and
+`carry_job_numbering` write, on a staged file nothing else holds open, so each commits and is named
+in the write check's allowance (`SAVES_ALLOWED`) as the queue's own record. The decision that
+governs the reads is below, pinned by a test in `tests/framework/test_change_queue.py`.
+`pending_job_on`, `in_hand_on` `step_done_at_on` and `still_waiting` read, and `drop_queued_on`,
+`mark_ending` and `clear_ending` write, on the caller's connection, inside the caller's transaction,
+for a caller that asks the queue while it saves.
 
 **What is still in hand is read, not remembered** (`unfinished`). A module-level read gives the
 payloads of the changes of the kinds asked that are QUEUED or RUNNING, a stopped one included

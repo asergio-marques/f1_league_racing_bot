@@ -113,16 +113,16 @@ class QueueOrder:
         self, db: aiosqlite.Connection, lane: str | None
     ) -> list[tuple[aiosqlite.Row, aiosqlite.Row | None]]:
         """The head of each lane's changes with a chain of steps (or of *lane*'s alone), oldest
-        first, each with its next job not done. A lane's head is its RUNNING change, as one resumed after a stop, else its QUEUED
-        change with the lowest id, which nothing on that lane overtakes — save a change of a kind
-        marked `ChangeType.overtakes_a_stop`, listed ahead of the head so it is taken
-        first (the head and every ordinary change still wait behind it): a QUEUED one once the
-        head is stopped and not yet due, or one already RUNNING past the stop
-        (`overtook_a_stop`), whether or not the head is due by now. Looking for the latter
-        whenever the head's own lane carries a RUNNING `overtook_a_stop` change, due or not,
-        keeps that change from being interleaved with the head's own jobs once the head's try
-        falls due in turn: the head waits for the overtaking change to finish, exactly as every
-        other change behind it does."""
+        first, each with its next job not done. A lane's head is its RUNNING change, as one resumed
+        after a stop, else its QUEUED change with the lowest id, which nothing on that lane
+        overtakes — save a change of a kind marked `ChangeType.overtakes_a_stop`, listed ahead of
+        the head so it is taken first (the head and every ordinary change still wait behind it): a
+        QUEUED one once the head is stopped and not yet due, or one already RUNNING past the stop
+        (`overtook_a_stop`), whether or not the head is due by now. Looking for the latter whenever
+        the head's own lane carries a RUNNING `overtook_a_stop` change, due or not, keeps that
+        change from being interleaved with the head's own jobs once the head's try falls due in
+        turn: the head waits for the overtaking change to finish, exactly as every other change
+        behind it does."""
         on_lane = "" if lane is None else " AND c.lane = ?"
         cursor = await db.execute(
             "SELECT * FROM queued_changes c WHERE c.work = 'STEPS' "

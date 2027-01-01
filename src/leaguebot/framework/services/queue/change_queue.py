@@ -7,9 +7,10 @@ change is made of, a step's four kinds, its record and a fault's ending, are in 
 which holds `Step` and `ChangeType`. What is read of the queue's tables by a function of its own,
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
 restored database), is in `queue_records`. The three kinds of job besides, a save, a post and work
-on Discord, are `job_kinds`'. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
-`replies`'. Which change is next on a lane is `queue_order`'s. The stop notice is `stop_notice`'s. Discard is `discards`'.
-The words for a failure are `FaultSorter`'s. `make_change_queue` makes the queue with every part it is made of.
+on Discord, are `job_kinds`'. The queue's locks, their one order and the job in hand are
+`queue_locks`'. The member's reply, held and updated, is `replies`'. Which change is next on a lane
+is `queue_order`'s. The stop notice is `stop_notice`'s. Discard is `discards`'. The words for a
+failure are `FaultSorter`'s. `make_change_queue` makes the queue with every part it is made of.
 
 **A change is a row, and so is each of its steps.** `queued_changes` and `queued_change_steps`
 are the queue's own record. A step's mark (`done_at`) is saved in the same transaction as the step's
@@ -71,9 +72,9 @@ connection of every save made for it, a `SAVE` step's or a record's, given an SQ
 mark, the lines and the refusal pass; an empty `writes` allows the queue's own tables alone. A
 breach raises in the step, rolling its save back whole and stopping the lane at the job, so it never
 lands. `writes=None`, the default, restricts nothing: most league change types leave it so, and a
-league change type may declare the tables it writes and be confined to them likewise. *Rejected:* trusting each step to
-keep to its tables, which a lane's own tests would never catch once the flows are many; and a
-separate connection per lane, which SQLite would not make a second writer. Pinned by
+league change type may declare the tables it writes and be confined to them likewise. *Rejected:*
+trusting each step to keep to its tables, which a lane's own tests would never catch once the flows
+are many; and a separate connection per lane, which SQLite would not make a second writer. Pinned by
 `test_a_conversation_lane_s_save_may_not_write_another_table` and
 `test_a_conversation_save_s_mark_and_lines_pass_and_a_league_save_is_not_restricted`.
 
@@ -91,17 +92,18 @@ the head. Whether a kind overtakes a stop is read from the kind itself, `Setting
 set once by `setting_change`, and the queue keeps no list of kinds of its own. Of the lanes that
 can run, the head asked first goes first.
 
-**A job that fails stops the queue,** but for the jobs of a settings change (below), and an
-overtaking change still runs past its lane's own stopped head. Whatever the
-failure, from Discord or from the bot, and whether in a job or in a bot change's check as it starts
-(`_stop`), nothing behind the job runs on its lane until it is cleared, save such an overtaking
-change: `_choose` runs nothing else of a lane while its head's next job is
-stopped and not yet due, and the other lanes carry on. A stop
-is the job's own record (`failing_since`, `tries`, `last_failure`, `next_try_at`), the change's
-state staying as it was. `Tries` says when the bot tries a stopped job again, from the kind of the
-failure (`fault_kind`) and of the one before it, and a try that fails adds no line. A post that last
-failed for a permission the bot still lacks is not sent again until Discord says the bot has it. A request made
-while the queue is stopped is queued at the back and says where the queue is stopped.
+**A job that fails stops its lane's chain of changes,** but for the jobs of a settings change
+(below), and an overtaking change still runs past its lane's own stopped head; a stuck post holds
+the later posts of its lane alone, and a save or work on Discord only what waits for it. Whatever
+the failure, from Discord or from the bot, and whether in a job or in a bot change's check as it
+starts (`_stop`), nothing behind the job runs on its lane until it is cleared, save such an
+overtaking change: `_choose` runs nothing else of a lane while its head's next job is stopped and
+not yet due, and the other lanes carry on. A stop is the job's own record (`failing_since`, `tries`,
+`last_failure`, `next_try_at`), the change's state staying as it was. `Tries` says when the bot
+tries a stopped job again, from the kind of the failure (`fault_kind`) and of the one before it, and
+a try that fails adds no line. A post that last failed for a permission the bot still lacks is not
+sent again until Discord says the bot has it. A request made while the queue is stopped is queued at
+the back and says where the queue is stopped.
 
 **A stop is cleared in three ways:** a try that goes through (the bot's own, or Retry), which
 writes one line saying so, or finds the job no longer due, or the change's request refused at its
@@ -158,10 +160,11 @@ variable, so they pass the hold; a task started from outside it does not inherit
 that has an interaction not yet answered defers it, privately, before it waits, so that Discord's
 three seconds do not lapse, and its acknowledgement or refusal is then a follow-up, as for any
 deferred interaction. A command answered off the queue waits the same way through `wait_out_the_hold`
-(`leaguebot.framework.utils.catch_up_gate`). A queue never held (every test's, bar those of the hold) asks at once. *Rejected:* refusing a request made during the
-catch-up, which would turn away what a league manager asked for a moment after a restart, and
-queueing it unchecked, which would decide it against a league the catch-up has not finished
-changing. Pinned by `test_a_request_during_the_sweep_waits_until_the_sweep_has_asked_its_own`.
+(`leaguebot.framework.utils.catch_up_gate`). A queue never held (every test's, bar those of the
+hold) asks at once. *Rejected:* refusing a request made during the catch-up, which would turn away
+what a league manager asked for a moment after a restart, and queueing it unchecked, which would
+decide it against a league the catch-up has not finished changing. Pinned by
+`test_a_request_during_the_sweep_waits_until_the_sweep_has_asked_its_own`.
 
 """
 
@@ -372,15 +375,15 @@ def _digest(error: BaseException) -> str:
 class ChangeQueue:
     """Acknowledges the changes asked for and carries them out one at a time; see the module.
 
-    **It is one class.** Asking, the dispatcher, a change's start and end, a step's run, the stop
-    and its notice, Retry and Discard, the audit and the held reply are one state machine around
-    one lock order (`QueueLocks`) and the attributes they
-    share, which every group of methods reads or writes: the saves hold `writing`, the dispatcher
-    reads `_retrying`, and a stop is read by the worker, the dispatcher, a
-    Retry and a Discard alike. *Rejected:* mixins, which would split the file and leave one state
-    machine whose lock order no single class states; and collaborator objects, which would reach
-    into the queue's private state or be handed all of it. What reads none of that state is out: the
-    types (`change_types`) and the bookkeeping in `queue_records`.
+    **It keeps asking, running and finishing**: the dispatcher, a change's start and end, a step's
+    run, its stop and Retry. Each other part of the queue's work is a class of its own, made by
+    `make_change_queue` and handed in: `QueueOrder` says what is next and only reads, `StopNotice`
+    keeps the notice of each problem, `Discards` carries out Discard, `Replies` holds the member's
+    reply, `Tries` says when a failed job is tried and told, and `FaultSorter` what kind its failure
+    is. All take their locks from the one `QueueLocks`, in its one order, so that no part reaches
+    into another's state for a lock. *Rejected:* one class for all of it, which had grown past
+    reading; and mixins, which split the file and leave one state machine. The types are
+    `change_types`' and the bookkeeping `queue_records`'.
     """
 
     def __init__(
@@ -475,10 +478,11 @@ class ChangeQueue:
         return tuple(self._types.values())
 
     def register(self, change_type: ChangeType | Job) -> None:
-        """Make *change_type* known, a job as the change type it is kept as (`job_type`). A `SAVE` step carrying a `record` is refused: it writes in
-        its own run. So is a step that both ends on a fault and is undiscardable: it never stops
-        a lane to be discarded. So is a kind of post that would close a circle of kinds waiting
-        for each other, neither of which would ever go up."""
+        """Make *change_type* known, a job as the change type it is kept as (`job_type`). A `SAVE`
+        step carrying a `record` is refused: it writes in its own run. So is a step that both ends
+        on a fault and is undiscardable: it never stops a lane to be discarded. So is a kind of post
+        that would close a circle of kinds waiting for each other, neither of which would ever go
+        up."""
         if not isinstance(change_type, ChangeType):
             change_type = job_type(change_type)
         circle = waiting_circle(self._types, change_type)
@@ -2413,7 +2417,7 @@ class ChangeQueue:
     ) -> None:
         """Stop the queue at the job *row* of *change*, which failed with *error*.
 
-        A job that fails stops the queue until it is cleared, and every kind of failure does.
+        A job that fails is stuck until it is cleared, whatever the kind of the failure.
         The failure is saved in one save, then the stop notice is brought up to date
         (`StopNotice.keep`, which says when it is posted and what it says), and the member's
         acknowledgement is told, where it can still be updated, once that notice is owed. The caller has put the
