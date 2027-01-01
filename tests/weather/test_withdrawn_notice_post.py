@@ -91,6 +91,23 @@ async def test_a_withdrawn_forecast_gives_way_to_the_notice(tmp_path, monkeypatc
 
 
 @_NOT_COMPARED
+async def test_the_notice_names_the_round_by_the_number_its_amendment_gives_it(tmp_path):
+    """Phase 1's forecast is up, and the round is moved past round 4, so that it becomes round 4. The
+    forecast comes down, and the notice calls it round 4 and names the date alone."""
+    env = await weather_league(tmp_path)
+    await fall_due(env, 1)
+    await come_to(env, days=4)
+    was = env.race
+
+    await amend(env, days=400)
+
+    [numbered] = await env.league.rows("SELECT round_number FROM rounds WHERE id = ?", ROUND)
+    assert numbered["round_number"] == 4
+    assert [each.content for each in env.pro.posted] == [_notice(
+        f"Round 4 ({TRACK})", f"**Date:** {discord_ts(was)} → {discord_ts(env.race)}", FOLLOWS)]
+
+
+@_NOT_COMPARED
 async def test_the_notice_stays_beside_a_forecast_posted_again_until_the_next_is_given(tmp_path):
     """#1024: Phases 1 and 2 were given, and a day before the race the round is moved to four days away,
     so that Phase 1's forecast is posted again with the notice beside it. Both are there after a

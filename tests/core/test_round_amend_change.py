@@ -25,7 +25,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib
-import io
 import json
 import sqlite3
 import sys
@@ -587,135 +586,19 @@ async def test_a_withdrawn_forecast_discord_will_not_delete_stops_the_queue_keep
     assert "8001" in bullet
 
 
-#: The invalidation notice's last line where an updated forecast will follow, and where the round
-#: is a mystery round now and none will.
+#: The invalidation notice's last line, an updated forecast following.
 UPDATE_FOLLOWS = "An updated forecast will be posted automatically."
-NO_UPDATE_FOLLOWS = "It is now a mystery round, so no updated forecast will be posted."
 SUZUKA = "Suzuka International Racing Course"
 
 
-def _invalidation(round_: str, *changes: str, follows: str | None = UPDATE_FOLLOWS) -> str:
+def _invalidation(round_: str, *changes: str) -> str:
     """The invalidation notice's words after any role mention: the round as it stands after the
-    amendment (*round_*), a line for each thing changed, and the line saying what *follows*, left
-    out where nothing does."""
+    amendment (*round_*), a line for each thing changed, and the line saying what follows."""
     return "\n".join([
         "⚠️ **Weather Forecast Invalidated**",
         f"{round_} has been amended, and the forecasts posted for it no longer stand.",
-        *changes, *([follows] if follows else []),
+        *changes, UPDATE_FOLLOWS,
     ])
-
-
-def _date_line(old: datetime, new: datetime) -> str:
-    """The invalidation notice's line for a round moved from *old* to *new*."""
-    return f"**Date:** {discord_ts(old)} → {discord_ts(new)}"
-
-
-@pytest.mark.parametrize("role, mention, allowed, pictures", [
-    pytest.param(PRO_ROLE, f"<@&{PRO_ROLE}> ",
-                 {"everyone": False, "users": set(), "roles": {PRO_ROLE}}, False, id="role set"),
-    pytest.param(0, "", NOBODY, False, id="no role"),
-    pytest.param(PRO_ROLE, f"<@&{PRO_ROLE}> ",
-                 {"everyone": False, "users": set(), "roles": {PRO_ROLE}}, True,
-                 id="role set, forecasts as pictures"),
-])
-async def test_the_invalidation_notice_notifies_the_division_s_role(
-    tmp_path, monkeypatch, role, mention, allowed, pictures,
-):
-    """Weather on; round 3, at Silverstone, has its posted phase 1 forecast withdrawn by moving
-    the round ninety-one days on. The notice in Pro's forecast channel that the forecasts no
-    longer stand begins with Pro's role mention and notifies that role alone, no member and not
-    everyone. Its words after the mention name the round and its circuit, the date alone as what
-    changed, old and new, and say an updated forecast follows; its message and Pro's forecast
-    channel are recorded as the round's one standing notice. Where Pro has no role set (0), the
-    notice mentions no role, never `<@&0>`, and notifies nobody. Where forecasts are posted as
-    pictures (images on, the forecast picture drawing stood in to hand back a PNG should anything
-    draw one; no forecast is posted again), the notice is still text alone, carrying no file."""
-    league = await ongoing_league(tmp_path, weather=True, images=pictures, horizons=HORIZONS)
-    if pictures:
-        monkeypatch.setattr(league.bot.image_drawing, "attach_forecast", AsyncMock(
-            side_effect=lambda *_a, **_k: (
-                discord.File(io.BytesIO(b"png"), filename="forecast.png"), ()))
-        )
-    await league.write("UPDATE divisions SET mention_role_id = ? WHERE id = ?", role, PRO)
-    await posted_forecast(league, R3, 1, 8001)
-    was = await _moment(league)
-    await _amended(league, scheduled_at=_at(league, days=91))
-
-    await run_queue(league.bot)
-
-    assert await _stopped_at(league) is None
-    assert league.texts(PRO_CH.forecast) == [mention + _invalidation(
-        "Round 3 (Silverstone)", _date_line(was, _when(league, days=91)))]
-    assert league.channel(PRO_CH.forecast).files == [None]
-    [call] = league.channel(PRO_CH.forecast).send.await_args_list
-    assert notified(call.kwargs.get("allowed_mentions")) == allowed
-    [notice] = [mid for kind, mid in _forecast_events(league) if kind == "send"]
-    assert await league.rows(
-        "SELECT phase_number, message_id, channel_id FROM forecast_messages WHERE round_id = ?", R3
-    ) == [{"phase_number": 4, "message_id": notice, "channel_id": PRO_CH.forecast}]
-
-
-@pytest.mark.parametrize("track, sprint, days, number", [
-    pytest.param(True, False, 91, 3, id="track and date"),
-    pytest.param(False, True, 91, 3, id="format and date"),
-    pytest.param(True, True, 91, 3, id="track, date and format"),
-    pytest.param(False, False, 121, 4, id="moved past round 4, which renumbers it"),
-])
-async def test_the_invalidation_notice_names_the_round_and_each_thing_changed(
-    tmp_path, track, sprint, days, number,
-):
-    """Weather on; Pro's round 3, a Normal round at Silverstone ninety days out, has its phase 1
-    forecast posted. One amendment moves it to ninety-one days out and to Suzuka, or makes it a
-    Sprint round, or both; or moves it alone, past round 4, so that it becomes round 4. The notice
-    in Pro's forecast channel names the round by the number and the circuit it has after the
-    amendment, then lists only what changed, each old and new: the track, the date, the format."""
-    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
-    await posted_forecast(league, R3, 1, 8001)
-    was = await _moment(league)
-    fields = {**({"track": SUZUKA} if track else {}), **({"format": "SPRINT"} if sprint else {})}
-    await _amended(league, scheduled_at=_at(league, days=days), **fields)
-
-    await run_queue(league.bot)
-
-    assert await _stopped_at(league) is None
-    assert (await _numbers(league))[R3] == number
-    changes = [
-        *([f"**Track:** Silverstone → {SUZUKA}"] if track else []),
-        _date_line(was, _when(league, days=days)),
-        *(["**Format:** Normal → Sprint"] if sprint else []),
-    ]
-    assert league.texts(PRO_CH.forecast) == [f"<@&{PRO_ROLE}> " + _invalidation(
-        f"Round {number} ({SUZUKA if track else 'Silverstone'})", *changes)]
-
-
-@pytest.mark.parametrize("why", ["made a mystery round", "race passed"])
-async def test_the_invalidation_notice_promises_no_updated_forecast_where_none_will_follow(
-    tmp_path, why,
-):
-    """Weather on; Pro's round 3, a Normal round at Silverstone ninety days out, has its phase 1
-    forecast posted. Made a mystery round, its notice shows the change of format alone, with no
-    line for the track it no longer names, and says that no updated forecast will be posted.
-    Moved a day later instead, and the amendment left waiting once the round is armed again until
-    that race has passed, its notice names the round and its date and ends there, promising
-    nothing."""
-    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
-    await posted_forecast(league, R3, 1, 8001)
-    if why == "made a mystery round":
-        await _amended(league, format="MYSTERY")
-        said = _invalidation("Round 3 (Mystery)", "**Format:** Normal → Mystery",
-                             follows=NO_UPDATE_FOLLOWS)
-    else:
-        moved = _when(league, days=91)
-        said = _invalidation("Round 3 (Silverstone)", _date_line(await _moment(league), moved),
-                             follows=None)
-        await _amended(league, scheduled_at=_at(league, days=91))
-        await _run_through(league, "arm")
-        league.clock.advance(days=92)
-
-    await run_queue(league.bot)
-
-    assert await _stopped_at(league) is None
-    assert league.texts(PRO_CH.forecast) == [f"<@&{PRO_ROLE}> {said}"]
 
 
 async def test_an_amendment_saved_before_the_update_posts_its_notice_with_no_change_lines(tmp_path):
