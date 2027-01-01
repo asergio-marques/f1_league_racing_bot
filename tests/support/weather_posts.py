@@ -144,8 +144,9 @@ async def one_round(
 ) -> None:
     """A league with one round, round 1 (Bahrain) of Division A in the season being raced, its race at
     *race*, with weather on or off. The phases in *done* are drawn and those in *reached* due and not
-    drawn yet; *posts* is the round's posts, each kind's with its state. The round is cancelled on its
-    own where *called_off*, and the division's forecast channel is set where *channel*."""
+    drawn yet; *posts* is the round's posts, each kind's with its state, and one that waits
+    has no message. The round is cancelled on its own where *called_off*, and the division's forecast
+    channel is set where *channel*."""
     before = {1: timedelta(days=5), 2: timedelta(days=2), 3: timedelta(hours=2)}
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -172,7 +173,8 @@ async def one_round(
             await db.execute(
                 "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
                 "VALUES (?, ?, ?, 21, ?, '{}', ?)",
-                (kind, round_subject(1), division_queue(1), f"[{message_id}]", state))
+                (kind, round_subject(1), division_queue(1),
+                 "[]" if state == "WAITING" else f"[{message_id}]", state))
         await db.commit()
 
 

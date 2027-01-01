@@ -48,6 +48,8 @@ _NO_RECORD = pytest.mark.xfail(
                  id="a mystery round's notice posted and taken down", marks=_NO_RECORD),
     pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "DISCARDED"}}, [], [],
                  id="a mystery round's notice discarded", marks=_NO_RECORD),
+    pytest.param(AHEAD, {"format": "MYSTERY", "posts": {MYSTERY_NOTICE: "WAITING"}}, [], [],
+                 id="a mystery round's notice given and stuck", marks=_NO_RECORD),
     pytest.param(AHEAD, {"format": "MYSTERY", "channel": False}, [], [],
                  id="a mystery round whose division has no forecast channel",
                  marks=pytest.mark.xfail(strict=True, reason="#1206: a notice with no channel to go "
@@ -83,6 +85,8 @@ _NO_RECORD = pytest.mark.xfail(
                  id="a called-off round with its note up", marks=_NO_RECORD),
     pytest.param(AHEAD, {"called_off": True, "posts": {CANCELLATION_NOTE: "DISCARDED"}}, [], [],
                  id="a called-off round with its note discarded", marks=_NO_RECORD),
+    pytest.param(AHEAD, {"called_off": True, "posts": {CANCELLATION_NOTE: "WAITING"}}, [], [],
+                 id="a called-off round with its note given and stuck", marks=_NO_RECORD),
 ])
 async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     tmp_path, race, state, pending, passed_over,
@@ -90,8 +94,8 @@ async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     """It is noon on 12 October 2026, and round 1 (Bahrain) races in a week, or raced an hour ago.
     Weather hands back each of Phases 1 to 3 not yet drawn (a mystery round's notice in their place),
     and the clean-up while a forecast, a mystery round's notice, the notice that its forecasts no
-    longer stand or a cancelled round's note is up. It hands back no step called already and no post
-    coming down already. It hands back no notice or note that was discarded, or whose division has no
+    longer stand or a cancelled round's note is up. It hands back no step called already, no notice
+    or note given and still stuck, and no post coming down already. It hands back no notice or note that was discarded, or whose division has no
     forecast channel, as giving it would do nothing; a phase is drawn all the same. Of a raced round,
     the phases not drawn are passed over instead, though its clean-up is still to come. Of a round
     cancelled on its own, it hands back its first step alone, in whose place its note goes, until the
