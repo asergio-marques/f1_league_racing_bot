@@ -2,7 +2,8 @@
 posted, or why it is not up.
 
 The jobs are the made-up ones of `tests/support/queue_jobs.py`, on a database built by the
-migrations. The reply of a save that fails or is refused is in `test_queue_saves.py`, and what the
+migrations, and where the posts are those that comparing asks for, the bulletins of
+`tests/support/posts.py`. The reply of a save that fails or is refused is in `test_queue_saves.py`, and what the
 log channel says of a stuck post in `test_stop_notice.py`.
 """
 from __future__ import annotations
@@ -16,12 +17,22 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
     _queue,
     env,
 )
+from tests.framework.test_compare_in_the_save import _old_command
 from tests.support.change_queue import (
     discard_job,
     member_interaction,
     restart_queue,
     run_queue,
+    stopped_job,
     updated_reply,
+)
+from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
+    WHAT,
+    Bulletins,
+    bulletin_kind,
+    post_queue,
+    posting_env,
+    save_bulletin,
 )
 from tests.support.queue_jobs import (
     World,
@@ -36,9 +47,20 @@ from tests.support.queue_jobs import (
 PRO = "division:1"
 CHANNEL = 601
 CALENDAR = "the calendar"
+LINEUP = "the lineup"
 
 POSTING = "Saved. Posting the calendar…"
 POSTED = "✅ Saved, and the calendar is posted."
+#: What the line of a post that waits behind the stuck calendar says, with the calendar's job.
+WAITING = ("⚠️ Saved. {called} is waiting behind another post that's stuck. See the notice of job "
+           "#{job} in the log channel.")
+
+_NOT_TOLD_OF_A_WAIT = pytest.mark.xfail(
+    strict=True, reason="#1206: no reply says that its post waits behind a stuck one yet")
+_NOT_COUNTED = pytest.mark.xfail(
+    strict=True, reason="#1206: a reply names every one of its posts, however many, still")
+_NOT_COMPARED = pytest.mark.xfail(
+    strict=True, reason="#1206: no save compares the posts, so no reply speaks of them yet")
 
 
 def _reads(interaction: Any) -> str:
@@ -46,12 +68,18 @@ def _reads(interaction: Any) -> str:
     return updated_reply(interaction).rpartition("\n")[2]
 
 
-async def _save(env, name: str) -> Any:
-    """A member's save *name* in Pro's queue, which asks for the calendar; gives their
-    interaction."""
+def _whole(interaction: Any) -> list[str]:
+    """Every line of the member's reply as it reads now."""
+    update = interaction.edit_original_response.await_args_list[-1]
+    return str(update.kwargs["content"]).split("\n")
+
+
+async def _save(env, name: str, *posts: str) -> Any:
+    """A member's save *name* in Pro's queue, which asks for *posts*, the calendar where none is
+    given; gives their interaction."""
     interaction = member_interaction(env.bot)
-    await ask_job(env, "save", name, queue=PRO, interaction=interaction, posts=[CALENDAR],
-                  channel=CHANNEL)
+    await ask_job(env, "save", name, queue=PRO, interaction=interaction,
+                  posts=list(posts or (CALENDAR,)), channel=CHANNEL)
     return interaction
 
 
@@ -180,3 +208,125 @@ async def test_a_post_that_goes_up_too_late_for_the_reply_is_told_in_the_log_cha
     assert world.done == ["move", CALENDAR]
     assert updated_reply(interaction) == told
     assert any(line.startswith("✅") and CALENDAR in line for line in await _lines(env))
+
+
+@_NOT_TOLD_OF_A_WAIT
+@pytest.mark.parametrize("error, goes", [
+    pytest.param(missing_access(), "up", id="stuck already, then put right"),
+    pytest.param(ConnectionResetError(104, "Connection reset by peer"), "up",
+                 id="its notice comes later, then it goes up"),
+    pytest.param(missing_access(), "discarded", id="stuck already, then discarded"),
+])
+async def test_the_reply_says_its_post_waits_behind_a_stuck_one_and_changes_once_it_is_up(
+    env, error, goes,
+):
+    """Pro's calendar fails, for a missing permission or because Discord cannot be reached. Another
+    member's save asks for Pro's lineup, which waits behind it. Their reply says so, naming the
+    calendar's job, once that job has its notice: at once for the permission, and for the network
+    only at the second try, the reply saying until then that the lineup is being posted. Once the
+    calendar goes up or is discarded, the lineup goes up and the same reply says so."""
+    world = World(fails={CALENDAR: error})
+    _queue(env, save_kind(world), post_kind(world))
+    await _save(env, "move")
+    await run_queue(env.bot)
+
+    interaction = await _save(env, "another driver", LINEUP)
+    await run_queue(env.bot)
+    if isinstance(error, ConnectionResetError):
+        assert _reads(interaction) == "Saved. Posting the lineup…"
+        env.clock.advance(minutes=1)
+        await run_queue(env.bot)
+    calendar = await stopped_job(env.db_path, PRO)
+    assert _whole(interaction) == [WAITING.format(called="The lineup", job=calendar["id"])]
+
+    if goes == "discarded":
+        await discard_job(env.bot, lane=PRO)
+    else:
+        world.fails.clear()
+        env.clock.advance(minutes=5)
+    await run_queue(env.bot)
+    assert _whole(interaction) == ["✅ Saved, and the lineup is posted."]
+
+
+@pytest.mark.parametrize("posts, posting, posted", [
+    pytest.param(3, "Saved. Posting sheet 1, sheet 2 and sheet 3…",
+                 "✅ Saved, and sheet 1, sheet 2 and sheet 3 are posted.", id="three are named"),
+    pytest.param(6, "Saved. Posting 6 posts…", "✅ Saved, and all 6 posts are up.",
+                 marks=_NOT_COUNTED, id="six are counted"),
+])
+async def test_a_reply_names_up_to_three_posts_and_counts_more(env, posts, posting, posted):
+    """A member's save is followed by three posts, or by six. While the first is being sent the
+    reply names the three, and only counts the six; once all are up, likewise."""
+    world = World()
+    sending = world.hold("sheet 1")
+    _queue(env, save_kind(world), post_kind(world))
+    await restart_queue(env.bot)
+
+    interaction = await _save(env, "move", *(f"sheet {n}" for n in range(1, posts + 1)))
+    await until(sending.entered.is_set)
+    await until(lambda: _reads(interaction) == posting)
+
+    sending.release.set()
+    await until(lambda: _reads(interaction) == posted)
+
+
+@_NOT_TOLD_OF_A_WAIT
+@pytest.mark.parametrize("posts, last", [
+    pytest.param(3, None, id="three"), pytest.param(6, "and 3 more, in the log channel", id="six"),
+])
+async def test_each_post_that_is_not_up_has_a_line_of_its_own_up_to_three(env, posts, last):
+    """A member's save is followed by three posts, or by six, and the bot may not post in their
+    channel. The first is stuck and the others wait behind it. The reply gives each of the first
+    three its line, the first saying why it isn't up and the others that they wait, and counts
+    the rest in one more."""
+    world = World(fails={"sheet 1": missing_access()})
+    _queue(env, save_kind(world), post_kind(world))
+
+    interaction = await _save(env, "move", *(f"sheet {n}" for n in range(1, posts + 1)))
+    await run_queue(env.bot)
+
+    job = (await stopped_job(env.db_path, PRO))["id"]
+    first, *others = _whole(interaction)
+    assert first.startswith("⚠️ Saved, but sheet 1 isn't up: ")
+    assert others == [WAITING.format(called=f"Sheet {n}", job=job) for n in (2, 3)] + (
+        [last] if last else [])
+
+
+@_NOT_COMPARED
+async def test_a_save_s_reply_speaks_of_the_post_that_comparing_asked_for(posting_env):  # noqa: F811
+    """A member's save changes what a bulletin shows and asks for no post itself: comparing does.
+    The reply says that the bulletin is being posted while Discord takes it, then that it is."""
+    post_queue(posting_env, bulletin_kind(Bulletins()))
+    sending = posting_env.pro.hold()
+    await restart_queue(posting_env.bot)
+    interaction = member_interaction(posting_env.bot)
+
+    await save_bulletin(posting_env, interaction=interaction)
+    await until(sending.entered.is_set)
+    await until(lambda: _reads(interaction) == "Saved. Posting the bulletin of round:3…")
+
+    sending.release.set()
+    await until(lambda: _reads(interaction) == "✅ Saved, and the bulletin of round:3 is posted.")
+
+
+@_NOT_COMPARED
+async def test_a_command_s_own_reply_stays_above_the_line_about_its_posts(posting_env):  # noqa: F811
+    """One of today's commands, with words of its own for its reply, adds a bulletin while the bot
+    may not post in the channel. Its reply keeps those words, and beneath them says that the bulletin
+    isn't up and, once it goes up, that it is posted, the line before it gone."""
+    post_queue(posting_env, bulletin_kind(Bulletins()), types=[_old_command("a save", None)])
+    posting_env.pro.fails = missing_access()
+    interaction = member_interaction(posting_env.bot)
+
+    await posting_env.bot.change_queue.ask("old", {}, what=WHAT, interaction=interaction)
+    await run_queue(posting_env.bot)
+    own, beneath = _whole(interaction)
+    assert own == "✅ Done."
+    assert "the bulletin of round:3 isn't up" in beneath
+
+    posting_env.pro.fails = None
+    posting_env.clock.advance(minutes=5)
+    await run_queue(posting_env.bot)
+    own, beneath = _whole(interaction)
+    assert own == "✅ Done."
+    assert "bulletin of round:3 is posted" in beneath

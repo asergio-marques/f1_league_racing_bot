@@ -1244,6 +1244,9 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
         async def sweeping(self):
             yield
 
+        async def compare_all(self) -> None:
+            pass
+
         async def start(self) -> None:
             pass
 

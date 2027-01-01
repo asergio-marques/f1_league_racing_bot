@@ -6,7 +6,8 @@ scheduler service and the log channel's `post_log`. It starts the scheduler paus
 is readable and no job runs; inside the queue's `sweeping()` it runs core's own steps in the order
 they signed up, then turns to each module in sign-up order, reads its switch, passes it over where it
 is off and otherwise runs its steps in its own order; then it starts the queue, and resumes the
-scheduler last. A step, a switch read, a module's list of steps or the queue's start that raises is
+scheduler last. Before it leaves `sweeping()` it has the queue compare every post with what should be
+up (#1206). A step, a switch read, a module's list of steps, that comparison or the queue's start that raises is
 logged with its traceback and reported to the log channel by one line, and the rest carry on.
 discord.py may report the bot ready more than once in a run, after a network drop; the second call
 runs nothing.
@@ -29,6 +30,9 @@ from typing import Any
 import pytest
 
 _MODULE = "leaguebot.framework.services.jobs.start_up"
+
+_NOT_COMPARED = pytest.mark.xfail(
+    strict=True, reason="#1206: the start-up has no post compared yet")
 
 
 def _fresh_start_up() -> Any:
@@ -123,6 +127,9 @@ class _Recorder:
                 yield
             finally:
                 self.release()
+
+        async def compare_all(self) -> None:
+            self._calls.append("queue compared")
 
         async def start(self) -> None:
             self._calls.append("queue started")
@@ -320,6 +327,16 @@ def _failing_queue(record: _Recorder, starting: Any, error: BaseException) -> No
     record.queue.start = fails  # type: ignore[method-assign]
 
 
+def _failing_comparison(record: _Recorder, starting: Any, error: BaseException) -> None:
+    async def fails() -> None:
+        record.calls.append("queue compare failed")
+        raise error
+
+    starting.subscribe(record.step("hub")[1], name="hub")
+    starting.subscribe(record.module_steps(record.step("missed phases")), module="weather")
+    record.queue.compare_all = fails  # type: ignore[method-assign]
+
+
 @pytest.mark.parametrize("arrange, named, posted, ran, queue_started", [
     pytest.param(_failing_core_step, "expired review prompts",
                  "❌ The bot's start-up step `expired review prompts` failed — the bot hit an internal fault. "
@@ -390,6 +407,11 @@ def _failing_queue(record: _Recorder, starting: Any, error: BaseException) -> No
                  "The details are in the host's log.",
                  ["hub", "missed phases"], False,
                  id="the queue's start"),
+    pytest.param(_failing_comparison, "comparison of the posts",
+                 "❌ The bot's start-up step `comparison of the posts` failed — the bot hit an internal fault. "
+                 "The details are in the host's log.",
+                 ["hub", "missed phases"], True, marks=_NOT_COMPARED,
+                 id="the comparison of the posts"),
 ])
 async def test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_carry_on(
     caplog, arrange, named, posted, ran, queue_started
@@ -401,7 +423,8 @@ async def test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_
     a fourth carrying none, the line then naming no round, as today's;
     results' switch read, a fault in the bot's assembly, weather after
     it; results' list of steps; signup's switch read or list of steps, its name taking "'s" where
-    results' takes a bare apostrophe; or the queue's start. One line goes to the log channel, naming the
+    results' takes a bare apostrophe; the queue's start; or the comparison of the posts, after the
+    last module's steps. One line goes to the log channel, naming the
     part that failed and the kind of fault and saying the detail is in the host's log; the host's log
     has the error with its traceback; every other step runs, a module whose switch or list cannot be
     read passed over; the queue starts unless its start was what failed, and the scheduler is
@@ -428,6 +451,26 @@ async def test_a_failing_sweep_step_is_reported_to_the_log_channel_and_the_rest_
     assert ("queue started" in record.calls) is queue_started
     assert record.calls[-1] == "scheduler resumed"
     assert record.calls.count("scheduler resumed") == 1
+
+
+@_NOT_COMPARED
+async def test_the_posts_are_compared_once_after_the_last_module_s_steps():
+    """Core's hub step runs, then results' step and weather's. The bot then has every post compared
+    with what should be up, once, while members' requests still wait, and the queue starts after
+    it."""
+    module = _fresh_start_up()
+    record = _Recorder()
+    starting = _starting()
+    starting.subscribe(record.step("hub")[1], name="hub")
+    starting.subscribe(record.module_steps(record.step("amendment sweep")), module="results")
+    starting.subscribe(record.module_steps(record.step("missed phases")), module="weather")
+
+    await record.start_up(module, starting)
+
+    calls = record.calls
+    assert calls.count("queue compared") == 1
+    assert calls.index("missed phases") < calls.index("queue compared") < calls.index(
+        "hold released") < calls.index("queue started")
 
 
 @pytest.mark.parametrize("fails", [None, "step", "scheduler"],

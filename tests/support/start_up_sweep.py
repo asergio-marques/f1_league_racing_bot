@@ -64,6 +64,9 @@ async def _run_start_up_step(
         async def sweeping(self) -> Any:
             yield
 
+        async def compare_all(self) -> None:
+            pass
+
         async def start(self) -> None:
             pass
 
@@ -127,6 +130,9 @@ async def _run_module_start_up(
         @asynccontextmanager
         async def sweeping(self) -> Any:
             yield
+
+        async def compare_all(self) -> None:
+            pass
 
         async def start(self) -> None:
             pass
