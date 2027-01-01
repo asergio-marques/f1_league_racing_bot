@@ -1243,9 +1243,9 @@ async def build(settings: Settings) -> LeagueBot:
     )
     bot.round_jobs = RoundJobs(bot.scheduler_service, settings.db_path)
     # The queue is handed the router, and is started by start-up, after the recoveries.
-    from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.framework.services.queue.change_queue import make_change_queue
 
-    bot.change_queue = ChangeQueue(
+    bot.change_queue = make_change_queue(
         settings.db_path, bot, bot.output_router, bot.league_settings, tiers=bot.config_service
     )
     hand_the_queue(bot, bot.change_queue)

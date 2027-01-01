@@ -50,9 +50,9 @@ CLEARED = {
 HOLDS_NO_LEAGUE_STATE = {
     ("framework/services/queue/change_queue.py", "_types"):
         "the change types the builder registers at start-up: the bot's wiring",
-    ("framework/services/queue/change_queue.py", "_working"):
+    ("framework/services/queue/queue_locks.py", "_working"):
         "one lock for each lane, which its worker holds while it drains the lane: the queue's wiring",
-    ("framework/services/queue/change_queue.py", "_trying"):
+    ("framework/services/queue/queue_locks.py", "_trying"):
         "the job each lane's worker is trying, set only while a job runs: a pack is refused while any lane "
         "holds a job, and a factory reset empties every lane",
     ("framework/services/queue/change_queue.py", "_workers"):

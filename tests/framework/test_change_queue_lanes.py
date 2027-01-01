@@ -681,7 +681,7 @@ async def test_a_press_on_one_lane_s_notice_goes_through_while_another_lane_runs
 
 def _write_lock_held(env) -> bool | None:
     """Whether the queue's write lock is held now; None where the queue has none."""
-    lock = getattr(env.bot.change_queue, "_writing", None)
+    lock = getattr(env.bot.change_queue._locks, "writing", None)
     return None if lock is None else lock.locked()
 
 
