@@ -11,7 +11,8 @@ own lane (``channel:<submission channel>``), the conversation it begins. Its job
    staged. The line is queued in the save, so a log channel that refuses it holds nothing up.
    **It cannot be discarded** (#439, slice 8): dropped, the resubmission would run unrecorded, its
    pastes refused and its review left with no prompt until the bot restarts, so a Discard on it is
-   refused (a change stopped at its check on it included) and only a Retry moves it.
+   refused (a change stopped at its check on it included), and only a Retry or one of the bot's
+   own tries moves it.
 2. **`delete_prompt`** and **`delete_approval`** take the review's prompt and any approval message
    down, so that nobody can approve the results being replaced or start a second resubmission
    (#402); a message already gone completes the job.

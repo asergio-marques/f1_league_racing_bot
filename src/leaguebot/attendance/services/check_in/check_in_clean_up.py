@@ -8,8 +8,8 @@ and `mark_cleared` marks
 the round's check-in over, naming in the log channel any message a league admin discarded the
 deletion of, for deletion by hand. A refused deletion stops the queue. `mark_cleared` cannot be
 discarded (#439, slice 8): dropped, the next restart would take the round's answers for a call
-whose messages had not been cleared and delete them, so a Discard on it is refused and only a
-Retry moves it.
+whose messages had not been cleared and delete them, so a Discard on it is refused, and only a
+Retry or one of the bot's own tries moves it.
 
 The take-down is the one job (`take_down_call`) that takes a round's call down with the last notice
 and the reserve announcement beside it, from the channel each was posted in (`check_in_deletes`),

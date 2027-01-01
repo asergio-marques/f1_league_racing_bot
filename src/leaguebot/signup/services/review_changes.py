@@ -39,7 +39,8 @@ minutes from that time, so the manager's five minutes start when the buttons app
 the reason was typed, however long the queue held it. A choices change whose conversation has
 ended is dropped. `arm_lapse` cannot be discarded (#439, slice 8): dropped, nothing would end the
 correction request and the driver would stay awaiting a choice, an unsettled signup that refuses
-the season's placements; a Discard on it is refused and only a Retry moves it.
+the season's placements; a Discard on it is refused, and only a Retry or one of the bot's own
+tries moves it.
 
 **The choice of what to correct** asks `signup.correction.choose` (C86) when a manager presses one of
 the correction choices, acknowledged privately and updated. Its check refuses a request that has
@@ -57,11 +58,12 @@ full-time goes on to the preferred teams before it is submitted (#884). `choose`
 `arm_inactivity` cannot be discarded
 (#439, slice 8): dropped, the driver would be left awaiting a choice nobody can make, or a
 correction that never times out, either an unsettled signup that refuses the season's placements;
-a Discard on either is refused and only a Retry moves it. The choice asks back `signup.recollect` on the driver's own lane for the permission
-and the prompt to re-submit, so that a channel Discord refuses stops that driver's lane alone. The
-press sends the id of the choices' message, and `recollect` first takes that message's buttons
-down, so that a second choice is not offered once one is taken; where Discord refuses, or finds
-the message gone, one line says so and the prompt is posted all the same.
+a Discard on either is refused, and only a Retry or one of the bot's own tries moves it. The choice
+asks back `signup.recollect` on the driver's own lane for the permission and the prompt to
+re-submit, so that a channel Discord refuses stops that driver's lane alone. The press sends the id
+of the choices' message, and `recollect` first takes that message's buttons down, so that a second
+choice is not offered once one is taken; where Discord refuses, or finds the message gone, one line
+says so and the prompt is posted all the same.
 
 **The correction's lapse** asks `signup.correction.lapse` (C87), on the league lane, when the five
 minutes run out (the timer `correction_lapse`, which the builder registers) and for each driver
@@ -81,7 +83,8 @@ driver who leaves does, `signup.end` asked in the save of the job that found it 
 lapse's record saying so (#439, slice 8). `lapse` and `post_panel` cannot be
 discarded (#439, slice 8): dropped, the driver would be left awaiting a correction nobody can
 choose, or waiting for approval with no panel, and either leaves a signup unsettled, which refuses
-the season's placements; a Discard on either is refused and only a Retry moves it.
+the season's placements; a Discard on either is refused, and only a Retry or one of the bot's
+own tries moves it.
 
 **The lap sum is signup's own.** The sum is written on the signup record by this module, in the
 approval's save, and nothing else computes it.

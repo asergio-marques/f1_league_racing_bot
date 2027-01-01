@@ -40,15 +40,15 @@ own (a save waits on no second connection) and their timers taken away after. Th
 `signup.panel` on the driver's lane, which locks typing, posts the review panel and takes the ⏳
 off, so the mark outlives the whole hand-over (R10). The panel's post cannot be discarded (#439,
 slice 8): dropped, the driver would wait for approval with no panel, an unsettled signup that
-refuses the season's placements, so a Discard on it is refused and only a Retry moves it. Where
-the channel is confirmed gone when the panel is due (`_signup_channel_or_gone`), nothing is posted
-and the job asks `signup.end` of the league's queue in its own save, so the driver is not left
-awaiting a review that can never be posted; a league server missing from the cache, or a lookup
-that cannot tell, stops the job until a Retry instead. Nor can
-`arm_inactivity` or a correction's `commit` (#439, slice 8): dropped, a signup would never time
-out, or a correction would never be submitted, while the driver corrects it, either an unsettled
-signup that refuses the season's placements. A driver whose signup a close of the window
-ended meanwhile is no longer due: the submit is dropped, nothing saved.
+refuses the season's placements, so a Discard on it is refused, and only a Retry or one of the bot's
+own tries moves it. Where the channel is confirmed gone when the panel is due
+(`_signup_channel_or_gone`), nothing is posted and the job asks `signup.end` of the league's queue
+in its own save, so the driver is not left awaiting a review that can never be posted; a league
+server missing from the cache, or a lookup that cannot tell, stops the job until a Retry or one of
+the bot's own tries instead. Nor can `arm_inactivity` or a correction's `commit` (#439, slice 8):
+dropped, a signup would never time out, or a correction would never be submitted, while the driver
+corrects it, either an unsettled signup that refuses the season's placements. A driver whose signup
+a close of the window ended meanwhile is no longer due: the submit is dropped, nothing saved.
 
 **Rejected:** keeping the draft in memory until the last answer, which a restart would lose; one
 change for the whole signup, which would hold a driver's lane until the league had approved them.
@@ -664,9 +664,10 @@ async def _signup_channel_or_gone(
     """The signup channel *channel_id*, or None where Discord confirms it is gone (#439, slice 8).
 
     A channel the cache lacks is looked for with `fetch_channel`: not found, or found as no text
-    channel, is gone. What cannot tell gone from standing stops the queue until a Retry clears it
-    — a league server missing from the cache, or a lookup that fails for any other reason,
-    Forbidden included — rather than ending the signup of a driver whose channel may well stand.
+    channel, is gone. What cannot tell gone from standing stops the queue until a Retry or a try of
+    the bot's own clears it — a league server missing from the cache, or a lookup that fails for any
+    other reason, Forbidden included — rather than ending the signup of a driver whose channel may
+    well stand.
     """
     guild = await league_guild(ctx.bot)
     if guild is None:

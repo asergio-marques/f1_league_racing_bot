@@ -21,7 +21,7 @@ and no `announce` is planned: nothing is posted, neither placements nor the team
 A refused lock or announcement stops the queue; a discarded announcement leaves the placements,
 and is not run again, since the call's mark says the deadline has run. `distribute` cannot be
 discarded: dropped, the reserves would never be placed, or without reserves the check-in never
-closed, so a Discard on it is refused and only a Retry moves it.
+closed, so a Discard on it is refused, and only a Retry or one of the bot's own tries moves it.
 
 A step that `/test-mode advance` asks carries `advanced` in its payload, and its deadline places
 the reserves on every answer held. What the call, the last notice and the clean-up share, the

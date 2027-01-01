@@ -27,8 +27,8 @@ wizard, takes away the timers, writes the "Withdrawn" line (a manager's cancella
 closing jobs, `closing_steps`) on the driver's own lane, so that a closing notice Discord refuses
 stops that lane alone and the league's change is done. `end` cannot be discarded (#439, slice 8),
 whatever ended the signup: dropped, a driver correcting their signup would stay in Pending Driver
-Correction, an unsettled signup that refuses the season's placements, so a Discard on it is refused
-and only a Retry moves it.
+Correction, an unsettled signup that refuses the season's placements, so a Discard on it is refused,
+and only a Retry or one of the bot's own tries moves it.
 
 A held channel's deletion asks `signup.channel.delete` (`channel_delete_change`): the hold's
 24-hour timer's own, on the driver's lane. The one job `delete_channel` deletes the channel, a

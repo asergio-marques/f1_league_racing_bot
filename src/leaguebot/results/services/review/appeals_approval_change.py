@@ -33,8 +33,8 @@ of jobs the queue saves and resumes:
    discarded.
    **It cannot be discarded** (#439, slice 8): dropped after the approval, it would leave the
    approval unrecorded, and after a discarded approval it would leave the appeals review with no
-   prompt and the round never final until the bot restarts, so a Discard on it is refused and only
-   a Retry moves it.
+   prompt and the round never final until the bot restarts, so a Discard on it is refused, and only
+   a Retry or one of the bot's own tries moves it.
 
 **The check** is that no other approval of the round's appeals is in hand (`unfinished`, a stopped
 one included), refused with the wording the review's controls use, that the round still awaits its

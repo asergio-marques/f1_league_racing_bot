@@ -37,7 +37,8 @@ saves and resumes:
    lane alone (C44b).
    **It cannot be discarded**, however the approval went (#439, slice 8): dropped, it would leave
    the round in its penalty review, or waiting for its appeals, with no prompt and never final until
-   the bot restarts, so a Discard on it is refused, saying which, and only a Retry moves it.
+   the bot restarts, so a Discard on it is refused, saying which, and only a Retry or one of the
+   bot's own tries moves it.
 
 **The check** is the one every control of the review asks (`review_stage_refusal`: the round awaits
 its report verdicts, no resubmission is collecting, the prompt is the current one), that no
