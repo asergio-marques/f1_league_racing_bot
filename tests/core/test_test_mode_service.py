@@ -19,6 +19,17 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     get_next_pending_phase,
 )
 from tests.support.pending_steps_hook import pending_steps_read
+from tests.support.weather_posts import (
+    DRAW,
+    FORECAST,
+    MYSTERY_NOTICE,
+    division_queue,
+    phase_subject,
+    round_subject,
+)
+
+_NO_RECORD = pytest.mark.xfail(
+    strict=True, reason="#1206: no record of weather's posts and steps is kept yet")
 
 #: The moment every step is judged at, as the command hands it from the change queue's clock: one
 #: reading, so that the rounds seeded relative to it and the reads judging them agree.
@@ -89,9 +100,28 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
                     r.get("status", "AWAITING_RESULTS"),
                 ),
             )
-            if r.get("mystery_notice_given"):
-                await db.execute("UPDATE rounds SET mystery_notice_given = 1 WHERE id = ?", (i,))
 
+        await db.commit()
+
+
+async def _post(db_path: str, kind: str, state: str) -> None:
+    """Record a post of weather's, of *kind*, for round 1 of Division A, in *state*."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+            "VALUES (?, ?, ?, 21, '[801]', '{}', ?)",
+            (kind, round_subject(1), division_queue(1), state),
+        )
+        await db.commit()
+
+
+async def _reached(db_path: str, phase: int) -> None:
+    """Record that *phase* of round 1 was reached and is not drawn yet."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO timed_steps (kind, subject, due_at, state) VALUES (?, ?, ?, 'REACHED')",
+            (DRAW, phase_subject(1, phase), NOW.isoformat()),
+        )
         await db.commit()
 
 
@@ -169,8 +199,8 @@ async def test_empty_queue_returns_none(tmp_path) -> None:
 
 
 async def test_mystery_round_notice_pending_returns_entry(tmp_path) -> None:
-    """Mystery round with notice unsent (phase1_done=0) returns a phase_number=0 entry, found
-    from database state and named by the `weather_p1` kind its job is armed under."""
+    """Mystery round with notice unsent (phase1_done=0) returns a phase_number=0 entry, named
+    by the kind `weather_p1`, as weather has no timer for it."""
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [
@@ -184,14 +214,16 @@ async def test_mystery_round_notice_pending_returns_entry(tmp_path) -> None:
     assert result["kind"] == "weather_p1"
 
 
+@_NO_RECORD
 async def test_mystery_round_notice_done_excluded(tmp_path) -> None:
-    """Mystery round with notice already sent (mystery_notice_given=1, Phase 1 not drawn) must
-    not appear in queue."""
+    """Mystery round whose notice went up and has come down since (Phase 1 not drawn) must not
+    appear in queue."""
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [
-        {"format": "MYSTERY", "mystery_notice_given": 1},
+        {"format": "MYSTERY"},
     ])
+    await _post(db_path, MYSTERY_NOTICE, "CLOSED")
     result = await get_next_pending_phase(
         db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
     )
@@ -434,9 +466,10 @@ async def test_misfired_fallback_canonical_order(tmp_path) -> None:
 
 
 async def test_earlier_misfired_round_beats_later_scheduler_job(tmp_path) -> None:
-    """Earlier round with misfired phases must be advanced before a later
-    round whose scheduler job is still pending, its entry named by the `weather_p1` kind. The
-    earlier round is still to be raced: a raced round's weather steps are passed over (#439)."""
+    """Weather and the check-in are on. An earlier round's Phase 1, which has no timer, must be
+    advanced before a later round's check-in call, whose job the scheduler holds, its entry named by
+    the `weather_p1` kind. The earlier round is still to be raced: a raced round's weather steps are
+    passed over (#439)."""
     earlier = (NOW + timedelta(days=2)).strftime(
         "%Y-%m-%dT%H:%M:%S+00:00"
     )
@@ -445,18 +478,11 @@ async def test_earlier_misfired_round_beats_later_scheduler_job(tmp_path) -> Non
     )
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
-    await _seed_with_weather(db_path, [
+    await _seed_with_attendance(db_path, [
         {"track_name": "Bahrain",  "scheduled_at": earlier, "phase1_done": 0, "division_id": 1},
         {"track_name": "Monza",    "scheduled_at": later,   "phase1_done": 0, "division_id": 1},
     ])
-    # Scheduler only knows about round 2 (round 1 jobs evicted after misfire)
-    stub = _StubScheduler([{
-        "job_id": "phase1_r2",
-        "round_id": 2,
-        "phase_number": 1,
-        "kind": "weather_p1",
-        "next_run_time": NOW + timedelta(days=5),
-    }])
+    stub = _StubScheduler([_job(2, 5, days=1)])
     result = await get_next_pending_phase(
         db_path, stub, now=NOW, pending_steps_read=pending_steps_read(),
     )
@@ -466,34 +492,25 @@ async def test_earlier_misfired_round_beats_later_scheduler_job(tmp_path) -> Non
     assert result["kind"] == "weather_p1"
 
 
-@pytest.mark.parametrize(
-    "spa_phase_1_done,phase,kind",
-    [
-        pytest.param(False, 1, "weather_p1", id="Spa's Phase 1 next"),
-        pytest.param(True, 5, "rsvp_notice", id="Spa's call next"),
-    ],
-)
 async def test_an_earlier_round_s_step_whose_job_is_queued_waits_for_that_job(
-    tmp_path, paused_round_jobs, spa_phase_1_done, phase, kind
+    tmp_path, paused_round_jobs
 ) -> None:
-    """Weather, the check-in and results are on. Division A's round 1 (Monaco) races a week
+    """The check-in and results are on, weather off. Division A's round 1 (Monaco) races a week
     ahead and Division B's round 2 (Spa) an hour after it, every job of both armed as approval
-    arms them. Advance has run round 1's Phase 1 and its check-in call, and where
-    *spa_phase_1_done* round 2's Phase 1 too, taking their jobs down. The next job by fire time
-    is round 2's Phase 1, then its call, both five days before Spa (Phase 1 first, as the store
-    breaks a tie by phase): advance offers it with its own job. Round 1's Phase 2 waits for its
-    job, two days before Monaco, rather than being taken from database state ahead of it; only
-    a step the job store cannot see is."""
+    arms them. Advance has run round 1's check-in call, taking its job down. The next job by fire
+    time is round 2's call, five days before Spa: advance offers it with its own job. Round 1's last
+    notice waits for its job, 24 hours before Monaco, rather than being taken from database state
+    ahead of it; only a step the job store cannot see is."""
     db_path = str(tmp_path / "two_divisions.db")
     await run_migrations(db_path)
     week = NOW + timedelta(days=7)
-    await _seed_with_attendance(db_path, [
-        {"track_name": "Monaco", "scheduled_at": week.isoformat(), "phase1_done": 1},
+    await _seed(db_path, [
+        {"track_name": "Monaco", "scheduled_at": week.isoformat()},
         {"track_name": "Spa", "division_id": 2,
-         "scheduled_at": (week + timedelta(hours=1)).isoformat(),
-         "phase1_done": int(spa_phase_1_done)},
+         "scheduled_at": (week + timedelta(hours=1)).isoformat()},
     ])
     async with get_connection(db_path) as db:
+        await db.execute("INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1)")
         await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
         await db.execute(
             "INSERT INTO rsvp_embed_messages "
@@ -502,17 +519,15 @@ async def test_an_earlier_round_s_step_whose_job_is_queued_waits_for_that_job(
         )
         await db.commit()
     await _arm(db_path, paused_round_jobs, [1, 2])
-    paused_round_jobs.cancel_round(1, only=frozenset({"weather_p1", "rsvp_notice"}))
-    if spa_phase_1_done:
-        paused_round_jobs.cancel_round(2, only=frozenset({"weather_p1"}))
+    paused_round_jobs.cancel_round(1, only=frozenset({"rsvp_notice"}))
 
     result = await get_next_pending_phase(
         db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
     )
 
     assert result is not None
-    assert (result["round_id"], result["phase_number"]) == (2, phase)
-    assert str(result["job_id"]).startswith(f"{kind}_")
+    assert (result["round_id"], result["phase_number"]) == (2, 5)
+    assert str(result["job_id"]).startswith("rsvp_notice_")
 
 
 # ---------------------------------------------------------------------------
@@ -537,22 +552,12 @@ async def _stand(
     db_path: str,
     round_id: int,
     *,
-    forecast: bool = False,
     call: bool = False,
     distributed: bool = True,
     status: str | None = None,
-    forecast_phase: int = 3,
 ) -> None:
-    """Record what is standing for *round_id*, and the state it is in: its forecast is of
-    *forecast_phase*, Phase 3 unless given (0 a mystery round's notice)."""
+    """Record the check-in call standing for *round_id*, and the state the round is in."""
     async with get_connection(db_path) as db:
-        if forecast:
-            await db.execute(
-                "INSERT INTO forecast_messages "
-                "(round_id, division_id, phase_number, message_id, posted_at) "
-                "VALUES (?, 1, ?, ?, '2026-01-01T00:00:00')",
-                (round_id, forecast_phase, 800 + round_id),
-            )
         if call:
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
@@ -567,9 +572,9 @@ async def _stand(
 
 
 #: The kind each phase's job is stored under, as the pending read hands it back with the job.
+#: Weather has no job.
 _KIND_OF_PHASE = {
-    1: "weather_p1", 2: "weather_p2", 3: "weather_p3", 5: "rsvp_notice",
-    6: "rsvp_last_notice", 7: "rsvp_deadline", 8: "cleanup", 9: "rsvp_cleanup",
+    5: "rsvp_notice", 6: "rsvp_last_notice", 7: "rsvp_deadline", 9: "rsvp_cleanup",
 }
 
 
@@ -583,6 +588,7 @@ def _job(round_id: int, phase: int, *, days: float) -> dict:
     }
 
 
+@_NO_RECORD
 async def test_a_round_ends_with_its_forecast_then_its_check_in_coming_down(tmp_path) -> None:
     """With nothing else pending, what is left standing is what remains to take down — the
     forecast first, as the two fall together and it is the lower step. Each entry, found from
@@ -590,7 +596,8 @@ async def test_a_round_ends_with_its_forecast_then_its_check_in_coming_down(tmp_
     db_path = str(tmp_path / "cleanups_last.db")
     await run_migrations(db_path)
     await _seed_all_done(db_path, [{"track_name": "Monaco"}])
-    await _stand(db_path, 1, forecast=True, call=True, status="FINAL")
+    await _stand(db_path, 1, call=True, status="FINAL")
+    await _post(db_path, FORECAST, "UP")
     stub = _StubScheduler()
 
     first = await get_next_pending_phase(
@@ -598,7 +605,7 @@ async def test_a_round_ends_with_its_forecast_then_its_check_in_coming_down(tmp_
     )
     assert first is not None and (first["phase_number"], first["kind"]) == (8, "cleanup")
     async with get_connection(db_path) as db:
-        await db.execute("DELETE FROM forecast_messages")
+        await db.execute("UPDATE posts SET state = 'CLOSED'")
         await db.commit()
 
     second = await get_next_pending_phase(
@@ -676,23 +683,6 @@ async def test_a_finished_round_s_cleanup_job_is_not_stale(tmp_path) -> None:
     assert result["kind"] == "rsvp_cleanup"
 
 
-async def test_a_forecast_cleanup_with_no_forecast_standing_is_stale(tmp_path) -> None:
-    """A round with no forecast recorded leaves nothing to take down, so its cleanup job is
-    stale."""
-    db_path = str(tmp_path / "nothing_to_clean.db")
-    await run_migrations(db_path)
-    await _seed_all_done(db_path, [{"track_name": "Monaco"}])
-    await _stand(db_path, 1, status="FINAL")
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = 1")
-        await db.commit()
-
-    assert await get_next_pending_phase(
-        db_path, _StubScheduler([_job(1, 8, days=1)]), now=NOW,
-        pending_steps_read=pending_steps_read(),
-    ) is None
-
-
 async def test_an_earlier_round_s_cleanup_does_not_jump_a_later_round_s_step(tmp_path) -> None:
     """A double-header: Sunday's deadline falls before Saturday's cleanup. The check of the
     rounds before a job must not offer Saturday's cleanup ahead of it."""
@@ -738,50 +728,26 @@ async def test_the_database_fallback_offers_the_cleanups_last(tmp_path) -> None:
     assert (result["round_id"], result["phase_number"]) == (2, 1)
 
 
-@pytest.mark.parametrize("found", ["job in the store", "database fallback"])
-async def test_a_forecast_cleanup_is_offered_for_an_earlier_phase_still_standing(
-    tmp_path, found
-) -> None:
-    """Round 1 is finished, its check-in cleared, and its Phase 3 never posted, so its Phase 2
-    forecast stands. A day after the race the clean-up deletes whichever of Phases 1 to 3 is
-    still recorded (owner, 2026-10-12), so its cleanup (8) is offered, of kind `cleanup`: from its
-    job in the store, or from the database once the store is empty."""
-    db_path = str(tmp_path / "phase_2_standing.db")
+@_NO_RECORD
+async def test_a_mystery_round_s_notice_is_offered_its_forecast_cleanup(tmp_path) -> None:
+    """A finished mystery round, its check-in cleared, with its notice still up: a day after the
+    race the notice comes down as a forecast does, so its cleanup (8) is offered, of kind
+    `cleanup`."""
+    db_path = str(tmp_path / "notice_standing.db")
     await run_migrations(db_path)
-    await _seed_all_done(db_path, [{"track_name": "Monaco"}])
-    await _stand(db_path, 1, forecast=True, forecast_phase=2, status="FINAL")
+    await _seed_all_done(db_path, [{"track_name": None, "format": "MYSTERY"}])
+    await _stand(db_path, 1, status="FINAL")
+    await _post(db_path, MYSTERY_NOTICE, "UP")
     async with get_connection(db_path) as db:
         await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = 1")
         await db.commit()
-    stub = _StubScheduler([_job(1, 8, days=1)] if found == "job in the store" else [])
 
     result = await get_next_pending_phase(
-        db_path, stub, now=NOW, pending_steps_read=pending_steps_read(),
+        db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
     )
 
     assert result is not None
     assert (result["round_id"], result["phase_number"], result["kind"]) == (1, 8, "cleanup")
-
-
-async def test_a_mystery_round_s_notice_is_offered_its_forecast_cleanup(tmp_path) -> None:
-    """A finished mystery round, its check-in cleared, with its notice (phase 0) standing: the
-    clean-up a day after the race deletes the notice as it deletes a forecast, so its cleanup (8)
-    is offered, of kind `cleanup`: from its job in the store, or from the database once the store
-    is empty."""
-    db_path = str(tmp_path / "notice_standing.db")
-    await run_migrations(db_path)
-    await _seed_all_done(db_path, [{"track_name": None, "format": "MYSTERY"}])
-    await _stand(db_path, 1, forecast=True, forecast_phase=0, status="FINAL")
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = 1")
-        await db.commit()
-
-    for stub in (_StubScheduler([_job(1, 8, days=1)]), _StubScheduler()):
-        result = await get_next_pending_phase(
-            db_path, stub, now=NOW, pending_steps_read=pending_steps_read(),
-        )
-        assert result is not None
-        assert (result["round_id"], result["phase_number"], result["kind"]) == (1, 8, "cleanup")
 
 
 # ---------------------------------------------------------------------------
@@ -815,101 +781,19 @@ async def _arm(
     round_jobs: Any,
     round_ids: list[int],
     *,
-    weather: bool = True,
-    attendance: bool = True,
     last_notice_hours: int = 24,
 ) -> None:
     """Arm *round_ids* as approval arms them, through core's round jobs' `arm_leads`, against
-    `NOW`, by which the rounds are placed: weather's packaged forecast leads and results'
-    submission where *weather*, and attendance's check-in leads (5 days, *last_notice_hours*,
-    2 hours) where *attendance*."""
-    from tests.support.round_jobs import check_in_leads, forecast_leads, submission_lead
+    `NOW`, by which the rounds are placed: results' submission, and attendance's check-in leads
+    (5 days, *last_notice_hours*, 2 hours). Weather sets no timer."""
+    from tests.support.round_jobs import check_in_leads, submission_lead
 
     season_service = SeasonService(db_path)
     for round_id in round_ids:
         rnd = await season_service.get_round(round_id)
         assert rnd is not None
-        leads: tuple[Any, ...] = ()
-        if weather:
-            leads += (*forecast_leads(), submission_lead())
-        if attendance:
-            leads += check_in_leads(last_notice_hours=last_notice_hours)
+        leads = (submission_lead(), *check_in_leads(last_notice_hours=last_notice_hours))
         round_jobs.arm_leads(rnd, leads, 1, rnd.division_id, NOW)
-
-
-# ---------------------------------------------------------------------------
-# A mystery round's weather jobs in advance (#426)
-# ---------------------------------------------------------------------------
-# A mystery round's notice is armed as `weather_p1`, with `weather_p2` and `weather_p3` beside it
-# that do nothing when they fire. The job store knows nothing of formats, and advance once ran
-# the three as weather Phases 1 to 3 — posting nothing and reporting success, or, where the round
-# names its hidden track, forecasting it.
-
-
-async def _mystery_round_armed(
-    tmp_path, round_jobs: Any, *, notice_posted: bool
-) -> str:
-    """A mystery round a week ahead, weather and results on, its jobs armed as approval arms
-    them; where *notice_posted*, its notice recorded as given and no Phase 1 drawn."""
-    db_path = str(tmp_path / "mystery_jobs.db")
-    await run_migrations(db_path)
-    await _seed_with_weather(
-        db_path,
-        [{"format": "MYSTERY", "track_name": None, "mystery_notice_given": notice_posted}],
-    )
-    async with get_connection(db_path) as db:
-        await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
-        await db.commit()
-    await _arm(db_path, round_jobs, [1], attendance=False)
-    return db_path
-
-
-async def test_a_mystery_round_s_queued_notice_is_advanced_as_the_notice(
-    tmp_path, paused_round_jobs
-) -> None:
-    db_path = await _mystery_round_armed(tmp_path, paused_round_jobs, notice_posted=False)
-
-    result = await get_next_pending_phase(
-        db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
-    )
-
-    assert result is not None
-    assert result["phase_number"] == 0
-    assert str(result["job_id"]).startswith("weather_p1_")
-    assert result["kind"] == "weather_p1"
-
-
-async def test_a_mystery_round_s_notice_job_left_after_its_notice_is_stale(
-    tmp_path, paused_round_jobs
-) -> None:
-    """A notice posted from database state can leave its job queued. Advancing that job would
-    post the notice a second time, so the round's next step — its result submission — comes
-    instead."""
-    db_path = await _mystery_round_armed(tmp_path, paused_round_jobs, notice_posted=True)
-    paused_round_jobs.cancel_round(1, only=frozenset({"weather_p2", "weather_p3"}))
-
-    result = await get_next_pending_phase(
-        db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
-    )
-
-    assert result is not None
-    assert result["phase_number"] == 4
-
-
-async def test_a_mystery_round_s_phase_2_and_3_jobs_are_passed_over(
-    tmp_path, paused_round_jobs
-) -> None:
-    """They do nothing when they fire in a live season, so advance has nothing to fire for them:
-    handed on as Phases 2 and 3, they reached the weather runners, which read no format."""
-    db_path = await _mystery_round_armed(tmp_path, paused_round_jobs, notice_posted=True)
-    paused_round_jobs.cancel_round(1, only=frozenset({"weather_p1"}))
-
-    result = await get_next_pending_phase(
-        db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
-    )
-
-    assert result is not None
-    assert result["phase_number"] == 4
 
 
 # ---------------------------------------------------------------------------
@@ -941,7 +825,7 @@ async def _last_notice_switched_off(db_path: str) -> None:
 async def test_a_switched_off_last_notice_is_never_offered(tmp_path, paused_round_jobs) -> None:
     db_path = str(tmp_path / "last_notice_off.db")
     await _last_notice_switched_off(db_path)
-    await _arm(db_path, paused_round_jobs, [2], weather=False, last_notice_hours=0)
+    await _arm(db_path, paused_round_jobs, [2], last_notice_hours=0)
 
     result = await get_next_pending_phase(
         db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
@@ -958,7 +842,7 @@ async def test_a_switched_off_last_notice_is_never_offered(tmp_path, paused_roun
 
 async def test_no_mystery_notice_is_offered_while_weather_is_off(tmp_path) -> None:
     """The notice is a weather posting, and a disabled module produces nothing: a live season
-    arms no job for it. Advance once found it owing from database state regardless."""
+    never posts one. Advance once found it owing from database state regardless."""
     db_path = str(tmp_path / "mystery_weather_off.db")
     await run_migrations(db_path)
     await _seed(db_path, [{"format": "MYSTERY", "track_name": None}])
@@ -969,40 +853,29 @@ async def test_no_mystery_notice_is_offered_while_weather_is_off(tmp_path) -> No
 
 
 # ---------------------------------------------------------------------------
-# A weather step already in hand on the change queue (#439)
+# A weather step called already
 # ---------------------------------------------------------------------------
 
 
-async def test_a_weather_step_in_hand_on_the_queue_is_not_offered_again(tmp_path) -> None:
-    """Weather is on and round 1 (Monza) has none of its phases done; its scheduler job was
-    cancelled by the advance that asked the change queue for its Phase 1, which waits there
-    unrun. The next advance does not offer round 1's Phase 1 again. Before that change was
-    asked, it was the step offered."""
-    import json
-
+@_NO_RECORD
+async def test_a_weather_step_called_already_is_not_offered_again(tmp_path) -> None:
+    """Weather is on and round 1 (Monza) has none of its phases drawn, so its Phase 1 is the step
+    offered. An advance has called it, which marks its moment as reached, and its draw has not run
+    yet: the next advance offers Phase 2, not Phase 1 a second time."""
     db_path = os.path.join(tmp_path, "test.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [{"track_name": "Monza"}])
-    first = await get_next_pending_phase(
-        db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
-    )
-    assert first is not None
-    assert (first["round_id"], first["phase_number"]) == (1, 1)
-
-    payload = {"round_id": 1, "phase": 1, "division_name": "Division A", "round_number": 1}
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, state, what) "
-            "VALUES ('weather.forecast', 'weather.forecast:1:1', ?, 'BOT', 'QUEUED', "
-            "'drawing the Phase 1 forecast of round 1 in **Division A**')",
-            (json.dumps(payload),),
+    offered = []
+    for called in (False, True):
+        if called:
+            await _reached(db_path, 1)
+        step = await get_next_pending_phase(
+            db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
         )
-        await db.commit()
+        assert step is not None
+        offered.append((step["round_id"], step["phase_number"]))
 
-    result = await get_next_pending_phase(
-        db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
-    )
-    assert result is None or (result["round_id"], result["phase_number"]) != (1, 1)
+    assert offered == [(1, 1), (1, 2)]
 
 
 #: Each check-in step advance offers, by its phase: the change that asks for it, and the rows the
@@ -1076,7 +949,7 @@ async def test_a_check_in_step_still_on_the_queue_counts_as_done_when_choosing_t
     tmp_path, paused_round_jobs, done, in_hand, phase, kind
 ) -> None:
     """Weather, the check-in and results are on, and round 1 (Monaco), a week ahead, is armed as
-    approval arms it. Advance has been asked in quick succession: the weather phases in *done*
+    approval arms it, weather's steps with no timer. Advance has been asked in quick succession: the weather phases in *done*
     have run, and the check-in steps in *in_hand* were asked of the change queue and wait there
     unrun, every one of their scheduler jobs cancelled by the advance that asked for it. The next
     advance offers the check-in's next step with its own job, in the order the jobs would have
@@ -1100,7 +973,7 @@ async def test_a_check_in_step_still_on_the_queue_counts_as_done_when_choosing_t
             )
         await db.commit()
     await _arm(db_path, paused_round_jobs, [1])
-    asked = {f"weather_p{n}" for n in done} | {
+    asked = {
         {"attendance.check_in.call": "rsvp_notice",
          "attendance.check_in.last_notice": "rsvp_last_notice"}[change]
         for change in in_hand
@@ -1120,12 +993,10 @@ async def test_a_check_in_step_still_on_the_queue_counts_as_done_when_choosing_t
 # A weather step of a round whose race has been run (#439)
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("scheduler", ["job left in the store", "job store empty"])
-async def test_a_raced_round_s_weather_steps_are_passed_over(tmp_path, scheduler) -> None:
+async def test_a_raced_round_s_weather_steps_are_passed_over(tmp_path) -> None:
     """Weather is on. Round 1 (Bahrain) was raced an hour ago with none of its phases done (the
-    module was switched on after it), and round 2 (Monza) is a week ahead. The change queue
-    drops a forecast for a race already run (A25), so advance offers round 2's Phase 1, and not
-    round 1's: whether round 1's Phase 1 job is still in the store or the store is empty."""
+    module was switched on after it), and round 2 (Monza) is a week ahead. No forecast is given for
+    a race already run, so advance offers round 2's Phase 1, and not round 1's."""
     raced = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     db_path = str(tmp_path / "raced.db")
     await run_migrations(db_path)
@@ -1133,13 +1004,9 @@ async def test_a_raced_round_s_weather_steps_are_passed_over(tmp_path, scheduler
         {"track_name": "Bahrain", "scheduled_at": raced},
         {"track_name": "Monza"},
     ])
-    stub = {
-        "job left in the store": _StubScheduler([_job(1, 1, days=-2)]),
-        "job store empty": _StubScheduler(),
-    }[scheduler]
 
     result = await get_next_pending_phase(
-        db_path, stub, now=NOW, pending_steps_read=pending_steps_read(),
+        db_path, _StubScheduler(), now=NOW, pending_steps_read=pending_steps_read(),
     )
 
     assert result is not None
@@ -1169,13 +1036,10 @@ async def test_a_raced_round_s_result_submission_is_still_offered(tmp_path) -> N
     assert (result["round_id"], result["phase_number"], result["kind"]) == (1, 4, "results")
 
 
-@pytest.mark.parametrize("scheduler", ["job left in the store", "job store empty"])
-async def test_a_raced_mystery_round_s_notice_is_passed_over(tmp_path, scheduler) -> None:
+async def test_a_raced_mystery_round_s_notice_is_passed_over(tmp_path) -> None:
     """Weather is on, and it is noon on 12 October 2026. Round 1 is a mystery round raced an hour
-    ago whose notice never went out, and round 2 (Monza) is a week ahead. The change queue drops
-    a notice for a race already run (A25), so advance offers round 2's Phase 1, and not round
-    1's notice: whether round 1's `weather_p1` job is still in the store or the store is
-    empty."""
+    ago whose notice never went out, and round 2 (Monza) is a week ahead. No notice is
+    given for a race already run, so advance offers round 2's Phase 1, and not round 1's notice."""
     now = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
     db_path = str(tmp_path / "raced_mystery.db")
     await run_migrations(db_path)
@@ -1183,13 +1047,9 @@ async def test_a_raced_mystery_round_s_notice_is_passed_over(tmp_path, scheduler
         {"track_name": "Mystery", "format": "MYSTERY", "scheduled_at": "2026-10-12T11:00:00+00:00"},
         {"track_name": "Monza", "scheduled_at": "2026-10-19T12:00:00+00:00"},
     ])
-    stub = {
-        "job left in the store": _StubScheduler([_job(1, 1, days=-2)]),
-        "job store empty": _StubScheduler(),
-    }[scheduler]
 
     result = await get_next_pending_phase(
-        db_path, stub, now=now, pending_steps_read=pending_steps_read(),
+        db_path, _StubScheduler(), now=now, pending_steps_read=pending_steps_read(),
     )
 
     assert result is not None
@@ -1253,7 +1113,7 @@ async def test_the_steps_passed_over_follow_the_order_the_rounds_raced(tmp_path)
 
 
 async def test_no_step_is_passed_over_while_the_weather_module_is_off(tmp_path) -> None:
-    """Weather is off, so nothing of it was armed and advance offers none of it: a raced round's
+    """Weather is off, so nothing of it falls due and advance offers none of it: a raced round's
     undone phases are not named as passed over."""
     from leaguebot.core.services.test_mode.test_mode_service import get_passed_over_steps
 
@@ -1267,25 +1127,10 @@ async def test_no_step_is_passed_over_while_the_weather_module_is_off(tmp_path) 
     ) == []
 
 
-async def _queue_forecast(db_path: str, round_id: int, phase: int) -> None:
-    """A `weather.forecast` change for *phase* of *round_id* asked of the queue and not yet run."""
-    import json
-
-    payload = {"round_id": round_id, "phase": phase, "division_name": "Division A",
-               "round_number": round_id}
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, state, what) "
-            "VALUES ('weather.forecast', ?, ?, 'BOT', 'QUEUED', 'drawing a forecast')",
-            (f"weather.forecast:{round_id}:{phase}", json.dumps(payload)),
-        )
-        await db.commit()
-
-
 @pytest.mark.parametrize("case, left", [
     pytest.param("FINAL", [], id="round final"),
     pytest.param("AWAITING_APPEAL_VERDICTS", [], id="round awaiting appeal verdicts"),
-    pytest.param("phase 1 in hand", [2, 3], id="phase 1 in hand on the queue"),
+    pytest.param("phase 1 called", [2, 3], id="phase 1 called already", marks=_NO_RECORD),
     pytest.param("division cancelled", [], id="division cancelled"),
     pytest.param("round cancelled", [], id="round cancelled"),
 ])
@@ -1295,8 +1140,8 @@ async def test_a_raced_step_advance_would_not_offer_anyway_is_not_named_as_passe
     """Weather is on, and it is noon on 12 October 2026. Round 1 (Bahrain) was raced an hour ago
     with none of its phases done, so Phases 1, 2 and 3 would be named as passed over. But advance
     offers nothing of a round that has ended (final, or its appeals being judged), of a cancelled
-    round or division, nor a step already in hand on the change queue: so none of those is named
-    either, and with Phase 1 in hand only Phases 2 and 3 are."""
+    round or division, nor a step called already: so none of those is named either, and with Phase 1
+    called only Phases 2 and 3 are."""
     from leaguebot.core.services.test_mode.test_mode_service import get_passed_over_steps
 
     now = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
@@ -1305,8 +1150,8 @@ async def test_a_raced_step_advance_would_not_offer_anyway_is_not_named_as_passe
     await _seed_with_weather(db_path, [
         {"track_name": "Bahrain", "scheduled_at": "2026-10-12T11:00:00+00:00"},
     ])
-    if case == "phase 1 in hand":
-        await _queue_forecast(db_path, 1, 1)
+    if case == "phase 1 called":
+        await _reached(db_path, 1)
     else:
         sql = {
             "FINAL": "UPDATE rounds SET status = 'FINAL' WHERE id = 1",
@@ -1418,42 +1263,37 @@ async def test_core_offers_the_first_of_the_steps_the_modules_hand_back(
     assert entry["job_id"] is None
 
 
-@pytest.mark.parametrize("round_format, handed, jobs, expected", [
-    pytest.param("MYSTERY", [[(1, 0, "weather_p1")]], [_job(1, 1, days=2)], (1, 0, "job_1_r1"),
+@pytest.mark.parametrize("handed, jobs, expected", [
+    pytest.param([[(1, 5, "rsvp_notice")]], [_job(1, 5, days=2)], (1, 5, "job_5_r1"),
                  id="a job taken as the step its module hands back for its kind"),
-    pytest.param("NORMAL", [[]], [_job(1, 1, days=2)], None,
+    pytest.param([[]], [_job(1, 5, days=2)], None,
                  id="a job its module hands back no step for is stale"),
-    pytest.param("NORMAL", [[(1, 4, "results")], [(2, 1, "weather_p1")]], [_job(2, 1, days=6)],
+    pytest.param([[(1, 4, "results")], [(2, 5, "rsvp_notice")]], [_job(2, 5, days=6)],
                  (1, 4, None), id="an earlier round's step before a later round's job"),
-    pytest.param("NORMAL", [[(1, 2, "weather_p2")]], [_job(1, 1, days=2)], (1, 2, None),
+    pytest.param([[(1, 6, "rsvp_last_notice")]], [_job(1, 5, days=2)], (1, 6, None),
                  id="a job whose step has run passed over for its round's next step"),
-    pytest.param("NORMAL", [[(1, 1, "weather_p1"), (1, 2, "weather_p2")]],
-                 [_job(2, 1, days=1), _job(1, 2, days=2)], (1, 1, None),
+    pytest.param([[(1, 5, "rsvp_notice"), (1, 6, "rsvp_last_notice")]],
+                 [_job(2, 5, days=1), _job(1, 6, days=2)], (1, 5, None),
                  id="an earlier round's step before a later round's stale job"),
 ])
 async def test_a_queued_job_is_offered_as_its_module_s_step(
-    tmp_path, round_format, handed, jobs, expected,
+    tmp_path, handed, jobs, expected,
 ) -> None:
     """Round 1 (Bahrain, Division A) races in three days and round 2 (Jeddah) in seven. The
-    scheduler holds a `weather_p1` job, and each stand-in module hands back its pending steps.
-    A job is offered as the step its module hands back for its round and kind, with the job's id:
-    round 1 a mystery round, the one stand-in hands back its notice (Phase 0) under `weather_p1`.
+    scheduler holds a check-in call's job, and each stand-in module hands back its pending steps.
+    A job is offered as the step its module hands back for its round and kind, with the job's id.
     A job whose module hands back no step of its kind for its round is stale, and passed over.
     A step of an earlier round comes before a later round's job, with no job id of its own: one
-    stand-in hands back round 1's result submission, the other round 2's Phase 1, whose job the
+    stand-in hands back round 1's result submission, the other round 2's call, whose job the
     scheduler holds. A job whose step has already run, though the scheduler still holds it, is
-    passed over for its round's next real step: round 1's Phase 1 job held, weather hands back
-    only its Phase 2, and Phase 2 is offered with no job id. A later round's stale job, first to
-    fire, does not jump an earlier round's step: round 2's Phase 1 job held though weather owes
-    round 2 nothing, round 1's Phase 1 misfired and its Phase 2 job held, and round 1's Phase 1 is
-    offered."""
+    passed over for its round's next real step: round 1's call held, the check-in hands back only
+    its last notice, and that is offered with no job id. A later round's stale job, first to fire,
+    does not jump an earlier round's step: round 2's call held though the check-in owes round 2
+    nothing, round 1's call misfired and its last notice held, and round 1's call is offered."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
 
     db_path = str(tmp_path / "jobs.db")
     await _three_rounds(db_path)
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET format = ? WHERE id = 1", (round_format,))
-        await db.commit()
     hook = _steps_hook(*((pending, []) for pending in handed))
 
     entry = await get_next_pending_phase(

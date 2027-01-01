@@ -1711,9 +1711,22 @@ async def test_advance_offers_only_the_clean_ups_of_a_round_whose_every_session_
 # A called-off round's kept events, in their turn (#757)
 # ---------------------------------------------------------------------------
 
-#: Each kept event of round 3, as the scheduler holds it once the round is called off: its kind,
-#: its phase and the day of June or May it falls on.
-_KEPT_JOBS = (("rsvp_notice", 5, (5, 25)), ("weather_p1", 1, (5, 27)), ("results", 4, (6, 1)))
+_NO_RECORD = pytest.mark.xfail(
+    strict=True, reason="#1206: no record of weather's posts is kept yet")
+
+
+async def _note(db_path: str, state: str) -> None:
+    """The record of weather's note of round 3 called off stands in *state*, from now on."""
+    from tests.support.weather_posts import CANCELLATION_NOTE, division_queue, round_subject
+
+    async with get_connection(db_path) as db:
+        await db.execute("DELETE FROM posts")
+        await db.execute(
+            "INSERT INTO posts (kind, subject, queue, channel_id, message_ids, facts, state) "
+            "VALUES (?, ?, ?, 21, '[801]', '{}', ?)",
+            (CANCELLATION_NOTE, round_subject(ROUND_ID), division_queue(DIVISION_ID), state),
+        )
+        await db.commit()
 
 
 async def _called_off_db(tmp_path) -> str:
@@ -1736,34 +1749,34 @@ async def _called_off_db(tmp_path) -> str:
     return db_path
 
 
-def _kept_round_jobs(held: list[str]) -> MagicMock:
-    """Core's round jobs, naming as kept what the modules mark so, and holding round 3's kept jobs
-    of the kinds still in *held*, read again at every call."""
-    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
+def _kept_round_jobs() -> MagicMock:
+    """Core's round jobs, with the kinds the modules sign up and those they mark as kept, holding
+    round 3's check-in call on 25 May. Its start is held too, but is never handed to advance."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
 
     round_jobs = MagicMock()
+    round_jobs.kinds = ROUND_KINDS
     round_jobs.kept_kinds = KEPT_WHEN_CALLED_OFF
-    round_jobs.get_pending_advance_jobs = MagicMock(side_effect=lambda _ids: [
-        {"job_id": f"{kind}_r{ROUND_ID}", "round_id": ROUND_ID, "phase_number": phase,
-         "kind": kind, "next_run_time": datetime(2026, month, day, tzinfo=timezone.utc)}
-        for kind, phase, (month, day) in _KEPT_JOBS if kind in held
+    round_jobs.get_pending_advance_jobs = MagicMock(return_value=[
+        {"job_id": f"rsvp_notice_r{ROUND_ID}", "round_id": ROUND_ID, "phase_number": 5,
+         "kind": "rsvp_notice", "next_run_time": datetime(2026, 5, 25, tzinfo=timezone.utc)}
     ])
     return round_jobs
 
 
-async def test_advance_offers_a_called_off_round_s_kept_steps_in_their_turn(tmp_path):
+@_NO_RECORD
+async def test_advance_offers_a_called_off_round_s_notices_in_their_turn(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 (1 June) was called off
-    with nothing posted for it, and the scheduler holds its three kept events: the check-in call
-    (25 May), Phase 1 (27 May) and the round's start (1 June). Read on 20 May, advance offers the
-    check-in call (5); once its notice is given and its job gone, Phase 1 (1); once the forecast
-    note is given and its job gone, the round's start (4); once the results and standings notes
-    are recorded and its job gone, nothing."""
+    with nothing posted for it, and the scheduler holds its check-in call (25 May). Read on 20 May,
+    advance offers the check-in call (5); once its notice is given and its job gone, Phase 1 (1), in
+    whose place weather's note goes, though it has no timer; once the note is up, the round's start
+    (4); once the results and standings notes are recorded, the taking down of weather's note (8);
+    once that is down, nothing."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read
 
     db_path = await _called_off_db(tmp_path)
-    held = [kind for kind, _phase, _day in _KEPT_JOBS]
-    round_jobs = _kept_round_jobs(held)
+    round_jobs = _kept_round_jobs()
     now = datetime(2026, 5, 20, tzinfo=timezone.utc)
 
     async def _next() -> int | None:
@@ -1772,40 +1785,42 @@ async def test_advance_offers_a_called_off_round_s_kept_steps_in_their_turn(tmp_
         )
         return None if entry is None else entry["phase_number"]
 
-    given = (
-        ("rsvp_notice", ("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (ROUND_ID,))),
-        ("weather_p1",
-         ("UPDATE rounds SET cancellation_note_given = 1 WHERE id = ?", (ROUND_ID,))),
-        ("results",
-         ("INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id, "
-          "channel_kind) VALUES (?, ?, '606', '1', 'results'), (?, ?, '602', '2', 'standings')",
-          (DIVISION_ID, ROUND_ID, DIVISION_ID, ROUND_ID))),
-    )
-    offered = []
-    for kind, (sql, args) in given:
-        offered.append(await _next())
+    async def _write(sql: str, *values: object) -> None:
         async with get_connection(db_path) as db:
-            await db.execute(sql, args)
+            await db.execute(sql, values)
             await db.commit()
-        held.remove(kind)
+
+    offered = [await _next()]
+    await _write("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", ROUND_ID)
+    round_jobs.get_pending_advance_jobs.return_value = []
+    offered.append(await _next())
+    await _note(db_path, "UP")
+    offered.append(await _next())
+    await _write(
+        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id, "
+        "channel_kind) VALUES (?, ?, '606', '1', 'results'), (?, ?, '602', '2', 'standings')",
+        DIVISION_ID, ROUND_ID, DIVISION_ID, ROUND_ID)
+    offered.append(await _next())
+    await _note(db_path, "CLOSED")
     offered.append(await _next())
 
-    assert offered == [5, 1, 4, None]
+    assert offered == [5, 1, 4, 8, None]
 
 
+@_NO_RECORD
 async def test_advance_offers_nothing_of_a_called_off_round_once_its_notices_are_given(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 was called off after
     its check-in call and its Phase 1 forecast were out, and after its start had passed: each
     module's notice was given at once, the call and forecast taken down, and the results and
-    standings notes recorded. The scheduler still holds the three kept events, which drop
-    themselves when they fire. Read on 20 May, advance offers nothing."""
+    standings notes recorded; weather's note has come down since. The scheduler still holds the
+    check-in call, which drops itself when it fires. Read on 20 May, advance offers nothing."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read
 
     db_path = await _called_off_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "UPDATE rounds SET checkin_cleared = 1, cancellation_note_given = 1 WHERE id = ?",
+            "UPDATE rounds SET checkin_cleared = 1 WHERE id = ?",
             (ROUND_ID,),
         )
         await db.execute(
@@ -1814,7 +1829,8 @@ async def test_advance_offers_nothing_of_a_called_off_round_once_its_notices_are
             (DIVISION_ID, ROUND_ID, DIVISION_ID, ROUND_ID),
         )
         await db.commit()
-    round_jobs = _kept_round_jobs([kind for kind, _phase, _day in _KEPT_JOBS])
+    await _note(db_path, "CLOSED")
+    round_jobs = _kept_round_jobs()
 
     assert await get_next_pending_phase(
         db_path, round_jobs, now=datetime(2026, 5, 20, tzinfo=timezone.utc),
@@ -1825,7 +1841,7 @@ async def test_advance_offers_nothing_of_a_called_off_round_once_its_notices_are
 async def test_advance_offers_nothing_of_a_called_off_round_of_a_cancelled_division(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 was called off with
     nothing posted for it, and Division 1 was then cancelled, before the job that takes down its
-    kept events ran: the scheduler still holds them. Read on 20 May, advance offers nothing, the
+    kept events ran: the scheduler still holds its check-in call. Read on 20 May, advance offers nothing, the
     division's own cancellation having carried its notes."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
     from tests.support.pending_steps_hook import pending_steps_read
@@ -1834,7 +1850,7 @@ async def test_advance_offers_nothing_of_a_called_off_round_of_a_cancelled_divis
     async with get_connection(db_path) as db:
         await db.execute("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", (DIVISION_ID,))
         await db.commit()
-    round_jobs = _kept_round_jobs([kind for kind, _phase, _day in _KEPT_JOBS])
+    round_jobs = _kept_round_jobs()
 
     assert await get_next_pending_phase(
         db_path, round_jobs, now=datetime(2026, 5, 20, tzinfo=timezone.utc),
