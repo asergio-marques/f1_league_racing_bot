@@ -9,6 +9,7 @@ phase is drawn is in `test_draw_step.py`, the notice that the forecasts no longe
 from __future__ import annotations
 
 import io
+from datetime import timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -512,8 +513,9 @@ async def test_a_bug_in_one_round_s_forecast_leaves_it_and_the_others_alone(tmp_
 
 @_NOT_COMPARED
 async def test_no_weather_is_given_before_the_placements_are_confirmed(tmp_path):
-    """The season is still in Placements as Phase 1's moment comes. Nothing is drawn or posted. Its
-    placements are confirmed a day later, and the phase is given at once."""
+    """The season is still in Placements as Phase 1's moment comes. Nothing is drawn or posted. A day
+    later the round is moved to eight days away, and the placements are confirmed, every phase being
+    still to come: nothing is given yet. Phase 1 is drawn and posted at its new moment."""
     env = await weather_league(tmp_path)
     await env.league.write(
         "UPDATE seasons SET status = 'SETUP', stage = 'PLACEMENTS' WHERE id = ?", SEASON_ID)
@@ -521,7 +523,12 @@ async def test_no_weather_is_given_before_the_placements_are_confirmed(tmp_path)
     await come_to(env, days=4)
     assert await drawn(env) == showing(env.pro) == []
 
+    env.race = env.clock.now + timedelta(days=8)
+    await change(env, "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                 env.race.astimezone(timezone.utc).isoformat(), ROUND)
     await change(
         env, "UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING' WHERE id = ?", SEASON_ID)
+    assert await drawn(env) == showing(env.pro) == []
 
+    await fall_due(env, 1)
     assert await drawn(env) == showing(env.pro) == [1]
