@@ -186,11 +186,8 @@ async def test_the_render_service_names_the_png_from_the_stem(tmp_path, monkeypa
 
     monkeypatch.setattr(render_service, "rasterise", _rasterise)
 
-    service = render_service.ImageRenderService.__new__(
-        render_service.ImageRenderService
-    )
-    service._validity_service = SimpleNamespace(
-        template_reports=_reports(tmp_path / "t.svg")
+    service = render_service.ImageRenderService(
+        None, SimpleNamespace(template_reports=_reports(tmp_path / "t.svg"))
     )
 
     (tmp_path / "t.svg").write_bytes(
@@ -224,11 +221,8 @@ async def test_no_stem_still_falls_back_to_the_template_key(tmp_path, monkeypatc
         )[1],
     )
 
-    service = render_service.ImageRenderService.__new__(
-        render_service.ImageRenderService
-    )
-    service._validity_service = SimpleNamespace(
-        template_reports=_reports(tmp_path / "t.svg")
+    service = render_service.ImageRenderService(
+        None, SimpleNamespace(template_reports=_reports(tmp_path / "t.svg"))
     )
     (tmp_path / "t.svg").write_bytes(
         b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'

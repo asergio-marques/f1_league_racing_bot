@@ -778,12 +778,24 @@ def _draw(
     return _Drawn(svg=result.svg, canvas=result.canvas, notices=notices)
 
 
+#: How many pictures the drawing program draws at once.
+PICTURES_AT_ONCE = 2
+
+
 class ImageRenderService:
-    """Fill a template and rasterise it, reporting problems and notices separately."""
+    """Fill a template and rasterise it, reporting problems and notices separately.
+
+    **At most `PICTURES_AT_ONCE` are drawn at once**, whoever asks, previews included; a further
+    one waits for its turn. Each picture is a run of the drawing program, and several divisions'
+    posts going up together would otherwise start one apiece on a small host. The limit is the
+    service's own, of which the bot has one, and holds the drawing alone: filling a template
+    waits for nothing. Pinned by `test_no_more_than_two_pictures_are_drawn_at_once`.
+    """
 
     def __init__(self, config_service, validity_service) -> None:
         self._config_service = config_service
         self._validity_service = validity_service
+        self._drawing = asyncio.Semaphore(PICTURES_AT_ONCE)
 
     async def tier_palette(self, division_name: str) -> dict[str, str]:
         """This tier's configured colours, or nothing while the feature is off.
@@ -910,7 +922,8 @@ class ImageRenderService:
             # Blocking subprocess: it MUST NOT run on the event loop. On a single-process
             # asyncio bot that would stall the scheduler, the retry worker and every
             # in-flight interaction for its duration.
-            png = await asyncio.to_thread(rasterise, drawn.svg, destination, drawn.canvas)
+            async with self._drawing:
+                png = await asyncio.to_thread(rasterise, drawn.svg, destination, drawn.canvas)
         except ConverterAbsent as exc:
             return RenderOutcome(
                 problem=Problem(

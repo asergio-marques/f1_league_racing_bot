@@ -52,8 +52,6 @@ class _Drawing:
         return destination
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#1206: every picture asked for is drawn at once, however many")
 @pytest.mark.parametrize("broken", [
     pytest.param(None, id="all drawn"), pytest.param("post 1", id="one of the first two fails"),
 ])
