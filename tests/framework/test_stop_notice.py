@@ -426,3 +426,24 @@ async def test_a_notice_too_long_for_one_message_counts_the_rest_and_can_still_b
     assert names[0] not in notice.content
     assert names[1] in notice.content
     assert " more" in notice.content
+
+
+async def test_a_shared_notice_the_log_channel_refused_waits_for_its_next_time(env):
+    """Two edits of one channel fail two minutes apart while the log channel takes no notice. The
+    one notice is posted again at the times of the edit that stands first, and the queue sleeps
+    until then, whatever the later edit's own times are."""
+    world = World(fails={name: missing_access() for name in ("round 3", "round 4")})
+    _queue(env, post_kind(world, "edit", holds_up=False))
+    env.bot.log_channel.fails = missing_access()
+    await ask_job(env, "edit", "round 3", queue=PRO, by_bot=True, channel=CHECK_IN)
+    await run_queue(env.bot)
+    await _try_at(env, 1)
+    env.clock.advance(minutes=1)
+    await ask_job(env, "edit", "round 4", queue=PRO, by_bot=True, channel=CHECK_IN)
+    await run_queue(env.bot)
+    await _try_at(env, 3)
+    env.clock.advance(minutes=1)
+
+    wait = await env.bot.change_queue._seconds_to_next_try()
+
+    assert wait == 120

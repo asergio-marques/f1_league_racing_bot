@@ -196,14 +196,24 @@ class StopNotice:
             failing_since=datetime.fromisoformat(job["failing_since"]), tried=tried
         )
 
-    async def missing(self, lane: str | None = None) -> list[_Stopped]:
-        """The stopped jobs, on *lane* where given, whose notice is due and is not saved."""
-        return [
-            (change, steps, job)
-            for change, steps, job in await stopped_jobs(self._db_path, lane=lane)
-            if self.told(change, job)
-            and (job["notice_message_id"] is None or _name(job) in self._unsaved_notices)
-        ]
+    async def missing(self) -> list[_Stopped]:
+        """For each notice that is due and is not saved, the first job it speaks of.
+
+        A notice is posted at the times of that job (`post`), so the dispatcher is woken for it by
+        that job's times and no other's: a later job's, reached sooner, would start a lane that
+        posts nothing, over and over."""
+        spoken: dict[str, list[_Stopped]] = {}
+        for found in await stopped_jobs(self._db_path):
+            spoken.setdefault(_name(found[2]), []).append(found)
+        missing: list[_Stopped] = []
+        for name, found_for in spoken.items():
+            first = min(found_for, key=_in_order)
+            saved = first[2]["notice_message_id"] is not None
+            if (not saved or name in self._unsaved_notices) and any(
+                self.told(change, job) for change, _steps, job in found_for
+            ):
+                missing.append(first)
+        return missing
 
     # ── Posting, editing and closing ────────────────────────────────────────────────────────────
 
