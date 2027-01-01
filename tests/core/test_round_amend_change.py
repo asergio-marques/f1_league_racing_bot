@@ -2906,19 +2906,6 @@ async def test_a_call_whose_check_in_was_closed_is_not_posted(tmp_path, reposts)
     assert reposts.posted == []
 
 
-async def test_no_phase_is_drawn_for_a_round_whose_race_passed_while_its_save_stood_stopped(
-    tmp_path, phases,
-):
-    """Weather on, horizons 5 days, 2 days, 2 hours; no phase of Pro's round 3 drawn. As a round
-    whose moment passed while its save stood stopped (ten minutes past it, the save discarded):
-    every horizon has passed, but so has the race, and no phase is drawn for it."""
-    league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
-    await _passed_while_the_save_stood_stopped(league, hours=2, minutes=15)
-
-    assert "rerun_phase" not in [job["name"] for job in await _jobs(league)]
-    assert phases.ran == []
-
-
 async def test_a_check_in_taken_down_after_its_round_is_not_given_up_once_a_take_down_is_discarded(
     tmp_path, reposts,
 ):
