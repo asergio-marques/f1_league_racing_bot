@@ -1,0 +1,153 @@
+"""The posts of a queue (#1206): a stuck one holds the rest of its queue and no other, and each post
+has one job waiting for it.
+
+The jobs are the made-up ones of `tests/support/queue_jobs.py`, on a database built by the
+migrations. The order of the posts, and which pass a stuck one, are in `test_queue_order.py`.
+"""
+from __future__ import annotations
+
+import pytest
+
+from tests.framework.test_change_queue import _queue, env  # noqa: F401 — `env` is the fixture
+from tests.support.change_queue import restart_queue, run_queue, stopped_job
+from tests.support.queue_jobs import (
+    World,
+    ask_job,
+    missing_access,
+    post_kind,
+    unfinished,
+    until,
+)
+
+_NO_POSTS = "#1206: the queue has no posts of its own, and no queue for each division"
+
+PRO = "division:1"
+AM = "division:2"
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+async def test_a_stuck_post_holds_the_later_posts_of_its_queue_and_of_no_other(env):
+    """Pro's calendar is stuck: Pro's sheet waits behind it, while Am's sheet, the hub and a league
+    notice go up. Once the calendar is up, Pro's sheet follows."""
+    world = World(fails={"pro calendar": missing_access()})
+    _queue(env, post_kind(world))
+    for name, queue in [("pro calendar", PRO), ("pro sheet", PRO), ("am sheet", AM),
+                        ("hub", "hub"), ("notice", "league")]:
+        await ask_job(env, "post", name, queue=queue, by_bot=True)
+
+    await run_queue(env.bot)
+    assert sorted(world.done) == ["am sheet", "hub", "notice"]
+    assert await unfinished(env) == ["pro calendar", "pro sheet"]
+
+    world.fails.clear()
+    env.clock.advance(minutes=1)
+    await run_queue(env.bot)
+    assert world.done[3:] == ["pro calendar", "pro sheet"]
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+async def test_every_division_s_queue_works_at_the_same_time(env):
+    """Five divisions each have a post that Discord is slow to take: all five are being sent at
+    once, none waiting for another's queue."""
+    world = World()
+    names = [f"calendar {number}" for number in range(5)]
+    sending = [world.hold(name) for name in names]
+    _queue(env, post_kind(world))
+    await restart_queue(env.bot)
+
+    for number, name in enumerate(names):
+        await ask_job(env, "post", name, queue=f"division:{number}", by_bot=True)
+
+    await until(lambda: all(each.entered.is_set() for each in sending))
+    assert world.done == []
+    for each in sending:
+        each.release.set()
+    await until(lambda: len(world.done) == 5)
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+@pytest.mark.parametrize("stuck", [
+    pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
+])
+async def test_a_post_already_waiting_is_not_added_again(env, stuck):
+    """The calendar is asked for three times while it waits, or while it is stuck. One job stands
+    for it, and it goes up once."""
+    world = World(fails={"calendar": missing_access()} if stuck else {})
+    _queue(env, post_kind(world))
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    if stuck:
+        await run_queue(env.bot)
+
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    assert await unfinished(env) == ["calendar"]
+
+    world.fails.clear()
+    env.clock.advance(minutes=1)
+    await run_queue(env.bot)
+    assert world.done == ["calendar"]
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+async def test_a_post_asked_for_while_it_is_being_sent_goes_up_once_more(env):
+    """The calendar is being sent as it stood when its try began. A round moves, and the calendar is
+    asked for twice more: it goes up once more, showing the new date."""
+    world = World(shows={"calendar": "old date"})
+    sending = world.hold("calendar")
+    _queue(env, post_kind(world))
+    await restart_queue(env.bot)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await until(sending.entered.is_set)
+
+    world.shows["calendar"] = "new date"
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    assert await unfinished(env) == ["calendar", "calendar"]
+    sending.release.set()
+    await until(lambda: len(world.shown) == 2)
+    await run_queue(env.bot)
+
+    assert world.shown == ["old date", "new date"]
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+@pytest.mark.parametrize("stuck", [
+    pytest.param(False, id="not yet tried"), pytest.param(True, id="stuck"),
+])
+async def test_a_post_no_longer_needed_is_dropped_and_frees_its_queue(env, stuck):
+    """A check-in call waits to go up, or is stuck, and its round is cancelled. The call is dropped
+    without being sent, and the sheet behind it goes up."""
+    world = World(fails={"call": missing_access()})
+    _queue(env, post_kind(world))
+    await ask_job(env, "post", "call", queue=PRO, by_bot=True)
+    await ask_job(env, "post", "sheet", queue=PRO, by_bot=True)
+    if stuck:
+        await run_queue(env.bot)
+        assert await unfinished(env) == ["call", "sheet"]
+
+    world.unneeded.add("call")
+    env.clock.advance(minutes=1)
+    await run_queue(env.bot)
+
+    assert world.tried == ["call"] * stuck + ["sheet"]
+    assert world.done == ["sheet"]
+    assert await stopped_job(env.db_path, PRO) is None
+    assert await unfinished(env) == []
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_POSTS)
+@pytest.mark.parametrize("waits", [
+    pytest.param({"review": ("results",), "results": ("review",)}, id="two for each other"),
+    pytest.param({"review": ("results",), "results": ("sheet",), "sheet": ("review",)},
+                 id="three in a circle"),
+])
+async def test_kinds_of_post_that_wait_for_each_other_stop_the_bot_from_starting(env, waits):
+    """Two kinds of post are written to wait for each other, or three in a circle: making them known
+    to the queue, as the bot is built, is refused, naming the kinds."""
+    world = World()
+    kinds = [post_kind(world, kind, waits_for_kinds=after) for kind, after in waits.items()]
+
+    with pytest.raises(ValueError) as refused:
+        _queue(env, *kinds)
+
+    assert all(kind in str(refused.value) for kind in waits)
