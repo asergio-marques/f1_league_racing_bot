@@ -28,11 +28,11 @@ CLEARED = {
     ("framework/services/queue/replies.py", "_held"):
         "the interactions held to update each change's reply: a factory reset deletes the changes they "
         "belong to, and a pack finds none, being refused while the queue holds a job",
-    ("framework/services/queue/change_queue.py", "_notice_tried"):
+    ("framework/services/queue/stop_notice.py", "_notice_tried"):
         "when each stop notice was last tried; `forget_held` clears it with the interactions",
     ("framework/services/queue/change_queue.py", "_retrying"):
         "each Retry under way; `forget_held` clears it with the interactions",
-    ("framework/services/queue/change_queue.py", "_unsaved_notices"):
+    ("framework/services/queue/stop_notice.py", "_unsaved_notices"):
         "each stop notice that landed and whose message id is not yet saved; `forget_held` clears it with "
         "the interactions",
     ("framework/services/posting/one_shot_view.py", "_OPEN"):

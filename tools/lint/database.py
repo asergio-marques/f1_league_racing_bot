@@ -292,6 +292,8 @@ SAVES_ALLOWED = {
     ("framework/services/queue/change_queue.py", "*"): "the queue's own records of the changes it carries out",
     ("framework/services/queue/replies.py", "Replies.acknowledge"):
         "the queue's own record that a change was acknowledged",
+    ("framework/services/queue/stop_notice.py", "StopNotice._keep_notice"):
+        "the queue's own record of where a stop notice landed",
     ("framework/services/queue/queue_records.py", "empty_queue_in"):
         "the queue's own records and the confirmations left open, emptied in a restored database "
         "before it is put in place",

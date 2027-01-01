@@ -5,6 +5,9 @@ A lane's changes run one at a time, in the order asked. Its head is its RUNNING 
 the QUEUED one with the lowest id, and nothing on the lane overtakes it, save a change of a kind
 marked `ChangeType.overtakes_a_stop` once the head is stopped. The kind itself says whether it is
 marked so: no list of kinds is kept.
+
+The jobs of a change, and the jobs the queue is stopped at, are read here too (`read_steps`,
+`stopped_jobs`): the queue and its stop notices both read them.
 """
 
 from __future__ import annotations
@@ -14,7 +17,42 @@ from datetime import datetime
 
 import aiosqlite
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.services.queue.change_types import ChangeType
+
+
+async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite.Row]:
+    """The jobs of the change *change_id*, in the order they run, read on *db*."""
+    cursor = await db.execute(
+        "SELECT * FROM queued_change_steps WHERE change_id = ? ORDER BY position",
+        (change_id,),
+    )
+    return list(await cursor.fetchall())
+
+
+async def stopped_jobs(
+    db_path: str, *, without_notice: bool = False, lane: str | None = None
+) -> list[tuple[aiosqlite.Row, list[aiosqlite.Row], aiosqlite.Row]]:
+    """Every job the queue is stopped at, in job order, each with its change and the change's
+    steps; with *without_notice*, only those whose stop notice is not saved (not landed, or
+    landed with its save failed), and with *lane*, only those on that lane."""
+    missing = " AND s.notice_message_id IS NULL" if without_notice else ""
+    on_lane = "" if lane is None else " AND c.lane = ?"
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT c.*, s.id AS job_id FROM queued_change_steps s "
+            "JOIN queued_changes c ON c.id = s.change_id "
+            "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
+            f"AND c.state IN ('QUEUED', 'RUNNING'){missing}{on_lane} ORDER BY s.id",
+            () if lane is None else (lane,),
+        )
+        changes = list(await cursor.fetchall())
+        found = []
+        for change in changes:
+            steps = await read_steps(db, change["id"])
+            job = next(row for row in steps if row["id"] == change["job_id"])
+            found.append((change, steps, job))
+    return found
 
 
 class QueueOrder:
