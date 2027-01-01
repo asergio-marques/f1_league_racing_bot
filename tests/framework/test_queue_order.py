@@ -136,10 +136,11 @@ async def test_an_edit_or_a_deletion_goes_past_a_stuck_post(env):
     """A division's calendar is stuck. An edit and a deletion asked after it, due later, are made
     all the same."""
     world = World(fails={"calendar": missing_access()})
-    _queue(env, post_kind(world), post_kind(world, "edit", holds_up=False))
+    _queue(env, post_kind(world), post_kind(world, "edit", holds_up=False),
+           post_kind(world, "deletion", holds_up=False, deletes=True))
     await ask_job(env, "post", "calendar", queue=PRO, by_bot=True, due=NOW - timedelta(minutes=3))
     await ask_job(env, "edit", "edit the call", queue=PRO, by_bot=True)
-    await ask_job(env, "edit", "delete the forecast", queue=PRO, by_bot=True)
+    await ask_job(env, "deletion", "delete the forecast", queue=PRO, by_bot=True)
 
     await run_queue(env.bot)
 
@@ -148,13 +149,18 @@ async def test_an_edit_or_a_deletion_goes_past_a_stuck_post(env):
 
 
 @pytest.mark.xfail(strict=True, reason=_NO_ORDER)
-async def test_a_failed_edit_holds_back_no_post_even_one_that_waits_for_its_name(env):
-    """An edit of the call is refused by Discord. The next post of its queue goes up, and so does
-    one that waits for the call by name, as a failed edit holds nothing up."""
+@pytest.mark.parametrize("deletes", [
+    pytest.param(False, id="an edit"), pytest.param(True, id="a deletion"),
+])
+async def test_a_failed_edit_or_deletion_holds_back_no_post_even_one_that_waits_for_its_name(
+    env, deletes,
+):
+    """An edit of the call, or its deletion, is refused by Discord. The next post of its queue goes
+    up, and so does one that waits for the call by name, as neither holds anything up."""
     world = World(fails={"call": missing_access()})
-    _queue(env, post_kind(world, "edit", holds_up=False), post_kind(world),
-           post_kind(world, "review", waits_for_kinds=("edit",)))
-    await ask_job(env, "edit", "call", queue=PRO, by_bot=True, due=NOW - timedelta(minutes=3))
+    _queue(env, post_kind(world, "change", holds_up=False, deletes=deletes), post_kind(world),
+           post_kind(world, "review", waits_for_kinds=("change",)))
+    await ask_job(env, "change", "call", queue=PRO, by_bot=True, due=NOW - timedelta(minutes=3))
     await ask_job(env, "post", "sheet", queue=PRO, by_bot=True, due=NOW - timedelta(minutes=2))
     await ask_job(env, "review", "review", queue=PRO, by_bot=True, waits_for=["call"],
                   due=NOW - timedelta(minutes=1))
