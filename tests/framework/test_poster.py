@@ -158,9 +158,13 @@ async def test_a_post_in_several_messages_is_recorded_replaced_and_deleted_whole
 
 
 @_NOT_POSTED
-async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(posting_env):  # noqa: F811
+@pytest.mark.parametrize("restarted", [
+    pytest.param(False, id="the bot runs on"), pytest.param(True, id="a restart in between"),
+])
+async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(posting_env, restarted):  # noqa: F811
     """Discord takes two of a bulletin's three messages and refuses the third. The two come down at
-    once. A minute later the whole of it goes up: three messages stand, all recorded."""
+    once. A minute later, the bot having run on or restarted, the whole of it goes up: three messages
+    stand, all recorded. None carries the tag of one deleted, which Discord would refuse."""
     post_queue(posting_env, bulletin_kind(Bulletins()))
     posting_env.pro.fails = lambda this: no_server() if this.content.startswith("c") else None
     await save_bulletin(posting_env, words=LONG)
@@ -169,6 +173,8 @@ async def test_where_one_part_of_a_post_is_refused_those_already_up_come_down(po
 
     posting_env.pro.fails = None
     posting_env.clock.advance(minutes=1)
+    if restarted:
+        await restart_queue(posting_env.bot)
     await run_queue(posting_env.bot)
 
     assert [each[:4] for each in standing(posting_env.pro)] == ["No 1", "bbbb", "cccc"]

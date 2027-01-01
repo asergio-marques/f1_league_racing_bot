@@ -338,8 +338,8 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
 
     `tries` is each message sent to it, refused ones included: its `content`, its `file`'s name,
     the roles it notifies (`notifies`) and its `nonce`. As on Discord, a message sent again with the
-    nonce of one it took in the last `NONCE_KEPT` is not posted: the earlier one is given back, even
-    one deleted since. The test sets:
+    nonce of one it took in the last `NONCE_KEPT` is not posted: the earlier one is given back, or,
+    where that one has been deleted since, the message is refused as `discord.NotFound`. The test sets:
 
     - `fails`, what it raises, or a function of a try giving that or None;
     - `loses_the_answer`, what it raises once having posted the message all the same;
@@ -376,7 +376,9 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
             raise refusal
         if this.nonce is not None and this.nonce in by_nonce:
             earlier, taken = by_nonce[this.nonce]
-            if env.clock.now - taken < NONCE_KEPT:
+            if env.clock() - taken < NONCE_KEPT:
+                if earlier not in channel.posted:
+                    raise http_error(discord.NotFound, status=404, text="Unknown Message")
                 return earlier
         refuses, channel.fails = channel.fails, None  # `text_channel` raises `fails` as it is
         try:
@@ -384,7 +386,7 @@ def bulletin_channel(env: Any, channel_id: int, **granted: bool) -> Any:
         finally:
             channel.fails = refuses
         _as_bulletin(env, channel, message, this.file)
-        by_nonce[this.nonce] = (message, env.clock.now)
+        by_nonce[this.nonce] = (message, env.clock())
         env.events.append(("post", channel_id, message.id))
         if channel.loses_the_answer is not None:
             lost, channel.loses_the_answer = channel.loses_the_answer, None
