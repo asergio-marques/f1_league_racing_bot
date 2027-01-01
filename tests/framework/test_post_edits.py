@@ -35,7 +35,6 @@ from tests.support.posts import (  # noqa: F401 — `posting_env` is the fixture
 )
 from tests.support.queue_jobs import missing_access
 
-_NOT_EDITED = pytest.mark.xfail(strict=True, reason="#1206: nothing edits a post from its record yet")
 
 #: Words too long for one message: three messages, beginning with "No 1", b and c.
 LONG = "|".join(letter * 1500 for letter in "abc")
@@ -174,7 +173,6 @@ async def test_an_edit_swaps_a_picture_turns_it_into_text_and_back(posting_env, 
     assert [this.notifies for this in posting_env.pro.tries[sent:]] == [[]] * len(others)
 
 
-@_NOT_EDITED
 async def test_an_edit_stuck_on_a_bug_does_not_block_a_pack_which_ends_it(posting_env):  # noqa: F811
     """A bulletin's edit fails on a bug, is tried once more, and waits for Retry. Its season is over,
     and the league packs the bot: the pack goes through, the record of every post goes, and the edit

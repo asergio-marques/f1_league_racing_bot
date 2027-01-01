@@ -487,7 +487,7 @@ code to it.
 
 | Table | Written by | What it writes |
 |---|---|---|
-| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a save's turn; a post put back to wait, and the saves it tells; a waiting change dropped; every change deleted from a restored database |
+| `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a save's turn; a post put back to wait, and the saves it tells; a waiting change dropped; a failed edit ended by a pack; every change deleted from a restored database |
 | `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
 | `stop_notices` | `stop_notice_store` | a notice recorded where it landed, with what it says; a job's deleted as its tries start afresh, a lane's or a channel's once no job of theirs is stopped or as a new problem starts there, and every one from a restored database or a packed one |
 | `ending_marks` | `ending_mark_store` | a name marked as being ended, and its mark lifted; every mark deleted from a restored database or a packed one |

@@ -40,7 +40,9 @@ panel is posted before the press, so its note is in the queue by then, and a pac
 would refuse itself. The pack drops that note in its transaction (`queue_records.drop_queued_on`),
 and the panel asks no end note after a pack: nothing of the old server can run once the pack has
 gone through. A note that has started, or stopped on a failure, holds the lane as any job does,
-and so does the note of any other panel.
+and so does the note of any other panel. **A failed edit of a post is not waited for**: it offers
+Retry alone, so one stuck on a bug would keep the pack out for good. The pack ends it in its
+transaction (`queue_records.end_failed_edits_on`), and loses nothing, as it forgets the post anyway.
 
 **One transaction.** The checks and every write share one `BEGIN IMMEDIATE`, so a season or a
 change set up between the checks and the release cannot be stranded on a server the bot has
@@ -82,6 +84,7 @@ from leaguebot.framework.services.queue.queue_records import (
     clear_ending_marks_on,
     clear_stop_notices_on,
     drop_queued_on,
+    end_failed_edits_on,
     pending_job_on,
 )
 from leaguebot.core.stores import division_store, league_store, season_store, team_store
@@ -274,6 +277,7 @@ async def pack(
             if refusal is not None:
                 raise refusal
             await drop_queued_on(db, passing_over)
+            await end_failed_edits_on(db)
 
             # Each module clears its own rows, on this connection, in this transaction.
             handed_back: dict[str, Any] = {}
@@ -293,8 +297,8 @@ async def pack(
             await clear_ending_marks_on(db)
             await clear_records(db)
             await season_store.clear_questions(db)
-            # No change is open (refused above, the panel's own note dropped), so the queue holds only
-            # history, which stays.
+            # No change is open (refused above, the panel's own note dropped and the failed edits
+            # ended), so the queue holds only history, which stays.
 
             # The league's two roles are core's, but a role belongs to its server: the next server's
             # `/bot init` finds none, as it finds no team role.

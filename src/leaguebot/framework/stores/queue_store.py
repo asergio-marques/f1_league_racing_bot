@@ -413,6 +413,19 @@ async def drop_waiting(db: aiosqlite.Connection, keys: Sequence[str]) -> int:
     return dropped
 
 
+async def drop_failed(db: aiosqlite.Connection, kind: str) -> int:
+    """Drop each unfinished change of *kind* whose job has failed; how many."""
+    cursor = await db.execute(
+        "UPDATE queued_changes SET state = 'DROPPED', tell = NULL "  # noqa: S608 — marks only
+        "WHERE kind = ? AND state IN ('QUEUED', 'RUNNING') "
+        f"AND NOT {unstopped('queued_changes.id')}",
+        (kind,),
+    )
+    dropped = cursor.rowcount
+    await give_turns(db)
+    return dropped
+
+
 def empty_sync(db: sqlite3.Connection, tables: Collection[str]) -> None:
     """Delete every job and every change, in a database about to take the live one's place. *tables*
     names those of the two it has."""

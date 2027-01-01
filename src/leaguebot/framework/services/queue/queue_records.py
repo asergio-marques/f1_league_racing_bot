@@ -31,6 +31,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.models.posts import Work
 from leaguebot.framework.stores import ending_mark_store, queue_store, stop_notice_store
 from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_sync
 
@@ -228,6 +229,10 @@ async def pending_job_on(
 ) -> tuple[int, bool, str] | None:
     """The job the queue holds, as (number, stopped, lane), or None where no lane holds one.
 
+    **A failed edit is not held** [COR-QUE-061]: it offers Retry alone, so one stuck on a bug
+    would keep a pack out for good. The pack ends it instead (`end_failed_edits_on`). An edit
+    not yet tried, or being tried for the first time, is held as any job is.
+
     Read on *db*, the caller's connection and transaction. Every lane is read, the league's and
     each conversation's. A job *stopped* (failed, holding its lane until Retry, Discard or a try of
     the bot's own clears it) comes first; else the first job not yet done of the oldest change
@@ -251,8 +256,9 @@ async def pending_job_on(
             "SELECT s.id, s.failing_since IS NOT NULL, c.lane FROM queued_change_steps s "
             "JOIN queued_changes c ON c.id = s.change_id "
             f"WHERE c.state IN ('QUEUED', 'RUNNING') AND s.done_at IS NULL {passed}"
+            "AND NOT (c.kind = ? AND s.failing_since IS NOT NULL) "
             "ORDER BY s.failing_since IS NULL, c.id, s.position LIMIT 1",
-            keys,
+            (*keys, Work.EDIT.value),
         )
     ).fetchone()
     return None if row is None else (int(row[0]), bool(row[1]), str(row[2]))
@@ -270,6 +276,13 @@ async def drop_queued_on(db: aiosqlite.Connection, keys: Collection[str]) -> int
     if not keys:
         return 0
     return await queue_store.drop_waiting(db, keys)
+
+
+async def end_failed_edits_on(db: aiosqlite.Connection) -> int:
+    """End, on *db*, each post edit that has failed, and give how many: a pack forgets the posts,
+    so such an edit is never tried again (`pending_job_on`). Written on the caller's connection and
+    transaction, and not committed here."""
+    return await queue_store.drop_failed(db, Work.EDIT.value)
 
 
 async def in_hand_on(db: aiosqlite.Connection, kinds: Collection[str]) -> bool:
