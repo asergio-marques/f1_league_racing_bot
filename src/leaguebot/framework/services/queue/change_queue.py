@@ -186,7 +186,7 @@ from leaguebot.framework.models.change import (
     left_standing,
 )
 from leaguebot.framework.models.fault import FaultKind
-from leaguebot.framework.stores import queue_store
+from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
@@ -1444,6 +1444,9 @@ class ChangeQueue:
                 started = await queue_store.start_change(db, change["id"], overtaking=overtaking)
                 if started and stopped and pending is not None:
                     await queue_store.start_tries_afresh(db, pending["id"])
+                    await stop_notice_store.forget(
+                        db, stop_notice_store.job_notice(pending["id"])
+                    )
                     line_id = await self._router.queue_log_on(
                         db, went_through_line(pending["id"], change["what"], change["lane"])
                     )

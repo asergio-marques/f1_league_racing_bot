@@ -50,7 +50,8 @@ effect is recorded, and a refused one records nothing.
 **The framework's tables are reached through the framework.** The queue's job a pack would wait
 on is read with `queue_records.pending_job_on`, the log lines still waiting for delivery are
 cleared with `retry_service.clear_pending_on`, the confirmations left open with
-`open_confirmations.clear_open_confirmations_on`, recording no lapse for them, and the audit entry is written by
+`open_confirmations.clear_open_confirmations_on`, recording no lapse for them, the stop notices by
+`queue_records.clear_stop_notices_on`, and the audit entry is written by
 `audit_service.record_change_on`, each on the pack's one connection and so in its one
 transaction. The pack holds no SQL of its own against `queued_changes`, `queued_change_steps`,
 `pending_messages`, `open_confirmations` or `audit_entries`.
@@ -74,7 +75,11 @@ from leaguebot.framework.services.posting.open_confirmations import clear_open_c
 from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
-from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
+from leaguebot.framework.services.queue.queue_records import (
+    clear_stop_notices_on,
+    drop_queued_on,
+    pending_job_on,
+)
 from leaguebot.core.stores import division_store, league_store, season_store, team_store
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
@@ -280,6 +285,7 @@ async def pack(
             team_roles = await team_store.clear_roles(db)
             queued = await clear_pending_on(db)
             await clear_open_confirmations_on(db)
+            await clear_stop_notices_on(db)
             await season_store.clear_questions(db)
             # No change is open (refused above, the panel's own note dropped), so the queue holds only
             # history, which stays.

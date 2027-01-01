@@ -6,10 +6,10 @@ where it did not land, finds the job a press was made on, and takes the buttons 
 **The stop notice is one log-channel message** carrying the stop line and the buttons. It is
 posted by the router's `post_notice`, after the stop's save and never on the log-line retry queue
 (that would send it again without its buttons), and posted again by the queue, at start-up and on
-each pass of the worker, while `notice_message_id` is empty. `strip_view` takes the buttons off
+each pass of the worker, while `stop_notices` holds no message for the job. `strip_view` takes the buttons off
 once the job clears.
 
-A notice that has landed whose save of `notice_message_id` failed is kept in memory
+A notice that has landed whose save in `stop_notices` failed is kept in memory
 (`_unsaved_notices`), and only that save is tried again: the notice is not posted again, and the
 admins are not mentioned again. Meanwhile the notice's buttons work and it counts as standing, and
 it loses its buttons when its stop clears, as a recorded one does. The memory is lost at a restart:
@@ -35,7 +35,7 @@ from leaguebot.framework.services.queue.queue_order import stopped_jobs
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import Replies
 from leaguebot.framework.services.queue.tries import Tries
-from leaguebot.framework.stores import queue_store
+from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.utils.log_lines import stop_line
 from leaguebot.framework.utils.member_names import member_named
 
@@ -81,10 +81,10 @@ class StopNotice:
         # landed: the schedule of its re-posting. Lost at a restart, which posts it at once.
         self._notice_tried: dict[int, datetime] = {}
         # A stop notice that has landed in the log channel but whose message could not be saved
-        # on its job, by job id: the channel, the message and the reasons for undrawn pictures it
-        # gave. Posted again would be a second notice, so the save is tried again instead. Lost at
+        # for its job, by job id: the channel, the message, the reasons for undrawn pictures it
+        # gave and what it says. Posted again would be a second notice, so the save is tried again instead. Lost at
         # a restart; see `post`.
-        self._unsaved_notices: dict[int, tuple[int, int, tuple[tuple[str, str], ...]]] = {}
+        self._unsaved_notices: dict[int, tuple[int, int, tuple[tuple[str, str], ...], str]] = {}
 
     def forget(self) -> None:
         """Forget when each notice was tried, and those landed and not saved."""
@@ -118,17 +118,18 @@ class StopNotice:
                     "the bot" if change["actor_id"] is None
                     else member_named(change["actor_display"], change["actor_id"])
                 )
+                words = stop_line(job_id, job, change["what"], asker, fault,
+                                  change["lane"], admins=admins,
+                                  discard_warning=await self._discard_warning(change, job_id))
                 message = await self._router.post_notice(
-                    stop_line(job_id, job, change["what"], asker, fault,
-                              change["lane"], admins=admins,
-                              discard_warning=await self._discard_warning(change, job_id)),
+                    words,
                     self._view(),
                     interaction=await self._replies.answerable_in_place(change),
                     mention_role=admins,
                 )
                 if message is None:
                     return
-                landed = (message.channel.id, message.id, reasons)
+                landed = (message.channel.id, message.id, reasons, words)
                 self._unsaved_notices[job_id] = landed
             await self._keep_notice(job_id, *landed)
             self._unsaved_notices.pop(job_id, None)
@@ -152,24 +153,26 @@ class StopNotice:
 
     async def _keep_notice(
         self, job_id: int, channel_id: int, message_id: int,
-        reasons: tuple[tuple[str, str], ...],
+        reasons: tuple[tuple[str, str], ...], words: str,
     ) -> None:
-        """Save where the stop notice of the job *job_id* landed, on the job, and mark the
-        *reasons* for undrawn pictures it gave as told. Raises where the save fails: the caller,
-        `post`, answers for it."""
+        """Save the stop notice of the job *job_id*, where it landed and what it says, and mark the *reasons* for undrawn pictures it gave as told. A job
+        done or gone keeps none. Raises where the save fails: the caller, `post`, answers for
+        it."""
         async with self._locks.writing, get_connection(self._db_path) as db:
-            await queue_store.record_stop_notice(
-                db, job_id, channel_id=channel_id, message_id=message_id
+            cursor = await db.execute(
+                "SELECT done_at, result FROM queued_change_steps WHERE id = ?", (job_id,)
             )
-            if reasons:
-                cursor = await db.execute(
-                    "SELECT result FROM queued_change_steps WHERE id = ?", (job_id,)
+            row = await cursor.fetchone()
+            if row is None or row["done_at"] is not None:
+                return
+            await stop_notice_store.record(
+                db, stop_notice_store.job_notice(job_id), channel_id=channel_id,
+                message_id=message_id, words=words,
+            )
+            if reasons and row["result"]:
+                await queue_store.record_kept(
+                    db, job_id, with_reasons_told(json.loads(row["result"]), reasons)
                 )
-                row = await cursor.fetchone()
-                if row is not None and row["result"]:
-                    await queue_store.record_kept(
-                        db, job_id, with_reasons_told(json.loads(row["result"]), reasons)
-                    )
             await db.commit()
 
     async def _admins_to_notify(self, lane: str) -> int | None:
@@ -190,8 +193,9 @@ class StopNotice:
         async with get_connection(self._db_path) as db:
             cursor = await db.execute(
                 "SELECT 1 FROM queued_change_steps s JOIN queued_changes c ON c.id = s.change_id "
+                "LEFT JOIN stop_notices n ON n.name = 'job:' || s.id "
                 "WHERE s.done_at IS NULL AND s.failing_since IS NOT NULL "
-                f"AND (s.notice_message_id IS NOT NULL OR s.id IN ({','.join('?' * len(unsaved))})) "
+                f"AND (n.message_id IS NOT NULL OR s.id IN ({','.join('?' * len(unsaved))})) "
                 "AND c.state IN ('QUEUED', 'RUNNING') "
                 "AND c.lane <> ? AND c.lane <> ? LIMIT 1",
                 (*unsaved, LEAGUE_LANE, lane),
@@ -235,7 +239,7 @@ class StopNotice:
         """The job the stop notice *notice_message_id* is of, with its change and the change's
         steps, where it still stops the queue; None where it does not.
 
-        A notice is found by the message saved on its job, or by the queue's memory of one that
+        A notice is found by the message saved for its job, or by the queue's memory of one that
         has landed but whose save failed (`_unsaved_notices`), so that its buttons work meanwhile.
         A restart forgets that memory: the notice is then posted again and the first one's
         buttons are refused, as a notice of no stop (accepted; see `post`)."""
@@ -256,7 +260,7 @@ class StopNotice:
 
     def _notice_of(self, row: aiosqlite.Row) -> tuple[int, int] | None:
         """Where the stop notice of the job *row* is (channel id, message id), and forget the
-        queue's memory of it: the message saved on the job, else the one that has landed but whose
+        queue's memory of it: the message saved for the job, else the one that has landed but whose
         save failed (`_unsaved_notices`); None where the job has no notice. Called once the job's
         stop has cleared, so that the notice loses its buttons whether or not its save landed."""
         unsaved = self._unsaved_notices.pop(row["id"], None)

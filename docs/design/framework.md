@@ -29,7 +29,7 @@ service by its file, not its folder.
 
 | Folder | Services | Owns |
 |---|---|---|
-| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
+| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`, `stop_notices`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
 | `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `long_posts`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
@@ -421,7 +421,7 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns five tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
+The framework owns six tables (`TABLE_OWNER` in `tools/lint/tables.py`). Core reaches them
 only through the framework's services (`queue_records`, `audit_service`, `retry_service`,
 `open_confirmations`) [ARC-DAT-008, ARC-DAT-009]; how it does so is `core.md`'s ("Core's tables").
 `schema_migrations` is the migrations' own record, written by `run_migrations` alone.
@@ -430,6 +430,7 @@ only through the framework's services (`queue_records`, `audit_service`, `retry_
 |---|---|---|
 | `queued_changes` | one change asked of the queue | CHECKs on `origin` and `state`; `queued_changes_one_running` |
 | `queued_change_steps` | one job: a step of a change | `UNIQUE (change_id, position)` |
+| `stop_notices` | one problem the log channel is told of | `name` its primary key |
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
 | `open_confirmations` | one private confirmation noted open and not yet ended | — |
@@ -442,7 +443,8 @@ code to it.
 | Table | Written by | What it writes |
 |---|---|---|
 | `queued_changes` | `queue_store` | a change asked for, its state, and its acknowledgement; a waiting change dropped; every change deleted from a restored database |
-| `queued_change_steps` | `queue_store` | a change's jobs, their results, their tries and their stop notices; every job deleted from a restored database |
+| `queued_change_steps` | `queue_store` | a change's jobs, their results and their tries; every job deleted from a restored database |
+| `stop_notices` | `stop_notice_store` | a notice recorded where it landed; deleted as its job's tries start afresh, and from a restored database or a packed one |
 | `audit_entries` | `audit_store` | an entry for a member's change or the bot's own |
 | `pending_messages` | `log_line_store` | a line queued in the save it belongs to, or kept because it could not be posted; its tries; a line delivered, cleared, or carried into a restored database |
 | `open_confirmations` | `open_confirmation_store` | a confirmation noted open, and its row dropped as it ends, lapses or is cleared |
@@ -549,7 +551,7 @@ The framework posts two things of its own:
 | Post | Kind | Channel | Posted by | Found again by |
 |---|---|---|---|---|
 | A log line | log line | the log channel the league's settings name (`LeagueSettings`) | `OutputRouter.post_log`, or `queue_log_on` in a step's save, delivered with the link of each line handed back | `pending_messages`, until delivered |
-| The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `queued_change_steps.notice_message_id`, or the queue's memory until that save lands (lost at a restart) |
+| The stop notice | log line with buttons | the log channel | `ChangeQueue._post_notice` → `OutputRouter.post_notice` | `stop_notices.message_id`, or the queue's memory until that save lands (lost at a restart) |
 
 A text too long for one message is posted as several [ARC-PST-020]. `long_posts` serves the three
 handlers that post: it is handed each handler's own send, edit and delete of one message and calls

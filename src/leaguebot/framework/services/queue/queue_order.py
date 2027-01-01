@@ -22,9 +22,12 @@ from leaguebot.framework.services.queue.change_types import ChangeType
 
 
 async def read_steps(db: aiosqlite.Connection, change_id: int) -> list[aiosqlite.Row]:
-    """The jobs of the change *change_id*, in the order they run, read on *db*."""
+    """The jobs of the change *change_id*, in the order they run, read on *db*, each with where
+    its stop notice stands (`notice_channel_id`, `notice_message_id`), empty where it has none."""
     cursor = await db.execute(
-        "SELECT * FROM queued_change_steps WHERE change_id = ? ORDER BY position",
+        "SELECT s.*, n.channel_id AS notice_channel_id, n.message_id AS notice_message_id "
+        "FROM queued_change_steps s LEFT JOIN stop_notices n ON n.name = 'job:' || s.id "
+        "WHERE s.change_id = ? ORDER BY s.position",
         (change_id,),
     )
     return list(await cursor.fetchall())
@@ -36,7 +39,10 @@ async def stopped_jobs(
     """Every job the queue is stopped at, in job order, each with its change and the change's
     steps; with *without_notice*, only those whose stop notice is not saved (not landed, or
     landed with its save failed), and with *lane*, only those on that lane."""
-    missing = " AND s.notice_message_id IS NULL" if without_notice else ""
+    missing = (
+        " AND NOT EXISTS (SELECT 1 FROM stop_notices n WHERE n.name = 'job:' || s.id "
+        "AND n.message_id IS NOT NULL)" if without_notice else ""
+    )
     on_lane = "" if lane is None else " AND c.lane = ?"
     async with get_connection(db_path) as db:
         cursor = await db.execute(

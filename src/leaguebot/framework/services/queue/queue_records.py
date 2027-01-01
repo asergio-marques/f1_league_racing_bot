@@ -1,6 +1,7 @@
 """The queue's bookkeeping: what is in hand, what was ever asked, and the numbering of its jobs.
 
-Module-level functions over the queue's own tables, `queued_changes` and `queued_change_steps`,
+Module-level functions over the queue's own tables, `queued_changes`, `queued_change_steps` and
+`stop_notices`,
 which read none of `ChangeQueue`'s state: a change type's check, a restart's recovery, a restore
 and a factory reset call them without a queue. `empty_queue_in` and `carry_job_numbering` write,
 on a staged file nothing else holds open, so each commits and is named in the write check's
@@ -30,7 +31,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.stores import queue_store
+from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_sync
 
 if TYPE_CHECKING:
@@ -38,8 +39,8 @@ if TYPE_CHECKING:
 
 
 def empty_queue_in(path: str | os.PathLike[str]) -> None:
-    """Delete every change, and its steps, and every confirmation left open, from the league
-    database at *path*.
+    """Delete every change, and its steps, every stop notice and every confirmation left open,
+    from the league database at *path*.
 
     Synchronous, for the restore: it runs at start-up before the swap, on the staged file, when
     nothing holds a connection. Where the tables are not there (a file
@@ -52,14 +53,22 @@ def empty_queue_in(path: str | os.PathLike[str]) -> None:
             row[0]
             for row in db.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table' "
-                "AND name IN ('queued_changes', 'queued_change_steps')"
+                "AND name IN ('queued_changes', 'queued_change_steps', 'stop_notices')"
             )
         }
         queue_store.empty_sync(db, tables)
+        if "stop_notices" in tables:
+            stop_notice_store.clear_sync(db)
         clear_open_confirmations_sync(db)
         db.commit()
     finally:
         db.close()
+
+
+async def clear_stop_notices_on(db: aiosqlite.Connection) -> None:
+    """Delete, on *db*, every stop notice recorded, for a caller that clears the league's records
+    while no job is held. Written on the caller's connection and transaction."""
+    await stop_notice_store.clear(db)
 
 
 async def unfinished(
@@ -241,13 +250,14 @@ async def notice_message_ids_on(db: aiosqlite.Connection) -> frozenset[int]:
 
     A notice stands while its job is stopped: not done, failing, and its change queued or running
     (a stopped change keeps its state). The notice of a job since cleared, and of a change since
-    discarded, dropped or done, is no longer one the queue relies on and is not given. It only
-    reads: a caller that must leave the queue's own posts alone, as a purge does, asks it which.
+    discarded, dropped or done, is no longer one the queue relies on and is not given. One the log
+    channel has not taken yet has no message. It only reads: a caller that must leave the queue's own posts alone, as a purge does, asks it which.
     """
     cursor = await db.execute(
-        "SELECT s.notice_message_id FROM queued_change_steps s "
+        "SELECT n.message_id FROM stop_notices n "
+        "JOIN queued_change_steps s ON n.name = 'job:' || s.id "
         "JOIN queued_changes c ON c.id = s.change_id "
-        "WHERE s.notice_message_id IS NOT NULL AND s.done_at IS NULL "
+        "WHERE n.message_id IS NOT NULL AND s.done_at IS NULL "
         "AND s.failing_since IS NOT NULL AND c.state IN ('QUEUED', 'RUNNING')"
     )
     return frozenset(int(row[0]) for row in await cursor.fetchall())

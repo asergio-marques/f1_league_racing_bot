@@ -23,7 +23,7 @@ TABLE_OWNER: dict[str, str] = {
     "round_lineups": "core",
     "audit_entries": "framework", "pending_messages": "framework", "season_review_prompts": "core",
     "queued_changes": "framework", "queued_change_steps": "framework",
-    "open_confirmations": "framework",
+    "open_confirmations": "framework", "stop_notices": "framework",
     # results
     "session_results": "results", "qualifying_session_results": "results",
     "race_session_results": "results", "driver_standings_snapshots": "results",

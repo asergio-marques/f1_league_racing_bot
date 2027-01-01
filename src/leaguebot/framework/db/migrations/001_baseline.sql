@@ -1149,8 +1149,7 @@ CREATE UNIQUE INDEX "queued_changes_one_running" ON "queued_changes" (lane)
 -- A change's steps in order, each a job of its own. `id` is the job's number, never renumbered:
 -- `position` moves as later jobs are planned before it. `done_at` is the mark, saved with the
 -- step's own changes. `fault_kind` is the kind of the last failure (`FaultKind`), which says when
--- the next try falls. `notice_message_id` and `notice_channel_id` locate the notice of a stop in
--- the log channel, kept until the job clears.
+-- the next try falls.
 CREATE TABLE "queued_change_steps" (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     change_id     INTEGER NOT NULL REFERENCES "queued_changes"(id) ON DELETE CASCADE,
@@ -1164,12 +1163,22 @@ CREATE TABLE "queued_change_steps" (
     failing_since TEXT,
     last_failure  TEXT,
     fault_kind    TEXT,
-    notice_message_id INTEGER,
-    notice_channel_id INTEGER,
     UNIQUE (change_id, position)
 );
 CREATE INDEX "queued_change_steps_stopped" ON "queued_change_steps" (next_try_at)
     WHERE done_at IS NULL AND failing_since IS NOT NULL;
+
+-- stop_notices
+-- One row for each problem the log channel is told of. `name` says what the notice is of
+-- (`job:<id>`), `channel_id` and `message_id` where it stands (no message while the log channel has
+-- not taken it), and `words` what it says. The row outlives the stop, and is deleted where the job's
+-- tries start afresh; a pack clears the table, and a restore brings back none of it.
+CREATE TABLE stop_notices (
+    name       TEXT    PRIMARY KEY,
+    channel_id INTEGER,
+    message_id INTEGER,
+    words      TEXT    NOT NULL
+);
 
 -- season_review_prompts
 -- One row per standing review prompt, keyed by the prompt message: two reviews may stand at

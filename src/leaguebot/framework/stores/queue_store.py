@@ -174,8 +174,8 @@ async def start_tries_afresh(db: aiosqlite.Connection, job_id: int) -> None:
     """Clear a job's stop, so that a failure of it from now is a first one, with a notice of its own."""
     await db.execute(
         "UPDATE queued_change_steps SET tries = 0, failing_since = NULL, "
-        "last_failure = NULL, fault_kind = NULL, next_try_at = NULL, notice_message_id = NULL, "
-        "notice_channel_id = NULL WHERE id = ? AND done_at IS NULL",
+        "last_failure = NULL, fault_kind = NULL, next_try_at = NULL "
+        "WHERE id = ? AND done_at IS NULL",
         (job_id,),
     )
 
@@ -193,17 +193,6 @@ async def set_next_try(db: aiosqlite.Connection, job_id: int, *, at: datetime) -
         (at.isoformat(), job_id),
     )
     return cursor.rowcount == 1
-
-
-async def record_stop_notice(
-    db: aiosqlite.Connection, job_id: int, *, channel_id: int, message_id: int
-) -> None:
-    """Record where the notice of a job's stop stands."""
-    await db.execute(
-        "UPDATE queued_change_steps SET notice_message_id = ?, notice_channel_id = ? "
-        "WHERE id = ? AND done_at IS NULL",
-        (message_id, channel_id, job_id),
-    )
 
 
 async def record_kept(db: aiosqlite.Connection, job_id: int, kept: Mapping[str, Any]) -> None:
