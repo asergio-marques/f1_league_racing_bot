@@ -144,7 +144,8 @@ class Discards:
         the stop may hold for a while. The job is read again and saved under both; `asking` is
         let go, and the lines are delivered with the lane's lock still held, so that the lane's
         worker cannot finish the change, and write its reply, before the lines are in the log
-        channel, while no other lane's request waits for it. Pinned by
+        channel, while no other lane's request waits for it. A save's are delivered with its
+        worker's lock let go. Pinned by
         `test_a_discard_does_not_hold_up_another_lane_while_it_tells_the_log` and
         `test_a_discard_pressed_while_a_repair_runs_past_the_stop_is_answered_at_once`
         (`tests/framework/test_change_queue_drawn.py`).
@@ -203,13 +204,18 @@ class Discards:
                         interaction, change, job, name, started=started, now=now,
                         follow_ons=follow_ons,
                     )
-            if found is None or saved is None:
-                await refuse(interaction, gone, what=what)
-                return
-            self._forget_retry(job["id"])
-            await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
-            links = await self._router.deliver_queued(saved.ids, interaction=interaction)
-            self._replies.keep_link(change["id"], job["id"], saved.linked, links)
+            # A save goes whole, so its worker has nothing of it left to finish: its lines are
+            # told with the worker's lock let go, as the save worker waits for nothing on Discord.
+            of_save = change["work"] == WorkKind.SAVE.value
+            if found is not None and saved is not None:
+                self._forget_retry(job["id"])
+                if not of_save:
+                    await self._tell_of_discard(interaction, change, job, name, saved)
+        if found is None or saved is None:
+            await refuse(interaction, gone, what=what)
+            return
+        if of_save:
+            await self._tell_of_discard(interaction, change, job, name, saved)
         await self._notices.strip(job)
         if change["work"] == WorkKind.POST.value:
             await self._end_post(change)
@@ -223,6 +229,19 @@ class Discards:
             self._release(change)
         else:
             self._wake()
+
+    async def _tell_of_discard(
+        self,
+        interaction: discord.Interaction,
+        change: aiosqlite.Row,
+        job: aiosqlite.Row,
+        name: str,
+        saved: SavedLines,
+    ) -> None:
+        """Answer the presser and deliver the lines of a Discard that has been saved."""
+        await self._tell(interaction, f"🗑️ Job #{job['id']} ({name}) is discarded.")
+        links = await self._router.deliver_queued(saved.ids, interaction=interaction)
+        self._replies.keep_link(change["id"], job["id"], saved.linked, links)
 
     @staticmethod
     async def _hold_the_press(interaction: discord.Interaction) -> None:

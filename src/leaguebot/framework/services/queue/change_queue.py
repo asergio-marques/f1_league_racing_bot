@@ -27,7 +27,8 @@ and one whose try fails waits again, `QUEUED` (`queue_store.wait_again`). Pinned
 `tests/framework/test_queue_posts.py`.
 
 **One worker does every save** (`SaveJob`), oldest turn first across the lanes, so that a stuck post
-holds none and Discord never holds up anybody's save. A save is checked again inside its own
+holds none and Discord never holds up anybody's save: what it saved is told off the worker
+(`_tell_off_worker`). A save is checked again inside its own
 transaction and starts no other way. One that meets a busy database is tried `SAVE_TRIES` times at
 once. A member's save that fails is undone and they are told to ask again, never tried later; one of
 the bot's own stops and is tried as any job is, holding no other save. Pinned by
@@ -250,6 +251,7 @@ from leaguebot.framework.services.queue.replies import (
 )
 from leaguebot.framework.services.queue.stop_notice import StopNotice
 from leaguebot.framework.services.queue.tries import Tries
+from leaguebot.framework.utils.background import start_background
 from leaguebot.framework.utils.fault_sorter import FaultSorter, Where
 from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
@@ -354,6 +356,11 @@ class _Recheck:
     ended: StepResult
 
 
+#: Set in the save worker's task: what it would tell Discord of a save is told off it
+#: (`ChangeQueue._tell_off_worker`).
+_OFF_THE_WORKER: ContextVar[bool] = ContextVar("tell_off_the_worker", default=False)
+
+
 def _digest(error: BaseException) -> str:
     """What tells one failure from another for the host's log: the exception's class and its own
     words, which may give a new reason where the fault a league reads is the same (the earlier
@@ -419,6 +426,10 @@ class ChangeQueue:
         # A job a Retry has made due, with who pressed it and when its next try stood before: a
         # Retry that fails writes its own line and leaves the schedule as it was.
         self._retrying: dict[int, tuple[str, str | None]] = {}
+        # What the save worker has saved and Discord is still to be told, in the order of the
+        # saves, and the task telling it.
+        self._tellings: asyncio.Queue[Callable[[], Awaitable[None]]] = asyncio.Queue()
+        self._teller: asyncio.Task[None] | None = None
         # The hold (`hold`): None until the entry point holds the queue, set when released.
         self._hold: asyncio.Event | None = None
         # The channels of the typed answers whose ask waits out the hold, kept apart from the
@@ -522,11 +533,17 @@ class ChangeQueue:
         self._still_hold = self._still_hold or held_by_us
         async with self._locks.asking:
             pass
-        lanes = list(self._workers.values())
-        if not lanes:
-            return True
-        _done, pending = await asyncio.wait(lanes, timeout=limit)
-        return not pending
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + limit
+        while True:
+            # Read again each time round: a save that ends meanwhile has more to tell.
+            busy = [each for each in (*self._workers.values(), self._teller)
+                    if each is not None and not each.done()]
+            if not busy:
+                return True
+            _done, pending = await asyncio.wait(busy, timeout=max(deadline - loop.time(), 0))
+            if pending:
+                return False
 
     def restate(self, reason: str) -> None:
         """Give *reason* for every refusal from now on, the queue staying still as it is. For a
@@ -1190,12 +1207,13 @@ class ChangeQueue:
         self._retrying.clear()
 
     async def stop(self) -> None:
-        """Stop the dispatcher and every lane's task, leaving any change where it stood for the
-        next start."""
+        """Stop the dispatcher, every lane's task and the telling of what was saved, leaving any
+        change where it stood for the next start, which delivers the lines never tried."""
         task, self._task = self._task, None
-        if task is None:
-            return
-        tasks = [task, *self._workers.values()]
+        teller, self._teller = self._teller, None
+        self._tellings = asyncio.Queue()
+        tasks = [each for each in (task, teller) if each is not None]
+        tasks += self._workers.values()
         for each in tasks:
             each.cancel()
         for each in tasks:
@@ -1279,7 +1297,8 @@ class ChangeQueue:
 
     async def _work_lane(self, lane: str) -> None:
         """Carry out what can run on *lane*; a fault outside any change pauses this lane alone,
-        and it looks again after."""
+        and it looks again after. The save worker waits for nothing it tells Discord."""
+        _OFF_THE_WORKER.set(lane == SAVES)
         while True:
             try:
                 await self.run_until_idle(lane=lane)
@@ -1288,6 +1307,31 @@ class ChangeQueue:
                 log.error("the change queue's worker of lane %s met a fault and carries on",
                           lane, exc_info=True)
                 await asyncio.sleep(WORKER_PAUSE_AFTER_FAULT)
+
+    async def _tell_off_worker(self, telling: Callable[[], Awaitable[None]]) -> None:
+        """Carry out *telling*, what the log channel and a member are told of a change already
+        saved: at once, save on the save worker, which takes the next save without waiting for it,
+        as Discord never holds up anybody else's save. The dispatcher is then woken for what the
+        save asked for, and the tellings go out one at a time in the order of the saves."""
+        if not _OFF_THE_WORKER.get():
+            await telling()
+            return
+        self._signal.set()
+        self._tellings.put_nowait(telling)
+        self._start_teller()
+
+    def _start_teller(self) -> None:
+        if self._tellings.empty() or (self._teller is not None and not self._teller.done()):
+            return
+        self._teller = start_background(self._tell_in_turn(), name="change-queue:telling")
+        # One telling that raises ends the task, which the helper logs; the rest still go.
+        self._teller.add_done_callback(
+            lambda ended: None if ended.cancelled() else self._start_teller())
+
+    async def _tell_in_turn(self) -> None:
+        _OFF_THE_WORKER.set(False)
+        while not self._tellings.empty():
+            await self._tellings.get_nowait()()
 
     async def _seconds_to_next_try(self) -> float | None:
         """How long until the earliest stopped job is due for a try, or the earliest stop notice
@@ -1556,10 +1600,7 @@ class ChangeQueue:
         if cleared is not None:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.REFUSED, *lines)
-        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-        await self._strip_stop(pending)
-        await self._replies.update(change, reply)
-        self._release(change)
+        await self._tell_ended(change, ids, reply, pending=pending)
         return True
 
     async def _go(
@@ -1606,8 +1647,14 @@ class ChangeQueue:
             return
         if stopped and pending is not None:
             self._retrying.pop(pending["id"], None)
-            await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-            await self._notices.strip(pending)
+            stopped_job = pending
+
+            async def _told() -> None:
+                await self._router.deliver_queued(
+                    ids, interaction=self._replies.answerable(change))
+                await self._notices.strip(stopped_job)
+
+            await self._tell_off_worker(_told)
 
     async def _refuse(
         self, change: aiosqlite.Row, verdict: Verdict, pending: aiosqlite.Row | None = None
@@ -1653,10 +1700,7 @@ class ChangeQueue:
         if cleared is not None:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.REFUSED, *lines, follow_ons=follow_ons)
-        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-        await self._strip_stop(pending)
-        await self._replies.update(change, reply)
-        self._release(change)
+        await self._tell_ended(change, ids, reply, pending=pending)
 
     async def _drop(
         self, change: aiosqlite.Row, reason: str, pending: aiosqlite.Row | None = None,
@@ -1674,9 +1718,7 @@ class ChangeQueue:
             *([line] if line else []), *([cleared] if cleared is not None else []),
         )
         log.info("%s is no longer due, so it was dropped: %s", change["what"], reason)
-        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-        await self._strip_stop(pending)
-        self._release(change)
+        await self._tell_ended(change, ids, None, pending=pending)
 
     async def _drop_ended(
         self, change: aiosqlite.Row, pending: aiosqlite.Row | None, verdict: Verdict
@@ -1693,11 +1735,26 @@ class ChangeQueue:
             lines.append(cleared)
         ids = await self._end(change, ChangeState.DROPPED, *lines)
         log.info("%s is no longer due: its conversation was ended", change["what"])
-        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-        await self._strip_stop(pending)
-        if change["origin"] == ChangeOrigin.MEMBER.value:
-            await self._replies.update(change, _refusal_text(verdict))
-        self._release(change)
+        reply = (_refusal_text(verdict)
+                 if change["origin"] == ChangeOrigin.MEMBER.value else None)
+        await self._tell_ended(change, ids, reply, pending=pending)
+
+    async def _tell_ended(
+        self, change: aiosqlite.Row, ids: list[int], reply: str | None, *,
+        pending: aiosqlite.Row | None = None,
+    ) -> None:
+        """Tell of the change *change*, saved as ended: deliver its lines *ids*, take the buttons
+        off the stop notice of the job *pending* where it had stopped, update its reply with
+        *reply* where given, and let go of its interaction."""
+
+        async def _told() -> None:
+            await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
+            await self._strip_stop(pending)
+            if reply is not None:
+                await self._replies.update(change, reply)
+            self._release(change)
+
+        await self._tell_off_worker(_told)
 
     def _cleared(
         self, change: aiosqlite.Row, pending: aiosqlite.Row | None, why: str
@@ -2017,11 +2074,9 @@ class ChangeQueue:
             failure_line(change["what"], self._named(change), error),
             failed_work=work,
         )
-        await self._router.deliver_queued(ids, interaction=self._replies.answerable(change))
-        await self._replies.update(
-            change, failure_reply(change["what"], "Nothing was saved. Try it again.")
+        await self._tell_ended(
+            change, ids, failure_reply(change["what"], "Nothing was saved. Try it again.")
         )
-        self._release(change)
 
     async def _fail_first_work(self, change: aiosqlite.Row, error: Exception) -> bool:
         """Where *change* is work on Discord a member's save needs first, fail that save with it,
@@ -2178,11 +2233,16 @@ class ChangeQueue:
         had one; False where the save was not made."""
         if saved is None:
             return False
-        links = await self._router.deliver_queued(
-            saved.ids, interaction=await self._replies.answerable_in_place(change)
-        )
-        self._replies.keep_link(change["id"], row["id"], saved.linked, links)
-        await self._notices.strip(row)
+        lines = saved
+
+        async def _told() -> None:
+            links = await self._router.deliver_queued(
+                lines.ids, interaction=await self._replies.answerable_in_place(change)
+            )
+            self._replies.keep_link(change["id"], row["id"], lines.linked, links)
+            await self._notices.strip(row)
+
+        await self._tell_off_worker(_told)
         return True
 
     async def _step_failed(
@@ -2412,21 +2472,26 @@ class ChangeQueue:
                 await db.rollback()
                 raise
         self._retrying.pop(row["id"], None)
-        await self._router.deliver_queued(ids, interaction=await self._replies.answerable_in_place(change))
-        of_steps = change["work"] == WorkKind.STEPS.value
-        if first or not of_steps:
-            await self._notices.keep(name)
-        # A job's reply speaks of the stop once its notice is owed.
-        if change["work"] == WorkKind.POST.value:
-            await self._tell_saves(change["id"])
-        tried = {"tries": row["tries"] + 1, "fault_kind": fault.kind.value}
-        told_before = not first and self._notices.told(change, row)
-        if not told_before and self._notices.told(change, tried):
-            await self._replies.update(
-                change,
-                f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
-                f"tried again.",
-            )
+
+        async def _told() -> None:
+            await self._router.deliver_queued(
+                ids, interaction=await self._replies.answerable_in_place(change))
+            of_steps = change["work"] == WorkKind.STEPS.value
+            if first or not of_steps:
+                await self._notices.keep(name)
+            # A job's reply speaks of the stop once its notice is owed.
+            if change["work"] == WorkKind.POST.value:
+                await self._tell_saves(change["id"])
+            tried = {"tries": row["tries"] + 1, "fault_kind": fault.kind.value}
+            told_before = not first and self._notices.told(change, row)
+            if not told_before and self._notices.told(change, tried):
+                await self._replies.update(
+                    change,
+                    f"❌ {what[:1].upper() + what[1:]} is stopped at job #{row['id']} and will be "
+                    f"tried again.",
+                )
+
+        await self._tell_off_worker(_told)
 
     # ------------------------------------------------------------------
     # Retry and Discard
@@ -2694,6 +2759,15 @@ class ChangeQueue:
                     for undo in await self._undoing(db, save, change):
                         await self._ask_on(db, save, undo)
             await db.commit()
+        await self._tell_off_worker(
+            lambda: self._tell_finished(change, step_rows, line_ids))
+
+    async def _tell_finished(
+        self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row], line_ids: list[int]
+    ) -> None:
+        """Tell of the change *change*, saved as done: deliver its lines *line_ids*, update its
+        acknowledgement with the outcome, and let go of its interaction."""
+        change_type = self._types[change["kind"]]
         if line_ids:
             await self._router.deliver_queued(line_ids)
         # A save followed by posts says how they stand, in place of its outcome.

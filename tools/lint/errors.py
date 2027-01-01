@@ -120,6 +120,9 @@ CATCH_ALLS_ALLOWED = {
     ("framework/services/queue/change_queue.py", "ChangeQueue._finish"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
+    ("framework/services/queue/change_queue.py", "ChangeQueue._tell_finished"):
+        "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
+        "undoes what it tells",
     ("framework/services/queue/change_queue.py", "ChangeQueue._name_job"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",

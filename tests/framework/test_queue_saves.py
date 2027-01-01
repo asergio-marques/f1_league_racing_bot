@@ -6,6 +6,7 @@ migrations. Which save is next is in `test_queue_order.py`.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from typing import Any
 
@@ -21,6 +22,7 @@ from tests.framework.test_change_queue import (  # noqa: F401 — `env` is the f
 from tests.framework.test_change_queue_controls import _admin, _buttons, _press_on
 from tests.support.change_queue import (
     change_rows,
+    maybe_await,
     member_interaction,
     restart_queue,
     run_queue,
@@ -368,3 +370,37 @@ async def test_a_save_waiting_for_work_dropped_with_another_save_is_saved(env):
     assert await _scratch(env) == ["seat"]
     assert "second role" not in world.tried
     assert await unfinished(env) == []
+
+
+@pytest.mark.parametrize("telling", ["line", "reply"])
+async def test_a_save_goes_through_while_discord_is_slow_to_be_told_of_an_earlier_one(
+    env, telling,
+):
+    """Discord is slow to take the log line of a failed save, or the edit of a saved one's
+    reply. Another save asked meanwhile is saved before it answers, and what the first is owed
+    still arrives."""
+    world = World(fails={"first": RuntimeError("boom")} if telling == "line" else {})
+    _queue(env, save_kind(world))
+    await restart_queue(env.bot)
+    interaction = member_interaction(env.bot)
+    slow = interaction.edit_original_response if telling == "reply" else env.bot.log_channel.send
+    taken = slow.side_effect
+    held, release, arrived = asyncio.Event(), asyncio.Event(), []
+
+    async def _hold(*args: Any, **kwargs: Any) -> Any:
+        held.set()
+        await release.wait()
+        answer = await maybe_await(taken(*args, **kwargs))
+        arrived.append(True)
+        return answer
+
+    slow.side_effect = _hold
+    await ask_job(env, "save", "first", queue=PRO, interaction=interaction)
+    await until(held.is_set)
+    await ask_job(env, "save", "second", queue=AM)
+
+    await until(lambda: "second" in world.done)
+    assert not arrived
+
+    release.set()
+    await until(lambda: bool(arrived))
