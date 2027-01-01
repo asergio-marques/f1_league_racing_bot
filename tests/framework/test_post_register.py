@@ -12,10 +12,7 @@ import pytest
 
 from tests.support.posts import Bulletins, bulletin_kind, post_queue, posting_env, step_kind  # noqa: F401
 
-_NO_REGISTER = pytest.mark.xfail(strict=True, reason="#1206: there is no register of kinds yet")
 
-
-@_NO_REGISTER
 @pytest.mark.parametrize("make, named, without", [
     *(pytest.param(partial(bulletin_kind, Bulletins()), "BulletinKind", part, id=f"a post: {part}")
       for part in ("kind", "place", "channel", "read", "subjects", "wanted", "called", "moments",
@@ -34,7 +31,6 @@ async def test_a_kind_that_leaves_something_out_stops_the_bot_from_starting(
     assert without in str(refused.value)
 
 
-@_NO_REGISTER
 @pytest.mark.parametrize("second", [
     pytest.param(lambda: bulletin_kind(Bulletins(), "notice"), id="two posts"),
     pytest.param(lambda: step_kind("notice"), id="a post and a step"),
@@ -46,7 +42,6 @@ async def test_two_kinds_of_one_name_stop_the_bot_from_starting(posting_env, sec
         post_queue(posting_env, bulletin_kind(Bulletins(), "notice"), second())
 
 
-@_NO_REGISTER
 async def test_kinds_of_post_written_to_wait_for_each_other_stop_the_bot_from_starting(posting_env):  # noqa: F811
     """A call is written to wait for the sheet, and the sheet for the call, so neither could ever go
     up. The second added is refused, naming both."""

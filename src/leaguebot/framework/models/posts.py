@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from typing import Any
@@ -35,6 +35,44 @@ class StepState(str, Enum):
     DONE = "DONE"
     DISCARDED = "DISCARDED"
     GIVEN_UP = "GIVEN_UP"
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """What a post that should be up is to show: three dicts of facts JSON can hold, no name in
+    two of them. Kept together they are the facts the post is drawn from."""
+
+    #: The facts that need a new post where one of them differs.
+    new: Mapping[str, Any]
+    #: Those that need only an edit.
+    edit: Mapping[str, Any] = field(default_factory=dict)
+    #: Those shown and not compared.
+    shown: Mapping[str, Any] = field(default_factory=dict)
+    #: The ids of the roles the post mentions when it first goes up.
+    notify: tuple[int, ...] = ()
+    #: When it was due; None where it is due as it is asked for.
+    due_at: datetime | None = None
+
+
+class NoPost(Enum):
+    """The two answers that are not a post."""
+
+    #: Nothing should be up.
+    NOTHING = "NOTHING"
+    #: What is up stays as it is.
+    LEAVE = "LEAVE"
+
+
+NOTHING = NoPost.NOTHING
+LEAVE = NoPost.LEAVE
+
+
+@dataclass(frozen=True)
+class Moment:
+    """A time something is due: a post's of *subject*, or a timed step's."""
+
+    subject: str
+    at: datetime
 
 
 @dataclass(frozen=True)

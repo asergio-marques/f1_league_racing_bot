@@ -53,6 +53,10 @@ CLEARED = {
 HOLDS_NO_LEAGUE_STATE = {
     ("framework/services/queue/change_queue.py", "_types"):
         "the change types the builder registers at start-up: the bot's wiring",
+    ("framework/services/posting/post_register.py", "posts"):
+        "the kinds of post the modules register at start-up: the bot's wiring",
+    ("framework/services/posting/post_register.py", "steps"):
+        "the timed steps the modules register at start-up: the bot's wiring",
     ("framework/services/queue/queue_locks.py", "_working"):
         "one lock for each lane, which its worker holds while it drains the lane: the queue's wiring",
     ("framework/services/queue/queue_locks.py", "_trying"):

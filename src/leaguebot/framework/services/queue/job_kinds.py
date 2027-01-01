@@ -187,12 +187,19 @@ def waiting_circle(
         for kind, each in {**known, new.kind: new}.items()
         if isinstance(each, JobType) and isinstance(each.job, PostJob)
     }
-    paths: list[tuple[str, ...]] = [(new.kind,)]
+    return waiting_circle_of(after, new.kind)
+
+
+def waiting_circle_of(after: Mapping[str, tuple[str, ...]], new: str) -> tuple[str, ...]:
+    """The circle through the kind *new* among kinds that may each wait for those *after* gives
+    it, in the order they wait; empty where there is none. One that waits for its own kind is no
+    circle."""
+    paths: list[tuple[str, ...]] = [(new,)]
     seen: set[str] = set()
     while paths:
         path = paths.pop()
         for kind in after.get(path[-1], ()):
-            if kind == new.kind and len(path) > 1:
+            if kind == new and len(path) > 1:
                 return path
             if kind not in path and kind not in seen:
                 seen.add(kind)

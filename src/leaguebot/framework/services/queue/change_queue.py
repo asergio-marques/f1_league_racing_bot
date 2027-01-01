@@ -217,6 +217,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.framework.models.fault import FaultKind, LeagueToFix, NoLongerNeeded
 from leaguebot.framework.stores import queue_store, stop_notice_store
 from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
+from leaguebot.framework.services.posting.post_register import PostRegister
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -412,8 +413,11 @@ class ChangeQueue:
         discards: Discards,
         sorter: FaultSorter,
         tries: Tries,
+        post_register: PostRegister,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
+        #: Every kind of post and timed step, which each module's wiring adds its own to.
+        self.post_register = post_register
         self._sorter = sorter
         self._tries = tries
         self._locks = locks
@@ -3054,6 +3058,6 @@ def make_change_queue(
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
         replies=replies, order=order, notices=notices, discards=discards, sorter=FaultSorter(),
-        tries=tries, clock=clock,
+        tries=tries, post_register=PostRegister(), clock=clock,
     )
     return queue
