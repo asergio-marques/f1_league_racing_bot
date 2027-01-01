@@ -2312,13 +2312,15 @@ class ChangeQueue:
         nothing: the job stops the queue, so that the messages are not lost with it.
         A hook that raises stops the lane, on the job's own fault.
 
-        A job (`job_kinds`) that raises `NoLongerNeeded` is over, not failed: a member's save is
-        refused with its words, and every other job is marked done as dropped. A member's save
-        that fails is ended (`_end_failed_save`) and stops nothing.
+        A job (`job_kinds`) that raises `NoLongerNeeded` is over, not failed: a save is turned away
+        as by its check (`_turn_away`), and every other job is marked done as dropped. A member's
+        save that fails is ended (`_end_failed_save`) and stops nothing.
         """
         if isinstance(error, NoLongerNeeded) and change["work"] != WorkKind.STEPS.value:
-            if change["origin"] == ChangeOrigin.MEMBER.value and change["work"] == WorkKind.SAVE.value:
-                await self._refuse(change, Verdict.not_due(str(error)), row)
+            if change["work"] == WorkKind.SAVE.value:
+                # As its check saying so: the save does not go through, so what it needed on
+                # Discord first is undone.
+                await self._turn_away(change, Verdict.not_due(str(error)), row)
                 return False
             return await self._complete(
                 change, row, StepResult(result={"dropped": True}),

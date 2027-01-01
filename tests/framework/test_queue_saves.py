@@ -237,6 +237,23 @@ async def test_a_save_of_the_bot_s_own_no_longer_needed_is_dropped(env):
     assert await unfinished(env) == []
 
 
+async def test_a_save_of_the_bot_s_own_found_no_longer_needed_as_it_saves_has_its_work_undone(env):
+    """A role is given for a save of the bot's own, which finds as it saves that it is no longer
+    needed. Nothing is saved, and the role is taken back by a job of its own."""
+    from leaguebot.framework.models.fault import NoLongerNeeded
+
+    world = World()
+    _queue(env, save_kind(world), work_kind(world))
+    await ask_job(env, "save", "placement", first=["role"], by_bot=True)
+
+    world.fails["placement"] = NoLongerNeeded("the round was cancelled")
+    await run_queue(env.bot)
+
+    assert world.done == ["role", "undo role"]
+    assert await _scratch(env) == []
+    assert await unfinished(env) == []
+
+
 # ---------------------------------------------------------------------------
 # Work on Discord before a save
 # ---------------------------------------------------------------------------
