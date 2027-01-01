@@ -203,13 +203,15 @@ handed to it.
 `last_seen_at` on a timer and at a clean shutdown; the gap on start is `now - last_seen_at`. A
 gateway cut with the process alive is the other half of [STW-RST-002] and is recorded by
 `on_disconnect`/`on_resumed` into the module's downtime record too, so the handlers' changes have
-one thing to read. Each of these writes is a save job on the queue [ARC-CHG-001] [ARC-CHG-039]. At
-start, a step signed up for the bot starting, which runs before any missed event is handed out,
-records the gap, `now - last_seen_at`, in the module's downtime record, also through the queue; the
-steps of a handler's change read that record, never `last_seen_at`, and apply what has not yet been
-applied. No post and no stopped job holds a save job, as one worker does every save apart from the
-lanes [ARC-CHG-041], so the heartbeat and the record of the gap wait at most for the saves ahead of
-them, and neither a long run of posts nor a stop is counted as downtime [STW-RST-002].
+one thing to read. The heartbeat is a save job on the queue [ARC-CHG-001] [ARC-CHG-039]. No post
+and no stopped job holds a save job, as one worker does every save apart from the lanes
+[ARC-CHG-041], so a heartbeat waits at most for the saves ahead of it, and neither a long run of
+posts nor a stop is counted as downtime [STW-RST-002]. The record of a gap is a change with steps,
+on the lane the handlers' changes go on, so that the lane saves it before any of them asked after it
+reads it. Its gap is measured as it is asked, so a wait on the lane adds nothing to it: at start by
+a step signed up for the bot starting, which runs before any missed event is handed out, as
+`now - last_seen_at`, and after a cut by `on_resumed`. The steps of a handler's change read that
+record, never `last_seen_at`, and apply what has not yet been applied.
 
 *Rejected:* deriving the gap from the jobs that missed their fire time. It only sees boundaries
 that fell inside the gap, and the case the rule is mostly about is a window that merely *contained*
