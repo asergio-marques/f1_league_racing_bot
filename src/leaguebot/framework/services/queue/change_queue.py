@@ -8,7 +8,7 @@ which holds `Step` and `ChangeType`. What is read of the queue's tables by a fun
 outside the class (what is in hand, what was ever asked, the job numbering and the emptying of a
 restored database), is in `queue_records`. The queue's locks, their one order and the job in hand are `queue_locks`'. The member's reply, held and updated, is
 `replies`'. Which change is next on a lane is `queue_order`'s. The stop notice is `stop_notice`'s. Discard is `discards`'.
-`make_change_queue` makes the queue with every part it is made of.
+The words for a failure are `FaultSorter`'s. `make_change_queue` makes the queue with every part it is made of.
 
 **A change is a row, and so is each of its steps.** `queued_changes` and `queued_change_steps`
 are the queue's own record. A step's mark (`done_at`) is saved in the same transaction as the step's
@@ -171,7 +171,6 @@ from leaguebot.framework.models.change import (
     ChangeState,
     DRAWN_KEYS,
     drawn_part,
-    PictureMissed,
     reasons_of,
     reasons_told,
     with_reasons_told,
@@ -208,10 +207,10 @@ from leaguebot.framework.services.queue.queue_order import QueueOrder, read_step
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.services.queue.replies import LentReply, Replies
 from leaguebot.framework.services.queue.stop_notice import RETRY_AFTER, StopNotice
+from leaguebot.framework.utils.fault_sorter import FaultSorter
 from leaguebot.framework.utils.in_a_job import running_job
 from leaguebot.framework.utils.interaction_errors import (
     UPLOAD_FAULTS,
-    describe_fault,
     failure_line,
 )
 from leaguebot.framework.utils.log_lines import (
@@ -333,8 +332,10 @@ class ChangeQueue:
         order: QueueOrder,
         notices: StopNotice,
         discards: Discards,
+        sorter: FaultSorter,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
+        self._sorter = sorter
         self._locks = locks
         self._replies = replies
         self._order = order
@@ -1983,27 +1984,6 @@ class ChangeQueue:
         warning at each try after."""
         return logging.ERROR if row is None or row["failing_since"] is None else logging.WARNING
 
-    @staticmethod
-    def _fault_kind(error: BaseException, missed: tuple[PictureMissed, ...] = ()) -> str:
-        """The kind of fault *error* is, as a stop line names it: in plain words
-        (`describe_fault`: that the bot could not read or write its database, that Discord refused
-        or failed a request, that Discord could not be reached or did not answer, or an internal
-        fault), never the exception's type or message; or the reason for a bot change its check
-        refused; for a failure a job gave Discord, the plain words for the failure that caused it
-        where it names one, else its reason.
-
-        After the kind, the stop notice and a failed Retry's line say why each picture the job
-        keeps as *missed* was not posted and what became of its text, then what a job adds of what
-        its failure leaves (`StepFailedOnDiscord.notice`): the amendment's check-in call says what
-        is left for the round (`log_lines.stop_fault`)."""
-        if isinstance(error, ChangeRefused):
-            return str(error)
-        if isinstance(error, StepFailedOnDiscord):
-            cause = error.__cause__
-            kind = error.reason if cause is None else describe_fault(cause)
-            return stop_fault(kind, missed, error.notice)
-        return stop_fault(describe_fault(error), missed)
-
     async def _stop(
         self,
         change: aiosqlite.Row,
@@ -2030,6 +2010,14 @@ class ChangeQueue:
         that fails before the change starts, the change's first job not done; *job* names it,
         the change's own words where none is given.
 
+        **The kind of fault a line names** is the sorter's words for *error* (`FaultSorter`), never
+        an exception's type or message: for a bot change its check refused, the check's reason;
+        for a failure a job gave Discord, the words for the failure that caused it where it names
+        one, else its reason. After them, the stop notice and a failed Retry's line say why each
+        picture the job keeps as missed was not posted and what became of its text, then what a
+        job adds of what its failure leaves (`StepFailedOnDiscord.notice`): the amendment's
+        check-in call says what is left for the round (`log_lines.stop_fault`).
+
         Where the save itself raises, nothing is marked: the worker's catch-all logs it and the
         job runs again, so that its failure is recorded then.
         """
@@ -2051,7 +2039,8 @@ class ChangeQueue:
         # afresh at each try, as each failure overwrites the last [COR-QUE-089].
         before_this = json.loads(row["result"]) if row["result"] else None
         held = partial or before_this
-        kind = self._fault_kind(error, drawn_kept(held).missed)
+        notice = error.notice if isinstance(error, StepFailedOnDiscord) else None
+        kind = stop_fault(self._sorter.sort(error).words, drawn_kept(held).missed, notice)
         named = job if job is not None else what
         line = hour_line(row["id"], named) if not first and next_try is None else None
         # Read, not popped: the entry goes once the save has committed, so a save that raises
@@ -2460,6 +2449,7 @@ def make_change_queue(
     )
     queue = ChangeQueue(
         db_path, bot, output_router, config_service, tiers=tiers, locks=locks,
-        replies=replies, order=order, notices=notices, discards=discards, clock=clock,
+        replies=replies, order=order, notices=notices, discards=discards, sorter=FaultSorter(),
+        clock=clock,
     )
     return queue
