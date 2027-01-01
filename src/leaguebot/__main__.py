@@ -1305,11 +1305,12 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.core.services.drivers.placement_service import PlacementService
     from leaguebot.core.services.drivers.team_role_service import TeamRoleService
     from leaguebot.core.services.drivers.template_capacity_service import TemplateCapacityService
+    from leaguebot.framework.services.queue.discord_work import DiscordWork
     # The drawing is handed so the capacity guards and the lineup poster can ask image's answer
     # without a bot of their own: neither posts but through the guild it is given, and each
     # reaches the image module only through this drawing. The placement service keeps the seats
     # alone, handed the capacity and the role services it asks.
-    bot.team_role_service = TeamRoleService(settings.db_path)
+    bot.team_role_service = TeamRoleService(settings.db_path, discord_work=DiscordWork())
     bot.template_capacity_service = TemplateCapacityService(
         settings.db_path, drawing=bot.image_drawing
     )

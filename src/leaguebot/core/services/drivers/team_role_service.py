@@ -52,9 +52,11 @@ class RoleGrantOutcome:
 class TeamRoleService:
     """See the module docstring. Built by the builder over the bot's database."""
 
-    def __init__(self, db_path: str) -> None:
+    def __init__(self, db_path: str, *, discord_work: DiscordWork | None = None) -> None:
         self._db_path = db_path
-        self._discord_work = DiscordWork()
+        #: The bot's work on Discord, which the builder hands in. One is made where a unit test
+        #: exercises the roles alone.
+        self._discord_work = discord_work if discord_work is not None else DiscordWork()
 
     # ------------------------------------------------------------------
     # Role helpers
