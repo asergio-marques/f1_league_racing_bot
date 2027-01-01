@@ -1,9 +1,7 @@
 """Phase 1 draws the rain probability, records it and blocks cleanly when it cannot.
 
-Issue #161: the three phase draws had no automated cover. `run_phase1` was referenced by two
-test files — `test_weather_module_gate.py` (#113) and `test_weather_restart_recovery_horizons.py`
-(#111) — but both exercise only the module gate and the recovery horizon. Neither touches the
-draw itself, which is what this file covers.
+The module gate is in `test_weather_module_gate.py` and when a phase is drawn in `test_draw_step.py`.
+This file covers the draw itself (#161).
 
 The weather specification's rules on Phase 1:
 

@@ -1,8 +1,7 @@
 """Phase 2 builds the 1000-slot pool and draws one slot for each session of the round.
 
-Issue #161: the three phase draws had no automated cover. `run_phase2` was referenced only by
-`test_weather_module_gate.py` (#113) and `test_weather_restart_recovery_horizons.py` (#111),
-both of which exercise the module gate and the recovery horizon rather than the draw.
+The module gate is in `test_weather_module_gate.py` and when a phase is drawn in `test_draw_step.py`.
+This file covers the draw itself (#161).
 
 The weather specification's rules on Phase 2:
 

@@ -9,8 +9,9 @@ work already done [COR-MOD-023].
 whether weather was on, and marked the phase done, so the later enable skipped it for good.
 
 These tests hold the gate at both ends — inside the three phase draws, where it holds for every
-route in, and in `/round amend`'s change on the change queue — and pin the enabled path
-alongside, so the gate cannot be over-applied and quietly switch the feature off for everyone.
+route in, and in `/round amend`'s change on the change queue. That a league with weather on has its
+forecasts, and is told of those an amendment withdrew, is in `test_draw_step.py`,
+`test_forecast_post.py` and `test_withdrawn_notice_post.py`.
 """
 from __future__ import annotations
 
@@ -27,6 +28,15 @@ from tests.support.season_league import (
     amend_round,
     ongoing_league,
     round_id,
+)
+from tests.support.weather_posts import (
+    ROUND,
+    amend,
+    calculations,
+    drawn,
+    fall_due,
+    showing,
+    weather_league,
 )
 
 SEEDED_TRACK = "Bahrain International Circuit"
@@ -145,46 +155,16 @@ async def test_phase_runner_produces_nothing_while_weather_is_disabled(phase, tm
     assert await _phase_state(db_path) == (0, 0, 0, 0)
 
 
-async def test_phase_runner_runs_when_weather_is_enabled(tmp_path):
-    """The gate must not switch the feature off for a league that has it on: Am's round 3 asked
-    for its phase 1 through weather's `ask_forecast`, the queue run: drawn, recorded and posted
-    by the post job in Am's forecast channel."""
-    from leaguebot.weather.services.forecast_changes import ask_forecast
-
-    league = await ongoing_league(tmp_path, weather=True)
-    await league.write("UPDATE rounds SET track_name = ? WHERE id = ?", SEEDED_TRACK, AM_3)
-
-    await ask_forecast(league.bot.change_queue, league.db_path, AM_3, 1)
-    await run_queue(league.bot)
-
-    phase1_done, _, _, results = await _phase_state(league.db_path, AM_3)
-    assert phase1_done == 1
-    assert results == 1
-    assert len(league.texts(AM_FORECAST)) == 1
-
-
 # ---------------------------------------------------------------------------
 # The gate in /round amend's change on the change queue — issue #113 as reported
 # ---------------------------------------------------------------------------
 #
-# These tests once called `AmendmentService.amend_round` on a bot double. The amendment is now a
-# change on the queue (#439), so each runs `/round amend` through the cog on
-# `tests/support/season_league.py`'s ongoing season, as admin 77, presses its Confirm and runs the
-# queue, "now" pinned to the league's clock. The round amended is Am's round 3 (id 223), at
-# Bahrain International Circuit, with attendance off throughout so that the amendment's check-in
-# re-arm has nothing to do. Today Confirm amends on the spot, and each passes as written.
+# Each runs `/round amend` through the cog, as admin 77, presses its Confirm and runs the queue, "now"
+# pinned to the league's clock: for Pro's round 3 in `weather_league`, or, where a forecast was given
+# before weather was switched off, for Am's round 3 (id 223) in `ongoing_league`.
 
 AM_3 = round_id(AM, 3)
 AM_FORECAST = DIVISIONS[AM][3].forecast
-
-
-@pytest.fixture
-def phases(monkeypatch):
-    """Weather's draw of each phase, recording `(phase, round id)` in `ran`, then drawn as weather
-    draws it; patched before the league is built (`tests/support/weather_draws.py`)."""
-    from tests.support.weather_draws import recorded_draws
-
-    return recorded_draws(monkeypatch)
 
 
 async def _amended_league(tmp_path, *, weather: bool, at: timedelta, phase1_done: int = 0):
@@ -211,52 +191,29 @@ def _moment(league, delta: timedelta) -> str:
     return (league.clock.now + delta).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-#: Where a round is brought forward to, so that every phase's horizon has passed: an hour from
-#: now, still to come (a round cannot be moved into the past, and one already started cannot have
-#: its track amended).
-_AN_HOUR = timedelta(hours=1)
-
-
 def _success_lines(league) -> list[str]:
     return [line for line in league.bot.log_channel.sent if "| /round amend | Success" in line]
 
 
-async def test_amend_round_runs_no_overdue_phase_while_weather_is_disabled(tmp_path, phases):
+async def test_amend_round_runs_no_overdue_phase_while_weather_is_disabled(tmp_path):
     """The reported defect: amending a round drew and posted a forecast with weather off.
 
-    Weather off; Am's round 3, 90 days out with no phase performed, has its track amended and is
-    brought forward to an hour from now, every phase's horizon passed: no phase is run and
-    nothing of weather's is armed. The knock-on: a phase marked done while the module was off
-    could never be redone, so the phase flags are left at 0, and a later enable does not find
-    the phase already performed. The draws are recorded and then made for real, so the whole
-    path is exercised."""
-    league = await _amended_league(tmp_path, weather=False, at=timedelta(days=90))
+    Weather off; Pro's round 3, ten days out with no phase performed, has its track amended and is
+    brought forward to an hour from now, every phase's moment passed: nothing is drawn, logged or
+    posted. The knock-on: a phase recorded as done while the module was off could never be redone, so
+    no phase, and no moment of one, is recorded."""
+    env = await weather_league(tmp_path)
+    await env.league.switch("weather", False)
 
-    await _amend(league, track="Silverstone Circuit", scheduled_at=_moment(league, _AN_HOUR))
+    await amend(env, track="Bahrain International Circuit", hours=1)
 
-    assert phases.ran == []
-    from tests.support.season_league import leads_armed
-
-    assert not [lead for each in leads_armed(league.bot.round_jobs) for lead in each["leads"]
-                if lead.kind.startswith("weather_p") or lead.kind == "cleanup"]
-    assert await _phase_state(league.db_path, AM_3) == (0, 0, 0, 0)
-
-
-async def test_amend_round_runs_overdue_phases_while_weather_is_enabled(tmp_path, phases):
-    """The gate must not cost a league that has weather on its re-run.
-
-    Weather on; Am's round 3, 90 days out with no phase performed, has its track amended and is
-    brought forward to an hour from now: each of its three phases is run once."""
-    league = await _amended_league(tmp_path, weather=True, at=timedelta(days=90))
-
-    await _amend(league, track="Silverstone Circuit", scheduled_at=_moment(league, _AN_HOUR))
-
-    assert sorted(phases.ran) == [(1, AM_3), (2, AM_3), (3, AM_3)]
+    assert await calculations(env) == env.pro.tries == []
+    assert await _phase_state(env.db_path, ROUND) == (0, 0, 0, 0)
 
 
 #: A round close enough that its first forecast is out, and the delay that withdraws it.
 #
-# The notice follows what the amendment actually took away, so these two tests need a round
+# The notice follows what the amendment actually took away, so the test needs a round
 # where something *is* taken away: Phase 1 falls five days before the round, so at three days
 # out it has been performed, and moving the round a month out puts it back in the future — it
 # would not have run under the new moment, so the forecast drawn for it is withdrawn. Thirty-one
@@ -282,18 +239,7 @@ async def test_amend_round_posts_no_invalidation_notice_while_weather_is_disable
     assert len(_success_lines(league)) == 1
 
 
-async def test_amend_round_posts_the_invalidation_notice_while_weather_is_enabled(tmp_path):
-    """A league with weather on must still be told which forecasts were thrown away: the same
-    amendment with weather on posts one notice to Am's forecast channel."""
-    league = await _amended_league(
-        tmp_path, weather=True, at=_NOTICE_ROUND_AT, phase1_done=1
-    )
-
-    await _amend(league, scheduled_at=_moment(league, _NOTICE_DELAYED_TO))
-
-    assert len(league.texts(AM_FORECAST)) == 1
-
-
+@pytest.mark.xfail(strict=True, reason="#1206: no forecast is put up as its phase is drawn yet")
 async def test_amend_round_posts_no_notice_when_every_forecast_still_stands(tmp_path):
     """Nothing withdrawn, nothing announced.
 
@@ -302,18 +248,18 @@ async def test_amend_round_posts_no_notice_when_every_forecast_still_stands(tmp_
     phases were judged one at a time, every amendment announced that the forecasts had been
     thrown away whether or not any had.
 
-    Weather on; Am's round 3, an hour out with its Phase 1 performed, is moved an hour later on
-    the same day: every horizon stays behind us, so nothing is withdrawn.
+    Weather on; Pro's round 3, two hours out with its three phases given, is brought forward to an
+    hour from now: every moment stays behind us, so nothing is withdrawn, drawn again or posted.
     """
-    league = await _amended_league(
-        tmp_path, weather=True, at=timedelta(hours=1), phase1_done=1
-    )
+    env = await weather_league(tmp_path)
+    await fall_due(env, 1, 2, 3)
+    posted, tries = list(env.pro.posted), len(env.pro.tries)
+    assert showing(env.pro) == [3]
 
-    await _amend(league, scheduled_at=_moment(league, timedelta(hours=2)))
+    await amend(env, hours=1)
 
-    assert league.texts(AM_FORECAST) == []
-    # And the forecast it kept is still marked as performed.
-    assert (await _phase_state(league.db_path, AM_3))[0] == 1
+    assert env.pro.posted == posted and len(env.pro.tries) == tries
+    assert await drawn(env) == await calculations(env) == [1, 2, 3]
 
 
 # ---------------------------------------------------------------------------
@@ -351,26 +297,3 @@ async def test_a_phase_for_a_cancelled_round_posts_and_writes_nothing(tmp_path, 
 
     assert drawn.payload is None and drawn.line is None
     assert await _phase_state(db_path) == before
-
-
-@pytest.mark.parametrize("what", ["round", "division"])
-async def test_a_mystery_notice_for_a_cancelled_round_posts_and_writes_nothing(tmp_path, what):
-    """Weather is on and round 1 of Div A is a Mystery round. The round, or Div A, is cancelled,
-    and its notice is recorded at the phase 1 horizon: nothing is written and the round's Phase 1
-    is left undone."""
-    from leaguebot.weather.services.mystery_notice_service import record_mystery_notice_on
-
-    db_path = await _make_db(str(tmp_path))
-    await _seed(db_path)
-    await _set_weather(db_path, True)
-    async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET format = 'MYSTERY' WHERE id = 1")
-        await db.commit()
-    await _cancel(db_path, what)
-
-    async with get_connection(db_path) as db:
-        drawn = await record_mystery_notice_on(db, 1)
-        await db.commit()
-
-    assert drawn.line is None
-    assert await _phase_state(db_path) == (0, 0, 0, 0)

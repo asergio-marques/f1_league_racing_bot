@@ -7,6 +7,8 @@ posted of a draw is in `test_forecast_post.py`, and the draws themselves, number
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from tests.support.change_queue import discard_job, stopped_job
@@ -54,6 +56,32 @@ async def test_each_phase_is_drawn_once_as_its_moment_comes_whatever_is_stuck(tm
         assert await step_states(env, phase_subject(ROUND, phase)) == ["DONE"]
 
     assert await stopped_job(env.db_path, division_queue(PRO)) is not None
+
+
+@_NOT_A_STEP
+@pytest.mark.parametrize("horizons, hours, mystery, phases, shows", [
+    pytest.param((7, 2, 2), 144, False, [1], [1], id="overdue by the league's longer deadline"),
+    pytest.param((3, 2, 2), 96, False, [], [], id="not yet due by the league's shorter deadline"),
+    pytest.param((7, 3, 12), 6, False, [1, 2, 3], [3], id="every deadline of the league's passed"),
+    pytest.param(None, 96, False, [1], [1], id="no deadline set, so the usual ones"),
+    pytest.param((7, 3, 12), 6, True, [], ["mystery"], id="a mystery round"),
+])
+async def test_a_restart_gives_what_fell_due_by_the_league_s_own_deadlines(
+    tmp_path, horizons, hours, mystery, phases, shows,
+):
+    """The bot was off since before anything of round 3 was due, and starts again so many *hours* before
+    the race. It draws and logs each phase whose deadline, as the league has set it, has passed, and no
+    other, and the last is up; of a mystery round only the notice is. A restart once judged every
+    league by the usual 5 days, 2 days and 2 hours, whatever it had set (#111)."""
+    env = await weather_league(tmp_path, mystery=mystery, horizons=horizons or (5, 2, 2))
+    if horizons is None:
+        await env.league.write("DELETE FROM weather_pipeline_config")
+    env.clock.now = env.race - timedelta(hours=hours)
+
+    await start_again(env)
+
+    assert await drawn(env) == await calculations(env) == phases
+    assert showing(env.pro) == shows
 
 
 @_NOT_A_STEP
