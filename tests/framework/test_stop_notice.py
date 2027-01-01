@@ -39,6 +39,7 @@ from tests.support.queue_jobs import (
     post_kind,
     save_kind,
     unfinished,
+    until,
     work_kind,
 )
 
@@ -189,6 +190,28 @@ async def test_the_notice_is_edited_where_the_reason_or_what_waits_changes(env, 
     assert said in notice.content
     assert _buttons(notice) == BOTH
     assert len(_sends(env)) == 1
+
+
+async def test_a_post_asked_for_behind_one_no_longer_tried_is_named_on_its_notice(env):
+    """A calendar post hits a bug in the bot and has had its one further try. The bot then asks for a
+    sheet in the same queue, whose own workers are running. The standing notice is edited to name
+    the sheet as waiting, with no new message and no new mention."""
+    world = World(fails={"calendar": RuntimeError("boom")})
+    _queue(env, post_kind(world))
+    await restart_queue(env.bot)
+    await ask_job(env, "post", "calendar", queue=PRO, by_bot=True)
+    await until(lambda: bool(_standing(env)))
+    await _try_at(env, 1)
+    assert world.tried == ["calendar"] * 2
+    [notice] = _standing(env)
+    assert "sheet" not in notice.content
+
+    await ask_job(env, "post", "sheet", queue=PRO, by_bot=True)
+    await until(lambda: "sheet" in notice.content)
+
+    assert _standing(env) == [notice]
+    assert [_pings_the_admins(call) for call in _sends(env)] == [True]
+    assert world.tried == ["calendar"] * 2
 
 
 async def test_a_short_network_fault_says_nothing(env):
