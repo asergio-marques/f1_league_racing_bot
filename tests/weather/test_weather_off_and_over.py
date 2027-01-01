@@ -22,6 +22,7 @@ from tests.support.season_league import (
 )
 from tests.support.settings_league import last_said, log_lines
 from tests.support.weather_posts import (
+    ALL_RACED,
     AM_ROUND,
     amend,
     call_off,
@@ -248,10 +249,7 @@ async def test_completing_a_season_takes_down_all_that_is_up(tmp_path, up, test_
     if up != "withdrawn notice":
         await fall_due(env, 2, 3)
     await come_to(env, hours=-2)
-    await save_rows(
-        env, ("UPDATE rounds SET status = 'FINAL' WHERE status <> 'CANCELLED'", ()),
-        ("UPDATE divisions SET status = 'FINISHED' WHERE season_id = ?", (SEASON_ID,)),
-        ("UPDATE seasons SET stage = 'PENDING_COMPLETION' WHERE id = ?", (SEASON_ID,)))
+    await save_rows(env, *ALL_RACED)
     await run_queue(env.bot)
     tries = len(env.pro.tries), len(env.am.tries)
     assert len(env.pro.posted) == len(env.am.posted) == 1

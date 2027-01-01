@@ -44,6 +44,7 @@ from tests.support.season_league import (
     DIVISIONS,
     PRO,
     PRO_ROLE,
+    SEASON_ID,
     amend_round,
     cancel_round,
     ongoing_league,
@@ -68,6 +69,13 @@ MENTION = f"<@&{PRO_ROLE}>"
 TITLES = {1: "Initial chance of rain", 2: "Initial session forecast", 3: "Final session forecast",
           "mystery": "Conditions are unknown to all", "withdrawn": "Weather Forecast Invalidated",
           "note": "Round 3 Cancelled: Pro"}
+#: What makes every round not cancelled final and every division finished, so that the season can be
+#: completed: each statement with its values.
+ALL_RACED = (
+    ("UPDATE rounds SET status = 'FINAL' WHERE status <> 'CANCELLED'", ()),
+    ("UPDATE divisions SET status = 'FINISHED' WHERE season_id = ?", (SEASON_ID,)),
+    ("UPDATE seasons SET stage = 'PENDING_COMPLETION' WHERE id = ?", (SEASON_ID,)),
+)
 
 
 def round_subject(round_id: int) -> str:
