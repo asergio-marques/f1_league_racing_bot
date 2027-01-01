@@ -25,11 +25,9 @@ from typing import TYPE_CHECKING, Any
 import aiosqlite
 import discord
 
-from leaguebot.core.models.division import DivisionStatus
 from leaguebot.core.models.post_order import PostPlace
 from leaguebot.core.models.queues import division_queue
 from leaguebot.core.models.round import RoundStatus
-from leaguebot.core.models.season import SeasonStatus
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.framework.db.database import tuple_rows_in
@@ -43,6 +41,7 @@ from leaguebot.weather.services.forecast_leads import forecast_moments
 from leaguebot.weather.services.weather_rounds import (
     FORECAST_CHANNEL,
     WeatherRounds,
+    nothing_stands,
     round_of,
     round_subject,
     weather_rounds_on,
@@ -99,6 +98,17 @@ class ForecastRead:
     now: datetime
 
 
+async def forecast_picture(
+    drawing: ImageDrawing, round_id: int, phase: int, values: ForecastValues
+) -> tuple[discord.File | None, Sequence[str]]:
+    """The picture of *phase*'s forecast of the round *round_id* (0: a mystery round's notice),
+    or None with the lines saying why it was not drawn, each with what the league can do."""
+    file, lines = await drawing.attach_forecast(round_id, phase, values=values)
+    return file, tuple(
+        with_host_remedy(line, then="the next forecast is posted with its picture")
+        for line in lines)
+
+
 def _drawn(rnd: WeatherRound) -> int | None:
     """The latest phase of the round whose draw stands."""
     return next((phase for phase in (3, 2, 1) if rnd.drawn[phase]), None)
@@ -144,14 +154,9 @@ class ForecastPost(PostKind):
             return LEAVE
         rnd = read.weather.rounds.get(round_id)
         # A round the read does not hold is of no season being raced.
-        if rnd is None or not read.weather.weather_on:
+        if rnd is None or nothing_stands(read.weather, rnd, read.now):
             return NOTHING
         facts = rnd.facts
-        if (facts.division_status == DivisionStatus.CANCELLED
-                or facts.season_status in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED)
-                or (facts.status == RoundStatus.CANCELLED and not facts.not_held)
-                or clean_up_moment(facts.scheduled_at) <= read.now):
-            return NOTHING
         if facts.scheduled_at <= read.now or facts.status == RoundStatus.CANCELLED:
             return LEAVE
         phase = _drawn(rnd)
@@ -202,14 +207,10 @@ class ForecastPost(PostKind):
         self, facts: Mapping[str, Any]
     ) -> tuple[discord.File | None, Sequence[str]]:
         phase = facts["phase"]
-        file, lines = await self._drawing.attach_forecast(
-            facts["round_id"], phase,
-            values=forecast_values(
-                phase, facts["payload"], facts["payload"] if phase == 1 else facts["first"]),
-        )
-        return file, tuple(
-            with_host_remedy(line, then="the next forecast is posted with its picture")
-            for line in lines)
+        return await forecast_picture(
+            self._drawing, facts["round_id"], phase,
+            forecast_values(
+                phase, facts["payload"], facts["payload"] if phase == 1 else facts["first"]))
 
     def discard(self, picture: discord.File) -> None:
         self._drawing.discard_attachment(picture)

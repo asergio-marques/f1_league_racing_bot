@@ -9,10 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 
 import aiosqlite
 
+from leaguebot.core.models.division import DivisionStatus
 from leaguebot.core.models.queues import division_of, division_queue
+from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.season import SeasonStatus
+from leaguebot.core.services.rounds.round_moments import clean_up_moment
 from leaguebot.core.services.seasons.season_service import (
     active_season_rounds_on,
     division_on,
@@ -55,6 +60,21 @@ class WeatherRounds:
     rounds: Mapping[int, WeatherRound]
     #: Those whose stored moment cannot be read.
     unreadable: frozenset[int] = frozenset()
+
+
+def nothing_stands(weather: WeatherRounds, rnd: WeatherRound, now: datetime) -> bool:
+    """Whether no forecast or mystery round's notice of *rnd* is to be up at *now*: weather is off,
+    the round is called off, its division is cancelled or its season over, or a day has passed
+    since its start [WTH-STD-005]. A round ended cancelled because none of its sessions was held
+    keeps its posts until that day [WTH-STD-006]."""
+    facts = rnd.facts
+    return (
+        not weather.weather_on
+        or facts.division_status == DivisionStatus.CANCELLED
+        or facts.season_status in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED)
+        or (facts.status == RoundStatus.CANCELLED and not facts.not_held)
+        or clean_up_moment(facts.scheduled_at) <= now
+    )
 
 
 async def weather_rounds_on(

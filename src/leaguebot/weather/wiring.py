@@ -299,10 +299,11 @@ def register_change_types(bot: "LeagueBot") -> None:
     """Make the queue known weather's kinds of change: the forecast and its clean-up, the
     withdrawal of the forecasts a switch-off leaves, the module's switch and its two settings.
     Beside them, the queue's register is given weather's timed step, the draw of each phase, and
-    its kind of post, the forecast."""
+    its kinds of post, the forecast and the mystery round's notice."""
     from leaguebot.framework.services.queue.setting_change import setting_change
     from leaguebot.weather.services.draw_step import DrawStep
     from leaguebot.weather.services.forecast_post import ForecastPost
+    from leaguebot.weather.services.mystery_notice_post import MysteryNoticePost
     from leaguebot.weather.services.forecast_changes import (
         forecast_change,
         forecast_clean_up_change,
@@ -319,6 +320,7 @@ def register_change_types(bot: "LeagueBot") -> None:
 
     bot.change_queue.post_register.add(DrawStep())
     bot.change_queue.post_register.add(ForecastPost(as_image_drawing(bot.image_drawing)))
+    bot.change_queue.post_register.add(MysteryNoticePost(as_image_drawing(bot.image_drawing)))
     bot.change_queue.register(
         forecast_change(
             now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing),
@@ -390,8 +392,6 @@ def start_up_steps(bot: "LeagueBot") -> "tuple[StartUpStep, ...]":
     from leaguebot.weather.services import forecast_recovery
 
     return (
-        ("missed phases",
-         lambda: forecast_recovery.recover_missed_phases(bot.db_path, queue=bot.change_queue)),
         # The forecasts due to come down while the bot was stopped.
         ("missed forecast clean-ups",
          lambda: forecast_recovery.recover_missed_forecast_clean_ups(

@@ -32,10 +32,6 @@ from tests.support.weather_posts import (
     weather_league,
 )
 
-_NOT_A_STEP = pytest.mark.xfail(
-    strict=True, reason="#1206: weather's phases are not drawn as timed steps yet")
-
-
 @pytest.mark.parametrize("horizons", [
     pytest.param((5, 2, 2), id="the deadlines as they come"),
     pytest.param((7, 3, 4), id="the league's own deadlines"),
@@ -65,7 +61,7 @@ async def test_each_phase_is_drawn_once_as_its_moment_comes_whatever_is_stuck(tm
                  id="every deadline of the league's passed"),
     pytest.param(None, 96, False, [1], [1],
                  id="no deadline set, so the usual ones"),
-    pytest.param((7, 3, 12), 6, True, [], ["mystery"], marks=_NOT_A_STEP,
+    pytest.param((7, 3, 12), 6, True, [], ["mystery"],
                  id="a mystery round"),
 ])
 async def test_a_restart_gives_what_fell_due_by_the_league_s_own_deadlines(

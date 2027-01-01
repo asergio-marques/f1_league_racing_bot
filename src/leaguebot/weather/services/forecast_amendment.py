@@ -5,7 +5,7 @@ part of the judgement: the two refusals for a forecast already posted, the note 
 amendment does to the forecasts, and the phases it withdraws, which weather keeps for the
 amendment's save (`phase_withdrawal.round_amended_on`). `judge_forecasts` is pure: the phases
 drawn are read by `amendment_judged`, on the connection core hands it. When the round is armed
-again, `round_armed` plans the posts the round now owes of weather's and answers the forecasts'
+again, `round_armed` plans the deletions and the notice the round now owes of weather's and answers the forecasts'
 timers it wants armed, as `RoundLead` records (`forecast_leads`), less the phases it draws at once.
 Core arms them, holding no switch and no rule of weather's.
 """
@@ -30,7 +30,6 @@ from leaguebot.weather.services.draw_guard import weather_enabled_on
 from leaguebot.weather.services.forecast_changes import (
     DELETE_FORECAST,
     NOTIFY_INVALIDATION,
-    RERUN_PHASE,
 )
 from leaguebot.weather.services.round_phases import (
     PhasesDrawn,
@@ -197,10 +196,10 @@ async def round_armed(
 
     The steps, in order: the deletion of a mystery round's notice where the round is none now,
     whatever weather's switch (it is no forecast, and no invalidation notice is posted for it), the
-    deletion of each withdrawn forecast that was posted, the notice that
-    the forecasts no longer stand, and a mystery round's notice where it is owed at once
-    (phase 0, `phases_due`), planned last so that its post takes the invalidation notice down; a
-    phase due at once is drawn by its draw step. The notice that the forecasts no longer stand is planned
+    deletion of each withdrawn forecast that was posted and the notice that
+    the forecasts no longer stand. A phase due at once is drawn by its draw step, and a mystery
+    round's notice owed at once is its own kind of post's (`mystery_notice_post`). The notice that
+    the forecasts no longer stand is planned
     where a forecast was withdrawn, and where an earlier amendment's notice still stands with no
     forecast beside it and this one changed something, the new notice replacing it, save for a
     mystery round that stays one and whose own notice is posted. *kept* is what
@@ -210,7 +209,7 @@ async def round_armed(
     their draw step, so the forecasts' timers skip them.
 
     The forecasts are armed only while weather is on, and not for a mystery round inside its first
-    horizon, whose notice is given already or is posted by the job planned here, so that no timer
+    horizon, whose notice is given already or is its kind of post's to give, so that no timer
     has it to post: that round is armed its clean-up alone, which takes the notice down a day
     after the race. Subscribed to core's `round_armed`.
     """
@@ -229,14 +228,12 @@ async def round_armed(
     changed = kept.get("changed", [])
     if posted or (changed and await _notice_stands_alone(db, rnd, changed)):
         planned.append(PlannedStep(NOTIFY_INVALIDATION, {"changed": changed}))
-    # A phase due at once is its draw step's; a mystery round's notice (0) is planned here.
-    planned += [PlannedStep(RERUN_PHASE, {"phase": n}) for n in draw if n == 0]
     armed = on and (rnd.format != RoundFormat.MYSTERY or first_horizon_ahead(rnd, weather, at))
     jobs: tuple[RoundLead, ...] | None = None
     if armed:
         jobs = forecast_leads(weather, skip_phases=draw)
     elif on:
-        # A mystery round inside its first horizon: its notice is given or planned above, and only
+        # A mystery round inside its first horizon: its notice is its post's to give, and only
         # the clean-up a day after the race takes it down, so that timer is armed though no phase is.
         jobs = tuple(lead for lead in forecast_leads(weather) if lead.clean_up)
     return RoundArming(steps=tuple(planned), jobs=jobs)

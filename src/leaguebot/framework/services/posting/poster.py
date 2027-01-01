@@ -704,6 +704,19 @@ def _both_failed(missed: Sequence[str], undrawn: Sequence[str]) -> str | None:
     return f"{first}, and the next try may be a picture again"
 
 
+async def held(db: aiosqlite.Connection, kind: str) -> frozenset[str]:
+    """The subjects of *kind* whose post is up, or was given up (discarded, deleted by somebody
+    else or left), and has not been taken down since, read on *db*: for a kind that keeps such a
+    post though its moment has moved later."""
+    last: dict[str, PostState] = {}
+    for record in await post_store.of_kind(db, kind):
+        if record.state is not PostState.WAITING:
+            last[record.subject] = record.state
+    return frozenset(
+        subject for subject, state in last.items()
+        if state not in (PostState.CLOSED, PostState.COMING_DOWN))
+
+
 async def bring_back(db: aiosqlite.Connection, subjects: Collection[str]) -> None:
     """Let each discarded post of *subjects* come back, in the save of *db*. The issue discarded is
     closed, and stays as what has been shown, so that it comes back mentioning nobody. Where an

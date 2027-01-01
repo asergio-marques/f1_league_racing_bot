@@ -35,7 +35,6 @@ _NOT_COMPARED = pytest.mark.xfail(
 OTHER_TRACK = "Bahrain International Circuit"
 
 
-@_NOT_COMPARED
 async def test_a_mystery_round_gets_its_notice_and_no_forecast(tmp_path):
     """Phase 1's moment comes, and the notice goes up, mentioning no role and notifying nobody. Nothing
     is drawn or logged, and the moments of Phases 2 and 3 bring nothing. It stays until 24 hours after
@@ -56,7 +55,6 @@ async def test_a_mystery_round_gets_its_notice_and_no_forecast(tmp_path):
     assert showing(env.pro) == [] and len(env.pro.tries) == 1
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("away", [
     pytest.param({"days": 8}, id="later"), pytest.param({"days": 1}, id="earlier"),
 ])
@@ -111,7 +109,6 @@ async def test_a_round_made_a_mystery_round_within_phase_1_s_deadline_gets_its_n
     assert showing(env.pro) == ["mystery"] and len(env.pro.tries) == 1
 
 
-@_NOT_COMPARED
 async def test_a_discarded_mystery_notice_comes_back_only_with_a_rearming(tmp_path):
     """The notice is refused, and a league admin discards it. The round is moved later and stays a
     mystery round: neither that, nor the new moment of Phase 1, nor a restart puts the notice up. Armed
@@ -131,7 +128,6 @@ async def test_a_discarded_mystery_notice_comes_back_only_with_a_rearming(tmp_pa
     assert showing(env.pro) == ["mystery"]
 
 
-@_NOT_COMPARED
 async def test_a_mystery_notice_still_stuck_as_the_race_starts_is_never_posted(tmp_path):
     """The notice is refused until the race has started. It is then dropped, and nothing is stuck."""
     env = await weather_league(tmp_path, mystery=True)
@@ -146,7 +142,6 @@ async def test_a_mystery_notice_still_stuck_as_the_race_starts_is_never_posted(t
     assert showing(env.pro) == []
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("then, shows", [
     pytest.param("another format", [1], id="the round is given another format"),
     pytest.param("weather off", [], id="weather is switched off"),
@@ -172,7 +167,6 @@ async def test_a_stuck_mystery_notice_no_longer_due_is_never_posted(tmp_path, th
     assert await stopped_job(env.db_path) is None
 
 
-@_NOT_COMPARED
 @pytest.mark.parametrize("why", ["it cannot be drawn", "Discord refuses it"])
 async def test_a_mystery_notice_without_its_picture_goes_up_as_text_at_once(
     tmp_path, monkeypatch, why,
@@ -198,7 +192,6 @@ async def test_a_mystery_notice_without_its_picture_goes_up_as_text_at_once(
     assert ("the template file is too small" if why == "it cannot be drawn" else "too large") in line
 
 
-@_NOT_COMPARED
 async def test_a_mystery_notice_up_is_edited_where_the_round_s_number_changes(tmp_path, monkeypatch):
     """The notice is up as a picture, which shows the round's number, and its message says nothing. The
     number changes from 3 to 7. The same message is edited, its picture drawn afresh."""

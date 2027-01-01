@@ -1,13 +1,12 @@
 """A weather forecast on the change queue: its draw, its post and the deletion of the phase it
 supersedes, three jobs of one change (#439, slice 6).
 
-Weather's timers, its start-up recovery and test mode's advance each ask the queue for a
+Weather's timers and test mode's advance each ask the queue for a
 forecast (`ask_forecast`). The scheduler hands each phase's timer straight to this module's
 handler without reading the round's format, and the mystery rule is read here, at that ask: a
 mystery round's phase 1 is its notice (phase 0), and its phases 2 and 3 nothing. The same rule is
 read where weather answers an amendment's arming (`forecast_amendment`, `round_phases.phases_due`),
-for the forecasts' timers of a round armed again and for the phases, or the mystery round's notice,
-the amendment gives at once [ARC-TIM-008]. The change's jobs are:
+for the forecasts' timers of a round armed again [ARC-TIM-008]. The change's jobs are:
 
 - `draw_forecast` (a save): the phase is drawn and recorded, its flag set and its calculation line
   written to the log channel, all in the one save (weather specification
@@ -97,7 +96,7 @@ from leaguebot.core.models.fault_source import FaultWords
 from leaguebot.core.services.modules.image_drawing import why_not_drawn, with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
-from leaguebot.core.services.rounds.round_steps import judge_kept, named_now, round_number_now
+from leaguebot.core.services.rounds.round_steps import named_now, round_number_now
 from leaguebot.core.services.test_mode.test_mode_service import (
     AdvanceOutcome,
     AdvanceStep,
@@ -128,8 +127,6 @@ from leaguebot.weather.services.draw_guard import (
     weather_round_on,
 )
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
-from leaguebot.weather.services.round_phases import PhasesDrawn, phases_drawn_on, phases_due
-from leaguebot.weather.services.weather_config_service import windows_kept_or_read
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.weather.utils.message_builder import (
     NO_UPDATE_FOLLOWS,
@@ -160,7 +157,6 @@ FLUSH_FORECASTS = "flush_forecasts"
 #: The jobs an amendment plans through weather, under the names the amendment gives them.
 CLEAN_UP_FORECAST = "clean_up_forecast"
 NOTIFY_INVALIDATION = "notify_invalidation"
-RERUN_PHASE = "rerun_phase"
 
 
 def _value(ctx: StepContext, key: str, default: Any = None) -> Any:
@@ -1010,7 +1006,7 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
     result = view.result or {}
     phase = view.payload.get("phase", result.get("phase"))
     occasion = f"Phase {phase} forecast" if phase else "mystery round notice"
-    if view.name in (DRAW_FORECAST, RERUN_PHASE) and phase == 0:
+    if view.name == DRAW_FORECAST and phase == 0:
         return (occasion, "not posted, and a league admin discarded it; it is posted when the bot "
                 "next starts, while the round is still to be run")
     if view.name == POST_FORECAST and phase == 0:
@@ -1042,10 +1038,6 @@ def forecast_failure(view: StepView, _steps: Sequence[StepView]) -> tuple[str, s
     if view.name == NOTIFY_INVALIDATION:
         return ("forecast channel", "the notice that its forecasts no longer stand could not be "
                 "posted, and a league admin discarded it")
-    if view.name == RERUN_PHASE:
-        return (f"Phase {view.payload.get('phase')} forecast",
-                "not drawn, and a league admin discarded it; it is drawn when the bot next "
-                "starts, while the round is still to be run")
     if view.name == CLEAN_UP_FORECAST:
         standing = view.payload.get("standing", ())
         several = len(set(standing)) > 1
@@ -1194,9 +1186,9 @@ def amendment_steps(
     modules: ModuleService,
 ) -> dict[str, Step]:
     """The jobs weather defines for an amendment, by name: a forecast's own jobs, the draw and the
-    deletion named for what the amendment does with them, and the three the amendment plans
-    through weather: the notice that the forecasts no longer stand (`NOTIFY_INVALIDATION`), the
-    draw of a phase now due (`RERUN_PHASE`) and the deletion of the forecast a day after the round
+    deletion named for what the amendment does with them, and the two the amendment plans
+    through weather: the notice that the forecasts no longer stand (`NOTIFY_INVALIDATION`) and the
+    deletion of the forecast a day after the round
     (`CLEAN_UP_FORECAST`, a forecast's planning of its deletions under the amendment's name for
     it). *now* is the queue's clock, *drawing* is the image module's, *seasons* names the round by the number it bears when a job
     is described, and *modules* says whether weather is on. Subscribed to core's
@@ -1332,36 +1324,6 @@ def amendment_steps(
             channel_id=int(result.result["channel_id"]), message_ids=sent,
         )
 
-    async def phase_still_due(ctx: StepContext) -> bool:
-        """A phase is drawn at once only while weather is on and the phase is still due as the
-        round stands when this job runs (`phases_due`): not drawn yet, its horizon passed and the
-        race still ahead. A mystery round's notice (phase 0) is judged so too: its round still a
-        mystery round and the notice not given. A job before it can stop and be retried after the
-        race, and a forecast for a round already raced is no forecast (owner, 2026-10-09)."""
-        if not await modules.is_enabled(SWITCH_KEY):
-            return False
-        rnd = await seasons.get_round(int(ctx.payload["round_id"]))
-        if rnd is None:
-            return False
-        weather = await windows_kept_or_read(judge_kept(ctx.steps), ctx.db_path)
-        async with get_connection(ctx.db_path) as db:
-            drawn = (await phases_drawn_on(db, [rnd.id])).get(rnd.id, PhasesDrawn({}))
-        return int(ctx.step_payload["phase"]) in phases_due(rnd, weather, now(), drawn=drawn)
-
-    async def rerun_phase(ctx: StepContext) -> StepResult:
-        """Plan the draw of a phase whose horizon has already passed, by the amended moment or while
-        the amendment stood stopped, or a mystery round's owed notice (phase 0), where it is still
-        due when the job runs (`phase_still_due`).
-        The draw, its post and the deletion of the forecast it supersedes are jobs of the
-        amendment's own, in that order, before the next phase's: Discord refusing the post or the
-        deletion stops the queue (owner, 2026-10-10)."""
-        phase = int(ctx.step_payload["phase"])
-        return StepResult(
-            result={"phase": phase},
-            then=(PlannedStep(DRAW_FORECAST, {"round_id": int(ctx.payload["round_id"]),
-                                              "phase": phase}),),
-        )
-
     return {
         **defined,
         DRAW_FORECAST: dataclasses.replace(defined[DRAW_FORECAST], describe=describe_draw),
@@ -1372,10 +1334,6 @@ def amendment_steps(
             NOTIFY_INVALIDATION, StepKind.ACT, notify_invalidation, still_due=weather_on,
             describe=named("telling **{division}** its forecasts no longer stand"),
             record=record_invalidation,
-        ),
-        RERUN_PHASE: Step(
-            RERUN_PHASE, StepKind.ACT, rerun_phase, still_due=phase_still_due,
-            describe=describe_draw,
         ),
         CLEAN_UP_FORECAST: dataclasses.replace(
             defined[PLAN_FORECAST_DELETES], name=CLEAN_UP_FORECAST, still_due=weather_on,
